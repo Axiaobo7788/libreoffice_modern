@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../service/writer/document_state.dart';
 import '../../service/writer/component_command.dart';
 import '../../service/writer/render.dart';
@@ -159,7 +160,58 @@ class _WriterCanvasState extends State<WriterCanvas> {
   ui.Image? _image;
   String? _lastPath;
   double _lastZoom = 1.0;
+  int _lastPage = 0;
   bool _isRendering = false;
+
+  // 记录当前布局宽度，给触发渲染用
+  double _lastViewportWidth = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        final ds = context.watch<DocumentState>();
+        final viewportWidth = constraints.maxWidth;
+        _lastViewportWidth = viewportWidth;
+
+        if (_shouldRerender(ds, viewportWidth)) {
+          // 不在 build 里直接调用渲染，而是延后到这一帧结束
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            // 再检查一次，避免重复排队
+            final dsNow = context.read<DocumentState>();
+            if (mounted &&
+                !_isRendering &&
+                _shouldRerender(dsNow, _lastViewportWidth)) {
+              _triggerRender(_lastViewportWidth);
+            }
+          });
+        }
+
+        if (_image == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return FittedBox(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: _image!.width.toDouble(),
+            height: _image!.height.toDouble(),
+            child: CustomPaint(painter: _ImagePainter(_image!)),
+          ),
+        );
+      },
+    );
+  }
+
+  bool _shouldRerender(DocumentState ds, double viewportWidth) {
+    if (viewportWidth <= 0) return false;
+    if (ds.docPath == null || ds.docPath!.isEmpty) return false;
+    if (_image == null) return true;
+    if (ds.docPath != _lastPath) return true;
+    if (ds.zoom != _lastZoom) return true;
+    if (ds.currentPage != _lastPage) return true;
+    return false;
+  }
 
   Future<void> _triggerRender(double viewportWidth) async {
     final ds = context.read<DocumentState>();
@@ -167,11 +219,9 @@ class _WriterCanvasState extends State<WriterCanvas> {
     if (path == null || path.isEmpty) return;
     if (_isRendering) return;
 
-    // 不在调用处（build 阶段）直接 setState，而是在这里标记渲染状态
     _isRendering = true;
-
     try {
-      final img = await _renderer.renderFirstPage(
+      final img = await _renderer.renderPage(
         path: path,
         viewportWidth: viewportWidth,
         state: ds,
@@ -182,71 +232,29 @@ class _WriterCanvasState extends State<WriterCanvas> {
         _image = img;
         _lastPath = path;
         _lastZoom = ds.zoom;
+        _lastPage = ds.currentPage;
         _isRendering = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('WriterCanvas render error: $e');
       if (!mounted) return;
       setState(() {
         _isRendering = false;
       });
     }
   }
+}
 
-  bool _shouldRerender(DocumentState ds, double viewportWidth) {
-    if (viewportWidth <= 0) return false;
-    if (ds.docPath == null || ds.docPath!.isEmpty) return false;
-    if (_image == null) return true;
-    if (ds.docPath != _lastPath) return true;
-    if (ds.zoom != _lastZoom) return true;
-    return false;
+class _ImagePainter extends CustomPainter {
+  final ui.Image image;
+  _ImagePainter(this.image);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    canvas.drawImage(image, Offset.zero, paint);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<DocumentState>(
-      builder: (context, ds, _) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final viewportW = constraints.maxWidth;
-
-            if (_shouldRerender(ds, viewportW)) {
-              // 关键：把渲染触发推迟到本帧结束，避免在 build 中直接 setState
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                _triggerRender(viewportW);
-              });
-            }
-
-            if (ds.docPath == null) {
-              return Container(
-                color: const Color(0xFFF5F5F7),
-                alignment: Alignment.center,
-                child: const Text('No document opened'),
-              );
-            }
-
-            if (_image == null || _isRendering) {
-              return Container(
-                color: const Color(0xFFF5F5F7),
-                alignment: Alignment.center,
-                child: const CircularProgressIndicator(),
-              );
-            }
-
-            return Container(
-              color: const Color(0xFFCCCCCC),
-              alignment: Alignment.topCenter,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Container(
-                  color: Colors.white,
-                  child: RawImage(image: _image, fit: BoxFit.contain),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+  bool shouldRepaint(_ImagePainter oldDelegate) => oldDelegate.image != image;
 }

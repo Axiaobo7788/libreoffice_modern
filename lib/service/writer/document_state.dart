@@ -15,7 +15,8 @@ class DocumentState extends ChangeNotifier {
   String? error;
 
   int totalPages = 0; // LOK parts
-  int currentPage = 0; // 0-based
+  int _currentPage = 0;
+  int get currentPage => _currentPage;
 
   double zoom = 1.0; // 1.0 means "fit width" later by convention
   int dpi = 96; // default DPI for rendering
@@ -36,7 +37,7 @@ class DocumentState extends ChangeNotifier {
     isLoading = false;
     error = null;
     totalPages = 0;
-    currentPage = 0;
+    _currentPage = 0;
     zoom = 1.0;
     dpi = 96;
     tileMode = 0;
@@ -55,15 +56,15 @@ class DocumentState extends ChangeNotifier {
   void setPagesCount(int count) {
     debugPrint('[DOCSTATE] setPagesCount: $count');
     totalPages = count;
-    if (currentPage >= totalPages)
-      currentPage = (totalPages == 0) ? 0 : (totalPages - 1);
+    if (_currentPage >= totalPages)
+      _currentPage = (totalPages == 0) ? 0 : (totalPages - 1);
     notifyListeners();
   }
 
   void setPage(int index) {
     final clamped = index.clamp(0, (totalPages == 0) ? 0 : (totalPages - 1));
     debugPrint('[DOCSTATE] setPage: $index -> $clamped');
-    currentPage = clamped;
+    _currentPage = clamped;
     notifyListeners();
   }
 
@@ -114,4 +115,13 @@ class DocumentState extends ChangeNotifier {
     debugPrint('[DOCSTATE] nextRenderStamp -> $renderStamp');
     return renderStamp;
   }
+
+  void gotoPage(int page) {
+    if (page < 0 || page >= totalPages) return;
+    _currentPage = page;
+    notifyListeners();
+  }
+
+  void nextPage() => gotoPage(_currentPage + 1);
+  void prevPage() => gotoPage(_currentPage - 1);
 }

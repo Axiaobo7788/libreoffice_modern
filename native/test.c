@@ -189,10 +189,11 @@ int main() {
             int dtype = lok_document_get_type(doc);
             printf("Type: %d (0=text,1=spreadsheet,2=presentation,3=drawing)\n", dtype);
 
-            int64_t w=0, h=0;
-            lok_document_get_document_size(doc, &w, &h);
-            printf("Size (twips): %ld x %ld\n", (long)w, (long)h);
-            printf("Size (cm): %.2f x %.2f\n", w/567.0, h/567.0);
+            int64_t wTwips = 0, hTwips = 0;
+            lok_document_get_document_size(doc, &wTwips, &hTwips);
+            printf("DOC SIZE TWIPS: %lld x %lld (ratio=%.4f)\n",
+                   (long long)wTwips, (long long)hTwips,
+                   wTwips > 0 ? (double)hTwips / (double)wTwips : 0.0);
 
             int parts = lok_document_get_parts(doc);
             int part  = lok_document_get_part(doc);
@@ -205,8 +206,11 @@ int main() {
             uint8_t* buffer = (uint8_t*)calloc(canvasW * canvasH * 4, 1);
             if (buffer) {
                 int tilePosX = 0, tilePosY = 0;
-                int tileW = (w > 12000 ? 12000 : (int)w);
-                int tileH = (h > 12000 ? 12000 : (int)h);
+
+                // 用 twips 文档尺寸决定 tile 的尺寸（简单 clamp）
+                int tileW = (wTwips > 12000 ? 12000 : (int)wTwips);
+                int tileH = (hTwips > 12000 ? 12000 : (int)hTwips);
+
                 lok_document_paint_tile(doc, buffer, canvasW, canvasH,
                                         tilePosX, tilePosY, tileW, tileH);
 

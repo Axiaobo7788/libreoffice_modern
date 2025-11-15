@@ -345,34 +345,106 @@ char* lok_document_get_part_name(LokDocument document, int part) {
     return name;
 }
 
-void lok_document_get_document_size(LokDocument document, int64_t* width, int64_t* height) {
-    if (!document || !width || !height) return;
+void lok_document_get_document_size(LokDocument document,
+                                    int64_t* width,
+                                    int64_t* height)
+{
+    if (!is_valid_document(document) || !width || !height)
+        return;
+
     LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
-    long w = 0, h = 0;
+    long w = 0;
+    long h = 0;
+
     if (doc->pClass && doc->pClass->getDocumentSize) {
         doc->pClass->getDocumentSize(doc, &w, &h);
     }
+
     *width = (int64_t)w;
     *height = (int64_t)h;
 }
 
-void lok_document_paint_tile(LokDocument document, uint8_t* buffer,
-                            int canvas_width, int canvas_height,
-                            int tile_pos_x, int tile_pos_y,
-                            int tile_width, int tile_height) {
-    if (!is_valid_document(document) || !buffer) return;
+/** Get tile mode: 0=RGBA,1=BGRA. */
+int lok_document_get_tile_mode(LokDocument document)
+{
+    if (!is_valid_document(document))
+        return 0; // 默认 0=RGBA
+
     LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
-    doc->pClass->paintTile(doc, buffer, canvas_width, canvas_height,
-                          tile_pos_x, tile_pos_y, tile_width, tile_height);
+
+    // LibreOfficeKit 有 tileMode 成员（不一定所有版本都有宏），这里简单直接取：
+    return doc->pClass->getTileMode
+               ? doc->pClass->getTileMode(doc)
+               : 0;
 }
 
-int lok_document_get_tile_mode(LokDocument document) {
-    if (!is_valid_document(document)) return 0;
+void lok_document_paint_tile(LokDocument document,
+                             uint8_t* buffer,
+                             int canvas_width,
+                             int canvas_height,
+                             int tile_pos_x,
+                             int tile_pos_y,
+                             int tile_width,
+                             int tile_height)
+{
+    if (!is_valid_document(document) || !buffer)
+        return;
+
     LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
-    if (LIBREOFFICEKIT_HAS_MEMBER(LibreOfficeKitDocumentClass, getTileMode, doc->pClass->nSize)) {
-        return doc->pClass->getTileMode(doc);
+    doc->pClass->paintTile(doc,
+                           buffer,
+                           canvas_width,
+                           canvas_height,
+                           tile_pos_x,
+                           tile_pos_y,
+                           tile_width,
+                           tile_height);
+}
+
+/* ========================================================================== */
+/* Client View / Zoom wrappers                                                */
+/* ========================================================================== */
+
+void lok_document_set_client_zoom(LokDocument document,
+                                  int tile_pixel_width,
+                                  int tile_pixel_height,
+                                  int tile_twip_width,
+                                  int tile_twip_height)
+{
+    if (!is_valid_document(document))
+        return;
+
+    LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
+
+    if (doc->pClass &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(doc, setClientZoom) &&
+        doc->pClass->setClientZoom)
+    {
+        doc->pClass->setClientZoom(doc,
+                                   tile_pixel_width,
+                                   tile_pixel_height,
+                                   tile_twip_width,
+                                   tile_twip_height);
     }
-    return 0;
+}
+
+void lok_document_set_client_visible_area(LokDocument document,
+                                          int x,
+                                          int y,
+                                          int width,
+                                          int height)
+{
+    if (!is_valid_document(document))
+        return;
+
+    LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
+
+    if (doc->pClass &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(doc, setClientVisibleArea) &&
+        doc->pClass->setClientVisibleArea)
+    {
+        doc->pClass->setClientVisibleArea(doc, x, y, width, height);
+    }
 }
 
 void lok_document_post_mouse_event(LokDocument document, int type, int x, int y,
@@ -428,11 +500,11 @@ char* lok_document_get_text_selection(LokDocument document, const char* mime_typ
     return NULL;
 }
 
-int lok_document_paste(LokDocument document, const char* mime_type, const char* data, size_t data_size) {
+int lok_document_paste(LokDocument document, const char* mime_type, const char* data, int size) {
     if (!is_valid_document(document) || !mime_type || !data) return 0;
     LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
     if (LIBREOFFICEKIT_HAS_MEMBER(LibreOfficeKitDocumentClass, paste, doc->pClass->nSize)) {
-        return doc->pClass->paste(doc, mime_type, data, data_size) ? 1 : 0;
+        return doc->pClass->paste(doc, mime_type, data, size) ? 1 : 0;
     }
     return 0;
 }
@@ -468,9 +540,7 @@ static int is_valid_office(LokOffice office) {
 }
 
 static int is_valid_document(LokDocument document) {
-    if (!document) return 0;
-    LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
-    return doc && doc->pClass;
+    return document != NULL;
 }
 
 void lok_office_register_callback(LokOffice office, lok_callback_t callback, void* data) {

@@ -4,10 +4,9 @@ import 'dart:typed_data';
 import 'dart:convert' show utf8;
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+
 import 'ffi_connecter.dart';
 import 'loader.dart';
-
-typedef DocumentCallback = void Function(int type, String payload);
 
 class LibreOfficeKit {
   LibreOfficeKit._();
@@ -15,30 +14,17 @@ class LibreOfficeKit {
   static LokOffice? _office;
   static bool _initialized = false;
 
-  // keep native callback pointer alive
-  static final Pointer<NativeFunction<CallbackFunctionC>> _docCbPtr =
-      Pointer.fromFunction<CallbackFunctionC>(_docCallbackTrampoline);
-  static final Pointer<NativeFunction<CallbackFunctionC>> _officeCbPtr =
-      Pointer.fromFunction<CallbackFunctionC>(_officeCallbackTrampoline);
-
-  // doc callback registry
-  static final Map<int, DocumentCallback> _docCallbacks = {};
-  static DocumentCallback? _officeCallback;
-
   static Future<void> initialize({
     required String instdirPath,
     String? wrapperLibPath,
     String? userProfilePath,
   }) async {
     if (_initialized) return;
+
     await LibreOfficeLoader.setupEnvironment(instdirPath);
 
     final lib = LokFFI.openWrapper(wrapperLibPath);
     LokFFI.initFrom(lib);
-
-    try {
-      LokFFI.lokPreInitHeadless();
-    } catch (_) {}
 
     final installUrl = 'vnd.sun.star.pathname:$instdirPath'.toNativeUtf8();
     final profileFs =
@@ -50,7 +36,7 @@ class LibreOfficeKit {
     malloc.free(installUrl);
     malloc.free(profileUrl);
 
-    if (_office == nullptr) {
+    if (_office == null || _office == nullptr) {
       final errPtr = LokFFI.lokGetError(_office ?? Pointer.fromAddress(0));
       final err = (errPtr == nullptr)
           ? 'LOK init failed'
@@ -59,16 +45,14 @@ class LibreOfficeKit {
       throw Exception(err);
     }
 
-    // Do NOT register native→Dart callbacks directly.
-    // LOK triggers callbacks from worker threads, which crashes Dart VM.
-    // We'll reintroduce callbacks via native event queue + Dart polling.
-    // LokFFI.officeRegisterCallback(_office!, _officeCbPtr, nullptr);
-
     final verPtr = LokFFI.lokGetVersionInfo(_office!);
     final ver = verPtr == nullptr ? 'Unknown' : verPtr.toDartString();
     debugPrint('[LOK] ✓ Initialized. Version: $ver');
+
     _initialized = true;
   }
+
+  static bool get isInitialized => _initialized;
 
   static String getVersionInfo() {
     if (!_initialized || _office == null || _office == nullptr) return '';
@@ -76,26 +60,6 @@ class LibreOfficeKit {
     return p == nullptr ? '' : p.toDartString();
   }
 
-  static bool exportPdf(Document doc, String outputUrl) {
-    return doc.save(outputUrl, format: 'pdf');
-  }
-
-  static void dispose() {
-    if (_office != null && _office != nullptr) {
-      LokFFI.lokDestroy(_office!);
-    }
-    _office = null;
-    _initialized = false;
-  }
-
-  static bool get isInitialized => _initialized;
-
-  static void registerOfficeCallback(DocumentCallback cb) {
-    // Store for future polling-based callback delivery.
-    _officeCallback = cb;
-  }
-
-  // Document API
   static Document openDocument(String urlOrPath) {
     if (!_initialized || _office == null || _office == nullptr) {
       throw Exception('LibreOfficeKit is not initialized');
@@ -106,35 +70,15 @@ class LibreOfficeKit {
     if (docPtr == nullptr) {
       throw Exception('Failed to load document: $urlOrPath');
     }
-    // Do NOT register document callback for now (see note above).
     return Document._(docPtr);
   }
 
-  // Trampolines
-  static void _docCallbackTrampoline(
-    int type,
-    Pointer<Utf8> payload,
-    Pointer<Void> data,
-  ) {
-    try {
-      final key = data.address;
-      final cb = _docCallbacks[key];
-      if (cb != null) {
-        final msg = payload == nullptr ? '' : payload.toDartString();
-        cb(type, msg);
-      }
-    } catch (_) {}
-  }
-
-  static void _officeCallbackTrampoline(
-    int type,
-    Pointer<Utf8> payload,
-    Pointer<Void> data,
-  ) {
-    try {
-      final msg = payload == nullptr ? '' : payload.toDartString();
-      _officeCallback?.call(type, msg);
-    } catch (_) {}
+  static void dispose() {
+    if (_office != null && _office != nullptr) {
+      LokFFI.lokDestroy(_office!);
+    }
+    _office = null;
+    _initialized = false;
   }
 }
 
@@ -142,13 +86,7 @@ class Document {
   final LokDocument handle;
   Document._(this.handle);
 
-  void registerCallback(DocumentCallback cb) {
-    // Store for future polling-based callback delivery.
-    LibreOfficeKit._docCallbacks[handle.address] = cb;
-  }
-
   void close() {
-    LibreOfficeKit._docCallbacks.remove(handle.address);
     LokFFI.docDestroy(handle);
   }
 
@@ -161,7 +99,6 @@ class Document {
     final ptr = LokFFI.docGetPartName(handle, p);
     if (ptr == nullptr) return '';
     final s = ptr.toDartString();
-    // wrapper文档说明：使用 lok_free_string 释放我们返回的字符串
     LokFFI.lokFreeString(ptr);
     return s;
   }
@@ -179,6 +116,37 @@ class Document {
   }
 
   int get tileMode => LokFFI.docGetTileMode(handle); // 0=RGBA,1=BGRA
+
+  void paintTile({
+    required Uint8List buffer,
+    required int canvasWidth,
+    required int canvasHeight,
+    required int tilePosX,
+    required int tilePosY,
+    required int tileWidth,
+    required int tileHeight,
+  }) {
+    final needed = canvasWidth * canvasHeight * 4;
+    if (buffer.lengthInBytes < needed) {
+      throw ArgumentError('buffer too small: $needed bytes required');
+    }
+    final ptr = malloc<Uint8>(needed);
+    try {
+      LokFFI.docPaintTile(
+        handle,
+        ptr,
+        canvasWidth,
+        canvasHeight,
+        tilePosX,
+        tilePosY,
+        tileWidth,
+        tileHeight,
+      );
+      buffer.setAll(0, ptr.asTypedList(needed));
+    } finally {
+      malloc.free(ptr);
+    }
+  }
 
   void postMouseEvent({
     required int type,
@@ -238,7 +206,6 @@ class Document {
       if (p == nullptr) return '';
       final s = p.toDartString();
       LokFFI.lokFreeString(p);
-      // Free duplicated used MIME type if provided by wrapper
       final usedMime = usedMimePtr.value;
       if (usedMime != nullptr) {
         LokFFI.lokFreeString(usedMime);
@@ -253,7 +220,6 @@ class Document {
   bool paste(String mime, String data) {
     final cMime = mime.toNativeUtf8();
     final cData = data.toNativeUtf8();
-    // Accurate UTF-8 byte length (+1 for NUL terminator expected by some C APIs)
     final dataSize = utf8.encode(data).length + 1;
     try {
       final ok = LokFFI.docPaste(handle, cMime, cData, dataSize);
@@ -263,62 +229,6 @@ class Document {
       malloc.free(cData);
     }
   }
-
-  // High-performance tile rendering: caller provides an external Pointer<Uint8>.
-  // Buffer must be at least canvasWidth*canvasHeight*4 bytes.
-  void paintTileRaw({
-    required Pointer<Uint8> bufferPtr,
-    required int canvasWidth,
-    required int canvasHeight,
-    required int tilePosX,
-    required int tilePosY,
-    required int tileWidth,
-    required int tileHeight,
-  }) {
-    LokFFI.docPaintTile(
-      handle,
-      bufferPtr,
-      canvasWidth,
-      canvasHeight,
-      tilePosX,
-      tilePosY,
-      tileWidth,
-      tileHeight,
-    );
-  }
-
-  void paintTile({
-    required Uint8List buffer,
-    required int canvasWidth,
-    required int canvasHeight,
-    required int tilePosX,
-    required int tilePosY,
-    required int tileWidth,
-    required int tileHeight,
-  }) {
-    if (buffer.lengthInBytes < canvasWidth * canvasHeight * 4) {
-      throw ArgumentError('buffer too small');
-    }
-    final ptr = malloc<Uint8>(buffer.lengthInBytes);
-    try {
-      // No need to initialize ptr from buffer (we overwrite fully)
-      LokFFI.docPaintTile(
-        handle,
-        ptr,
-        canvasWidth,
-        canvasHeight,
-        tilePosX,
-        tilePosY,
-        tileWidth,
-        tileHeight,
-      );
-      buffer.setAll(0, ptr.asTypedList(buffer.lengthInBytes));
-    } finally {
-      malloc.free(ptr);
-    }
-  }
-
-  bool saveAsPdf(String url) => save(url, format: 'pdf');
 
   bool save(String url, {required String format}) {
     final cUrl = url.toNativeUtf8();
@@ -330,5 +240,33 @@ class Document {
       malloc.free(cUrl);
       malloc.free(cFmt);
     }
+  }
+
+  bool saveAsPdf(String url) => save(url, format: "pdf");
+
+  /// 告知核心当前的 tile 像素尺寸和对应的 twips 尺寸。
+  void setClientZoom({
+    required int tilePixelWidth,
+    required int tilePixelHeight,
+    required int tileTwipWidth,
+    required int tileTwipHeight,
+  }) {
+    LokFFI.docSetClientZoom(
+      handle,
+      tilePixelWidth,
+      tilePixelHeight,
+      tileTwipWidth,
+      tileTwipHeight,
+    );
+  }
+
+  /// 告知核心当前可见区域（文档坐标，单位 twips）。
+  void setClientVisibleArea({
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+  }) {
+    LokFFI.docSetClientVisibleArea(handle, x, y, width, height);
   }
 }
