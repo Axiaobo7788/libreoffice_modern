@@ -1,0 +1,8 @@
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/lok_wrapper.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/test_wrapper.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/edit_cache.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/rebuild_cache.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/list_install_components.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/install.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/install/local.dir
+/home/axiaobo/文档/flutter projects/libre_office_modern/native/build/CMakeFiles/install/strip.dir

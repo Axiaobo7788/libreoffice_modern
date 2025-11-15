@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/test_wrapper.dir/link.d CMakeFiles/test_wrapper.dir/test.c.o -o test_wrapper  -Wl,-rpath,"/home/axiaobo/文档/flutter projects/libre_office_modern/native/build" liblok_wrapper.so
