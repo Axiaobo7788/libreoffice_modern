@@ -467,13 +467,40 @@ void lok_document_post_uno_command(LokDocument document, const char* command,
     doc->pClass->postUnoCommand(doc, command, arguments, notify_when_finished != 0);
 }
 
-char* lok_document_get_command_values(LokDocument document, const char* command) {
-    if (!is_valid_document(document) || !command) return NULL;
+char* lok_document_get_command_values(LokDocument document,
+                                      const char* command)
+{
+    if (!is_valid_document(document) || !command)
+        return NULL;
+
     LibreOfficeKitDocument* doc = (LibreOfficeKitDocument*)document;
-    if (LIBREOFFICEKIT_HAS_MEMBER(LibreOfficeKitDocumentClass, getCommandValues, doc->pClass->nSize)) {
-        const char* src = doc->pClass->getCommandValues(doc, command);
-        return src ? strdup(src) : NULL;
+
+    if (doc->pClass &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(doc, getCommandValues) &&
+        doc->pClass->getCommandValues)
+    {
+        char* raw = doc->pClass->getCommandValues(doc, command);
+
+        // 调试日志：直接把返回值打印到 stderr
+        if (raw) {
+            fprintf(stderr, "[wrapper] getCommandValues(%s) -> %s\n",
+                    command, raw);
+            fflush(stderr);
+        } else {
+            fprintf(stderr, "[wrapper] getCommandValues(%s) -> NULL\n",
+                    command);
+            fflush(stderr);
+        }
+
+        // 注意：这里直接把 raw 原样返回（不再 strdup），
+        // 因为 LOK 要求调用者用 free() 释放它。
+        return raw;
     }
+
+    fprintf(stderr, "[wrapper] getCommandValues not available for command %s\n",
+            command);
+    fflush(stderr);
+
     return NULL;
 }
 

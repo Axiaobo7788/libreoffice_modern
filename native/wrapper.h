@@ -90,6 +90,12 @@ void lok_document_post_uno_command(LokDocument document,
                                    const char* arguments,
                                    int notifyWhenFinished);
 
+/** Get UNO command values as JSON string (e.g. ".uno:AllPageSize").
+ *  Caller must free with lok_free_string.
+ */
+char* lok_document_get_command_values(LokDocument document,
+                                      const char* command);
+
 /** Get text selection with given MIME. Caller must free with lok_free_string. */
 char* lok_document_get_text_selection(LokDocument document,
                                       const char* mime_type,

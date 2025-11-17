@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
 
 import '../../lok/api.dart';
@@ -31,6 +30,10 @@ class WriterRenderer {
 
       final tileMode = doc.tileMode;
       state.setTileMode(tileMode);
+
+      // 新增：试着打印 AllPageSize JSON
+      final json = doc.getCommandValues('.uno:AllPageSize');
+      debugPrint('[WriterRenderer] AllPageSize: $json');
 
       final wTwips = sizeTwips.wTwips.toDouble().clamp(1, 1e9);
       final hTwipsTotal = sizeTwips.hTwips.toDouble().clamp(1, 1e12);

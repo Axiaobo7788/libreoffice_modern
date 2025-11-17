@@ -45,6 +45,10 @@ typedef _DocPostKeyEventC = Void Function(LokDocument, Int32, Int32, Int32);
 typedef _DocPostUnoCommandC =
     Void Function(LokDocument, Pointer<Utf8>, Pointer<Utf8>, Int32);
 
+// 新增：getCommandValues
+typedef _DocGetCommandValuesC =
+    Pointer<Utf8> Function(LokDocument, Pointer<Utf8>);
+
 typedef _DocGetTextSelectionC =
     Pointer<Utf8> Function(LokDocument, Pointer<Utf8>, Pointer<Pointer<Utf8>>);
 
@@ -88,6 +92,10 @@ typedef _DocPostKeyEventDart = void Function(LokDocument, int, int, int);
 
 typedef _DocPostUnoCommandDart =
     void Function(LokDocument, Pointer<Utf8>, Pointer<Utf8>, int);
+
+// 新增 Dart typedef
+typedef _DocGetCommandValuesDart =
+    Pointer<Utf8> Function(LokDocument, Pointer<Utf8>);
 
 typedef _DocGetTextSelectionDart =
     Pointer<Utf8> Function(LokDocument, Pointer<Utf8>, Pointer<Pointer<Utf8>>);
@@ -140,7 +148,12 @@ class LokFFI {
   static late final _DocPostMouseEventDart docPostMouseEvent;
   static late final _DocPostKeyEventDart docPostKeyEvent;
   static late final _DocPostUnoCommandDart docPostUnoCommand;
+
+  // 新增：getCommandValues
+  static late final _DocGetCommandValuesDart docGetCommandValues;
+
   static late final _DocGetTextSelectionDart docGetTextSelection;
+
   static late final _DocPasteDart docPaste;
   static late final _DocSaveDart docSave;
   static late final _LokFreeStringDart lokFreeString;
@@ -203,6 +216,12 @@ class LokFFI {
     docPostUnoCommand = lib
         .lookupFunction<_DocPostUnoCommandC, _DocPostUnoCommandDart>(
           'lok_document_post_uno_command',
+        );
+
+    // 新增：getCommandValues
+    docGetCommandValues = lib
+        .lookupFunction<_DocGetCommandValuesC, _DocGetCommandValuesDart>(
+          'lok_document_get_command_values',
         );
     docGetTextSelection = lib
         .lookupFunction<_DocGetTextSelectionC, _DocGetTextSelectionDart>(

@@ -269,4 +269,20 @@ class Document {
   }) {
     LokFFI.docSetClientVisibleArea(handle, x, y, width, height);
   }
+
+  String getCommandValues(String command) {
+    final cCmd = command.toNativeUtf8();
+    try {
+      final ptr = LokFFI.docGetCommandValues(handle, cCmd);
+      if (ptr == nullptr) {
+        return '';
+      }
+      final s = ptr.toDartString();
+      // C 侧返回的是 malloc 出来的字符串，必须用 lok_free_string 释放
+      LokFFI.lokFreeString(ptr);
+      return s;
+    } finally {
+      malloc.free(cCmd);
+    }
+  }
 }
