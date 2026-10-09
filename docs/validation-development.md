@@ -1,0 +1,104 @@
+# Architecture Lab：构建、运行与边界
+
+这是 QML Architecture Validation 的可运行实验，不是正式 Writer 重写。
+Flutter、旧 C wrapper 和历史已跟踪构建产物保留；本轮不新增二进制到 Git。
+
+## 构建和运行
+
+依赖：Qt ≥ 6.10（Core、Gui、Quick、QuickControls2、Network）、LOK headers、
+C++20 编译器、CMake ≥ 3.24。测试另外需要 Qt Test、DBus、Python 3；
+Qt GuiPrivate 仅用于可选的 fcitx 平台插件注入测试，应用和 renderer 不依赖私有 Qt API。
+
+```bash
+cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build out/validation -j4
+
+# 选择通过本轮验证的 LibreOfficeDev 25.8.3.2 runtime 根目录。
+# 使用实际路径替换下面的示例；路径包含中文和空格也可。
+export LM_LO_RUNTIME='/path/to/validated/instdir'
+scripts/run-validation.sh
+ctest --test-dir out/validation --output-on-failure -j1
+
+# 可交互运行。文档和测试截图均为本项目生成，不读取个人文档。
+out/validation/libreoffice-modern --runtime "$LM_LO_RUNTIME" \
+  '.local/fixtures/多页 validation.odt'
+```
+
+`LM_LO_RUNTIME` / `--runtime` 指向含 `program/`、`share/` 的 runtime 根目录。
+默认只寻找可执行文件旁的 `runtime/libreoffice`。开发者必须显式指定
+`--allow-system-runtime` 才会回退到系统目录；这台机器的 26.8.0.3 在
+`unipoll` 模式下失败，不能作为当前完整验证的合格 runtime。
+不能把“目录完整”当作事件循环、输入和退出行为兼容的证明。
+
+默认 profile 是应用自己的 AppLocalDataLocation/lok-profile。
+`LM_LO_PROFILE` 可覆盖为另一个专用目录；校验拒绝个人 LibreOffice 配置目录、
+runtime 内的目录及通过现存祖先符号链接指向这些位置的路径。
+测试使用 QTemporaryDir profile，编译资源 smoke 使用 ignored `.local/ctest/app-profile`。
+
+测试输出在 `.local/evidence/<LM_RUN_NAME>`；`LM_RUN_NAME` 默认 `wayland`。
+所有生成文档、截图、日志、构建和 profile 均不进入 Git。
+脚本从自身位置确定仓库根目录，引用所有路径，源码不硬编码本机用户路径。
+
+这是可见 Wayland GUI 测试，需要 compositor 给予窗口真实焦点，并允许实际
+frame/polish；不要把窗口遮挡后的不绘制当作 delegate 规模证明。KDE/KWin 上
+可显式 `export LM_KWIN_FOCUS_TEST=1`：测试使用临时 one-shot KWin script
+激活自身 PID/title 的窗口，随即卸载。它不修改 KWin 配置，不随应用发布，也
+不伪造 `QGuiApplication::focusWindow()`。其他 compositor 应在专用 GUI test
+session 保持窗口实际活跃；不支持 Qt Android/读屏器时按报告记录 NOT RUN。
+
+## 所有权、线程和退出
+
+| 所在位置 | 责任及对象 |
+|---|---|
+| GUI thread | DocumentSession、CommandRegistry、QAbstractItemModel、Qt clipboard、48 MiB QImage cache、QML presentation |
+| GUI 进程 transport QThread | LibreOfficeEngine proxy、QLocalServer/Socket、QProcess；队列、启动／打开 deadline、退出和错误通知 |
+| 独立 helper 主线程 | QCoreApplication、IPC 读取／发送；不加载 QML，不创建 GUI |
+| helper worker QThread | 唯一 LOK Office/Document 所有者；unipoll 将此线程注册为 LibreOffice main thread；API 操作串行 |
+| Qt Quick render thread | QQuickItem::updatePaintNode 创建／复用 QSG texture nodes；仅使用同步期间提供的 native QImage 快照 |
+
+DocumentSession 显式拥有 proxy thread 和 helper 生命周期；QML 不持有裸 LOK
+pointer，backend 不查询 QML object tree。视图、命令和 session 使用 QObject
+properties/signals 交互；大模型为 C++ lazy models。
+
+IPC 为有版本的、最大 64 MiB 的长度前缀 QDataStream 帧。
+tile 是 C++ 原始像素字节，经 IPC 恢复 QImage 后进入 Scene Graph texture，
+没有 QML JavaScript copy、PNG/base64 编解码、QQuickPaintedItem 或每帧重开文档。
+当前有 native IPC copy，未宣称 zero-copy。
+
+回调带不可变 document epoch；关闭／重开会更新 epoch，旧回调和旧 tile revision
+被丢弃。最新 paint ticket 可取消过时批次，缓存按 revision/zoom/DPR/位置区分。
+callback context 保留到 Office teardown，避免悬空引用。
+command 的 enabled/checked/value 来自 UNO callback。按钮／菜单按 enabled
+执行；键盘快捷键在 session ready 时把 intent 交给串行 backend，由 Core
+检查实际状态，防止 Ctrl+A 后尚未返回的 Copy enabled callback 使 Ctrl+C
+绕入内部剪贴板。没有真实选择时 copy/cut 不覆盖 Qt clipboard。
+
+helper 的 Qt 分发只接收操作；每次 LibreOffice poll 执行一条 native 操作后返回
+VCL，让派生 accelerator 事件和 callback flush 在下一条输入前得到处理。
+native 操作的嵌套 yield 不可执行下一条操作，避免加载／绘制中重入 close。
+等待使用 LibreOffice 给出的 timer deadline、Qt queued event 和 dispatcher wakeup，
+没有固定 sleep 或轮询文档状态。
+初始化必须先进入 runLoop，让 Desktop::Main 完成，然后加载文档。
+
+正常关闭在销毁 document 前注销 callback，随后退出 LOK loop、销毁 Office、
+清理线程和 socket，发送 Stopped 确认。仅 helper 在资源释放后使用 `_Exit`，
+跳过本轮复现出的 SwAutoCorrect/clipboard 全局 atexit 崩溃；GUI 正常退出。
+10 秒退出 deadline 是故障保护，超过才 kill，不用固定延迟猜测关闭完成。
+helper 异常退出会使 session 进入错误状态；下一次 open 启动新 helper。
+崩溃恢复不恢复未保存内容，当前实验未实现 autosave/recovery 产品策略。
+
+## 发布 runtime 的后续构建边界
+
+1. 以 `libreoffice-25.8.3.2` / 本轮验证的 core commit 为候选基线，锁定完整
+   source commit、补丁、compiler、SDK、依赖和配置；不能仅锁 major version。
+2. 在干净 CI/container 构建 Core/LOK，禁止直接把当前历史 runtime 当发布产物。
+3. CI 为每个目标生成包含 program/share、依赖、许可证、build metadata、
+   manifest 和 SHA256 的 versioned artifact。
+4. 对该 artifact 运行本实验，尤其 Unicode 路径、IME、runLoop、close/reopen 和
+   正常退出；不符合契约的 runtime 必须拒绝进入发布。
+5. application packaging 将匹配的 artifact 放入 `app/runtime/libreoffice`，
+   同时带上匹配的 `lm-lok-worker`。正式启动禁止系统回退。
+
+本轮没有构建整个 LibreOffice，没有启动远程 CI，没有制作最终 installer。
+未来 DrawingLayer → display list → GPU renderer 可作为单独研究；当前只验证
+public Qt Quick Scene Graph + paintTile，不能以该研究阻塞本实验。
