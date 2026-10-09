@@ -1,4 +1,5 @@
 #pragma once
+#include "DocumentInputAdapter.h"
 #include "DocumentSession.h"
 #include "commands/CommandRegistry.h"
 #include <QQuickItem>
@@ -13,7 +14,21 @@ class ModernDocumentView : public QQuickItem {
   Q_PROPERTY(qreal scrollX READ scrollX WRITE setScrollX NOTIFY viewportChanged)
   Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY viewportChanged)
   Q_PROPERTY(QString preedit READ preedit NOTIFY preeditChanged)
+  Q_PROPERTY(int preeditCursorPosition READ preeditCursorPosition NOTIFY
+                 preeditChanged)
+  Q_PROPERTY(
+      bool preeditCursorVisible READ preeditCursorVisible NOTIFY preeditChanged)
   Q_PROPERTY(int visibleTileCount READ visibleTileCount NOTIFY frameChanged)
+  Q_PROPERTY(bool selectionHandlesVisible READ selectionHandlesVisible NOTIFY
+                 selectionHandlesChanged)
+  Q_PROPERTY(QRectF selectionStartHandle READ selectionStartHandle NOTIFY
+                 selectionHandlesChanged)
+  Q_PROPERTY(QRectF selectionEndHandle READ selectionEndHandle NOTIFY
+                 selectionHandlesChanged)
+  Q_PROPERTY(QColor selectionColor READ selectionColor WRITE setSelectionColor
+                 NOTIFY visualStyleChanged)
+  Q_PROPERTY(QColor caretColor READ caretColor WRITE setCaretColor NOTIFY
+                 visualStyleChanged)
 public:
   explicit ModernDocumentView(QQuickItem *parent = nullptr);
   DocumentSession *session() const { return m_session; }
@@ -23,10 +38,23 @@ public:
   qreal scrollX() const { return m_scrollX; }
   qreal contentHeight() const;
   QString preedit() const { return m_preedit; }
+  int preeditCursorPosition() const { return m_preeditCursor; }
+  bool preeditCursorVisible() const { return m_preeditCursorVisible; }
   int visibleTileCount() const { return m_tiles.size(); }
   void setZoom(qreal zoom);
   void setScrollY(qreal y);
   void setScrollX(qreal x);
+  QRectF caretItemRectangle() const { return m_caret; }
+  QPointF documentToItem(QPointF point) const;
+  QRectF documentRectToItem(QRectF rect) const;
+  bool selectionHandlesVisible() const;
+  QRectF selectionStartHandle() const;
+  QRectF selectionEndHandle() const;
+  void revealCaret();
+  QColor selectionColor() const { return m_selectionColor; }
+  QColor caretColor() const { return m_caretColor; }
+  void setSelectionColor(QColor color);
+  void setCaretColor(QColor color);
   QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
   Q_INVOKABLE void refresh();
   Q_INVOKABLE void zoomToFit();
@@ -37,6 +65,10 @@ signals:
   void frameChanged();
   void contextMenuRequested(QPointF position);
   void dropReceived(QString kind);
+  void inputMethodRejected(QString reason);
+  void selectionHandlesChanged();
+  void stylusRecognized(qreal pressure, int pointerType);
+  void visualStyleChanged();
 
 protected:
   QSGNode *updatePaintNode(QSGNode *, UpdatePaintNodeData *) override;
@@ -52,6 +84,8 @@ protected:
   void focusOutEvent(QFocusEvent *) override;
   void dragEnterEvent(QDragEnterEvent *) override;
   void dropEvent(QDropEvent *) override;
+  void touchEvent(QTouchEvent *) override;
+  bool event(QEvent *) override;
 
 private:
   struct VisibleTile {
@@ -65,13 +99,23 @@ private:
   void postMouse(QMouseEvent *, int type, int count = 1);
   void postKey(QKeyEvent *, int type);
   void updateCaret();
+  void updateSelectionHandles();
+  void setZoomAt(qreal zoom, QPointF position);
+  void clickDocument(QPointF position, int count);
+  bool validateReplacement(QInputMethodEvent *, QString *reason) const;
   DocumentSession *m_session = nullptr;
   CommandRegistry *m_commands = nullptr;
   qreal m_zoom = 1, m_scrollY = 0, m_scrollX = 0;
   bool m_refreshScheduled = false;
   QString m_preedit;
+  int m_preeditCursor = 0;
+  bool m_preeditCursorVisible = true;
   QList<VisibleTile> m_tiles;
   QList<QRectF> m_selections;
   QRectF m_caret;
+  QRectF m_selectionStart, m_selectionEnd;
+  bool m_touchSelection = false;
+  QColor m_selectionColor{45, 110, 200, 65}, m_caretColor{"#204d80"};
+  DocumentInputAdapter m_input;
 };
 } // namespace lm

@@ -1,4 +1,5 @@
 #include "RuntimeConfig.h"
+#include "RuntimeManifest.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -29,12 +30,16 @@ RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
                                   : explicitRoot;
   if (c.root.isEmpty()) {
     c.root = QCoreApplication::applicationDirPath() + "/runtime/libreoffice";
+    c.requireManifest = true;
     if (!QFileInfo::exists(c.root) && allowSystem) {
       c.root = "/usr/lib/libreoffice";
       c.systemFallback = true;
+      c.requireManifest = false;
     }
   }
   c.root = QDir(c.root).absolutePath();
+  c.requireManifest |=
+      qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0;
   c.profile = qEnvironmentVariable("LM_LO_PROFILE");
   if (c.profile.isEmpty())
     c.profile =
@@ -59,7 +64,7 @@ QString RuntimeConfig::validate() const {
     return "Personal LibreOffice profile is forbidden";
   if (target == runtimeRoot || target.startsWith(runtimeRoot + '/'))
     return "Profile must be outside the runtime";
-  return {};
+  return RuntimeManifest::verify(root, requireManifest);
 }
 void RuntimeConfig::configureEnvironment() const {
   qputenv("URE_BOOTSTRAP",

@@ -9,7 +9,7 @@ void EngineChannel::send(Message type, const QVariantMap &payload) {
   QByteArray body;
   QDataStream data(&body, QIODevice::WriteOnly);
   data.setVersion(QDataStream::Qt_6_8);
-  data << quint16(1) << quint16(type) << payload;
+  data << quint16(2) << quint16(type) << payload;
   QByteArray frame;
   QDataStream header(&frame, QIODevice::WriteOnly);
   header << quint32(body.size());
@@ -36,8 +36,8 @@ void EngineChannel::read() {
     QVariantMap payload;
     data >> version >> type >> payload;
     m_buffer.remove(0, length + 4);
-    if (version != 1 || data.status() != QDataStream::Ok ||
-        type > quint16(Message::Stopped)) {
+    if (version != 2 || data.status() != QDataStream::Ok ||
+        type > quint16(Message::Initialized)) {
       emit protocolError("Invalid engine protocol");
       return;
     }

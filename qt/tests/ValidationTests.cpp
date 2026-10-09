@@ -158,7 +158,7 @@ private slots:
     metrics["platform"] = QGuiApplication::platformName();
     metrics["dpr"] = window->devicePixelRatio();
     metrics["graphicsApi"] = int(window->rendererInterface()->graphicsApi());
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
                              20000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
@@ -301,6 +301,10 @@ private slots:
     context->setFocusObject(view);
     context->update(Qt::ImQueryAll);
     controller.call("SetCurrentIM", "pinyin");
+    QTRY_COMPARE_WITH_TIMEOUT(
+        QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
+        QString("pinyin"), 3000);
+    QSignalSpy rejected(view, &lm::ModernDocumentView::inputMethodRejected);
     auto native = [&](uint keyval, int qtkey, QString text) {
       for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
         QKeyEvent key(type, qtkey, Qt::NoModifier, 0, keyval, 0, text);
@@ -311,7 +315,11 @@ private slots:
     };
     for (char c : QByteArray("nihao"))
       native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
-    QTRY_VERIFY_WITH_TIMEOUT(!view->preedit().isEmpty(), 3000);
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        !view->preedit().isEmpty(),
+        qPrintable(rejected.isEmpty() ? QString("No preedit event")
+                                      : rejected.first().first().toString()),
+        3000);
     metrics["fcitxPreedit"] = view->preedit();
     screenshot("fcitx-composition");
     QVERIFY(!view->inputMethodQuery(Qt::ImCursorRectangle).toRectF().isEmpty());
@@ -391,7 +399,8 @@ private slots:
     session->save(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.odt"));
     QVERIFY(saved.wait(10000));
     QVERIFY(saved.first().first().toBool());
-    session->open(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.odt"));
+    session->open(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.odt"),
+                  true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     commands->trigger("edit.selectAll");
     QTest::qWait(150);
@@ -400,7 +409,8 @@ private slots:
     session->save(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.docx"));
     QVERIFY(saved.wait(10000));
     QVERIFY(saved.first().first().toBool());
-    session->open(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.docx"));
+    session->open(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.docx"),
+                  true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     commands->trigger("edit.selectAll");
     QTest::qWait(100);
@@ -408,7 +418,7 @@ private slots:
     metrics["odtDocxRoundtripVerified"] = true;
     // Construct a document with an explicit, uniform bold run. The preceding
     // Heading/clipboard roundtrip may legitimately contain mixed attributes.
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
     resetText("Bold bootstrap");
@@ -426,7 +436,7 @@ private slots:
     session->save(boldPath);
     QVERIFY(saved.wait(10000));
     QVERIFY(saved.first().first().toBool());
-    session->open(boldPath);
+    session->open(boldPath, true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 5000);
@@ -458,7 +468,7 @@ private slots:
     metrics["typedSaveAndStyleStateVerified"] = true;
   }
   void commandSurfaces() {
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
     auto *palette = window->findChild<QObject *>("commandPalette");
@@ -495,8 +505,13 @@ private slots:
     QTest::qWait(80);
     before = commands->get("writer.bold")->checked;
     QQuickItem *menuItem = nullptr;
-    QVERIFY(QMetaObject::invokeMethod(
-        menu, "itemAt", Q_RETURN_ARG(QQuickItem *, menuItem), Q_ARG(int, 3)));
+    for (int i = 0; i < menu->property("count").toInt(); ++i) {
+      QQuickItem *item = nullptr;
+      QVERIFY(QMetaObject::invokeMethod(
+          menu, "itemAt", Q_RETURN_ARG(QQuickItem *, item), Q_ARG(int, i)));
+      if (item && item->objectName() == "menu-writer.bold")
+        menuItem = item;
+    }
     clickItem(menuItem);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
                              5000);
@@ -506,9 +521,13 @@ private slots:
     QTest::qWait(80);
     before = commands->get("writer.bold")->checked;
     QQuickItem *contextItem = nullptr;
-    QVERIFY(QMetaObject::invokeMethod(context, "itemAt",
-                                      Q_RETURN_ARG(QQuickItem *, contextItem),
-                                      Q_ARG(int, 3)));
+    for (int i = 0; i < context->property("count").toInt(); ++i) {
+      QQuickItem *item = nullptr;
+      QVERIFY(QMetaObject::invokeMethod(
+          context, "itemAt", Q_RETURN_ARG(QQuickItem *, item), Q_ARG(int, i)));
+      if (item && item->objectName() == "menu-writer.bold")
+        contextItem = item;
+    }
     clickItem(contextItem);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
                              5000);
@@ -742,7 +761,7 @@ private slots:
     QInputMethodEvent pending("cancel on close", {});
     QCoreApplication::sendEvent(view, &pending);
     QVERIFY(!view->preedit().isEmpty());
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
     QVERIFY(view->preedit().isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
@@ -751,7 +770,7 @@ private slots:
     const int reopenCount =
         qMax(80, qEnvironmentVariableIntValue("LM_REOPEN_COUNT"));
     for (int i = 0; i < reopenCount; ++i) {
-      session->open(QUrl::fromLocalFile(document));
+      session->open(QUrl::fromLocalFile(document), true);
       QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
       view->setZoom(i % 2 ? 1.5 : 1);
       QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
@@ -764,12 +783,12 @@ private slots:
     metrics["reopenHelperRssAfterMiB"] = rssMiB(session->engineProcessId());
     metrics["reopenHelperRssSamplesMiB"] = rssSamples;
     QVERIFY(rssSamples.last().toDouble() - rssSamples.first().toDouble() < 24);
-    session->open(QUrl::fromLocalFile(work.path() + "/missing.odt"));
+    session->open(QUrl::fromLocalFile(work.path() + "/missing.odt"), true);
     QTRY_VERIFY_WITH_TIMEOUT(!session->error().isEmpty(), 10000);
     QVERIFY(!session->ready());
-    session->open(QUrl::fromLocalFile(document));
-    session->close();
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
+    session->close(true);
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
     QVERIFY(session->error().isEmpty());
@@ -781,7 +800,7 @@ private slots:
     QVERIFY(::kill(pid, SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 5000);
     QVERIFY(!session->error().isEmpty());
-    session->open(QUrl::fromLocalFile(document));
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
     QVERIFY(session->engineProcessId() != pid);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);

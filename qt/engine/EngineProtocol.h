@@ -25,7 +25,13 @@ enum class Message : quint16 {
   SelectionReady,
   ClipboardReady,
   Saved,
-  Stopped
+  Stopped,
+  Closed,
+  TextContext,
+  ReplaceContext,
+  ReplacementResult,
+  SelectionHandle,
+  Initialized
 };
 class EngineChannel : public QObject {
   Q_OBJECT

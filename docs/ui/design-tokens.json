@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "language": "LibreOffice Modern Productivity Language",
+  "status": "implemented semantic tokens plus explicitly reserved tokens",
+  "units": {
+    "length": "Qt logical pixel (dp); never physical pixel",
+    "font": "Qt font pixelSize in logical pixels",
+    "time": "milliseconds",
+    "color": "sRGB #RRGGBB",
+    "scale": "dimensionless"
+  },
+  "configuration": {
+    "skin": [
+      "loModern",
+      "material3"
+    ],
+    "colorMode": [
+      "light",
+      "dark",
+      "followSystem"
+    ],
+    "density": [
+      "compact",
+      "standard",
+      "touch"
+    ],
+    "highContrast": "boolean independent override",
+    "language": [
+      "en",
+      "zh"
+    ],
+    "systemNative": "Future research; platform style chosen before QML registration"
+  },
+  "colors": {
+    "loModern": {
+      "light": {
+        "background": "#eef1f5",
+        "surface": "#ffffff",
+        "elevated": "#f5f7fa",
+        "text": "#243044",
+        "muted": "#56647a",
+        "border": "#7c899c",
+        "accent": "#246c50",
+        "selected": "#dcefe5",
+        "error": "#a32c28",
+        "warning": "#775000",
+        "success": "#246c50",
+        "onAccent": "#ffffff"
+      },
+      "dark": {
+        "background": "#161a20",
+        "surface": "#222832",
+        "elevated": "#2a3340",
+        "text": "#e8edf4",
+        "muted": "#aebacc",
+        "border": "#6a7689",
+        "accent": "#8dcbb0",
+        "selected": "#3c4d61",
+        "error": "#ffb4ab",
+        "warning": "#ffd994",
+        "success": "#8dcbb0",
+        "onAccent": "#17201b"
+      }
+    },
+    "material3": {
+      "light": {
+        "background": "#eef1f5",
+        "surface": "#ffffff",
+        "elevated": "#edf0ff",
+        "text": "#243044",
+        "muted": "#56647a",
+        "border": "#7c899c",
+        "accent": "#505da4",
+        "selected": "#dfe3ff",
+        "error": "#a32c28",
+        "warning": "#775000",
+        "success": "#246c50",
+        "onAccent": "#ffffff"
+      },
+      "dark": {
+        "background": "#161a20",
+        "surface": "#222832",
+        "elevated": "#2a3340",
+        "text": "#e8edf4",
+        "muted": "#aebacc",
+        "border": "#6a7689",
+        "accent": "#bbc3ff",
+        "selected": "#3c4d61",
+        "error": "#ffb4ab",
+        "warning": "#ffd994",
+        "success": "#8dcbb0",
+        "onAccent": "#17201b"
+      }
+    },
+    "highContrast": {
+      "light": {
+        "background": "#ffffff",
+        "surface": "#ffffff",
+        "elevated": "#ffffff",
+        "text": "#000000",
+        "muted": "#000000",
+        "border": "#000000",
+        "accent": "#000099",
+        "selected": "#e6e6ff",
+        "error": "#000000",
+        "warning": "#000000",
+        "success": "#000000",
+        "onAccent": "#ffffff"
+      },
+      "dark": {
+        "background": "#000000",
+        "surface": "#000000",
+        "elevated": "#000000",
+        "text": "#ffffff",
+        "muted": "#ffffff",
+        "border": "#ffffff",
+        "accent": "#ffff00",
+        "selected": "#242400",
+        "error": "#ffffff",
+        "warning": "#ffffff",
+        "success": "#ffffff",
+        "onAccent": "#17201b"
+      }
+    }
+  },
+  "typography": {
+    "body": 14,
+    "small": 12,
+    "heading": 20,
+    "fontFamily": "Qt platform application default with platform fallback; fixture font choices are not office font inventory"
+  },
+  "density": {
+    "compact": {
+      "controlHeight": 30,
+      "rowHeight": 28,
+      "spacing": 6,
+      "pageMargin": 12,
+      "controlPadding": 8
+    },
+    "standard": {
+      "controlHeight": 36,
+      "rowHeight": 34,
+      "spacing": 10,
+      "pageMargin": 16,
+      "controlPadding": 12
+    },
+    "touch": {
+      "controlHeight": 48,
+      "rowHeight": 48,
+      "spacing": 10,
+      "pageMargin": 16,
+      "controlPadding": 12
+    }
+  },
+  "corners": {
+    "loModern": 5,
+    "material3": 14,
+    "highContrast": 0
+  },
+  "sizes": {
+    "panelWidth": 260,
+    "navigatorFixtureWidth": 220,
+    "icon": 18,
+    "touchIcon": 22,
+    "minimumWindowWidth": 360,
+    "minimumWindowHeight": 500
+  },
+  "focus": {
+    "width": 2,
+    "highContrastWidth": 3,
+    "role": "accent",
+    "normalTextContrastMinimum": 4.5,
+    "focusContrastMinimum": 3
+  },
+  "elevation": {
+    "implementation": "surface + outline; no shadow",
+    "shadow": "reserved, not implemented"
+  },
+  "motion": {
+    "normalDuration": 120,
+    "highContrastDuration": 0,
+    "implementation": "reserved; no control animation required or claimed"
+  },
+  "states": {
+    "normal": {
+      "fill": "surface",
+      "text": "text",
+      "outline": "border"
+    },
+    "hover": {
+      "fill": "elevated"
+    },
+    "pressed": {
+      "fill": "selected"
+    },
+    "checked": {
+      "fill": "selected",
+      "semanticState": "Qt checked true"
+    },
+    "disabled": {
+      "text": "muted",
+      "backgroundOpacity": 0.7,
+      "semanticState": "Qt enabled false"
+    },
+    "focus": {
+      "outline": "accent",
+      "width": "focus.width"
+    }
+  },
+  "icons": {
+    "implementation": "semantic glyph IDs from registry at 18/22 px; production SVG replacement reserved",
+    "productionIconSet": "Future research; no additional icon framework"
+  },
+  "source": "qt/qml/components/LmTheme.qml; implemented values regression tested by DesignLabTests"
+}

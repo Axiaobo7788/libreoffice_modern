@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 Menu {
     id: root
-    property list<string> commandIds: ["edit.copy", "edit.cut", "edit.paste", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
+    property list<string> commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
     width: 250
     background: Rectangle { color: LmTheme.surface; border.color: LmTheme.border; radius: LmTheme.radius }
     Repeater {
@@ -11,13 +11,13 @@ Menu {
             required property string modelData
             readonly property QtObject command: commandRegistry.get(modelData)
             objectName: "menu-" + modelData
-            text: command.label + "   " + command.shortcut
+            text: LmTheme.commandLabel(command) + "   " + command.shortcut
             enabled: command.enabled
             checked: command.checked
             implicitHeight: LmTheme.rowHeight
-            Accessible.name: command.label
+            Accessible.name: LmTheme.commandLabel(command)
             onTriggered: commandRegistry.trigger(modelData)
-            contentItem: Text { text: parent.text; color: LmTheme.text; verticalAlignment: Text.AlignVCenter }
+            contentItem: Text { text: parent.text; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; radius: LmTheme.radius }
         }
     }

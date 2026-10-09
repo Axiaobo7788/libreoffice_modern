@@ -12,6 +12,7 @@
 class QLocalServer;
 class QLocalSocket;
 class QProcess;
+class QTemporaryDir;
 namespace lm {
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
@@ -20,7 +21,7 @@ public:
                              std::shared_ptr<std::atomic<quint64>> latest);
   ~LibreOfficeEngine() override;
   void open(const QString &path, quint64 epoch);
-  void close();
+  void close(quint64 epoch);
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
@@ -31,8 +32,11 @@ public:
   void paste(const QByteArray &bytes, const QByteArray &mime);
   void copy(bool cut);
   void selection();
-  void save(const QString &path);
+  void save(const QString &path, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
+  void replaceTextContext(const QString &expected, int cursor, int from,
+                          int length, const QString &commit);
+  void setSelectionHandle(bool start, QPoint twips);
 signals:
   void processStarted(qint64 pid);
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
@@ -43,7 +47,12 @@ signals:
              lm::TileBatch batch, double milliseconds);
   void selectionReady(quint64 epoch, QString text);
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
-  void saved(quint64 epoch, bool success);
+  void saved(quint64 epoch, quint64 request, bool success);
+  void closed(quint64 epoch);
+  void shutdownComplete(bool acknowledged);
+  void textContext(quint64 epoch, QByteArray paragraph, int cursor);
+  void replacementResult(quint64 epoch, QString error);
+  void initialized(quint64 epoch);
 
 private:
   void start();
@@ -58,5 +67,7 @@ private:
   QList<QPair<Message, QVariantMap>> m_pending;
   quint64 m_epoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;
+  bool m_shutdownInProgress = false;
+  std::unique_ptr<QTemporaryDir> m_profile;
 };
 } // namespace lm

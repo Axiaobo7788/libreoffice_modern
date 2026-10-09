@@ -10,8 +10,8 @@
 #include <functional>
 #include <memory>
 #include <vector>
-struct LibreOfficeKitStruct;
-struct LibreOfficeKitDocumentStruct;
+struct _LibreOfficeKit;
+struct _LibreOfficeKitDocument;
 namespace lm {
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
@@ -31,8 +31,12 @@ public:
   void paste(const QByteArray &bytes, const QByteArray &mime);
   void copy(bool cut);
   void selection();
-  void save(const QString &path);
+  void save(const QString &path, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
+  void refreshTextContext();
+  void replaceTextContext(const QString &expected, int cursor, int from,
+                          int length, const QString &commit);
+  void setSelectionHandle(bool start, QPoint twips);
   void enqueue(std::function<void()> operation);
 signals:
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
@@ -43,15 +47,18 @@ signals:
              lm::TileBatch batch, double milliseconds);
   void selectionReady(quint64 epoch, QString text);
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
-  void saved(quint64 epoch, bool success);
+  void saved(quint64 epoch, quint64 request, bool success);
   void stopped();
+  void textContext(quint64 epoch, QByteArray paragraph, int cursor);
+  void replacementResult(quint64 epoch, QString error);
+  void initialized(quint64 epoch);
 
 private:
   struct OfficeDelete {
-    void operator()(LibreOfficeKitStruct *) const;
+    void operator()(_LibreOfficeKit *) const;
   };
   struct DocumentDelete {
-    void operator()(LibreOfficeKitDocumentStruct *) const;
+    void operator()(_LibreOfficeKitDocument *) const;
   };
   struct CallbackContext {
     LibreOfficeWorker *engine;
@@ -62,14 +69,18 @@ private:
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);
   RuntimeConfig m_config;
-  std::unique_ptr<LibreOfficeKitStruct, OfficeDelete> m_office;
-  std::unique_ptr<LibreOfficeKitDocumentStruct, DocumentDelete> m_document;
+  std::unique_ptr<_LibreOfficeKit, OfficeDelete> m_office;
+  std::unique_ptr<_LibreOfficeKitDocument, DocumentDelete> m_document;
   std::vector<std::unique_ptr<CallbackContext>> m_contexts;
   std::shared_ptr<std::atomic<quint64>> m_latest;
   quint64 m_epoch = 0;
   bool m_loopRunning = false;
   bool m_stopping = false;
   bool m_executingOperation = false;
+  bool m_contextRefreshPending = false;
+  bool m_composing = false;
+  bool m_nonTextContext = false;
+  bool m_textContextKnown = false;
   std::deque<std::function<void()>> m_operations;
 };
 } // namespace lm

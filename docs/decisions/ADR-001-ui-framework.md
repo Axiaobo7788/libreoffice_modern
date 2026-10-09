@@ -4,7 +4,7 @@
 
 状态：**ACCEPT WITH CONDITIONS**
 
-范围：Architecture Validation；不授权开始正式 Writer 重写。
+范围：Architecture Validation / Foundation Hardening & UI Design v1；不授权开始正式 Writer 重写。
 
 ## 决策
 
@@ -29,7 +29,7 @@ LOK 生命周期、输入、剪贴板、UNO、命令状态、缓存和大模型�
 [validation report](../qml-architecture-validation.md)；重现步骤和线程所有权见
 [development guide](../validation-development.md)。
 
-## 进入正式 Writer 开发前的条件
+## Architecture Validation checkpoint 的条件
 
 | 条件 | 完成标准 | 本轮状态 |
 |---|---|---|
@@ -41,6 +41,36 @@ LOK 生命周期、输入、剪贴板、UNO、命令状态、缓存和大模型�
 这些条件属于 Core runtime、我们自己的 bridge 和后续完整文档 integration。
 本轮没有证据表明 Qt Quick 无法合理承担这些边界。Android kit 不可用属于
 平台验证覆盖缺口，不构成 QML 架构失败。
+
+## Foundation v1 增补（保留条件接受）
+
+上述表格是 `05e6ccb` 的原始验证快照，保留作为历史证据。本阶段在同一
+Qt Quick / C++ / LOK helper 架构上补充 runtime manifest、匹配的 25.8 headers、
+实际加载路径检查、可重复 staging/package/relocation、保存 request/epoch/edit
+确认边界、未保存操作保护、崩溃与超时状态，以及同一 Shell 的 UI Design Lab。
+详见 [Foundation status](../foundation-status.md) 和
+[ADR-002](ADR-002-runtime-and-ui-boundaries.md)。
+
+当前条件更新如下：
+
+- 专用 runtime：本机哈希化打包与移动目录 Writer 启动有实际证据；历史构建
+  缺少干净构建配置、Java/Python 依赖闭合和再分发 source/notice 审查，发布仍阻塞。
+  本阶段实际复现了 unstable table ABI slot 错位 SIGSEGV，已以原版匹配 headers
+  与精确 Core build ID 拒绝未知组合，不能以 struct nSize 推断 ABI 兼容。
+- 生命周期：正常 close/stop、重复 reopen、保存失败/后续编辑确认、暂停与杀死
+  helper、冷启动前/重复 stop 和停止中析构均纳入原生测试；隔离 helper 的
+  `_Exit` 仍是受限策略，Core 全局 atexit 根因没有被修复。
+- IME：真实 fcitx5 + Wayland 回归继续保留，真实 focused paragraph 的 surrounding /
+  cursor / anchor / selection 与受限 ASCII replacement 已实现；未知 context 返回
+  无效 query。全文、Unicode replacement、reconversion、预编辑内部 glyph/caret
+  精确几何和物理候选窗验收仍未满足完整条件。
+- Accessibility：单个真实 focused paragraph 的公共 Qt text interface 与大文档
+  固定节点数已实现；全文惰性访问与布局、attributes、offset setters 仍阻塞，
+  Orca 不可用，不能由阶段性子集解除全文条件。
+- UI：规范、semantic components、双皮肤/三密度/响应式 Design Lab 和交互截图已
+  交付。Fixtures 不计入真实 Writer 功能；System Native 与移动平台仍有实际平台门槛。
+
+状态继续为 **ACCEPT WITH CONDITIONS**，没有升级为无条件 ACCEPT。
 
 ## 技术依据
 

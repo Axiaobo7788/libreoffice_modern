@@ -1,0 +1,24 @@
+{
+  "sourceTag": "libreoffice-25.8.3.2",
+  "sourceCommit": "f48bd21eb74b0791477f054da186b072e103d642",
+  "license": "MPL-2.0; original source notices retained",
+  "upstream": "https://github.com/LibreOffice/core/tree/libreoffice-25.8.3.2/include/LibreOfficeKit",
+  "files": [
+    {
+      "path": "LibreOfficeKit/LibreOfficeKit.h",
+      "sha256": "7ebe18577f3a6aa7b49635d092b6c64135d2d42cc30c713566fc87fc58278afd"
+    },
+    {
+      "path": "LibreOfficeKit/LibreOfficeKitEnums.h",
+      "sha256": "e9051ce6f4cbe3650afe679d8a757894db798a78afe2c45133b506c35cc78d83"
+    },
+    {
+      "path": "LibreOfficeKit/LibreOfficeKitInit.h",
+      "sha256": "b60a803e9e352c34d71136313499e0a62e47414a3d7ae54e3201816ad27196a3"
+    },
+    {
+      "path": "LibreOfficeKit/LibreOfficeKitTypes.h",
+      "sha256": "28700c222ef85b82a6b061f20516872f89c6bee4d0cbeb21de575793c1540064"
+    }
+  ]
+}

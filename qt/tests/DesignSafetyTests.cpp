@@ -1,0 +1,215 @@
+#include "commands/CommandSearchModel.h"
+#include "document/ModernDocumentView.h"
+#include "models/StressModels.h"
+#include <QFile>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTemporaryDir>
+#include <QtTest>
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <unistd.h>
+#endif
+class DesignSafetyTests : public QObject {
+  Q_OBJECT
+  QTemporaryDir work;
+  std::unique_ptr<lm::DocumentSession> session;
+  std::unique_ptr<lm::CommandRegistry> commands;
+  std::unique_ptr<lm::CommandSearchModel> search;
+  lm::StressTableModel table;
+  lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
+  lm::StressTreeModel navigator;
+  std::unique_ptr<QQmlApplicationEngine> engine;
+  QQuickWindow *window = nullptr;
+  QString file;
+  QStringList warnings;
+  QQuickItem *findItem(const QString &name, QQuickItem *parent = nullptr) {
+    if (!parent)
+      parent = window->contentItem();
+    if (parent->objectName() == name)
+      return parent;
+    for (auto *child : parent->childItems())
+      if (auto *found = findItem(name, child))
+        return found;
+    return nullptr;
+  }
+  void click(const QString &name) {
+    auto *item = findItem(name);
+    QVERIFY2(item, qPrintable(name));
+    QVERIFY(item->isEnabled());
+    QTest::mouseClick(
+        window, Qt::LeftButton, {},
+        item->mapToScene(QPointF(item->width() / 2, item->height() / 2))
+            .toPoint());
+  }
+  QObject *dialog() {
+    return window->findChild<QObject *>("unsavedDocumentDialog");
+  }
+  QString selectedText() {
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    return selection.wait(3000) ? selection.first().first().toString()
+                                : QString("<timeout>");
+  }
+private slots:
+  void initTestCase() {
+    QVERIFY(work.isValid());
+    const auto source = qEnvironmentVariable("LM_TEST_DOCUMENT");
+    QVERIFY2(QFile::exists(source),
+             "LM_TEST_DOCUMENT must point to the generated validation ODT");
+    file = work.path() + "/保护 unsaved.odt";
+    QVERIFY(QFile::copy(source, file));
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/profile";
+    QVERIFY2(config.validate().isEmpty(), qPrintable(config.validate()));
+    session = std::make_unique<lm::DocumentSession>(config);
+    commands = std::make_unique<lm::CommandRegistry>(session.get());
+    search = std::make_unique<lm::CommandSearchModel>(commands.get());
+    qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
+                                            "ModernDocumentView");
+    qmlRegisterUncreatableType<lm::DocumentSession>(
+        "Lm.Native", 1, 0, "DocumentSession", "Owned by C++");
+    qmlRegisterUncreatableType<lm::CommandRegistry>(
+        "Lm.Native", 1, 0, "CommandRegistry", "Owned by C++");
+    qmlRegisterUncreatableType<lm::Command>("Lm.Native", 1, 0, "Command",
+                                            "Owned by registry");
+    engine = std::make_unique<QQmlApplicationEngine>();
+    connect(engine.get(), &QQmlEngine::warnings, this,
+            [this](const QList<QQmlError> &errors) {
+              for (const auto &error : errors)
+                warnings.append(error.toString());
+            });
+    auto *context = engine->rootContext();
+    context->setContextProperty("documentSession", session.get());
+    context->setContextProperty("commandRegistry", commands.get());
+    context->setContextProperty("commandSearchModel", search.get());
+    context->setContextProperty("tableModel", &table);
+    context->setContextProperty("stylesModel", &styles);
+    context->setContextProperty("propertiesModel", &properties);
+    context->setContextProperty("navigatorModel", &navigator);
+    engine->load(QUrl::fromLocalFile(QStringLiteral(LM_QML_DIR "/Main.qml")));
+    QVERIFY2(!engine->rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
+    window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
+    QVERIFY(window);
+    window->requestActivate();
+    QVERIFY(dialog());
+    session->open(QUrl::fromLocalFile(file));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             15000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+  }
+  void cancelAndSaveConfirmation() {
+    session->paste("UiProtectedSaveMarker ");
+    QVERIFY(session->dirty());
+    QFile blocker(work.path() + "/save-parent-is-a-file");
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("blocking parent");
+    blocker.close();
+    QSignalSpy failed(session.get(), &lm::DocumentSession::saved);
+    session->save(QUrl::fromLocalFile(blocker.fileName() + "/failed.odt"));
+    QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 10000);
+    QVERIFY(!failed.first().first().toBool());
+    QVERIFY(session->dirty());
+    QVERIFY(!session->error().isEmpty());
+    auto *notice = findItem("documentErrorNotice");
+    QVERIFY(notice);
+    QTRY_VERIFY(notice->isVisible());
+    session->close();
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    click("protectionCancel");
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(session->ready());
+    QVERIFY(session->dirty());
+    session->close();
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    click("protectionSave");
+    QVERIFY(saved.wait(10000));
+    QVERIFY(saved.first().first().toBool());
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(!session->ready());
+    QVERIFY(!session->dirty());
+    QVERIFY(!window->property("waitingForSave").toBool());
+    QVERIFY(session->error().isEmpty());
+    session->open(QUrl::fromLocalFile(file));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    session->command(".uno:SelectAll");
+    QTRY_VERIFY_WITH_TIMEOUT(selectedText().contains("UiProtectedSaveMarker"),
+                             5000);
+  }
+  void crashRequiresExplicitDiscard() {
+#ifdef Q_OS_UNIX
+    session->paste("UiUnsavedCrashMarker ");
+    QVERIFY(session->dirty());
+    const auto oldPid = session->engineProcessId();
+    QVERIFY(oldPid > 0);
+    QCOMPARE(::kill(static_cast<pid_t>(oldPid), SIGKILL), 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(),
+                             5000);
+    QVERIFY(session->dirty());
+    QVERIFY(session->recoveryRequired());
+    session->open(QUrl::fromLocalFile(file));
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    auto *save = findItem("protectionSave");
+    QVERIFY(save);
+    QVERIFY(!save->isEnabled());
+    click("protectionCancel");
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(session->dirty());
+    QVERIFY(session->recoveryRequired());
+    session->open(QUrl::fromLocalFile(file));
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    click("protectionDiscard");
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             15000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+    QVERIFY(session->engineProcessId() != oldPid);
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->recoveryRequired());
+    session->command(".uno:SelectAll");
+    QTRY_VERIFY_WITH_TIMEOUT(selectedText().contains("UiProtectedSaveMarker"),
+                             5000);
+    QVERIFY(!selectedText().contains("UiUnsavedCrashMarker"));
+#else
+    QSKIP("Process termination fixture requires a supported platform adapter");
+#endif
+  }
+  void windowCloseCancelAndDiscard() {
+    session->paste("UiWindowCloseMarker ");
+    QVERIFY(session->dirty());
+    window->close();
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    QVERIFY(window->isVisible());
+    click("protectionCancel");
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(window->isVisible());
+    QVERIFY(session->dirty());
+    window->close();
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    click("protectionDiscard");
+    QTRY_VERIFY(!window->isVisible());
+    QVERIFY(!session->dirty());
+  }
+  void cleanupTestCase() {
+    QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    if (window)
+      window->hide();
+    engine.reset();
+    search.reset();
+    commands.reset();
+    session.reset();
+  }
+};
+int main(int argc, char **argv) {
+  QQuickStyle::setStyle("Basic");
+  QGuiApplication app(argc, argv);
+  app.setQuitOnLastWindowClosed(false);
+  app.setOrganizationName("LibreOfficeModern");
+  app.setApplicationName("DesignSafetyTests");
+  DesignSafetyTests tests;
+  return QTest::qExec(&tests, argc, argv);
+}
+#include "DesignSafetyTests.moc"

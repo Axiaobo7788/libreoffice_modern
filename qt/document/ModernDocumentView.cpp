@@ -1,4 +1,5 @@
 #include "ModernDocumentView.h"
+#include "DocumentAccessible.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QGuiApplication>
 #include <QInputMethod>
@@ -6,6 +7,7 @@
 #include <QQuickWindow>
 #include <QSGSimpleRectNode>
 #include <QSGSimpleTextureNode>
+#include <QTabletEvent>
 #include <QTimer>
 #include <cmath>
 namespace lm {
@@ -63,15 +65,56 @@ int keycode(int key) {
 }
 } // namespace
 ModernDocumentView::ModernDocumentView(QQuickItem *parent)
-    : QQuickItem(parent) {
+    : QQuickItem(parent), m_input(this) {
   setFlag(ItemHasContents);
   setFlag(ItemAcceptsInputMethod);
   setFlag(ItemAcceptsDrops);
   setAcceptedMouseButtons(Qt::AllButtons);
+  setAcceptTouchEvents(true);
   setActiveFocusOnTab(true);
   setClip(true);
   connect(this, &QQuickItem::windowChanged, this,
           [this] { scheduleRefresh(); });
+  installDocumentAccessibility(this);
+  connect(&m_input, &DocumentInputAdapter::tap, this, [this](QPointF p) {
+    m_touchSelection = false;
+    clickDocument(p, 1);
+    QGuiApplication::inputMethod()->show();
+    updateSelectionHandles();
+  });
+  connect(&m_input, &DocumentInputAdapter::longPress, this, [this](QPointF p) {
+    m_touchSelection = true;
+    clickDocument(p, 2);
+    emit contextMenuRequested(p);
+    updateSelectionHandles();
+  });
+  connect(&m_input, &DocumentInputAdapter::pan, this, [this](QPointF delta) {
+    setScrollY(m_scrollY - delta.y());
+    setScrollX(m_scrollX - delta.x());
+  });
+  connect(&m_input, &DocumentInputAdapter::pinch, this,
+          [this](qreal scale, QPointF center, QPointF delta) {
+            setZoomAt(m_zoom * scale, center);
+            setScrollY(m_scrollY - delta.y());
+            setScrollX(m_scrollX - delta.x());
+          });
+  connect(&m_input, &DocumentInputAdapter::selectionHandleMoved, this,
+          [this](bool start, QPointF p) {
+            if (m_session && m_session->ready())
+              m_session->setSelectionHandle(start, twips(p));
+          });
+  connect(&m_input, &DocumentInputAdapter::stylusInput, this,
+          [this](int phase, QPointF p, qreal pressure, int pointerType) {
+            emit stylusRecognized(pressure, pointerType);
+            if (!m_session || !m_session->ready())
+              return;
+            if (phase == 0)
+              forceActiveFocus(Qt::MouseFocusReason);
+            m_session->mouse(phase == 0   ? LOK_MOUSEEVENT_MOUSEBUTTONDOWN
+                             : phase == 2 ? LOK_MOUSEEVENT_MOUSEBUTTONUP
+                                          : LOK_MOUSEEVENT_MOUSEMOVE,
+                             twips(p), 1, phase == 3 ? 0 : 1, 0);
+          });
 }
 void ModernDocumentView::setSession(DocumentSession *s) {
   if (m_session == s)
@@ -87,17 +130,39 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     connect(s, &DocumentSession::changed, this, [this] {
       if (!m_session->ready()) {
         m_selections.clear();
+        m_selectionStart = m_selectionEnd = {};
+        m_touchSelection = false;
+        m_input.cancel();
+        updateSelectionHandles();
         if (!m_preedit.isEmpty()) {
           m_preedit.clear();
+          m_preeditCursor = 0;
+          m_preeditCursorVisible = true;
           QGuiApplication::inputMethod()->reset();
           emit preeditChanged();
         }
       }
+      updateCaret();
+      updateInputMethod(Qt::ImEnabled | Qt::ImQueryInput);
       emit viewportChanged();
       scheduleRefresh();
     });
     connect(s, &DocumentSession::caretChanged, this,
             &ModernDocumentView::updateCaret);
+    connect(s, &DocumentSession::textContextChanged, this,
+            [this] { updateInputMethod(Qt::ImQueryInput); });
+    connect(s, &DocumentSession::replacementRejected, this,
+            &ModernDocumentView::inputMethodRejected);
+    connect(s, &DocumentSession::selectionHandleGeometry, this,
+            [this](bool start, const QByteArray &bytes) {
+              const auto v = bytes.split(',');
+              QRectF r;
+              if (v.size() == 4)
+                r = QRectF(v[0].toDouble(), v[1].toDouble(), v[2].toDouble(),
+                           v[3].toDouble());
+              (start ? m_selectionStart : m_selectionEnd) = r;
+              updateSelectionHandles();
+            });
     connect(s, &DocumentSession::selectionGeometry, this,
             [this](const QByteArray &bytes) {
               m_selections.clear();
@@ -107,6 +172,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
                   m_selections.append(QRectF(v[0].toDouble(), v[1].toDouble(),
                                              v[2].toDouble(), v[3].toDouble()));
               }
+              updateSelectionHandles();
               update();
             });
     connect(s, &QObject::destroyed, this, [this] {
@@ -132,31 +198,113 @@ QPoint ModernDocumentView::twips(QPointF p) const {
   auto t = (p - origin()) * (15.0 / m_zoom);
   return {qRound(t.x()), qRound(t.y())};
 }
+QPointF ModernDocumentView::documentToItem(QPointF p) const {
+  return origin() + p * m_zoom / 15.0;
+}
+QRectF ModernDocumentView::documentRectToItem(QRectF r) const {
+  return QRectF(documentToItem(r.topLeft()), r.size() * m_zoom / 15.0);
+}
+void ModernDocumentView::revealCaret() {
+  const qreal margin = 16;
+  auto r = documentRectToItem(m_session ? m_session->caret() : QRectF());
+  if (r.height() <= 0)
+    return;
+  r.setWidth(qMax(1.5, r.width()));
+  if (r.top() < margin)
+    setScrollY(m_scrollY + r.top() - margin);
+  else if (r.bottom() > height() - margin)
+    setScrollY(m_scrollY + r.bottom() - height() + margin);
+  r = documentRectToItem(m_session->caret());
+  if (r.left() < margin)
+    setScrollX(m_scrollX + r.left() - margin);
+  else if (r.right() > width() - margin)
+    setScrollX(m_scrollX + r.right() - width() + margin);
+}
+bool ModernDocumentView::selectionHandlesVisible() const {
+  return m_touchSelection && !m_selections.isEmpty() &&
+         m_selectionStart.height() > 0 && m_selectionEnd.height() > 0;
+}
+QRectF ModernDocumentView::selectionStartHandle() const {
+  if (!selectionHandlesVisible())
+    return {};
+  const auto p = documentRectToItem(m_selectionStart).bottomLeft();
+  return QRectF(p - QPointF(24, 0), QSizeF(48, 48));
+}
+QRectF ModernDocumentView::selectionEndHandle() const {
+  if (!selectionHandlesVisible())
+    return {};
+  const auto p = documentRectToItem(m_selectionEnd).bottomRight();
+  return QRectF(p - QPointF(24, 0), QSizeF(48, 48));
+}
+void ModernDocumentView::setSelectionColor(QColor color) {
+  if (color == m_selectionColor || !color.isValid())
+    return;
+  m_selectionColor = color;
+  emit visualStyleChanged();
+  update();
+}
+void ModernDocumentView::setCaretColor(QColor color) {
+  if (color == m_caretColor || !color.isValid())
+    return;
+  m_caretColor = color;
+  emit visualStyleChanged();
+  update();
+}
+void ModernDocumentView::updateSelectionHandles() {
+  m_input.setSelectionHandles(selectionStartHandle(), selectionEndHandle());
+  emit selectionHandlesChanged();
+  update();
+}
+void ModernDocumentView::clickDocument(QPointF p, int count) {
+  if (!m_session || !m_session->ready())
+    return;
+  forceActiveFocus(Qt::MouseFocusReason);
+  m_session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, twips(p), count, 1, 0);
+  m_session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, twips(p), count, 1, 0);
+}
 void ModernDocumentView::zoomToFit() {
   if (m_session && m_session->ready() && m_session->documentSize().width() > 0)
     setZoom((width() - 32) * 15.0 / m_session->documentSize().width());
 }
 void ModernDocumentView::setZoom(qreal z) {
+  if (!std::isfinite(z))
+    return;
   z = qBound(0.25, z, 3.0);
   if (qFuzzyCompare(z, m_zoom))
     return;
   m_scrollY = (m_scrollY + height() / 2) * z / m_zoom - height() / 2;
   m_zoom = z;
   m_scrollY = qBound(0.0, m_scrollY, qMax(0.0, contentHeight() - height()));
+  const auto widthTwips = m_session ? m_session->documentSize().width() : 0;
+  m_scrollX =
+      qBound(0.0, m_scrollX, qMax(0.0, widthTwips * z / 15.0 + 32 - width()));
   emit viewportChanged();
   scheduleRefresh();
   updateCaret();
+  updateSelectionHandles();
+}
+void ModernDocumentView::setZoomAt(qreal z, QPointF position) {
+  const auto documentPoint = (position - origin()) * (15.0 / m_zoom);
+  setZoom(z);
+  const auto after = documentToItem(documentPoint);
+  setScrollX(m_scrollX + after.x() - position.x());
+  setScrollY(m_scrollY + after.y() - position.y());
 }
 void ModernDocumentView::setScrollY(qreal y) {
+  if (!std::isfinite(y))
+    return;
   y = qBound(0.0, y, qMax(0.0, contentHeight() - height()));
   if (qFuzzyCompare(y, m_scrollY))
     return;
   m_scrollY = y;
   emit viewportChanged();
   scheduleRefresh();
-  updateInputMethod(Qt::ImCursorRectangle);
+  updateCaret();
+  updateSelectionHandles();
 }
 void ModernDocumentView::setScrollX(qreal x) {
+  if (!std::isfinite(x))
+    return;
   const auto w =
       m_session ? m_session->documentSize().width() * m_zoom / 15.0 : 0;
   x = qBound(0.0, x, qMax(0.0, w + 32 - width()));
@@ -165,7 +313,8 @@ void ModernDocumentView::setScrollX(qreal x) {
   m_scrollX = x;
   emit viewportChanged();
   scheduleRefresh();
-  updateInputMethod(Qt::ImCursorRectangle);
+  updateCaret();
+  updateSelectionHandles();
 }
 void ModernDocumentView::geometryChange(const QRectF &n, const QRectF &o) {
   QQuickItem::geometryChange(n, o);
@@ -173,6 +322,8 @@ void ModernDocumentView::geometryChange(const QRectF &n, const QRectF &o) {
   setScrollX(m_scrollX);
   scheduleRefresh();
   emit viewportChanged();
+  updateCaret();
+  updateSelectionHandles();
 }
 void ModernDocumentView::scheduleRefresh() {
   if (m_refreshScheduled)
@@ -266,14 +417,21 @@ QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
     auto *n =
         new QSGSimpleRectNode(QRectF(origin() + r.topLeft() * m_zoom / 15.0,
                                      r.size() * m_zoom / 15.0),
-                              QColor(45, 110, 200, 65));
+                              m_selectionColor);
     root->appendChildNode(n);
   }
   if (hasActiveFocus() && m_session && m_session->ready() &&
-      !m_caret.isEmpty()) {
+      !m_caret.isEmpty() && (m_preedit.isEmpty() || m_preeditCursorVisible)) {
     auto r = m_caret;
     r.setWidth(qMax(1.5, r.width()));
-    root->appendChildNode(new QSGSimpleRectNode(r, QColor("#204d80")));
+    root->appendChildNode(new QSGSimpleRectNode(r, m_caretColor));
+  }
+  if (selectionHandlesVisible()) {
+    for (const auto &target : {selectionStartHandle(), selectionEndHandle()}) {
+      const auto p = target.topLeft() + QPointF(18, 0);
+      root->appendChildNode(
+          new QSGSimpleRectNode(QRectF(p, QSizeF(12, 16)), m_caretColor));
+    }
   }
   return root;
 }
@@ -304,6 +462,10 @@ void ModernDocumentView::keyReleaseEvent(QKeyEvent *e) {
   postKey(e, LOK_KEYEVENT_KEYUP);
 }
 void ModernDocumentView::postMouse(QMouseEvent *e, int type, int count) {
+  if (!m_input.acceptsMouse(e->source())) {
+    e->accept();
+    return;
+  }
   if (!m_session || !m_session->ready()) {
     e->ignore();
     return;
@@ -317,6 +479,12 @@ void ModernDocumentView::postMouse(QMouseEvent *e, int type, int count) {
   e->accept();
 }
 void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
+  if (!m_input.acceptsMouse(e->source())) {
+    e->accept();
+    return;
+  }
+  m_touchSelection = false;
+  updateSelectionHandles();
   forceActiveFocus(Qt::MouseFocusReason);
   QGuiApplication::inputMethod()->show();
   if (e->button() == Qt::RightButton)
@@ -347,17 +515,62 @@ void ModernDocumentView::wheelEvent(QWheelEvent *e) {
   e->accept();
 }
 void ModernDocumentView::inputMethodEvent(QInputMethodEvent *e) {
+  if (qEnvironmentVariableIntValue("LM_INPUT_TRACE") == 1) {
+    qInfo() << "Document IME" << "ready" << (m_session && m_session->ready())
+            << "focus" << hasActiveFocus() << "preedit" << e->preeditString()
+            << "commit" << e->commitString() << "replacement"
+            << e->replacementStart() << e->replacementLength();
+    for (const auto &attribute : e->attributes())
+      qInfo() << "Document IME attribute" << int(attribute.type)
+              << attribute.start << attribute.length;
+  }
   if (!m_session || !m_session->ready()) {
     e->ignore();
     return;
   }
-  if (!e->commitString().isEmpty()) {
+  for (const auto &attribute : e->attributes()) {
+    if (attribute.type == QInputMethodEvent::Selection) {
+      emit inputMethodRejected(
+          QStringLiteral("LOK has no verified surrounding-selection setter"));
+      e->ignore();
+      return;
+    }
+  }
+  // Cursor describes presentation inside preedit, not a mutation of the
+  // surrounding document. Fcitx often places it before a converted candidate.
+  // Do not discard valid composition/commit because LOK cannot position that
+  // visual caret. Retain the requested presentation state; native glyph-range
+  // geometry/format styling remains a documented Kit limitation.
+  const bool replacement =
+      e->replacementStart() != 0 || e->replacementLength() != 0;
+  if (replacement) {
+    QString reason;
+    if (!validateReplacement(e, &reason)) {
+      emit inputMethodRejected(reason);
+      e->ignore();
+      return;
+    }
+    if (!m_session->replaceTextContext(
+            m_session->surroundingText(), m_session->cursorPosition(),
+            e->replacementStart(), e->replacementLength(), e->commitString())) {
+      e->ignore();
+      return;
+    }
+  } else if (!e->commitString().isEmpty()) {
     m_session->composition(LOK_EXT_TEXTINPUT, e->commitString());
     m_session->composition(LOK_EXT_TEXTINPUT_END, {});
   } else if (e->preeditString().isEmpty() && !m_preedit.isEmpty()) {
     m_session->composition(LOK_EXT_TEXTINPUT, {});
     m_session->composition(LOK_EXT_TEXTINPUT_END, {});
   }
+  m_preeditCursor = e->preeditString().size();
+  m_preeditCursorVisible = true;
+  for (const auto &attribute : e->attributes())
+    if (attribute.type == QInputMethodEvent::Cursor) {
+      m_preeditCursor =
+          qBound(0, attribute.start, int(e->preeditString().size()));
+      m_preeditCursorVisible = attribute.length != 0;
+    }
   m_preedit = e->preeditString();
   if (!m_preedit.isEmpty())
     m_session->composition(LOK_EXT_TEXTINPUT, m_preedit);
@@ -365,29 +578,114 @@ void ModernDocumentView::inputMethodEvent(QInputMethodEvent *e) {
   updateInputMethod(Qt::ImQueryInput);
   e->accept();
 }
+bool ModernDocumentView::validateReplacement(QInputMethodEvent *e,
+                                             QString *reason) const {
+  const auto fail = [reason](const QString &message) {
+    *reason = message;
+    return false;
+  };
+  if (!m_session->textContextValid())
+    return fail(QStringLiteral("No verified focused-paragraph context"));
+  if (!m_preedit.isEmpty())
+    return fail(QStringLiteral("Replacement during preedit is not supported"));
+  if (m_session->cursorPosition() != m_session->anchorPosition())
+    return fail(QStringLiteral(
+        "Replacement with an existing selection is not supported"));
+  const auto from = qint64(e->replacementStart());
+  const auto length = qint64(e->replacementLength());
+  const auto cursor = qint64(m_session->cursorPosition());
+  const auto text = m_session->surroundingText();
+  if (length < 0 || from > 0 || from + length < 0 || cursor + from < 0 ||
+      cursor + from + length > text.size())
+    return fail(QStringLiteral(
+        "Only in-paragraph replacement spanning the cursor is supported"));
+  const auto removed = text.mid(cursor + from, length);
+  for (const auto character : removed)
+    if (character.unicode() < 0x20 || character.unicode() > 0x7e)
+      return fail(QStringLiteral(
+          "Unicode replacement needs a verified UTF-16/grapheme range API"));
+  return true;
+}
 QVariant ModernDocumentView::inputMethodQuery(Qt::InputMethodQuery q) const {
+  // Qt surrounding text excludes preedit. The public LOK paragraph snapshot
+  // does not identify the composition's native range, so do not guess a slice.
+  const bool context =
+      m_session && m_session->textContextValid() && m_preedit.isEmpty();
+  const auto text = context ? m_session->surroundingText() : QString();
+  const auto cursor = context ? m_session->cursorPosition() : 0;
+  const auto anchor = context ? m_session->anchorPosition() : 0;
+  if (!context && (q == Qt::ImSurroundingText || q == Qt::ImCurrentSelection ||
+                   q == Qt::ImCursorPosition || q == Qt::ImAnchorPosition ||
+                   q == Qt::ImTextBeforeCursor || q == Qt::ImTextAfterCursor))
+    return QVariant(); // Unavailable context differs from a real empty
+                       // paragraph.
   switch (q) {
   case Qt::ImEnabled:
     return m_session && m_session->ready();
   case Qt::ImCursorRectangle:
     return m_caret;
   case Qt::ImAnchorRectangle:
+    if (context && cursor != anchor) {
+      auto rectangle = documentRectToItem(anchor < cursor ? m_selectionStart
+                                                          : m_selectionEnd);
+      if (rectangle.height() > 0) {
+        rectangle.setWidth(qMax(1.5, rectangle.width()));
+        return rectangle;
+      }
+      return QVariant(); // No invented anchor layout for an unavailable
+                         // endpoint.
+    }
     return m_caret;
   case Qt::ImHints:
     return int(Qt::ImhMultiLine);
   case Qt::ImSurroundingText:
+    return text;
   case Qt::ImCurrentSelection:
-    return QString();
+    return text.mid(qMin(cursor, anchor), qAbs(cursor - anchor));
+  case Qt::ImTextBeforeCursor:
+    return text.left(cursor);
+  case Qt::ImTextAfterCursor:
+    return text.mid(cursor);
   case Qt::ImCursorPosition:
+    return cursor;
   case Qt::ImAnchorPosition:
-    return 0;
+    return anchor;
+  case Qt::ImAbsolutePosition:
+    // LOK's position is relative to the focused paragraph, not the document.
+    return QVariant();
   default:
     return QQuickItem::inputMethodQuery(q);
   }
 }
-void ModernDocumentView::updateCaret() {
-  if (!m_session)
+void ModernDocumentView::touchEvent(QTouchEvent *e) {
+  if (!m_session || !m_session->ready()) {
+    m_input.cancel();
+    e->ignore();
     return;
+  }
+  m_input.touch(e->type(), e->points());
+  e->accept();
+}
+bool ModernDocumentView::event(QEvent *e) {
+  if (e->type() == QEvent::TabletPress || e->type() == QEvent::TabletMove ||
+      e->type() == QEvent::TabletRelease) {
+    auto *tablet = static_cast<QTabletEvent *>(e);
+    if (m_session && m_session->ready()) {
+      m_input.stylus(e->type(), tablet->position(), tablet->pressure(),
+                     tablet->pointerType());
+      tablet->accept();
+      return true;
+    }
+  }
+  return QQuickItem::event(e);
+}
+void ModernDocumentView::updateCaret() {
+  if (!m_session || !m_session->ready()) {
+    m_caret = {};
+    updateInputMethod(Qt::ImCursorRectangle);
+    update();
+    return;
+  }
   m_caret = QRectF(origin() + m_session->caret().topLeft() * m_zoom / 15.0,
                    m_session->caret().size() * m_zoom / 15.0);
   m_caret.setWidth(qMax(1.5, m_caret.width()));
@@ -395,10 +693,13 @@ void ModernDocumentView::updateCaret() {
   update();
 }
 void ModernDocumentView::focusOutEvent(QFocusEvent *e) {
+  m_input.cancel();
   if (!m_preedit.isEmpty() && m_session) {
     m_session->composition(LOK_EXT_TEXTINPUT, {});
     m_session->composition(LOK_EXT_TEXTINPUT_END, {});
     m_preedit.clear();
+    m_preeditCursor = 0;
+    m_preeditCursorVisible = true;
     emit preeditChanged();
   }
   QQuickItem::focusOutEvent(e);

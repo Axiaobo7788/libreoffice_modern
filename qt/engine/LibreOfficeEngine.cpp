@@ -1,11 +1,14 @@
 #include "LibreOfficeEngine.h"
 #include <QCoreApplication>
+#include <QDir>
 #include <QEventLoop>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QScopedValueRollback>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QUuid>
 #include <cstring>
@@ -21,6 +24,16 @@ void LibreOfficeEngine::start() {
     shutdown();
   m_stopping = false;
   m_stopped = false;
+  if (!QDir().mkpath(m_config.profile)) {
+    emit failed(m_epoch, "Cannot create isolated profile parent");
+    return;
+  }
+  m_profile =
+      std::make_unique<QTemporaryDir>(m_config.profile + "/helper-XXXXXX");
+  if (!m_profile->isValid()) {
+    emit failed(m_epoch, "Cannot create unique helper profile");
+    return;
+  }
   m_server = new QLocalServer(this);
   m_server->setSocketOptions(QLocalServer::UserAccessOption);
   const auto path =
@@ -50,11 +63,19 @@ void LibreOfficeEngine::start() {
   });
   m_process = new QProcess(this);
   auto env = QProcessEnvironment::systemEnvironment();
+  // The loader reads this before exec. Never inherit a second LO build or
+  // an injected preload into the helper; Qt deployment libraries are separate.
   env.insert("LD_LIBRARY_PATH",
-             m_config.root + "/program:" + env.value("LD_LIBRARY_PATH"));
+             m_config.root +
+                 "/program:" + QCoreApplication::applicationDirPath() + "/lib");
+  env.remove("LD_PRELOAD");
+  env.remove("UNO_PATH");
+  env.remove("URE_BOOTSTRAP");
   env.insert("LM_ENGINE_ENDPOINT", path);
   env.insert("LM_LO_RUNTIME", m_config.root);
-  env.insert("LM_LO_PROFILE", m_config.profile);
+  env.insert("LM_LO_PROFILE", m_profile->path());
+  env.insert("LM_RUNTIME_REQUIRE_MANIFEST",
+             m_config.requireManifest ? "1" : "0");
   m_process->setProcessEnvironment(env);
   connect(m_process, &QProcess::started, this,
           [this] { emit processStarted(m_process->processId()); });
@@ -117,15 +138,27 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   });
   send(Message::Open, {{"path", path}});
 }
-void LibreOfficeEngine::close() {
-  if (m_process)
+void LibreOfficeEngine::close(quint64 epoch) {
+  m_epoch = epoch;
+  m_openPending = false;
+  if (m_process && m_process->state() != QProcess::NotRunning)
     send(Message::Close);
+  else
+    emit closed(epoch);
 }
 void LibreOfficeEngine::shutdown() {
-  if (!m_process)
+  // A bounded exit wait processes MetaCalls. A destructor or repeated stop
+  // may reach this function while that wait is active; only its outer owner
+  // may delete the process/channel/profile and report completion.
+  if (m_shutdownInProgress)
     return;
+  QScopedValueRollback<bool> shuttingDown(m_shutdownInProgress, true);
+  // Cold/repeated stop and failed startup still need a completion signal.
+  // Otherwise Session's pending restart waits forever for an absent process.
+  if (!m_process)
+    m_stopped = true;
   m_stopping = true;
-  if (m_process->state() != QProcess::NotRunning) {
+  if (m_process && m_process->state() != QProcess::NotRunning) {
     send(Message::Shutdown);
     QEventLoop loop;
     QTimer timeout;
@@ -152,6 +185,10 @@ void LibreOfficeEngine::shutdown() {
   delete m_process;
   m_process = nullptr;
   m_pending.clear();
+  // Only the unique directory owned by this helper is removed, after its
+  // process has stopped. Never delete an arbitrary configured parent/profile.
+  m_profile.reset();
+  emit shutdownComplete(m_stopped);
 }
 void LibreOfficeEngine::paint(const QList<TileRequest> &requests, quint64 epoch,
                               quint64 ticket, quint64 revision) {
@@ -187,12 +224,25 @@ void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime) {
 }
 void LibreOfficeEngine::copy(bool cut) { send(Message::Copy, {{"cut", cut}}); }
 void LibreOfficeEngine::selection() { send(Message::Selection); }
-void LibreOfficeEngine::save(const QString &path) {
-  send(Message::Save, {{"path", path}});
+void LibreOfficeEngine::save(const QString &path, quint64 request) {
+  send(Message::Save,
+       {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
 void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
   send(Message::Viewport,
        {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips}});
+}
+void LibreOfficeEngine::replaceTextContext(const QString &expected, int cursor,
+                                           int from, int length,
+                                           const QString &commit) {
+  send(Message::ReplaceContext, {{"text", expected},
+                                 {"cursor", cursor},
+                                 {"from", from},
+                                 {"length", length},
+                                 {"commit", commit}});
+}
+void LibreOfficeEngine::setSelectionHandle(bool start, QPoint twips) {
+  send(Message::SelectionHandle, {{"start", start}, {"point", twips}});
 }
 void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   const auto epoch = p.value("epoch").toULongLong();
@@ -220,7 +270,20 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                         p.value("html").toByteArray());
     break;
   case Message::Saved:
-    emit saved(epoch, p.value("ok").toBool());
+    emit saved(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::Closed:
+    emit closed(epoch);
+    break;
+  case Message::TextContext:
+    emit textContext(epoch, p.value("paragraph").toByteArray(),
+                     p.value("cursor").toInt());
+    break;
+  case Message::ReplacementResult:
+    emit replacementResult(epoch, p.value("error").toString());
+    break;
+  case Message::Initialized:
+    emit initialized(epoch);
     break;
   case Message::Stopped:
     m_stopped = true;

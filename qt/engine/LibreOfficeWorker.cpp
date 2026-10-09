@@ -1,10 +1,13 @@
 #include "LibreOfficeWorker.h"
+#include "RuntimeManifest.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <QAbstractEventDispatcher>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QScopedValueRollback>
 #include <QTimer>
 #include <QUrl>
@@ -91,7 +94,32 @@ void LibreOfficeWorker::wake(void *context) {
 }
 void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   auto *c = static_cast<CallbackContext *>(data);
+  if (c->epoch != c->engine->m_epoch)
+    return;
+  if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED)
+    c->engine->m_nonTextContext = true;
+  else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
+           type == LOK_CALLBACK_A11Y_CARET_CHANGED) {
+    c->engine->m_nonTextContext = false;
+    c->engine->m_textContextKnown = true;
+  }
   emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
+  if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
+      type == LOK_CALLBACK_A11Y_CARET_CHANGED ||
+      type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
+      type == LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR ||
+      type == LOK_CALLBACK_A11Y_SELECTION_CHANGED) {
+    auto *worker = c->engine;
+    if (!worker->m_contextRefreshPending) {
+      worker->m_contextRefreshPending = true;
+      QMetaObject::invokeMethod(worker, [worker] {
+        worker->enqueue([worker] {
+          worker->m_contextRefreshPending = false;
+          worker->refreshTextContext();
+        });
+      });
+    }
+  }
 }
 void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
   close();
@@ -115,6 +143,15 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
       emit failed(epoch, "LibreOfficeKit initialization failed");
       return;
     }
+    char *version = m_office->pClass->getVersionInfo(m_office.get());
+    const auto error =
+        RuntimeManifest::validateVersion(QByteArray(version ? version : ""));
+    free(version);
+    if (!error.isEmpty()) {
+      emit failed(epoch, error);
+      shutdown();
+      return;
+    }
     // Desktop::Main installs SfxApplication before the first unipoll poll.
     // Loading before runLoop reaches that point dereferences an absent filter
     // matcher. Queue the load, then let the first poll execute it.
@@ -126,6 +163,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
     return;
   }
   auto *o = m_office.get();
+  emit initialized(epoch); // First poll follows Desktop::Main initialization.
   m_document.reset(o->pClass->documentLoad(
       o, QUrl::fromLocalFile(path).toEncoded().constData()));
   if (!m_document) {
@@ -137,6 +175,15 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
     return;
   }
   auto *d = m_document.get();
+  QStringList mappings;
+  if (const auto error =
+          RuntimeManifest::validateLoadedLibraries(m_config.root, &mappings);
+      !error.isEmpty()) {
+    close();
+    emit failed(epoch, error);
+    return;
+  }
+  qInfo().noquote() << "Validated LO mappings:" << mappings.join('\n');
   if (d->pClass->getDocumentType(d) != LOK_DOCTYPE_TEXT) {
     close();
     emit failed(epoch, "This validation lab supports Writer documents");
@@ -147,6 +194,8 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
   d->pClass->registerCallback(d, onCallback, context.get());
   m_contexts.push_back(
       std::move(context)); // Retain immutable contexts until office teardown.
+  if (LIBREOFFICEKIT_DOCUMENT_HAS(d, setAccessibilityState))
+    d->pClass->setAccessibilityState(d, d->pClass->getView(d), true);
   d->pClass->initializeForRendering(d,
                                     "{\"Author\":{\"type\":\"string\","
                                     "\"value\":\"Architecture Validation\"}}");
@@ -156,8 +205,80 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version));
   free(version);
+  refreshTextContext();
 }
-void LibreOfficeWorker::close() { m_document.reset(); }
+void LibreOfficeWorker::refreshTextContext() {
+  auto *d = m_document.get();
+  if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return;
+  if (m_nonTextContext) {
+    emit textContext(m_epoch, {}, -1);
+    return;
+  }
+  char *paragraph = d->pClass->getA11yFocusedParagraph(d);
+  const QByteArray payload(paragraph ? paragraph : "");
+  const auto object = QJsonDocument::fromJson(payload).object();
+  // The listener's construction defaults (empty content, position 0) do not
+  // prove an empty document paragraph. Until real focus/caret or nonempty
+  // native context is observed, expose context as unavailable.
+  m_textContextKnown |= !object.value("content").toString().isEmpty();
+  emit textContext(m_epoch, m_textContextKnown ? payload : QByteArray(),
+                   m_textContextKnown ? d->pClass->getA11yCaretPosition(d)
+                                      : -1);
+  free(paragraph);
+}
+void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
+                                           int from, int length,
+                                           const QString &commit) {
+  auto *d = m_document.get();
+  QString error;
+  if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
+    error = "Runtime does not support validated text replacement";
+  } else {
+    char *raw = d->pClass->getA11yFocusedParagraph(d);
+    const auto paragraph =
+        QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object();
+    free(raw);
+    const auto text = paragraph.value("content").toString();
+    const int position = d->pClass->getA11yCaretPosition(d);
+    const qint64 start = qint64(cursor) + from, end = start + length;
+    if (text != expected || position != cursor || m_composing ||
+        paragraph.value("start").toVariant().toInt() !=
+            paragraph.value("end").toVariant().toInt())
+      error = "Document context changed before replacement; request rejected";
+    else if (length < 0 || from > 0 || qint64(from) + length < 0 || start < 0 ||
+             end > text.size())
+      error = "Replacement range is outside supported cursor-adjacent context";
+    else {
+      for (qsizetype i = start; i < end; ++i)
+        if (text.at(i).unicode() < 0x20 || text.at(i).unicode() >= 0x7f)
+          error = "Unicode deletion requires an offset-aware Core API";
+    }
+    if (error.isEmpty()) {
+      d->pClass->removeTextContext(d, 0, -from, from + length);
+      d->pClass->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT,
+                                             commit.toUtf8().constData());
+      d->pClass->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT_END, "");
+    }
+  }
+  emit replacementResult(m_epoch, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
+  if (auto *d = m_document.get())
+    d->pClass->setTextSelection(
+        d, start ? LOK_SETTEXTSELECTION_START : LOK_SETTEXTSELECTION_END,
+        twips.x(), twips.y());
+}
+void LibreOfficeWorker::close() {
+  m_composing = false;
+  m_nonTextContext = false;
+  m_textContextKnown = false;
+  m_document.reset();
+}
 void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
                               quint64 ticket, quint64 revision) {
   if (!m_document || epoch != m_epoch)
@@ -209,6 +330,7 @@ void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
     d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
+  m_composing = type != LOK_EXT_TEXTINPUT_END;
   if (auto *d = m_document.get();
       d && LIBREOFFICEKIT_DOCUMENT_HAS(d, postWindowExtTextInputEvent))
     d->pClass->postWindowExtTextInputEvent(d, 0, type,
@@ -241,13 +363,15 @@ void LibreOfficeWorker::copy(bool cut) {
       command(".uno:Cut", {});
   }
 }
-void LibreOfficeWorker::save(const QString &path) {
+void LibreOfficeWorker::save(const QString &path, quint64 request) {
   if (auto *d = m_document.get())
-    emit saved(m_epoch,
+    emit saved(m_epoch, request,
                d->pClass->saveAs(
                    d, QUrl::fromLocalFile(path).toEncoded().constData(),
                    path.endsWith(".docx", Qt::CaseInsensitive) ? "docx" : "odt",
                    nullptr));
+  else
+    emit saved(m_epoch, request, false);
 }
 void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
   if (auto *d = m_document.get()) {

@@ -1,11 +1,11 @@
 # Architecture Lab：构建、运行与边界
 
-这是 QML Architecture Validation 的可运行实验，不是正式 Writer 重写。
+这是 Architecture Validation 与 Foundation v1 共用的可运行实验，不是正式 Writer 重写。
 Flutter、旧 C wrapper 和历史已跟踪构建产物保留；本轮不新增二进制到 Git。
 
 ## 构建和运行
 
-依赖：Qt ≥ 6.10（Core、Gui、Quick、QuickControls2、Network）、LOK headers、
+依赖：Qt ≥ 6.10（Core、Gui、Quick、QuickControls2、Network）、仓库内匹配的 LOK headers、
 C++20 编译器、CMake ≥ 3.24。测试另外需要 Qt Test、DBus、Python 3；
 Qt GuiPrivate 仅用于可选的 fcitx 平台插件注入测试，应用和 renderer 不依赖私有 Qt API。
 
@@ -33,7 +33,7 @@ out/validation/libreoffice-modern --runtime "$LM_LO_RUNTIME" \
 默认 profile 是应用自己的 AppLocalDataLocation/lok-profile。
 `LM_LO_PROFILE` 可覆盖为另一个专用目录；校验拒绝个人 LibreOffice 配置目录、
 runtime 内的目录及通过现存祖先符号链接指向这些位置的路径。
-测试使用 QTemporaryDir profile，编译资源 smoke 使用 ignored `.local/ctest/app-profile`。
+每个 helper 在这个专用 parent 下创建独立 QTemporaryDir profile，在进程停止后删除其拥有的目录；不会复用 parent 作为个人 profile。测试与编译资源 smoke 都只使用 ignored 本地目录。
 
 测试输出在 `.local/evidence/<LM_RUN_NAME>`；`LM_RUN_NAME` 默认 `wayland`。
 所有生成文档、截图、日志、构建和 profile 均不进入 Git。
@@ -102,3 +102,26 @@ helper 异常退出会使 session 进入错误状态；下一次 open 启动新 
 本轮没有构建整个 LibreOffice，没有启动远程 CI，没有制作最终 installer。
 未来 DrawingLayer → display list → GPU renderer 可作为单独研究；当前只验证
 public Qt Quick Scene Graph + paintTile，不能以该研究阻塞本实验。
+
+## Foundation v1 / Design Lab
+
+同一个可执行文件和 `Main.qml` 提供真实文档、规模模型与 Design Lab 三个模式。
+`scripts/run-design-lab.sh` 默认进入明确标注的 fixtures；没有 runtime 也可以查看
+fixtures。指定 ODT/runtime 后切换“文档”才是实际 Writer 测试。
+
+```bash
+scripts/run-design-lab.sh
+scripts/run-design-lab.sh --test
+QT_SCALE_FACTOR=2 LM_DESIGN_EVIDENCE="$PWD/.local/design-lab-dpr2" scripts/run-design-lab.sh --test
+```
+
+当前 CTest 有 10 个入口，包括旧 architecture-runtime、编译资源 smoke、fixtures，
+新增 runtime manifest、保存/崩溃/停止安全、真实输入、正文 accessibility 子集，
+Design Lab 和真实保存保护 UI。真实 GUI 测试需串行运行，不可并行争抢桌面焦点。
+同一 build 目录也只允许一个 Ninja 进程，避免 archive 生成竞争。
+
+完整结果与未解除条件见 [Foundation status](foundation-status.md)；组件场景与
+截图复现见 [Design Lab guide](ui/design-lab-development.md)。正式默认 discovery
+要求 bundled manifest，未知 Core build 不能借显式开发 override 绕过 ABI 校验。
+打包入口、哈希与依赖审查、移动测试见 [Runtime contract](runtime-contract.md)。
+即使使用显式 `--allow-unresolved` 完成本机 Writer 实验，也不能宣称可发行。

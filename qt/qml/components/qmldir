@@ -9,3 +9,13 @@ LmDialog 1.0 LmDialog.qml
 LmCommandPalette 1.0 LmCommandPalette.qml
 LmInspector 1.0 LmInspector.qml
 LmDrawer 1.0 LmDrawer.qml
+LmApplicationWindow 1.0 LmApplicationWindow.qml
+LmDocumentTabs 1.0 LmDocumentTabs.qml
+LmSplitButton 1.0 LmSplitButton.qml
+LmFontPicker 1.0 LmFontPicker.qml
+LmColorPicker 1.0 LmColorPicker.qml
+LmNavigator 1.0 LmNavigator.qml
+LmStatusBar 1.0 LmStatusBar.qml
+LmPopover 1.0 LmPopover.qml
+LmNotification 1.0 LmNotification.qml
+LmDocumentView 1.0 LmDocumentView.qml

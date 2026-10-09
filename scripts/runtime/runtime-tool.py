@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Linux staging/audit tool. Source runtime is never modified. No release claim."""
+import argparse
+import hashlib
+import json
+import os
+import platform
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+SCHEMA = 1
+ALLOWED = ('program', 'share', 'help', 'presets', 'readmes', 'LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt')
+INTERNAL = re.compile(r'(lo\.so(?:\.|$)|^libuno_|^libsofficeapp|^libvclplug_)')
+
+def sha(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+def is_elf(path):
+    with path.open('rb') as f:
+        return f.read(4) == b'\x7fELF'
+
+def safe_path(root, relative):
+    p = Path(relative)
+    if p.is_absolute() or '..' in p.parts or not relative:
+        raise ValueError(f'Unsafe manifest path: {relative}')
+    result = root / p
+    if not result.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f'Escaping symlink: {relative}')
+    return result
+
+def inventory(root, excluded=('manifest.json',)):
+    entries = []
+    for p in sorted(root.rglob('*')):
+        if p.parent == root and p.name in excluded or p.is_dir() and not p.is_symlink():
+            continue
+        relative = p.relative_to(root).as_posix()
+        safe_path(root, relative)
+        if p.is_symlink():
+            if p.resolve().is_dir():
+                raise ValueError(f'Directory symlink unsupported: {relative}')
+            entries.append(dict(path=relative, type='symlink', target=os.readlink(p), sha256=sha(p)))
+        elif p.is_file():
+            entries.append(dict(path=relative, type='file', size=p.stat().st_size, sha256=sha(p)))
+    return entries
+
+def dependencies(root):
+    reports, errors = [], []
+    env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'program'))
+    env.pop('LD_PRELOAD', None)
+    for p in sorted((root / 'program').glob('*')):
+        if not p.is_file() or p.is_symlink() or not is_elf(p):
+            continue
+        result = subprocess.run(['ldd', str(p)], env=env, text=True, capture_output=True)
+        if 'not a dynamic executable' in result.stderr:
+            continue
+        if 'not found' in result.stdout:
+            errors.append(p.name + ': ' + result.stdout)
+        resolved = []
+        for line in result.stdout.splitlines():
+            # Paths containing spaces are parsed through the trailing address.
+            if ' => /' in line:
+                name, target = line.strip().split(' => ', 1)
+                target = target.rsplit(' (', 1)[0]
+                target_path = Path(target)
+                internal = bool(INTERNAL.search(name))
+                if internal and not target_path.resolve().is_relative_to(root.resolve()):
+                    errors.append(f'Mixed LO internal library: {name} -> {target}')
+                resolved.append(dict(soname=name, origin='runtime' if target_path.resolve().is_relative_to(root.resolve()) else 'host', path=target))
+        dynamic = subprocess.run(['readelf', '-d', str(p)], capture_output=True, text=True, check=True).stdout
+        reports.append(dict(file=p.relative_to(root).as_posix(), dependencies=resolved,
+                            rpath=[line.strip() for line in dynamic.splitlines() if 'RPATH' in line or 'RUNPATH' in line], warnings=result.stderr.strip()))
+    return reports, errors
+
+def copy_file(source, target):
+    # Reflink copies retain independent file ownership; no hard links to source.
+    subprocess.run(['cp', '--reflink=auto', '--preserve=mode,timestamps', str(source), str(target)], check=True)
+    return str(target)
+
+def application_dependencies(root):
+    """Audit packaged application/Qt ELF objects, retaining host dependencies."""
+    env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'lib'))
+    env.pop('LD_PRELOAD', None)
+    reports, errors = [], []
+    for path in sorted(root.rglob('*')):
+        if not path.is_file() or path.is_relative_to(root / 'runtime') or not is_elf(path):
+            continue
+        result = subprocess.run(['ldd', str(path)], env=env, text=True, capture_output=True)
+        if 'not a dynamic executable' in result.stderr:
+            continue
+        relative = path.relative_to(root).as_posix()
+        if 'not found' in result.stdout or result.returncode:
+            errors.append(relative + ': ' + result.stdout + result.stderr)
+        dynamic = subprocess.run(['readelf', '-d', str(path)], text=True, capture_output=True, check=True).stdout
+        reports.append(dict(file=relative, ldd=result.stdout, warnings=result.stderr,
+                            rpath=[line.strip() for line in dynamic.splitlines() if 'RPATH' in line or 'RUNPATH' in line]))
+    return reports, errors
+
+def stage(args):
+    source, dest = args.source.resolve(), args.dest.absolute()
+    if dest.exists():
+        raise ValueError('Staging destination must not exist; refusing to overwrite')
+    if dest.resolve().is_relative_to(source):
+        raise ValueError('Staging destination must be outside the source runtime')
+    for item in ('program/libsofficeapp.so', 'share', 'LICENSE', 'NOTICE'):
+        if not (source / item).exists():
+            raise ValueError(f'Source incomplete: {item}')
+    dest.mkdir(parents=True)
+    for name in ALLOWED:
+        p = source / name
+        if p.is_dir():
+            shutil.copytree(p, dest / name, symlinks=True, copy_function=copy_file)
+        elif p.is_file():
+            copy_file(p, dest / name)
+    reports, errors = dependencies(dest)
+    if errors and not args.allow_unresolved:
+        raise ValueError('\n'.join(errors))
+    versionrc = (dest / 'program/versionrc').read_text()
+    build = re.search(r'^buildid=(.+)$', versionrc, re.M)
+    manifest = dict(schema=SCHEMA, version=args.version, sourceCommit=build.group(1) if build else None,
+                    sourceTag=args.tag, provenance=args.provenance, architecture=platform.machine(), platform='linux',
+                    buildConfiguration=args.build_configuration or 'Unknown: historical installation; no clean build record',
+                    headers=json.loads((Path(__file__).resolve().parents[2]/'qt/engine/lok25/headers.json').read_text()), compatibility=dict(protocol=2, unipoll='Validated 25.8.3.2 only', atexit='Isolated helper _Exit after owned cleanup'),
+                    unresolvedDependencies=errors, licenses=['LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt'], dependencies=reports,
+                    cleanCIArtifact=False, redistributableReviewComplete=False, files=inventory(dest))
+    (dest / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps(dict(runtime=str(dest), files=len(manifest['files']), sourceCommit=manifest['sourceCommit'], cleanCIArtifact=False)))
+
+def verify_files(root, manifest, excluded=('manifest.json',)):
+    if manifest['schema'] != SCHEMA or manifest['architecture'] != platform.machine():
+        raise ValueError('Manifest schema/architecture incompatible')
+    expected = set()
+    for f in manifest['files']:
+        p = safe_path(root, f['path'])
+        if f['path'] in expected:
+            raise ValueError('Duplicate manifest path')
+        expected.add(f['path'])
+        if f['type'] == 'symlink' and (not p.is_symlink() or os.readlink(p) != f['target']):
+            raise ValueError(f'Symlink mismatch: {f["path"]}')
+        if not p.is_file() or sha(p) != f['sha256']:
+            raise ValueError(f'SHA256 mismatch: {f["path"]}')
+    actual = {f['path'] for f in inventory(root, excluded)}
+    if expected != actual:
+        raise ValueError(f'Unmanifested/missing files: {actual ^ expected}')
+    return len(expected)
+
+def verify(root, allow_unresolved=False):
+    root = root.resolve()
+    manifest = json.loads((root / 'manifest.json').read_text())
+    count = verify_files(root, manifest)
+    reports, errors = dependencies(root)
+    if errors and not allow_unresolved:
+        raise ValueError('\n'.join(errors))
+    return dict(verified=True, files=count, dependenciesChecked=len(reports), cleanCIArtifact=manifest['cleanCIArtifact'], dependenciesResolved=not errors, unresolvedDependencies=errors)
+
+def verify_package(root, allow_unresolved=False):
+    root = root.resolve()
+    manifest = json.loads((root / 'package-manifest.json').read_text())
+    count = verify_files(root, manifest, ('package-manifest.json',))
+    reports, errors = application_dependencies(root)
+    if errors and not allow_unresolved:
+        raise ValueError('\n'.join(errors))
+    return dict(packageVerified=True, files=count, applicationELFsChecked=len(reports),
+                applicationDependenciesResolved=not errors, applicationUnresolvedDependencies=errors,
+                runtime=verify(root / 'runtime/libreoffice', allow_unresolved),
+                cleanCIArtifact=False)
+
+def package(args):
+    dest = args.dest.absolute()
+    if dest.exists():
+        raise ValueError('Package destination must not exist')
+    if dest.resolve().is_relative_to(args.source.resolve()):
+        raise ValueError('Package destination must be outside the source runtime')
+    dest.mkdir(parents=True)
+    # Executables have $ORIGIN/lib RUNPATH; qt.conf keeps imports/plugins local.
+    for name in ('libreoffice-modern', 'lm-lok-worker'):
+        copy_file(args.build / name, dest / name)
+    qtpaths = shutil.which('qtpaths6') or ('/usr/lib/qt6/bin/qtpaths6' if Path('/usr/lib/qt6/bin/qtpaths6').exists() else shutil.which('qtpaths'))
+    if not qtpaths:
+        raise ValueError('qtpaths6 unavailable')
+    qml = Path(subprocess.check_output([qtpaths, '--query', 'QT_INSTALL_QML'], text=True).strip())
+    plugins = Path(subprocess.check_output([qtpaths, '--query', 'QT_INSTALL_PLUGINS'], text=True).strip())
+    # Baseline staging deliberately includes QtQuick/QtQml import families to
+    # cover lazy dialog/Controls imports. Clean CI should use qmlimportscanner.
+    for name in ('QtQuick', 'QtQml'):
+        shutil.copytree(qml / name, dest / 'qml' / name, symlinks=False, copy_function=copy_file)
+    for name in ('platforms', 'wayland-shell-integration', 'wayland-graphics-integration-client', 'platforminputcontexts', 'imageformats', 'platformthemes'):
+        if (plugins / name).exists():
+            shutil.copytree(plugins / name, dest / 'plugins' / name, symlinks=False, copy_function=copy_file)
+    lib = dest / 'lib'
+    lib.mkdir()
+    needed = set()
+    # Include Qt libraries used by plugins and QML plugins, not just executable.
+    for p in list(dest.rglob('*.so')) + [dest / 'libreoffice-modern', dest / 'lm-lok-worker']:
+        output = subprocess.run(['ldd', str(p)], text=True, capture_output=True, check=False).stdout
+        for line in output.splitlines():
+            if ' => /' in line:
+                target = line.strip().split(' => ', 1)[1].rsplit(' (', 1)[0]
+                if Path(target).name.startswith('libQt6'):
+                    needed.add(Path(target))
+    for p in needed:
+        copy_file(p.resolve(), lib / p.name)
+    (dest / 'qt.conf').write_text('[Paths]\nPrefix=.\nLibraries=lib\nPlugins=plugins\nQmlImports=qml\n')
+    # app code discovers its bundled runtime. Inherited developer overrides are
+    # removed by this entry point; helper also sanitizes dynamic loader env.
+    (dest / 'launch').write_text('#!/bin/sh\nset -eu\napp_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nunset LM_LO_RUNTIME LM_LO_PROFILE LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH\nexport LD_LIBRARY_PATH="$app_dir/lib"\nexport LM_RUNTIME_REQUIRE_MANIFEST=1\nexec "$app_dir/libreoffice-modern" "$@"\n')
+    (dest / 'launch').chmod(0o755)
+    args.dest = dest / 'runtime/libreoffice'
+    stage(args)
+    notices = dest / 'licenses'
+    notices.mkdir()
+    shutil.copy2(Path(__file__).with_name('redistribution-notes.md'), notices / 'redistribution-notes.md')
+    # Capture host package provenance/licenses for bundled Qt objects. Preserve
+    # omissions explicitly; this development package is not release cleared.
+    package_names = set()
+    for p in needed:
+        result = subprocess.run(['pacman', '-Qoq', str(p.resolve())], text=True, capture_output=True)
+        if result.returncode == 0:
+            package_names.add(result.stdout.strip())
+    for name in package_names:
+        info = subprocess.run(['pacman', '-Qi', name], capture_output=True, text=True).stdout
+        (notices / (name + '.package.txt')).write_text(info)
+        license_dir = Path('/usr/share/licenses') / name
+        if license_dir.exists():
+            shutil.copytree(license_dir, notices / name, dirs_exist_ok=True)
+    reports, errors = application_dependencies(dest)
+    if errors and not args.allow_unresolved:
+        raise ValueError('\n'.join(errors))
+    (dest / 'package-manifest.json').write_text(json.dumps(dict(schema=1, platform='linux', architecture=platform.machine(), qtVersion=subprocess.check_output([qtpaths, '--qt-version'], text=True).strip(), cleanCIArtifact=False, redistributableReviewComplete=False, applicationDependencies=reports, applicationUnresolvedDependencies=errors, hostDependencies='glibc, GPU/window system and non-Qt dependencies retained; audit required on release image', files=inventory(dest, ('package-manifest.json',))), indent=2) + '\n')
+    print(json.dumps(dict(package=str(dest), qtLibraries=len(needed), cleanCIArtifact=False)))
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    for command in ('stage', 'package'):
+        p = sub.add_parser(command)
+        p.add_argument('--source', type=Path, required=True)
+        p.add_argument('--dest', type=Path, required=True)
+        p.add_argument('--version', required=True)
+        p.add_argument('--tag', default='libreoffice-25.8.3.2')
+        p.add_argument('--provenance', required=True)
+        p.add_argument('--build-configuration')
+        p.add_argument('--allow-unresolved', action='store_true', help='Development experiment only: preserve unresolved dependencies in manifest; release remains blocked')
+        if command == 'package':
+            p.add_argument('--build', type=Path, required=True)
+    for command in ('verify', 'verify-package'):
+        p = sub.add_parser(command)
+        p.add_argument('root', type=Path)
+        p.add_argument('--allow-unresolved', action='store_true')
+    args = parser.parse_args()
+    if args.command == 'verify':
+        print(json.dumps(verify(args.root, args.allow_unresolved)))
+    elif args.command == 'verify-package':
+        print(json.dumps(verify_package(args.root, args.allow_unresolved)))
+    else:
+        globals()[args.command](args)
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(1)

@@ -2,13 +2,43 @@
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
 #include <QCommandLineParser>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSet>
 #include <QTimer>
+namespace {
+QString auditBundledQt() {
+#ifdef Q_OS_LINUX
+  QFile maps("/proc/self/maps");
+  if (!maps.open(QIODevice::ReadOnly))
+    return "Cannot audit bundled Qt mappings";
+  const auto prefix = QFileInfo(QCoreApplication::applicationDirPath() + "/lib")
+                          .canonicalFilePath() +
+                      '/';
+  QSet<QString> loaded;
+  for (const auto &line : maps.readAll().split('\n')) {
+    const auto slash = line.indexOf('/');
+    if (slash < 0)
+      continue;
+    const auto path = QString::fromUtf8(line.mid(slash)).trimmed();
+    if (!QFileInfo(path).fileName().startsWith("libQt6"))
+      continue;
+    if (!QFileInfo(path).canonicalFilePath().startsWith(prefix))
+      return "Qt library outside bundled installation: " + path;
+    loaded.insert(path);
+  }
+  if (loaded.isEmpty())
+    return "No bundled Qt mappings found";
+  qInfo().noquote() << "Validated Qt mappings:" << loaded.values().join('\n');
+#endif
+  return {};
+}
+} // namespace
 int main(int argc, char **argv) {
   QQuickStyle::setStyle("Basic");
   QGuiApplication app(argc, argv);
@@ -17,6 +47,9 @@ int main(int argc, char **argv) {
   QCommandLineParser parser;
   parser.addHelpOption();
   parser.addOption({"runtime", "LibreOffice runtime root", "directory"});
+  parser.addOption(
+      {"design-lab",
+       "Open the explicitly labelled UI fixtures in the same shell"});
   parser.addOption(
       {"allow-system-runtime", "Explicit development-only system fallback"});
   parser.addOption({"smoke-output",
@@ -54,6 +87,15 @@ int main(int argc, char **argv) {
   engine.loadFromModule("LibreOfficeModern", "Main");
   if (engine.rootObjects().isEmpty())
     return 1;
+  if (qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0 ||
+      QFileInfo::exists(app.applicationDirPath() + "/package-manifest.json")) {
+    if (const auto error = auditBundledQt(); !error.isEmpty()) {
+      qCritical().noquote() << error;
+      return 2;
+    }
+  }
+  if (parser.isSet("design-lab"))
+    engine.rootObjects().first()->setProperty("designMode", true);
   if (parser.isSet("smoke-output")) {
     const auto output = parser.value("smoke-output");
     QObject::connect(&session, &lm::DocumentSession::changed, &app, [&] {
@@ -64,17 +106,18 @@ int main(int argc, char **argv) {
     });
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     auto captured = std::make_shared<bool>(false);
-    QObject::connect(window, &QQuickWindow::frameSwapped, &app,
-                     [&, window, captured, output] {
-                       if (*captured || session.firstTileMs() < 0)
-                         return;
-                       *captured = true;
-                       QTimer::singleShot(0, &app, [&, window, output] {
-                         const auto frame = window->grabWindow();
-                         app.exit(!frame.isNull() && frame.save(output) ? 0
-                                                                        : 3);
-                       });
-                     });
+    QObject::connect(
+        window, &QQuickWindow::frameSwapped, &app,
+        [&, window, captured, output] {
+          if (*captured ||
+              (!parser.isSet("design-lab") && session.firstTileMs() < 0))
+            return;
+          *captured = true;
+          QTimer::singleShot(0, &app, [&, window, output] {
+            const auto frame = window->grabWindow();
+            app.exit(!frame.isNull() && frame.save(output) ? 0 : 3);
+          });
+        });
     QTimer::singleShot(30000, &app, [&] { app.exit(4); });
   }
   if (!parser.positionalArguments().isEmpty())

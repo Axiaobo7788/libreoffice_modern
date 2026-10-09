@@ -14,8 +14,10 @@ int main(int argc, char **argv) {
     // soffice_main also parses the process command line. Pass internal
     // configuration through this child's environment so it sees no foreign
     // --connect/--runtime options and does not return its CLI help early.
-    lm::RuntimeConfig config{qEnvironmentVariable("LM_LO_RUNTIME"),
-                             qEnvironmentVariable("LM_LO_PROFILE"), false};
+    lm::RuntimeConfig config{
+        qEnvironmentVariable("LM_LO_RUNTIME"),
+        qEnvironmentVariable("LM_LO_PROFILE"), false,
+        qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0};
     auto latest = std::make_shared<std::atomic<quint64>>(0);
     QThread thread;
     auto *worker = new lm::LibreOfficeWorker(config, latest);
@@ -44,6 +46,18 @@ int main(int argc, char **argv) {
                      [&](quint64 e, QString error) {
                        send(lm::Message::Failed, e, {{"error", error}});
                      });
+    QObject::connect(worker, &lm::LibreOfficeWorker::textContext, &app,
+                     [&](quint64 e, QByteArray paragraph, int cursor) {
+                       send(lm::Message::TextContext, e,
+                            {{"paragraph", paragraph}, {"cursor", cursor}});
+                     });
+    QObject::connect(worker, &lm::LibreOfficeWorker::replacementResult, &app,
+                     [&](quint64 e, QString error) {
+                       send(lm::Message::ReplacementResult, e,
+                            {{"error", error}});
+                     });
+    QObject::connect(worker, &lm::LibreOfficeWorker::initialized, &app,
+                     [&](quint64 e) { send(lm::Message::Initialized, e, {}); });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::callback, &app,
         [&](quint64 e, int type, QByteArray payload) {
@@ -62,7 +76,10 @@ int main(int argc, char **argv) {
                      });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::saved, &app,
-        [&](quint64 e, bool ok) { send(lm::Message::Saved, e, {{"ok", ok}}); });
+        [&](quint64 e, quint64 request, bool ok) {
+          send(lm::Message::Saved, e,
+               {{"request", QVariant::fromValue(request)}, {"ok", ok}});
+        });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::tiles, &app,
         [&](quint64 e, quint64 ticket, quint64 revision, lm::TileBatch batch,
@@ -99,8 +116,8 @@ int main(int argc, char **argv) {
                 Qt::BlockingQueuedConnection);
             return;
           }
-          QMetaObject::invokeMethod(worker, [worker, type, data] {
-            worker->enqueue([worker, type, data] {
+          QMetaObject::invokeMethod(worker, [worker, type, data, &app, &send] {
+            worker->enqueue([worker, type, data, &app, &send] {
               using lm::Message;
               const auto e = data.value("epoch").toULongLong();
               switch (type) {
@@ -109,6 +126,8 @@ int main(int argc, char **argv) {
                 break;
               case Message::Close:
                 worker->close();
+                QMetaObject::invokeMethod(
+                    &app, [&, e] { send(Message::Closed, e, {}); });
                 break;
               case Message::Paint: {
                 QList<lm::TileRequest> requests;
@@ -153,12 +172,23 @@ int main(int argc, char **argv) {
                 worker->selection();
                 break;
               case Message::Save:
-                worker->save(data.value("path").toString());
+                worker->save(data.value("path").toString(),
+                             data.value("request").toULongLong());
                 break;
               case Message::Viewport:
                 worker->viewport(data.value("twips").toRect(),
                                  data.value("pixels").toSize(),
                                  data.value("tileTwips").toSize());
+                break;
+              case Message::ReplaceContext:
+                worker->replaceTextContext(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("from").toInt(), data.value("length").toInt(),
+                    data.value("commit").toString());
+                break;
+              case Message::SelectionHandle:
+                worker->setSelectionHandle(data.value("start").toBool(),
+                                           data.value("point").toPoint());
                 break;
               default:
                 break;

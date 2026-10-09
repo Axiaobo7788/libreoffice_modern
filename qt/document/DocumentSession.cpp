@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
+#include <QTimer>
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
@@ -18,12 +19,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
           });
   connect(&m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
+  connect(m_engine, &LibreOfficeEngine::initialized, this, [this](quint64 e) {
+    if (e == m_epoch && !m_ready) {
+      m_engineInitialized = true;
+      m_lifecycle = Ready;
+      emit changed();
+    }
+  });
   connect(m_engine, &LibreOfficeEngine::opened, this,
           [this](quint64 epoch, QSize size, int, double ms,
                  const QString &version) {
             if (epoch != m_epoch)
               return;
             m_ready = true;
+            m_lifecycle = DocumentOpen;
             m_size = size;
             m_openMs = ms;
             m_readyMs = m_openClock.nsecsElapsed() / 1e6;
@@ -37,6 +46,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               return;
             m_error = error;
             m_ready = false;
+            m_recoveryRequired = m_dirty;
+            const bool pending = savePending();
+            m_saveRequest = 0;
+            if (m_lifecycle != TimedOut) {
+              m_lifecycle = error.contains("timed out")      ? TimedOut
+                            : error.startsWith("LOK helper") ? Crashed
+                            : m_engineInitialized            ? Ready
+                                                             : Stopped;
+            }
+            if (pending)
+              emit saved(false);
             emit changed();
           });
   connect(
@@ -73,9 +93,71 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             QGuiApplication::clipboard()->setMimeData(mime);
           });
   connect(m_engine, &LibreOfficeEngine::saved, this,
-          [this](quint64 e, bool ok) {
-            if (e == m_epoch)
-              emit saved(ok);
+          [this](quint64 e, quint64 request, bool ok) {
+            if (e != m_epoch || request != m_saveRequest || !m_ready)
+              return; // Late/stale confirmations cannot clear newer edits.
+            m_saveRequest = 0;
+            if (ok) {
+              m_error.clear();
+              m_path = m_savePath;
+              m_title = QFileInfo(m_path).fileName();
+              if (m_editGeneration == m_saveGeneration)
+                m_dirty = false;
+            } else {
+              m_error = "Save failed; unsaved changes remain in the helper";
+            }
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            emit changed();
+            emit saved(ok);
+          });
+  connect(m_engine, &LibreOfficeEngine::closed, this, [this](quint64 e) {
+    if (e == m_epoch && m_lifecycle == Closing) {
+      m_lifecycle = Ready;
+      emit changed();
+    }
+  });
+  connect(m_engine, &LibreOfficeEngine::textContext, this,
+          [this](quint64 e, const QByteArray &paragraph, int cursor) {
+            if (e != m_epoch)
+              return;
+            const auto object = QJsonDocument::fromJson(paragraph).object();
+            m_contextText = object.value("content").toString();
+            m_contextCursor = cursor;
+            bool startOk = false, endOk = false;
+            const auto start =
+                object.value("start").toVariant().toInt(&startOk);
+            const auto end = object.value("end").toVariant().toInt(&endOk);
+            // boost property_tree serializes numeric values as JSON strings.
+            // start carries the anchor and end the caret, including backwards
+            // selection.
+            m_selectionValid = startOk && endOk && start >= 0 && end >= 0 &&
+                               start <= m_contextText.size() &&
+                               end <= m_contextText.size() && end == cursor;
+            m_contextAnchor = m_selectionValid ? start : cursor;
+            m_contextValid = object.contains("content") && cursor >= 0 &&
+                             cursor <= m_contextText.size() &&
+                             m_contextAnchor >= 0 &&
+                             m_contextAnchor <= m_contextText.size();
+            emit textContextChanged();
+          });
+  connect(m_engine, &LibreOfficeEngine::replacementResult, this,
+          [this](quint64 e, const QString &error) {
+            if (e == m_epoch && !error.isEmpty())
+              emit replacementRejected(error);
+          });
+  connect(m_engine, &LibreOfficeEngine::shutdownComplete, this,
+          [this](bool ok) {
+            if (!m_explicitStop)
+              return;
+            m_explicitStop = false;
+            m_processId = 0;
+            m_lifecycle = ok ? Stopped : TimedOut;
+            emit changed();
+            if (!m_restartAfterStop.isEmpty()) {
+              const auto url = m_restartAfterStop;
+              m_restartAfterStop.clear();
+              QTimer::singleShot(0, this, [this, url] { open(url); });
+            }
           });
   m_thread.setObjectName("LibreOfficeEngine");
   m_thread.start();
@@ -88,13 +170,25 @@ DocumentSession::~DocumentSession() {
   m_thread.quit();
   m_thread.wait();
 }
-void DocumentSession::open(const QUrl &url) {
+void DocumentSession::open(const QUrl &url, bool discardChanges) {
   if (!url.isLocalFile()) {
     m_error = "Only local document URLs are supported";
     emit changed();
     return;
   }
-  close();
+  if ((m_dirty || savePending()) && !discardChanges) {
+    emit protectedAction("open", url);
+    return;
+  }
+  if (m_explicitStop) {
+    // Do not reenter transport's bounded shutdown event loop with a new open.
+    // Keep only the newest requested local document and start after completion.
+    m_restartAfterStop = url;
+    return;
+  }
+  const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
+  resetDocument();
+  m_lifecycle = recovering ? Recovering : Starting;
   m_path = url.toLocalFile();
   m_title = QFileInfo(m_path).fileName();
   m_error.clear();
@@ -107,7 +201,31 @@ void DocumentSession::open(const QUrl &url) {
                             [this, path, e] { m_engine->open(path, e); });
   emit changed();
 }
-void DocumentSession::close() {
+void DocumentSession::close(bool discardChanges) {
+  if ((m_dirty || savePending()) && !discardChanges) {
+    emit protectedAction("close", {});
+    return;
+  }
+  m_restartAfterStop.clear();
+  resetDocument();
+  m_lifecycle = Closing;
+  emit changed();
+}
+void DocumentSession::stop(bool discardChanges) {
+  if (m_explicitStop)
+    return;
+  if ((m_dirty || savePending()) && !discardChanges) {
+    emit protectedAction("stop", {});
+    return;
+  }
+  m_restartAfterStop.clear();
+  resetDocument();
+  m_lifecycle = Closing;
+  m_explicitStop = true;
+  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown);
+  emit changed();
+}
+void DocumentSession::resetDocument() {
   ++m_epoch;
   ++*m_latest;
   m_ready = false;
@@ -115,10 +233,52 @@ void DocumentSession::close() {
   m_caret = {};
   m_title.clear();
   m_path.clear();
+  m_engineInitialized = false;
+  m_dirty = false;
+  m_saveRequest = 0;
+  m_recoveryRequired = false;
+  m_contextText.clear();
+  m_contextCursor = m_contextAnchor = -1;
+  m_contextValid = false;
+  m_selectionValid = false;
+  emit textContextChanged();
+  m_error.clear();
   invalidate();
-  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::close);
+  const auto epoch = m_epoch;
+  QMetaObject::invokeMethod(m_engine,
+                            [this, epoch] { m_engine->close(epoch); });
   emit changed();
   emit caretChanged();
+}
+void DocumentSession::markEdited() {
+  // Conservative intent protection covers edits before asynchronous Core state
+  // reaches the GUI. Navigation is excluded; Core may additionally mark dirty.
+  ++m_editGeneration;
+  m_dirty = true;
+  if (!savePending())
+    m_lifecycle = Editing;
+  emit changed();
+}
+bool DocumentSession::replaceTextContext(const QString &expectedText,
+                                         int expectedCursor, int from,
+                                         int length, const QString &commit) {
+  if (!textContextValid() || expectedText != m_contextText ||
+      expectedCursor != m_contextCursor) {
+    emit replacementRejected(
+        "Current document context is unavailable or stale");
+    return false;
+  }
+  markEdited();
+  QMetaObject::invokeMethod(m_engine, [=, this] {
+    m_engine->replaceTextContext(expectedText, expectedCursor, from, length,
+                                 commit);
+  });
+  return true;
+}
+void DocumentSession::setSelectionHandle(bool start, QPoint twips) {
+  if (m_ready)
+    QMetaObject::invokeMethod(
+        m_engine, [=, this] { m_engine->setSelectionHandle(start, twips); });
 }
 void DocumentSession::invalidate() {
   ++m_revision;
@@ -145,15 +305,23 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
-  if (m_ready)
+  if (m_ready) {
+    if (uno != ".uno:SelectAll" && uno != ".uno:Copy")
+      markEdited();
     QMetaObject::invokeMethod(
         m_engine, [this, uno, args] { m_engine->command(uno, args); });
+  }
 }
 void DocumentSession::key(int type, int character, int code) {
-  if (m_ready)
+  if (m_ready) {
+    const int base = code & 0x0fff;
+    if (type == LOK_KEYEVENT_KEYINPUT &&
+        (character || base == 1280 || base == 1283 || base == 1286))
+      markEdited();
     QMetaObject::invokeMethod(m_engine, [this, type, character, code] {
       m_engine->key(type, character, code);
     });
+  }
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
@@ -163,15 +331,20 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (m_ready)
+  if (m_ready) {
+    if (!text.isEmpty())
+      markEdited();
     QMetaObject::invokeMethod(
         m_engine, [this, type, text] { m_engine->composition(type, text); });
+  }
 }
 void DocumentSession::paste(const QString &text) {
-  if (m_ready)
+  if (m_ready) {
+    markEdited();
     QMetaObject::invokeMethod(m_engine, [this, text] {
       m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8");
     });
+  }
 }
 void DocumentSession::pasteClipboard() {
   const auto *data = QGuiApplication::clipboard()->mimeData();
@@ -181,17 +354,51 @@ void DocumentSession::pasteClipboard() {
                               ? QByteArray("text/html")
                               : QByteArray("text/plain;charset=utf-8");
   const auto bytes = (data->hasHtml() ? data->html() : data->text()).toUtf8();
+  markEdited();
   QMetaObject::invokeMethod(
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (m_ready)
+  if (m_ready) {
+    if (cut)
+      markEdited();
     QMetaObject::invokeMethod(m_engine, [this, cut] { m_engine->copy(cut); });
+  }
 }
 void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
-  if (m_ready && !path.isEmpty())
-    QMetaObject::invokeMethod(m_engine, [this, path] { m_engine->save(path); });
+  if (savePending())
+    return;
+  const auto suffix = QFileInfo(path).suffix().toLower();
+  if (suffix != "odt" && suffix != "docx") {
+    m_error = "Save format is not implemented; choose ODT or DOCX";
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (!m_ready || path.isEmpty() || (!url.isEmpty() && !url.isLocalFile())) {
+    emit saved(false);
+    return;
+  }
+  m_saveRequest = ++m_nextSaveRequest;
+  m_error.clear();
+  m_saveGeneration = m_editGeneration;
+  m_savePath = path;
+  m_lifecycle = Saving;
+  emit changed();
+  const auto request = m_saveRequest, epoch = m_epoch;
+  QMetaObject::invokeMethod(
+      m_engine, [this, path, request] { m_engine->save(path, request); });
+  QTimer::singleShot(30000, this, [this, request, epoch] {
+    if (epoch == m_epoch && m_saveRequest == request) {
+      m_error = "Save confirmation timed out; disk state is unknown";
+      m_saveRequest = 0;
+      m_dirty = true;
+      m_lifecycle = TimedOut;
+      emit changed();
+      emit saved(false);
+    }
+  });
 }
 void DocumentSession::requestSelection() {
   QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::selection);
@@ -230,6 +437,12 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0)
       emit commandState(QString::fromUtf8(payload.left(i)),
                         QString::fromUtf8(payload.mid(i + 1)));
+    if (payload == ".uno:ModifiedStatus=true" && !m_dirty) {
+      m_dirty = true;
+      if (!savePending())
+        m_lifecycle = Editing;
+      emit changed();
+    }
     break;
   }
   case LOK_CALLBACK_UNO_COMMAND_RESULT:
@@ -240,6 +453,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     break;
   case LOK_CALLBACK_TEXT_SELECTION:
     emit selectionGeometry(payload);
+    break;
+  case LOK_CALLBACK_TEXT_SELECTION_START:
+  case LOK_CALLBACK_TEXT_SELECTION_END:
+    emit selectionHandleGeometry(type == LOK_CALLBACK_TEXT_SELECTION_START,
+                                 payload);
     break;
   default:
     break;

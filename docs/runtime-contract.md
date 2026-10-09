@@ -1,0 +1,130 @@
+# Runtime contract — Foundation v1
+
+Status: **Implemented with limitations**. The release architecture locates a
+bundled runtime, but this host-built experiment is not a clean CI release.
+
+## Identity and ABI
+
+`RuntimeConfig` is the locator; `RuntimeManifest` checks schema, CPU architecture,
+Core build ID, relative paths, SHA256 and actual Linux loaded-library paths.
+The helper is pinned to LibreOfficeDev **25.8.3.2.0**, source tag
+`libreoffice-25.8.3.2`, build `f48bd21eb74b0791477f054da186b072e103d642`.
+Four original upstream public headers and their notices/hashes are in
+`qt/engine/lok25`; `headers.json` records provenance. Host-installed headers are
+no longer used. An unknown runtime is rejected before unstable document API use.
+This is a supported-build contract, not a promise of compatibility with all LOK.
+
+This phase found a real ABI crash: with system 26.8 headers, 25.8's accessibility
+call entered `doc_setViewTimezone` and SIGSEGV. The public struct's `nSize` test
+cannot detect reordered unstable slots. Offset probe:
+
+| Table | sizeof document class | Accessibility | Focused paragraph | Caret |
+|---|---:|---:|---:|---:|
+| Pinned 25.8 | 640 | 560 | 568 | 576 |
+| Installed 26.8 | 632 | 552 | 560 | 568 |
+
+Evidence: `.local/foundation-a11y-abi-crash.txt`,
+`.local/foundation-abi-offsets.txt`. Pinning fixes this bridge error; it does not
+fix upstream Core global atexit or establish compatibility with system 26.8.
+
+The minimal `scripts/runtime/loop-probe.cpp` uses no document API and stops at
+loop return. On this host 25.8 reaches one poll; 26.8 returns with zero polls.
+`.local/foundation-loop25-fixed.txt` and `foundation-loop26-fixed.txt` retain
+versions and counts. The first diagnostic omitted the production OpenCL-disable
+setting and hit an NVIDIA OpenCL initialization crash; its separate core/log
+remain in `.local/foundation-loop25-crash.txt`. Probe now uses environment-only
+arguments and the same OpenCL policy. It deliberately does not assert teardown.
+
+## Location and loader isolation
+
+Default install layout:
+
+```text
+Application/
+  libreoffice-modern
+  lm-lok-worker
+  launch
+  qt.conf
+  lib/             Qt shared libraries
+  plugins/         Qt platform/input/image plugins
+  qml/             Qt Quick and QtQml imports
+  licenses/
+  runtime/libreoffice/
+    manifest.json
+    program/
+    share/
+    LICENSE, NOTICE, ...
+```
+
+Application location is derived from `applicationDirPath`, not working directory.
+Default bundled discovery requires a manifest. Explicit `--runtime` or
+`LM_LO_RUNTIME` is a development override; system fallback requires explicit
+`--allow-system-runtime` and still cannot bypass the ABI/build check. The package
+entry `launch` removes developer runtime/profile/loader/import overrides and sets
+a known application `lib` search path before exec. Packaged GUI startup audits
+actual Qt mappings as well as the helper's LO mappings.
+
+ELF executables use `$ORIGIN/lib` RUNPATH. The helper receives a fresh pre-exec
+`LD_LIBRARY_PATH` of only its chosen runtime `program` and application `lib`;
+it does not append the caller's path and removes LD_PRELOAD/UNO_PATH/bootstrap
+injection. Bootstrap URLs are percent-encoded for Unicode/spaces. Each helper
+gets a unique temporary profile outside the runtime/personal profile.
+
+Linux `/proc/self/maps` verifies LO internal modules load from the chosen runtime
+and rejects mixed internal builds. The runtime and packaged application/Qt reports check ELF ldd and
+RPATH/RUNPATH and preserves external dependency paths and warnings. Common OS/GPU
+libraries remain host dependencies; this is not an all-distribution binary.
+Hash validation is cached per process after full verification; changed manifest
+or ordinary file metadata invalidates it. Complete inventory checks, including
+hidden files and directory symlinks, still run before a cached success. Live mutation of an installation is
+unsupported. These hashes identify content; they are not signed authenticity.
+
+## Repeatable staging and relocation
+
+From repository root, use explicit source/destination arguments:
+
+```sh
+python3 scripts/runtime/runtime-tool.py stage \
+  --source "$LM_LO_RUNTIME" --dest .local/my-runtime/libreoffice \
+  --version 25.8.3.2.0 --provenance 'Describe actual source/build provenance'
+python3 scripts/runtime/runtime-tool.py verify .local/my-runtime/libreoffice
+python3 scripts/runtime/runtime-tool.py package \
+  --source "$LM_LO_RUNTIME" --build out/validation --dest .local/my-package \
+  --version 25.8.3.2.0 --provenance 'Describe actual source/build provenance'
+python3 scripts/runtime/relocation-test.py --package .local/my-package \
+  --destination '.local/移动安装 relocation' \
+  --document '.local/ctest/fixtures/多页 validation.odt'
+```
+
+Destinations must not exist; no overwrite/delete of arbitrary paths. Copies use
+reflink where available, never hard-link source libraries. Source `user`, `cache`,
+`.lock` and SDK are excluded. All staged files have hashes; symlinks escaping the
+installation, traversal, missing or unmanifested files fail verification.
+Manifest records version/commit/tag/provenance/architecture/build configuration,
+headers, licenses, compatibility, every file and dependency/RUNPATH details.
+
+Strict audit currently fails for this historical installation: optional Java
+`libofficebean.so` needs libjawt, and Python loaders need libpython3.13. The host's
+other Python version is not substituted. Complete application/plugin audit also
+found the host KDE JPEG-XR image plugin missing `libjxrglue.so.0`; this is retained
+as an unresolved dependency, not silently removed or labeled release-ready. `--allow-unresolved` is an explicit
+**development experiment** that preserves these errors in the manifest and
+reports dependenciesResolved=false; `verify-package` hashes all executables,
+Qt libraries/plugins/QML, notices and the runtime manifest, and re-audits both
+application and runtime ELF dependencies; it does not qualify a release. No existing
+LO features or failed dependencies are silently removed. A local Writer
+relocation test can still establish the bundled Writer path's narrower boundary.
+
+## License and release gates
+
+Original LO LICENSE/NOTICE/CREDITS are copied, as are available host Qt package
+license/provenance records. The accompanying redistribution notes describe
+unfulfilled source/notice/replacement requirements. See official
+[LibreOffice licenses](https://www.libreoffice.org/licenses/),
+[Qt licensing](https://doc.qt.io/qt-6/licensing.html) and
+[Qt deployment](https://doc.qt.io/qt-6/linux-deployment.html).
+
+**Blocked for release**: clean reproducible CI artifact/build configuration,
+full dependency closure (including Java/Python and JPEG-XR), corresponding source/license
+clearance and supported Linux baseline. Non-Linux deployment and loader audits
+are NOT RUN. No runtime binaries, local packages or large logs are committed.
