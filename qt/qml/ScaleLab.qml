@@ -6,6 +6,9 @@ SplitView {
     id: root
     property int createdDelegates: 0
     property int reusedDelegates: 0
+    function positionTable(row: int, column: int) {
+        table.positionViewAtCell(Qt.point(column, row), TableView.AlignLeft | TableView.AlignTop)
+    }
     orientation: Qt.Horizontal
     Rectangle {
         SplitView.fillWidth: true; color: LmTheme.surface
@@ -20,42 +23,48 @@ SplitView {
             activeFocusOnTab: true
             columnWidthProvider: function(column: int): real { return 112 }
             rowHeightProvider: function(row: int): real { return LmTheme.rowHeight }
-            delegate: Rectangle {
-                required property string display
-                required property int row
-                required property bool selected
+            delegate: TableViewDelegate {
+                required property string modelText
+                id: cell
                 implicitWidth: 112; implicitHeight: LmTheme.rowHeight
-                color: selected ? LmTheme.selected : row % 2 ? LmTheme.elevated : LmTheme.surface
-                border.color: LmTheme.border
-                Accessible.role: Accessible.Cell
-                Accessible.name: display
+                background: Rectangle { color: cell.selected ? LmTheme.selected : cell.row % 2 ? LmTheme.elevated : LmTheme.surface; border.color: cell.current ? LmTheme.accent : LmTheme.border }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: modelText
                 Component.onCompleted: root.createdDelegates++
                 TableView.onReused: root.reusedDelegates++
-                Text { anchors.fill: parent; anchors.leftMargin: 8; text: parent.display; color: LmTheme.text; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12 }
+                contentItem: Text { text: cell.modelText; color: LmTheme.text; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12 }
             }
             ScrollBar.vertical: ScrollBar {}
             ScrollBar.horizontal: ScrollBar {}
         }
+        SelectionRectangle { target: table; selectionMode: SelectionRectangle.Drag }
     }
     ColumnLayout {
         SplitView.preferredWidth: root.width > 700 ? 270 : 140
-        Text { text: "Navigator · 101,000 nodes"; color: LmTheme.muted; font.pixelSize: 11 }
+        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: "Navigator · 101,000 nodes"; color: LmTheme.muted; font.pixelSize: 11 }
         TreeView {
             objectName: "stressTree"; Layout.fillHeight: true; Layout.fillWidth: true; model: navigatorModel; clip: true
             delegate: TreeViewDelegate {
+                required property string modelText
+                id: treeDelegate
+                text: modelText
+                contentItem: Text { text: treeDelegate.modelText; color: LmTheme.text; verticalAlignment: Text.AlignVCenter }
                 implicitWidth: 240; implicitHeight: LmTheme.rowHeight
+                palette.text: LmTheme.text
+                palette.windowText: LmTheme.text
+                background: Rectangle { color: treeDelegate.selected ? LmTheme.selected : LmTheme.surface }
                 Accessible.name: text
             }
             ScrollBar.vertical: ScrollBar {}
         }
-        Text { text: "Inspector properties · 100,000"; color: LmTheme.muted; font.pixelSize: 11 }
+        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: "Inspector properties · 100,000"; color: LmTheme.muted; font.pixelSize: 11 }
         ListView {
             objectName: "propertiesList"; Layout.fillWidth: true; Layout.preferredHeight: root.height / 3
             model: propertiesModel; clip: true; reuseItems: true
             delegate: Text {
-                required property string display
-                width: ListView.view.width; height: LmTheme.rowHeight; text: display; color: LmTheme.text
-                Accessible.name: display
+                required property string modelText
+                width: ListView.view.width; height: LmTheme.rowHeight; text: modelText; color: LmTheme.text
+                Accessible.name: modelText
             }
             ScrollBar.vertical: ScrollBar {}
         }

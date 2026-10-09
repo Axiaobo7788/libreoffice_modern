@@ -27,9 +27,9 @@ int keycode(int key) {
     return 256 + key - Qt::Key_0;
   switch (key) {
   case Qt::Key_Up:
-    return 1024;
+    return 1025; // com.sun.star.awt.Key.UP (not the first cursor key).
   case Qt::Key_Down:
-    return 1025;
+    return 1024; // com.sun.star.awt.Key.DOWN.
   case Qt::Key_Left:
     return 1026;
   case Qt::Key_Right:
@@ -85,6 +85,14 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     connect(s, &DocumentSession::tilesChanged, this,
             &ModernDocumentView::scheduleRefresh);
     connect(s, &DocumentSession::changed, this, [this] {
+      if (!m_session->ready()) {
+        m_selections.clear();
+        if (!m_preedit.isEmpty()) {
+          m_preedit.clear();
+          QGuiApplication::inputMethod()->reset();
+          emit preeditChanged();
+        }
+      }
       emit viewportChanged();
       scheduleRefresh();
     });
@@ -123,6 +131,10 @@ QPointF ModernDocumentView::origin() const {
 QPoint ModernDocumentView::twips(QPointF p) const {
   auto t = (p - origin()) * (15.0 / m_zoom);
   return {qRound(t.x()), qRound(t.y())};
+}
+void ModernDocumentView::zoomToFit() {
+  if (m_session && m_session->ready() && m_session->documentSize().width() > 0)
+    setZoom((width() - 32) * 15.0 / m_session->documentSize().width());
 }
 void ModernDocumentView::setZoom(qreal z) {
   z = qBound(0.25, z, 3.0);
@@ -214,6 +226,7 @@ void ModernDocumentView::refresh() {
     m_session->requestTiles(missing);
   m_caret = QRectF(base + m_session->caret().topLeft() * scale,
                    m_session->caret().size() * scale);
+  m_caret.setWidth(qMax(1.5, m_caret.width()));
   update();
   emit frameChanged();
 }
@@ -322,6 +335,8 @@ void ModernDocumentView::mouseDoubleClickEvent(QMouseEvent *e) {
 void ModernDocumentView::wheelEvent(QWheelEvent *e) {
   if (e->modifiers().testFlag(Qt::ControlModifier))
     setZoom(m_zoom * std::pow(1.1, e->angleDelta().y() / 120.0));
+  else if (e->modifiers().testFlag(Qt::ShiftModifier))
+    setScrollX(m_scrollX - e->angleDelta().y() / 2.0);
   else if (!e->pixelDelta().isNull()) {
     setScrollY(m_scrollY - e->pixelDelta().y());
     setScrollX(m_scrollX - e->pixelDelta().x());
@@ -375,6 +390,7 @@ void ModernDocumentView::updateCaret() {
     return;
   m_caret = QRectF(origin() + m_session->caret().topLeft() * m_zoom / 15.0,
                    m_session->caret().size() * m_zoom / 15.0);
+  m_caret.setWidth(qMax(1.5, m_caret.width()));
   updateInputMethod(Qt::ImCursorRectangle);
   update();
 }

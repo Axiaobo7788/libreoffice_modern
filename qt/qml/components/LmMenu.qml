@@ -10,6 +10,7 @@ Menu {
         delegate: MenuItem {
             required property string modelData
             readonly property QtObject command: commandRegistry.get(modelData)
+            objectName: "menu-" + modelData
             text: command.label + "   " + command.shortcut
             enabled: command.enabled
             checked: command.checked

@@ -14,10 +14,10 @@ Rectangle {
             objectName: "stylesList"; Layout.fillWidth: true; Layout.fillHeight: true; model: stylesModel
             clip: true; reuseItems: true
             delegate: ItemDelegate {
-                required property string display
+                required property string modelText
                 width: ListView.view.width; height: LmTheme.rowHeight
-                Accessible.name: display
-                contentItem: Text { text: parent.display; color: LmTheme.text; verticalAlignment: Text.AlignVCenter }
+                Accessible.name: modelText
+                contentItem: Text { text: parent.modelText; color: LmTheme.text; verticalAlignment: Text.AlignVCenter }
             }
             ScrollBar.vertical: ScrollBar {}
         }

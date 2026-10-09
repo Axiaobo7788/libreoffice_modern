@@ -12,14 +12,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
+  connect(m_engine, &LibreOfficeEngine::processStarted, this,
+          [this](qint64 pid) {
+            m_processId = pid;
+            emit changed();
+          });
   connect(&m_thread, &QThread::finished, m_engine, &QObject::deleteLater);
   connect(m_engine, &LibreOfficeEngine::opened, this,
-          [this](quint64 epoch, QSize size, int, double ms, const QString &) {
+          [this](quint64 epoch, QSize size, int, double ms,
+                 const QString &version) {
             if (epoch != m_epoch)
               return;
             m_ready = true;
             m_size = size;
             m_openMs = ms;
+            m_readyMs = m_openClock.nsecsElapsed() / 1e6;
+            m_version = version;
             emit changed();
             emit invalidated();
           });
@@ -92,6 +100,7 @@ void DocumentSession::open(const QUrl &url) {
   m_error.clear();
   m_openClock.restart();
   m_firstTileMs = -1;
+  m_readyMs = -1;
   const auto e = m_epoch;
   const auto path = m_path;
   QMetaObject::invokeMethod(m_engine,

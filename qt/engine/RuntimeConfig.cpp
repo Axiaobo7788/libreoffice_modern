@@ -3,7 +3,25 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QUrl>
 namespace lm {
+namespace {
+QString resolvedPath(const QString &path) {
+  auto current = QDir(path).absolutePath();
+  QStringList tail;
+  while (!QFileInfo::exists(current)) {
+    const auto info = QFileInfo(current);
+    tail.prepend(info.fileName());
+    const auto parent = info.absolutePath();
+    if (parent == current)
+      break;
+    current = parent;
+  }
+  const auto canonical = QFileInfo(current).canonicalFilePath();
+  return QDir::cleanPath((canonical.isEmpty() ? current : canonical) +
+                         (tail.isEmpty() ? QString() : "/" + tail.join('/')));
+}
+} // namespace
 RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
                                       bool allowSystem) {
   RuntimeConfig c;
@@ -34,23 +52,23 @@ QString RuntimeConfig::validate() const {
   const QString personal =
       QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
       "/libreoffice";
-  const QString canonical = QFileInfo(profile).canonicalFilePath();
-  const QString target = canonical.isEmpty() ? profile : canonical;
-  if (target == personal || target.startsWith(personal + '/'))
+  const auto target = resolvedPath(profile);
+  const auto personalRoot = resolvedPath(personal),
+             runtimeRoot = resolvedPath(root);
+  if (target == personalRoot || target.startsWith(personalRoot + '/'))
     return "Personal LibreOffice profile is forbidden";
-  if (target == root || target.startsWith(root + '/'))
+  if (target == runtimeRoot || target.startsWith(runtimeRoot + '/'))
     return "Profile must be outside the runtime";
   return {};
 }
 void RuntimeConfig::configureEnvironment() const {
-  qputenv(
-      "URE_BOOTSTRAP",
-      ("vnd.sun.star.pathname:" + root + "/program/fundamentalrc").toUtf8());
+  qputenv("URE_BOOTSTRAP",
+          QUrl::fromLocalFile(root + "/program/fundamentalrc").toEncoded());
   qputenv("SAL_USE_VCLPLUGIN", "svp");
+  qputenv("SAL_DISABLE_OPENCL", "1");
   qputenv("VCL_HIDE_WINDOWS", "1");
   qputenv("OOO_DISABLE_RECOVERY", "1");
-  qputenv("SAL_LOK_OPTIONS",
-          ""); // Standard Kit event loop, not external unipoll.
+  qputenv("SAL_LOK_OPTIONS", "unipoll");
   qputenv("LC_NUMERIC", "C");
 }
 } // namespace lm

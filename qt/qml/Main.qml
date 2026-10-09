@@ -26,12 +26,12 @@ ApplicationWindow {
             RowLayout {
                 anchors.fill: parent; anchors.margins: 10; spacing: LmTheme.spacing
                 Rectangle { width: 26; height: 26; radius: 6; color: LmTheme.accent; Text { anchors.centerIn: parent; text: "L"; color: LmTheme.surface; font.bold: true } }
-                Text { text: root.phone ? "Modern" : "LibreOffice Modern"; color: LmTheme.text; font.bold: true; font.pixelSize: 15 }
-                LmButton { text: "Open"; onClicked: openDialog.open() }
-                LmButton { text: "≡"; Accessible.name: "Command menu"; onClicked: commandMenu.popup() }
+                Text { text: root.phone ? "Modern" : "LibreOffice Modern"; color: LmTheme.text; font.bold: true; font.pixelSize: 15; visible: !root.phone }
+                LmButton { text: root.phone ? "↑" : "Open"; Accessible.name: "Open document"; onClicked: openDialog.open() }
+                LmButton { objectName: "commandMenuButton"; text: "≡"; Accessible.name: "Command menu"; onClicked: commandMenu.popup() }
                 Item { Layout.fillWidth: true }
                 LmButton { text: "⌕"; Accessible.name: "Command palette"; onClicked: palette.open() }
-                LmButton { text: "◐"; Accessible.name: "Toggle dark mode"; onClicked: LmTheme.dark = !LmTheme.dark }
+                LmButton { visible: !root.phone; text: "◐"; Accessible.name: "Toggle dark mode"; onClicked: LmTheme.dark = !LmTheme.dark }
                 LmButton { text: "⚙"; Accessible.name: "Appearance"; onClicked: appearance.open() }
             }
         }
@@ -41,7 +41,7 @@ ApplicationWindow {
             LmButton { text: "Document"; checked: !root.scaleMode; onClicked: root.scaleMode = false }
             LmButton { text: root.phone ? "Scale" : "Models & scale"; checked: root.scaleMode; onClicked: root.scaleMode = true }
             Item { Layout.fillWidth: true }
-            LmButton { text: "Inspector"; onClicked: root.inspectorOpen = !root.inspectorOpen }
+            LmButton { text: "Inspector"; onClicked: { if (root.phone || root.tablet) inspectorDrawer.open(); else root.inspectorOpen = !root.inspectorOpen } }
             LmButton { text: "About"; visible: !root.phone; onClicked: about.open() }
         }
         LmCommandBar { Layout.fillWidth: true; Layout.margins: 10; narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() }
@@ -76,15 +76,17 @@ ApplicationWindow {
             Layout.fillWidth: true; implicitHeight: LmTheme.rowHeight; color: LmTheme.surface
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-                Text { text: root.scaleMode ? "100,000 × 100 lazy cells" : documentSession.ready ? "Writer · live LOK" : "Architecture validation"; color: LmTheme.muted; font.pixelSize: 11 }
+                Text { text: root.phone ? (root.scaleMode ? "Models" : "Writer") : root.scaleMode ? "100,000 × 100 lazy cells" : documentSession.ready ? "Writer · live LOK" : "Architecture validation"; color: LmTheme.muted; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
                 Text { text: documentSession.cacheKiB + " KiB"; color: LmTheme.muted; font.pixelSize: 11; visible: !root.phone }
+                LmButton { text: "Fit"; visible: root.phone; implicitHeight: LmTheme.rowHeight - 2; onClicked: document.zoomToFit() }
                 LmButton { text: "−"; implicitHeight: LmTheme.rowHeight - 2; onClicked: document.zoom -= 0.1 }
                 Text { text: Math.round(document.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: 11 }
                 LmButton { text: "+"; implicitHeight: LmTheme.rowHeight - 2; onClicked: document.zoom += 0.1 }
             }
         }
     }
+    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmInspector { anchors.fill: parent } }
     FileDialog { id: openDialog; title: "Open validation document"; nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
     LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: document.forceActiveFocus() }

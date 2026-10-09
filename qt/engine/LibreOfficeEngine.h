@@ -1,5 +1,7 @@
 #pragma once
+#include "EngineProtocol.h"
 #include "RuntimeConfig.h"
+#include "TileTypes.h"
 #include <QImage>
 #include <QObject>
 #include <QRect>
@@ -7,19 +9,10 @@
 #include <atomic>
 #include <memory>
 #include <vector>
-struct LibreOfficeKitStruct;
-struct LibreOfficeKitDocumentStruct;
+class QLocalServer;
+class QLocalSocket;
+class QProcess;
 namespace lm {
-struct TileRequest {
-  QString key;
-  QRect twips;
-  QSize pixels;
-};
-struct TileImage {
-  QString key;
-  QImage image;
-};
-using TileBatch = QList<TileImage>;
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
 public:
@@ -41,6 +34,7 @@ public:
   void save(const QString &path);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
 signals:
+  void processStarted(qint64 pid);
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
               QString version);
   void failed(quint64 epoch, QString message);
@@ -52,23 +46,17 @@ signals:
   void saved(quint64 epoch, bool success);
 
 private:
-  struct OfficeDelete {
-    void operator()(LibreOfficeKitStruct *) const;
-  };
-  struct DocumentDelete {
-    void operator()(LibreOfficeKitDocumentStruct *) const;
-  };
-  struct CallbackContext {
-    LibreOfficeEngine *engine;
-    quint64 epoch;
-  };
-  static void onCallback(int type, const char *payload, void *context);
+  void start();
+  void send(Message type, QVariantMap payload = {});
+  void receive(Message type, const QVariantMap &payload);
   RuntimeConfig m_config;
-  std::unique_ptr<LibreOfficeKitStruct, OfficeDelete> m_office;
-  std::unique_ptr<LibreOfficeKitDocumentStruct, DocumentDelete> m_document;
-  std::vector<std::unique_ptr<CallbackContext>> m_contexts;
   std::shared_ptr<std::atomic<quint64>> m_latest;
+  QLocalServer *m_server = nullptr;
+  QLocalSocket *m_socket = nullptr;
+  QProcess *m_process = nullptr;
+  EngineChannel *m_channel = nullptr;
+  QList<QPair<Message, QVariantMap>> m_pending;
   quint64 m_epoch = 0;
+  bool m_stopping = false, m_stopped = false, m_openPending = false;
 };
 } // namespace lm
-Q_DECLARE_METATYPE(lm::TileBatch)

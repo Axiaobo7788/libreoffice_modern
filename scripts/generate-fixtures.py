@@ -3,8 +3,9 @@
 import argparse
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
-from html import escape
-p = argparse.ArgumentParser(); p.add_argument('output', type=Path); args = p.parse_args()
+p = argparse.ArgumentParser()
+p.add_argument('output', type=Path)
+args = p.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 paragraphs = []
 for page in range(1, 9):
@@ -17,4 +18,5 @@ content = '''<?xml version="1.0" encoding="UTF-8"?>
 manifest = '''<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>'''
 with ZipFile(args.output/'多页 validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
-    z.writestr('content.xml', content); z.writestr('META-INF/manifest.xml', manifest)
+    z.writestr('content.xml', content)
+    z.writestr('META-INF/manifest.xml', manifest)

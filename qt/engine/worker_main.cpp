@@ -1,0 +1,186 @@
+#include "EngineProtocol.h"
+#include "LibreOfficeWorker.h"
+#include <QCoreApplication>
+#include <QLocalSocket>
+#include <QThread>
+#include <QTimer>
+#include <cstdlib>
+int main(int argc, char **argv) {
+  int result = 1;
+  {
+    QCoreApplication app(argc, argv);
+    qRegisterMetaType<lm::TileBatch>();
+    qRegisterMetaType<lm::Message>();
+    // soffice_main also parses the process command line. Pass internal
+    // configuration through this child's environment so it sees no foreign
+    // --connect/--runtime options and does not return its CLI help early.
+    lm::RuntimeConfig config{qEnvironmentVariable("LM_LO_RUNTIME"),
+                             qEnvironmentVariable("LM_LO_PROFILE"), false};
+    auto latest = std::make_shared<std::atomic<quint64>>(0);
+    QThread thread;
+    auto *worker = new lm::LibreOfficeWorker(config, latest);
+    worker->moveToThread(&thread);
+    QObject::connect(&thread, &QThread::finished, worker,
+                     &QObject::deleteLater);
+    thread.start();
+    QLocalSocket socket;
+    lm::EngineChannel channel(&socket);
+    auto send = [&](lm::Message type, quint64 epoch, QVariantMap data) {
+      data["epoch"] = QVariant::fromValue(epoch);
+      channel.send(type, data);
+    };
+    QObject::connect(worker, &lm::LibreOfficeWorker::stopped, &app, [&] {
+      channel.send(lm::Message::Stopped);
+      socket.flush();
+      app.quit();
+    });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::opened, &app,
+        [&](quint64 e, QSize s, int n, double ms, QString version) {
+          send(lm::Message::Opened, e,
+               {{"size", s}, {"parts", n}, {"ms", ms}, {"version", version}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
+                     [&](quint64 e, QString error) {
+                       send(lm::Message::Failed, e, {{"error", error}});
+                     });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::callback, &app,
+        [&](quint64 e, int type, QByteArray payload) {
+          send(lm::Message::Callback, e,
+               {{"type", type}, {"payload", payload}});
+        },
+        Qt::QueuedConnection);
+    QObject::connect(worker, &lm::LibreOfficeWorker::selectionReady, &app,
+                     [&](quint64 e, QString text) {
+                       send(lm::Message::SelectionReady, e, {{"text", text}});
+                     });
+    QObject::connect(worker, &lm::LibreOfficeWorker::clipboardReady, &app,
+                     [&](quint64 e, QByteArray plain, QByteArray html) {
+                       send(lm::Message::ClipboardReady, e,
+                            {{"plain", plain}, {"html", html}});
+                     });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::saved, &app,
+        [&](quint64 e, bool ok) { send(lm::Message::Saved, e, {{"ok", ok}}); });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tiles, &app,
+        [&](quint64 e, quint64 ticket, quint64 revision, lm::TileBatch batch,
+            double ms) {
+          QVariantList tiles;
+          for (const auto &t : batch)
+            tiles.append(QVariantMap{
+                {"key", t.key},
+                {"size", t.image.size()},
+                {"bytes",
+                 QByteArray(reinterpret_cast<const char *>(t.image.constBits()),
+                            t.image.sizeInBytes())}});
+          send(lm::Message::Tiles, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"revision", QVariant::fromValue(revision)},
+                {"tiles", tiles},
+                {"ms", ms}});
+        });
+    QObject::connect(&channel, &lm::EngineChannel::protocolError, &app,
+                     [&] { app.exit(2); });
+    QObject::connect(&socket, &QLocalSocket::disconnected, &app,
+                     [&] { app.exit(3); });
+    QObject::connect(
+        &channel, &lm::EngineChannel::received, &app,
+        [&](lm::Message type, QVariantMap data) {
+          if (type == lm::Message::Paint)
+            latest->store(data.value("ticket").toULongLong());
+          if (type == lm::Message::Close || type == lm::Message::Shutdown)
+            ++*latest;
+          if (type == lm::Message::Shutdown) {
+            QMetaObject::invokeMethod(
+                worker,
+                [worker] { worker->enqueue([worker] { worker->shutdown(); }); },
+                Qt::BlockingQueuedConnection);
+            return;
+          }
+          QMetaObject::invokeMethod(worker, [worker, type, data] {
+            worker->enqueue([worker, type, data] {
+              using lm::Message;
+              const auto e = data.value("epoch").toULongLong();
+              switch (type) {
+              case Message::Open:
+                worker->open(data.value("path").toString(), e);
+                break;
+              case Message::Close:
+                worker->close();
+                break;
+              case Message::Paint: {
+                QList<lm::TileRequest> requests;
+                for (auto v : data.value("requests").toList()) {
+                  auto t = v.toMap();
+                  requests.append({t.value("key").toString(),
+                                   t.value("twips").toRect(),
+                                   t.value("pixels").toSize()});
+                }
+                worker->paint(requests, e, data.value("ticket").toULongLong(),
+                              data.value("revision").toULongLong());
+                break;
+              }
+              case Message::Command:
+                worker->command(data.value("uno").toString(),
+                                data.value("args").toByteArray());
+                break;
+              case Message::Key:
+                worker->key(data.value("type").toInt(),
+                            data.value("character").toInt(),
+                            data.value("code").toInt());
+                break;
+              case Message::Mouse:
+                worker->mouse(data.value("type").toInt(),
+                              data.value("x").toInt(), data.value("y").toInt(),
+                              data.value("count").toInt(),
+                              data.value("buttons").toInt(),
+                              data.value("modifiers").toInt());
+                break;
+              case Message::Composition:
+                worker->composition(data.value("type").toInt(),
+                                    data.value("text").toString());
+                break;
+              case Message::Paste:
+                worker->paste(data.value("bytes").toByteArray(),
+                              data.value("mime").toByteArray());
+                break;
+              case Message::Copy:
+                worker->copy(data.value("cut").toBool());
+                break;
+              case Message::Selection:
+                worker->selection();
+                break;
+              case Message::Save:
+                worker->save(data.value("path").toString());
+                break;
+              case Message::Viewport:
+                worker->viewport(data.value("twips").toRect(),
+                                 data.value("pixels").toSize(),
+                                 data.value("tileTwips").toSize());
+                break;
+              default:
+                break;
+              }
+            });
+          });
+        });
+    socket.connectToServer(qEnvironmentVariable("LM_ENGINE_ENDPOINT"));
+    QTimer::singleShot(10000, &app, [&] {
+      if (socket.state() != QLocalSocket::ConnectedState)
+        app.exit(4);
+    });
+    result = app.exec();
+    QMetaObject::invokeMethod(worker, &lm::LibreOfficeWorker::shutdown,
+                              Qt::BlockingQueuedConnection);
+    thread.quit();
+    thread.wait();
+  }
+  // All owned document/office/thread/socket resources have already been
+  // destroyed. LOK's SwAutoCorrect process globals can access its deinitialized
+  // clipboard at libc atexit. The isolated helper skips that unsafe global
+  // phase; the GUI exits normally. Keep the original native failure in the
+  // validation evidence.
+  std::_Exit(result);
+}

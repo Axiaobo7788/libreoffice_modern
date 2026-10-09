@@ -4,6 +4,7 @@ import Lm.Native
 LmButton {
     id: root
     required property Command command
+    objectName: "tool-" + command.id
     text: LmTheme.glyph(command.icon)
     checked: command.checked
     enabled: command.enabled

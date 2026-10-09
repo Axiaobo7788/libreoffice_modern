@@ -48,11 +48,14 @@ signals:
   void shortcutConflict(QString existing, QString rejected);
 
 private:
+  void execute(Command *command);
   void state(const QString &uno, const QString &value);
+  bool m_lastReady = false;
   DocumentSession *m_session;
   QList<Command *> m_commands;
   QHash<QString, Command *> m_ids;
   QHash<int, QString> m_shortcuts;
+  QHash<int, QString> m_applicationShortcuts;
 };
 } // namespace lm
 Q_DECLARE_METATYPE(lm::Command *)

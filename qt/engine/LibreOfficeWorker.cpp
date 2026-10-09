@@ -1,0 +1,260 @@
+#include "LibreOfficeWorker.h"
+#include <LibreOfficeKit/LibreOfficeKit.h>
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include <LibreOfficeKit/LibreOfficeKitInit.h>
+#include <QAbstractEventDispatcher>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QScopedValueRollback>
+#include <QTimer>
+#include <QUrl>
+#include <cstdlib>
+namespace lm {
+void LibreOfficeWorker::OfficeDelete::operator()(LibreOfficeKit *p) const {
+  if (p)
+    p->pClass->destroy(p);
+}
+void LibreOfficeWorker::DocumentDelete::operator()(
+    LibreOfficeKitDocument *p) const {
+  if (p) {
+    p->pClass->registerCallback(p, nullptr, nullptr);
+    p->pClass->destroy(p);
+  }
+}
+LibreOfficeWorker::LibreOfficeWorker(
+    RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
+    : m_config(std::move(c)), m_latest(std::move(latest)) {}
+LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
+void LibreOfficeWorker::shutdown() {
+  m_operations.clear();
+  close();
+  m_stopping = true;
+  if (m_loopRunning)
+    return; // poll() ends the LOK loop before destroying its owning office.
+  m_office.reset();
+  m_contexts.clear();
+  emit stopped();
+}
+void LibreOfficeWorker::enqueue(std::function<void()> operation) {
+  if (m_stopping)
+    return;
+  if (m_loopRunning)
+    m_operations.push_back(std::move(operation));
+  else
+    operation();
+}
+void LibreOfficeWorker::runLoop() {
+  if (!m_office || m_stopping || m_loopRunning)
+    return;
+  m_loopRunning = true;
+  m_office->pClass->runLoop(m_office.get(), poll, wake, this);
+  m_loopRunning = false;
+  if (!m_stopping)
+    emit failed(m_epoch, "LOK unipoll loop returned unexpectedly; use a "
+                         "validated runtime (25.8.3.2)");
+  shutdown();
+}
+int LibreOfficeWorker::poll(void *context, int timeoutUs) {
+  auto *self = static_cast<LibreOfficeWorker *>(context);
+  if (self->m_stopping)
+    return -1;
+  auto *dispatcher = QAbstractEventDispatcher::instance(self->thread());
+  bool handled = dispatcher->processEvents(QEventLoop::AllEvents);
+  if (self->m_operations.empty() && !handled && timeoutUs != 0 &&
+      !self->m_stopping) {
+    // LOK supplies its next timer deadline. Qt queued calls and LOK wakeups
+    // interrupt the dispatcher, so this introduces no guessed polling delay.
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    if (timeoutUs > 0)
+      deadline.start(qMax(1, (timeoutUs + 999) / 1000));
+    handled = dispatcher->processEvents(QEventLoop::AllEvents |
+                                        QEventLoop::WaitForMoreEvents);
+  }
+  if (!self->m_operations.empty() && !self->m_stopping &&
+      !self->m_executingOperation) {
+    QScopedValueRollback<bool> executing(self->m_executingOperation, true);
+    auto operation = std::move(self->m_operations.front());
+    self->m_operations.pop_front();
+    operation();
+    handled = true;
+  }
+  // Return to VCL between operations. Its derived accelerator dispatches and
+  // callback flushes must run before the next input/IME operation. Draining a
+  // whole Qt MetaCall burst here otherwise reorders those derived effects.
+  return self->m_stopping ? -1 : int(handled);
+}
+void LibreOfficeWorker::wake(void *context) {
+  auto *self = static_cast<LibreOfficeWorker *>(context);
+  if (auto *dispatcher = QAbstractEventDispatcher::instance(self->thread()))
+    dispatcher->wakeUp();
+}
+void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
+  auto *c = static_cast<CallbackContext *>(data);
+  emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
+}
+void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
+  close();
+  m_epoch = epoch;
+  QElapsedTimer clock;
+  clock.start();
+  if (const auto error = m_config.validate(); !error.isEmpty()) {
+    emit failed(epoch, error);
+    return;
+  }
+  if (!m_office) {
+    if (!QDir().mkpath(m_config.profile)) {
+      emit failed(epoch, "Cannot create isolated profile");
+      return;
+    }
+    m_config.configureEnvironment();
+    m_office.reset(lok_init_2(
+        (m_config.root + "/program").toUtf8().constData(),
+        QUrl::fromLocalFile(m_config.profile).toEncoded().constData()));
+    if (!m_office) {
+      emit failed(epoch, "LibreOfficeKit initialization failed");
+      return;
+    }
+    // Desktop::Main installs SfxApplication before the first unipoll poll.
+    // Loading before runLoop reaches that point dereferences an absent filter
+    // matcher. Queue the load, then let the first poll execute it.
+    m_operations.push_front([this, path, epoch] {
+      if (m_epoch == epoch && !m_stopping)
+        open(path, epoch);
+    });
+    runLoop();
+    return;
+  }
+  auto *o = m_office.get();
+  m_document.reset(o->pClass->documentLoad(
+      o, QUrl::fromLocalFile(path).toEncoded().constData()));
+  if (!m_document) {
+    char *error = o->pClass->getError(o);
+    emit failed(epoch,
+                QString::fromUtf8(error ? error : "Document load failed"));
+    if (error)
+      o->pClass->freeError(error);
+    return;
+  }
+  auto *d = m_document.get();
+  if (d->pClass->getDocumentType(d) != LOK_DOCTYPE_TEXT) {
+    close();
+    emit failed(epoch, "This validation lab supports Writer documents");
+    return;
+  }
+  auto context =
+      std::make_unique<CallbackContext>(CallbackContext{this, epoch});
+  d->pClass->registerCallback(d, onCallback, context.get());
+  m_contexts.push_back(
+      std::move(context)); // Retain immutable contexts until office teardown.
+  d->pClass->initializeForRendering(d,
+                                    "{\"Author\":{\"type\":\"string\","
+                                    "\"value\":\"Architecture Validation\"}}");
+  long w = 0, h = 0;
+  d->pClass->getDocumentSize(d, &w, &h);
+  char *version = o->pClass->getVersionInfo(o);
+  emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
+              clock.nsecsElapsed() / 1e6, QString::fromUtf8(version));
+  free(version);
+}
+void LibreOfficeWorker::close() { m_document.reset(); }
+void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
+                              quint64 ticket, quint64 revision) {
+  if (!m_document || epoch != m_epoch)
+    return;
+  QElapsedTimer clock;
+  clock.start();
+  TileBatch result;
+  auto *d = m_document.get();
+  for (const auto &r : requests) {
+    if (m_latest->load() != ticket)
+      break;
+    QImage image(r.pixels, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::white);
+    d->pClass->paintTile(d, image.bits(), r.pixels.width(), r.pixels.height(),
+                         r.twips.x(), r.twips.y(), r.twips.width(),
+                         r.twips.height());
+    if (d->pClass->getTileMode(d) == LOK_TILEMODE_RGBA)
+      image = image.rgbSwapped();
+    result.push_back({r.key, image});
+  }
+  emit tiles(epoch, ticket, revision, result, clock.nsecsElapsed() / 1e6);
+}
+void LibreOfficeWorker::command(const QString &uno, const QByteArray &args) {
+  if (auto *d = m_document.get())
+    d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
+                              args.isEmpty() ? nullptr : args.constData(),
+                              true);
+}
+void LibreOfficeWorker::key(int type, int character, int code) {
+  if (auto *d = m_document.get()) {
+    // Writer's delete/backspace accelerators otherwise enqueue a second UNO
+    // dispatch, which can run after an immediately following IME commit.
+    // The LOK API implements deletion synchronously specifically for this
+    // order.
+    const int base = code & 0x0fff;
+    if (type == LOK_KEYEVENT_KEYINPUT && !(code & 0xf000) &&
+        (base == 1283 || base == 1286) &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
+      d->pClass->removeTextContext(d, 0, base == 1283 ? 1 : 0,
+                                   base == 1286 ? 1 : 0);
+    } else {
+      d->pClass->postKeyEvent(d, type, character, code);
+    }
+  }
+}
+void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
+                              int modifiers) {
+  if (auto *d = m_document.get())
+    d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
+}
+void LibreOfficeWorker::composition(int type, const QString &text) {
+  if (auto *d = m_document.get();
+      d && LIBREOFFICEKIT_DOCUMENT_HAS(d, postWindowExtTextInputEvent))
+    d->pClass->postWindowExtTextInputEvent(d, 0, type,
+                                           text.toUtf8().constData());
+}
+void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime) {
+  if (auto *d = m_document.get())
+    d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
+}
+void LibreOfficeWorker::selection() {
+  if (auto *d = m_document.get()) {
+    char *text =
+        d->pClass->getTextSelection(d, "text/plain;charset=utf-8", nullptr);
+    emit selectionReady(m_epoch, QString::fromUtf8(text ? text : ""));
+    free(text);
+  }
+}
+void LibreOfficeWorker::copy(bool cut) {
+  if (auto *d = m_document.get()) {
+    char *plain =
+        d->pClass->getTextSelection(d, "text/plain;charset=utf-8", nullptr);
+    char *html = d->pClass->getTextSelection(d, "text/html", nullptr);
+    const bool hasSelection = plain && *plain;
+    if (hasSelection)
+      emit clipboardReady(m_epoch, QByteArray(plain),
+                          QByteArray(html ? html : ""));
+    free(plain);
+    free(html);
+    if (cut && hasSelection)
+      command(".uno:Cut", {});
+  }
+}
+void LibreOfficeWorker::save(const QString &path) {
+  if (auto *d = m_document.get())
+    emit saved(m_epoch,
+               d->pClass->saveAs(
+                   d, QUrl::fromLocalFile(path).toEncoded().constData(),
+                   path.endsWith(".docx", Qt::CaseInsensitive) ? "docx" : "odt",
+                   nullptr));
+}
+void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
+  if (auto *d = m_document.get()) {
+    d->pClass->setClientZoom(d, pixels.width(), pixels.height(), twips.width(),
+                             twips.height());
+    d->pClass->setClientVisibleArea(d, area.x(), area.y(), area.width(),
+                                    area.height());
+  }
+}
+} // namespace lm

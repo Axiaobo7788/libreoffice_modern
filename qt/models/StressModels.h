@@ -15,7 +15,7 @@ public:
   }
   QVariant data(const QModelIndex &i, int role) const override;
   QHash<int, QByteArray> roleNames() const override {
-    return {{Qt::DisplayRole, "display"}};
+    return {{Qt::DisplayRole, "modelText"}};
   }
   int reads() const { return m_reads; }
   void publishReads() { emit readsChanged(); }
@@ -35,7 +35,7 @@ public:
   }
   QVariant data(const QModelIndex &i, int role) const override;
   QHash<int, QByteArray> roleNames() const override {
-    return {{Qt::DisplayRole, "display"}};
+    return {{Qt::DisplayRole, "modelText"}};
   }
 
 private:
@@ -53,7 +53,7 @@ public:
   int columnCount(const QModelIndex & = {}) const override { return 1; }
   QVariant data(const QModelIndex &i, int role) const override;
   QHash<int, QByteArray> roleNames() const override {
-    return {{Qt::DisplayRole, "display"}};
+    return {{Qt::DisplayRole, "modelText"}};
   }
 };
 } // namespace lm

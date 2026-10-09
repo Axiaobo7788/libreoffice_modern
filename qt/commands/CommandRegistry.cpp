@@ -3,6 +3,10 @@
 namespace lm {
 CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     : QAbstractListModel(parent), m_session(session) {
+  m_applicationShortcuts.insert(QKeySequence("Ctrl+O")[0].toCombined(),
+                                "application.open");
+  m_applicationShortcuts.insert(QKeySequence("Ctrl+Shift+P")[0].toCombined(),
+                                "application.palette");
   struct Spec {
     const char *id, *label, *icon, *uno, *shortcut, *category;
   };
@@ -49,6 +53,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     addShortcut(c->id, c->shortcut);
   }
   connect(session, &DocumentSession::changed, this, [this] {
+    if (m_lastReady == m_session->ready())
+      return;
+    m_lastReady = m_session->ready();
     for (auto *c : m_commands) {
       c->enabled = m_session->ready();
       if (!c->enabled) {
@@ -73,6 +80,11 @@ bool CommandRegistry::trigger(const QString &id) {
   auto *c = get(id);
   if (!c || !c->enabled)
     return false;
+  execute(c);
+  return true;
+}
+void CommandRegistry::execute(Command *c) {
+  const auto &id = c->id;
   if (id == "file.save")
     m_session->save();
   else if (id == "edit.copy" || id == "edit.cut")
@@ -82,7 +94,6 @@ bool CommandRegistry::trigger(const QString &id) {
   else if (!c->uno.isEmpty())
     m_session->command(c->uno, c->arguments);
   emit triggered(id);
-  return true;
 }
 void CommandRegistry::state(const QString &uno, const QString &value) {
   for (auto *c : m_commands)
@@ -102,6 +113,10 @@ bool CommandRegistry::addShortcut(const QString &id, const QString &sequence) {
   if (key.isEmpty() || key.count() != 1)
     return false;
   const auto combined = key[0].toCombined();
+  if (m_applicationShortcuts.contains(combined)) {
+    emit shortcutConflict(m_applicationShortcuts.value(combined), id);
+    return false;
+  }
   if (m_shortcuts.contains(combined)) {
     emit shortcutConflict(m_shortcuts.value(combined), id);
     return false;
@@ -112,9 +127,19 @@ bool CommandRegistry::addShortcut(const QString &id, const QString &sequence) {
 bool CommandRegistry::dispatchKey(QKeyEvent *event) {
   const auto id = m_shortcuts.value(
       QKeyCombination(event->modifiers(), Qt::Key(event->key())).toCombined());
-  return !id.isEmpty() && trigger(id);
+  auto *c = get(id);
+  if (!c || !m_session->ready())
+    return false;
+  // A state callback can lag a preceding Ctrl+A or edit in the same key burst.
+  // Keep keyboard intents on the ordered backend path: Core checks the actual
+  // current state. UI surfaces still use trigger() and their enabled binding.
+  // Falling back to LOK's raw Ctrl+C would update its internal clipboard only.
+  execute(c);
+  return true;
 }
 void CommandRegistry::addSyntheticCommands(int count) {
+  if (count <= 0)
+    return;
   beginInsertRows({}, m_commands.size(), m_commands.size() + count - 1);
   for (int i = 0; i < count; ++i) {
     auto *c = new Command(this);
@@ -126,7 +151,7 @@ void CommandRegistry::addSyntheticCommands(int count) {
     c->enabled = m_session->ready();
     c->shortcut =
         QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::AltModifier,
-                                     Qt::Key(0x1100 + i)))
+                                     Qt::Key(0xE000 + i)))
             .toString();
     m_commands.append(c);
     m_ids.insert(c->id, c);

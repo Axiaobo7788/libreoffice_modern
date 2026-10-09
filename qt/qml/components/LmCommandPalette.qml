@@ -3,27 +3,31 @@ import QtQuick.Controls
 import QtQuick.Layouts
 LmDialog {
     id: root
+    property alias commandList: list
     title: "Command palette"
     width: Math.min(520, parent.width - 32)
     height: Math.min(520, parent.height - 32)
     standardButtons: Dialog.NoButton
+    onAboutToShow: { search.clear(); list.currentIndex = 0 }
     onOpened: search.forceActiveFocus()
     ColumnLayout {
         anchors.fill: parent
         LmSearchField {
-            id: search; Layout.fillWidth: true; placeholderText: "Find a command…"
+            id: search; objectName: "paletteSearch"; focus: true; Layout.fillWidth: true; placeholderText: "Find a command…"
+            onTextChanged: { commandSearchModel.query = text; list.currentIndex = 0 }
+            Keys.onUpPressed: list.decrementCurrentIndex()
             Keys.onDownPressed: list.incrementCurrentIndex()
-            onAccepted: { if (list.currentItem) { commandRegistry.trigger(list.currentItem.command.id); root.close() } }
+            onAccepted: { if (list.currentItem && list.currentItem.enabled) { commandRegistry.trigger(list.currentItem.command.id); root.close() } }
         }
         ListView {
             id: list; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-            model: commandRegistry; reuseItems: true
+            model: commandSearchModel; reuseItems: true
             delegate: ItemDelegate {
                 id: row
                 required property QtObject command
+                objectName: "palette-" + command.id
                 width: ListView.view.width
-                height: visible ? LmTheme.rowHeight : 0
-                visible: command.label.toLowerCase().includes(search.text.toLowerCase())
+                height: LmTheme.rowHeight
                 enabled: command.enabled
                 text: command.label
                 Accessible.name: command.label

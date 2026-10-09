@@ -29,6 +29,7 @@ public:
   void setScrollX(qreal x);
   QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
   Q_INVOKABLE void refresh();
+  Q_INVOKABLE void zoomToFit();
 signals:
   void sessionChanged();
   void viewportChanged();

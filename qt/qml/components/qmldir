@@ -8,3 +8,4 @@ LmMenu 1.0 LmMenu.qml
 LmDialog 1.0 LmDialog.qml
 LmCommandPalette 1.0 LmCommandPalette.qml
 LmInspector 1.0 LmInspector.qml
+LmDrawer 1.0 LmDrawer.qml

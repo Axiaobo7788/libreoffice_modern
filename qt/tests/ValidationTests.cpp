@@ -1,9 +1,22 @@
+#include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
 #include <QAccessible>
 #include <QClipboard>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QScopeGuard>
+#include <csignal>
+#include <unistd.h>
+#ifdef LM_HAS_QPA_TESTS
+#include <private/qguiapplication_p.h>
+#include <qpa/qplatforminputcontext.h>
+#include <qpa/qplatformintegration.h>
+#endif
 #include <QFile>
 #include <QInputMethodEvent>
+#include <QItemSelectionModel>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
@@ -17,6 +30,7 @@ class ValidationTests : public QObject {
   QTemporaryDir work;
   std::unique_ptr<lm::DocumentSession> session;
   std::unique_ptr<lm::CommandRegistry> commands;
+  std::unique_ptr<lm::CommandSearchModel> search;
   lm::StressTableModel table;
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
@@ -25,6 +39,63 @@ class ValidationTests : public QObject {
   lm::ModernDocumentView *view = nullptr;
   QString document, evidence;
   QJsonObject metrics;
+  void activateForInput() {
+    window->requestActivate();
+    if (qEnvironmentVariableIntValue("LM_KWIN_FOCUS_TEST") != 1)
+      return;
+    // Opt-in GUI test fixture only. Wayland may reject requestActivate after
+    // another desktop window takes focus. Activate exactly our PID/title via
+    // a one-shot KWin script, then unload it; never change window-manager
+    // config.
+    QDBusInterface scripting("org.kde.KWin", "/Scripting",
+                             "org.kde.kwin.Scripting");
+    QVERIFY(scripting.isValid());
+    const auto name =
+        QString("lm-validation-%1").arg(QCoreApplication::applicationPid());
+    QFile script(work.path() + "/focus-test.js");
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(QString("workspace.windowList().forEach(function(w) { if "
+                         "(w.pid === %1 && w.caption.indexOf('LibreOffice "
+                         "Modern') >= 0) workspace.activeWindow = w; });")
+                     .arg(QCoreApplication::applicationPid())
+                     .toUtf8());
+    script.close();
+    QDBusReply<int> loaded =
+        scripting.call("loadScript", script.fileName(), name);
+    QVERIFY(loaded.isValid());
+    auto unload = qScopeGuard([&] { scripting.call("unloadScript", name); });
+    QDBusInterface runner("org.kde.KWin",
+                          QString("/Scripting/Script%1").arg(loaded.value()),
+                          "org.kde.kwin.Script");
+    QVERIFY(runner.isValid());
+    QVERIFY(runner.call("run").type() != QDBusMessage::ErrorMessage);
+    metrics["kwinFocusHarness"] = true;
+  }
+  double rssMiB(qint64 pid) {
+    QFile f(QString("/proc/%1/statm").arg(pid));
+    if (!f.open(QIODevice::ReadOnly))
+      return -1;
+    const auto fields = f.readAll().simplified().split(' ');
+    return fields.size() > 1
+               ? fields[1].toDouble() * sysconf(_SC_PAGESIZE) / 1048576.0
+               : -1;
+  }
+  double cpuSeconds(qint64 pid) {
+    QFile f(QString("/proc/%1/stat").arg(pid));
+    if (!f.open(QIODevice::ReadOnly))
+      return 0;
+    auto bytes = f.readAll();
+    auto fields = bytes.mid(bytes.lastIndexOf(')') + 2).split(' ');
+    return (fields[11].toDouble() + fields[12].toDouble()) /
+           sysconf(_SC_CLK_TCK);
+  }
+  void clickItem(QQuickItem *item) {
+    QVERIFY(item);
+    QTest::mouseClick(
+        item->window(), Qt::LeftButton, Qt::NoModifier,
+        item->mapToScene(QPointF(item->width() / 2, item->height() / 2))
+            .toPoint());
+  }
   QString selectedText() {
     QSignalSpy spy(session.get(), &lm::DocumentSession::selectionReady);
     session->requestSelection();
@@ -51,7 +122,7 @@ private slots:
     evidence = qEnvironmentVariable("LM_TEST_EVIDENCE", work.path());
     QDir().mkpath(evidence);
     qputenv("LM_LO_PROFILE", (work.path() + "/isolated-profile").toUtf8());
-        document = work.path() + "/中文 session.odt";
+    document = work.path() + "/中文 session.odt";
     QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), document));
     qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
                                             "ModernDocumentView");
@@ -64,10 +135,12 @@ private slots:
     session = std::make_unique<lm::DocumentSession>(
         lm::RuntimeConfig::discover({}, true));
     commands = std::make_unique<lm::CommandRegistry>(session.get());
+    search = std::make_unique<lm::CommandSearchModel>(commands.get());
     engine = std::make_unique<QQmlApplicationEngine>();
     auto *c = engine->rootContext();
     c->setContextProperty("documentSession", session.get());
     c->setContextProperty("commandRegistry", commands.get());
+    c->setContextProperty("commandSearchModel", search.get());
     c->setContextProperty("tableModel", &table);
     c->setContextProperty("stylesModel", &styles);
     c->setContextProperty("propertiesModel", &properties);
@@ -77,16 +150,23 @@ private slots:
     window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
     QVERIFY(window);
     QVERIFY(QTest::qWaitForWindowExposed(window));
+    activateForInput();
+    QTRY_VERIFY_WITH_TIMEOUT(QGuiApplication::focusWindow() == window, 10000);
     view = window->findChild<lm::ModernDocumentView *>("documentView");
     QVERIFY(view);
     metrics["shellStartupMs"] = clock.nsecsElapsed() / 1e6;
     metrics["platform"] = QGuiApplication::platformName();
     metrics["dpr"] = window->devicePixelRatio();
+    metrics["graphicsApi"] = int(window->rendererInterface()->graphicsApi());
     session->open(QUrl::fromLocalFile(document));
-    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             20000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 15000);
     metrics["documentOpenMs"] = session->openMs();
+    metrics["documentReadyMs"] = session->readyMs();
     metrics["firstTileMs"] = session->firstTileMs();
+    metrics["runtimeVersion"] = session->runtimeVersion();
   }
   void runtimeIsolation() {
     auto c = lm::RuntimeConfig::discover("/missing-validation-runtime", false);
@@ -101,12 +181,20 @@ private slots:
     screenshot("document-desktop");
     QElapsedTimer clock;
     clock.start();
+    const auto cpuStart = cpuSeconds(QCoreApplication::applicationPid()) +
+                          cpuSeconds(session->engineProcessId());
     for (int i = 0; i < 40; ++i) {
       view->setScrollY(i * 1000);
       QTest::qWait(8);
     }
     QTRY_VERIFY_WITH_TIMEOUT(session->cacheKiB() > 0, 10000);
     metrics["rapidScrollWallMs"] = clock.nsecsElapsed() / 1e6;
+    metrics["fastScrollCpuCorePercent"] =
+        (cpuSeconds(QCoreApplication::applicationPid()) +
+         cpuSeconds(session->engineProcessId()) - cpuStart) *
+        100 / (clock.nsecsElapsed() / 1e9);
+    metrics["documentGuiRssMiB"] = rssMiB(QCoreApplication::applicationPid());
+    metrics["documentHelperRssMiB"] = rssMiB(session->engineProcessId());
     clock.restart();
     view->setZoom(1.5);
     QSignalSpy tiles(session.get(), &lm::DocumentSession::tilesChanged);
@@ -126,50 +214,133 @@ private slots:
     screenshot("document-tablet");
     window->resize(390, 700);
     QTest::qWait(150);
+    view->zoomToFit();
+    QTest::qWait(200);
     screenshot("document-phone");
     window->resize(1280, 820);
   }
   void keyboardAndIme() {
-    resetText("Alpha");
-    view->forceActiveFocus();
-    QTest::keyClick(window, Qt::Key_End);
-    for (char c : QByteArray(" test"))
-      QTest::keyClick(window, c);
-    QTest::keyClick(window, Qt::Key_Backspace);
-    QTest::keyClick(window, Qt::Key_Delete);
-    QTest::keyClick(window, Qt::Key_Return);
+    for (int repetition = 0; repetition < 12; ++repetition) {
+      resetText("Alpha");
+      view->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_End);
+      for (char c : QByteArray(" test"))
+        QTest::keyClick(window, c);
+      QTest::keyClick(window, Qt::Key_Backspace);
+      QTest::keyClick(window, Qt::Key_Delete);
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Home);
+      QTest::keyClick(window, Qt::Key_Left);
+      QTest::keyClick(window, Qt::Key_Right);
+      QTest::keyClick(window, Qt::Key_Up);
+      QTest::keyClick(window, Qt::Key_Down);
+      QInputMethodEvent preedit("ni", {});
+      QCoreApplication::sendEvent(view, &preedit);
+      QCOMPARE(view->preedit(), QString("ni"));
+      QInputMethodEvent update("nihao", {});
+      QCoreApplication::sendEvent(view, &update);
+      QInputMethodEvent commit;
+      commit.setCommitString("你好");
+      QCoreApplication::sendEvent(view, &commit);
+      QInputMethodEvent second;
+      second.setCommitString("世界");
+      QCoreApplication::sendEvent(view, &second);
+      QInputMethodEvent cancelStart("quxiao", {});
+      QCoreApplication::sendEvent(view, &cancelStart);
+      QInputMethodEvent cancel;
+      QCoreApplication::sendEvent(view, &cancel);
+      QTest::qWait(300);
+      commands->trigger("edit.selectAll");
+      QTest::qWait(120);
+      auto text = selectedText();
+      qInfo() << "IME selected document:" << text;
+      QCOMPARE(text.trimmed(), QString("Alpha tes\n你好世界"));
+      QVERIFY(!text.contains("quxiao"));
+      QVERIFY(
+          !view->inputMethodQuery(Qt::ImCursorRectangle).toRectF().isEmpty());
+      QCOMPARE(view->inputMethodQuery(Qt::ImEnabled).toBool(), true);
+      QVERIFY(session->revision() > 0);
+    }
+    metrics["rapidKeyImeRepetitions"] = 12;
+    resetText("ABCDE");
     QTest::keyClick(window, Qt::Key_Home);
-    QTest::keyClick(window, Qt::Key_Left);
-    QTest::keyClick(window, Qt::Key_Right);
-    QTest::keyClick(window, Qt::Key_Up);
-    QTest::keyClick(window, Qt::Key_Down);
-    QInputMethodEvent preedit("ni", {});
-    QCoreApplication::sendEvent(view, &preedit);
-    QCOMPARE(view->preedit(), QString("ni"));
-    QInputMethodEvent update("nihao", {});
-    QCoreApplication::sendEvent(view, &update);
-    QInputMethodEvent commit;
-    commit.setCommitString("你好");
-    QCoreApplication::sendEvent(view, &commit);
-    QInputMethodEvent second;
-    second.setCommitString("世界");
-    QCoreApplication::sendEvent(view, &second);
-    QInputMethodEvent cancelStart("quxiao", {});
-    QCoreApplication::sendEvent(view, &cancelStart);
-    QInputMethodEvent cancel;
-    QCoreApplication::sendEvent(view, &cancel);
-    QTest::qWait(300);
+    QTest::keyClick(window, Qt::Key_Delete);
+    QTest::keyClick(window, Qt::Key_End);
+    QTest::keyClick(window, Qt::Key_Backspace);
     commands->trigger("edit.selectAll");
-    QTest::qWait(120);
-    auto text = selectedText();
-    qInfo() << "IME selected document:" << text;
-    QVERIFY(text.contains("你好世界"));
-    QVERIFY(!text.contains("quxiao"));
+    QTest::qWait(100);
+    QCOMPARE(selectedText().trimmed(), QString("BCD"));
+    QTest::keyClick(window, Qt::Key_Home);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    QTest::qWait(100);
+    QCOMPARE(selectedText(), QString("C"));
+    metrics["navigationDeletionModifierVerified"] = true;
+  }
+  void fcitxPlatformIme() {
+#ifndef LM_HAS_QPA_TESTS
+    QSKIP("Qt GuiPrivate unavailable for platform plugin injection");
+#else
+    QDBusInterface controller("org.fcitx.Fcitx5", "/controller",
+                              "org.fcitx.Fcitx.Controller1");
+    if (!controller.isValid())
+      QSKIP("fcitx5 service unavailable");
+    QDBusReply<QString> original = controller.call("CurrentInputMethod");
+    auto restore =
+        qScopeGuard([&] { controller.call("SetCurrentIM", original.value()); });
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_COMPARE_WITH_TIMEOUT(QGuiApplication::focusWindow(), window, 10000);
+    auto *context =
+        QGuiApplicationPrivate::platformIntegration()->inputContext();
+    QVERIFY(context);
+    qInfo() << "Platform IME:" << context->metaObject()->className();
+    QVERIFY(QByteArray(context->metaObject()->className()).contains("Fcitx"));
+    resetText("Fcitx: ");
+    QTest::keyClick(window, Qt::Key_End);
+    context->setFocusObject(view);
+    context->update(Qt::ImQueryAll);
+    controller.call("SetCurrentIM", "pinyin");
+    auto native = [&](uint keyval, int qtkey, QString text) {
+      for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+        QKeyEvent key(type, qtkey, Qt::NoModifier, 0, keyval, 0, text);
+        if (!context->filterEvent(&key))
+          QCoreApplication::sendEvent(window, &key);
+        QTest::qWait(25);
+      }
+    };
+    for (char c : QByteArray("nihao"))
+      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    QTRY_VERIFY_WITH_TIMEOUT(!view->preedit().isEmpty(), 3000);
+    metrics["fcitxPreedit"] = view->preedit();
+    screenshot("fcitx-composition");
     QVERIFY(!view->inputMethodQuery(Qt::ImCursorRectangle).toRectF().isEmpty());
-    QCOMPARE(view->inputMethodQuery(Qt::ImEnabled).toBool(), true);
-    QVERIFY(session->revision() > 0);
+    native(0x20, Qt::Key_Space, " ");
+    QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
+    for (char c : QByteArray("shijie"))
+      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    native(0x20, Qt::Key_Space, " ");
+    for (char c : QByteArray("quxiao"))
+      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    native(0xff1b, Qt::Key_Escape, {});
+    QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
+    controller.call("SetCurrentIM", "keyboard-us");
+    native('X', Qt::Key_X, "X");
+    QTest::qWait(150);
+    commands->trigger("edit.selectAll");
+    QTest::qWait(150);
+    const auto text = selectedText();
+    qInfo() << "fcitx document result:" << text;
+    QVERIFY(text.contains("你好"));
+    QVERIFY(text.contains("世界"));
+    QVERIFY(text.contains("X"));
+    QVERIFY(!text.contains("quxiao"));
+    metrics["fcitxRealCommitVerified"] = true;
+#endif
   }
   void commandsAndClipboard() {
+    activateForInput();
+    QTRY_VERIFY_WITH_TIMEOUT(QGuiApplication::focusWindow() == window, 10000);
     resetText("Command state");
     view->forceActiveFocus();
     QSignalSpy states(session.get(), &lm::DocumentSession::commandState);
@@ -179,29 +350,40 @@ private slots:
     QTest::keyClick(window, Qt::Key_I, Qt::ControlModifier);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.italic")->checked, 5000);
     QVERIFY(commands->trigger("writer.underline"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.underline")->checked, 5000);
     QVERIFY(commands->trigger("writer.alignLeft"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignLeft")->checked, 5000);
     QVERIFY(commands->trigger("writer.alignCenter"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignCenter")->checked,
+                             5000);
     QVERIFY(commands->trigger("writer.alignRight"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignRight")->checked, 5000);
     QVERIFY(commands->trigger("writer.heading1"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        commands->get("writer.heading1")->value.contains("Heading"), 5000);
     QTest::qWait(250);
     QVERIFY(states.count() > 0);
     QVERIFY(commands->trigger("edit.undo"));
-    QTest::qWait(100);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("edit.redo")->enabled, 5000);
     QVERIFY(commands->trigger("edit.redo"));
     commands->trigger("edit.selectAll");
-    commands->trigger("edit.copy");
+    QTest::qWait(100);
+    QCOMPARE(selectedText().trimmed(), QString("Command state"));
+    QSignalSpy copied(commands.get(), &lm::CommandRegistry::triggered);
+    QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+    QVERIFY(!copied.isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(
         QGuiApplication::clipboard()->text().contains("Command state"), 5000);
     QVERIFY(QGuiApplication::clipboard()->mimeData()->hasHtml());
     auto *mime = new QMimeData;
     mime->setHtml("<p><b>Rich clipboard 中文</b></p>");
     QGuiApplication::clipboard()->setMimeData(mime);
-    commands->trigger("edit.paste");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
     QTest::qWait(250);
     commands->trigger("edit.selectAll");
     QTest::qWait(100);
     QVERIFY(selectedText().contains("Rich clipboard 中文"));
-    commands->trigger("edit.cut");
+    QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
     QTest::qWait(200);
     session->paste("Plain clipboard");
     QTest::qWait(200);
@@ -214,18 +396,164 @@ private slots:
     commands->trigger("edit.selectAll");
     QTest::qWait(150);
     QVERIFY(selectedText().contains("Plain clipboard"));
+    saved.clear();
+    session->save(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.docx"));
+    QVERIFY(saved.wait(10000));
+    QVERIFY(saved.first().first().toBool());
+    session->open(QUrl::fromLocalFile(work.path() + "/保存 roundtrip.docx"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
+    commands->trigger("edit.selectAll");
+    QTest::qWait(100);
+    QVERIFY(selectedText().contains("Plain clipboard"));
+    metrics["odtDocxRoundtripVerified"] = true;
+    // Construct a document with an explicit, uniform bold run. The preceding
+    // Heading/clipboard roundtrip may legitimately contain mixed attributes.
+    session->open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    resetText("Bold bootstrap");
+    commands->trigger("edit.selectAll");
+    QTest::qWait(100);
+    if (commands->get("writer.bold")->checked) {
+      commands->trigger("writer.bold");
+      QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 5000);
+    }
+    commands->trigger("writer.bold");
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 5000);
+    saved.clear();
+    const auto boldPath =
+        QUrl::fromLocalFile(work.path() + "/bold bootstrap.docx");
+    session->save(boldPath);
+    QVERIFY(saved.wait(10000));
+    QVERIFY(saved.first().first().toBool());
+    session->open(boldPath);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 5000);
+    QVERIFY(commands->trigger("writer.bold"));
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 5000);
+    metrics["reopenedFormattingStateVerified"] = true;
+    view->forceActiveFocus();
+    for (int i = 0; i < 12; ++i) {
+      QGuiApplication::clipboard()->setText("selection pending");
+      QTest::keyClick(window, Qt::Key_Home);
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          QGuiApplication::clipboard()->text().contains("Bold bootstrap"),
+          5000);
+    }
+    metrics["rapidSelectCopyVerified"] = true;
+    QTest::keyClick(window, Qt::Key_Home);
+    QCOMPARE(selectedText(), QString());
+    QGuiApplication::clipboard()->setText("preserve without selection");
+    QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+    QTest::qWait(100);
+    QCOMPARE(QGuiApplication::clipboard()->text(),
+             QString("preserve without selection"));
+    QSignalSpy commandSave(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QVERIFY(commandSave.wait(10000));
+    QVERIFY(commandSave.first().first().toBool());
+    metrics["typedSaveAndStyleStateVerified"] = true;
+  }
+  void commandSurfaces() {
+    session->open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    auto *palette = window->findChild<QObject *>("commandPalette");
+    QVERIFY(palette);
+    resetText("Shared commands");
+    commands->trigger("edit.selectAll");
+    QTest::qWait(100);
+    screenshot("command-surfaces-before");
+    auto before = commands->get("writer.bold")->checked;
+    QSignalSpy invoked(commands.get(), &lm::CommandRegistry::triggered);
+    clickItem(window->findChild<QQuickItem *>("tool-writer.bold"));
+    QVERIFY(!invoked.isEmpty());
+    QCOMPARE(invoked.first().first().toString(), QString("writer.bold"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
+                             5000);
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(palette->property("visible").toBool());
+    before = commands->get("writer.bold")->checked;
+    QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+    QTest::qWait(80);
+    QCOMPARE(commands->get("writer.bold")->checked, before);
+    for (char c : QByteArray("italic"))
+      QTest::keyClick(window, c);
+    QTRY_COMPARE(search->rowCount(), 1);
+    before = commands->get("writer.italic")->checked;
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.italic")->checked != before,
+                             5000);
+    QVERIFY(!palette->property("visible").toBool());
+    search->setQuery("");
+    auto *menu = window->findChild<QObject *>("applicationCommandMenu");
+    QVERIFY(menu);
+    QMetaObject::invokeMethod(menu, "open");
+    QTest::qWait(80);
+    before = commands->get("writer.bold")->checked;
+    QQuickItem *menuItem = nullptr;
+    QVERIFY(QMetaObject::invokeMethod(
+        menu, "itemAt", Q_RETURN_ARG(QQuickItem *, menuItem), Q_ARG(int, 3)));
+    clickItem(menuItem);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
+                             5000);
+    auto *context = window->findChild<QObject *>("documentContextMenu");
+    QVERIFY(context);
+    QMetaObject::invokeMethod(context, "open");
+    QTest::qWait(80);
+    before = commands->get("writer.bold")->checked;
+    QQuickItem *contextItem = nullptr;
+    QVERIFY(QMetaObject::invokeMethod(context, "itemAt",
+                                      Q_RETURN_ARG(QQuickItem *, contextItem),
+                                      Q_ARG(int, 3)));
+    clickItem(contextItem);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
+                             5000);
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(palette->property("visible").toBool());
+    before = commands->get("writer.bold")->checked;
+    auto *list = palette->property("commandList").value<QObject *>();
+    QVERIFY(list);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        list->property("currentItem").value<QQuickItem *>() != nullptr, 3000);
+    clickItem(list->property("currentItem").value<QQuickItem *>());
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
+                             5000);
+    view->forceActiveFocus();
+    before = commands->get("writer.bold")->checked;
+    QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
+                             5000);
+    metrics["fiveCommandSurfacesVerified"] = true;
   }
   void pointerMenusAndDrops() {
     resetText("Mouse selection validation");
     view->forceActiveFocus();
+    view->setZoom(1);
+    view->setScrollY(0);
+    QTest::keyClick(window, Qt::Key_Home);
     QTest::qWait(200);
-    const auto pos = view->mapToScene(QPointF(250, 80)).toPoint();
+    const auto caret = view->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+    QVERIFY(!caret.isEmpty());
+    const auto pos =
+        view->mapToScene(caret.topLeft() + QPointF(8, caret.height() / 2))
+            .toPoint();
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, pos);
     QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, pos);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, pos);
+    QTest::qWait(100);
+    QVERIFY2(selectedText().contains("Mouse"),
+             "Double click must select real document text");
     QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, pos);
     QTest::mouseMove(window, pos + QPoint(120, 0));
     QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier,
                         pos + QPoint(120, 0));
+    QTest::qWait(100);
+    QVERIFY(!selectedText().trimmed().isEmpty());
+    metrics["pointerSelectionVerified"] = true;
     QSignalSpy context(view, &lm::ModernDocumentView::contextMenuRequested);
     QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, pos);
     QTRY_VERIFY(context.count() > 0);
@@ -262,9 +590,16 @@ private slots:
     QVERIFY(accessible);
     QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     QVERIFY(accessible->parent());
-    view->forceActiveFocus();
+    auto *button = window->findChild<QQuickItem *>("tool-writer.bold");
+    QVERIFY(button);
+    auto *buttonInterface = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(buttonInterface);
+    QCOMPARE(buttonInterface->role(), QAccessible::Button);
+    QCOMPARE(buttonInterface->text(QAccessible::Name), QString("Bold"));
+    button->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Tab);
     QVERIFY(window->activeFocusItem());
+    QVERIFY(window->activeFocusItem() != button);
     // Change actual semantic theme via its QML singleton, using a small
     // component in the same engine.
     QQmlComponent theme(engine.get());
@@ -279,28 +614,56 @@ private slots:
       for (int density = 0; density < 3; ++density)
         for (bool dark : {false, true}) {
           QVERIFY(QMetaObject::invokeMethod(
-              controller.get(), "configure", Q_ARG(QVariant, skin),
-              Q_ARG(QVariant, density), Q_ARG(QVariant, dark)));
+              controller.get(), "configure", Q_ARG(int, skin),
+              Q_ARG(int, density), Q_ARG(bool, dark)));
           screenshot(QString("skin-%1-density-%2-dark-%3")
                          .arg(skin)
                          .arg(density)
                          .arg(dark));
         }
+    window->resize(800, 760);
+    QTest::qWait(100);
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    QVERIFY(drawer);
+    QMetaObject::invokeMethod(drawer, "open");
+    QTRY_VERIFY(drawer->property("visible").toBool());
+    screenshot("tablet-touch-inspector");
+    QMetaObject::invokeMethod(drawer, "close");
+    window->resize(390, 700);
+    QTest::qWait(100);
+    screenshot("phone-touch");
+    window->resize(1280, 820);
   }
   void scaleModelsAndShortcuts() {
+    auto *stylesList = window->findChild<QObject *>("stylesList");
+    QVERIFY(stylesList);
+    QCOMPARE(styles.rowCount(), 50000);
+    for (int i = 0; i < 25; ++i) {
+      stylesList->setProperty("contentY", i * 90000.0);
+      QTest::qWait(8);
+    }
+    screenshot("styles-model");
+    metrics["stylesRows"] = styles.rowCount();
     window->setProperty("scaleMode", true);
     QTest::qWait(250);
+    screenshot("scale-initial");
     auto *tableView = window->findChild<QObject *>("stressTable");
     QVERIFY(tableView);
     auto *scale = window->findChild<QObject *>("scaleLab");
     QVERIFY(scale);
-    for (int i = 0; i < 100; ++i) {
-      tableView->setProperty("contentY", i * 21000.0);
-      tableView->setProperty("contentX", i % 10 * 1100.0);
+    const auto tableStartRss = rssMiB(QCoreApplication::applicationPid());
+    for (int i = 0; i < 300; ++i) {
+      QVERIFY(QMetaObject::invokeMethod(scale, "positionTable",
+                                        Q_ARG(int, (i % 100) * 999),
+                                        Q_ARG(int, (i % 10) * 11)));
       QTest::qWait(8);
+      if (i % 10 == 0)
+        QVERIFY(!window->grabWindow().isNull());
     }
     const auto created = scale->property("createdDelegates").toInt();
     const auto reused = scale->property("reusedDelegates").toInt();
+    metrics["tableGuiRssStartMiB"] = tableStartRss;
+    metrics["tableGuiRssEndMiB"] = rssMiB(QCoreApplication::applicationPid());
     metrics["tableDelegatesCreated"] = created;
     metrics["tableDelegatesReused"] = reused;
     metrics["tableDataReads"] = table.reads();
@@ -310,9 +673,49 @@ private slots:
     QCOMPARE(table.columnCount(), 100);
     auto *item = qobject_cast<QQuickItem *>(tableView);
     QVERIFY(item);
+    QVERIFY(QMetaObject::invokeMethod(scale, "positionTable", Q_ARG(int, 0),
+                                      Q_ARG(int, 0)));
+    QTest::qWait(100);
+    QVERIFY(!window->grabWindow().isNull());
     item->forceActiveFocus();
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      item->mapToScene(QPointF(30, 20)).toPoint());
     QTest::keyClick(window, Qt::Key_Right);
     QTest::keyClick(window, Qt::Key_Down);
+    auto *selection =
+        tableView->property("selectionModel").value<QItemSelectionModel *>();
+    QVERIFY(selection);
+    qInfo() << "Table current index / focus:" << selection->currentIndex()
+            << window->activeFocusItem();
+    QCOMPARE(selection->currentIndex().row(), 1);
+    QCOMPARE(selection->currentIndex().column(), 1);
+    QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_Left, Qt::ShiftModifier);
+    QVERIFY(!selection->selectedIndexes().isEmpty());
+    auto start = item->mapToScene(QPointF(20, 20)).toPoint();
+    auto end = item->mapToScene(QPointF(240, 100)).toPoint();
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+    QTest::mouseMove(window, end);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, end);
+    QVERIFY(selection->selectedIndexes().size() > 1);
+    auto *treeView = window->findChild<QObject *>("stressTree");
+    QVERIFY(treeView);
+    QVERIFY(QMetaObject::invokeMethod(treeView, "expand", Q_ARG(int, 0)));
+    QTest::qWait(100);
+    QVERIFY(!window->grabWindow().isNull());
+    QVERIFY(treeView->property("rows").toInt() > 1000);
+    QVERIFY(QMetaObject::invokeMethod(treeView, "collapse", Q_ARG(int, 0)));
+    auto *list = window->findChild<QObject *>("propertiesList");
+    QVERIFY(list);
+    for (int i = 0; i < 50; ++i) {
+      treeView->setProperty("contentY", i * 600.0);
+      list->setProperty("contentY", i * 50000.0);
+      QTest::qWait(8);
+    }
+    window->resize(800, 760);
+    QTest::qWait(100);
+    window->resize(1280, 820);
+    QTest::qWait(100);
     screenshot("scale-models");
     commands->addSyntheticCommands(3000);
     QVERIFY(commands->rowCount() == 3014);
@@ -321,23 +724,46 @@ private slots:
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));
     QCOMPARE(conflicts.count(), 1);
+    QVERIFY(!commands->addShortcut("stress.application-conflict", "Ctrl+O"));
+    QCOMPARE(conflicts.count(), 2);
     QElapsedTimer clock;
     clock.start();
     for (int i = 0; i < 3000; ++i) {
-      QKeyEvent key(QEvent::KeyPress, 0x1100 + i,
+      QKeyEvent key(QEvent::KeyPress, 0xE000 + i,
                     Qt::ControlModifier | Qt::AltModifier);
       QVERIFY(commands->dispatchKey(&key));
     }
     metrics["dispatch3000ShortcutsMs"] = clock.nsecsElapsed() / 1e6;
     window->setProperty("scaleMode", false);
+    QVERIFY(!window->grabWindow().isNull());
   }
   void failureAndReopen() {
-    for (int i = 0; i < 8; ++i) {
+    view->forceActiveFocus();
+    QInputMethodEvent pending("cancel on close", {});
+    QCoreApplication::sendEvent(view, &pending);
+    QVERIFY(!view->preedit().isEmpty());
+    session->open(QUrl::fromLocalFile(document));
+    QVERIFY(view->preedit().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    const auto rssBefore = rssMiB(session->engineProcessId());
+    QJsonArray rssSamples;
+    const int reopenCount =
+        qMax(80, qEnvironmentVariableIntValue("LM_REOPEN_COUNT"));
+    for (int i = 0; i < reopenCount; ++i) {
       session->open(QUrl::fromLocalFile(document));
       QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
       view->setZoom(i % 2 ? 1.5 : 1);
+      QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
       QTest::qWait(80);
+      if (i % 4 == 3)
+        rssSamples.append(rssMiB(session->engineProcessId()));
     }
+    metrics["reopenHelperRssBeforeMiB"] = rssBefore;
+    metrics["reopenCount"] = reopenCount;
+    metrics["reopenHelperRssAfterMiB"] = rssMiB(session->engineProcessId());
+    metrics["reopenHelperRssSamplesMiB"] = rssSamples;
+    QVERIFY(rssSamples.last().toDouble() - rssSamples.first().toDouble() < 24);
     session->open(QUrl::fromLocalFile(work.path() + "/missing.odt"));
     QTRY_VERIFY_WITH_TIMEOUT(!session->error().isEmpty(), 10000);
     QVERIFY(!session->ready());
@@ -349,11 +775,24 @@ private slots:
     QVERIFY(session->error().isEmpty());
     QVERIFY(commands->get("writer.bold")->enabled);
   }
+  void helperCrashRecovery() {
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0);
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 5000);
+    QVERIFY(!session->error().isEmpty());
+    session->open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    QVERIFY(session->engineProcessId() != pid);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    metrics["helperCrashRecoveryVerified"] = true;
+  }
   void cleanupTestCase() {
     QFile f(evidence + "/metrics.json");
     if (f.open(QIODevice::WriteOnly))
       f.write(QJsonDocument(metrics).toJson());
     engine.reset();
+    search.reset();
     commands.reset();
     session.reset();
   }
