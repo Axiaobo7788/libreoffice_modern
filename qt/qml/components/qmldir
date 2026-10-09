@@ -1,0 +1,10 @@
+singleton LmTheme 1.0 LmTheme.qml
+LmButton 1.0 LmButton.qml
+LmToolButton 1.0 LmToolButton.qml
+LmCommandBar 1.0 LmCommandBar.qml
+LmTabStrip 1.0 LmTabStrip.qml
+LmSearchField 1.0 LmSearchField.qml
+LmMenu 1.0 LmMenu.qml
+LmDialog 1.0 LmDialog.qml
+LmCommandPalette 1.0 LmCommandPalette.qml
+LmInspector 1.0 LmInspector.qml

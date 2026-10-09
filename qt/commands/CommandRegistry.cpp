@@ -1,0 +1,137 @@
+#include "CommandRegistry.h"
+#include <QKeySequence>
+namespace lm {
+CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
+    : QAbstractListModel(parent), m_session(session) {
+  struct Spec {
+    const char *id, *label, *icon, *uno, *shortcut, *category;
+  };
+  const Spec specs[] = {
+      {"writer.bold", "Bold", "bold", ".uno:Bold", "Ctrl+B", "Character"},
+      {"writer.italic", "Italic", "italic", ".uno:Italic", "Ctrl+I",
+       "Character"},
+      {"writer.underline", "Underline", "underline", ".uno:Underline", "Ctrl+U",
+       "Character"},
+      {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
+      {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
+      {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
+      {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
+       "Ctrl+L", "Paragraph"},
+      {"writer.alignCenter", "Center", "align-center", ".uno:CenterPara",
+       "Ctrl+E", "Paragraph"},
+      {"writer.alignRight", "Align right", "align-right", ".uno:RightPara",
+       "Ctrl+R", "Paragraph"},
+      {"writer.heading1", "Heading 1", "style", ".uno:StyleApply", "Ctrl+1",
+       "Styles"},
+      {"edit.selectAll", "Select all", "select-all", ".uno:SelectAll", "Ctrl+A",
+       "Edit"},
+      {"edit.copy", "Copy", "copy", ".uno:Copy", "Ctrl+C", "Edit"},
+      {"edit.cut", "Cut", "cut", ".uno:Cut", "Ctrl+X", "Edit"},
+      {"edit.paste", "Paste", "paste", ".uno:Paste", "Ctrl+V", "Edit"}};
+  for (auto s : specs) {
+    auto *c = new Command(this);
+    c->id = s.id;
+    c->label = s.label;
+    c->icon = s.icon;
+    c->uno = s.uno;
+    c->shortcut = s.shortcut;
+    c->category = s.category;
+    c->context = "document";
+    c->argumentsMetadata = "{}";
+    if (c->id == "writer.heading1") {
+      c->arguments = "{\"Style\":{\"type\":\"string\",\"value\":\"Heading "
+                     "1\"},\"FamilyName\":{\"type\":\"string\",\"value\":"
+                     "\"ParagraphStyles\"}}";
+      c->argumentsMetadata = "Style: string; FamilyName: string";
+    }
+    m_commands.append(c);
+    m_ids.insert(c->id, c);
+    addShortcut(c->id, c->shortcut);
+  }
+  connect(session, &DocumentSession::changed, this, [this] {
+    for (auto *c : m_commands) {
+      c->enabled = m_session->ready();
+      if (!c->enabled) {
+        c->checked = false;
+        c->value.clear();
+      }
+      emit c->stateChanged();
+    }
+  });
+  connect(session, &DocumentSession::commandState, this,
+          &CommandRegistry::state);
+}
+QVariant CommandRegistry::data(const QModelIndex &i, int role) const {
+  return i.isValid() && i.row() < m_commands.size() && role == CommandRole
+             ? QVariant::fromValue(m_commands[i.row()])
+             : QVariant();
+}
+Command *CommandRegistry::get(const QString &id) const {
+  return m_ids.value(id, nullptr);
+}
+bool CommandRegistry::trigger(const QString &id) {
+  auto *c = get(id);
+  if (!c || !c->enabled)
+    return false;
+  if (id == "file.save")
+    m_session->save();
+  else if (id == "edit.copy" || id == "edit.cut")
+    m_session->copy(id == "edit.cut");
+  else if (id == "edit.paste")
+    m_session->pasteClipboard();
+  else if (!c->uno.isEmpty())
+    m_session->command(c->uno, c->arguments);
+  emit triggered(id);
+  return true;
+}
+void CommandRegistry::state(const QString &uno, const QString &value) {
+  for (auto *c : m_commands)
+    if (c->uno == uno) {
+      c->value = value;
+      if (value == "disabled")
+        c->enabled = false;
+      else if (value == "enabled")
+        c->enabled = m_session->ready();
+      else if (value == "true" || value == "false")
+        c->checked = value == "true";
+      emit c->stateChanged();
+    }
+}
+bool CommandRegistry::addShortcut(const QString &id, const QString &sequence) {
+  const auto key = QKeySequence(sequence);
+  if (key.isEmpty() || key.count() != 1)
+    return false;
+  const auto combined = key[0].toCombined();
+  if (m_shortcuts.contains(combined)) {
+    emit shortcutConflict(m_shortcuts.value(combined), id);
+    return false;
+  }
+  m_shortcuts.insert(combined, id);
+  return true;
+}
+bool CommandRegistry::dispatchKey(QKeyEvent *event) {
+  const auto id = m_shortcuts.value(
+      QKeyCombination(event->modifiers(), Qt::Key(event->key())).toCombined());
+  return !id.isEmpty() && trigger(id);
+}
+void CommandRegistry::addSyntheticCommands(int count) {
+  beginInsertRows({}, m_commands.size(), m_commands.size() + count - 1);
+  for (int i = 0; i < count; ++i) {
+    auto *c = new Command(this);
+    c->id = QString("stress.command.%1").arg(i);
+    c->label = QString("Generated command %1").arg(i);
+    c->icon = "test";
+    c->category = "Synthetic";
+    c->context = "document";
+    c->enabled = m_session->ready();
+    c->shortcut =
+        QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::AltModifier,
+                                     Qt::Key(0x1100 + i)))
+            .toString();
+    m_commands.append(c);
+    m_ids.insert(c->id, c);
+    addShortcut(c->id, c->shortcut);
+  }
+  endInsertRows();
+}
+} // namespace lm
