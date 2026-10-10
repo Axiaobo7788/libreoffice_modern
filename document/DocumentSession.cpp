@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
+#include <QSet>
 #include <QTimer>
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
@@ -46,6 +47,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               return;
             m_error = error;
             m_ready = false;
+            cancelRendering();
+            m_flight.clear();
+            m_flightTicket = 0;
             m_recoveryRequired = m_dirty;
             const bool pending = savePending();
             m_saveRequest = 0;
@@ -67,16 +71,36 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       },
       Qt::QueuedConnection);
   connect(m_engine, &LibreOfficeEngine::tiles, this,
-          [this](quint64 epoch, quint64, quint64 revision,
+          [this](quint64 epoch, quint64 ticket, quint64 revision,
                  const TileBatch &batch, double) {
-            if (epoch != m_epoch || revision != m_revision || !m_ready)
+            if (ticket != m_flightTicket)
               return;
-            for (const auto &tile : batch)
-              m_cache.insert(tile.key, new QImage(tile.image),
-                             int(tile.image.sizeInBytes() / 1024));
-            if (!batch.isEmpty() && m_firstTileMs < 0)
-              m_firstTileMs = m_openClock.nsecsElapsed() / 1e6;
-            emit tilesChanged();
+            const auto flight = m_flight;
+            m_flight.clear();
+            m_flightTicket = 0;
+            if (epoch == m_epoch && revision == m_revision && m_ready &&
+                ticket == m_latest->load()) {
+              for (const auto &tile : batch) {
+                const auto expected = std::find_if(
+                    flight.begin(), flight.end(), [&](const TileRequest &r) {
+                      return r.key == tile.key && r.pixels == tile.image.size();
+                    });
+                if (expected == flight.end() ||
+                    m_visibleImages.contains(tile.key)) {
+                  m_error = "Malformed tile response; rendering stopped";
+                  m_ready = false;
+                  cancelRendering();
+                  emit changed();
+                  return;
+                }
+                m_visibleImages.insert(tile.key, tile.image);
+                ++m_paintedTiles;
+              }
+              if (!batch.isEmpty() && m_firstTileMs < 0)
+                m_firstTileMs = m_openClock.nsecsElapsed() / 1e6;
+              emit tilesChanged();
+            }
+            pumpTiles();
           });
   connect(m_engine, &LibreOfficeEngine::selectionReady, this,
           [this](quint64 e, const QString &text) {
@@ -229,6 +253,10 @@ void DocumentSession::resetDocument() {
   ++m_epoch;
   ++*m_latest;
   m_ready = false;
+  m_visible.clear();
+  m_flight.clear();
+  m_flightTicket = 0;
+  m_visibleBytes = 0;
   m_size = {};
   m_caret = {};
   m_title.clear();
@@ -284,17 +312,110 @@ void DocumentSession::invalidate() {
   ++m_revision;
   ++*m_latest;
   m_cache.clear();
+  m_visibleImages.clear();
+  cancelRendering();
   emit invalidated();
 }
+void DocumentSession::cancelRendering() {
+  const auto ticket = ++*m_latest;
+  QMetaObject::invokeMethod(m_engine,
+                            [this, ticket] { m_engine->cancelPaint(ticket); });
+  // Keep the previous flight occupied until its ACK. Viewport churn can never
+  // create a second outstanding image batch, including cancelled work.
+}
 QImage DocumentSession::tile(const QString &key) const {
-  const auto *p = m_cache.object(key);
-  return p ? *p : QImage();
+  auto it = m_visibleImages.constFind(key);
+  const auto *cached =
+      it == m_visibleImages.cend() ? m_cache.object(key) : nullptr;
+  const QImage image = it != m_visibleImages.cend() ? it.value()
+                       : cached                     ? *cached
+                                                    : QImage();
+  image.isNull() ? ++m_cacheMisses : ++m_cacheHits;
+  return image;
+}
+void DocumentSession::setVisibleTiles(const QList<TileRequest> &requests) {
+  if (!m_ready)
+    return;
+  if (requests.size() > MaximumVisibleTiles) {
+    m_error = "Viewport tile count exceeds limit";
+    cancelRendering();
+    m_visible.clear();
+    emit changed();
+    return;
+  }
+  qint64 bytes = 0;
+  QSet<QString> keys;
+  for (const auto &r : requests) {
+    const auto cost = tileBytes(r.pixels);
+    if (cost < 0 || cost > TileBatchBytes || keys.contains(r.key) ||
+        r.key.isEmpty() || r.key.size() > 256 || r.twips.width() < 1 ||
+        r.twips.height() < 1 || (bytes += cost) > VisibleTileBytes) {
+      m_error = "Viewport tile budget exceeded or malformed tile requested";
+      cancelRendering();
+      m_visible.clear();
+      m_visibleImages.clear();
+      m_visibleBytes = 0;
+      emit changed();
+      return;
+    }
+    keys.insert(r.key);
+  }
+  bool same = requests.size() == m_visible.size();
+  if (same)
+    for (int i = 0; i < requests.size(); ++i)
+      if (requests[i].key != m_visible[i].key ||
+          requests[i].twips != m_visible[i].twips ||
+          requests[i].pixels != m_visible[i].pixels) {
+        same = false;
+        break;
+      }
+  if (!same) {
+    cancelRendering();
+    // Ordinary viewports retain the original 48 MiB total budget. Larger
+    // viewports have a bounded visible-only cache, without an eviction loop.
+    m_cache.setMaxCost(qMax(0, 48 * 1024 - int(bytes / 1024)));
+    for (auto it = m_visibleImages.begin(); it != m_visibleImages.end();) {
+      if (!keys.contains(it.key())) {
+        const auto image = it.value();
+        m_cache.insert(it.key(), new QImage(image),
+                       int(image.sizeInBytes() / 1024));
+        it = m_visibleImages.erase(it);
+      } else
+        ++it;
+    }
+    for (const auto &r : requests)
+      if (!m_visibleImages.contains(r.key))
+        if (const auto *image = m_cache.object(r.key)) {
+          m_visibleImages.insert(r.key, *image);
+          m_cache.remove(r.key);
+        }
+    m_visible = requests;
+    m_visibleBytes = bytes;
+  }
+  pumpTiles();
 }
 void DocumentSession::requestTiles(const QList<TileRequest> &requests) {
-  const auto ticket = ++*m_latest;
-  if (!m_ready || requests.isEmpty())
+  setVisibleTiles(requests);
+}
+void DocumentSession::pumpTiles() {
+  if (!m_ready || m_flightTicket)
     return;
-  auto e = m_epoch, r = m_revision;
+  qint64 bytes = 0;
+  for (const auto &r : m_visible) {
+    if (m_visibleImages.contains(r.key))
+      continue;
+    const auto cost = tileBytes(r.pixels);
+    if (bytes + cost > TileBatchBytes || m_flight.size() >= MaximumBatchTiles)
+      break;
+    bytes += cost;
+    m_flight.append(r);
+  }
+  if (m_flight.isEmpty())
+    return;
+  m_flightTicket = ++*m_latest;
+  ++m_paintRequests;
+  const auto e = m_epoch, r = m_revision, ticket = m_flightTicket;
+  const auto requests = m_flight;
   QMetaObject::invokeMethod(m_engine, [this, requests, e, ticket, r] {
     m_engine->paint(requests, e, ticket, r);
   });

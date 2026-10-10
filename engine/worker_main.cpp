@@ -19,6 +19,7 @@ int main(int argc, char **argv) {
         qEnvironmentVariable("LM_LO_PROFILE"), false,
         qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0};
     auto latest = std::make_shared<std::atomic<quint64>>(0);
+    auto pendingOperations = std::make_shared<std::atomic<int>>(0);
     QThread thread;
     auto *worker = new lm::LibreOfficeWorker(config, latest);
     worker->moveToThread(&thread);
@@ -26,6 +27,7 @@ int main(int argc, char **argv) {
                      &QObject::deleteLater);
     thread.start();
     QLocalSocket socket;
+    socket.setReadBufferSize(lm::EngineChannel::MaximumQueuedBytes);
     lm::EngineChannel channel(&socket);
     auto send = [&](lm::Message type, quint64 epoch, QVariantMap data) {
       data["epoch"] = QVariant::fromValue(epoch);
@@ -105,6 +107,10 @@ int main(int argc, char **argv) {
     QObject::connect(
         &channel, &lm::EngineChannel::received, &app,
         [&](lm::Message type, QVariantMap data) {
+          if (type == lm::Message::CancelPaint) {
+            latest->store(data.value("ticket").toULongLong());
+            return;
+          }
           if (type == lm::Message::Paint)
             latest->store(data.value("ticket").toULongLong());
           if (type == lm::Message::Close || type == lm::Message::Shutdown)
@@ -116,8 +122,20 @@ int main(int argc, char **argv) {
                 Qt::BlockingQueuedConnection);
             return;
           }
-          QMetaObject::invokeMethod(worker, [worker, type, data, &app, &send] {
-            worker->enqueue([worker, type, data, &app, &send] {
+          if (pendingOperations->fetch_add(1) >= 128) {
+            send(lm::Message::Failed, data.value("epoch").toULongLong(),
+                 {{"error", "Helper receive operation queue exceeds limit"}});
+            app.exit(2);
+            return;
+          }
+          QMetaObject::invokeMethod(worker, [worker, type, data, &app, &send,
+                                             pendingOperations] {
+            worker->enqueue([worker, type, data, &app, &send,
+                             pendingOperations] {
+              struct Completion {
+                std::shared_ptr<std::atomic<int>> count;
+                ~Completion() { --*count; }
+              } completion{pendingOperations};
               using lm::Message;
               const auto e = data.value("epoch").toULongLong();
               switch (type) {

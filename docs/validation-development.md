@@ -61,6 +61,14 @@ pointer，backend 不查询 QML object tree。视图、命令和 session 使用 
 properties/signals 交互；大模型为 C++ lazy models。
 
 IPC 为有版本的、最大 64 MiB 的长度前缀 QDataStream 帧。
+v3 的 tile 原始像素预算为每批 4 MiB / 64 tiles；发送 socket 队列最多
+8 MiB，接收 socket buffer 为 8 MiB，当前帧最多 64 MiB。控制／native
+操作队列最多 128 项，超限显式报错并停止 helper，不默默丢弃编辑命令。
+GUI 仅保留一个在途 paint；取消任务必须确认后才能提交下一批。
+所有可见 tiles 优先保留，普通视口的总 cache 为 48 MiB；大视口取消
+历史缓存，最多 256 MiB / 1024 个可见 tiles。超出能力范围明确报错。
+Scene Graph 仅持有可见纹理；CPU 图像跨 Qt 线程隐式共享，接收端以
+QByteArray 所有权支持 QImage，避免额外的全量像素复制。
 tile 是 C++ 原始像素字节，经 IPC 恢复 QImage 后进入 Scene Graph texture，
 没有 QML JavaScript copy、PNG/base64 编解码、QQuickPaintedItem 或每帧重开文档。
 当前有 native IPC copy，未宣称 zero-copy。

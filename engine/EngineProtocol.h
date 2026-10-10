@@ -31,13 +31,17 @@ enum class Message : quint16 {
   ReplaceContext,
   ReplacementResult,
   SelectionHandle,
-  Initialized
+  Initialized,
+  CancelPaint
 };
 class EngineChannel : public QObject {
   Q_OBJECT
 public:
   explicit EngineChannel(QIODevice *device, QObject *parent = nullptr);
-  void send(Message type, const QVariantMap &payload = {});
+  static constexpr qint64 MaximumFrameBytes = 64 * 1024 * 1024;
+  static constexpr qint64 MaximumQueuedBytes = 8 * 1024 * 1024;
+  bool send(Message type, const QVariantMap &payload = {});
+  qint64 maximumSentFrame() const { return m_maximumSentFrame; }
 signals:
   void received(lm::Message type, QVariantMap payload);
   void protocolError(QString message);
@@ -46,6 +50,9 @@ private:
   void read();
   QIODevice *m_device;
   QByteArray m_buffer;
+  qint64 m_maximumSentFrame = 0;
+  bool m_failed = false;
+  void fail(const QString &message);
 };
 } // namespace lm
 Q_DECLARE_METATYPE(lm::Message)

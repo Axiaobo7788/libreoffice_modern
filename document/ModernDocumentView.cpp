@@ -343,12 +343,14 @@ void ModernDocumentView::refresh() {
   }
   const auto scale = m_zoom / 15.0;
   const auto dpr = window()->devicePixelRatio();
-  const int tileTwips = qMax(1, qRound(256 / scale));
+  const int logicalTile = qMax(1, qMin(256, int(512 / dpr)));
+  const int tilePixels = qMax(1, qRound(logicalTile * dpr));
+  const int tileTwips = qMax(1, qRound(logicalTile / scale));
   const auto start = twips(QPointF(0, 0)),
              end = twips(QPointF(width(), height()));
   const auto size = m_session->documentSize();
   const auto base = origin();
-  QList<TileRequest> missing;
+  QList<TileRequest> visible;
   for (int y = qMax(0, start.y() / tileTwips) * tileTwips;
        y < qMin(size.height(), end.y() + 1); y += tileTwips)
     for (int x = qMax(0, start.x() / tileTwips) * tileTwips;
@@ -359,22 +361,18 @@ void ModernDocumentView::refresh() {
                            .arg(dpr)
                            .arg(x)
                            .arg(y)
-                           .arg(qRound(256 * dpr));
+                           .arg(tilePixels);
       auto image = m_session->tile(key);
       const QRect area(x, y, tileTwips, tileTwips);
-      if (image.isNull())
-        missing.append(
-            {key, area, QSize(qRound(256 * dpr), qRound(256 * dpr))});
+      visible.append({key, area, QSize(tilePixels, tilePixels)});
       m_tiles.append({key,
                       QRectF(base + QPointF(x, y) * scale,
                              QSizeF(tileTwips * scale, tileTwips * scale)),
                       image});
     }
-  m_session->setViewport(QRect(start, end),
-                         QSize(qRound(256 * dpr), qRound(256 * dpr)),
+  m_session->setViewport(QRect(start, end), QSize(tilePixels, tilePixels),
                          QSize(tileTwips, tileTwips));
-  if (!missing.isEmpty())
-    m_session->requestTiles(missing);
+  m_session->setVisibleTiles(visible);
   m_caret = QRectF(base + m_session->caret().topLeft() * scale,
                    m_session->caret().size() * scale);
   m_caret.setWidth(qMax(1.5, m_caret.width()));

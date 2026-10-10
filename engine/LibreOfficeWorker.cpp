@@ -41,6 +41,11 @@ void LibreOfficeWorker::shutdown() {
 void LibreOfficeWorker::enqueue(std::function<void()> operation) {
   if (m_stopping)
     return;
+  if (m_operations.size() >= 128) {
+    emit failed(m_epoch, "Native operation queue exceeds limit");
+    shutdown();
+    return;
+  }
   if (m_loopRunning)
     m_operations.push_back(std::move(operation));
   else
@@ -282,15 +287,35 @@ void LibreOfficeWorker::close() {
 void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
                               quint64 ticket, quint64 revision) {
   if (!m_document || epoch != m_epoch)
-    return;
+    return emit tiles(epoch, ticket, revision, {}, 0);
   QElapsedTimer clock;
   clock.start();
   TileBatch result;
+  if (requests.size() > MaximumBatchTiles) {
+    emit failed(epoch, "Paint batch tile count exceeds limit");
+    emit tiles(epoch, ticket, revision, {}, 0);
+    return;
+  }
+  qint64 budget = 0;
+  for (const auto &r : requests) {
+    const auto bytes = tileBytes(r.pixels);
+    if (bytes < 0 || r.key.isEmpty() || r.key.size() > 256 ||
+        r.twips.width() < 1 || r.twips.height() < 1 ||
+        (budget += bytes) > TileBatchBytes) {
+      emit failed(epoch, "Rejected oversized or malformed paint batch");
+      emit tiles(epoch, ticket, revision, {}, 0);
+      return;
+    }
+  }
   auto *d = m_document.get();
   for (const auto &r : requests) {
     if (m_latest->load() != ticket)
       break;
     QImage image(r.pixels, QImage::Format_ARGB32_Premultiplied);
+    if (image.isNull()) {
+      emit failed(epoch, "Tile image allocation failed");
+      break;
+    }
     image.fill(Qt::white);
     d->pClass->paintTile(d, image.bits(), r.pixels.width(), r.pixels.height(),
                          r.twips.x(), r.twips.y(), r.twips.width(),

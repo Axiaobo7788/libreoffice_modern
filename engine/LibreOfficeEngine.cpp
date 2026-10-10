@@ -48,6 +48,13 @@ void LibreOfficeEngine::start() {
       return;
     m_socket = m_server->nextPendingConnection();
     m_socket->setParent(this);
+    m_socket->setReadBufferSize(EngineChannel::MaximumQueuedBytes);
+    connect(m_socket, &QLocalSocket::disconnected, this, [this] {
+      if (!m_stopping) {
+        m_pending.clear();
+        emit failed(m_epoch, "LOK helper transport disconnected");
+      }
+    });
     m_server->close();
     m_channel = new EngineChannel(m_socket, this);
     connect(m_channel, &EngineChannel::received, this,
@@ -117,8 +124,14 @@ void LibreOfficeEngine::send(Message type, QVariantMap payload) {
   payload.insert("epoch", QVariant::fromValue(m_epoch));
   if (m_channel)
     m_channel->send(type, payload);
-  else
+  else if (m_pending.size() < 128)
     m_pending.append({type, payload});
+  else {
+    m_pending.clear();
+    emit failed(m_epoch, "LOK helper pending control queue exceeds limit");
+    if (m_process)
+      m_process->kill();
+  }
 }
 void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_epoch = epoch;
@@ -193,7 +206,7 @@ void LibreOfficeEngine::shutdown() {
 void LibreOfficeEngine::paint(const QList<TileRequest> &requests, quint64 epoch,
                               quint64 ticket, quint64 revision) {
   if (epoch != m_epoch || ticket != m_latest->load())
-    return;
+    return emit tiles(epoch, ticket, revision, {}, 0);
   QVariantList values;
   for (const auto &r : requests)
     values.append(
@@ -201,6 +214,10 @@ void LibreOfficeEngine::paint(const QList<TileRequest> &requests, quint64 epoch,
   send(Message::Paint, {{"requests", values},
                         {"ticket", QVariant::fromValue(ticket)},
                         {"revision", QVariant::fromValue(revision)}});
+}
+void LibreOfficeEngine::cancelPaint(quint64 ticket) {
+  if (m_channel)
+    send(Message::CancelPaint, {{"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::command(const QString &uno, const QByteArray &args) {
   send(Message::Command, {{"uno", uno}, {"args", args}});
@@ -289,18 +306,33 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     m_stopped = true;
     break;
   case Message::Tiles: {
+    // Do not allocate/decode images for a cancelled viewport.
+    const auto ticket = p.value("ticket").toULongLong();
+    const auto revision = p.value("revision").toULongLong();
+    if (epoch != m_epoch || ticket != m_latest->load()) {
+      emit tiles(epoch, ticket, revision, {}, p.value("ms").toDouble());
+      break;
+    }
     TileBatch batch;
+    qint64 total = 0;
     for (auto v : p.value("tiles").toList()) {
       auto t = v.toMap();
       auto size = t.value("size").toSize();
       auto bytes = t.value("bytes").toByteArray();
-      if (size.width() < 1 || size.height() < 1 || size.width() > 4096 ||
-          size.height() > 4096)
-        continue;
-      QImage image(size, QImage::Format_ARGB32_Premultiplied);
-      if (bytes.size() != image.sizeInBytes())
-        continue;
-      memcpy(image.bits(), bytes.constData(), bytes.size());
+      const auto expected = tileBytes(size);
+      total += qMax(qint64(0), expected);
+      if (expected < 0 || bytes.size() != expected || total > TileBatchBytes) {
+        emit failed(epoch, "LOK helper returned an invalid tile batch");
+        m_process->kill();
+        return;
+      }
+      // QImage keeps the implicitly shared QByteArray alive across GUI/render
+      // threads; no second full pixel allocation or memcpy on reception.
+      auto *storage = new QByteArray(std::move(bytes));
+      QImage image(
+          reinterpret_cast<const uchar *>(storage->constData()), size.width(),
+          size.height(), size.width() * 4, QImage::Format_ARGB32_Premultiplied,
+          [](void *p) { delete static_cast<QByteArray *>(p); }, storage);
       batch.append({t.value("key").toString(), image});
     }
     emit tiles(epoch, p.value("ticket").toULongLong(),

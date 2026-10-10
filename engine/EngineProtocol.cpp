@@ -5,43 +5,76 @@ EngineChannel::EngineChannel(QIODevice *d, QObject *p)
     : QObject(p), m_device(d) {
   connect(d, &QIODevice::readyRead, this, &EngineChannel::read);
 }
-void EngineChannel::send(Message type, const QVariantMap &payload) {
-  QByteArray body;
-  QDataStream data(&body, QIODevice::WriteOnly);
+void EngineChannel::fail(const QString &message) {
+  if (m_failed)
+    return;
+  m_failed = true;
+  m_buffer.clear();
+  emit protocolError(message);
+}
+bool EngineChannel::send(Message type, const QVariantMap &payload) {
+  if (m_failed)
+    return false;
+  // Reserve the header in the same allocation as the serialized payload.
+  QByteArray frame(4, '\0');
+  QDataStream data(&frame, QIODevice::WriteOnly | QIODevice::Append);
   data.setVersion(QDataStream::Qt_6_8);
-  data << quint16(2) << quint16(type) << payload;
-  QByteArray frame;
-  QDataStream header(&frame, QIODevice::WriteOnly);
-  header << quint32(body.size());
-  frame += body;
-  if (m_device->write(frame) != frame.size())
-    emit protocolError("Engine transport write failed");
+  data << quint16(3) << quint16(type) << payload;
+  const auto bytes = frame.size() - 4;
+  if (data.status() != QDataStream::Ok || bytes > MaximumFrameBytes) {
+    fail("Engine frame exceeds limit");
+    return false;
+  }
+  // Both peers fail closed under sustained overload. Tile scheduling permits
+  // one 4 MiB batch; input/control traffic has a separate bounded socket tail.
+  if (m_device->bytesToWrite() + frame.size() > MaximumQueuedBytes) {
+    fail("Engine send queue exceeds limit");
+    return false;
+  }
+  QDataStream header(&frame, QIODevice::ReadWrite);
+  header << quint32(bytes);
+  m_maximumSentFrame = qMax(m_maximumSentFrame, qint64(bytes));
+  if (m_device->write(frame) != frame.size()) {
+    fail("Engine transport write failed");
+    return false;
+  }
+  return true;
 }
 void EngineChannel::read() {
-  m_buffer += m_device->readAll();
-  while (m_buffer.size() >= 4) {
-    QDataStream header(m_buffer.left(4));
+  // Read only the current frame. readAll() could aggregate arbitrarily many
+  // frames before the length guard, even when each individual frame is valid.
+  while (!m_failed) {
+    if (m_buffer.size() < 4) {
+      m_buffer += m_device->read(4 - m_buffer.size());
+      if (m_buffer.size() < 4)
+        return;
+    }
+    QDataStream header(m_buffer.first(4));
     quint32 length = 0;
     header >> length;
-    if (length > 64 * 1024 * 1024) {
-      m_buffer.clear();
-      emit protocolError("Engine frame exceeds limit");
+    if (length > MaximumFrameBytes || length < 4) {
+      fail("Engine frame exceeds limit");
       return;
     }
-    if (m_buffer.size() < qsizetype(length) + 4)
+    const qint64 required = qint64(length) + 4;
+    m_buffer += m_device->read(required - m_buffer.size());
+    if (m_buffer.size() != required)
       return;
-    QDataStream data(m_buffer.mid(4, length));
+    QDataStream data(m_buffer);
     data.setVersion(QDataStream::Qt_6_8);
+    data.skipRawData(4);
     quint16 version = 0, type = 0;
     QVariantMap payload;
     data >> version >> type >> payload;
-    m_buffer.remove(0, length + 4);
-    if (version != 2 || data.status() != QDataStream::Ok ||
-        type > quint16(Message::Initialized)) {
-      emit protocolError("Invalid engine protocol");
+    if (version != 3 || data.status() != QDataStream::Ok || !data.atEnd() ||
+        type > quint16(Message::CancelPaint)) {
+      fail("Invalid engine protocol");
       return;
     }
-    emit received(Message(type), payload);
+    m_buffer.clear();
+    emit received(Message(type), std::move(payload));
+    if (!m_device->bytesAvailable())
+      return;
   }
 }
 } // namespace lm

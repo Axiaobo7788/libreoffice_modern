@@ -2,6 +2,7 @@
 #include "engine/LibreOfficeEngine.h"
 #include <QCache>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QThread>
 #include <QUrl>
 namespace lm {
@@ -66,13 +67,24 @@ public:
   QString runtimeVersion() const { return m_version; }
   QSize documentSize() const { return m_size; }
   QRectF caret() const { return m_caret; }
-  int cacheKiB() const { return m_cache.totalCost(); }
+  int cacheKiB() const {
+    qint64 bytes = 0;
+    for (const auto &image : m_visibleImages)
+      bytes += image.sizeInBytes();
+    return m_cache.totalCost() + int(bytes / 1024);
+  }
   quint64 revision() const { return m_revision; }
   double openMs() const { return m_openMs; }
   double readyMs() const { return m_readyMs; }
   double firstTileMs() const { return m_firstTileMs; }
   QImage tile(const QString &key) const;
   void requestTiles(const QList<TileRequest> &requests);
+  void setVisibleTiles(const QList<TileRequest> &requests);
+  int pendingTileCount() const { return m_flight.size(); }
+  quint64 paintRequests() const { return m_paintRequests; }
+  quint64 paintedTiles() const { return m_paintedTiles; }
+  quint64 cacheHits() const { return m_cacheHits; }
+  quint64 cacheMisses() const { return m_cacheMisses; }
   void setViewport(QRect area, QSize pixels, QSize twips);
   void key(int type, int character, int code);
   void mouse(int type, QPoint twips, int count, int buttons, int modifiers);
@@ -105,12 +117,20 @@ signals:
 private:
   void handleCallback(int type, const QByteArray &payload);
   void invalidate();
+  void cancelRendering();
+  void pumpTiles();
   void markEdited();
   void resetDocument();
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;
   mutable QCache<QString, QImage> m_cache{48 * 1024};
+  QHash<QString, QImage> m_visibleImages;
+  QList<TileRequest> m_visible, m_flight;
+  quint64 m_flightTicket = 0;
+  qint64 m_visibleBytes = 0;
+  quint64 m_paintRequests = 0, m_paintedTiles = 0;
+  mutable quint64 m_cacheHits = 0, m_cacheMisses = 0;
   qint64 m_processId = 0;
   bool m_ready = false;
   bool m_dirty = false, m_recoveryRequired = false, m_explicitStop = false;

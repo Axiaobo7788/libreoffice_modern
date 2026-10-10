@@ -25,6 +25,7 @@ public:
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
+  void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args);
   void key(int type, int character, int code);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
