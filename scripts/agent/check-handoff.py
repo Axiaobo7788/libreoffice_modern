@@ -12,6 +12,19 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 ICON_SOURCE = 'ee77a3c3f2766f9a70dc2cd8483d9201ac86a209'
+BASE_CTEST = {'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
+              'runtime-manifest-safety', 'architecture-runtime', 'foundation-safety',
+              'render-hardening', 'logic-hardening', 'design-safety',
+              'foundation-input', 'foundation-accessibility', 'compiled-app-smoke',
+              'compiled-design-lab-smoke'}
+BASE_DESIGN = {'initTestCase()', 'fixtureBoundaryAndStates()', 'themesSizesAndContrast()',
+               'popupKeyboardAndFocus()', 'classicReferenceStructureAndSizes()',
+               'classicStandardIconStates()', 'classicToolbarSeparators()',
+               'ownedWriterEvidence()', 'cleanupTestCase()'} | {
+    'classicToolbarSeparatorEdges(' + name + ')' for name in (
+        'empty', 'only-separators', 'hidden-only', 'single-command', 'leading-trailing',
+        'consecutive', 'hidden-command-group', 'hidden-separator', 'no-invented-boundary',
+        'disabled-command-preserved')}
 REQUIRED = (
     'AGENTS.md', 'docs/agent/AUTONOMY.md', 'docs/agent/STATE.md',
     'docs/agent/ROADMAP.md', 'docs/agent/git-governance.md',
@@ -174,8 +187,15 @@ def latest_evidence(root, state, source, errors, required):
         if data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or data.get('testResult') != 'PASS':
             errors.append('Current evidence schema/source/result mismatch')
         log = read_record(index.parent, data['ctest'])
-        if log and '100% tests passed out of 13' not in log.read_text():
-            errors.append('Current CTest log does not show 13/13')
+        if log:
+            text = log.read_text()
+            expected = data['ctest'].get('passed', 13)  # Original schema-1 index.
+            total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)', text)
+            passed = re.findall(r'\d+/\d+ Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed\b', text)
+            if (not isinstance(expected, int) or expected < len(BASE_CTEST) or
+                    not total or int(total[1]) != expected or len(passed) != expected or
+                    not BASE_CTEST.issubset(passed)):
+                errors.append('Current CTest total/passed suite inventory mismatch')
         runs = data['designLabRuns']
         if {run['dpr'] for run in runs} != {1, 2} or len(runs) != 2:
             errors.append('Current Design Lab evidence must include DPR 1 and 2')
@@ -184,14 +204,23 @@ def latest_evidence(root, state, source, errors, required):
         for run in runs:
             report_path = read_record(index.parent, run['report'])
             run_log = read_record(index.parent, run['log'])
-            if run_log and not re.search(r'Totals: 19 passed, 0 failed, 0 skipped, 0 blacklisted,', run_log.read_text()):
-                errors.append('Current Design Lab log does not show all 19 cases passed')
+            expected_passed, expected_captures = run.get('passed'), run.get('captures')
+            if (not isinstance(expected_passed, int) or expected_passed < len(BASE_DESIGN) or
+                    not isinstance(expected_captures, int) or expected_captures < 230):
+                errors.append('Current Design Lab expected coverage is missing or below baseline')
+            if run_log:
+                text = run_log.read_text()
+                cases = re.findall(r'^PASS\s+: DesignLabTests::([^\n]+)', text, re.M)
+                total = re.search(r'Totals: (\d+) passed, 0 failed, 0 skipped, 0 blacklisted,', text)
+                if (not total or int(total[1]) != expected_passed or len(cases) != expected_passed or
+                        not BASE_DESIGN.issubset(cases)):
+                    errors.append('Current Design Lab passed case inventory/count mismatch')
             if report_path:
                 reports_checked += 1
                 report = json.loads(report_path.read_text())
                 if (report.get('sourceCommit') != source or report.get('qmlWarnings') != [] or
-                    report.get('dpr') != run['dpr'] or report.get('captures') != 230 or
-                    len(report.get('images', [])) != 230):
+                    report.get('dpr') != run['dpr'] or report.get('captures') != expected_captures or
+                    len(report.get('images', [])) != expected_captures):
                     errors.append('Current Design Lab capture identity/count/warnings mismatch')
                 expected_images.update(path_for(report_path.parent, image['file'])
                                        for image in report.get('images', []))
@@ -214,10 +243,29 @@ def latest_evidence(root, state, source, errors, required):
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 
+def check_assets(root, errors):
+    counts = {}
+    for filename, expected in (('classic-icon-sources.json', 64),
+                               ('classic-format-icon-sources.json', 50)):
+        icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']
+        counts[filename] = len(icons)
+        if len(icons) != expected or len({(e['uno'], e['mode']) for e in icons}) != expected:
+            errors.append('Icon source inventory identity/count mismatch: ' + filename)
+        for entry in icons:
+            path = (root / entry['asset']).resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                errors.append('Missing/unsafe asset: ' + entry['asset'])
+            elif hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
+                errors.append('Asset hash differs from pinned inventory: ' + entry['asset'])
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
                         help='Fail if this host lacks ignored historical/current evidence; clones may omit it')
+    parser.add_argument('--static-only', action='store_true',
+                        help='Check tracked docs/assets only; no saved runtime evidence or ref freshness claim')
     args = parser.parse_args()
     errors = []
     for path in REQUIRED:
@@ -227,6 +275,20 @@ def main():
         print(json.dumps({'status': 'BLOCKED', 'errors': errors}, indent=2))
         return 1
     state = (ROOT / 'docs/agent/STATE.md').read_text()
+    if args.static_only:
+        names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
+        links = check_links(ROOT, sorted(set(names)), errors)
+        counts = check_assets(ROOT, errors)
+        for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
+            if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():
+                errors.append('Missing architecture condition boundary: ' + relative)
+        print(json.dumps({'status': 'BLOCKED' if errors else 'VERIFIED',
+                          'scope': 'Tracked Markdown links and pinned asset hashes only',
+                          'localLinksChecked': links, 'assetHashesChecked': counts,
+                          'applicationRegressionThisRun': 'NOT RUN',
+                          'gitAndRuntimeEvidence': 'NOT RUN; use full recovery mode',
+                          'errors': errors}, ensure_ascii=False, indent=2))
+        return 1 if errors else 0
     refs = check_snapshot(ROOT, state, errors)
     # This is the verified application source, not the current documentation commit.
     match = re.search(r'最新验证应用 source：`([a-f0-9]{40})`', state)
@@ -244,15 +306,7 @@ def main():
         errors.append('Application differs from last verified source; update evidence/state: ' + ', '.join(application_changes))
     names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
     links = check_links(ROOT, sorted(set(names)), errors)
-    icons = json.loads((ROOT / 'docs/ui/classic-icon-sources.json').read_text())['icons']
-    if len(icons) != 64:
-        errors.append('Standard icon source inventory must contain 64 assets')
-    for entry in icons:
-        path = (ROOT / entry['asset']).resolve()
-        if not path.is_relative_to(ROOT) or not path.is_file():
-            errors.append('Missing/unsafe Standard asset: ' + entry['asset'])
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
-            errors.append('Standard asset hash differs from pinned inventory: ' + entry['asset'])
+    asset_counts = check_assets(ROOT, errors)
     for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
         if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():
             errors.append('Missing architecture condition boundary: ' + relative)
@@ -268,7 +322,7 @@ def main():
         'snapshotRefsChecked': refs, 'verifiedApplicationSource': source,
         'applicationSourceUnchanged': not application_changes,
         'documentsChecked': len(set(names)), 'localLinksChecked': links,
-        'standardAssetHashesChecked': len(icons), 'historicalEvidence': evidence,
+        'assetHashesChecked': asset_counts, 'historicalEvidence': evidence,
         'currentEvidence': current_evidence,
         'mermaidSyntax': 'NOT RUN by this Python audit; use a real Mermaid parser separately',
         'remoteFreshness': 'NOT RUN by this read-only tool; fetch explicitly before remote decisions',

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Pinned icon identity, selector boundaries and fail-closed extraction; no runtime needed."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+spec = importlib.util.spec_from_file_location('icons', Path(__file__).with_name('extract-classic-icons.py'))
+icons = importlib.util.module_from_spec(spec); spec.loader.exec_module(icons)
+ROOT = icons.ROOT
+
+
+class IconTests(unittest.TestCase):
+    def test_alias_chain(self):
+        self.assertEqual(icons.resolve_alias('a', {'a': 'b', 'b': 'c'}), ('c', ['a', 'b']))
+
+    def test_alias_cycle_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'cycle'):
+            icons.resolve_alias('a', {'a': 'b', 'b': 'a'})
+
+    def test_both_inventories_and_generated_mapping(self):
+        source = (ROOT / 'qml/ClassicReference.js').read_text().split('var data = ', 1)[1].strip().removesuffix(';')
+        layout = json.loads(source)
+        mapping_text = (ROOT / 'qml/ClassicIcons.js').read_text()
+        for region, variable, count, name in (
+                ('standard', 'standard', 32, 'classic-icon-sources.json'),
+                ('format', 'formatting', 25, 'classic-format-icon-sources.json')):
+            manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
+            self.assertEqual(manifest['tag'], icons.TAG)
+            self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
+            self.assertEqual(manifest['logicalIconSize'], 16)
+            self.assertEqual(len(manifest['icons']), 2 * count)
+            entries = {e['uno'] for e in layout[region] if e['visible'] and
+                       not e.get('separator') and e['uno'] not in icons.FIELDS}
+            mapping = json.loads(re.search('var ' + variable + r' = (\{.*?\});', mapping_text, re.S)[1])
+            self.assertEqual(set(mapping), entries)
+            self.assertEqual(len(entries), count)
+            self.assertEqual({(e['uno'], e['mode']) for e in manifest['icons']},
+                             {(uno, mode) for uno in entries for mode in ('light', 'dark')})
+            for e in manifest['icons']:
+                path = (ROOT / e['asset']).resolve()
+                self.assertTrue(path.is_relative_to(ROOT))
+                self.assertEqual(path.name, mapping[e['uno']] + '.svg')
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), e['sha256'])
+
+    def test_missing_pack_member_writes_nothing(self):
+        # A valid build identity is insufficient if even the last icon is absent.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / 'qml').mkdir()
+            source = ROOT / 'qml/ClassicReference.js'
+            (root / 'qml/ClassicReference.js').write_bytes(source.read_bytes())
+            runtime = root / 'runtime'
+            (runtime / 'program').mkdir(parents=True)
+            (runtime / 'program/versionrc').write_text('buildid=' + icons.BUILD + '\n')
+            (runtime / 'share/config').mkdir(parents=True)
+            layout = json.loads(source.read_text().split('var data = ', 1)[1].strip().removesuffix(';'))
+            names = {e['uno'].split(':')[1].lower() for region in ('standard', 'format')
+                     for e in layout[region] if e['visible'] and not e.get('separator') and e['uno'] not in icons.FIELDS}
+            for theme in ('colibre_svg', 'colibre_dark_svg'):
+                with zipfile.ZipFile(runtime / f'share/config/images_{theme}.zip', 'w') as z:
+                    z.writestr('links.txt', '')
+                    for name in names:
+                        if theme == 'colibre_dark_svg' and name == 'pararighttoleft': continue
+                        z.writestr(f'cmd/sc_{name}.svg', '<svg/>')
+            with patch.object(icons, 'ROOT', root), patch.object(sys, 'argv', ['extract', str(runtime)]):
+                with self.assertRaises(KeyError): icons.main()
+            self.assertFalse((root / 'qml/assets').exists())
+            self.assertFalse((root / 'docs').exists())
+            self.assertFalse((root / 'qml/ClassicIcons.js').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
