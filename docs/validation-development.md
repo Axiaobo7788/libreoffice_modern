@@ -1,7 +1,7 @@
 # Architecture Lab：构建、运行与边界
 
 这是 Architecture Validation 与 Foundation v1 共用的可运行实验，不是正式 Writer 重写。
-Flutter、旧 C wrapper 和历史已跟踪构建产物保留；本轮不新增二进制到 Git。
+Flutter 原型及旧 C wrapper 已保存在 `archive/flutter-prototype` 分支；当前主线仅保留 Qt/QML 项目。历史 build/runtime 产物不进入 Git。
 
 ## 构建和运行
 

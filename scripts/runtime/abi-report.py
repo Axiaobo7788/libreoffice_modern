@@ -12,6 +12,6 @@ int main() { std::printf("documentClassSize=%zu accessibility=%zu paragraph=%zu 
 with tempfile.TemporaryDirectory(prefix='lm-abi-report-') as directory:
     work = Path(directory)
     (work/'probe.cpp').write_text(source)
-    for label, include in [('pinned25.8', repo/'qt/engine/lok25'), ('installed', Path('/usr/include'))]:
+    for label, include in [('pinned25.8', repo/'engine/lok25'), ('installed', Path('/usr/include'))]:
         subprocess.run(['c++', str(work/'probe.cpp'), '-I'+str(include), '-o', str(work/'probe')], check=True)
         print(label, subprocess.check_output([str(work/'probe')], text=True).strip())

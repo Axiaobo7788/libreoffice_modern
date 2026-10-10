@@ -123,7 +123,7 @@ def stage(args):
     manifest = dict(schema=SCHEMA, version=args.version, sourceCommit=build.group(1) if build else None,
                     sourceTag=args.tag, provenance=args.provenance, architecture=platform.machine(), platform='linux',
                     buildConfiguration=args.build_configuration or 'Unknown: historical installation; no clean build record',
-                    headers=json.loads((Path(__file__).resolve().parents[2]/'qt/engine/lok25/headers.json').read_text()), compatibility=dict(protocol=2, unipoll='Validated 25.8.3.2 only', atexit='Isolated helper _Exit after owned cleanup'),
+                    headers=json.loads((Path(__file__).resolve().parents[2]/'engine/lok25/headers.json').read_text()), compatibility=dict(protocol=2, unipoll='Validated 25.8.3.2 only', atexit='Isolated helper _Exit after owned cleanup'),
                     unresolvedDependencies=errors, licenses=['LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt'], dependencies=reports,
                     cleanCIArtifact=False, redistributableReviewComplete=False, files=inventory(dest))
     (dest / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
