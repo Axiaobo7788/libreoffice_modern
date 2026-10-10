@@ -36,12 +36,14 @@ LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计�
 `codex/classic-standard-icons-trial`。本轮复用既有隔离分支
 `codex/agent-governance-chrome-trial`，详情见 [收敛方案](docs/agent/git-governance.md)。
 以后 main 经授权接入 Qt 后，日常迭代复用 main，不默认创建分支/worktree/PR。
-最新授权包含 Classic 分隔符的有界修复、回归、一次文字复审与本地提交；完成后停止。
+最新授权为长周期任务池 v2：在本次会话内连续选择有证据的任务、验证并本地提交，
+不按每个 GREEN 任务暂停；资源不足时保存交接后停止，不声称后台持续运行。
 **禁止合并 main、force-push、历史重写、
 关闭 PR #1、删除历史分支**。远端写入须符合当前明确授权，本轮不推送/改 PR。
 后续用户明确授权可以改变此任务边界，不能被旧文档静默撤销。
 
-保护旧 Flutter checkout 的 8 tracked + 2 untracked；archive 不包含这些修改。
+保护旧 Flutter checkout 的 8 tracked + 2 untracked；archive/flutter-prototype 不包含这些修改。
+本地恢复归档分支与哈希见 STATE；不得把该归档合入 Qt 代码。
 不覆盖旧 checkout，不使用 `git clean -fdx` 清未知资产。已有 baseline worktree
 的 CMake 测量修改也须保留。截图只用受控文档/fixtures；日志、runtime、私聊和
 个人文件留 ignored `.local/`，不得提交凭据或新增通信授权。

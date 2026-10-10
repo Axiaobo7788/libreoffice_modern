@@ -1,6 +1,6 @@
 # 当前状态与恢复
 
-本轮分隔符修复审计：2026-10-10，已重新 fetch origin 并只读核对 PR #1。以下是快照；运行
+任务池 v2 启动审计：2026-10-11，已重新 fetch origin 并只读核对 PR #1，引用未变化。以下是快照；运行
 `git rev-parse HEAD` 和 `python3 scripts/agent/check-handoff.py` 获得当前精确值。
 治理提交自身 SHA 从 Git 读取，避免文档自引用 SHA。当前开发 checkout 为
 `codex/agent-governance-chrome-trial`；复用已有隔离分支，包含本轮已验证的显示层修复。
@@ -58,7 +58,11 @@ QML 渲染边界。新旧共同 219 图比对：114 非 Classic 图逐像素相�
   远端 ui-previews 仍为先前 6ba31e0 基线。复核来源身份而非把 URL 输出当成功。
 - `.local/agent-governance-2026-10-10/`：本轮 Git/PR/browser 结果、恢复验证、失败
   尝试与 Flutter preservation。旧 Flutter 8 tracked + 2 untracked 已逐字节备份，
-  旧 checkout 不变；该备份仅本机 ignored，持久独立归档仍 PARTIAL。
+  旧 checkout 不变。2026-10-11 在隔离恢复目录实际应用 patch、恢复两份未跟踪文件，
+  全部十份文件哈希及原 checkout 前后状态一致；安全本地归档分支
+  `codex/flutter-local-archive-20261011` / `56e05c2398e96569ac41e5e29dd7725253abb5cf`
+  保存完整 Git blobs。原 archive 不变，归档不合入 Qt；远端备份 NOT RUN/待批准。
+  核验索引：`.local/autonomy-v2-2026-10-11/flutter-restoration.json`。
 
 这些本地文件不会随 clone 出现；缺失必须写 missing/NOT RUN，从文档中的复现
 命令重新生成，不借旧报告伪造当前通过。更新状态前重新核对 Git、证据和当前授权。
@@ -70,7 +74,7 @@ ROADMAP 用真实 Mermaid parser 解析，不把解析成功当图形渲染验�
 ## 下一步与人工事项
 
 本轮外部发现 → 实际 QML 失败复现 → 最小修复 → 两 DPR/真实 Writer/完整回归已
-闭合，完成后停止。下一轮候选：采集官方按钮 normal/hover/pressed/checked/
+闭合。当前授权是会话内连续任务池，旧单次停止边界不再适用。候选：采集官方按钮 normal/hover/pressed/checked/
 disabled/focus 六种状态与有效缩放/几何证据，再据差异局部修 Classic 底板/尺寸。
 32 个图标和分隔符无需重做，字号功能仍仅是参数/状态预检候选。
 图片上传的历史门禁未由本轮重新测试，不能沿用为当前确定失败；本轮文字复审
@@ -78,5 +82,5 @@ disabled/focus 六种状态与有效缩放/几何证据，再据差异局部修 
 保存封存对照、真实答复、唯一一次澄清、失败证据和最终网页 JPEG；不随 clone 分发。
 
 需用户决策：条件接受与 Human 视觉门禁、main 接入时机/方式、候选远端更新和
-PR #1 修改、旧 Flutter 独立持久归档。当前修复/交接提交仅本地可审查；不得从以前的
+PR #1 修改、旧 Flutter 归档的远端备份。当前修复/交接提交仅本地可审查；不得从以前的
 main 授权绕过本轮明确禁止合并。没有后台持续运行。
