@@ -1,7 +1,7 @@
 # LibreOffice Modern UI previews
 
-Latest validated source: `e65c6cea054d85cb6465cc9686edc9d0aa9cbf2a` on `refactor/promote-qt-root`.
+Latest validated source: `6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e` on `refactor/promote-qt-root`.
 
-[Manifest](e65c6cea054d85cb6465cc9686edc9d0aa9cbf2a/manifest.json) · [Overview](e65c6cea054d85cb6465cc9686edc9d0aa9cbf2a/overview.png) · [Controlled live Writer](e65c6cea054d85cb6465cc9686edc9d0aa9cbf2a/writer-live.png)
+[Manifest](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/manifest.json) · [Overview](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/overview.png) · [Controlled live Writer](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/writer-live.png)
 
 Only selected owned fixtures are published. Complete raw evidence remains ignored locally. Product visual acceptance is pending; publication does not trigger automatic ChatGPT review.
