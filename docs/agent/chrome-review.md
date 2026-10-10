@@ -1,120 +1,137 @@
 # Chrome / ChatGPT 独立审查实验
 
-日期：2026-10-10。**当前 Chrome 连接 VERIFIED；审查实验 BLOCKED（已有草稿）**。
-早先的无 Chrome provider 结果保留在下方历史记录；它已不代表当前连接状态。
-截至本次续试，未发送审查、未上传附件、未读取实验答复；独立审查增益 **NOT RUN**。
-Git 治理和恢复工作不依赖本实验成功。
+日期：2026-10-10。**本轮总体 PARTIAL：有限文字闭环 VERIFIED，图片上传 BLOCKED。**
+在已登录的 Chrome provider `3` 中新建独立项目测试对话，实际发送三个问题并读取
+三份完成答复：记忆问题 → 中性证据审查 → 一次优先级澄清。之后停止。
+没有修改应用、合并 main、推送、更新 PR #1、改账号设置或启动后台通信。
+架构仍 **ACCEPT WITH CONDITIONS**；外部模型文字意见不等于产品验收。
 
-## 早先实际能力探测（历史失败）
+## 通信与证据边界
 
-| 探测/操作 | 实际结果 |
+| 项目 | 实际结论 |
 | --- | --- |
-| OS / 桌面 | VERIFIED：Manjaro Linux x86_64、KDE/KWin、Wayland，DISPLAY/XWayland 可用 |
-| Chrome | VERIFIED：现有 `/opt/google/chrome/chrome` 进程运行，版本参数 153.0.8010.47；没有启动/关闭用户浏览器 |
-| 受支持浏览器 inventory | VERIFIED：`cua.getState()` 只返回 MCP Apps 与 Codex In-app Browser，两者无 tab；native apps 控制在本会话禁用 |
-| Chrome GUI 连接 | BLOCKED：实际调用 `cua.createBrowserTab("chrome", "https://chatgpt.com/", {sessionName:"🔎 Classic review"})` 返回 `Browser is not available: chrome` |
-| 用户已有 ChatGPT 登录是否可用 | NOT RUN：无法接入 Chrome；未读取 cookies、profile、密码或其他私人对话，不能判断用户登录状态 |
-| GUI 新建对话/发送文本及图片/读取实际答复 | NOT RUN，未创建网页版测试对话，未发送任何仓库资料 |
-| 一次澄清/反驳与模型修订 | NOT RUN，无网页答复可比较 |
-| 长期通信接口 | NOT RUN；本轮不安装服务、修改全局桌面/浏览器安全配置或建立无限对话 |
+| 既有 Chrome / 登录 | VERIFIED，复用已验证的 extension provider 3；本轮不重复普通网页接入测试 |
+| 独立对话、文本发送与读取 | VERIFIED，三个实际消息回执及三个“回答已完成”结果；不是模拟输出 |
+| 已有草稿保护 | VERIFIED，先记录原始单字“同”，获得仅限该测试输入框的明确授权后清空；其他重要对话不变 |
+| PNG / JSON 送达 | BLOCKED，文件选择器 setFiles 两次被 file URL 权限门禁拒绝，实际附件数量为 0 |
+| 用户更改权限后的重试 | VERIFIED 发生重试，仍被相同门禁拒绝；不能据此推断用户没有开启设置 |
+| 扩展设置调查 | BLOCKED，受支持浏览器接口拒绝 chrome://extensions 协议；没有用其他控制面绕过 |
+| 图像产品审查 | NOT RUN，模型明确没有看见本轮图片；独立视觉结论 HOLD |
+| 一次双向澄清 | VERIFIED，模型调整优先级，并继续保留视觉 HOLD；没有第四条消息 |
+| 长期双 Agent 成熟度 | PARTIAL，不能从一次文字闭环推定稳定附件通信、长期自治或视觉审查成熟 |
 
-本地必要证据：`.local/agent-governance-2026-10-10/browser-capability.json`。
-工具调用本身为失败证据；这不是网络报错、登录失败或 ChatGPT 拒绝审查的证明。
-内嵌浏览器与当前 Chrome 会话是不同控制面，不能用前者代替后者并声称复用了登录。
+使用 `openai-docs` skill 的说明
+仅是本机工具指导，不随仓库分发。上传排障依据是实际工具拒绝及
+[官方扩展上传说明](https://developers.openai.com/codex/app/chrome-extension#upload-files)：
+需用户允许 file URL 访问，并重启 Chrome task。本轮未能通过支持的接口独立读取
+该设置，也没有修改权限、安装服务、读取 cookies 或绕过登录/挑战。
+未来需在新的 Chrome task 中由用户核对正确扩展的权限，再单独验证四个受控附件
+真正出现在消息中。本轮没有再次循环尝试，也没有通过其他方式转传图片。
 
-可行恢复方式：由用户配置本环境受支持的 Chrome 浏览器连接；恢复时先重新列出
-providers，确认 Chrome 可见，再创建独立 ChatGPT 测试 tab 并检查实际页面。
-本轮没有验证具体连接安装方式或版本，不建议凭猜测开启 remote-debugging 或复制
-浏览器 profile。若出现登录/验证/权限/服务门禁，按真实结果停止对应实验。
+## 封存对照与最小资料
 
-## 当前有限实验续试
+Codex 在发送第一条问题之前封存内部评价，直到初次外部审查完成一直未发送。
+原件 SHA256：`baa29f9457977eaba50092b099a22eb38cda3a72b764c9b0f688d8432107191b`。
+哈希能核对本地内容一致性；它本身不是独立时间戳或视觉证据。第三条澄清只披露
+相关的优先级假设，不把完整自评预先喂给外部评审者。
 
-用户安装/启用扩展后的能力复测 **VERIFIED**：Chrome provider `3`（extension），
-实际 Example Domain → IANA 导航、标题读取和 PNG 捕获成功；ChatGPT 已登录界面可读。
-证据在 ignored `.local/chrome-capability-recheck-2026-10-10/result.json`。
-本次续试复用同一 provider，没有重复普通网页接入测试。
+应用 source：`ee77a3c3f2766f9a70dc2cd8483d9201ac86a209`；基线 `1b40147`。
+本次开始 checkout `6bc5b14`，其后仅治理文档；应用源码未改变。
+文本包来自 [parity](../ui/classic-parity.md)、[图标试验](../ui/classic-iteration-01.md)
+及 [唯一命令覆盖](../ui/command-coverage.csv)：明确原始目标、32 个既有 Standard
+命令槽、64 light/dark 原始 SVG、disabled/fixture 边界、历史测试、源码和资源来源。
+没有发送私有源码全文、个人文件、敏感日志或凭据。
 
-先封存 Codex 内部审查，然后准备中性目标/边界/来源/历史测试摘录，三张受控原始
-PNG 和 64 SVG 的官方来源清单；内部审查保持未发送。截图与封存文件哈希核对通过。
+三张 PNG 与一份资源 JSON 已核对且只来自受控证据，但**没有上传成功**：
+官方工具栏、official/Qt before/after 对照、真正 LOK 八页样例文档。替代的正常文本
+消息在开头明确披露图片未送达，要求不能以旧项目截图代替本次源码证据。
+参考是 LibreOfficeDev 25.8.3.2.0 f48，与正式 tag 8ca 不同；XML / 64 SVG 字节匹配
+是历史验证，不能声称整个发行二进制等价；官方有效 UI scale 未精确测量。
+历史 CTest 13/13、Design Lab 8/8、DPR 1/2 各 219 PNG 等标明是历史结果，
+本轮没有重跑应用，软件 DPR 不等于物理高 DPI。
 
-真实页面检查发现首页草稿“同”会带入项目的新聊天输入框。再次创建专用标签页，
-点击明确的“新聊天”按钮后，该草稿仍在；没有输入、替换、清空或发送。已有待续
-标签页被用户转为重要对话后未被修改，续试使用另一个专用标签页。
-当前阻碍来自用户明确要求保留既有草稿；需用户先处理草稿或明确允许替换该测试
-草稿。未将重复任务请求解释为覆盖草稿授权。
+## 长期上下文：PARTIAL
 
-| 专项 | 当前证据结论 |
+第一条消息只有用户指定的记忆问题，未附新报告、偏好总结、自评或图像。
+实际回复恢复了早期 Flutter / 保留 LibreOffice core、Classic 忠实复刻优先、
+禁止凭审美猜 UI、真实证据与自治交接等原则；这些细节不在该问题正文中，且多项
+能与现有用户指令及 Flutter 归档交叉核对。存在有用既有项目上下文的证据。
+
+模型明确称来源是部分历史摘录、项目上下文和记忆摘要，未声称完整聊天记录；
+它不能确认最新 Qt/QML 边界、main 状态、完整验收规格和最终现代 UI 方案。
+首次动机的逐字内容、声称的 2025-11-09 / 2026-10-08 日期、具体竞品比较及
+PROJECT.md 历史要求，未独立证实；不能当作确认事实，也不能仅因未证实判为虚构。
+同一项目中的一次实验不能区分保存记忆与历史检索，不能证明“长期记忆”对审查
+质量的独立因果贡献。正式需求仍以用户指令 / ADR / 仓库事实为准。
+
+## 独立审查：有一个可核对的新增发现
+
+外部意见和封存自评一致：本轮是有界图标资源改善，不是新增 32 个功能或完成
+整个 Writer；Formatting、Sidebar、Navigator、Status 与上下文行为仍 PARTIAL。
+模型将这些已披露缺口归为已知边界，没有伪装成自己的新发现；资源哈希与测试
+只是提交记录支持，实际渲染因未见图像 HOLD。
+
+**新增检查点：隐藏命令过滤后的分隔符。** 模型引用
+[官方 Standard XML](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml)
+中隐藏 EditDoc / ReadOnlyDoc 两侧分隔符，以及
+[Formatting XML](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml)
+开头隐藏 DesignerDialog 后的分隔符，正确称其为风险而非已经证实的 Qt Bug。
+这一项不在封存自评或发出的文字包中。Codex 随后重新读取两份官方 XML、实际
+`LmClassicChrome.qml` 和 `ClassicReference.js`：当前只过滤 item.visible。
+确定性模型核对发现 Standard / Formatting 各两组连续分隔符，Formatting 开头
+和两条工具栏尾部也保留分隔符。原有 `toolbar-comparison.png` 的 Qt after 行
+可见 Save 后双线，而官方行是一条；这是旧实现证据复核，不是本轮新运行截图。
+尚未执行新 GUI 状态/全主题回归，没有在本轮修应用。
+
+因此，至少一个外部建议触发了封存自评未覆盖的实际结构检查，具有有界增益。
+多数其他意见重复既有范围；“测试指标代替产品成熟度”被合理表述为未来治理
+风险，而不是凭缺图断言已经偏离。不能将一次新增检查推广为普遍质量保证。
+
+## 一次优先级澄清与复审
+
+封存 Codex 候选是先补按钮六种官方状态证据，再局部修 Classic 底板/尺寸。
+初次外部推荐先把字号 fixture 变为真实 FontHeight 功能切片。这是实际分歧。
+Codex 只读确认 Registry 14 个真实命令没有 FontHeight、UI 是 disabled 12 pt
+fixture；说明 XML 存在入口不证明 LOK 参数、混合选区、状态、Undo 或 dirty/save
+契约成立，要求区分值得调查和可以实施。仅发送这一次澄清。
+
+实际最终答复撤回直接接通字号的优先级，改为先验证 Classic 呈现差异，证实后
+有界修复；字号只做参数/状态预检。它仍不承认没有看过的视觉问题已被自己证实，
+要求 normal/hover/pressed/checked/disabled/focus、缩放和共享皮肤隔离证据。
+它还指出只提供哈希不能让它独立证明封存时间和完整内容。这个反向质疑合理。
+
+可验证的是模型确实在获得澄清后修改了建议并保留不确定性；不能仅因修改方向
+与 Codex 接近，就证明没有附和倾向。一次样本不足以评估稳定性或统计质量。
+文字“批准”也不构成用户操作授权。网页对话至此停止。
+
+## 后续整合与恢复
+
+建议把外部评审用于官方资源/验收边界核对、任务优先级和完成报告质疑；它必须
+提出可追溯依据，再由工程侧核查。当前不适合把它作为无人值守视觉验收或自动
+合并门禁。附件权限、确实送达、回复完成判定、引用解析、数据 allowlist、单次
+轮数与登录/服务限制都须保留。Human 产品决定继续独立。
+
+下一轮推荐先按实际官方可见工具栏语义验证并修正首尾/连续分隔符，只调整
+Classic 呈现，保留完整官方 inventory 与命令顺序；它比直接接通字号范围更小，
+有官方 XML、代码模型与历史对照图三类依据。按钮状态采集仍是随后候选。
+本轮没有启动这些实现任务，也没有后台重试。
+
+ignored `.local/chatgpt-review-2026-10-10/` 保存封存自评、授权草稿原件、每次发出
+文本、实际三份回复、对照评价、附件哈希、静态模型结果、通信状态、失败记录及
+最终真实网页截图；私人聊天全文和截图没有进入 Git。证据缺失的 clone 不能
+仅凭本报告重新声称实验 VERIFIED。
+
+## 保留的负面证据与历史
+
+| 时间/动作 | 结果及解释 |
 | --- | --- |
-| 同一 Chrome provider 的真实网页读取 | VERIFIED |
-| 独立新聊天入口/按钮操作 | VERIFIED；没有取得可安全使用的空白输入框 |
-| 草稿保护 | VERIFIED：原内容保持，未发送 |
-| 记忆问题发送 / 实际实验答复读取 | NOT RUN |
-| 截图与 JSON 附件送达 | NOT RUN |
-| 独立评审 / 一次争议协商 / 实际增益 | NOT RUN |
+| 早先未接入扩展 | Browser is not available: chrome；真实历史失败，已被后来 provider 3 实测连接取代，不再代表当前连接 |
+| 扩展接入复测 | Example → IANA 导航、标题、PNG 及已登录 ChatGPT 界面 VERIFIED；详情在本机 chrome-capability-recheck 证据 |
+| 本轮之前草稿门禁 | 新聊天仍继承“同”，未授权时保护未改；本轮明确授权后记录原文并替换，不能推广到未来其他草稿 |
+| GUI 点击 / 等待 | 一次 Playwright 点击没有立即导航，支持的 AX 点击后验证成功；一次 waitFor 未确立回复完成，不计作 45 秒服务器超时 |
+| 文件上传 | 两次 setFiles 拒绝，包括用户报告更改权限后的重试；0 附件；chrome:// 设置读取另被协议策略拒绝，未绕过 |
+| 结果截图 | clip 接口再次在 5 秒超时，标准 Tab.getScreenshot 成功生成实际 JPEG；失败未抹去 |
+| 既往治理解析 | ignored Mermaid 依赖缺失导致首次失败；恢复指定版本后成功。本轮最终解析和恢复检查见本地报告 |
 
-恢复记录：ignored `.local/chatgpt-review-2026-10-10/communication-status.json`；
-封存自评、原始附件哈希、记忆问题和中性证据包在同目录。草稿处理后先发记忆问题，
-再发证据；只允许一次争议澄清。不得据成功浏览器连接推定长期通信机制成熟。
-
-本次仅验证治理更新：31 Markdown/99 本地引用、64 SVG 和历史图片身份检查
-通过；ROADMAP 经 Mermaid 12.1.0 实际解析通过。首次解析因 ignored 依赖目录缺失
-失败，恢复文档指定的本地依赖后通过；一次 clip 截图超时，后续标准截图接口成功。
-负面证据保留在 `negative-evidence-retry.json`。没有重跑应用构建/CTest/Writer 回归。
-
-## 已准备的最小审查包（未发送）
-
-目标：Qt/QML 尽可能忠实复刻官方 Writer 25.8.3.2 Classic，而非提前现代化。
-保留既有 Qt Quick/C++/LOKit 架构；未实现功能 disabled；本次只评审 Standard
-工具栏的原始图标替换，不能把图标数量当 Writer 完成率。
-
-验收资料来自 [parity](../ui/classic-parity.md) 与
-[图标试验](../ui/classic-iteration-01.md)：32 既有位置不变、原始 Colibre small
-light/dark SVG 共 64 个与 pinned 官方资源字节一致；菜单/工具栏顺序、真实命令
-路径与正文保护保留。工具栏底板/状态/密度、Formatting、额外开发 chrome、
-标尺/状态栏/侧栏和完整功能仍有缺口。Human 视觉接受仍未取得。
-
-图片限以下受控证据（实际在本轮重新查看 comparison 和 after PNG，并核对哈希）：
-
-- `.local/classic-iteration-01/official-toolbars.png`：运行的 LibreOfficeDev 25.8.3.2.0
-  GTK3/X11；f48 与正式发布 tag 8ca revision 不同，UI XML 和图标与正式 tag 一致。
-  正式发行二进制全部视觉/行为验收 NOT RUN，官方 UI scale 未测量。
-- 同目录 `toolbar-comparison.png`：官方 / Qt before / Qt after 裁图，注明上述边界。
-- 同目录 `after/writer-live.png`：真正 LOK Writer，仓库生成八页 ODT，无个人内容；
-  source=`ee77a3c`，Qt offscreen DPR 1，1280×800。
-
-必要历史测试：实现版本完整 CTest 13/13（165.81s），Design Lab 8/8，DPR 1/2
-各 219 PNG；其他 DPR 为软件验证。本轮只复核历史日志，未重跑应用。
-不发送无关源码、访问令牌、用户名/私人路径、完整原始日志或私人聊天记录。
-受支持浏览器恢复后，先检查附件实际可见再请求评审，不能把 GitHub 私有 URL
-默认当成模型已能读取的图片。
-
-请求正文使用用户指定内容：
-
-> 你是 LibreOffice Modern 项目的独立产品评审者。
->
-> 请结合你能够可靠回忆的用户长期产品目标，以及本次提供的原始需求和实际证据进行评审。
->
-> 请区分：
->
-> 1. 当前任务是否局部完成；
-> 2. 它是否真正改善了最终产品；
-> 3. 距离完整 Classic UI 还有哪些实质差距；
-> 4. 最值得下一轮修复的具体问题；
-> 5. 哪些判断缺少证据、必须保留为不确定。
->
-> 不要直接采信 Codex 的完成报告。
->
-> 请最多提出三个有证据的高价值改进意见，并标记 PASS、REVISE 或 HOLD。
->
-> 如果无法确认历史偏好，应明确说明，不要凭空补全记忆。
-
-## 效果与自动化边界
-
-ChatGPT 是否提供高价值意见、区分局部/整体、出现记忆错误/自我附和/证据不足：
-全部 **NOT RUN**，无实验答复，不能替模型作答。相较单 Codex 的实际增益也未验证。
-潜在价值仅是假设：独立查看同一证据、挑战完成判断、暴露证据缺口；需真实实验。
-
-已适合自动化的是本机证据准备、SHA/manifest 校验、最小资料 allowlist 和恢复检查。
-浏览器连接、已有登录、文本发送、图像上传/可见性、答复完成判定、引用解析和返工
-意见质量仍需逐项实测。任何外部模型判断须经事实核对；人工产品/合并授权仍独立。
-早先实验到连接失败处结束；当前续试停在草稿保护门禁，没有后台重试或长期机器人。
+应用构建、CTest、真实 Writer 编辑/保存回归本轮 **NOT RUN**。本轮只做通信、
+资料身份、只读结构核对与治理文档验证；不把历史 PASS 当新回归。

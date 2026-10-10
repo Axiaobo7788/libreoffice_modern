@@ -1,6 +1,6 @@
 # 当前状态与恢复
 
-审计：2026-10-10，已重新 fetch origin。以下是快照；运行
+Git 治理审计：2026-10-10，已重新 fetch origin；本次通信实验未重复查询远端/PR。以下是快照；运行
 `git rev-parse HEAD` 和 `python3 scripts/agent/check-handoff.py` 获得当前精确值。
 治理提交自身 SHA 从 Git 读取，避免文档自引用 SHA。当前开发 checkout 为
 `codex/agent-governance-chrome-trial`；应用代码仍为已验证图标版本，无应用修改。
@@ -27,7 +27,7 @@ head 为 Qt 候选，未包含图标两提交；没有 hosted CI checks，不称
 | Classic 整体 | PARTIAL：结构原型；底板/状态、Formatting、额外开发 chrome、标尺/状态栏/侧栏仍有差距；[parity](../ui/classic-parity.md) |
 | 功能 | PARTIAL：只计 [命令覆盖](../ui/command-coverage.csv) 中真实映射；disabled/fixture 不计实现 |
 | runtime/平台/无障碍/IME/发行 | PARTIAL 或 BLOCKED：保持 ADR/v2 条件；全文 A11y、高级 IME、clean CI/依赖/法律和实机均未完成 |
-| Chrome 独立评审 | 连接 VERIFIED：Chrome provider 3，真实 GUI 已复测；实验 BLOCKED：新聊天继承已有草稿，保护未改；发送/附件/实验回复/审查增益 NOT RUN；[报告](chrome-review.md) |
+| Chrome 独立评审 | PARTIAL：三个文本消息/三份完成回复及一次澄清 VERIFIED；既有项目上下文 PARTIAL；PNG/JSON 0 附件、上传 BLOCKED；新增分隔符检查被本机代码/旧图证据核对；[报告](chrome-review.md) |
 | 本轮治理 | VERIFIED：文档/引用/真实 Mermaid 解析与恢复审计见 [验收](git-governance.md#治理验证与交接验收)；没有重跑应用回归 |
 
 ## 最近验证与本地证据
@@ -50,11 +50,14 @@ actual Qt offscreen DPR 1.25/2.5 各 4/4；这是历史实际执行记录，本�
 
 ## 下一步与人工事项
 
-推荐下一轮：获取正式 Writer 25.8.3.2 的工具栏 normal/hover/pressed/checked/
-disabled/focus 参考，再有界修复 Classic 常态按钮底板，保持 shared 非 Classic
-组件不变；依据是已有官方/Qt 对照图，交互规则证据仍不够。32 个图标无需重做。
-Chrome 已连接，无需再次安装或重复接入验证。有限审查需先处理继承到新聊天的
-既有草稿；ignored `.local/chatgpt-review-2026-10-10/` 保存未发送的对照与证据包。
+推荐下一轮：按官方可见工具栏语义验证并修正 Classic 首尾/连续分隔符。独立
+审查新增此检查点；实际 visible-only 模型产生 Standard/Formatting 各两组连续
+分隔符，原始 official/Qt 图也支持 Save 后双线差异。需新运行截图及局部回归，
+保留官方 inventory 和非 Classic 控件；本轮未实施。随后采集官方按钮六种状态，
+再修底板/尺寸。32 个图标无需重做，字号功能仅作参数/状态预检候选。
+Chrome 文本实验已结束，无需重复连接或继续对话；图片上传在用户更改权限后
+仍被门禁拒绝，需下一次新 Chrome task 验证。ignored `.local/chatgpt-review-2026-10-10/`
+保存封存对照、真实答复、唯一一次澄清、失败证据和最终网页 JPEG；不随 clone 分发。
 
 需用户决策：条件接受与 Human 视觉门禁、main 接入时机/方式、候选远端更新和
 PR #1 修改、旧 Flutter 独立持久归档。当前治理提交仅本地可审查；不得从以前的
