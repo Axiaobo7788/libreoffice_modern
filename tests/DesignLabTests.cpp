@@ -421,6 +421,11 @@ private slots:
       if (candidate->isVisible())
         sidebar = candidate;
     QVERIFY(sidebar && sidebar->isVisible());
+    auto *canvas = findItem("fixtureCanvas");
+    QVERIFY(sidebar->mapToScene(QPointF()).x() >=
+            canvas->mapToScene(QPointF(canvas->width(), 0)).x());
+    QVERIFY(sidebar->mapToScene(QPointF(sidebar->width(), 0)).x() <=
+            window->width());
     sidebar->setProperty("deck", 3);
     capture("classic-navigator");
     window->setProperty("inspectorOpen", false);

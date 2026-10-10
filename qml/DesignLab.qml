@@ -51,7 +51,6 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
-            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.scenario === 8 && root.classicInspectorOpen }
             LmNavigator {
                 objectName: "fixtureNavigator"; Layout.preferredWidth: Math.min(220, root.width * 0.3); Layout.fillHeight: true
                 visible: root.scenario === 4 && root.navigatorOpen && root.width >= 600
@@ -95,6 +94,7 @@ Item {
                     }
                 }
             }
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.scenario === 8 && root.classicInspectorOpen }
             Rectangle {
                 Layout.preferredWidth: Math.min(220, root.width * 0.3); Layout.fillHeight: true; visible: root.scenario === 4 && root.inspectorOpen && root.width >= 600; color: LmTheme.surface; border.color: LmTheme.border
                 ColumnLayout { anchors.fill: parent; anchors.margins: LmTheme.pageMargin; Text { Layout.fillWidth: true; text: LmTheme.tr("Inspector · fixture", "检查器 · 样例"); color: LmTheme.text; wrapMode: Text.WordWrap } LmFontPicker { objectName: "fixtureInspectorFontPicker"; Layout.fillWidth: true; model: ["Liberation Serif", "Liberation Sans", "DejaVu Sans"]; currentIndex: model.indexOf(root.fixtureFont); onActivated: root.fixtureFont = currentText } LmColorPicker { selectedColor: root.fixtureColor; onColorSelected: function(value) { root.fixtureColor = value } } Item { Layout.fillHeight: true } }

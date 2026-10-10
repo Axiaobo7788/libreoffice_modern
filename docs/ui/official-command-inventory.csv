@@ -79,7 +79,7 @@ menu,/.uno:EditMenu/.uno:SelectionModeMenu,1,menuitem,.uno:SelectionModeBlock,Bl
 menu,/.uno:EditMenu,10,menu,.uno:SelectionModeMenu,Selection Mode,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SelectionModeMenu""}"
 menu,/.uno:EditMenu,11,menuitem,.uno:SelectTextMode,Select Text,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SelectTextMode"", ""style"": ""text""}"
 menu,/.uno:EditMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:EditMenu,13,menuitem,vnd.sun.star.findbar:FocusToFindbar,vnd.sun.star.findbar:FocusToFindbar,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": ""vnd.sun.star.findbar:FocusToFindbar""}"
+menu,/.uno:EditMenu,13,menuitem,vnd.sun.star.findbar:FocusToFindbar,Find...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": ""vnd.sun.star.findbar:FocusToFindbar""}"
 menu,/.uno:EditMenu,14,menuitem,.uno:SearchDialog,Find and Replace...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SearchDialog""}"
 menu,/.uno:EditMenu,15,menuitem,.uno:GotoPage,Go to Page...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:GotoPage"", ""style"": ""text""}"
 menu,/.uno:EditMenu,16,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

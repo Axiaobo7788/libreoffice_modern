@@ -33,7 +33,7 @@ def main():
  for key in ('generic','writer'):
   for node in roots[key].iter('node'):
    cmd=node.get('{'+NS['oor']+'}name','')
-   if not cmd.startswith('.uno:'): continue
+   if not cmd.startswith(('.uno:', 'vnd.')): continue
    for prop in node.findall('prop'):
     if prop.get('{'+NS['oor']+'}name')=='Label':
      val=prop.find('value')
