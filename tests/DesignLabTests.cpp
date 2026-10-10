@@ -2,6 +2,7 @@
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
 #include <QAccessible>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QJSValue>
 #include <QJsonArray>
@@ -95,6 +96,57 @@ class DesignLabTests : public QObject {
                           parent->property("text").toString()));
     for (auto *child : parent->childItems())
       checkLabels(child);
+  }
+  void checkStandardIcons() {
+    auto *bar = findItem("classicStandardToolbar");
+    QVERIFY(bar);
+    const auto mode = theme->property("effectiveDark").toBool() ? "dark" : "light";
+    QFile sources(QStringLiteral(LM_QML_DIR "/../docs/ui/classic-icon-sources.json"));
+    QVERIFY(sources.open(QIODevice::ReadOnly));
+    QMap<QString, QString> hashes;
+    for (const auto &value : QJsonDocument::fromJson(sources.readAll()).object()
+                                 .value("icons").toArray()) {
+      const auto record = value.toObject();
+      if (record.value("mode").toString() == mode)
+        hashes.insert(QFileInfo(record.value("asset").toString()).fileName(),
+                      record.value("sha256").toString());
+    }
+    int count = 0;
+    QList<QQuickItem *> icons;
+    const auto collect = [&](auto &&self, QQuickItem *item) -> void {
+      if (item->objectName() == "buttonIcon")
+        icons.append(item);
+      for (auto *child : item->childItems())
+        self(self, child);
+    };
+    // Loader-owned delegates follow visual ancestry, not QObject ownership.
+    collect(collect, bar);
+    for (auto *icon : icons) {
+      ++count;
+      QTRY_COMPARE(icon->property("status").toInt(), 1); // Image.Ready
+      const auto source = icon->property("source").toUrl();
+      QVERIFY(source.path().contains(QString("/colibre/%1/").arg(mode)));
+      QFile asset(source.toLocalFile());
+      QVERIFY(asset.open(QIODevice::ReadOnly));
+      QCOMPARE(QString::fromLatin1(QCryptographicHash::hash(
+                   asset.readAll(), QCryptographicHash::Sha256).toHex()),
+               hashes.value(QFileInfo(source.toLocalFile()).fileName()));
+      QCOMPARE(icon->width(), 16.);
+      QCOMPARE(icon->height(), 16.);
+      QVERIFY(icon->property("sourceSize").toSize().width() >=
+              std::ceil(16 * window->devicePixelRatio()));
+      auto *button = icon->parentItem()->parentItem();
+      QVERIFY(button);
+      QVERIFY(icon->x() >= 0 && icon->y() >= 0);
+      QVERIFY(icon->x() + icon->width() <= icon->parentItem()->width());
+      QVERIFY(icon->y() + icon->height() <= icon->parentItem()->height());
+      QCOMPARE(icon->opacity(), button->isEnabled() ? 1. : .4);
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+    }
+    QCOMPARE(count, 32);
+    QCOMPARE(hashes.size(), 32);
   }
   void click(const QString &name) {
     auto *item = findItem(name);
@@ -412,6 +464,7 @@ private slots:
               QCOMPARE(chrome->property("narrow").toBool(),
                        size.width() < 1050);
               checkLabels(window->contentItem());
+              checkStandardIcons();
               capture(QString("classic-skin-%1-density-%2-dark-%3-%4x%5-%6")
                           .arg(skin)
                           .arg(density)
@@ -453,6 +506,38 @@ private slots:
     sidebar->setProperty("deck", 3);
     capture("classic-navigator");
     window->setProperty("inspectorOpen", false);
+  }
+  void classicStandardIconStates() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto *open = findItem("classic-reference-.uno:OpenFromWriter");
+    auto *save = findItem("tool-file.save");
+    auto *print = findItem("classic-reference-.uno:Print");
+    QVERIFY(open && save && print);
+    QVERIFY(open->isEnabled());
+    QVERIFY(!save->isEnabled() && !print->isEnabled());
+    checkStandardIcons();
+    open->forceActiveFocus();
+    QTRY_VERIFY(open->hasActiveFocus());
+    capture("classic-icon-focus");
+    const auto center = open->mapToScene(QPointF(open->width()/2, open->height()/2)).toPoint();
+    QTest::mouseMove(window, center);
+    QTRY_VERIFY(open->property("hovered").toBool());
+    capture("classic-icon-hover", true);
+    QTest::mousePress(window, Qt::LeftButton, {}, center);
+    QTRY_VERIFY(open->property("down").toBool());
+    capture("classic-icon-pressed", true);
+    // Release outside the trigger to avoid opening the file chooser.
+    QTest::mouseRelease(window, Qt::LeftButton, {}, QPoint(15, 740));
+    QTRY_VERIFY(!open->property("down").toBool());
+    for (bool dark : {false, true}) {
+      configure(0, 0, dark, true, "en");
+      checkStandardIcons();
+      capture(QString("classic-icon-high-contrast-%1").arg(dark));
+    }
+    configure(0, 0, false, false, "en");
   }
   void ownedWriterEvidence() {
     configure(0, 0, false, false, "en");

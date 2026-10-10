@@ -22,9 +22,31 @@ Button {
         // Disabled state retains readable text rather than fading the whole control.
         opacity: root.enabled ? 1 : 0.7
     }
-    contentItem: Text {
-        text: root.text; color: root.enabled ? (root.destructive ? LmTheme.error : LmTheme.text) : LmTheme.muted; font: root.font
-        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+    contentItem: Item {
+        readonly property bool hasIcon: root.icon.source.toString().length > 0
+        readonly property bool truncated: label.visible && label.truncated
+        implicitWidth: hasIcon ? root.icon.width : label.implicitWidth
+        implicitHeight: hasIcon ? root.icon.height : label.implicitHeight
+        Text {
+            id: label
+            anchors.fill: parent
+            visible: !parent.hasIcon
+            text: root.text
+            color: root.enabled ? (root.destructive ? LmTheme.error : LmTheme.text) : LmTheme.muted
+            font: root.font
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        Image {
+            objectName: "buttonIcon"
+            anchors.centerIn: parent
+            visible: parent.hasIcon
+            source: root.icon.source
+            width: root.icon.width; height: root.icon.height
+            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
+            fillMode: Image.PreserveAspectFit
+            opacity: root.enabled ? 1 : 0.4
+        }
     }
 }
