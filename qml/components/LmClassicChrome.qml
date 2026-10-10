@@ -96,8 +96,8 @@ Rectangle {
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: field ? (entry.uno === ".uno:FontHeight" ? 64 : 172) : Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
-                                    text: field ? (entry.uno === ".uno:StyleApply" ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.uno === ".uno:CharFontName" ? "Liberation Serif ▾" : "12 pt ▾") : bar.index === 0 ? entry.label : root.glyph(entry)
-                                    icon.source: bar.index === 0 ? Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + Icons.standard[entry.uno] + ".svg") : ""
+                                    text: field ? (entry.uno === ".uno:StyleApply" ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.uno === ".uno:CharFontName" ? "Liberation Serif ▾" : "12 pt ▾") : entry.label
+                                    icon.source: field ? "" : Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
                                     font.pixelSize: field ? LmTheme.smallSize : 13
                                     enabled: command ? command.enabled : entry.uno === ".uno:OpenFromWriter"

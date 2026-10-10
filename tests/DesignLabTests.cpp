@@ -192,24 +192,27 @@ class DesignLabTests : public QObject {
          ".uno:CharBackColor", ".uno:JustifyPara", ".uno:SetOutline",
          ".uno:DecrementIndent", ".uno:ParaspaceDecrease"});
   }
-  void checkStandardIcons() {
-    auto *bar = findItem("classicStandardToolbar");
+  void checkToolbarIcons(const QString &toolbar, const QString &inventory, int expected) {
+    auto *bar = findItem(toolbar);
     QVERIFY(bar);
     const auto mode = theme->property("effectiveDark").toBool() ? "dark" : "light";
-    QFile sources(QStringLiteral(LM_QML_DIR "/../docs/ui/classic-icon-sources.json"));
+    QFile sources(QStringLiteral(LM_QML_DIR "/../docs/ui/") + inventory);
     QVERIFY(sources.open(QIODevice::ReadOnly));
-    QMap<QString, QString> hashes;
+    QMap<QString, QString> hashes, identities;
     for (const auto &value : QJsonDocument::fromJson(sources.readAll()).object()
                                  .value("icons").toArray()) {
       const auto record = value.toObject();
-      if (record.value("mode").toString() == mode)
+      if (record.value("mode").toString() == mode) {
         hashes.insert(QFileInfo(record.value("asset").toString()).fileName(),
                       record.value("sha256").toString());
+        identities.insert(record.value("uno").toString(),
+                          QFileInfo(record.value("asset").toString()).fileName());
+      }
     }
     int count = 0;
     QList<QQuickItem *> icons;
     const auto collect = [&](auto &&self, QQuickItem *item) -> void {
-      if (item->objectName() == "buttonIcon")
+      if (item->objectName() == "buttonIcon" && !item->property("source").toUrl().isEmpty())
         icons.append(item);
       for (auto *child : item->childItems())
         self(self, child);
@@ -232,6 +235,9 @@ class DesignLabTests : public QObject {
               std::ceil(16 * window->devicePixelRatio()));
       auto *button = icon->parentItem()->parentItem();
       QVERIFY(button);
+      const auto entry = scriptVariant(button->property("entry")).toMap();
+      QCOMPARE(QFileInfo(source.toLocalFile()).fileName(),
+               identities.value(entry.value("uno").toString()));
       QVERIFY(icon->x() >= 0 && icon->y() >= 0);
       QVERIFY(icon->x() + icon->width() <= icon->parentItem()->width());
       QVERIFY(icon->y() + icon->height() <= icon->parentItem()->height());
@@ -240,8 +246,24 @@ class DesignLabTests : public QObject {
       QVERIFY(accessible);
       QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     }
-    QCOMPARE(count, 32);
-    QCOMPARE(hashes.size(), 32);
+    QCOMPARE(count, expected);
+    QCOMPARE(hashes.size(), expected);
+  }
+  void checkStandardIcons() {
+    checkToolbarIcons("classicStandardToolbar", "classic-icon-sources.json", 32);
+  }
+  void checkFormattingIcons() {
+    checkToolbarIcons("classicFormatToolbar", "classic-format-icon-sources.json", 25);
+    for (const auto &uno : {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}) {
+      auto *field = findItem(QString("classic-reference-") + uno);
+      QVERIFY(field && !field->isEnabled());
+      const auto entry = scriptVariant(field->property("entry")).toMap();
+      QVERIFY(entry.value("registryId").toString().isEmpty());
+      QVERIFY(field->property("field").toBool());
+      QVERIFY(!field->property("text").toString().isEmpty());
+      auto *image = field->findChild<QQuickItem *>("buttonIcon");
+      QVERIFY(image && image->property("source").toUrl().isEmpty() && !image->isVisible());
+    }
   }
   void click(const QString &name) {
     auto *item = findItem(name);
@@ -560,6 +582,7 @@ private slots:
                        size.width() < 1050);
               checkLabels(window->contentItem());
               checkStandardIcons();
+              checkFormattingIcons();
               checkOfficialToolbarGroups();
               capture(QString("classic-skin-%1-density-%2-dark-%3-%4x%5-%6")
                           .arg(skin)
@@ -615,6 +638,7 @@ private slots:
     QVERIFY(open->isEnabled());
     QVERIFY(!save->isEnabled() && !print->isEnabled());
     checkStandardIcons();
+    checkFormattingIcons();
     open->forceActiveFocus();
     QTRY_VERIFY(open->hasActiveFocus());
     capture("classic-icon-focus");
@@ -631,6 +655,7 @@ private slots:
     for (bool dark : {false, true}) {
       configure(0, 0, dark, true, "en");
       checkStandardIcons();
+      checkFormattingIcons();
       capture(QString("classic-icon-high-contrast-%1").arg(dark));
     }
     configure(0, 0, false, false, "en");

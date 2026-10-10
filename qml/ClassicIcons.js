@@ -34,3 +34,30 @@ var standard = {
   ".uno:BasicShapes": "basicshapes",
   ".uno:InsertDraw": "insertdraw"
 };
+var formatting = {
+  ".uno:StyleUpdateByExample": "styleupdatebyexample",
+  ".uno:StyleNewByExample": "stylenewbyexample",
+  ".uno:Bold": "bold",
+  ".uno:Italic": "italic",
+  ".uno:Underline": "underline",
+  ".uno:Strikeout": "strikeout",
+  ".uno:SuperScript": "superscript",
+  ".uno:SubScript": "subscript",
+  ".uno:ResetAttributes": "resetattributes",
+  ".uno:Color": "color",
+  ".uno:CharBackColor": "charbackcolor",
+  ".uno:LeftPara": "leftpara",
+  ".uno:CenterPara": "centerpara",
+  ".uno:RightPara": "rightpara",
+  ".uno:JustifyPara": "justifypara",
+  ".uno:DefaultBullet": "defaultbullet",
+  ".uno:DefaultNumbering": "defaultnumbering",
+  ".uno:SetOutline": "setoutline",
+  ".uno:IncrementIndent": "incrementindent",
+  ".uno:DecrementIndent": "decrementindent",
+  ".uno:LineSpacing": "linespacing",
+  ".uno:ParaspaceIncrease": "paraspaceincrease",
+  ".uno:ParaspaceDecrease": "paraspacedecrease",
+  ".uno:ParaLeftToRight": "paralefttoright",
+  ".uno:ParaRightToLeft": "pararighttoleft"
+};

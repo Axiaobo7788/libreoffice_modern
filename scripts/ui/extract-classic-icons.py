@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the visible Standard toolbar's original, pinned Colibre SVGs.
+"""Extract original, pinned Colibre SVGs for both Classic toolbars.
 
 Reads a verified local Core installation; no network, engine or registry changes.
 Alias resolution follows the installed icon archive's links.txt, not UNO guesses.
@@ -13,6 +13,17 @@ import zipfile
 BUILD = "f48bd21eb74b0791477f054da186b072e103d642"
 TAG = "libreoffice-25.8.3.2"
 ROOT = Path(__file__).resolve().parents[2]
+FIELDS = {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}
+
+
+def resolve_alias(requested, links):
+    resolved, chain = requested, []
+    while resolved in links:
+        if resolved in chain:
+            raise ValueError(f"Icon alias cycle: {chain}")
+        chain.append(resolved)
+        resolved = links[resolved]
+    return resolved, chain
 
 
 def sha(data):
@@ -28,48 +39,57 @@ def main():
         parser.error("Core build does not match the verified 25.8.3.2 reference")
     data = json.loads((ROOT / "qml/ClassicReference.js").read_text()
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
-    entries = [e for e in data["standard"]
-               if e["visible"] and not e.get("separator")]
-    assert len(entries) == 32
-    manifest = {"tag": TAG, "runtimeBuild": BUILD, "region": "standard",
-                "logicalIconSize": 16, "packs": {}, "icons": []}
-    mapping = {}
+    regions = {}
+    for region, expected in (("standard", 32), ("format", 25)):
+        entries = [e for e in data[region] if e["visible"]
+                   and not e.get("separator") and e["uno"] not in FIELDS]
+        if len(entries) != expected:
+            parser.error(f"Unexpected {region} icon inventory: {len(entries)}")
+        regions[region] = {"entries": entries, "mapping": {}, "manifest": {
+            "tag": TAG, "runtimeBuild": BUILD, "region": region,
+            "logicalIconSize": 16, "packs": {}, "icons": []}}
+    assets = {}
     for mode, theme in (("light", "colibre_svg"), ("dark", "colibre_dark_svg")):
         pack = args.runtime / f"share/config/images_{theme}.zip"
         with zipfile.ZipFile(pack) as archive:
             links_data = archive.read("links.txt")
             links = dict(line.split() for line in links_data.decode().splitlines()
                          if len(line.split()) == 2)
-            manifest["packs"][mode] = {"file": pack.name,
-                                       "sha256": sha(pack.read_bytes()),
-                                       "linksSha256": sha(links_data)}
-            for entry in entries:
-                stem = entry["uno"].split(":", 1)[1].lower()
-                requested = f"cmd/sc_{stem}.svg"
-                resolved, chain = requested, []
-                while resolved in links:
-                    if resolved in chain:
-                        raise ValueError(f"Icon alias cycle: {chain}")
-                    chain.append(resolved)
-                    resolved = links[resolved]
-                content = archive.read(resolved)  # Missing icons fail closed.
-                target = ROOT / f"qml/assets/classic/colibre/{mode}/{stem}.svg"
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)  # Original bytes, no recoloring.
-                mapping[entry["uno"]] = stem
-                manifest["icons"].append({"uno": entry["uno"], "mode": mode,
-                    "requested": requested, "resolved": resolved,
-                    "aliases": chain, "sha256": sha(content),
-                    "asset": target.relative_to(ROOT).as_posix(),
-                    "sourceUrl": f"https://github.com/LibreOffice/core/blob/{TAG}/"
-                                 f"icon-themes/{theme}/{resolved}"})
-    (ROOT / "docs/ui/classic-icon-sources.json").write_text(
-        json.dumps(manifest, indent=2) + "\n")
+            for region in regions.values():
+                region["manifest"]["packs"][mode] = {
+                    "file": pack.name, "sha256": sha(pack.read_bytes()),
+                    "linksSha256": sha(links_data)}
+                for entry in region["entries"]:
+                    stem = entry["uno"].split(":", 1)[1].lower()
+                    requested = f"cmd/sc_{stem}.svg"
+                    resolved, chain = resolve_alias(requested, links)
+                    content = archive.read(resolved)  # Missing icons fail closed.
+                    target = ROOT / f"qml/assets/classic/colibre/{mode}/{stem}.svg"
+                    assets[target] = content
+                    region["mapping"][entry["uno"]] = stem
+                    region["manifest"]["icons"].append({
+                        "uno": entry["uno"], "mode": mode,
+                        "requested": requested, "resolved": resolved,
+                        "aliases": chain, "sha256": sha(content),
+                        "asset": target.relative_to(ROOT).as_posix(),
+                        "sourceUrl": f"https://github.com/LibreOffice/core/blob/{TAG}/"
+                                     f"icon-themes/{theme}/{resolved}"})
+    # Validate both packs and inventories before touching output files.
+    for target, content in assets.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)  # Original bytes, no recoloring.
+    for region, filename in (("standard", "classic-icon-sources.json"),
+                             ("format", "classic-format-icon-sources.json")):
+        (ROOT / "docs/ui" / filename).write_text(
+            json.dumps(regions[region]["manifest"], indent=2) + "\n")
     (ROOT / "qml/ClassicIcons.js").write_text(
         ".pragma library\n// Generated by scripts/ui/extract-classic-icons.py; "
         "see docs/ui/classic-icon-sources.json.\nvar standard = "
-        + json.dumps(mapping, indent=2) + ";\n")
-    print(f"Extracted {len(entries)} original icons in each of two color modes")
+        + json.dumps(regions["standard"]["mapping"], indent=2) + ";\n"
+        + "var formatting = " + json.dumps(regions["format"]["mapping"], indent=2)
+        + ";\n")
+    print("Extracted 32 Standard + 25 Formatting icons in each color mode; "
+          "three selector fixtures retain text")
 
 
 if __name__ == "__main__":

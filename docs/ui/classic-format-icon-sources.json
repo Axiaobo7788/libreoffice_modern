@@ -1,0 +1,544 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "region": "format",
+  "logicalIconSize": 16,
+  "packs": {
+    "light": {
+      "file": "images_colibre_svg.zip",
+      "sha256": "6e891f47b261a43b440b71c1c5982852db2725d19dcb9e0b9dc8197d03a89528",
+      "linksSha256": "81928aa3820463c14abd976a5324b358d390c1422d1b6942a30a9664a6bc9488"
+    },
+    "dark": {
+      "file": "images_colibre_dark_svg.zip",
+      "sha256": "22467400b0d94f325b05f4a1b37c755ad17a05ee4d7a06b8346a890664a43535",
+      "linksSha256": "77909e36a11d0b3d6483a3ded1c8565eb37533ffcd3dcd35ae35d8f98c67eff2"
+    }
+  },
+  "icons": [
+    {
+      "uno": ".uno:StyleUpdateByExample",
+      "mode": "light",
+      "requested": "cmd/sc_styleupdatebyexample.svg",
+      "resolved": "cmd/sc_styleupdatebyexample.svg",
+      "aliases": [],
+      "sha256": "5af8d6da4a8960e784d31b478f0e818f318fe52734ab821b67932497de464df7",
+      "asset": "qml/assets/classic/colibre/light/styleupdatebyexample.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_styleupdatebyexample.svg"
+    },
+    {
+      "uno": ".uno:StyleNewByExample",
+      "mode": "light",
+      "requested": "cmd/sc_stylenewbyexample.svg",
+      "resolved": "cmd/sc_stylenewbyexample.svg",
+      "aliases": [],
+      "sha256": "6687ef49f459dfa39e5fbab4681ebb16d0885d38098c5e2ccd8f825a59e4256f",
+      "asset": "qml/assets/classic/colibre/light/stylenewbyexample.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_stylenewbyexample.svg"
+    },
+    {
+      "uno": ".uno:Bold",
+      "mode": "light",
+      "requested": "cmd/sc_bold.svg",
+      "resolved": "cmd/sc_bold.svg",
+      "aliases": [],
+      "sha256": "0d0d5276c574a8b7d70c6b8e43b99cb5f06552d6f6c0696c16208e6724c43c6e",
+      "asset": "qml/assets/classic/colibre/light/bold.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_bold.svg"
+    },
+    {
+      "uno": ".uno:Italic",
+      "mode": "light",
+      "requested": "cmd/sc_italic.svg",
+      "resolved": "cmd/sc_italic.svg",
+      "aliases": [],
+      "sha256": "a323df4f0e4f98202a8bb5adb7fd5cd04a400da809789a32a11f95cb3021e515",
+      "asset": "qml/assets/classic/colibre/light/italic.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_italic.svg"
+    },
+    {
+      "uno": ".uno:Underline",
+      "mode": "light",
+      "requested": "cmd/sc_underline.svg",
+      "resolved": "cmd/sc_underline.svg",
+      "aliases": [],
+      "sha256": "158bf47594cc38855e6c7348b870b0c50cf767271961afbd3b2688df3733aeb0",
+      "asset": "qml/assets/classic/colibre/light/underline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_underline.svg"
+    },
+    {
+      "uno": ".uno:Strikeout",
+      "mode": "light",
+      "requested": "cmd/sc_strikeout.svg",
+      "resolved": "cmd/sc_strikeout.svg",
+      "aliases": [],
+      "sha256": "4dc47830dc1613d9c403e8d35af3b704744c3300d089e93b8d20cd95d6b83bc9",
+      "asset": "qml/assets/classic/colibre/light/strikeout.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_strikeout.svg"
+    },
+    {
+      "uno": ".uno:SuperScript",
+      "mode": "light",
+      "requested": "cmd/sc_superscript.svg",
+      "resolved": "cmd/sc_superscript.svg",
+      "aliases": [],
+      "sha256": "9ad5c42a9ec983f767de6886a03f2c0693316f78b73095f7a3ff6a035bfbe7bd",
+      "asset": "qml/assets/classic/colibre/light/superscript.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_superscript.svg"
+    },
+    {
+      "uno": ".uno:SubScript",
+      "mode": "light",
+      "requested": "cmd/sc_subscript.svg",
+      "resolved": "cmd/sc_subscript.svg",
+      "aliases": [],
+      "sha256": "119156838c9cf9bdc0e87e38ebe29cc780780ccfc7e04bf17eec53db26c1fab0",
+      "asset": "qml/assets/classic/colibre/light/subscript.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_subscript.svg"
+    },
+    {
+      "uno": ".uno:ResetAttributes",
+      "mode": "light",
+      "requested": "cmd/sc_resetattributes.svg",
+      "resolved": "cmd/sc_resetattributes.svg",
+      "aliases": [],
+      "sha256": "83abca21dc32ed212de4c313348b941a4ac1d92bc6d6eda795fdfc005f950f7e",
+      "asset": "qml/assets/classic/colibre/light/resetattributes.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_resetattributes.svg"
+    },
+    {
+      "uno": ".uno:Color",
+      "mode": "light",
+      "requested": "cmd/sc_color.svg",
+      "resolved": "cmd/sc_color.svg",
+      "aliases": [],
+      "sha256": "ee17b09e26ea391f53bff957211e7003215fe4a87fba9e058c0dc256f28d5465",
+      "asset": "qml/assets/classic/colibre/light/color.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_color.svg"
+    },
+    {
+      "uno": ".uno:CharBackColor",
+      "mode": "light",
+      "requested": "cmd/sc_charbackcolor.svg",
+      "resolved": "cmd/sc_backcolor.svg",
+      "aliases": [
+        "cmd/sc_charbackcolor.svg"
+      ],
+      "sha256": "9ceed80cbb7b0ce7e484fc4499ed9267cd033c8fe5a958d75743717d5871780c",
+      "asset": "qml/assets/classic/colibre/light/charbackcolor.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_backcolor.svg"
+    },
+    {
+      "uno": ".uno:LeftPara",
+      "mode": "light",
+      "requested": "cmd/sc_leftpara.svg",
+      "resolved": "cmd/sc_alignleft.svg",
+      "aliases": [
+        "cmd/sc_leftpara.svg"
+      ],
+      "sha256": "f85936203b5523a2f6102c04fde4ded78c2580cceeea1325633962ecd877d268",
+      "asset": "qml/assets/classic/colibre/light/leftpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_alignleft.svg"
+    },
+    {
+      "uno": ".uno:CenterPara",
+      "mode": "light",
+      "requested": "cmd/sc_centerpara.svg",
+      "resolved": "cmd/sc_alignhorizontalcenter.svg",
+      "aliases": [
+        "cmd/sc_centerpara.svg"
+      ],
+      "sha256": "5db82bab7e451d7d5dadb73038a678a1063248f64309cb0e88144de3f8276190",
+      "asset": "qml/assets/classic/colibre/light/centerpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_alignhorizontalcenter.svg"
+    },
+    {
+      "uno": ".uno:RightPara",
+      "mode": "light",
+      "requested": "cmd/sc_rightpara.svg",
+      "resolved": "cmd/sc_alignright.svg",
+      "aliases": [
+        "cmd/sc_rightpara.svg"
+      ],
+      "sha256": "3159549b38efe5b691db40fc71b542293f292b3e7f029920893d0997e9432942",
+      "asset": "qml/assets/classic/colibre/light/rightpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_alignright.svg"
+    },
+    {
+      "uno": ".uno:JustifyPara",
+      "mode": "light",
+      "requested": "cmd/sc_justifypara.svg",
+      "resolved": "cmd/sc_alignblock.svg",
+      "aliases": [
+        "cmd/sc_justifypara.svg"
+      ],
+      "sha256": "322c0c8da8a71299d67c75e6894fb108ef58eebeda00b0da177043cdba9d4483",
+      "asset": "qml/assets/classic/colibre/light/justifypara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_alignblock.svg"
+    },
+    {
+      "uno": ".uno:DefaultBullet",
+      "mode": "light",
+      "requested": "cmd/sc_defaultbullet.svg",
+      "resolved": "cmd/sc_defaultbullet.svg",
+      "aliases": [],
+      "sha256": "435fc29792b6550584891f0e3b18c964f73f66f8c2517a96f1352e2d8a860ae4",
+      "asset": "qml/assets/classic/colibre/light/defaultbullet.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_defaultbullet.svg"
+    },
+    {
+      "uno": ".uno:DefaultNumbering",
+      "mode": "light",
+      "requested": "cmd/sc_defaultnumbering.svg",
+      "resolved": "cmd/sc_defaultnumbering.svg",
+      "aliases": [],
+      "sha256": "3935d1a0677ec72f40f90f96816ca085db0a07bdaec45973e42d4d5eca57e036",
+      "asset": "qml/assets/classic/colibre/light/defaultnumbering.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_defaultnumbering.svg"
+    },
+    {
+      "uno": ".uno:SetOutline",
+      "mode": "light",
+      "requested": "cmd/sc_setoutline.svg",
+      "resolved": "cmd/sc_setoutline.svg",
+      "aliases": [],
+      "sha256": "352093d37cf7b918ec07044a0aa74cf2c8fdce4fb73001cf6f596077cbd5bdc3",
+      "asset": "qml/assets/classic/colibre/light/setoutline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_setoutline.svg"
+    },
+    {
+      "uno": ".uno:IncrementIndent",
+      "mode": "light",
+      "requested": "cmd/sc_incrementindent.svg",
+      "resolved": "cmd/sc_incrementindent.svg",
+      "aliases": [],
+      "sha256": "ed3bec574fb4e797e1fe475251e7c9b82e4fa09ded00bc427d5c05d1229035a6",
+      "asset": "qml/assets/classic/colibre/light/incrementindent.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_incrementindent.svg"
+    },
+    {
+      "uno": ".uno:DecrementIndent",
+      "mode": "light",
+      "requested": "cmd/sc_decrementindent.svg",
+      "resolved": "cmd/sc_decrementindent.svg",
+      "aliases": [],
+      "sha256": "d1dea8ae413e994fe4fbaa7a1e846c52be9906c415e6df7858fc507df76d05f3",
+      "asset": "qml/assets/classic/colibre/light/decrementindent.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_decrementindent.svg"
+    },
+    {
+      "uno": ".uno:LineSpacing",
+      "mode": "light",
+      "requested": "cmd/sc_linespacing.svg",
+      "resolved": "cmd/sc_spacepara15.svg",
+      "aliases": [
+        "cmd/sc_linespacing.svg"
+      ],
+      "sha256": "789167ff11a2660dd7d324daf45c3b1db166e4eef5db60f4b25421c056e00506",
+      "asset": "qml/assets/classic/colibre/light/linespacing.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_spacepara15.svg"
+    },
+    {
+      "uno": ".uno:ParaspaceIncrease",
+      "mode": "light",
+      "requested": "cmd/sc_paraspaceincrease.svg",
+      "resolved": "cmd/sc_paraspaceincrease.svg",
+      "aliases": [],
+      "sha256": "16f7787f6300fa96515d26dbdce749d93112c012e17ea857b66447a26f3b3442",
+      "asset": "qml/assets/classic/colibre/light/paraspaceincrease.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_paraspaceincrease.svg"
+    },
+    {
+      "uno": ".uno:ParaspaceDecrease",
+      "mode": "light",
+      "requested": "cmd/sc_paraspacedecrease.svg",
+      "resolved": "cmd/sc_paraspacedecrease.svg",
+      "aliases": [],
+      "sha256": "67bdfcd9672c61d05832bec09ad800ed644f422a226c6ea9ebe89901666966fb",
+      "asset": "qml/assets/classic/colibre/light/paraspacedecrease.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_paraspacedecrease.svg"
+    },
+    {
+      "uno": ".uno:ParaLeftToRight",
+      "mode": "light",
+      "requested": "cmd/sc_paralefttoright.svg",
+      "resolved": "cmd/sc_paralefttoright.svg",
+      "aliases": [],
+      "sha256": "1727312201e2ed8aa149792f3660b37115364877bb74aa31d91406d973344bc1",
+      "asset": "qml/assets/classic/colibre/light/paralefttoright.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_paralefttoright.svg"
+    },
+    {
+      "uno": ".uno:ParaRightToLeft",
+      "mode": "light",
+      "requested": "cmd/sc_pararighttoleft.svg",
+      "resolved": "cmd/sc_pararighttoleft.svg",
+      "aliases": [],
+      "sha256": "b70c441feaa60206ec05e0ba74c2029acb0c8464cec9d7d97b1c60a21ce71ae3",
+      "asset": "qml/assets/classic/colibre/light/pararighttoleft.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_pararighttoleft.svg"
+    },
+    {
+      "uno": ".uno:StyleUpdateByExample",
+      "mode": "dark",
+      "requested": "cmd/sc_styleupdatebyexample.svg",
+      "resolved": "cmd/sc_styleupdatebyexample.svg",
+      "aliases": [],
+      "sha256": "c35ef7f921986594c2bc51eea2b6edbef812b3353ad8e6e4276f1fef1e86100a",
+      "asset": "qml/assets/classic/colibre/dark/styleupdatebyexample.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_styleupdatebyexample.svg"
+    },
+    {
+      "uno": ".uno:StyleNewByExample",
+      "mode": "dark",
+      "requested": "cmd/sc_stylenewbyexample.svg",
+      "resolved": "cmd/sc_stylenewbyexample.svg",
+      "aliases": [],
+      "sha256": "bbef39070a3be724ecca7fa85870d303c21c0bea50295fec1cbc40f31f07b58e",
+      "asset": "qml/assets/classic/colibre/dark/stylenewbyexample.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_stylenewbyexample.svg"
+    },
+    {
+      "uno": ".uno:Bold",
+      "mode": "dark",
+      "requested": "cmd/sc_bold.svg",
+      "resolved": "cmd/sc_bold.svg",
+      "aliases": [],
+      "sha256": "a5fff9efd6a796619abd1e9515546660bd076ad266513385bd97eaf56f43ebc1",
+      "asset": "qml/assets/classic/colibre/dark/bold.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_bold.svg"
+    },
+    {
+      "uno": ".uno:Italic",
+      "mode": "dark",
+      "requested": "cmd/sc_italic.svg",
+      "resolved": "cmd/sc_italic.svg",
+      "aliases": [],
+      "sha256": "8f92867666b3ebb96e6543ac6bbf8cab63452aeb8b5ced01600ec1bddf540628",
+      "asset": "qml/assets/classic/colibre/dark/italic.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_italic.svg"
+    },
+    {
+      "uno": ".uno:Underline",
+      "mode": "dark",
+      "requested": "cmd/sc_underline.svg",
+      "resolved": "cmd/sc_underline.svg",
+      "aliases": [],
+      "sha256": "b6a8596c40ea8e015c0f273c693cafe4a1612ddea04078bcfe77e8c29a3d586f",
+      "asset": "qml/assets/classic/colibre/dark/underline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_underline.svg"
+    },
+    {
+      "uno": ".uno:Strikeout",
+      "mode": "dark",
+      "requested": "cmd/sc_strikeout.svg",
+      "resolved": "cmd/sc_strikeout.svg",
+      "aliases": [],
+      "sha256": "5bc21bdc6f8b9d9c1a03c8efeb186b2b98f4812fc6c7b31cbbde85517cb556d0",
+      "asset": "qml/assets/classic/colibre/dark/strikeout.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_strikeout.svg"
+    },
+    {
+      "uno": ".uno:SuperScript",
+      "mode": "dark",
+      "requested": "cmd/sc_superscript.svg",
+      "resolved": "cmd/sc_superscript.svg",
+      "aliases": [],
+      "sha256": "081f816c44b1ab122e35d15804d9f095a16cc6cd4862a46e12e016a094e81d67",
+      "asset": "qml/assets/classic/colibre/dark/superscript.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_superscript.svg"
+    },
+    {
+      "uno": ".uno:SubScript",
+      "mode": "dark",
+      "requested": "cmd/sc_subscript.svg",
+      "resolved": "cmd/sc_subscript.svg",
+      "aliases": [],
+      "sha256": "946761ec105ac4d65d8aeab33039e96f4d9e6a63ad8929b2f90f5fc633847516",
+      "asset": "qml/assets/classic/colibre/dark/subscript.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_subscript.svg"
+    },
+    {
+      "uno": ".uno:ResetAttributes",
+      "mode": "dark",
+      "requested": "cmd/sc_resetattributes.svg",
+      "resolved": "cmd/sc_resetattributes.svg",
+      "aliases": [],
+      "sha256": "838379459b67e1ec1a27a4e4bae4e713599d14e1bb667996110a8b1587c4c3f0",
+      "asset": "qml/assets/classic/colibre/dark/resetattributes.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_resetattributes.svg"
+    },
+    {
+      "uno": ".uno:Color",
+      "mode": "dark",
+      "requested": "cmd/sc_color.svg",
+      "resolved": "cmd/sc_color.svg",
+      "aliases": [],
+      "sha256": "b4f83642bd197a84353db6cdf6c92c57ef5791a861d9b34beb6c485963e84c68",
+      "asset": "qml/assets/classic/colibre/dark/color.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_color.svg"
+    },
+    {
+      "uno": ".uno:CharBackColor",
+      "mode": "dark",
+      "requested": "cmd/sc_charbackcolor.svg",
+      "resolved": "cmd/sc_backcolor.svg",
+      "aliases": [
+        "cmd/sc_charbackcolor.svg"
+      ],
+      "sha256": "adcacf82221a7191255a26dfa036fb136c810e7b5ec9c06024b6fc73870a9576",
+      "asset": "qml/assets/classic/colibre/dark/charbackcolor.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_backcolor.svg"
+    },
+    {
+      "uno": ".uno:LeftPara",
+      "mode": "dark",
+      "requested": "cmd/sc_leftpara.svg",
+      "resolved": "cmd/sc_alignleft.svg",
+      "aliases": [
+        "cmd/sc_leftpara.svg"
+      ],
+      "sha256": "a0c112c9bb8dcd7549cba6bb23ba4943da6c7e0823eb6d18e0115fde2ef6c3d2",
+      "asset": "qml/assets/classic/colibre/dark/leftpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_alignleft.svg"
+    },
+    {
+      "uno": ".uno:CenterPara",
+      "mode": "dark",
+      "requested": "cmd/sc_centerpara.svg",
+      "resolved": "cmd/sc_alignhorizontalcenter.svg",
+      "aliases": [
+        "cmd/sc_centerpara.svg"
+      ],
+      "sha256": "5094dd368f1b645b3e281d0a6ed5241dd11aeb1973f688d698a4275e46119c90",
+      "asset": "qml/assets/classic/colibre/dark/centerpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_alignhorizontalcenter.svg"
+    },
+    {
+      "uno": ".uno:RightPara",
+      "mode": "dark",
+      "requested": "cmd/sc_rightpara.svg",
+      "resolved": "cmd/sc_alignright.svg",
+      "aliases": [
+        "cmd/sc_rightpara.svg"
+      ],
+      "sha256": "7e55e5722252815c7ba4ee51b68f5d1f2a79dadbe569968d9628e687a5630985",
+      "asset": "qml/assets/classic/colibre/dark/rightpara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_alignright.svg"
+    },
+    {
+      "uno": ".uno:JustifyPara",
+      "mode": "dark",
+      "requested": "cmd/sc_justifypara.svg",
+      "resolved": "cmd/sc_alignblock.svg",
+      "aliases": [
+        "cmd/sc_justifypara.svg"
+      ],
+      "sha256": "0a5dfabdf79a0de6db193268c7d0c0c65382e582330a10ef4325dda48f0a8045",
+      "asset": "qml/assets/classic/colibre/dark/justifypara.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_alignblock.svg"
+    },
+    {
+      "uno": ".uno:DefaultBullet",
+      "mode": "dark",
+      "requested": "cmd/sc_defaultbullet.svg",
+      "resolved": "cmd/sc_defaultbullet.svg",
+      "aliases": [],
+      "sha256": "a0343459207000333a070916ea13dc527554c9ce2ac1db11ddb917f5f9cafde9",
+      "asset": "qml/assets/classic/colibre/dark/defaultbullet.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_defaultbullet.svg"
+    },
+    {
+      "uno": ".uno:DefaultNumbering",
+      "mode": "dark",
+      "requested": "cmd/sc_defaultnumbering.svg",
+      "resolved": "cmd/sc_defaultnumbering.svg",
+      "aliases": [],
+      "sha256": "4e1b0c545aed042fb0639227ef50a84dbd33e45369104830c36debc5f5897735",
+      "asset": "qml/assets/classic/colibre/dark/defaultnumbering.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_defaultnumbering.svg"
+    },
+    {
+      "uno": ".uno:SetOutline",
+      "mode": "dark",
+      "requested": "cmd/sc_setoutline.svg",
+      "resolved": "cmd/sc_setoutline.svg",
+      "aliases": [],
+      "sha256": "c83db2ac7a22c1c9e1cd6d790a6b7d8fee282fc6873a78a2a19bd834d483689e",
+      "asset": "qml/assets/classic/colibre/dark/setoutline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_setoutline.svg"
+    },
+    {
+      "uno": ".uno:IncrementIndent",
+      "mode": "dark",
+      "requested": "cmd/sc_incrementindent.svg",
+      "resolved": "cmd/sc_incrementindent.svg",
+      "aliases": [],
+      "sha256": "c0d9cce70c5c79ab390bb77a282f9c2374f5cb121119e1b675bdf8f6880378af",
+      "asset": "qml/assets/classic/colibre/dark/incrementindent.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_incrementindent.svg"
+    },
+    {
+      "uno": ".uno:DecrementIndent",
+      "mode": "dark",
+      "requested": "cmd/sc_decrementindent.svg",
+      "resolved": "cmd/sc_decrementindent.svg",
+      "aliases": [],
+      "sha256": "88a5c9f0635d5943324967223ab8c7ed2aa52212111af9f84f34b92196481957",
+      "asset": "qml/assets/classic/colibre/dark/decrementindent.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_decrementindent.svg"
+    },
+    {
+      "uno": ".uno:LineSpacing",
+      "mode": "dark",
+      "requested": "cmd/sc_linespacing.svg",
+      "resolved": "cmd/sc_spacepara15.svg",
+      "aliases": [
+        "cmd/sc_linespacing.svg"
+      ],
+      "sha256": "9c81584112ee8542661a1f8c4523f7fb910388990033d1abc23b843ef730206a",
+      "asset": "qml/assets/classic/colibre/dark/linespacing.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_spacepara15.svg"
+    },
+    {
+      "uno": ".uno:ParaspaceIncrease",
+      "mode": "dark",
+      "requested": "cmd/sc_paraspaceincrease.svg",
+      "resolved": "cmd/sc_paraspaceincrease.svg",
+      "aliases": [],
+      "sha256": "fea1ce6d45a39758f6272dc79c932d3bd4495bae0ad4b1557de174b6790359d7",
+      "asset": "qml/assets/classic/colibre/dark/paraspaceincrease.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_paraspaceincrease.svg"
+    },
+    {
+      "uno": ".uno:ParaspaceDecrease",
+      "mode": "dark",
+      "requested": "cmd/sc_paraspacedecrease.svg",
+      "resolved": "cmd/sc_paraspacedecrease.svg",
+      "aliases": [],
+      "sha256": "3a4b5ddc50d80e31d238f4e2d5ff6b630cbab65a48881fd71d30a5eeba1cb2d3",
+      "asset": "qml/assets/classic/colibre/dark/paraspacedecrease.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_paraspacedecrease.svg"
+    },
+    {
+      "uno": ".uno:ParaLeftToRight",
+      "mode": "dark",
+      "requested": "cmd/sc_paralefttoright.svg",
+      "resolved": "cmd/sc_paralefttoright.svg",
+      "aliases": [],
+      "sha256": "1dce7f0b57ac153e816f057f72506d070d09f3a5fe3ac197ecd3318ea7efa483",
+      "asset": "qml/assets/classic/colibre/dark/paralefttoright.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_paralefttoright.svg"
+    },
+    {
+      "uno": ".uno:ParaRightToLeft",
+      "mode": "dark",
+      "requested": "cmd/sc_pararighttoleft.svg",
+      "resolved": "cmd/sc_pararighttoleft.svg",
+      "aliases": [],
+      "sha256": "3b1087d56aed8df1419d5a144d73375461f834dba525aadaca6fd01a1bf30e53",
+      "asset": "qml/assets/classic/colibre/dark/pararighttoleft.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_pararighttoleft.svg"
+    }
+  ]
+}
