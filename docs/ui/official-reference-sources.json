@@ -1,0 +1,50 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "sources": {
+    "menu": {
+      "path": "sw/uiconfig/swriter/menubar/menubar.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/menubar/menubar.xml",
+      "sha256": "0a79d4eac34d5cfadbc3dd1b3a615385082388120d91d83ad25d8045311e7724"
+    },
+    "standard": {
+      "path": "sw/uiconfig/swriter/toolbar/standardbar.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml",
+      "sha256": "6b317c67d5125497e25a99327b2b7405c1047dd83ba2748c5475e5fd887fa4a8"
+    },
+    "format": {
+      "path": "sw/uiconfig/swriter/toolbar/textobjectbar.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml",
+      "sha256": "136918dd12be208604613584ab129a40d0b30e28adbe00cf0ea2ea90e332959d"
+    },
+    "status": {
+      "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml",
+      "sha256": "82952a34e48945d7aa11e17d1e40c1ec9cb555c4a31985fb5b647b578a1a4b67"
+    },
+    "generic": {
+      "path": "officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu",
+      "sha256": "d9387ff4ebb56f1d3682b808b6d59098e65bc95d34dc5d9bd36d5181547e5631"
+    },
+    "writer": {
+      "path": "officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu",
+      "sha256": "d8fac2a8e3c5dcc8c650a1c2d5f0560b250f869e5fb62547ad1dc2bb6103379a"
+    },
+    "sidebar": {
+      "path": "officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu",
+      "sha256": "8789fd8d67f6d1e3cf5a8f1f78dfe02fc050480fc381932644ce386b53d3a0d1"
+    },
+    "notebook": {
+      "path": "sw/uiconfig/swriter/ui/notebookbar.ui",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/notebookbar.ui",
+      "sha256": "bd606d46eef7b8e20aa66577fd096741cd29fb9c88fa83259b4d278852726390"
+    },
+    "shortcuts": {
+      "path": "officecfg/registry/data/org/openoffice/Office/Accelerators.xcu",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Accelerators.xcu",
+      "sha256": "d6904891f5b81e791fce609e06792cf718463f9e0ce23f54b7158c1856c19706"
+    }
+  }
+}

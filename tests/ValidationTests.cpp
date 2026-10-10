@@ -115,6 +115,16 @@ class ValidationTests : public QObject {
              "Wayland window capture must contain rendered pixels");
     QVERIFY(image.save(evidence + '/' + name + ".png"));
   }
+  QQuickItem *visualItem(const QString &name, QQuickItem *parent = nullptr) {
+    if (!parent)
+      parent = window->contentItem();
+    if (parent->objectName() == name)
+      return parent;
+    for (auto *child : parent->childItems())
+      if (auto *found = visualItem(name, child))
+        return found;
+    return nullptr;
+  }
 private slots:
   void initTestCase() {
     QElapsedTimer clock;
@@ -479,7 +489,7 @@ private slots:
     screenshot("command-surfaces-before");
     auto before = commands->get("writer.bold")->checked;
     QSignalSpy invoked(commands.get(), &lm::CommandRegistry::triggered);
-    clickItem(window->findChild<QQuickItem *>("tool-writer.bold"));
+    clickItem(visualItem("tool-writer.bold"));
     QVERIFY(!invoked.isEmpty());
     QCOMPARE(invoked.first().first().toString(), QString("writer.bold"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
@@ -609,7 +619,7 @@ private slots:
     QVERIFY(accessible);
     QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     QVERIFY(accessible->parent());
-    auto *button = window->findChild<QQuickItem *>("tool-writer.bold");
+    auto *button = visualItem("tool-writer.bold");
     QVERIFY(button);
     auto *buttonInterface = QAccessible::queryAccessibleInterface(button);
     QVERIFY(buttonInterface);

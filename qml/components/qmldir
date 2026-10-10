@@ -19,3 +19,6 @@ LmStatusBar 1.0 LmStatusBar.qml
 LmPopover 1.0 LmPopover.qml
 LmNotification 1.0 LmNotification.qml
 LmDocumentView 1.0 LmDocumentView.qml
+
+LmClassicChrome 1.0 LmClassicChrome.qml
+LmClassicSidebar 1.0 LmClassicSidebar.qml

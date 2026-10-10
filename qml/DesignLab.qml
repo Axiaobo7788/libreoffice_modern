@@ -7,10 +7,11 @@ Item {
     property int scenario: 0
     property bool navigatorOpen: false
     property bool inspectorOpen: false
+    property bool classicInspectorOpen: false
     property string fixtureFont: "Liberation Serif"
     property color fixtureColor: LmTheme.text
     property string fixtureMessage: ""
-    readonly property var scenarios: [LmTheme.tr("Editing", "普通编辑"), LmTheme.tr("Selection", "文本选区"), LmTheme.tr("Image", "图片上下文"), LmTheme.tr("Table", "表格上下文"), LmTheme.tr("Panels", "导航与检查器"), LmTheme.tr("Palette", "命令搜索"), LmTheme.tr("Menus & dialogs", "菜单与对话框"), LmTheme.tr("Touch", "窄屏与触控")]
+    readonly property var scenarios: [LmTheme.tr("Editing", "普通编辑"), LmTheme.tr("Selection", "文本选区"), LmTheme.tr("Image", "图片上下文"), LmTheme.tr("Table", "表格上下文"), LmTheme.tr("Panels", "导航与检查器"), LmTheme.tr("Palette", "命令搜索"), LmTheme.tr("Menus & dialogs", "菜单与对话框"), LmTheme.tr("Touch", "窄屏与触控"), "Classic Reference"]
     signal paletteRequested()
     signal menuRequested()
     signal dialogRequested()
@@ -22,13 +23,15 @@ Item {
             text: LmTheme.tr("UI DESIGN FIXTURES · This sample is separate from the live Writer document. Font/color, image/table and navigator interactions below change fixtures only.", "UI 设计样例 · 下方内容与真实 Writer 文档分离。字体、颜色、图片、表格和导航交互只改变设计样例。")
         }
         Flow {
+            visible: root.scenario !== 8
             Layout.fillWidth: true; spacing: LmTheme.spacing
             Repeater {
-                model: root.scenarios
+                model: root.scenarios.slice(0,8)
                 delegate: LmButton { required property string modelData; required property int index; objectName: "scenario-" + index; text: modelData; checked: root.scenario === index; onClicked: root.scenario = index }
             }
         }
         Flow {
+            visible: root.scenario !== 8
             Layout.fillWidth: true; spacing: LmTheme.spacing
             LmFontPicker { id: fixtureFontPicker; objectName: "fixtureFontPicker"; visible: root.scenario < 2; model: ["Liberation Serif", "Liberation Sans", "DejaVu Sans"]; currentIndex: model.indexOf(root.fixtureFont); onActivated: root.fixtureFont = currentText }
             LmColorPicker { objectName: "fixtureColorPicker"; visible: root.scenario < 2; selectedColor: root.fixtureColor; onColorSelected: function(value) { root.fixtureColor = value } }
@@ -48,6 +51,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.scenario === 8 && root.classicInspectorOpen }
             LmNavigator {
                 objectName: "fixtureNavigator"; Layout.preferredWidth: Math.min(220, root.width * 0.3); Layout.fillHeight: true
                 visible: root.scenario === 4 && root.navigatorOpen && root.width >= 600

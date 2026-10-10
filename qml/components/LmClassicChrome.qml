@@ -1,0 +1,140 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../ClassicReference.js" as Official
+Rectangle {
+    id: root
+    objectName: "classicChrome"
+    property bool narrow: width < 1050
+    property var menus: Official.data.menu
+    property var currentItems: []
+    property var ancestors: []
+    property string menuTitle: ""
+    property Item menuAnchor
+    property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
+    property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
+    signal openRequested()
+    signal sidebarRequested()
+    implicitHeight: 3 * (LmTheme.controlHeight + 8)
+    color: LmTheme.surface
+    function openMenu(items, title, anchor) {
+        currentItems = items; menuTitle = title; ancestors = []; menuAnchor = anchor
+        referenceMenu.open()
+    }
+    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" }
+    function glyph(entry) {
+        if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
+        const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
+        return marks[entry.uno] || entry.label.replace(/[^A-Za-z]/g, "").slice(0,2)
+    }
+    function activate(entry) {
+        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = entry.children; menuTitle = entry.label; return }
+        if (entry.registryId) commandRegistry.trigger(entry.registryId)
+        else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
+        referenceMenu.close()
+    }
+    Column {
+        anchors.fill: parent; spacing: 0
+        Row {
+            objectName: "classicMenubar"; width: parent.width; height: LmTheme.controlHeight + 8; spacing: 2
+            LmButton {
+                objectName: "classicCollapsedMenu"; visible: root.narrow; text: LmTheme.tr("Menus", "菜单")
+                height: LmTheme.controlHeight; anchors.verticalCenter: parent.verticalCenter
+                onClicked: root.openMenu(root.menus, LmTheme.tr("Writer menus", "Writer 菜单"), this)
+            }
+            Repeater {
+                model: root.narrow ? 0 : root.menus
+                delegate: LmButton {
+                    required property var modelData
+                    required property int index
+                    objectName: "classic-menu-" + index
+                    text: LmTheme.tr(root.menuNames[index], root.menuNamesZh[index]); height: LmTheme.controlHeight
+                    anchors.verticalCenter: parent.verticalCenter
+                    onClicked: root.openMenu(modelData.children, text, this)
+                }
+            }
+        }
+        Repeater {
+            model: [Official.data.standard, Official.data.format]
+            delegate: Flickable {
+                id: bar
+                required property var modelData
+                required property int index
+                objectName: index === 0 ? "classicStandardToolbar" : "classicFormatToolbar"
+                width: root.width; height: LmTheme.controlHeight + 8; clip: true
+                contentWidth: toolbarRow.width; contentHeight: height
+                flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.horizontal: ScrollBar { policy: bar.contentWidth > bar.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                Row {
+                    id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
+                    Repeater {
+                        model: bar.modelData.filter(function(item) { return item.visible })
+                        delegate: Loader {
+                            required property var modelData
+                            property var entry: modelData
+                            height: LmTheme.controlHeight
+                            sourceComponent: entry.separator ? separator : tool
+                            Component { id: separator; Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
+                            Component {
+                                id: tool
+                                LmButton {
+                                    readonly property var entry: parent.entry
+                                    readonly property bool field: [".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"].indexOf(entry.uno) >= 0
+                                    readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
+                                    objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
+                                    width: field ? (entry.uno === ".uno:FontHeight" ? 64 : 172) : Math.max(implicitWidth, LmTheme.controlHeight + 10)
+                                    height: LmTheme.controlHeight
+                                    text: field ? (entry.uno === ".uno:StyleApply" ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.uno === ".uno:CharFontName" ? "Liberation Serif ▾" : "12 pt ▾") : root.glyph(entry)
+                                    font.pixelSize: field ? LmTheme.smallSize : 13
+                                    enabled: command ? command.enabled : entry.uno === ".uno:OpenFromWriter"
+                                    checked: command ? command.checked : false
+                                    Accessible.name: entry.label + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: entry.label + (root.supported(entry) ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
+                                    onClicked: root.activate(entry)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Popup {
+        id: referenceMenu; objectName: "classicReferenceMenu"
+        parent: Overlay.overlay
+        width: Math.min(370, parent.width - 24); height: Math.min(560, parent.height - 24)
+        x: Math.max(12, Math.min(parent.width - width - 12, root.menuAnchor ? root.menuAnchor.mapToItem(parent,0,0).x : 12))
+        y: Math.max(12, Math.min(parent.height - height - 12, root.mapToItem(parent,0,LmTheme.controlHeight + 8).y))
+        padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
+        onOpened: menuList.forceActiveFocus()
+        onClosed: if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
+        contentItem: ColumnLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                LmButton { text: "‹"; Accessible.name: LmTheme.tr("Back", "返回"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title } }
+                Text { Layout.fillWidth: true; text: root.menuTitle; font.bold: true; color: LmTheme.text; elide: Text.ElideRight }
+                LmButton { text: "×"; Accessible.name: LmTheme.tr("Close menu", "关闭菜单"); onClicked: referenceMenu.close() }
+            }
+            ListView {
+                id: menuList; objectName: "classicMenuEntries"; Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; model: root.currentItems; reuseItems: true
+                Keys.onEscapePressed: referenceMenu.close()
+                Keys.onReturnPressed: if (currentItem && currentItem.enabled) root.activate(currentItem.modelData)
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    required property var modelData
+                    width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
+                    readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
+                    enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.supported(modelData)))
+                    onClicked: root.activate(modelData)
+                    Accessible.name: modelData.label + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
+                    contentItem: Text { text: modelData.label + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
+                    background: Rectangle { color: parent.highlighted ? LmTheme.selected : "transparent"; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
+                }
+            }
+            Text { Layout.fillWidth: true; text: LmTheme.tr("Unavailable entries document the official structure.", "不可用条目用于记录官方结构。"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
+        }
+    }
+}

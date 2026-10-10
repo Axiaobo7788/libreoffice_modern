@@ -12,6 +12,7 @@ LmApplicationWindow {
     title: "LibreOffice Modern · Foundation & Design Lab"
     property bool scaleMode: false
     property bool designMode: false
+    property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
     readonly property bool phone: width < 600
@@ -74,17 +75,19 @@ LmApplicationWindow {
                 LmButton { text: "⚙"; Accessible.name: LmTheme.tr("Appearance", "外观"); onClicked: appearance.open() }
             }
         }
-        LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (documentSession.title || LmTheme.tr("Open an ODT or DOCX", "打开 ODT 或 DOCX")) + (modified ? " •" : ""); onCloseRequested: documentSession.close() }
+        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); onOpenRequested: openDialog.open() }
+        LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? LmTheme.tr("Design Lab · UI fixture", "设计实验室 · UI 样例") : documentSession.title || LmTheme.tr("Open an ODT or DOCX", "打开 ODT 或 DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
             LmButton { text: root.phone ? LmTheme.tr("Doc", "文档") : LmTheme.tr("Document", "文档"); checked: !root.scaleMode && !root.designMode; onClicked: { root.scaleMode = false; root.designMode = false } }
             LmButton { objectName: "designLabEntry"; text: LmTheme.tr("Design Lab", "设计实验室"); checked: root.designMode; onClicked: { root.scaleMode = false; root.designMode = true } }
+            LmButton { objectName: "classicReferenceEntry"; visible: root.designMode; text: "Classic"; checked: root.designScenario === 8; onClicked: root.designScenario = 8 }
             LmButton { text: root.phone ? LmTheme.tr("Scale", "规模") : LmTheme.tr("Models & scale", "模型与规模"); checked: root.scaleMode; visible: !root.phone || !root.designMode; onClicked: { root.scaleMode = true; root.designMode = false } }
             Item { Layout.fillWidth: true }
             LmButton { text: root.phone ? "☰" : LmTheme.tr("Inspector", "检查器"); Accessible.name: LmTheme.tr("Inspector", "检查器"); checked: root.inspectorOpen; onClicked: { if (root.phone || root.tablet) inspectorDrawer.open(); else root.inspectorOpen = !root.inspectorOpen } }
             LmButton { text: LmTheme.tr("About", "关于"); visible: !root.phone; onClicked: about.open() }
         }
-        LmCommandBar { Layout.fillWidth: true; Layout.margins: LmTheme.spacing; narrow: root.phone; tablet: root.tablet; visible: !root.designMode && !root.scaleMode; onMoreRequested: commandMenu.popup() }
+        Loader { Layout.fillWidth: true; active: root.layoutMode === 1; visible: active && !root.designMode && !root.scaleMode; sourceComponent: LmCommandBar { narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() } }
         LmNotification {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
             visible: documentSession.ready && documentSession.error !== ""
@@ -112,10 +115,10 @@ LmApplicationWindow {
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
-            LmInspector { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet }
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
-        DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
+        DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
         LmStatusBar {
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : LmTheme.tr("Foundation validation", "基础验证")
@@ -124,7 +127,7 @@ LmApplicationWindow {
             onFitRequested: document.zoomToFit()
         }
     }
-    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmInspector { anchors.fill: parent } }
+    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent } }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
     LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode) document.forceActiveFocus() }
@@ -132,6 +135,7 @@ LmApplicationWindow {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
         ColumnLayout {
             width: parent.width
+            LmButton { Layout.fillWidth: true; text: LmTheme.tr("Layout: ", "布局：") + (root.layoutMode === 0 ? "Classic Reference" : "Modern experiment"); onClicked: root.layoutMode = 1 - root.layoutMode }
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Skin: ", "皮肤：") + (LmTheme.skin === 0 ? "LO Modern" : "Material 3"); onClicked: LmTheme.skin = 1 - LmTheme.skin }
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Density: ", "密度：") + [LmTheme.tr("Compact", "紧凑"), LmTheme.tr("Standard", "标准"), LmTheme.tr("Touch", "触控")][LmTheme.density]; onClicked: LmTheme.density = (LmTheme.density + 1) % 3 }
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Color: ", "配色：") + (LmTheme.colorMode === 2 ? LmTheme.tr("Follow system", "跟随系统") : LmTheme.effectiveDark ? LmTheme.tr("Dark", "深色") : LmTheme.tr("Light", "浅色")); onClicked: LmTheme.colorMode = (LmTheme.colorMode + 1) % 3 }

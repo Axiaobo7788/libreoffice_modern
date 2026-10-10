@@ -3,6 +3,7 @@
 #include "models/StressModels.h"
 #include <QAccessible>
 #include <QFile>
+#include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -30,12 +31,41 @@ class DesignLabTests : public QObject {
   QString evidence;
   QStringList warnings;
   int captures = 0;
-  void capture(const QString &name) {
+  QJsonArray captureMetadata;
+  void capture(const QString &name, bool preservePointer = false) {
+    if (!preservePointer)
+      QTest::mouseMove(window, QPoint(15, window->height() - 15));
     window->update();
     QTest::qWait(25);
     const auto image = window->grabWindow();
     QVERIFY2(!image.isNull(), qPrintable(name));
     QVERIFY(image.save(evidence + "/" + name + ".png"));
+    captureMetadata.append(QJsonObject{
+        {"file", name + ".png"},
+        {"scenario", name},
+        {"layoutMode", (!window->property("designMode").toBool() ||
+                        window->property("designScenario").toInt() == 8)
+                           ? "classic-reference"
+                           : "design-fixture"},
+        {"skin", theme->property("skinIndex").toInt() == 0 ? "lo-modern"
+                                                           : "material-3"},
+        {"density",
+         QStringList{"compact", "standard",
+                     "touch"}[theme->property("densityIndex").toInt()]},
+        {"colorMode",
+         theme->property("effectiveDark").toBool() ? "dark" : "light"},
+        {"highContrast", theme->property("contrastMode").toBool()},
+        {"language", theme->property("languageCode").toString()},
+        {"viewportWidth", window->width()},
+        {"viewportHeight", window->height()},
+        {"actualDpr", window->devicePixelRatio()},
+        {"pixelWidth", image.width()},
+        {"pixelHeight", image.height()},
+        {"documentKind",
+         session->ready() ? "controlled-live-writer" : "ui-fixture"},
+        {"qtVersion", qVersion()},
+        {"platform", QGuiApplication::platformName()},
+        {"renderer", qEnvironmentVariable("QT_QUICK_BACKEND", "default")}});
     ++captures;
   }
   void configure(int skin, int density, bool dark, bool contrast,
@@ -133,7 +163,10 @@ private slots:
         "LmTheme.accent; property color outline: LmTheme.border; property "
         "color selected: LmTheme.selected; property color errorColor: "
         "LmTheme.error; property color warningColor: LmTheme.warning; property "
-        "int targetHeight: LmTheme.controlHeight; property bool effectiveDark: "
+        "int targetHeight: LmTheme.controlHeight; property int skinIndex: "
+        "LmTheme.skin; property int densityIndex: LmTheme.density; property "
+        "bool contrastMode: LmTheme.highContrast; property string "
+        "languageCode: LmTheme.language; property bool effectiveDark: "
         "LmTheme.effectiveDark; function configure(s,d,n,h,l,m) { "
         "LmTheme.skin=s; LmTheme.density=d; LmTheme.colorMode=m; "
         "LmTheme.dark=n; LmTheme.highContrast=h; LmTheme.language=l } }",
@@ -146,7 +179,7 @@ private slots:
     QVERIFY(!window->property("inspectorOpen").toBool());
     QVERIFY(!window->property("designMode").toBool());
     QVERIFY(!session->ready());
-    auto *bold = window->findChild<QQuickItem *>("tool-writer.bold");
+    auto *bold = findItem("tool-writer.bold");
     QVERIFY(bold);
     QVERIFY(!bold->isEnabled());
     click("designLabEntry");
@@ -197,10 +230,14 @@ private slots:
                            .toPoint();
     QTest::mouseMove(window, point);
     QTRY_VERIFY(selectionButton->property("hovered").toBool());
+    capture("fixture-hover", true);
     QTest::mousePress(window, Qt::LeftButton, {}, point);
     QVERIFY(selectionButton->property("down").toBool());
+    capture("fixture-pressed", true);
     QTest::mouseRelease(window, Qt::LeftButton, {}, point);
     QVERIFY(!selectionButton->property("down").toBool());
+    selectionButton->forceActiveFocus();
+    capture("fixture-focus");
     capture("fixture-selection-font-color");
     window->setProperty("designScenario", 4);
     QTest::qWait(25);
@@ -314,6 +351,138 @@ private slots:
     QVERIFY(!session->ready());
     QVERIFY(!commands->get("writer.bold")->enabled);
   }
+  void classicReferenceStructureAndSizes() {
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto *chrome = window->findChild<QQuickItem *>("classicChrome");
+    QVERIFY(chrome);
+    const auto menus =
+        chrome->property("menus").value<QJSValue>().toVariant().toList();
+    QCOMPARE(menus.size(), 11);
+    const QStringList officialMenus{
+        ".uno:PickList",   ".uno:EditMenu",       ".uno:ViewMenu",
+        ".uno:InsertMenu", ".uno:FormatMenu",     ".uno:FormatStylesMenu",
+        ".uno:TableMenu",  ".uno:FormatFormMenu", ".uno:ToolsMenu",
+        ".uno:WindowList", ".uno:HelpMenu"};
+    for (int i = 0; i < menus.size(); ++i)
+      QCOMPARE(menus[i].toMap().value("uno").toString(), officialMenus[i]);
+    for (int skin = 0; skin < 2; ++skin)
+      for (int density = 0; density < 3; ++density)
+        for (bool dark : {false, true})
+          for (const auto size : {QSize(1440, 900), QSize(1280, 800),
+                                  QSize(800, 800), QSize(390, 760)})
+            for (const auto language : {QString("en"), QString("zh")}) {
+              configure(skin, density, dark, false, language);
+              window->resize(size);
+              QTest::qWait(15);
+              auto *standard = findItem("classicStandardToolbar");
+              auto *format = findItem("classicFormatToolbar");
+              auto *canvas = window->findChild<QQuickItem *>("fixtureCanvas");
+              QVERIFY(standard && format && canvas);
+              QVERIFY(standard->isVisible() && format->isVisible());
+              QVERIFY(format->mapToScene(QPointF()).y() >=
+                      standard->mapToScene(QPointF()).y() + standard->height());
+              QVERIFY(canvas->mapToScene(QPointF()).y() >=
+                      format->mapToScene(QPointF()).y() + format->height());
+              QVERIFY(canvas->width() >= 100 && canvas->height() >= 150);
+              QCOMPARE(chrome->property("narrow").toBool(),
+                       size.width() < 1050);
+              checkLabels(window->contentItem());
+              capture(QString("classic-skin-%1-density-%2-dark-%3-%4x%5-%6")
+                          .arg(skin)
+                          .arg(density)
+                          .arg(dark)
+                          .arg(size.width())
+                          .arg(size.height())
+                          .arg(language));
+            }
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    QTest::qWait(30);
+    click("classic-menu-1");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(menu);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QVERIFY(menu->property("x").toReal() >= 0 &&
+            menu->property("y").toReal() >= 0);
+    QVERIFY(menu->property("x").toReal() + menu->property("width").toReal() <=
+            window->width());
+    QVERIFY(menu->property("y").toReal() + menu->property("height").toReal() <=
+            window->height());
+    capture("classic-menu-open");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    window->setProperty("inspectorOpen", true);
+    capture("classic-inspector");
+    auto *sidebar = window->findChild<QQuickItem *>(
+        "classicSidebar", Qt::FindChildrenRecursively);
+    // The live and fixture panels are distinct objects; select the visible one.
+    for (auto *candidate : window->findChildren<QQuickItem *>("classicSidebar"))
+      if (candidate->isVisible())
+        sidebar = candidate;
+    QVERIFY(sidebar && sidebar->isVisible());
+    sidebar->setProperty("deck", 3);
+    capture("classic-navigator");
+    window->setProperty("inspectorOpen", false);
+  }
+  void ownedWriterEvidence() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    QTest::qWait(30);
+    auto *formatMenu = findItem("classic-menu-4");
+    QVERIFY(formatMenu);
+    const auto menuRect =
+        formatMenu
+            ->mapRectToScene(
+                QRectF(2, 2, formatMenu->width() - 4, formatMenu->height() - 4))
+            .toAlignedRect();
+    const auto menuBefore = window->grabWindow().copy(
+        QRect(menuRect.topLeft() * window->devicePixelRatio(),
+              menuRect.size() * window->devicePixelRatio()));
+    const auto owned = temporary.path() + "/owned-writer.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             20000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    QVERIFY(document->clip());
+    qInfo() << "canvas scene" << document->mapToScene(QPointF()) << "size"
+            << document->size() << "parent"
+            << document->parentItem()->position() << "grandparent"
+            << document->parentItem()->parentItem()->position();
+    QVERIFY(document->mapToScene(QPointF()).y() >=
+            findItem("classicFormatToolbar")->mapToScene(QPointF()).y() +
+                findItem("classicFormatToolbar")->height());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    capture("writer-live");
+    const auto menuAfter = window->grabWindow().copy(
+        QRect(menuRect.topLeft() * window->devicePixelRatio(),
+              menuRect.size() * window->devicePixelRatio()));
+    QCOMPARE(menuAfter, menuBefore); // Native tiles cannot overdraw chrome.
+    for (const auto size :
+         {QSize(1280, 800), QSize(2560, 1440), QSize(3840, 2160)}) {
+      window->resize(size);
+      for (double zoom : {.5, 1., 3.}) {
+        document->setProperty("zoom", zoom);
+        QTest::qWait(30);
+        QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+        QVERIFY2(session->error().isEmpty(), qPrintable(session->error()));
+        QVERIFY(session->ready());
+        qInfo() << "actual Qt viewport" << size << "DPR"
+                << window->devicePixelRatio() << "zoom" << zoom << "cacheKiB"
+                << session->cacheKiB() << "paint requests"
+                << session->paintRequests();
+      }
+    }
+    window->resize(1280, 800);
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();
@@ -327,12 +496,14 @@ private slots:
     QVERIFY(report.open(QIODevice::WriteOnly));
     report.write(
         QJsonDocument(
-            QJsonObject{
-                {"captures", captures},
-                {"dpr", window->devicePixelRatio()},
-                {"qmlWarnings", QJsonArray::fromStringList(warnings)},
-                {"scope", "Design fixtures and real semantic shell; live LOK "
-                          "is covered by architecture-runtime"}})
+            QJsonObject{{"captures", captures},
+                        {"images", captureMetadata},
+                        {"sourceCommit", QStringLiteral(LM_SOURCE_COMMIT)},
+                        {"dpr", window->devicePixelRatio()},
+                        {"qmlWarnings", QJsonArray::fromStringList(warnings)},
+                        {"scope",
+                         "Design fixtures and real semantic shell; live LOK "
+                         "is covered by architecture-runtime"}})
             .toJson());
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     window->hide();
