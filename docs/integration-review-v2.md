@@ -4,6 +4,9 @@
 本机工程、回归与受控 UI evidence 已完成；Human 视觉接受、main 合并和可发行
 runtime 条件未解除。没有启动完整 Writer/Calc/Impress 开发或更换架构。
 
+本报告是 v2 执行快照，不是实时 Git/权限台账。最新状态与治理门禁见
+[STATE](agent/STATE.md)；后续图标成果见 [Classic 试验](ui/classic-iteration-01.md)。
+
 ## Git、工作区和迁移验收
 
 测试与最终截图对应源码 HEAD：`6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e`，

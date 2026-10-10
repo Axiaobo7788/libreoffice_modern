@@ -1,6 +1,6 @@
 # Writer workspace UX v1
 
-Scope: runnable foundation and design fixtures, not the full Writer module. Units are Qt logical pixels; DPR changes rasterization, not density. Width classes: Phone `<600`, Tablet `600–1049`, Desktop `>=1050`.
+Scope: historical v1 Modern experiment and design fixtures, not the full Writer module. Current Classic structure and visual priority are governed by [official reference](classic-reference.md) and [parity](classic-parity.md); these v1 adaptive regrouping rules do not override the official layout. Units are Qt logical pixels; DPR changes rasterization, not density. Width classes: Phone `<600`, Tablet `600–1049`, Desktop `>=1050`.
 
 | Region | Responsibility/default | Size/minimum/collapse | Focus and keyboard | State and platform presentation |
 |---|---|---|---|---|
@@ -23,6 +23,6 @@ The Design Lab has eight scenario selectors: Editing, Selection, Image, Table, P
 
 Complete Writer UX acceptance still requires real document outline, multi-document ownership, actual image/table operations, native phone file access, output/print/export dialogs, assistive reading and device testing. These are recorded as gaps rather than silently removed from the product scope.
 
-Writer's intended desktop primary menu groups are File, Edit, View, Insert, Format, Tools, Help; review actions belong to Tools/Review grouping as the command inventory grows. The current foundation uses a flat real registry menu, not a claim that those complete menus exist. Tablet/phone keep a single named Menu entry with the same command inventory. Platform-native menubars and Alt-key conventions require OS-specific validation before shipping. No unavailable feature becomes a live item until its typed command, state source and parameters are implemented and tested.
+Current Classic desktop menus follow the official eleven groups: File, Edit, View, Insert, Format, Styles, Table, Form, Tools, Window, Help. Their XML hierarchy/order/separators are implemented; unsupported entries remain disabled. The v1 seven-group/flat registry menu was an earlier experiment, not the present Classic target. Narrow Classic layouts retain the official hierarchy under Menus. Platform-native menubars and Alt-key conventions require OS-specific validation before shipping. No unavailable feature becomes a live item until its typed command, state source and parameters are implemented and tested.
 
 The intended image context includes crop, wrap/anchor, position/size and alternative text. The intended table context includes row/column insertion/removal, merge/split, borders, sizing and cell alignment. Context entry does not move focus away from the canvas; the explicit command invocation does. An Inspector can preserve its user-opened state when context changes, while adapting the displayed properties. The default remains collapsed. Actual context signals, layout-preserving navigation and those commands remain NOT IMPLEMENTED in this phase; fixtures demonstrate the structure without replacing Core behavior.

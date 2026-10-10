@@ -13,7 +13,9 @@ scripts/run-design-lab.sh
 ctest --test-dir out/validation --output-on-failure -j1
 ```
 
-Full instructions and limitations: [Development guide](docs/validation-development.md), [Foundation status](docs/foundation-status.md), [Runtime contract](docs/runtime-contract.md), and [UI specification](docs/ui/writer-ux-spec.md).
+Full instructions and limitations: [Development guide](docs/validation-development.md), [Foundation status](docs/foundation-status.md), [Runtime contract](docs/runtime-contract.md), and [Classic reference](docs/ui/classic-reference.md). The current product target is faithful Writer 25.8.3.2 Classic replication; earlier modern UX specifications remain experiments.
+
+Agent entry: [AGENTS.md](AGENTS.md) → [Current state](docs/agent/STATE.md) → [Dependency roadmap](docs/agent/ROADMAP.md) and [Autonomy protocol](docs/agent/AUTONOMY.md). [Git convergence](docs/agent/git-governance.md) records the actual ancestry and pending gates. Remote `main` remains Flutter at the 2026-10-10 audit; this Qt candidate has not been merged. Always recheck Git rather than treating this snapshot as a live branch assertion.
 
 The current Qt candidate is described in [Integration review v2](docs/integration-review-v2.md): bounded tile transport, convergent visible caching, guarded editing, and an [official Writer Classic reference](docs/ui/classic-reference.md). [Layout, skin and density](docs/ui/layout-system.md) are independent. The existing registry remains the authority for live commands; reference fixtures are labeled and unavailable commands disabled.
 

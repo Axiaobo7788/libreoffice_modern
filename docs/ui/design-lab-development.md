@@ -12,21 +12,28 @@ scripts/run-design-lab.sh --design-lab
 # Add a validated runtime/document to switch between fixtures and live Writer.
 scripts/run-design-lab.sh --design-lab --runtime "$LM_LO_RUNTIME" '.local/fixtures/多页 validation.odt'
 
-# Offscreen fixture/component regression; no personal documents or Core process needed.
+# Full suite includes ownedWriterEvidence; provide validated runtime and generated ODT.
+export QT_QUICK_CONTROLS_STYLE=Basic
+python3 scripts/generate-fixtures.py .local/fixtures
+export LM_TEST_DOCUMENT="$PWD/.local/fixtures/多页 validation.odt"
+# Export LM_LO_RUNTIME as described in ../validation-development.md first.
+mkdir -p .local/design-lab .local/design-lab-dpr2
 scripts/run-design-lab.sh --test -o .local/design-lab/results.txt,txt
 
-# Same suite at physical pixel scale 2; logical geometry is unchanged.
+# Same suite at Qt software pixel scale 2, not a physical-device acceptance test.
 QT_SCALE_FACTOR=2 LM_DESIGN_EVIDENCE="$PWD/.local/design-lab-dpr2" \
   scripts/run-design-lab.sh --test -o .local/design-lab-dpr2/results.txt,txt
 ```
 
-`DesignLabTests` loads the actual Main shell with actual C++ command/session/models. It keeps the session unopened so unsupported fixture actions cannot accidentally touch Writer. Tests cover all eight scenarios, disabled real command state, fixture selection and focus, optional panel toggles, menu/palette/dialog keyboard behavior, QML load/binding warnings and resolved text/focus contrast. The screenshot matrix covers 2 skins × 3 densities × 2 light/dark modes × 4 viewport sizes × 2 languages, plus High Contrast and Follow System. Results and PNGs go to ignored `.local/design-lab*` directories.
+`DesignLabTests` loads the actual Main shell with actual C++ command/session/models. Fixture scenarios keep the session unopened so unsupported actions cannot touch Writer; the added `ownedWriterEvidence` test explicitly opens a generated document using the validated runtime. The full suite therefore requires Core, although the interactive fixture lab can open without it. Tests cover all eight scenarios, disabled real command state, fixture selection and focus, optional panel toggles, menu/palette/dialog keyboard behavior, QML warnings and text/focus contrast. The matrix covers 2 skins × 3 densities × 2 light/dark modes × 4 viewports × 2 languages, plus High Contrast and Follow System. Results and PNGs go to ignored `.local/design-lab*` directories.
 
 This suite provides fixture/component evidence. The separate `architecture-runtime` remains required for real Core rendering/input/state/open/save/reopen/helper behavior; compiled-app-smoke covers QML resource packaging. Offscreen images and synthetic keyboard tests do not prove physical tablet/stylus use, assistive reading or native platform look. Follow System's resolved palette is captured; changing the actual operating system preference is not automated here.
 
 Before feature development, maintain the coverage CSV and register real commands in C++, with actual argument and callback tests. Never wire specimen font/color/image/table controls straight to guessed UNO strings. Add authoritative context/navigation data before replacing their fixtures.
 
-## Verified evidence from the final source
+## Historical Foundation v1 evidence
+
+The following table belongs to `9147b2e`, not the current suite. Later v2 and Standard-icon results are in [integration review](../integration-review-v2.md), [icon trial](classic-iteration-01.md) and [STATE](../agent/STATE.md): the icon source has 8/8 QtTest cases and 219 captures per DPR. No new application regression was run for the governance-only update.
 
 | Check | Result | Evidence |
 |---|---|---|

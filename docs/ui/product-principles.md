@@ -1,8 +1,8 @@
 # LibreOffice Modern Productivity Language v1
 
-Status: **Implemented with limitations**. This specification governs the existing Qt Quick shell and executable Design Lab. It does not constitute complete Writer feature implementation. The architecture remains ACCEPT WITH CONDITIONS.
+Status: **historical v1 experiment, implemented with limitations**. LO Modern/MD3 and their existing Design Lab remain available, but the current product priority is faithful official Writer 25.8.3.2 Classic replication. This document's shallow-command-row and adaptive regrouping rules apply to the Modern experiment; they do not override [Classic structure/order](classic-reference.md) or justify removing official entries. See [current state](../agent/STATE.md). The architecture remains ACCEPT WITH CONDITIONS.
 
-The product is a capable open document workspace, with content occupying the center and tools appearing in response to deliberate user intent. It keeps LibreOffice's document formats and office capabilities as the feature reference. LO Modern is its default visual vocabulary; the optional MD3 skin changes the same semantic controls rather than introducing a separate product or command system.
+The earlier experiment targets an open document workspace, with content occupying the center and tools appearing in response to deliberate user intent. It keeps LibreOffice's document formats and office capabilities as the feature reference. LO Modern and the optional MD3 skin change the same semantic controls rather than introducing another command system; neither defines the current Classic acceptance criterion.
 
 | Principle | Concrete rule | Observable acceptance |
 |---|---|---|

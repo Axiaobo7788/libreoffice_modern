@@ -1,0 +1,79 @@
+# 项目依赖与进度
+
+状态来自 [STATE](STATE.md) 索引的实际报告，不使用百分比。DONE 只代表节点中
+写明的有界成果完成；IN PROGRESS 表示已部分实现，可能当前暂停；BLOCKED
+需要新证据、环境或决策；PLANNED 尚未实现。箭头表示后项验收所需的前置，
+不是要求所有并行工作按同一顺序开发。
+
+```mermaid
+flowchart TD
+    Qt["DONE: Qt 根目录候选构建与迁移验证"]
+    Lok["DONE: 固定 ABI / helper / 真实 Writer 基础验证"]
+    Safe["DONE: 有界 tiles / cache 收敛 / 保存保护子集"]
+    Structure["DONE: 官方 Classic XML 结构与 32 Standard 图标"]
+    Evidence["DONE: 可重复截图工具与 v2 基线发布"]
+    Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
+    Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
+    Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
+    A11y["IN PROGRESS: focused paragraph 无障碍子集"]
+    FullA11y["BLOCKED: 全文 API 与真实读屏验收"]
+    Platforms["PLANNED: Windows / macOS / 移动与实机验收"]
+    Runtime["BLOCKED: clean Core CI / 依赖 / 来源与法律闭合"]
+    Governance["DONE: 导航 / 治理方案 / 恢复审计工具"]
+    Reviewer["BLOCKED: Chrome 受支持连接与独立评审试验"]
+    Human["BLOCKED: Human 视觉和条件接受决定"]
+    Main["BLOCKED: 本轮禁止 main 合并 / 待授权"]
+    Daily["PLANNED: Qt main 上日常证据驱动迭代"]
+    Baseline["PLANNED: 官方 Classic 可验证验收基线"]
+    Release["PLANNED: 完整可发行产品验收"]
+    Qt --> Lok
+    Lok --> Safe
+    Qt --> Structure
+    Safe --> Evidence
+    Structure --> Ui
+    Evidence --> Ui
+    Lok --> Commands
+    Safe --> Interaction
+    Lok --> A11y
+    A11y --> FullA11y
+    Lok --> Runtime
+    Lok --> Platforms
+    Governance --> Main
+    Qt --> Main
+    Safe --> Main
+    Human --> Main
+    Main --> Daily
+    Daily --> Ui
+    Ui --> Baseline
+    Commands --> Baseline
+    Interaction --> Baseline
+    Baseline --> Release
+    FullA11y --> Release
+    Runtime --> Release
+    Platforms --> Release
+    Governance -.-> Reviewer
+    Reviewer -. optional advice .-> Human
+    classDef done fill:#e5f4e8,stroke:#246338,color:#122b19;
+    classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
+    classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
+    classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
+    class Qt,Lok,Safe,Structure,Evidence,Governance done;
+    class Ui,Commands,Interaction,A11y active;
+    class FullA11y,Runtime,Reviewer,Human,Main blocked;
+    class Platforms,Daily,Baseline,Release planned;
+```
+
+| 节点 | 依据与范围 |
+| --- | --- |
+| Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
+| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)、[图标试验](../ui/classic-iteration-01.md)：资源结构完成，视觉/行为未全面对齐 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新图标图仅 dry-run，本地未发布 |
+| Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
+| Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：当前段落/受限 replacement，不能推定全文/实机 |
+| Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
+| Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，权限/Human 决策未解除；外部 ChatGPT 不构成强制依赖 |
+| Reviewer | [Chrome 实验](chrome-review.md)：真正尝试连接但不可用；没有评审答复，不把理论增益写完成 |
+| Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
+
+图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
+只维护这张依赖索引与现有领域文档，不建立第二份功能 Registry 或历史日志。

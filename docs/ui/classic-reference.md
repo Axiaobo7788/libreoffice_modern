@@ -1,6 +1,6 @@
 # Writer Classic Reference v0.1
 
-The layout baseline is the official Writer Standard Toolbar (Classic) configuration at `libreoffice-25.8.3.2`, matching the validated Core. Layout structure is authoritative; Qt semantic rendering does not promise VCL pixel identity.
+The layout baseline is the official Writer Standard Toolbar (Classic) configuration at `libreoffice-25.8.3.2`. The validated local Dev runtime uses a different revision; the Standard/Formatting XML and vendored icons match the release resources byte-for-byte, as qualified below. Layout structure is authoritative; visual replication remains an ongoing acceptance goal and Qt semantic rendering is not yet VCL pixel parity.
 
 | Region | Official source | Implementation |
 | --- | --- | --- |
