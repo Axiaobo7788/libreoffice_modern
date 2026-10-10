@@ -33,10 +33,11 @@ LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计�
 ## 分支与权限
 
 `main` 仍是 Flutter；Qt 候选为 `refactor/promote-qt-root`，最新图标成果在
-`codex/classic-standard-icons-trial`。本轮仅使用治理分支
+`codex/classic-standard-icons-trial`。本轮复用既有隔离分支
 `codex/agent-governance-chrome-trial`，详情见 [收敛方案](docs/agent/git-governance.md)。
 以后 main 经授权接入 Qt 后，日常迭代复用 main，不默认创建分支/worktree/PR。
-本轮允许审计、治理实现和本地提交；**禁止合并 main、force-push、历史重写、
+最新授权包含 Classic 分隔符的有界修复、回归、一次文字复审与本地提交；完成后停止。
+**禁止合并 main、force-push、历史重写、
 关闭 PR #1、删除历史分支**。远端写入须符合当前明确授权，本轮不推送/改 PR。
 后续用户明确授权可以改变此任务边界，不能被旧文档静默撤销。
 

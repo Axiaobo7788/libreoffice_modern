@@ -133,5 +133,39 @@ ignored `.local/chatgpt-review-2026-10-10/` 保存封存自评、授权草稿原
 | 结果截图 | clip 接口再次在 5 秒超时，标准 Tab.getScreenshot 成功生成实际 JPEG；失败未抹去 |
 | 既往治理解析 | ignored Mermaid 依赖缺失导致首次失败；恢复指定版本后成功。本轮最终解析和恢复检查见本地报告 |
 
-应用构建、CTest、真实 Writer 编辑/保存回归本轮 **NOT RUN**。本轮只做通信、
+上述首次通信实验的应用构建、CTest、真实 Writer 编辑/保存回归 **NOT RUN**。只做通信、
 资料身份、只读结构核对与治理文档验证；不把历史 PASS 当新回归。
+
+## 首次外部发现驱动的修复闭环 — 2026-10-10
+
+用户随后明确授权有界分隔符修复及一次适当的文字复审。复用既有隔离分支和
+独立测试对话，不重测接入/记忆、不重做图标、不新增工作区。最新实现和回归结果
+见 [parity](../ui/classic-parity.md#separator-repair--2026-10-10) 与 [STATE](STATE.md)。
+
+before source `5f7bcc0037dc72f69bfb5f41f30a8eda180a8fd8` 上新增的实际 QML red
+测试确认 Standard/Formatting 的 13/15 冗余分隔符；修复 source
+`f4baa746ad33696e717f589df9bedc48eea0126c` 的最小显示层规范化后为 10/11，
+原始命令数据不变。先完成本机代码/截图自审、CTest 13/13 与两 DPR 矩阵，再发送
+一次最小文字包。提交给模型的测试结果是该 source 的真实记录，不是历史图标 PASS。
+
+本次 **1 条发送、1 份完成回复 VERIFIED**；发送前确认同一测试 URL、空输入框，
+没有覆盖新草稿。没有图片附件，也未重试上传权限。模型实际给出有条件局部 PASS，
+称重新核对官方 XML、得到相同 13→10 / 15→11 结果；Qt 源码和执行日志只是收到
+的工程陈述，未独立复验。独立视觉继续 HOLD，没有把图片描述当观察。
+
+**新增非阻塞检查点：重排后的实际点击分发。** 首次自审覆盖了 metadata/顺序/
+状态和零意外 dispatch，但没有明确通过 Classic 按钮点击验证真实命令身份。
+Codex 确认这个验证缺口后，在现有 live Writer 用例中补入真实 Formatting Bold
+和 Standard Undo 点击，断言 Registry ID、原生 checked true→false、confirmed dirty
+及无 helper 错误。聚焦运行 4 passed / 0 failed/skipped，测试提交
+`c4f4bf5d852f3d6393065449d3ddcfa5b97771d0`；最终回归身份记录在 STATE。
+这项是额外验证，不是已经发现错误分发，也没有修改命令实现或接通新功能。
+
+外部模型的最后一次答复针对 f4 源码证据；它没有收到之后 c4 补验的资料，不能
+声称最终测试提交被模型亲自复验。之后没有澄清或第二次发送，没有强求模型同意。
+本次新增价值是具体点击验证缺口；与首轮分隔符发现一起说明文字审查可以帮助
+增加有界测试，但不证明成熟双 Agent 系统或全面产品验收。
+
+本地 ignored `.local/classic-separators-2026-10-10/` 保存先行 self-review、唯一
+request、真实 reply DOM、网页 JPEG、补验日志和证据身份；Git 中只记录以上事实，
+没有私人聊天全文。Human 视觉门禁与 **ACCEPT WITH CONDITIONS** 保留，完成后停止。

@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+ICON_SOURCE = 'ee77a3c3f2766f9a70dc2cd8483d9201ac86a209'
 REQUIRED = (
     'AGENTS.md', 'docs/agent/AUTONOMY.md', 'docs/agent/STATE.md',
     'docs/agent/ROADMAP.md', 'docs/agent/git-governance.md',
@@ -96,7 +97,7 @@ def verify_file(root, path, expected, errors, missing, required):
     return True
 
 
-def local_evidence(root, source, errors, required):
+def local_evidence(root, errors, required):
     initial_error_count = len(errors)
     missing = []
     checked = 0
@@ -109,7 +110,7 @@ def local_evidence(root, source, errors, required):
                 errors.append(f'Required local evidence missing: {path.relative_to(root)}')
             continue
         data = json.loads(path.read_text())
-        if data.get('sourceCommit') != source:
+        if data.get('sourceCommit') != ICON_SOURCE:
             errors.append(f'Wrong evidence source: {path.relative_to(root)}')
         images = data['screenshots']
         if len(images) != (5 if kind == 'comparison' else 16):
@@ -141,10 +142,82 @@ def local_evidence(root, source, errors, required):
             'applicationRegressionThisRun': 'NOT RUN'}
 
 
+def latest_evidence(root, state, source, errors, required):
+    """Verify new application evidence separately from the historical icon trial."""
+    initial_error_count = len(errors)
+    missing = []
+    checked = 0
+    match = re.search(r'最新验证记录：`([^`\n]+)`', state)
+    if not match:
+        if source != ICON_SOURCE:
+            errors.append('New application source requires a current evidence index in STATE')
+        return {'status': 'NOT RUN', 'checkedScreenshotHashes': 0, 'missing': []}
+
+    def path_for(base, relative):
+        relative = Path(relative)
+        path = (base / relative).resolve()
+        if relative.is_absolute() or '..' in relative.parts or not path.is_relative_to(root):
+            raise ValueError('Unsafe current evidence path')
+        return path
+
+    def read_record(base, record):
+        path = path_for(base, record['file'])
+        return path if verify_file(root, path, record['sha256'], errors, missing, required) else None
+
+    index = path_for(root, match[1])
+    if not index.is_file():
+        missing.append(str(index.relative_to(root)))
+        if required:
+            errors.append('Required current evidence index missing')
+    else:
+        data = json.loads(index.read_text())
+        if data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or data.get('testResult') != 'PASS':
+            errors.append('Current evidence schema/source/result mismatch')
+        log = read_record(index.parent, data['ctest'])
+        if log and '100% tests passed out of 13' not in log.read_text():
+            errors.append('Current CTest log does not show 13/13')
+        runs = data['designLabRuns']
+        if {run['dpr'] for run in runs} != {1, 2} or len(runs) != 2:
+            errors.append('Current Design Lab evidence must include DPR 1 and 2')
+        expected_images = set()
+        reports_checked = 0
+        for run in runs:
+            report_path = read_record(index.parent, run['report'])
+            run_log = read_record(index.parent, run['log'])
+            if run_log and not re.search(r'Totals: 19 passed, 0 failed, 0 skipped, 0 blacklisted,', run_log.read_text()):
+                errors.append('Current Design Lab log does not show all 19 cases passed')
+            if report_path:
+                reports_checked += 1
+                report = json.loads(report_path.read_text())
+                if (report.get('sourceCommit') != source or report.get('qmlWarnings') != [] or
+                    report.get('dpr') != run['dpr'] or report.get('captures') != 230 or
+                    len(report.get('images', [])) != 230):
+                    errors.append('Current Design Lab capture identity/count/warnings mismatch')
+                expected_images.update(path_for(report_path.parent, image['file'])
+                                       for image in report.get('images', []))
+        if not data['screenshots']:
+            errors.append('Current evidence lacks screenshots')
+        indexed_images = {path_for(index.parent, entry['file']) for entry in data['screenshots']}
+        if reports_checked == len(runs) and (indexed_images != expected_images or
+                                           len(indexed_images) != len(data['screenshots'])):
+            errors.append('Current PNG inventory does not match all report captures')
+        for entry in data['screenshots']:
+            image = read_record(index.parent, entry)
+            if image:
+                checked += 1
+                raw = image.read_bytes()
+                if (len(raw) < 24 or raw[:8] != b'\x89PNG\r\n\x1a\n' or
+                    struct.unpack('>II', raw[16:24]) != (entry['width'], entry['height'])):
+                    errors.append('Current evidence PNG/dimensions mismatch')
+    status = 'BLOCKED' if len(errors) > initial_error_count else ('PARTIAL' if missing else 'VERIFIED')
+    return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+            'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
-                        help='Fail if this host lacks ignored historical screenshots/logs; clones may omit them')
+                        help='Fail if this host lacks ignored historical/current evidence; clones may omit it')
     args = parser.parse_args()
     errors = []
     for path in REQUIRED:
@@ -183,9 +256,11 @@ def main():
     for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
         if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():
             errors.append('Missing architecture condition boundary: ' + relative)
-    evidence = local_evidence(ROOT, source, errors, args.require_local_evidence)
+    evidence = local_evidence(ROOT, errors, args.require_local_evidence)
+    current_evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
     result = {
-        'status': 'BLOCKED' if errors else evidence['status'],
+        'status': 'BLOCKED' if errors else ('PARTIAL' if 'PARTIAL' in
+                  (evidence['status'], current_evidence['status']) else evidence['status']),
         'currentBranch': git(ROOT, 'branch', '--show-current'),
         'currentHead': git(ROOT, 'rev-parse', 'HEAD'),
         'workingTree': git(ROOT, 'status', '--porcelain=v1'),
@@ -194,6 +269,7 @@ def main():
         'applicationSourceUnchanged': not application_changes,
         'documentsChecked': len(set(names)), 'localLinksChecked': links,
         'standardAssetHashesChecked': len(icons), 'historicalEvidence': evidence,
+        'currentEvidence': current_evidence,
         'mermaidSyntax': 'NOT RUN by this Python audit; use a real Mermaid parser separately',
         'remoteFreshness': 'NOT RUN by this read-only tool; fetch explicitly before remote decisions',
         'errors': errors,

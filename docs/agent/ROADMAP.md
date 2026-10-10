@@ -10,7 +10,7 @@ flowchart TD
     Qt["DONE: Qt 根目录候选构建与迁移验证"]
     Lok["DONE: 固定 ABI / helper / 真实 Writer 基础验证"]
     Safe["DONE: 有界 tiles / cache 收敛 / 保存保护子集"]
-    Structure["DONE: 官方 Classic XML 结构与 32 Standard 图标"]
+    Structure["DONE: 官方 XML / 32 图标 / 工具栏分隔符修复"]
     Evidence["DONE: 可重复截图工具与 v2 基线发布"]
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
@@ -66,13 +66,13 @@ flowchart TD
 | 节点 | 依据与范围 |
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
-| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)、[图标试验](../ui/classic-iteration-01.md)：资源结构完成，视觉/行为未全面对齐 |
+| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)、[图标试验](../ui/classic-iteration-01.md)：原始资源保留；本轮 10/11 分隔符、实际 QML 边界与全回归 VERIFIED；视觉/行为仍未全面对齐 |
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新图标图仅 dry-run，本地未发布 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：当前段落/受限 replacement，不能推定全文/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，权限/Human 决策未解除；外部 ChatGPT 不构成强制依赖 |
-| Reviewer | [Chrome 实验](chrome-review.md)：三轮文字闭环和一次复审 VERIFIED；新增分隔符检查已核对。图片上传 BLOCKED、记忆来源/长期增益 PARTIAL；本轮结束，不表示后台运行 |
+| Reviewer | [Chrome 实验](chrome-review.md)：首轮有限文字审查新增分隔符检查已形成真实修复闭环。图片视觉、记忆来源/长期机制仍 PARTIAL；不表示后台运行 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
