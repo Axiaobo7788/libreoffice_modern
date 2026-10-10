@@ -15,6 +15,10 @@ ctest --test-dir out/validation --output-on-failure -j1
 
 Full instructions and limitations: [Development guide](docs/validation-development.md), [Foundation status](docs/foundation-status.md), [Runtime contract](docs/runtime-contract.md), and [UI specification](docs/ui/writer-ux-spec.md).
 
+The current Qt candidate is described in [Integration review v2](docs/integration-review-v2.md): bounded tile transport, convergent visible caching, guarded editing, and an [official Writer Classic reference](docs/ui/classic-reference.md). [Layout, skin and density](docs/ui/layout-system.md) are independent. The existing registry remains the authority for live commands; reference fixtures are labeled and unavailable commands disabled.
+
+Reproducible [UI evidence publishing](docs/ui/evidence-publishing.md) runs the existing Design Lab matrix and controlled live Writer captures, then publishes selected PNGs and a manifest to the independent [`ui-previews` branch](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). Full tests and evidence capture require the verified runtime even though the interactive fixture lab can open without one. Use `LM_BUILD_DIR=out/migration-verification` to select the fresh verification build.
+
 ## Sources
 
 - `main.cpp`: desktop application entry

@@ -123,9 +123,10 @@ scripts/run-design-lab.sh --test
 QT_SCALE_FACTOR=2 LM_DESIGN_EVIDENCE="$PWD/.local/design-lab-dpr2" scripts/run-design-lab.sh --test
 ```
 
-当前 CTest 有 10 个入口，包括旧 architecture-runtime、编译资源 smoke、fixtures，
+Foundation v1 有 10 个 CTest 入口；当前 v2 有 13 个，保留旧 architecture-runtime、编译资源 smoke、fixtures，
 新增 runtime manifest、保存/崩溃/停止安全、真实输入、正文 accessibility 子集，
-Design Lab 和真实保存保护 UI。真实 GUI 测试需串行运行，不可并行争抢桌面焦点。
+Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publisher safety。
+真实 GUI 测试需串行运行，不可并行争抢桌面焦点。
 同一 build 目录也只允许一个 Ninja 进程，避免 archive 生成竞争。
 
 完整结果与未解除条件见 [Foundation status](foundation-status.md)；组件场景与

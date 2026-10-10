@@ -17,15 +17,21 @@ transport QThread owns QProcess/local channel. The isolated helper IPC thread
 queues all native work to one LOK thread. The worker owns Office/Document RAII.
 Each poll executes one operation; nested native yield cannot reenter the next
 operation. Immutable callback epochs and session generations discard old work.
-IPC protocol v2 pairs the exact helper with the application.
+IPC protocol v3 pairs the exact helper with the application. A 4 MiB tile batch
+occupies one session flight until its ACK, including cancellation; epoch,
+revision and ticket fence the reply. Socket queues are bounded to 8 MiB and
+operation/pending queues to 128. Disconnect or helper death clears the flight.
 
 ## Save fence and protected actions
 
 Dirty intent is recorded before enqueueing edits, covering the interval before
 Core's `.uno:ModifiedStatus` callback arrives. Editing commands, paste, character
 keys and composition conservatively protect the document. Navigation/copy do
-not mark edits. Cancelled composition/no-op mutations may leave a conservative
-dirty flag until successful save; false-clean is not accepted to optimize UX.
+not mark edits. Native-proven no-op Undo/Redo, text Cut without selection,
+rejected replacement and empty-history deletion can release only their own
+intent guard. Cancelled asynchronous composition and unknown/failed UNO
+operations retain an explicit unknown dirty reason until confirmed save;
+false-clean is not accepted to optimize UX.
 
 A save has a unique request ID, document epoch and edit generation. Only its
 matching successful native `saveAs` confirmation can clear dirty, and only if no
@@ -84,5 +90,6 @@ save fence, ODT readback, real paragraph context, SIGSTOP→pending save→SIGKI
 failed recovery, new-PID restart, explicit normal Stopped/restart, cold/repeated
 stop and destruction while a stalled helper is stopping. Existing
 80-reopen/native rendering/clipboard/ODT-DOCX tests remain. Final evidence and
-counts are collected in foundation-status.md. No power-loss fsync/atomic-save,
+counts are collected in [integration review v2](integration-review-v2.md) and the
+historical foundation-status.md. No power-loss fsync/atomic-save,
 whole-document autosave, OS-killed GUI or arbitrary Core-hang recovery claim is made.

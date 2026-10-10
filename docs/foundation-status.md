@@ -167,3 +167,13 @@ GUI/helper RSS 286.5/237.6 MiB。1,000 万 cell lazy table 创建 234 delegates�
 [Design Lab run guide](ui/design-lab-development.md)、[ADR-002](decisions/ADR-002-runtime-and-ui-boundaries.md)。
 
 当前停在这个阶段性基础交付；没有 push 或 merge main。
+
+## 2026-10-10 后续状态
+
+以上保留为 Foundation v1 的历史证据。后续 Qt root candidate、IPC/cache/dirty/
+invalidation、官方 Classic 布局与实际 GitHub 截图发布已在
+[Integration review v2](integration-review-v2.md) 汇总：最终 CTest 13/13，
+Wayland/Vulkan 13/13，code/preview 独立分支已发布。main 与 Flutter archive 未修改。
+原 48 MiB 固定缓存与 no-op dirty 的限制已被 v2 有界 visible 策略/native proof 修复；
+native-only 局部 invalidation、发行条件、全文 accessibility、高级 IME 和设备条件
+继续保留。架构结论仍是 **ACCEPT WITH CONDITIONS**，等待 Human 视觉审查和合并决定。
