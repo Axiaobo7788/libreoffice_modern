@@ -1,5 +1,9 @@
 # Git 治理、收敛方案与本轮验收
 
+本文件主体是 2026-10-10 治理实验的历史快照；其中“本轮”、停止及权限措辞
+只描述当次执行。当前授权与验证身份以 [STATE](STATE.md) 和实际 Git 为准。
+任务池 v2 允许会话内连续本地开发与安全归档；main/远端/PR 动作仍须批准。
+
 审计：2026-10-10，重新 `git fetch origin` 后核对全部 refs、祖先关系和 worktrees。
 精确远端快照见 [STATE](STATE.md)，原始审计 JSON 保留 ignored
 `.local/agent-governance-2026-10-10/`。本轮从最新已验证图标分支 `6c9430f`
