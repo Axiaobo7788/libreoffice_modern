@@ -133,3 +133,13 @@ Design Lab 和真实保存保护 UI。真实 GUI 测试需串行运行，不可�
 要求 bundled manifest，未知 Core build 不能借显式开发 override 绕过 ABI 校验。
 打包入口、哈希与依赖审查、移动测试见 [Runtime contract](runtime-contract.md)。
 即使使用显式 `--allow-unresolved` 完成本机 Writer 实验，也不能宣称可发行。
+
+## v2 editing and invalidation evidence
+
+Commands have ReadOnly, Navigation, Mutating and Conditional semantics. Immediate edit-generation guards remain in place; the helper can release an individual guard only after proving no native operation occurred (zero UndoCount/RedoCount, Cut without a text selection, rejected replacement, or unchanged deletion on an empty undo stack with identical native paragraph context). Core ModifiedStatus confirms modifications. A false ModifiedStatus or an unsuccessful asynchronous command cannot clear pending guards. Cancelled composition and unverified UNO operations retain an explicit unknown dirty state until a matching successful save. Read-only state comes from Core `.uno:ReadOnly`, tested using Writer's LoadReadonly document setting; Unix permissions and simultaneous independent LOK loaders did not reproduce this flag.
+
+Invalidation coordinates are document twips. The Writer parser accepts four fields a fifth part of 0/-1, or six fields with Writer mode 0; invalid, overflowing, EMPTY, other-part and unknown-mode payloads conservatively clear the cache. Regional eviction retains only images outside the affected rectangle. Geometry keys no longer include the global revision; QSG texture replacement checks QImage identity, while IPC still fences epoch, revision and ticket.
+
+The pinned runtime initially emitted no CALLBACK_INVALIDATE_TILES for small edits; later page reflow produced a six-field rectangle, but a following Bold command still produced no rectangle. Public paintTile registers painted bounds in upstream source. The failed trials with both paintTile and paintPartTile are retained in ignored evidence. Because native rectangle emission was incomplete, native text/context/caret and mutating command completion events also trigger conservative full invalidation. Tests compare cached images after text/line/page and image/table reflow and global formatting with independent fresh native paint. Regional callback injection verifies eviction, but does not certify real Core regional emission. Native rectangle parsing is implemented; complete native-only regional refresh is not accepted.
+
+Tests use unique owned document copies and profiles. A killed helper left a lock beside the original shared fixture; this negative evidence is retained, and subsequent regression uses new copies rather than removing unknown locks or touching personal documents.

@@ -38,12 +38,16 @@ int main(int argc, char **argv) {
       socket.flush();
       app.quit();
     });
-    QObject::connect(
-        worker, &lm::LibreOfficeWorker::opened, &app,
-        [&](quint64 e, QSize s, int n, double ms, QString version) {
-          send(lm::Message::Opened, e,
-               {{"size", s}, {"parts", n}, {"ms", ms}, {"version", version}});
-        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::opened, &app,
+                     [&](quint64 e, QSize s, int n, double ms, QString version,
+                         bool readOnly) {
+                       send(lm::Message::Opened, e,
+                            {{"size", s},
+                             {"parts", n},
+                             {"ms", ms},
+                             {"version", version},
+                             {"readOnly", readOnly}});
+                     });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
                        send(lm::Message::Failed, e, {{"error", error}});
@@ -58,6 +62,12 @@ int main(int argc, char **argv) {
                        send(lm::Message::ReplacementResult, e,
                             {{"error", error}});
                      });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::editUnchanged, &app,
+        [&](quint64 e, quint64 intent, const QString &reason) {
+          send(lm::Message::EditUnchanged, e,
+               {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::initialized, &app,
                      [&](quint64 e) { send(lm::Message::Initialized, e, {}); });
     QObject::connect(
@@ -161,12 +171,14 @@ int main(int argc, char **argv) {
               }
               case Message::Command:
                 worker->command(data.value("uno").toString(),
-                                data.value("args").toByteArray());
+                                data.value("args").toByteArray(),
+                                data.value("intent").toULongLong());
                 break;
               case Message::Key:
                 worker->key(data.value("type").toInt(),
                             data.value("character").toInt(),
-                            data.value("code").toInt());
+                            data.value("code").toInt(),
+                            data.value("intent").toULongLong());
                 break;
               case Message::Mouse:
                 worker->mouse(data.value("type").toInt(),
@@ -184,7 +196,8 @@ int main(int argc, char **argv) {
                               data.value("mime").toByteArray());
                 break;
               case Message::Copy:
-                worker->copy(data.value("cut").toBool());
+                worker->copy(data.value("cut").toBool(),
+                             data.value("intent").toULongLong());
                 break;
               case Message::Selection:
                 worker->selection();
@@ -202,7 +215,8 @@ int main(int argc, char **argv) {
                 worker->replaceTextContext(
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("from").toInt(), data.value("length").toInt(),
-                    data.value("commit").toString());
+                    data.value("commit").toString(),
+                    data.value("intent").toULongLong());
                 break;
               case Message::SelectionHandle:
                 worker->setSelectionHandle(data.value("start").toBool(),

@@ -1,0 +1,269 @@
+#define LOK_USE_UNSTABLE_API
+#include "document/DocumentSession.h"
+#include "engine/TileInvalidation.h"
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include <QDir>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+class LogicHardeningTests : public QObject {
+  Q_OBJECT
+  QTemporaryDir work;
+  std::unique_ptr<lm::DocumentSession> session;
+  int documentNumber = 0;
+  void open(const QString &path) {
+    const auto copy =
+        work.path() + QString("/document-%1.odt").arg(++documentNumber);
+    QVERIFY(QFile::copy(path, copy));
+    session->open(QUrl::fromLocalFile(copy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             20000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+  }
+  void barrier() {
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+  }
+private slots:
+  void initTestCase() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/profile";
+    session = std::make_unique<lm::DocumentSession>(config);
+  }
+  void noOpUndoRedoCut() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    session->command(".uno:Undo");
+    session->command(".uno:Redo");
+    session->copy(true);
+    QVERIFY(session->dirty()); // asynchronous guard is immediate
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+    QVERIFY(!session->dirtyStateUnknown());
+    session->command(".uno:SelectAll");
+    session->copy(false);
+    barrier();
+    QVERIFY(!session->dirty());
+  }
+  void emptyBoundaryDelete() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("blank validation.odt"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1283);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1286);
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+    QVERIFY(!session->dirtyStateUnknown());
+  }
+  void failedCommandRetainsUnknown() {
+    session->command(".uno:LMGuaranteedNonexistentCommand");
+    barrier();
+    QVERIFY(session->dirty());
+    QVERIFY(session->dirtyStateUnknown());
+    QVERIFY(!session->dirtyStateReason().isEmpty());
+    // Failed asynchronous UNO dispatch is not proof of no partial mutation.
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(QUrl::fromLocalFile(work.path() + "/confirmed.odt"));
+    QTRY_VERIFY(!saved.isEmpty());
+    QVERIFY(saved.last().first().toBool());
+    QVERIFY(!session->dirty());
+  }
+  void cancelledCompositionIsConservative() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("blank validation.odt"));
+    session->composition(LOK_EXT_TEXTINPUT, "temporary preedit");
+    session->composition(LOK_EXT_TEXTINPUT, "");
+    session->composition(LOK_EXT_TEXTINPUT_END, "");
+    barrier();
+    QVERIFY(session->dirty());
+    QVERIFY(!session->dirtyStateReason().isEmpty());
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->command(".uno:SelectAll");
+    session->requestSelection();
+    QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last().first().toString().trimmed(), QString());
+    // The public API posts composition asynchronously; cancellation cannot
+    // certify global document state. Keep the unknown guard until save.
+  }
+  void rejectedReplacementRemainsClean() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY(session->textContextValid());
+    const auto text = session->surroundingText();
+    const auto cursor = session->cursorPosition();
+    QSignalSpy rejected(session.get(),
+                        &lm::DocumentSession::replacementRejected);
+    QVERIFY(session->replaceTextContext(text, cursor, 1, 1, "invalid range"));
+    QTRY_VERIFY(!rejected.isEmpty());
+    QTRY_VERIFY(!session->dirty());
+    QVERIFY(!session->replaceTextContext("stale text", cursor, -1, 1, "stale"));
+    QVERIFY(!session->dirty());
+  }
+  void invalidationPayloads() {
+    QCOMPARE(lm::tileDirtyRegion("10, 20, 30, 40"),
+             std::optional(QRect(10, 20, 30, 40)));
+    QVERIFY(lm::tileDirtyRegion("10,20,30,40,-1"));
+    QVERIFY(lm::tileDirtyRegion("10,20,30,40,0"));
+    QVERIFY(lm::tileDirtyRegion("10,20,30,40,0,0"));
+    for (const auto &payload :
+         {"EMPTY", "EMPTY,0", "10,20,30,40,3", "10,20,30,40,0,1",
+          "2147483640,0,100,1", "0,0,-1,1", "nonsense"})
+      QVERIFY(!lm::tileDirtyRegion(payload));
+  }
+  void nativeReadOnlyFileIsVisible() {
+    const auto owned = work.path() + "/lock-regression.odt";
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("readonly validation.odt"),
+                        owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    QVERIFY(session->readOnly());
+    session->paste("must not write");
+    session->command(".uno:Bold");
+    session->copy(true);
+    session->composition(LOK_EXT_TEXTINPUT, "must not write");
+    session->key(LOK_KEYEVENT_KEYINPUT, 'x', 0);
+    barrier();
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+  }
+  void regionalCacheEviction() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    QList<lm::TileRequest> tiles{
+        {"left", QRect(0, 0, 4000, 4000), QSize(256, 256)},
+        {"right", QRect(4000, 0, 4000, 4000), QSize(256, 256)}};
+    session->setVisibleTiles(tiles);
+    QTRY_VERIFY(!session->tile("left").isNull() &&
+                !session->tile("right").isNull());
+    const auto left = session->tile("left");
+    QSignalSpy invalidations(session.get(),
+                             &lm::DocumentSession::tileInvalidationObserved);
+    // Deterministic callback payload injection: native Core emission itself
+    // is separately observed in the real-document test, never assumed here.
+    session->invalidate("4100,100,100,100,0");
+    QCOMPARE(session->tile("left"), left);
+    QVERIFY(session->tile("right").isNull());
+    QVERIFY(invalidations.last()[1].toBool());
+    QCOMPARE(invalidations.last()[2].toInt(), 1);
+    session->setVisibleTiles(tiles);
+    QTRY_VERIFY(!session->tile("right").isNull());
+    session->invalidate("EMPTY");
+    QVERIFY(session->tile("left").isNull());
+    QVERIFY(session->tile("right").isNull());
+    QVERIFY(!invalidations.last()[1].toBool());
+  }
+  void realInvalidationMatchesFreshPaint_data() {
+    QTest::addColumn<QString>("fixture");
+    QTest::newRow("text-line-page-reflow") << QString("多页 validation.odt");
+    QTest::newRow("image-table-reflow") << QString("layout validation.odt");
+  }
+  void realInvalidationMatchesFreshPaint() {
+    QFETCH(QString, fixture);
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath(fixture));
+    QList<lm::TileRequest> visible;
+    for (int y = 0; y < 12; ++y)
+      for (int x = 0; x < 3; ++x)
+        visible.append({QString("region-%1-%2").arg(x).arg(y),
+                        QRect(x * 4000, y * 4000, 4000, 4000),
+                        QSize(256, 256)});
+    auto complete = [&](const QList<lm::TileRequest> &tiles) {
+      for (const auto &t : tiles)
+        if (session->tile(t.key).isNull())
+          return false;
+      return session->pendingTileCount() == 0;
+    };
+    session->setViewport(QRect(0, 0, 12000, 48000), QSize(256, 256),
+                         QSize(4000, 4000));
+    session->setVisibleTiles(visible);
+    QTRY_VERIFY_WITH_TIMEOUT(complete(visible), 10000);
+    QSignalSpy invalidations(session.get(),
+                             &lm::DocumentSession::tileInvalidationObserved);
+    const QStringList edits{
+        "x", " text crossing the current line " + QString(600, 'w'),
+        QString("page reflow\n").repeated(150)};
+    for (const auto &edit : edits) {
+      QList<QImage> prior;
+      for (const auto &t : visible)
+        prior.append(session->tile(t.key));
+      session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(1500, 1500), 1, 1,
+                     0);
+      session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(1500, 1500), 1, 1, 0);
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+      barrier();
+      QTRY_VERIFY(session->textContextValid());
+      session->paste(edit);
+      barrier();
+      QTRY_VERIFY_WITH_TIMEOUT(
+          session->dirty() && !session->dirtyStateUnknown(), 10000);
+      QSignalSpy completed(session.get(), &lm::DocumentSession::commandResult);
+      session->command(".uno:SelectAll");
+      QTRY_VERIFY(!completed.isEmpty());
+      QSignalSpy readback(session.get(), &lm::DocumentSession::selectionReady);
+      session->requestSelection();
+      QTRY_VERIFY(!readback.isEmpty());
+      const auto text = readback.last().first().toString();
+      qInfo() << "readback length" << text.size() << "expected" << edit.size()
+              << "last text" << text.right(100);
+      // Writer selection omits a terminal paragraph separator. Verify every
+      // inserted character and paragraph, with that native normalization.
+      QVERIFY(text.contains(edit.endsWith('\n') ? edit.chopped(1) : edit));
+      QTRY_VERIFY(!invalidations.isEmpty());
+      session->setVisibleTiles(visible);
+      QTRY_VERIFY_WITH_TIMEOUT(complete(visible), 15000);
+      QList<QImage> actual;
+      for (const auto &t : visible)
+        actual.append(session->tile(t.key));
+      bool changed = false;
+      for (int i = 0; i < actual.size(); ++i)
+        changed |= actual[i] != prior[i];
+      QVERIFY(changed);
+      auto fresh = visible;
+      for (auto &t : fresh)
+        t.key.prepend(QString::number(session->revision()) + "/oracle/");
+      session->setVisibleTiles(fresh);
+      QTRY_VERIFY_WITH_TIMEOUT(complete(fresh), 15000);
+      for (int i = 0; i < fresh.size(); ++i)
+        QCOMPARE(actual[i], session->tile(fresh[i].key));
+      session->setVisibleTiles(visible);
+      QTRY_VERIFY_WITH_TIMEOUT(complete(visible), 15000);
+      for (const auto &event : invalidations)
+        qInfo() << "invalidation event (empty payload = conservative fallback)"
+                << event;
+      invalidations.clear();
+    }
+    // A document-wide format change after reflow, followed by a document
+    // switch, must also discard all old images and preserve save guards.
+    const auto revision = session->revision();
+    session->command(".uno:SelectAll");
+    barrier();
+    session->command(".uno:Bold");
+    barrier();
+    QTRY_VERIFY(session->revision() > revision);
+    session->setVisibleTiles(visible);
+    QTRY_VERIFY_WITH_TIMEOUT(complete(visible), 15000);
+    QList<QImage> styled;
+    for (const auto &t : visible)
+      styled.append(session->tile(t.key));
+    auto oracle = visible;
+    for (auto &t : oracle)
+      t.key.prepend("styled-oracle/");
+    session->setVisibleTiles(oracle);
+    QTRY_VERIFY_WITH_TIMEOUT(complete(oracle), 15000);
+    for (int i = 0; i < oracle.size(); ++i)
+      QCOMPARE(styled[i], session->tile(oracle[i].key));
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("blank validation.odt"));
+    QVERIFY(session->tile(oracle.first().key).isNull());
+    QVERIFY(!session->dirty());
+  }
+  void cleanupTestCase() { session.reset(); }
+};
+QTEST_MAIN(LogicHardeningTests)
+#include "LogicHardeningTests.moc"

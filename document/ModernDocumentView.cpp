@@ -15,6 +15,7 @@ namespace {
 class TileNode : public QSGSimpleTextureNode {
 public:
   QString key;
+  qint64 imageKey = 0;
 };
 int modifiers(Qt::KeyboardModifiers m) {
   return (m.testFlag(Qt::ShiftModifier) ? 0x1000 : 0) |
@@ -355,8 +356,7 @@ void ModernDocumentView::refresh() {
        y < qMin(size.height(), end.y() + 1); y += tileTwips)
     for (int x = qMax(0, start.x() / tileTwips) * tileTwips;
          x < qMin(size.width(), end.x() + 1); x += tileTwips) {
-      const auto key = QString("%1/%2/%3/%4/%5/%6")
-                           .arg(m_session->revision())
+      const auto key = QString("%1/%2/%3/%4/%5")
                            .arg(tileTwips)
                            .arg(dpr)
                            .arg(x)
@@ -400,10 +400,17 @@ QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
     if (!node) {
       node = new TileNode;
       node->key = t.key;
+      node->imageKey = t.image.cacheKey();
       node->setTexture(window()->createTextureFromImage(t.image));
       node->setOwnsTexture(true);
       node->setFiltering(QSGTexture::Linear);
       root->appendChildNode(node);
+    }
+    if (node->imageKey != t.image.cacheKey()) {
+      auto *previous = node->texture();
+      node->setTexture(window()->createTextureFromImage(t.image));
+      node->imageKey = t.image.cacheKey();
+      delete previous;
     }
     node->setRect(t.rect);
   }
@@ -619,7 +626,7 @@ QVariant ModernDocumentView::inputMethodQuery(Qt::InputMethodQuery q) const {
                        // paragraph.
   switch (q) {
   case Qt::ImEnabled:
-    return m_session && m_session->ready();
+    return m_session && m_session->ready() && !m_session->readOnly();
   case Qt::ImCursorRectangle:
     return m_caret;
   case Qt::ImAnchorRectangle:

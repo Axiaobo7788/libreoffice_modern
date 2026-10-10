@@ -57,7 +57,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       return;
     m_lastReady = m_session->ready();
     for (auto *c : m_commands) {
-      c->enabled = m_session->ready();
+      c->enabled = m_session->ready() &&
+                   (!m_session->readOnly() || c->id == "edit.copy" ||
+                    c->id == "edit.selectAll");
       if (!c->enabled) {
         c->checked = false;
         c->value.clear();
@@ -102,7 +104,9 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
       if (value == "disabled")
         c->enabled = false;
       else if (value == "enabled")
-        c->enabled = m_session->ready();
+        c->enabled = m_session->ready() &&
+                     (!m_session->readOnly() || c->id == "edit.copy" ||
+                      c->id == "edit.selectAll");
       else if (value == "true" || value == "false")
         c->checked = value == "true";
       emit c->stateChanged();
@@ -148,7 +152,9 @@ void CommandRegistry::addSyntheticCommands(int count) {
     c->icon = "test";
     c->category = "Synthetic";
     c->context = "document";
-    c->enabled = m_session->ready();
+    c->enabled =
+        m_session->ready() && (!m_session->readOnly() || c->id == "edit.copy" ||
+                               c->id == "edit.selectAll");
     c->shortcut =
         QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::AltModifier,
                                      Qt::Key(0xE000 + i)))

@@ -1,4 +1,5 @@
 #include "DocumentSession.h"
+#include "engine/TileInvalidation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFileInfo>
@@ -29,10 +30,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   });
   connect(m_engine, &LibreOfficeEngine::opened, this,
           [this](quint64 epoch, QSize size, int, double ms,
-                 const QString &version) {
+                 const QString &version, bool readOnly) {
             if (epoch != m_epoch)
               return;
             m_ready = true;
+            m_readOnly = readOnly;
             m_lifecycle = DocumentOpen;
             m_size = size;
             m_openMs = ms;
@@ -102,6 +104,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             pumpTiles();
           });
+  connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
+          [this](quint64 epoch, quint64 intent, const QString &reason) {
+            if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
+              return;
+            m_dirtyReason = reason;
+            // Only remove a guard for an operation the native worker proved
+            // never mutated. Other pending edits and confirmed Core changes
+            // remain protected, regardless of acknowledgment order.
+            m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            if (!savePending())
+              m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            emit changed();
+          });
   connect(m_engine, &LibreOfficeEngine::selectionReady, this,
           [this](quint64 e, const QString &text) {
             if (e == m_epoch)
@@ -125,8 +142,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_error.clear();
               m_path = m_savePath;
               m_title = QFileInfo(m_path).fileName();
-              if (m_editGeneration == m_saveGeneration)
-                m_dirty = false;
+              if (m_editGeneration == m_saveGeneration) {
+                m_dirty = m_confirmedDirty = false;
+                m_unconfirmedEdits.clear();
+                m_dirtyReason.clear();
+              }
             } else {
               m_error = "Save failed; unsaved changes remain in the helper";
             }
@@ -145,7 +165,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (e != m_epoch)
               return;
             const auto object = QJsonDocument::fromJson(paragraph).object();
-            m_contextText = object.value("content").toString();
+            const auto content = object.value("content").toString();
+            if (object.contains("content") && content != m_contextText)
+              invalidate();
+            m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
             const auto start =
@@ -253,6 +276,7 @@ void DocumentSession::resetDocument() {
   ++m_epoch;
   ++*m_latest;
   m_ready = false;
+  m_readOnly = false;
   m_visible.clear();
   m_flight.clear();
   m_flightTicket = 0;
@@ -262,7 +286,10 @@ void DocumentSession::resetDocument() {
   m_title.clear();
   m_path.clear();
   m_engineInitialized = false;
-  m_dirty = false;
+  m_dirty = m_confirmedDirty = false;
+  m_visualEditPending = false;
+  m_unconfirmedEdits.clear();
+  m_dirtyReason.clear();
   m_saveRequest = 0;
   m_recoveryRequired = false;
   m_contextText.clear();
@@ -278,28 +305,49 @@ void DocumentSession::resetDocument() {
   emit changed();
   emit caretChanged();
 }
-void DocumentSession::markEdited() {
-  // Conservative intent protection covers edits before asynchronous Core state
-  // reaches the GUI. Navigation is excluded; Core may additionally mark dirty.
-  ++m_editGeneration;
+DocumentSession::CommandSemantics
+DocumentSession::commandSemantics(const QString &uno) {
+  if (uno == ".uno:Copy")
+    return ReadOnly;
+  if (uno == ".uno:SelectAll")
+    return Navigation;
+  // These are the already verified registry operations. Unknown commands are
+  // conditional, never guessed to be navigation based on their spelling.
+  if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" ||
+      uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
+      uno == ".uno:RightPara" || uno == ".uno:StyleApply")
+    return Mutating;
+  return Conditional;
+}
+quint64 DocumentSession::markEdited() {
+  const auto intent = ++m_editGeneration;
+  m_unconfirmedEdits.insert(intent);
+  m_visualEditPending = true;
+  if (m_unconfirmedEdits.size() > 128) {
+    // Preserve the guard under overload; compact to an unresolved sentinel.
+    m_unconfirmedEdits.clear();
+    m_unconfirmedEdits.insert(0);
+  }
+  m_dirtyReason = "Edit intent awaits authoritative native confirmation";
   m_dirty = true;
   if (!savePending())
     m_lifecycle = Editing;
   emit changed();
+  return intent;
 }
 bool DocumentSession::replaceTextContext(const QString &expectedText,
                                          int expectedCursor, int from,
                                          int length, const QString &commit) {
-  if (!textContextValid() || expectedText != m_contextText ||
+  if (m_readOnly || !textContextValid() || expectedText != m_contextText ||
       expectedCursor != m_contextCursor) {
     emit replacementRejected(
         "Current document context is unavailable or stale");
     return false;
   }
-  markEdited();
+  const auto intent = markEdited();
   QMetaObject::invokeMethod(m_engine, [=, this] {
     m_engine->replaceTextContext(expectedText, expectedCursor, from, length,
-                                 commit);
+                                 commit, intent);
   });
   return true;
 }
@@ -308,12 +356,28 @@ void DocumentSession::setSelectionHandle(bool start, QPoint twips) {
     QMetaObject::invokeMethod(
         m_engine, [=, this] { m_engine->setSelectionHandle(start, twips); });
 }
-void DocumentSession::invalidate() {
+void DocumentSession::invalidate(const QByteArray &payload) {
   ++m_revision;
-  ++*m_latest;
-  m_cache.clear();
-  m_visibleImages.clear();
   cancelRendering();
+  const auto region = tileDirtyRegion(payload);
+  int evicted = 0;
+  if (region && m_ready) {
+    for (const auto &r : m_visible)
+      if (r.twips.intersects(*region))
+        evicted += m_visibleImages.remove(r.key);
+    for (const auto &key : m_cache.keys())
+      if (const auto *tile = m_cache.object(key);
+          tile && tile->twips.intersects(*region)) {
+        m_cache.remove(key);
+        ++evicted;
+      }
+  } else {
+    evicted = m_cache.size() + m_visibleImages.size();
+    m_cache.clear();
+    m_visibleImages.clear();
+  }
+  emit tileInvalidationObserved(payload, region.has_value() && m_ready,
+                                evicted);
   emit invalidated();
 }
 void DocumentSession::cancelRendering() {
@@ -328,7 +392,7 @@ QImage DocumentSession::tile(const QString &key) const {
   const auto *cached =
       it == m_visibleImages.cend() ? m_cache.object(key) : nullptr;
   const QImage image = it != m_visibleImages.cend() ? it.value()
-                       : cached                     ? *cached
+                       : cached                     ? cached->image
                                                     : QImage();
   image.isNull() ? ++m_cacheMisses : ++m_cacheHits;
   return image;
@@ -377,8 +441,12 @@ void DocumentSession::setVisibleTiles(const QList<TileRequest> &requests) {
     for (auto it = m_visibleImages.begin(); it != m_visibleImages.end();) {
       if (!keys.contains(it.key())) {
         const auto image = it.value();
-        m_cache.insert(it.key(), new QImage(image),
-                       int(image.sizeInBytes() / 1024));
+        const auto prior = std::find_if(
+            m_visible.begin(), m_visible.end(),
+            [&](const TileRequest &r) { return r.key == it.key(); });
+        if (prior != m_visible.end())
+          m_cache.insert(it.key(), new CachedTile{image, prior->twips},
+                         int(image.sizeInBytes() / 1024));
         it = m_visibleImages.erase(it);
       } else
         ++it;
@@ -386,7 +454,7 @@ void DocumentSession::setVisibleTiles(const QList<TileRequest> &requests) {
     for (const auto &r : requests)
       if (!m_visibleImages.contains(r.key))
         if (const auto *image = m_cache.object(r.key)) {
-          m_visibleImages.insert(r.key, *image);
+          m_visibleImages.insert(r.key, image->image);
           m_cache.remove(r.key);
         }
     m_visible = requests;
@@ -426,23 +494,31 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
-  if (m_ready) {
-    if (uno != ".uno:SelectAll" && uno != ".uno:Copy")
-      markEdited();
-    QMetaObject::invokeMethod(
-        m_engine, [this, uno, args] { m_engine->command(uno, args); });
-  }
+  if (!m_ready)
+    return;
+  const auto semantics = commandSemantics(uno);
+  if (m_readOnly && semantics != ReadOnly && semantics != Navigation)
+    return;
+  const quint64 intent =
+      semantics == ReadOnly || semantics == Navigation ? 0 : markEdited();
+  QMetaObject::invokeMethod(m_engine, [this, uno, args, intent] {
+    m_engine->command(uno, args, intent);
+  });
 }
 void DocumentSession::key(int type, int character, int code) {
-  if (m_ready) {
-    const int base = code & 0x0fff;
-    if (type == LOK_KEYEVENT_KEYINPUT &&
-        (character || base == 1280 || base == 1283 || base == 1286))
-      markEdited();
-    QMetaObject::invokeMethod(m_engine, [this, type, character, code] {
-      m_engine->key(type, character, code);
-    });
-  }
+  if (!m_ready)
+    return;
+  const int base = code & 0x0fff;
+  if (m_readOnly && (character || base == 1280 || base == 1283 || base == 1286))
+    return;
+  const quint64 intent =
+      type == LOK_KEYEVENT_KEYINPUT &&
+              (character || base == 1280 || base == 1283 || base == 1286)
+          ? markEdited()
+          : 0;
+  QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent] {
+    m_engine->key(type, character, code, intent);
+  });
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
@@ -452,7 +528,7 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (m_ready) {
+  if (m_ready && !m_readOnly) {
     if (!text.isEmpty())
       markEdited();
     QMetaObject::invokeMethod(
@@ -460,7 +536,7 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
-  if (m_ready) {
+  if (m_ready && !m_readOnly && !text.isEmpty()) {
     markEdited();
     QMetaObject::invokeMethod(m_engine, [this, text] {
       m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8");
@@ -469,27 +545,35 @@ void DocumentSession::paste(const QString &text) {
 }
 void DocumentSession::pasteClipboard() {
   const auto *data = QGuiApplication::clipboard()->mimeData();
-  if (!data || !m_ready)
+  if (!data || !m_ready || m_readOnly)
     return;
   const QByteArray mime = data->hasHtml()
                               ? QByteArray("text/html")
                               : QByteArray("text/plain;charset=utf-8");
   const auto bytes = (data->hasHtml() ? data->html() : data->text()).toUtf8();
+  if (bytes.isEmpty())
+    return;
   markEdited();
   QMetaObject::invokeMethod(
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (m_ready) {
-    if (cut)
-      markEdited();
-    QMetaObject::invokeMethod(m_engine, [this, cut] { m_engine->copy(cut); });
+  if (m_ready && (!cut || !m_readOnly)) {
+    const auto intent = cut ? markEdited() : 0;
+    QMetaObject::invokeMethod(
+        m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
 }
 void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending())
     return;
+  if (m_readOnly && path == m_path) {
+    m_error = "Document is read-only; choose Save As to a new file";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   const auto suffix = QFileInfo(path).suffix().toLower();
   if (suffix != "odt" && suffix != "docx") {
     m_error = "Save format is not implemented; choose ODT or DOCX";
@@ -527,17 +611,31 @@ void DocumentSession::requestSelection() {
 void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   switch (type) {
   case LOK_CALLBACK_INVALIDATE_TILES:
-    invalidate();
+    m_visualEditPending = false;
+    invalidate(payload);
     break;
   case LOK_CALLBACK_DOCUMENT_SIZE_CHANGED: {
     const auto p = payload.split(',');
     if (p.size() >= 2) {
       m_size = QSize(p[0].trimmed().toInt(), p[1].trimmed().toInt());
+      invalidate();
       emit changed();
     }
     break;
   }
+  case LOK_CALLBACK_A11Y_FOCUS_CHANGED:
+  case LOK_CALLBACK_A11Y_CARET_CHANGED:
+  case LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED:
+    if (m_visualEditPending) {
+      invalidate();
+      m_visualEditPending = false;
+    }
+    break;
   case LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR: {
+    if (m_visualEditPending) {
+      invalidate();
+      m_visualEditPending = false;
+    }
     auto bytes = payload;
     if (payload.startsWith('{'))
       bytes = QJsonDocument::fromJson(payload)
@@ -558,17 +656,38 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0)
       emit commandState(QString::fromUtf8(payload.left(i)),
                         QString::fromUtf8(payload.mid(i + 1)));
-    if (payload == ".uno:ModifiedStatus=true" && !m_dirty) {
-      m_dirty = true;
+    if (payload == ".uno:ModifiedStatus=true") {
+      if (!m_dirty)
+        ++m_editGeneration;
+      m_dirty = m_confirmedDirty = true;
+      invalidate();
+      m_dirtyReason = "LibreOffice reports the document modified";
       if (!savePending())
         m_lifecycle = Editing;
       emit changed();
     }
+    if (payload == ".uno:ModifiedStatus=false") {
+      m_confirmedDirty = false;
+      if (m_dirty && m_unconfirmedEdits.isEmpty())
+        m_unconfirmedEdits.insert(0);
+      if (m_dirty)
+        m_dirtyReason = "Core reports clean; unresolved intents still protect "
+                        "unsaved state";
+      emit changed();
+    }
     break;
   }
-  case LOK_CALLBACK_UNO_COMMAND_RESULT:
+  case LOK_CALLBACK_UNO_COMMAND_RESULT: {
+    const auto result = QJsonDocument::fromJson(payload).object();
+    const auto semantics =
+        commandSemantics(result.value("commandName").toString());
+    if (semantics == Mutating || semantics == Conditional) {
+      invalidate();
+      m_visualEditPending = false;
+    }
     emit commandResult(payload);
     break;
+  }
   case LOK_CALLBACK_CONTEXT_MENU:
     emit contextMenuRequested();
     break;

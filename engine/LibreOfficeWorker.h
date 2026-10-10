@@ -24,23 +24,24 @@ public:
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
-  void command(const QString &uno, const QByteArray &args);
-  void key(int type, int character, int code);
+  void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void key(int type, int character, int code, quint64 intent = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime);
-  void copy(bool cut);
+  void copy(bool cut, quint64 intent = 0);
   void selection();
   void save(const QString &path, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
   void refreshTextContext();
   void replaceTextContext(const QString &expected, int cursor, int from,
-                          int length, const QString &commit);
+                          int length, const QString &commit,
+                          quint64 intent = 0);
   void setSelectionHandle(bool start, QPoint twips);
   void enqueue(std::function<void()> operation);
 signals:
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
-              QString version);
+              QString version, bool readOnly);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -52,6 +53,7 @@ signals:
   void textContext(quint64 epoch, QByteArray paragraph, int cursor);
   void replacementResult(quint64 epoch, QString error);
   void initialized(quint64 epoch);
+  void editUnchanged(quint64 epoch, quint64 intent, QString reason);
 
 private:
   struct OfficeDelete {
@@ -65,6 +67,8 @@ private:
     quint64 epoch;
   };
   static void onCallback(int type, const char *payload, void *context);
+  int historyCount(bool redo = false) const;
+  QByteArray paragraphSnapshot() const;
   void runLoop();
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);

@@ -61,7 +61,7 @@ void LibreOfficeEngine::start() {
             &LibreOfficeEngine::receive);
     connect(m_channel, &EngineChannel::protocolError, this,
             [this](const QString &e) {
-              emit failed(m_epoch, e);
+              emit failed(m_epoch, "LOK helper protocol: " + e);
               m_process->kill();
             });
     for (const auto &p : m_pending)
@@ -219,11 +219,16 @@ void LibreOfficeEngine::cancelPaint(quint64 ticket) {
   if (m_channel)
     send(Message::CancelPaint, {{"ticket", QVariant::fromValue(ticket)}});
 }
-void LibreOfficeEngine::command(const QString &uno, const QByteArray &args) {
-  send(Message::Command, {{"uno", uno}, {"args", args}});
+void LibreOfficeEngine::command(const QString &uno, const QByteArray &args,
+                                quint64 intent) {
+  send(Message::Command,
+       {{"uno", uno}, {"args", args}, {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::key(int t, int c, int k) {
-  send(Message::Key, {{"type", t}, {"character", c}, {"code", k}});
+void LibreOfficeEngine::key(int t, int c, int k, quint64 intent) {
+  send(Message::Key, {{"type", t},
+                      {"character", c},
+                      {"code", k},
+                      {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m) {
   send(Message::Mouse, {{"type", t},
@@ -239,7 +244,9 @@ void LibreOfficeEngine::composition(int type, const QString &text) {
 void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime) {
   send(Message::Paste, {{"bytes", bytes}, {"mime", mime}});
 }
-void LibreOfficeEngine::copy(bool cut) { send(Message::Copy, {{"cut", cut}}); }
+void LibreOfficeEngine::copy(bool cut, quint64 intent) {
+  send(Message::Copy, {{"cut", cut}, {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::selection() { send(Message::Selection); }
 void LibreOfficeEngine::save(const QString &path, quint64 request) {
   send(Message::Save,
@@ -251,12 +258,14 @@ void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
 }
 void LibreOfficeEngine::replaceTextContext(const QString &expected, int cursor,
                                            int from, int length,
-                                           const QString &commit) {
+                                           const QString &commit,
+                                           quint64 intent) {
   send(Message::ReplaceContext, {{"text", expected},
                                  {"cursor", cursor},
                                  {"from", from},
                                  {"length", length},
-                                 {"commit", commit}});
+                                 {"commit", commit},
+                                 {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::setSelectionHandle(bool start, QPoint twips) {
   send(Message::SelectionHandle, {{"start", start}, {"point", twips}});
@@ -268,7 +277,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     if (epoch == m_epoch)
       m_openPending = false;
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
-                p.value("ms").toDouble(), p.value("version").toString());
+                p.value("ms").toDouble(), p.value("version").toString(),
+                p.value("readOnly").toBool());
     break;
   case Message::Failed:
     if (epoch == m_epoch)
@@ -298,6 +308,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ReplacementResult:
     emit replacementResult(epoch, p.value("error").toString());
+    break;
+  case Message::EditUnchanged:
+    emit editUnchanged(epoch, p.value("intent").toULongLong(),
+                       p.value("reason").toString());
     break;
   case Message::Initialized:
     emit initialized(epoch);

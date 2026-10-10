@@ -101,6 +101,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   auto *c = static_cast<CallbackContext *>(data);
   if (c->epoch != c->engine->m_epoch)
     return;
+  if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
+    qInfo() << "LOK callback" << type
+            << QByteArray(payload ? payload : "").left(400);
   if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED)
     c->engine->m_nonTextContext = true;
   else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
@@ -207,8 +210,19 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
   long w = 0, h = 0;
   d->pClass->getDocumentSize(d, &w, &h);
   char *version = o->pClass->getVersionInfo(o);
+  char *readOnlyJson = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto readOnlyObject =
+      QJsonDocument::fromJson(QByteArray(readOnlyJson ? readOnlyJson : ""))
+          .object();
+  free(readOnlyJson);
+  if (!readOnlyObject.contains("success")) {
+    free(version);
+    emit failed(epoch, "Cannot establish native document read-only state");
+    return;
+  }
+  const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
-              clock.nsecsElapsed() / 1e6, QString::fromUtf8(version));
+              clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly);
   free(version);
   refreshTextContext();
 }
@@ -235,7 +249,8 @@ void LibreOfficeWorker::refreshTextContext() {
 }
 void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
                                            int from, int length,
-                                           const QString &commit) {
+                                           const QString &commit,
+                                           quint64 intent) {
   auto *d = m_document.get();
   QString error;
   if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
@@ -269,6 +284,8 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
       d->pClass->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT_END, "");
     }
   }
+  if (!error.isEmpty())
+    emit editUnchanged(m_epoch, intent, "Replacement rejected before mutation");
   emit replacementResult(m_epoch, error);
   refreshTextContext();
 }
@@ -326,13 +343,38 @@ void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
   }
   emit tiles(epoch, ticket, revision, result, clock.nsecsElapsed() / 1e6);
 }
-void LibreOfficeWorker::command(const QString &uno, const QByteArray &args) {
+int LibreOfficeWorker::historyCount(bool redo) const {
+  if (!m_document)
+    return -1;
+  char *raw = m_document->pClass->getCommandValues(
+      m_document.get(), redo ? ".uno:RedoCount" : ".uno:UndoCount");
+  bool valid = false;
+  const int count = QByteArray(raw ? raw : "").trimmed().toInt(&valid);
+  free(raw);
+  return valid ? count : -1;
+}
+QByteArray LibreOfficeWorker::paragraphSnapshot() const {
+  if (!m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getA11yFocusedParagraph))
+    return {};
+  char *raw = m_document->pClass->getA11yFocusedParagraph(m_document.get());
+  const QByteArray snapshot(raw ? raw : "");
+  free(raw);
+  return snapshot;
+}
+void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
+                                quint64 intent) {
+  if ((uno == ".uno:Undo" || uno == ".uno:Redo") &&
+      historyCount(uno == ".uno:Redo") == 0) {
+    emit editUnchanged(m_epoch, intent, "Native undo/redo history is empty");
+    return;
+  }
   if (auto *d = m_document.get())
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
 }
-void LibreOfficeWorker::key(int type, int character, int code) {
+void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
   if (auto *d = m_document.get()) {
     // Writer's delete/backspace accelerators otherwise enqueue a second UNO
     // dispatch, which can run after an immediately following IME commit.
@@ -342,8 +384,15 @@ void LibreOfficeWorker::key(int type, int character, int code) {
     if (type == LOK_KEYEVENT_KEYINPUT && !(code & 0xf000) &&
         (base == 1283 || base == 1286) &&
         LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
+      const auto before = paragraphSnapshot();
+      const int history = historyCount();
       d->pClass->removeTextContext(d, 0, base == 1283 ? 1 : 0,
                                    base == 1286 ? 1 : 0);
+      if (history == 0 && historyCount() == 0 && !before.isEmpty() &&
+          before == paragraphSnapshot())
+        emit editUnchanged(
+            m_epoch, intent,
+            "Synchronous delete left text and empty history unchanged");
     } else {
       d->pClass->postKeyEvent(d, type, character, code);
     }
@@ -362,8 +411,12 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
                                            text.toUtf8().constData());
 }
 void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime) {
-  if (auto *d = m_document.get())
-    d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
+  if (auto *d = m_document.get()) {
+    const bool result =
+        d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
+    if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
+      qInfo() << "LOK paste result" << result;
+  }
 }
 void LibreOfficeWorker::selection() {
   if (auto *d = m_document.get()) {
@@ -373,7 +426,7 @@ void LibreOfficeWorker::selection() {
     free(text);
   }
 }
-void LibreOfficeWorker::copy(bool cut) {
+void LibreOfficeWorker::copy(bool cut, quint64 intent) {
   if (auto *d = m_document.get()) {
     char *plain =
         d->pClass->getTextSelection(d, "text/plain;charset=utf-8", nullptr);
@@ -385,7 +438,9 @@ void LibreOfficeWorker::copy(bool cut) {
     free(plain);
     free(html);
     if (cut && hasSelection)
-      command(".uno:Cut", {});
+      command(".uno:Cut", {}, intent);
+    else if (cut)
+      emit editUnchanged(m_epoch, intent, "Cut has no native text selection");
   }
 }
 void LibreOfficeWorker::save(const QString &path, quint64 request) {

@@ -32,7 +32,8 @@ enum class Message : quint16 {
   ReplacementResult,
   SelectionHandle,
   Initialized,
-  CancelPaint
+  CancelPaint,
+  EditUnchanged
 };
 class EngineChannel : public QObject {
   Q_OBJECT

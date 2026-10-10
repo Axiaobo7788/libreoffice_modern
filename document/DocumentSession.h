@@ -3,14 +3,19 @@
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QSet>
 #include <QThread>
 #include <QUrl>
+class LogicHardeningTests;
 namespace lm {
 class DocumentSession : public QObject {
   Q_OBJECT
   Q_PROPERTY(qint64 engineProcessId READ engineProcessId NOTIFY changed)
   Q_PROPERTY(bool ready READ ready NOTIFY changed)
+  Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
   Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
+  Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
+  Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
   Q_PROPERTY(bool savePending READ savePending NOTIFY changed)
   Q_PROPERTY(bool recoveryRequired READ recoveryRequired NOTIFY changed)
   Q_PROPERTY(Lifecycle lifecycle READ lifecycle NOTIFY changed)
@@ -48,7 +53,12 @@ public:
   ~DocumentSession() override;
   qint64 engineProcessId() const { return m_processId; }
   bool ready() const { return m_ready; }
+  bool readOnly() const { return m_readOnly; }
   bool dirty() const { return m_dirty; }
+  bool dirtyStateUnknown() const { return m_dirty && !m_confirmedDirty; }
+  QString dirtyStateReason() const { return m_dirtyReason; }
+  enum CommandSemantics { ReadOnly, Navigation, Mutating, Conditional };
+  static CommandSemantics commandSemantics(const QString &uno);
   bool savePending() const { return m_saveRequest != 0; }
   bool recoveryRequired() const { return m_recoveryRequired; }
   Lifecycle lifecycle() const { return m_lifecycle; }
@@ -113,18 +123,24 @@ signals:
   void textContextChanged();
   void replacementRejected(QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
+  void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
 private:
+  friend class ::LogicHardeningTests;
   void handleCallback(int type, const QByteArray &payload);
-  void invalidate();
+  void invalidate(const QByteArray &payload = {});
   void cancelRendering();
   void pumpTiles();
-  void markEdited();
+  quint64 markEdited();
   void resetDocument();
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;
-  mutable QCache<QString, QImage> m_cache{48 * 1024};
+  struct CachedTile {
+    QImage image;
+    QRect twips;
+  };
+  mutable QCache<QString, CachedTile> m_cache{48 * 1024};
   QHash<QString, QImage> m_visibleImages;
   QList<TileRequest> m_visible, m_flight;
   quint64 m_flightTicket = 0;
@@ -132,8 +148,12 @@ private:
   quint64 m_paintRequests = 0, m_paintedTiles = 0;
   mutable quint64 m_cacheHits = 0, m_cacheMisses = 0;
   qint64 m_processId = 0;
-  bool m_ready = false;
+  bool m_ready = false, m_readOnly = false;
   bool m_dirty = false, m_recoveryRequired = false, m_explicitStop = false;
+  bool m_confirmedDirty = false;
+  bool m_visualEditPending = false;
+  QSet<quint64> m_unconfirmedEdits;
+  QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;
   quint64 m_editGeneration = 0, m_saveGeneration = 0;

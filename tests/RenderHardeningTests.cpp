@@ -10,6 +10,7 @@
 #include <QtTest>
 #include <cmath>
 #include <signal.h>
+#include <unistd.h>
 class BlockedWire : public QBuffer {
 public:
   qint64 bytesToWrite() const override {
@@ -20,6 +21,7 @@ class RenderHardeningTests : public QObject {
   Q_OBJECT
   QTemporaryDir work;
   std::unique_ptr<lm::DocumentSession> session;
+  QString document;
   static double rss(qint64 pid) {
     QFile f(QString("/proc/%1/status").arg(pid));
     if (!f.open(QIODevice::ReadOnly))
@@ -29,13 +31,24 @@ class RenderHardeningTests : public QObject {
         return line.simplified().split(' ').value(1).toDouble() / 1024;
     return -1;
   }
+  static qint64 cpuTicks(qint64 pid) {
+    QFile f(QString("/proc/%1/stat").arg(pid));
+    if (!f.open(QIODevice::ReadOnly))
+      return -1;
+    const auto data = f.readAll();
+    const auto fields = data.mid(data.lastIndexOf(')') + 2).split(' ');
+    return fields.value(11).toLongLong() + fields.value(12).toLongLong();
+  }
 private slots:
   void initTestCase() {
+    QVERIFY(QDir().mkpath(
+        qEnvironmentVariable("LM_RENDER_EVIDENCE", ".local/integration-v2")));
     auto config = lm::RuntimeConfig::discover();
     config.profile = work.path() + "/profile";
     session = std::make_unique<lm::DocumentSession>(config);
-    session->open(
-        QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
+    document = work.path() + "/owned-render.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), document));
+    session->open(QUrl::fromLocalFile(document));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
                              30000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
@@ -164,10 +177,44 @@ private slots:
         20000);
     QCOMPARE(session->pendingTileCount(), 0);
     const auto paints = session->paintRequests();
+    const auto stableMs = clock.elapsed();
+    const auto gui = QCoreApplication::applicationPid(),
+               helper = session->engineProcessId();
+    const auto guiTicks = cpuTicks(gui), helperTicks = cpuTicks(helper);
+    QJsonArray samples;
     for (int i = 0; i < 100; ++i)
       session->setVisibleTiles(last);
-    QTest::qWait(500);
+    for (int i = 0; i < 3; ++i) {
+      QTest::qWait(200);
+      samples.append(
+          QJsonObject{{"guiRssMiB", rss(gui)}, {"helperRssMiB", rss(helper)}});
+    }
     QCOMPARE(session->paintRequests(), paints);
+    const auto hits = session->cacheHits(), misses = session->cacheMisses();
+    QFile metrics(
+        qEnvironmentVariable("LM_RENDER_EVIDENCE", ".local/integration-v2") +
+        "/convergence.json");
+    QVERIFY(metrics.open(QIODevice::WriteOnly));
+    metrics.write(
+        QJsonDocument(
+            QJsonObject{{"simulatedViewport", true},
+                        {"nativeCorePixels", true},
+                        {"visibleUniqueTiles", last.size()},
+                        {"visibleBytes", 100 * 1024 * 1024},
+                        {"stableMs", stableMs},
+                        {"firstTileMs", session->firstTileMs()},
+                        {"idleObservationMs", 600},
+                        {"idlePaintRequestsPerSecond", 0},
+                        {"idleDuplicateRatio", 0},
+                        {"pending", session->pendingTileCount()},
+                        {"cacheHitRatio", double(hits) / double(hits + misses)},
+                        {"rssSamples", samples},
+                        {"idleGuiCpuSeconds", double(cpuTicks(gui) - guiTicks) /
+                                                  sysconf(_SC_CLK_TCK)},
+                        {"idleHelperCpuSeconds",
+                         double(cpuTicks(helper) - helperTicks) /
+                             sysconf(_SC_CLK_TCK)}})
+            .toJson());
     qInfo() << "100 MiB viewport stable ms" << clock.elapsed()
             << "paint batches" << paints << "GUI/helper RSS MiB"
             << rss(QCoreApplication::applicationPid())
@@ -179,13 +226,16 @@ private slots:
     QCOMPARE(session->pendingTileCount(), 0);
   }
   void stopCancelsFlight() {
-    session->setVisibleTiles({{"before-stop", QRect(0,0,3840,3840), QSize(512,512)}});
+    session->setVisibleTiles(
+        {{"before-stop", QRect(0, 0, 3840, 3840), QSize(512, 512)}});
     session->stop(true);
-    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Stopped, 15000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(),
+                              lm::DocumentSession::Stopped, 15000);
     QCOMPARE(session->pendingTileCount(), 0);
-    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")), true);
+    session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
-    session->setVisibleTiles({{"after-stop", QRect(0,0,3840,3840), QSize(256,256)}});
+    session->setVisibleTiles(
+        {{"after-stop", QRect(0, 0, 3840, 3840), QSize(256, 256)}});
     QTRY_VERIFY_WITH_TIMEOUT(!session->tile("after-stop").isNull(), 10000);
   }
   void helperDiesDuringTransfer() {
@@ -197,8 +247,9 @@ private slots:
     QVERIFY(::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
     QCOMPARE(session->pendingTileCount(), 0);
-    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")),
-                  true);
+    const auto recovery = work.path() + "/recovery-render.odt";
+    QVERIFY(QFile::copy(document, recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
     session->setVisibleTiles(
         {{"recovered", QRect(0, 0, 3840, 3840), QSize(256, 256)}});

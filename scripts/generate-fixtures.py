@@ -20,3 +20,32 @@ with ZipFile(args.output/'多页 validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
     z.writestr('content.xml', content)
     z.writestr('META-INF/manifest.xml', manifest)
+
+# Empty Writer fixture for no-op editing tests, owned by this repository.
+with ZipFile(args.output/'blank validation.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', content[:content.index('<office:body>')] + '<office:body><office:text><text:p/></office:text></office:body></office:document-content>')
+    z.writestr('META-INF/manifest.xml', manifest)
+
+# Controlled image/table content for invalidation and reflow regression.
+# Writer's own LoadReadonly document setting, rather than Unix permissions
+# (which the headless loader need not treat as IsLoadReadonly).
+settings = '''<?xml version="1.0"?><office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.3"><office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="LoadReadonly" config:type="boolean">true</config:config-item></config:config-item-set></office:settings></office:document-settings>'''
+with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', content)
+    z.writestr('settings.xml', settings)
+    z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
+
+import struct
+import zlib
+def png_chunk(kind, data):
+    return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', zlib.crc32(kind + data) & 0xffffffff)
+image = b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', struct.pack('!IIBBBBB', 40, 40, 8, 2, 0, 0, 0)) + png_chunk(b'IDAT', zlib.compress((b'\0' + b'\x30\x80\xb0'*40)*40)) + png_chunk(b'IEND', b'')
+header = content[:content.index('<office:body>')].replace('office:version="1.3"', 'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3"')
+body = '<text:p>Owned image and table regression fixture.</text:p><text:p><draw:frame draw:name="EvidenceImage" text:anchor-type="as-char" svg:width="2cm" svg:height="2cm"><draw:image xlink:href="Pictures/evidence.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p><table:table table:name="EvidenceTable">' + ''.join('<table:table-row><table:table-cell office:value-type="string"><text:p>Cell A</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Cell B</text:p></table:table-cell></table:table-row>' for _ in range(3)) + '</table:table>' + ''.join('<text:p>Table/image positioning and page reflow sample.</text:p>' for _ in range(100))
+with ZipFile(args.output/'layout validation.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', header + '<office:body><office:text>' + body + '</office:text></office:body></office:document-content>')
+    z.writestr('Pictures/evidence.png', image)
+    z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="Pictures/evidence.png" manifest:media-type="image/png"/></manifest:manifest>'))
