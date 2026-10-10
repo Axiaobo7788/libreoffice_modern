@@ -263,6 +263,59 @@ private slots:
     QVERIFY(session->tile(oracle.first().key).isNull());
     QVERIFY(!session->dirty());
   }
+  void rapidEditsAndZoomMatchFreshPaint() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    QList<lm::TileRequest> visible;
+    // Interleave native edits with geometry changes before either the old
+    // paint ACK or the edit callbacks arrive. The final cache must contain
+    // exactly the current document/zoom, not a cancelled generation.
+    for (int generation = 0; generation < 4; ++generation) {
+      const int twips = 4000 / (generation + 1);
+      session->paste(QString("RapidZoomMarker%1 ").arg(generation));
+      visible.clear();
+      for (int i = 0; i < 12; ++i)
+        visible.append({QString("edit-zoom-%1-%2").arg(generation).arg(i),
+                        QRect(i % 3 * twips, i / 3 * twips, twips, twips),
+                        QSize(512, 512)});
+      session->setViewport(QRect(0, 0, twips * 3, twips * 4), QSize(512, 512),
+                           QSize(twips, twips));
+      session->setVisibleTiles(visible);
+    }
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->command(".uno:SelectAll");
+    session->requestSelection();
+    QTRY_VERIFY(!selected.isEmpty());
+    for (int generation = 0; generation < 4; ++generation)
+      QVERIFY(selected.last().first().toString().contains(
+          QString("RapidZoomMarker%1").arg(generation)));
+    auto complete = [&](const QList<lm::TileRequest> &tiles) {
+      for (const auto &tile : tiles)
+        if (session->tile(tile.key).isNull())
+          return false;
+      return session->pendingTileCount() == 0;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(complete(visible), 15000);
+    QList<QImage> current;
+    for (const auto &tile : visible)
+      current.append(session->tile(tile.key));
+    auto oracle = visible;
+    for (auto &tile : oracle)
+      tile.key.prepend("fresh-edit-zoom/");
+    session->setVisibleTiles(oracle);
+    QTRY_VERIFY_WITH_TIMEOUT(complete(oracle), 15000);
+    for (int i = 0; i < oracle.size(); ++i)
+      QCOMPARE(current[i], session->tile(oracle[i].key));
+    const auto requests = session->paintRequests();
+    for (int i = 0; i < 50; ++i)
+      session->setVisibleTiles(oracle);
+    QTest::qWait(100);
+    QCOMPARE(session->paintRequests(), requests);
+    QCOMPARE(session->pendingTileCount(), 0);
+  }
   void cleanupTestCase() { session.reset(); }
 };
 QTEST_MAIN(LogicHardeningTests)
