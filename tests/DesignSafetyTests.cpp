@@ -101,6 +101,22 @@ private slots:
                              15000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
   }
+  void noOpKeyboardDoesNotOpenProtection() {
+    auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(view);
+    view->forceActiveFocus();
+    QSignalSpy protection(session.get(), &lm::DocumentSession::protectedAction);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    QTRY_VERIFY(!session->dirty());
+    QVERIFY(!session->dirtyStateUnknown());
+    QVERIFY(!dialog()->property("visible").toBool());
+    QCOMPARE(protection.count(), 0);
+  }
   void cancelAndSaveConfirmation() {
     session->paste("UiProtectedSaveMarker ");
     QVERIFY(session->dirty());

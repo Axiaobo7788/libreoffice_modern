@@ -504,9 +504,11 @@ private slots:
       QTest::keyClick(window, c);
     QTRY_COMPARE(search->rowCount(), 1);
     before = commands->get("writer.italic")->checked;
+    QSignalSpy paletteClosed(palette, SIGNAL(closed()));
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.italic")->checked != before,
                              5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!paletteClosed.isEmpty(), 5000);
     QVERIFY(!palette->property("visible").toBool());
     search->setQuery("");
     auto *menu = window->findChild<QObject *>("applicationCommandMenu");
