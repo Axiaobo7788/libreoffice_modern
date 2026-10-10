@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Publisher preparation/dry-run validation without network or Git mutation."""
+import importlib.util, json, tempfile, unittest
+from pathlib import Path
+from PIL import Image, ImageDraw
+spec=importlib.util.spec_from_file_location('publisher',Path(__file__).with_name('publish-evidence.py'))
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+class PublisherTests(unittest.TestCase):
+ def setUp(self):
+  self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.raw=self.root/'raw';(self.raw/'dpr-1').mkdir(parents=True);self.sha='a'*40
+  self.report={'sourceCommit':self.sha,'qmlWarnings':[],'captures':len(m.SELECTED),'images':[]}
+  for scenario in m.SELECTED.values():
+   image=Image.new('RGB',(200,100),'white');ImageDraw.Draw(image).text((10,10),'Owned UI fixture',fill='black');image.save(self.raw/'dpr-1'/(scenario+'.png'))
+   self.report['images'].append(dict(file=scenario+'.png',scenario=scenario,layoutMode='classic-reference',skin='lo-modern',density='standard',colorMode='light',language='en',viewportWidth=200,viewportHeight=100,actualDpr=1,qtVersion='6.11.2',documentKind='ui-fixture',platform='offscreen',renderer='software',pixelWidth=200,pixelHeight=100,privatePath='/home/private/document.odt'))
+ def tearDown(self): self.temp.cleanup()
+ def prepare(self): return m.prepare(self.raw,self.root/'selected',self.sha,'refactor/promote-qt-root',{'1':self.report,'2':self.report})
+ def test_dry_run_manifest_and_pngs(self):
+  result=self.prepare();self.assertEqual(len(result['screenshots']),16)
+  encoded=json.dumps(result);self.assertNotIn('/home/',encoded);self.assertNotIn('privatePath',encoded)
+  for image in result['screenshots']:
+   file=self.root/'selected'/image['file'];self.assertEqual(m.hashlib.sha256(file.read_bytes()).hexdigest(),image['sha256']);self.assertLess(file.stat().st_size,1_500_000)
+ def test_stale_binary_rejected(self):
+  self.report['sourceCommit']='b'*40
+  with self.assertRaisesRegex(ValueError,'commit'): self.prepare()
+ def test_unknown_document_rejected(self):
+  self.report['images'][0]['documentKind']='personal'
+  with self.assertRaisesRegex(ValueError,'forbidden'): self.prepare()
+ def test_path_escape_rejected(self):
+  self.report['images'][0]['file']='../private.png'
+  with self.assertRaisesRegex(ValueError,'filename'): self.prepare()
+ def test_warning_rejected(self):
+  self.report['qmlWarnings']=['binding error']
+  with self.assertRaisesRegex(ValueError,'warnings'): self.prepare()
+ def test_pixel_mismatch_rejected(self):
+  self.report['images'][0]['pixelWidth']=1000
+  with self.assertRaisesRegex(ValueError,'dimensions'): self.prepare()
+ def test_fake_png_rejected(self):
+  file=self.raw/'dpr-1'/(next(iter(m.SELECTED.values()))+'.png');Image.new('RGB',(200,100),'white').save(file,format='JPEG')
+  with self.assertRaisesRegex(ValueError,'PNG'): self.prepare()
+ def test_blank_rejected(self):
+  file=self.raw/'dpr-1'/(next(iter(m.SELECTED.values()))+'.png');Image.new('RGB',(200,100),'white').save(file)
+  with self.assertRaisesRegex(ValueError,'Blank'): self.prepare()
+if __name__=='__main__': unittest.main()
