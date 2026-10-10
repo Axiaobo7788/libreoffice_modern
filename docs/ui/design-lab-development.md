@@ -5,6 +5,7 @@ Use the same `libreoffice-modern` application and Main.qml. Click **Design Lab /
 ```bash
 cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build out/validation -j4
+# Override with LM_BUILD_DIR=out/migration-verification for the fresh migration build.
 # UI-only entry works without a configured LibreOffice runtime.
 scripts/run-design-lab.sh --design-lab
 

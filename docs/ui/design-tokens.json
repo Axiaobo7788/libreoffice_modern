@@ -211,5 +211,5 @@
     "implementation": "semantic glyph IDs from registry at 18/22 px; production SVG replacement reserved",
     "productionIconSet": "Future research; no additional icon framework"
   },
-  "source": "qt/qml/components/LmTheme.qml; implemented values regression tested by DesignLabTests"
+  "source": "qml/components/LmTheme.qml; implemented values regression tested by DesignLabTests"
 }
