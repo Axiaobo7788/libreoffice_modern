@@ -18,6 +18,17 @@ Rectangle {
     signal sidebarRequested()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
     color: LmTheme.surface
+    function visibleToolbarItems(items) {
+        const result = []
+        for (const item of items) {
+            if (!item.visible) continue
+            if (item.separator && (result.length === 0 || result[result.length - 1].separator)) continue
+            result.push(item)
+        }
+        // Work on the display list only; retain the original reference entries.
+        if (result.length > 0 && result[result.length - 1].separator) result.pop()
+        return result
+    }
     function openMenu(items, title, anchor) {
         currentItems = items; menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
@@ -69,7 +80,7 @@ Rectangle {
                 Row {
                     id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
                     Repeater {
-                        model: bar.modelData.filter(function(item) { return item.visible })
+                        model: root.visibleToolbarItems(bar.modelData)
                         delegate: Loader {
                             required property var modelData
                             property var entry: modelData

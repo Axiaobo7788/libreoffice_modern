@@ -14,6 +14,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <cmath>
@@ -62,6 +63,10 @@ class DesignLabTests : public QObject {
         {"actualDpr", window->devicePixelRatio()},
         {"pixelWidth", image.width()},
         {"pixelHeight", image.height()},
+        {"standardToolbarEntries", QJsonArray::fromStringList(
+             toolbarSequence("classicStandardToolbar"))},
+        {"formatToolbarEntries", QJsonArray::fromStringList(
+             toolbarSequence("classicFormatToolbar"))},
         {"documentKind",
          session->ready() ? "controlled-live-writer" : "ui-fixture"},
         {"qtVersion", qVersion()},
@@ -96,6 +101,96 @@ class DesignLabTests : public QObject {
                           parent->property("text").toString()));
     for (auto *child : parent->childItems())
       checkLabels(child);
+  }
+  QList<QQuickItem *> toolbarEntries(QQuickItem *bar) {
+    QList<QQuickItem *> entries;
+    if (!bar)
+      return entries;
+    const auto collect = [&](auto &&self, QQuickItem *item) -> void {
+      // Inspect the real Loader delegates, not a separate normalization model.
+      if (item->property("entry").isValid() &&
+          item->property("sourceComponent").isValid()) {
+        entries.append(item);
+        return;
+      }
+      for (auto *child : item->childItems())
+        self(self, child);
+    };
+    collect(collect, bar);
+    return entries;
+  }
+  static QVariant scriptVariant(const QVariant &value) {
+    return value.metaType() == QMetaType::fromType<QJSValue>()
+               ? value.value<QJSValue>().toVariant() : value;
+  }
+  QVariantMap toolbarEntry(QQuickItem *loader) {
+    return scriptVariant(loader->property("entry")).toMap();
+  }
+  QStringList toolbarSequence(const QString &name) {
+    QStringList result;
+    for (auto *loader : toolbarEntries(findItem(name))) {
+      const auto entry = toolbarEntry(loader);
+      result.append(entry.value("separator").toBool()
+                        ? "|" : entry.value("uno").toString());
+    }
+    return result;
+  }
+  void checkToolbarGroups(const QString &name, const QStringList &after) {
+    auto *bar = findItem(name);
+    QVERIFY(bar && bar->isVisible());
+    const auto entries = toolbarEntries(bar);
+    int separators = 0;
+    for (auto *loader : entries)
+      separators += toolbarEntry(loader).value("separator").toBool();
+    QCOMPARE(separators, after.size());
+    const auto raw = scriptVariant(bar->property("modelData")).toList();
+    QVariantList expectedCommands, actualCommands;
+    for (const auto &value : raw) {
+      const auto entry = value.toMap();
+      if (entry.value("visible").toBool() &&
+          !entry.value("separator").toBool())
+        expectedCommands.append(entry);
+    }
+    QStringList actualAfter;
+    QString previousCommand;
+    bool previousSeparator = true;
+    for (auto *loader : entries) {
+      QCOMPARE(loader->property("status").toInt(), 1); // Loader.Ready
+      auto *item = loader->property("item").value<QQuickItem *>();
+      QVERIFY(item && item->isVisible());
+      const auto entry = toolbarEntry(loader);
+      if (entry.value("separator").toBool()) {
+        QVERIFY(!previousSeparator); // No leading or adjacent separator.
+        actualAfter.append(previousCommand);
+        QCOMPARE(item->width(), 8.);
+        QVERIFY(item->height() > 0);
+      } else {
+        actualCommands.append(entry);
+        previousCommand = entry.value("uno").toString();
+        const auto registryId = entry.value("registryId").toString();
+        const auto *command = commands->get(registryId);
+        QCOMPARE(item->isEnabled(), command ? command->enabled
+                   : previousCommand == ".uno:OpenFromWriter");
+        QCOMPARE(item->property("checked").toBool(),
+                 command ? command->checked : false);
+      }
+      previousSeparator = entry.value("separator").toBool();
+    }
+    QVERIFY(entries.isEmpty() || !previousSeparator);
+    QCOMPARE(actualCommands, expectedCommands); // All metadata/order unchanged.
+    QCOMPARE(actualAfter, after); // Preserve each real group boundary.
+  }
+  void checkOfficialToolbarGroups() {
+    checkToolbarGroups("classicStandardToolbar",
+        {".uno:Save", ".uno:PrintPreview", ".uno:Paste",
+         ".uno:FormatPaintbrush", ".uno:Redo", ".uno:ControlCodes",
+         ".uno:DrawText", ".uno:CharmapControl", ".uno:InsertReferenceField",
+         ".uno:TrackChangesBar"});
+    checkToolbarGroups("classicFormatToolbar",
+        {".uno:StyleNewByExample", ".uno:CharFontName", ".uno:FontHeight",
+         ".uno:Strikeout", ".uno:SubScript", ".uno:ResetAttributes",
+         ".uno:CharBackColor", ".uno:JustifyPara", ".uno:SetOutline",
+         ".uno:DecrementIndent", ".uno:ParaspaceDecrease"});
   }
   void checkStandardIcons() {
     auto *bar = findItem("classicStandardToolbar");
@@ -465,6 +560,7 @@ private slots:
                        size.width() < 1050);
               checkLabels(window->contentItem());
               checkStandardIcons();
+              checkOfficialToolbarGroups();
               capture(QString("classic-skin-%1-density-%2-dark-%3-%4x%5-%6")
                           .arg(skin)
                           .arg(density)
@@ -539,6 +635,101 @@ private slots:
     }
     configure(0, 0, false, false, "en");
   }
+  void classicToolbarSeparators() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    QTest::qWait(20);
+    checkOfficialToolbarGroups();
+    capture("classic-separators");
+  }
+  void classicToolbarSeparatorEdges_data() {
+    QTest::addColumn<QStringList>("input");
+    QTest::addColumn<QStringList>("expected");
+    QTest::newRow("empty") << QStringList{} << QStringList{};
+    QTest::newRow("only-separators") << QStringList{"|", "|"}
+                                     << QStringList{};
+    QTest::newRow("hidden-only") << QStringList{"|", "!bold", "|"}
+                                 << QStringList{};
+    QTest::newRow("single-command") << QStringList{"bold"}
+                                    << QStringList{"bold"};
+    QTest::newRow("leading-trailing") << QStringList{"|", "bold", "|", "|"}
+                                      << QStringList{"bold"};
+    QTest::newRow("consecutive") << QStringList{"bold", "|", "|", "italic"}
+                                 << QStringList{"bold", "|", "italic"};
+    QTest::newRow("hidden-command-group")
+        << QStringList{"|", "bold", "|", "!open", "|", "italic", "|"}
+        << QStringList{"bold", "|", "italic"};
+    QTest::newRow("hidden-separator") << QStringList{"bold", "!|", "italic"}
+                                      << QStringList{"bold", "italic"};
+    QTest::newRow("no-invented-boundary")
+        << QStringList{"bold", "fixture", "italic"}
+        << QStringList{"bold", "fixture", "italic"};
+    QTest::newRow("disabled-command-preserved")
+        << QStringList{"open", "|", "bold", "|", "fixture"}
+        << QStringList{"open", "|", "bold", "|", "fixture"};
+  }
+  void classicToolbarSeparatorEdges() {
+    QFETCH(QStringList, input);
+    QFETCH(QStringList, expected);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto *bar = findItem("classicFormatToolbar");
+    auto *standard = findItem("classicStandardToolbar");
+    QVERIFY(bar && standard);
+    const auto original = bar->property("modelData");
+    const auto reference = scriptVariant(original).toList();
+    const auto restore = qScopeGuard([&] {
+      bar->setProperty("modelData", original);
+    });
+    QMap<QString, QVariantMap> definitions;
+    for (const auto &value : reference) {
+      const auto entry = value.toMap();
+      if (entry.value("uno") == ".uno:Bold") definitions["bold"] = entry;
+      if (entry.value("uno") == ".uno:Italic") definitions["italic"] = entry;
+      if (entry.value("uno") == ".uno:StyleApply") definitions["fixture"] = entry;
+      if (entry.value("separator").toBool()) definitions["|"] = entry;
+    }
+    for (const auto &value : scriptVariant(standard->property("modelData")).toList())
+      if (value.toMap().value("uno") == ".uno:OpenFromWriter")
+        definitions["open"] = value.toMap();
+    QCOMPARE(definitions.size(), 5);
+    QVariantList fixture;
+    for (auto token : input) {
+      const bool hidden = token.startsWith('!');
+      if (hidden) token.remove(0, 1);
+      auto entry = definitions.value(token);
+      entry["visible"] = !hidden;
+      fixture.append(entry);
+    }
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(bar->setProperty("modelData", QVariant::fromValue(
+        engine->toScriptValue(fixture))));
+    QTRY_COMPARE(toolbarEntries(bar).size(), expected.size());
+    QStringList actual;
+    for (auto *loader : toolbarEntries(bar)) {
+      QCOMPARE(loader->property("status").toInt(), 1);
+      QVERIFY(loader->property("item").value<QQuickItem *>());
+      const auto entry = toolbarEntry(loader);
+      if (entry.value("separator").toBool()) actual.append("|");
+      else {
+        QString token;
+        for (const auto &key : {QString("bold"), QString("italic"),
+                               QString("fixture"), QString("open")})
+          if (definitions[key].value("uno") == entry.value("uno")) token = key;
+        QVERIFY(!token.isEmpty());
+        actual.append(token);
+      }
+    }
+    QCOMPARE(actual, expected);
+    QCOMPARE(scriptVariant(bar->property("modelData")).toList(),
+             fixture); // Normalization cannot rewrite its input.
+    QCOMPARE(triggered.size(), 0);
+    capture(QString("classic-separator-edge-%1").arg(QTest::currentDataTag()));
+  }
   void ownedWriterEvidence() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
@@ -574,6 +765,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(
         session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
     capture("writer-live");
+    checkOfficialToolbarGroups();
     const auto menuAfter = window->grabWindow().copy(
         QRect(menuRect.topLeft() * window->devicePixelRatio(),
               menuRect.size() * window->devicePixelRatio()));
