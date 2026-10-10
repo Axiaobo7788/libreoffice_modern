@@ -5,17 +5,19 @@
 #include <QInputMethod>
 #include <QMimeData>
 #include <QQuickWindow>
+#include <QSGImageNode>
 #include <QSGSimpleRectNode>
-#include <QSGSimpleTextureNode>
+#include <QSGTransformNode>
 #include <QTabletEvent>
 #include <QTimer>
 #include <cmath>
 namespace lm {
 namespace {
-class TileNode : public QSGSimpleTextureNode {
+class TileNode : public QSGTransformNode {
 public:
   QString key;
   qint64 imageKey = 0;
+  QSGImageNode *imageNode = nullptr;
 };
 int modifiers(Qt::KeyboardModifiers m) {
   return (m.testFlag(Qt::ShiftModifier) ? 0x1000 : 0) |
@@ -381,7 +383,11 @@ void ModernDocumentView::refresh() {
 }
 QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
                                              UpdatePaintNodeData *) {
-  auto *root = old ? old : new QSGNode;
+  // Qt's software updater stores ancestor state for transform nodes, but not
+  // basic container nodes. Later asynchronous child insertion under a basic
+  // node loses the inherited translation/clip. Keep identity transforms as
+  // state-bearing containers for both the persistent root and tile children.
+  auto *root = old ? old : new QSGTransformNode;
   QHash<QString, TileNode *> existing;
   for (auto *n = root->firstChild(); n;) {
     auto *next = n->nextSibling();
@@ -400,19 +406,22 @@ QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
     if (!node) {
       node = new TileNode;
       node->key = t.key;
-      node->imageKey = t.image.cacheKey();
-      node->setTexture(window()->createTextureFromImage(t.image));
-      node->setOwnsTexture(true);
-      node->setFiltering(QSGTexture::Linear);
       root->appendChildNode(node);
     }
     if (node->imageKey != t.image.cacheKey()) {
-      auto *previous = node->texture();
-      node->setTexture(window()->createTextureFromImage(t.image));
+      if (node->imageNode) {
+        node->removeChildNode(node->imageNode);
+        delete node->imageNode;
+      }
+      // Use the image node supplied by the active scene graph backend.
+      node->imageNode = window()->createImageNode();
+      node->imageNode->setTexture(window()->createTextureFromImage(t.image));
+      node->imageNode->setOwnsTexture(true);
+      node->imageNode->setFiltering(QSGTexture::Linear);
+      node->appendChildNode(node->imageNode);
       node->imageKey = t.image.cacheKey();
-      delete previous;
     }
-    node->setRect(t.rect);
+    node->imageNode->setRect(t.rect);
   }
   for (auto *node : existing) {
     root->removeChildNode(node);
