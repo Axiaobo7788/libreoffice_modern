@@ -122,6 +122,21 @@ class WriterMenuSchema {
   }
 }
 
+/// Toolbar action for ribbon/quick-access bars.
+class ToolbarAction {
+  final String id;
+  final String label;
+  final IconData icon;
+  final bool enabled;
+
+  const ToolbarAction({
+    required this.id,
+    required this.label,
+    required this.icon,
+    this.enabled = true,
+  });
+}
+
 /// Simple selection holder (last chosen action id).
 class ActionSelection {
   static String? currentId;

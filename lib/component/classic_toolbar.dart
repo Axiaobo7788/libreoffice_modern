@@ -15,7 +15,7 @@ class ClassicToolbar extends StatelessWidget implements PreferredSizeWidget {
   const ClassicToolbar({super.key, required this.categories, this.onAction});
 
   @override
-  Size get preferredSize => const Size.fromHeight(28);
+  Size get preferredSize => const Size.fromHeight(32);
 
   @override
   Widget build(BuildContext context) {

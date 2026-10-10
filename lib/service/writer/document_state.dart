@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 /// Twips size holder (1 twip = 1/1440 inch).
@@ -15,10 +16,14 @@ class DocumentState extends ChangeNotifier {
   String? error;
 
   int totalPages = 0; // LOK parts
+  int get pagesCount => totalPages; // <== 新增这一行
+
   int _currentPage = 0;
   int get currentPage => _currentPage;
 
-  double zoom = 1.0; // 1.0 means "fit width" later by convention
+  // Zoom factor for rendering and layout.
+  // 1.0 means "fit width" (based on viewportWidth passed to renderer).
+  double zoom = 1.0;
   int dpi = 96; // default DPI for rendering
   int tileMode = 0; // 0=RGBA, 1=BGRA
 
@@ -30,6 +35,13 @@ class DocumentState extends ChangeNotifier {
   // Derived helpers
   bool get hasError => error != null;
   String get zoomLabel => '${(zoom * 100).round()}%';
+
+  // 原来的 single image 可能会废弃，或者留作当前视口中心页的引用
+  // ui.Image? _pageImage;
+
+  // 新增：页面缓存，key 是页码 (0-based)
+  final Map<int, ui.Image> _pageCache = {};
+  final Map<int, int> _pageStamp = {};
 
   void reset() {
     debugPrint('[DOCSTATE] reset');
@@ -44,6 +56,7 @@ class DocumentState extends ChangeNotifier {
     docSizeTwips = const TwipsSize(0, 0);
     renderStamp = 0;
     statusText = 'Ready';
+    _pageStamp.clear();
     notifyListeners();
   }
 
@@ -68,12 +81,40 @@ class DocumentState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setZoom(double z) {
-    final nz = z.clamp(0.1, 5.0);
-    debugPrint('[DOCSTATE] setZoom: $z -> $nz');
-    zoom = nz;
+  // 获取指定页的缓存
+  ui.Image? getPageImage(int index) => _pageCache[index];
+
+  int? getPageStamp(int index) => _pageStamp[index];
+
+  // 存入缓存
+  void setPageImage(int index, ui.Image img, int stamp) {
+    _pageCache[index] = img;
+    _pageStamp[index] = stamp;
     notifyListeners();
   }
+
+  // 清理所有缓存（比如缩放改变时）
+  void clearCache() {
+    _pageCache.clear();
+    notifyListeners();
+  }
+
+  // 修改 setZoom，缩放变了必须清空缓存重绘
+  void setZoom(double z) {
+    // 放宽最小缩放到 0.1，避免在 25% 附近“卡死”；最大仍为 4.0。
+    final next = z.clamp(0.1, 4.0);
+    // 放宽阈值，避免在 1.0 附近被吞掉（原来 1e-4 太严格）。
+    if ((zoom - next).abs() < 0.00001) return;
+    zoom = next;
+    renderStamp += 1; // bump generation;旧图可继续显示，但视为过期
+    notifyListeners();
+  }
+
+  void zoomIn() => setZoom(zoom * 1.1);
+
+  void zoomOut() => setZoom(zoom / 1.1);
+
+  void resetZoom() => setZoom(1.0);
 
   void setDocSizeTwips(int w, int h) {
     debugPrint('[DOCSTATE] setDocSizeTwips: ${w}x$h twips');
