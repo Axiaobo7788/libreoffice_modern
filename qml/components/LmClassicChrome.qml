@@ -102,9 +102,14 @@ Rectangle {
                                     font.pixelSize: field ? LmTheme.smallSize : 13
                                     enabled: command ? command.enabled : entry.uno === ".uno:OpenFromWriter"
                                     checked: command ? command.checked : false
+                                    Accessible.checkable: command ? command.checkable : false
+                                    Accessible.checked: checked
                                     Accessible.name: entry.label + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
                                     ToolTip.visible: hovered
                                     ToolTip.text: entry.label + (root.supported(entry) ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
+                                    // Official ToolBox::KeyInput activates the focused item on Return.
+                                    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                                    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                                     onClicked: root.activate(entry)
                                 }
                             }
@@ -142,6 +147,8 @@ Rectangle {
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
                     checked: command ? command.checked : false
+                    Accessible.checkable: command ? command.checkable : false
+                    Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.supported(modelData)))
                     onClicked: root.activate(modelData)
                     Accessible.name: modelData.label + (root.supported(modelData) || modelData.children ? "" : " — not implemented")

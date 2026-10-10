@@ -9,22 +9,23 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
                                 "application.palette");
   struct Spec {
     const char *id, *label, *icon, *uno, *shortcut, *category;
+    bool checkable = false;
   };
   const Spec specs[] = {
-      {"writer.bold", "Bold", "bold", ".uno:Bold", "Ctrl+B", "Character"},
+      {"writer.bold", "Bold", "bold", ".uno:Bold", "Ctrl+B", "Character", true},
       {"writer.italic", "Italic", "italic", ".uno:Italic", "Ctrl+I",
-       "Character"},
+       "Character", true},
       {"writer.underline", "Underline", "underline", ".uno:Underline", "Ctrl+U",
-       "Character"},
+       "Character", true},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
-       "Ctrl+L", "Paragraph"},
+       "Ctrl+L", "Paragraph", true},
       {"writer.alignCenter", "Center", "align-center", ".uno:CenterPara",
-       "Ctrl+E", "Paragraph"},
+       "Ctrl+E", "Paragraph", true},
       {"writer.alignRight", "Align right", "align-right", ".uno:RightPara",
-       "Ctrl+R", "Paragraph"},
+       "Ctrl+R", "Paragraph", true},
       {"writer.heading1", "Heading 1", "style", ".uno:StyleApply", "Ctrl+1",
        "Styles"},
       {"edit.selectAll", "Select all", "select-all", ".uno:SelectAll", "Ctrl+A",
@@ -40,6 +41,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     c->uno = s.uno;
     c->shortcut = s.shortcut;
     c->category = s.category;
+    c->checkable = s.checkable;
     c->context = "document";
     c->argumentsMetadata = "{}";
     if (c->id == "writer.heading1") {

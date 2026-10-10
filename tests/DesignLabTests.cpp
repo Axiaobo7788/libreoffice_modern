@@ -772,6 +772,7 @@ private slots:
               menuRect.size() * window->devicePixelRatio()));
     const auto owned = temporary.path() + "/owned-writer.odt";
     QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), owned));
+    QSignalSpy nativeStates(session.get(), &lm::DocumentSession::commandState);
     session->open(QUrl::fromLocalFile(owned));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
                              20000);
@@ -816,6 +817,22 @@ private slots:
     QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
     session->requestSelection();
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    // Observe candidate value contracts without dispatching an unregistered command.
+    QJsonObject observations;
+    for (const auto &uno : {".uno:FontHeight", ".uno:CharFontName", ".uno:StyleApply"}) {
+      QJsonArray values;
+      for (const auto &event : nativeStates)
+        if (event[0].toString() == uno) values.append(event[1].toString());
+      observations[uno] = QJsonObject{{"values", values},
+                                     {"state", values.isEmpty() ? "NOT OBSERVED" : "OBSERVED"},
+                                     {"commandDispatched", false}};
+    }
+    QFile contracts(evidence + "/formatting-command-observations.json");
+    QVERIFY(contracts.open(QIODevice::WriteOnly));
+    contracts.write(QJsonDocument(QJsonObject{
+        {"sourceCommit", QStringLiteral(LM_SOURCE_COMMIT)},
+        {"observations", observations},
+        {"boundary", "Read-only native callback observation; not parameter/mixed-selection/feature acceptance"}}).toJson());
     QVERIFY(!commands->get("writer.bold")->checked);
     auto *bold = findItem("tool-writer.bold");
     QVERIFY(bold && bold->isEnabled());
@@ -838,6 +855,80 @@ private slots:
     QVERIFY2(session->error().isEmpty(), qPrintable(session->error()));
     qInfo() << "Classic click dispatch: writer.bold -> native checked true;"
                " edit.undo -> native checked false";
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+  }
+  void classicKeyboardAndAccessibility() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    const auto owned = temporary.path() + "/keyboard-writer.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    auto *bold = findItem("tool-writer.bold");
+    auto *italic = findItem("tool-writer.italic");
+    QVERIFY(bold && italic && bold->isEnabled() && italic->isEnabled());
+    bold->forceActiveFocus();
+    QTRY_VERIFY(bold->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(italic->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(bold->hasActiveFocus());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QTest::keyClick(window, Qt::Key_Space);
+    QCOMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.bold"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    auto *accessible = QAccessible::queryAccessibleInterface(bold);
+    QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    QVERIFY(accessible->state().focused && !accessible->state().disabled);
+    QVERIFY(accessible->state().checkable && accessible->state().checked);
+    capture("classic-keyboard-checked");
+    QTest::keyClick(window, Qt::Key_Return);
+    QCOMPARE(dispatched.size(), 2);
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 10000);
+    QVERIFY(accessible->state().checkable && !accessible->state().checked);
+    auto *actions = accessible->actionInterface();
+    QVERIFY(actions && actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    actions->doAction(QAccessibleActionInterface::pressAction());
+    QCOMPARE(dispatched.size(), 3);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    QTest::keyClick(window, Qt::Key_Enter);
+    QCOMPARE(dispatched.size(), 4);
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 10000);
+    for (const auto &uno : {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}) {
+      auto *field = findItem(QString("classic-reference-") + uno);
+      auto *a = QAccessible::queryAccessibleInterface(field);
+      QVERIFY(a && a->state().disabled);
+      QVERIFY(a->text(QAccessible::Name).contains("not implemented"));
+    }
+    click("classic-menu-1");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(findItem("classic-menu-1")->hasActiveFocus());
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+    const auto readonly = temporary.path() + "/readonly-keyboard.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("readonly validation.odt");
+    QVERIFY(QFile::copy(fixture, readonly));
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    QTRY_VERIFY(!bold->isEnabled() && !italic->isEnabled());
+    QVERIFY(accessible->state().disabled);
+    const auto count = dispatched.size();
+    click("tool-writer.bold");
+    actions->doAction(QAccessibleActionInterface::pressAction());
+    QCOMPARE(dispatched.size(), count);
+    QVERIFY(!session->dirty());
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }

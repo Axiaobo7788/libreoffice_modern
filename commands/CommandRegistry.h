@@ -13,6 +13,7 @@ class Command : public QObject {
   Q_PROPERTY(QString category MEMBER category CONSTANT)
   Q_PROPERTY(QString context MEMBER context CONSTANT)
   Q_PROPERTY(QString argumentsMetadata MEMBER argumentsMetadata CONSTANT)
+  Q_PROPERTY(bool checkable MEMBER checkable CONSTANT)
   Q_PROPERTY(bool enabled MEMBER enabled NOTIFY stateChanged)
   Q_PROPERTY(bool checked MEMBER checked NOTIFY stateChanged)
   Q_PROPERTY(QString value MEMBER value NOTIFY stateChanged)
@@ -21,7 +22,7 @@ public:
   QString id, label, icon, uno, shortcut, category, context, argumentsMetadata,
       value;
   QByteArray arguments;
-  bool enabled = false, checked = false;
+  bool enabled = false, checked = false, checkable = false;
 signals:
   void stateChanged();
 };
