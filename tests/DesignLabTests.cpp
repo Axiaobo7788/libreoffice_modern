@@ -385,6 +385,30 @@ private slots:
               QVERIFY(canvas->mapToScene(QPointF()).y() >=
                       format->mapToScene(QPointF()).y() + format->height());
               QVERIFY(canvas->width() >= 100 && canvas->height() >= 150);
+              QQuickItem *scroll = nullptr, *footer = nullptr;
+              for (auto *item : canvas->childItems())
+                if (item->property("availableHeight").isValid())
+                  scroll = item;
+              for (auto *item : canvas->findChildren<QQuickItem *>()) {
+                const auto text = item->property("text").toString();
+                if (text.startsWith("LIVE COMMANDS:") ||
+                    text.startsWith(QString::fromUtf8("真实命令：")))
+                  footer = item;
+              }
+              QVERIFY(scroll && footer);
+              auto *flick = scroll->property("contentItem").value<QQuickItem *>();
+              QVERIFY(flick);
+              const auto bottom = qMax(
+                  0., scroll->property("contentHeight").toDouble() -
+                          scroll->property("availableHeight").toDouble());
+              // Long explanatory text may scroll, but every line must be
+              // reachable on tablet/phone at every density and language.
+              flick->setProperty("contentY", bottom);
+              QTest::qWait(1);
+              QVERIFY(footer->mapToItem(canvas, QPointF()).y() >= 0);
+              QVERIFY(footer->mapToItem(canvas, QPointF(0, footer->height()))
+                          .y() <= canvas->height());
+              flick->setProperty("contentY", 0.);
               QCOMPARE(chrome->property("narrow").toBool(),
                        size.width() < 1050);
               checkLabels(window->contentItem());
