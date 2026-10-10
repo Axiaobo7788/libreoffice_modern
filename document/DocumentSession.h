@@ -131,6 +131,7 @@ private:
   void invalidate(const QByteArray &payload = {});
   void cancelRendering();
   void pumpTiles();
+  bool m_tilePumpScheduled = false;
   quint64 markEdited();
   void resetDocument();
   QThread m_thread;

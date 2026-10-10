@@ -155,6 +155,12 @@ private slots:
     QVERIFY(session->tile("left").isNull());
     QVERIFY(session->tile("right").isNull());
     QVERIFY(!invalidations.last()[1].toBool());
+    // This invalidation comes after every paint ACK. Visible demand must
+    // refill itself without an extra setVisibleTiles call from a view.
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile("left").isNull() &&
+                                !session->tile("right").isNull() &&
+                                session->pendingTileCount() == 0,
+                            10000);
   }
   void realInvalidationMatchesFreshPaint_data() {
     QTest::addColumn<QString>("fixture");

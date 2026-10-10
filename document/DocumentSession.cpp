@@ -379,6 +379,16 @@ void DocumentSession::invalidate(const QByteArray &payload) {
   emit tileInvalidationObserved(payload, region.has_value() && m_ready,
                                 evicted);
   emit invalidated();
+  // A late native callback may invalidate the last completed batch after
+  // its ACK. Keep the visible demand alive even without a view refresh, and
+  // coalesce callbacks so one edit cannot enqueue an unbounded timer tail.
+  if (m_ready && !m_tilePumpScheduled) {
+    m_tilePumpScheduled = true;
+    QTimer::singleShot(0, this, [this] {
+      m_tilePumpScheduled = false;
+      pumpTiles();
+    });
+  }
 }
 void DocumentSession::cancelRendering() {
   const auto ticket = ++*m_latest;
