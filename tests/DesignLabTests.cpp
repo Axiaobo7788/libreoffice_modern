@@ -786,6 +786,33 @@ private slots:
       }
     }
     window->resize(1280, 800);
+    // Check the actual click route after separator removal, on an owned document.
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    QVERIFY(!commands->get("writer.bold")->checked);
+    auto *bold = findItem("tool-writer.bold");
+    QVERIFY(bold && bold->isEnabled());
+    QVERIFY(findItem("classicFormatToolbar")->isAncestorOf(bold));
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    click("tool-writer.bold");
+    QCOMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched[0][0].toString(), QString("writer.bold"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty() && !session->dirtyStateUnknown(),
+                             10000);
+    auto *undo = findItem("tool-edit.undo");
+    QVERIFY(undo);
+    QVERIFY(findItem("classicStandardToolbar")->isAncestorOf(undo));
+    QTRY_VERIFY_WITH_TIMEOUT(undo->isEnabled(), 10000);
+    click("tool-edit.undo");
+    QCOMPARE(dispatched.size(), 2);
+    QCOMPARE(dispatched[1][0].toString(), QString("edit.undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 10000);
+    QVERIFY2(session->error().isEmpty(), qPrintable(session->error()));
+    qInfo() << "Classic click dispatch: writer.bold -> native checked true;"
+               " edit.undo -> native checked false";
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }
