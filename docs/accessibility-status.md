@@ -8,7 +8,7 @@ paragraph** child. Its `characterCount()` describes that paragraph only.
 
 ## Implemented boundary
 
-`qt/document/DocumentAccessible.cpp` installs a public
+`document/DocumentAccessible.cpp` installs a public
 `QAccessible::InterfaceFactory` for `ModernDocumentView` and a single owned
 paragraph `QObject`. Qt owns the interfaces through its accessibility cache.
 The ordinary `Accessible` attached properties remain on the QML item so the
@@ -59,7 +59,7 @@ ordinary keyboard and IME editing still use the native Writer canvas.
 
 ## Verification
 
-`qt/tests/AccessibilityTests.cpp` is a separate real-runtime suite. It loads an
+`tests/AccessibilityTests.cpp` is a separate real-runtime suite. It loads an
 ODT in the isolated helper, writes Unicode/multiple paragraphs through Writer,
 then checks the accessible interfaces rather than comparing metadata alone.
 It covers the following cases:
@@ -96,7 +96,7 @@ selected the wrong entry. A size-based `LIBREOFFICEKIT_DOCUMENT_HAS` test does
 not prove compatibility between two layouts.
 
 The build now uses the official **LibreOffice 25.8.3.2** LOK headers in
-`qt/engine/lok25/LibreOfficeKit`, and runtime compatibility checks pin the
+`engine/lok25/LibreOfficeKit`, and runtime compatibility checks pin the
 corresponding supported build. This corrects the demonstrated mismatch; it
 does not establish compatibility with arbitrary future LOK versions. The
 crash remains evidence even when the corrected runtime suite passes. The

@@ -25,4 +25,4 @@ Full instructions and limitations: [Development guide](docs/validation-developme
 - `tests/`: C++/Qt tests
 - `scripts/`, `docs/`: validation, packaging and documentation
 
-The Flutter/Dart technical prototype is preserved on [`archive/flutter-prototype`](../../tree/archive/flutter-prototype). The old Qt architecture checkpoints remain in Git history. This branch has **ACCEPT WITH CONDITIONS** status, not a complete application or release.
+The Flutter/Dart technical prototype is preserved on [`archive/flutter-prototype`](https://github.com/Axiaobo7788/libreoffice_modern/tree/archive/flutter-prototype). The old Qt architecture checkpoints remain in Git history. This branch has **ACCEPT WITH CONDITIONS** status, not a complete application or release.

@@ -10,7 +10,7 @@ Core build ID, relative paths, SHA256 and actual Linux loaded-library paths.
 The helper is pinned to LibreOfficeDev **25.8.3.2.0**, source tag
 `libreoffice-25.8.3.2`, build `f48bd21eb74b0791477f054da186b072e103d642`.
 Four original upstream public headers and their notices/hashes are in
-`qt/engine/lok25`; `headers.json` records provenance. Host-installed headers are
+`engine/lok25`; `headers.json` records provenance. Host-installed headers are
 no longer used. An unknown runtime is rejected before unstable document API use.
 This is a supported-build contract, not a promise of compatibility with all LOK.
 
