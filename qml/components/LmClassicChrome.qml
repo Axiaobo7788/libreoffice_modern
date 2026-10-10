@@ -127,11 +127,12 @@ Rectangle {
                     required property var modelData
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
+                    checked: command ? command.checked : false
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.supported(modelData)))
                     onClicked: root.activate(modelData)
                     Accessible.name: modelData.label + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
-                    contentItem: Text { text: modelData.label + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
-                    background: Rectangle { color: parent.highlighted ? LmTheme.selected : "transparent"; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
+                    contentItem: Text { text: (parent.checked ? "✓ " : "") + (command ? LmTheme.commandLabel(command) : modelData.label) + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
+                    background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
             }
             Text { Layout.fillWidth: true; text: LmTheme.tr("Unavailable entries document the official structure.", "不可用条目用于记录官方结构。"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
