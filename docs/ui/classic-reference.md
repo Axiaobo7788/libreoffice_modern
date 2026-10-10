@@ -46,6 +46,24 @@ by [STATE](../agent/STATE.md). NOT OBSERVED is a limit of this sequence, not pro
 Core lacks the feature. Pinned upstream files/URLs/hashes and the failed nonexistent
 toolbox3 fetch are also retained locally.
 
+The final read-only investigation confirms the source-defined callback contract:
+[FontName/FontHeight payload serializers](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/unoctitm.cxx#L952)
+emit command=value, and both commands have status initialization enabled in that file.
+[Rendering initialization](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx#L4611)
+calls doc_iniUnoCommands; the current worker registers callbacks before calling it.
+These two complete source files are byte-identical at the release tag and Dev f48 revision;
+this narrows the source discrepancy, without proving binary/build equivalence. The matched
+public OptionalFeatures enum has no extended-state switch to enable blindly.
+[getCommandValues](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx#L6745)
+returns the font catalogue for CharFontName and style catalogue for StyleApply, not current
+selection values. A fresh targeted ownedWriterEvidence run (3 passed including init/cleanup)
+still observed only StyleApply; the cause of missing font/size callbacks remains unresolved.
+Requested helper callback tracing produced no raw callback lines in the saved test log,
+so it is not counted as successful wire-level tracing. Hash comparisons and this negative
+instrumentation evidence are in `format-state-preflight.json` / `font-state-trace/` locally.
+Next investigation should distinguish initialization/cursor/selection behavior in uniform
+and mixed-format owned documents, with a verified native callback observation path.
+
 Before connecting a selector, confirm the exact typed LOK argument adapter, enabled/value
 callback coverage, mixed-selection behavior, real document effect, Undo/Redo, dirty/save
 guards, readonly rejection and failure handling with owned documents. No unknown callback

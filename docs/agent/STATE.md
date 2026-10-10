@@ -86,6 +86,9 @@ checked/disabled/focus 六状态及 scale/几何，再做有界 Classic chrome �
 当前不可捕获时，可继续独立研究 FontHeight/CharFontName 的 LOK typed arguments 与
 STATE_CHANGED 契约；本批次受控文档只观察到 StyleApply 的 Default Paragraph Style，
 没有观察到另两项回调，不据此判断功能不支持，更不能直接猜参接通。
+末尾只读追查确认对应订阅/序列化源码存在，两个文件在 release/Dev revision 一致；
+getCommandValues 的字体/样式目录不能当当前选区值。针对性重跑仍未观察到字体/字号，
+所请求 tracing 未在日志形成原始回调证据；原因保持未知，见 `format-state-preflight.json`。
 额外开发 chrome 的迁移位置需产品决定；标尺/状态栏/侧栏和完整菜单行为仍未完成。
 
 需用户批准：旧 Flutter 归档远端备份、Qt 候选正常 FF 更新和 PR #1 修改、main 接入。
