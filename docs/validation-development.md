@@ -1,7 +1,7 @@
 # Architecture Lab：构建、运行与边界
 
 这是 Architecture Validation 与 Foundation v1 共用的可运行实验，不是正式 Writer 重写。
-Flutter 已提交原型及旧 C wrapper 保存在 `archive/flutter-prototype`；当前 **Qt 候选 checkout** 为 Qt/QML 根目录，远端 main 仍是 Flutter（2026-10-10 审计）。独立旧 checkout 的未提交修改不在 archive 内。当前引用与权限见 [STATE](agent/STATE.md)，历史 build/runtime 产物不进入 Git。
+Flutter 已提交原型及旧 C wrapper 保存在 `archive/flutter-prototype`；当前 **Qt 候选 checkout** 为 Qt/QML 根目录，远端 main 仍是 Flutter（2026-10-11 审计）。独立旧 checkout 的十文件修改已经安全保存到单独本地归档分支，不在原 archive 内，也不合入 Qt。当前引用与权限见 [STATE](agent/STATE.md)，历史 build/runtime 产物不进入 Git。
 
 ## 构建和运行
 
@@ -128,6 +128,38 @@ Foundation v1 有 10 个 CTest 入口；当前 v2 有 13 个，保留旧 archite
 Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publisher safety。
 真实 GUI 测试需串行运行，不可并行争抢桌面焦点。
 同一 build 目录也只允许一个 Ninja 进程，避免 archive 生成竞争。
+
+## 可移植质量门禁与新目录恢复
+
+[Static quality 工作流](../.github/workflows/static-quality.yml) 仅检查 tracked 文档、
+固定资源身份、恢复失败路径与实际 Mermaid 语法。无需私人 runtime、桌面或上传资产。
+2026-10-11 本地等价执行 VERIFIED；GitHub Actions **NOT RUN**，不以 YAML 解析或
+本地成功代替 hosted 验收。
+
+```sh
+python3 scripts/agent/check-handoff.py --static-only
+python3 scripts/agent/test-handoff.py
+python3 scripts/ui/test-classic-icons.py
+npm install --prefix .local/agent-diagram-tools --ignore-scripts --no-audit --no-fund \
+  mermaid@12.1.0 jsdom@30.1.2
+node scripts/agent/check-mermaid.mjs .local/agent-diagram-tools/node_modules \
+  docs/agent/ROADMAP.md
+```
+
+| 环境 | 能验收的范围 | 不可替代的条件 |
+| --- | --- | --- |
+| 普通 Linux CI / 新 clone | 上述静态门禁、原始资源与生成映射/别名/失败前不写入，恢复脚本 14 项故障注入 | 不证明 Qt 运行或本地历史截图存在 |
+| Qt + 匹配 Core/headers/manifest | 真文档、render/edit/save/IPC、软件 offscreen Design Lab | 不能用系统 26.8 或仅 UI fixture 代替 |
+| 真实 GUI/compositor | Wayland focus/input、编译应用 smoke、可见交互 | compositor focus 权限与专用受控文档/profile；KWin 特例不能推广到全平台 |
+| 原生官方 UI 控制面 / 实机 | 官方六按钮状态、scale 校准、物理 DPI、读屏、Vulkan、其他 OS | 当前原生控制面禁用；相应项目 NOT RUN，不能用软件截图声称通过 |
+| 正式发行环境 | clean Core build、依赖/许可/打包/迁移恢复 | 当前 Dev runtime 的成功不闭合发行条件 |
+
+新目录先按 AGENTS 读取 Git/STATE；显式 fetch 后复核远端引用。ignored `.local/`
+截图/runtime/日志不随 clone 分发，普通完整恢复检查应报告缺证据 PARTIAL，严格
+`--require-local-evidence` 应失败；静态门禁仍可独立执行。准备匹配 runtime 后从
+新的 `out/migration-verification` configure/build，记录当次源码 SHA，再运行串行
+完整回归和 Publisher dry-run。保存新 run 目录，不覆盖失败日志或把旧 source
+结果当新源码 PASS；仅 Markdown 的后续提交可由恢复脚本验证应用 diff 未变化。
 
 完整结果与未解除条件见 [Foundation status](foundation-status.md)；组件场景与
 截图复现见 [Design Lab guide](ui/design-lab-development.md)。正式默认 discovery

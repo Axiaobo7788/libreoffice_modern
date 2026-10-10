@@ -134,3 +134,55 @@ preview 目录另由 fetch/API/git tree 核实，不宣称所有外部 URL 都�
 本轮应用 build/完整 CTest/真实 Writer 新回归 **NOT RUN**：没有应用代码改动，
 不为治理文件重复无关测试。历史 PASS 只属于其明确 source，未写成本轮新 PASS。
 交付后停止；最终治理 HEAD 用 `git log -1 --format=%H` 读取，不创建自引用提交。
+
+## 任务池 v2 预验收与收敛 — 2026-10-11
+
+再次 fetch 和只读 PR 查询后，以上远端 refs 未变化；准确七引用见 [STATE](STATE.md)。
+当前应用验收 source `b62b428e0a6d9e52faedddfcdffc522fefd412b5` 包含 Qt 候选、
+Standard 图标两提交、治理、分隔符/点击修复及本批次 Formatting/键盘修复。
+main 对该 source **0 / 34**，PR head 对该 source **0 / 13**；二者都是祖先。
+最终交接只追加 Markdown，待执行时用 `git rev-parse HEAD` 锁定完整候选 SHA，
+重新 fetch/检查 diff/祖先关系，不使用未经检查的分支浮动名作为发布身份。
+reboot/foundation/Qt/Standard 分支没有待单独 cherry-pick 的独有成果；全部保留。
+
+旧 Flutter 十文件已实际恢复并保存为本地归档 **56e05c2398e96569ac41e5e29dd7725253abb5cf**，
+父提交为 3b9c666，原始 checkout 的 status/哈希不变。该分支含旧原型未提交成果，
+不是 Qt 开发链的祖先，不合入 Qt；原 archive/flutter-prototype 也不覆盖。
+远端持久备份待批准，不能把已有 ignored binary patch 当成已完成远端备份。
+
+预验收已经执行：根目录保留 CMake/main/engine/document/commands/models/qml/tests/scripts/docs，
+无旧 Flutter 根目录；重新 configure/build 包括应用/helper/QML/测试，实际 RCC 114/114
+图标 hash 与源文件一致。匹配 Dev Core build + LOK headers/manifest 完整 CTest 13/13、
+真实 Writer/输入/保存保护及两 DPR Design Lab 新回归通过，见 STATE 的精确 source/log。
+这些限定技术门禁通过；Human 条件接受及远端操作权限未解除，PR #1 仍 OPEN Draft。
+没有 CI status checks，不宣称 hosted CI 通过。
+
+### 待批准的最小操作顺序
+
+1. 独立备份旧 Flutter：批准后只正常 push 56e05c2 的新归档分支，不覆盖原 archive。
+   归档敏感检查无模式命中不等于绝对保密证明；推送前再审十文件 allowlist。
+2. 复用 PR #1：确认工作区干净、所有应用 diff 仍与已验收 source 等价、远端 Qt head
+   仍是候选祖先；将 refactor/promote-qt-root 正常 FF 到锁定的本地最终候选 SHA，
+   再正常 push 该分支。任何非 FF/保护/权限/未知修改冲突停止，不强推。
+3. 经批准更新同一 PR 的最终内容/测试/条件和 Human 视觉边界；不另建重复 PR。
+   标记 Ready 也需要对应授权与验收决定，第二个模型 PASS 不能代替 Human。
+4. 明确接受 Qt 开发主线的现存条件后，重新 fetch，确认 main 无独有提交，以正常
+   FF 接入已审候选。接入后重跑完整 CTest 和必要真实 Writer 回归，再检查远端
+   main FF/保护状态，按授权正常 push。核查 PR #1 实际状态，不擅自关闭/删除历史。
+5. 此后日常开发复用 Qt main；ui-previews 仍为独立证据分支，不作为代码合并来源。
+
+完整 Writer、完整 Classic、全文无障碍、高级 IME、所有平台和发行依赖/法律并不是
+此次开发主线切换必须先全部完成的条件；必须继续标 PARTIAL/NOT RUN，并由用户
+决定是否条件接受。当前本轮明确禁止 main/远端/PR 动作，因此上述仅为可执行方案。
+
+回滚先记录接入前后精确 refs、保存 archive 和被保护工作区。未写远端时保留失败
+候选并停止；不 reset/丢弃文件。已写远端后的代码撤销用有依据的正常 revert 提交
+与完整回归，再按授权 FF push，不改写既有历史。非 FF 的新远端提交需要重新审查，
+不能用旧“0 ahead”快照强行解决。
+
+本批次治理还验证了正常增加 QtTest/PNG 时严格身份检查不会误报，同时故障注入
+仍拒绝失去原有覆盖、旧 source、错误 hash、报告/尺寸不匹配、失败日志和 QML warnings。
+14 项恢复测试、4 项图标提取测试、本地 CI 等价命令和真正 Mermaid 解析通过。
+TASK-03 的新 Agent 使用 `fork_turns=none`，仅从磁盘/Git回答恢复问题；它发现的三项
+历史权限歧义已修正。ignored 本地报告不能被新 clone 自动继承，缺失需降级并重生成。
+正式记录复用 STATE/ROADMAP/parity；没有新增平行 Registry 或另一份长篇验收报告。

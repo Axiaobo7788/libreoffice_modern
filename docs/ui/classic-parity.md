@@ -6,7 +6,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Thirteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility and selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/left/center/right alignment; style/font/size and other slots fixtures |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/left/center/right alignment; style/font/size and other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
@@ -66,3 +66,52 @@ Human visual acceptance, full Classic parity, VCL button states/chrome, Formatti
 fixtures and physical high DPI remain **PARTIAL / NOT RUN**. Architecture remains
 **ACCEPT WITH CONDITIONS**. Next candidate: collect comparable official normal/hover/
 pressed/checked/disabled/focus button geometry before a separate bounded chrome change.
+
+## Task-pool v2 — 2026-10-11
+
+Verified application source: `b62b428e0a6d9e52faedddfcdffc522fefd412b5`.
+Formatting's 25 non-selector visible entries now use their original Colibre SVGs,
+including installed alias resolution. All 50 light/dark files match the pinned release
+tag; [formatting provenance](classic-format-icon-sources.json) complements the unchanged
+64-file Standard inventory. Source, installed packs and the actual application RCC object
+agree on all 114 hashes. Disabled paragraph/font/size selectors remain fixtures. No new
+UNO dispatch, argument contract or command ordering is implied by these icons.
+
+Adjacent actual QML/LOK interaction checks exposed two concrete defects: a visually
+checked Bold button did not expose its accessible checked state, and Return did not
+activate the focused toolbar button. The shared Registry now declares the six existing
+verified toggles as checkable metadata; native callbacks still determine checked/enabled.
+Classic exposes these states and uses the Qt button activation path for Return/Enter,
+as [official ToolBox::KeyInput](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L4403)
+does for Return. Tab/Shift+Tab, Space/Return/Enter, Accessible press, exact native Bold
+dispatch/checked transitions, menu Escape/focus restoration and read-only non-dispatch
+were exercised with an owned Writer document. Modern components were not redesigned.
+This is a real interaction/semantic improvement, without claiming full screen-reader support.
+
+Fresh full CTest **13/13 (170.08s)**; Design Lab at actual software/offscreen DPR 1/2
+**20 passed, 231 PNG, zero QML warnings per DPR**. The original 19 cases/data rows remain;
+the new live keyboard test adds one. In 230 common captures, 117 are pixel-identical and
+113 change; all 114 non-Classic images are identical. The live document body is identical,
+with the changed bounding box restricted to the Formatting icon strip. Actual official,
+before/after, dark, touch/Chinese, phone and live captures were inspected locally.
+Ignored `.local/autonomy-v2-2026-10-11/verification.json` indexes the source/log/462-image
+identities, before/after pixel comparison and preserved negative evidence. Publisher
+dry-run selects 16 images; `published=false`. No current preview URL is claimed published.
+
+### Remaining structure candidates
+
+| Class | Observable gap and source | Safe next action |
+| --- | --- | --- |
+| A: bounded evidence-backed | Formatting placeholder identities and Classic accessible/Return defects were confirmed by the pinned resources and actual QML/LOK | Fixed above; retain original disabled entries and separator regressions |
+| B: needs calibration/research | Rounded button plates, disabled opacity versus grayscale, split arrows, density and menu geometry differ from the owned GTK3 reference; scale is not fully calibrated | Collect six official button states and scale/geometry before changing presentation; current native control unavailable |
+| B: needs native behavior contract | Horizontal/vertical rulers, status fields and full Sidebar/Navigator are absent or incomplete; official XML and owned screenshot show their locations | Establish document geometry/state/interaction contracts; do not promote static reference slots to real features |
+| B: adaptation | Horizontal scrolling and phone menu/drawer preserve commands but differ from desktop VCL resizing | Compare controlled minimum window/overflow behavior before changing existing adaptive layouts |
+| C: product decision | Branding, document tabs and lab/development navigation occupy extra space above official reference regions | Decide where development/navigation controls belong; do not remove functional entrances to improve screenshots |
+
+TASK-07 is a partial, classified gap audit, not a claim of new ruler/status/sidebar behavior.
+TASK-04 is BLOCKED and TASK-05 NOT RUN: current supported control surfaces expose Chrome
+only, with native app control disabled. The historical reference is Dev f48, not proven
+binary-equivalent to release 8ca; new hover/pressed/focus observations were not fabricated.
+TASK-08 preflight is [recorded separately in the existing reference](classic-reference.md#formatting-command-preflight--2026-10-11).
+External review this batch is NOT RUN / visual REVIEW HOLD. Full Classic remains
+**PARTIAL**, architecture **ACCEPT WITH CONDITIONS**.
