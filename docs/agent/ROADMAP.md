@@ -20,7 +20,7 @@ flowchart TD
     Platforms["PLANNED: Windows / macOS / 移动与实机验收"]
     Runtime["BLOCKED: clean Core CI / 依赖 / 来源与法律闭合"]
     Governance["DONE: 导航 / 治理方案 / 恢复审计工具"]
-    Reviewer["BLOCKED: Chrome 受支持连接与独立评审试验"]
+    Reviewer["BLOCKED: 独立评审待草稿处理 / Chrome 已连接"]
     Human["BLOCKED: Human 视觉和条件接受决定"]
     Main["BLOCKED: 本轮禁止 main 合并 / 待授权"]
     Daily["PLANNED: Qt main 上日常证据驱动迭代"]
@@ -72,7 +72,7 @@ flowchart TD
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：当前段落/受限 replacement，不能推定全文/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，权限/Human 决策未解除；外部 ChatGPT 不构成强制依赖 |
-| Reviewer | [Chrome 实验](chrome-review.md)：真正尝试连接但不可用；没有评审答复，不把理论增益写完成 |
+| Reviewer | [Chrome 实验](chrome-review.md)：连接已实测成功；新聊天继承已有草稿，实验待处理；无评审答复，不把理论增益写完成 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

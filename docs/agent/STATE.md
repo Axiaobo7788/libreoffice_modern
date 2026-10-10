@@ -27,7 +27,7 @@ head 为 Qt 候选，未包含图标两提交；没有 hosted CI checks，不称
 | Classic 整体 | PARTIAL：结构原型；底板/状态、Formatting、额外开发 chrome、标尺/状态栏/侧栏仍有差距；[parity](../ui/classic-parity.md) |
 | 功能 | PARTIAL：只计 [命令覆盖](../ui/command-coverage.csv) 中真实映射；disabled/fixture 不计实现 |
 | runtime/平台/无障碍/IME/发行 | PARTIAL 或 BLOCKED：保持 ADR/v2 条件；全文 A11y、高级 IME、clean CI/依赖/法律和实机均未完成 |
-| Chrome 独立评审 | BLOCKED：工具没有 Chrome provider，连接报错；发送/读取、评审增益 NOT RUN；[报告](chrome-review.md) |
+| Chrome 独立评审 | 连接 VERIFIED：Chrome provider 3，真实 GUI 已复测；实验 BLOCKED：新聊天继承已有草稿，保护未改；发送/附件/实验回复/审查增益 NOT RUN；[报告](chrome-review.md) |
 | 本轮治理 | VERIFIED：文档/引用/真实 Mermaid 解析与恢复审计见 [验收](git-governance.md#治理验证与交接验收)；没有重跑应用回归 |
 
 ## 最近验证与本地证据
@@ -53,7 +53,8 @@ actual Qt offscreen DPR 1.25/2.5 各 4/4；这是历史实际执行记录，本�
 推荐下一轮：获取正式 Writer 25.8.3.2 的工具栏 normal/hover/pressed/checked/
 disabled/focus 参考，再有界修复 Classic 常态按钮底板，保持 shared 非 Classic
 组件不变；依据是已有官方/Qt 对照图，交互规则证据仍不够。32 个图标无需重做。
-另一个可独立恢复的目标是用户配置受支持 Chrome 连接后，仅重试一次审查闭环。
+Chrome 已连接，无需再次安装或重复接入验证。有限审查需先处理继承到新聊天的
+既有草稿；ignored `.local/chatgpt-review-2026-10-10/` 保存未发送的对照与证据包。
 
 需用户决策：条件接受与 Human 视觉门禁、main 接入时机/方式、候选远端更新和
 PR #1 修改、旧 Flutter 独立持久归档。当前治理提交仅本地可审查；不得从以前的
