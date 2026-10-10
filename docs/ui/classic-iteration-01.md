@@ -12,6 +12,9 @@
 CMake、命令覆盖及测试，并通过 GitHub 连接器读取已经发布的
 `6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/manifest.json`，查看其真实 Writer PNG。
 
+本地实现提交：`ee77a3c3f2766f9a70dc2cd8483d9201ac86a209`。最终报告后续提交
+仅补充证据与结论；最终截图和 compiled source SHA 均对应此实现提交。
+
 本轮只做本地提交，不 push、不更新 PR、不合并 main，不修改 ui-previews。
 远端只读核对时 main=`3b9c666`、候选=`1b40147`、ui-previews=`de5ab49`。
 原 Flutter checkout 的 8 项 tracked 修改和 2 项 untracked 仍保留；没有覆盖、
@@ -29,6 +32,8 @@ CMake、命令覆盖及测试，并通过 GitHub 连接器读取已经发布的
 
 正式发布 tag 对应 `8ca8d55c161d602844f5428fa4b58097424e324e`；本机已验证
 Dev runtime 与它的 revision 不同。没有把 Dev 版本号当成发布二进制身份。
+上游比较列出的差异为 configure.ac 及 dictionaries/helpcontent2/translations
+submodule revision；参考 revision 调查 JSON 单独保留，未声称相同父提交或完整二进制等价。
 安装目录里的 Standard/Formatting XML 与发布 tag **SHA256 完全一致**；
 64 个 SVG 也逐一从 pinned 上游 URL 读取并逐字节匹配。上述证据足以判断本轮
 选定的图标差异，但不证明不同 revision 的全部运行行为相同。官方发行包二进制的
@@ -90,6 +95,8 @@ Formatting 占位仍不同；disabled 图标采用 Qt opacity，而非完整 VCL
 | actual Qt offscreen DPR 1.25 / 2.5 专项 | 各 **4/4**；focus/hover/pressed/disabled/高对比与真实 Writer 三 viewport × 三 zoom |
 | Wayland 编译后应用及 Design Lab smoke | PASS；实际查看 qrc 图标与真实文档 frame |
 | 64 SVG 上游核验、重复提取及错误 runtime 拒绝 | PASS |
+| Evidence Publisher 完整 dry-run | PASS；DPR 1/2 各 **8/8**，各 **219 PNG**，合计 **438**；16 张精选图与 manifest 哈希验证，published=false |
+| 相同测试流程的前后真实画布截图 | 基线与最终各 **4/4**，均 1280×800、DPR 1；最终 source SHA=`ee77a3c`，正文像素相同 |
 
 专项结果包含 init/cleanup，不把它们当额外功能。QML warnings 为零；历史 runtime
 的 libcurl version-info native warning 仍可能出现，不混称成 0 native warnings。
@@ -115,15 +122,19 @@ ignored `.local/classic-iteration-01/` 保留以下尝试，后续 PASS 不覆�
 
 - `official-writer.png`、`official-toolbars.png`：实际参考 GUI。
 - `before/writer-live.png`：基线真实 Qt Writer。
-- `after-dpr-1/writer-live.png`：图标修复后的实际 Qt Writer。
+- `after/writer-live.png`：实现提交后的最终实际 Qt Writer，与 before 使用相同测试流程。
 - `toolbar-comparison.png`：官方、Qt 修改前、Qt 修改后三行裁图；原始图分别保留。
 - `official-capture.json`、`upstream-icon-verification.json`、`comparison.json`、
   `reference-revision-details.json`：来源、完整哈希匹配与正文不变证据。
 - build/CTest 日志，before/after QtTest 日志及 report.json：实际运行结果。
 
 本轮 GitHub 图片没有发布；之前的 baseline previews 仍可读取。本轮图片在最终
-聊天交付中使用本机绝对路径显示。新源码 SHA 与最终选图 manifest 的追溯结果，
-在本地实现提交后补充到此报告。
+聊天交付中使用本机绝对路径显示。最终 manifest 位于
+`.local/ui-evidence/ee77a3c3f276-mfolfo93/selected/manifest.json`；实际 source SHA
+为 `ee77a3c3f2766f9a70dc2cd8483d9201ac86a209`，branch 与当前独立分支一致。
+16 张精选 PNG 总计 **1,391,381 bytes**，最大单张 **177,849 bytes**。
+Publisher 输出的 GitHub 路径是未来可发布的位置，本轮没有对应远端文件，
+不能作为已经发布的链接。没有改动 preview worktree。
 
 ## 下一项建议与停止点
 
