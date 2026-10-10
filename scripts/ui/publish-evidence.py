@@ -109,6 +109,7 @@ def main():
   tests=(folder/'tests.txt').read_text()
   if not re.search(r'Totals: \d+ passed, 0 failed, 0 skipped',tests): raise ValueError('Screenshot tests failed or skipped')
   reports[dpr]=json.loads((folder/'report.json').read_text())
+ if git('rev-parse','HEAD') != source or git('status','--porcelain'): raise ValueError('Source changed during capture; keep raw evidence and rerun')
  selected=raw/'selected';manifest=prepare(raw,selected,source,branch,reports)
  if not args.dry_run:
   preview=preview_worktree(ROOT/'.local/ui-previews-worktree');dest=preview/source

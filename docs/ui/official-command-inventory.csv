@@ -1,6 +1,6 @@
 region,parent,order,kind,uno,label,default_visible,registry_id,implementation,source,attributes
 menu,/.uno:PickList,0,menuitem,.uno:AddDirect,New,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AddDirect""}"
-menu,/.uno:PickList,1,menuitem,.uno:OpenFromWriter,Open...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenFromWriter""}"
+menu,/.uno:PickList,1,menuitem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenFromWriter""}"
 menu,/.uno:PickList,2,menuitem,.uno:OpenRemote,Open Remote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenRemote"", ""style"": ""text""}"
 menu,/.uno:PickList,3,menuitem,.uno:RecentFileList,Recent Documents,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RecentFileList""}"
 menu,/.uno:PickList,4,menuitem,.uno:CloseDoc,Close,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CloseDoc""}"
@@ -180,7 +180,7 @@ menu,/.uno:ViewMenu/.uno:ZoomMenu,6,menuitem,.uno:Zoom100Percent,100%,True,,not-
 menu,/.uno:ViewMenu/.uno:ZoomMenu,7,menuitem,.uno:Zoom150Percent,150%,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom150Percent""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,8,menuitem,.uno:Zoom200Percent,200%,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom200Percent""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:ViewMenu/.uno:ZoomMenu,10,menuitem,.uno:Zoom,Zoom...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom""}"
+menu,/.uno:ViewMenu/.uno:ZoomMenu,10,menuitem,.uno:Zoom,Zoom...,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom""}"
 menu,/.uno:ViewMenu,32,menu,.uno:ZoomMenu,Zoom,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomMenu""}"
 menu,,2,menu,.uno:ViewMenu,View,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewMenu""}"
 menu,/.uno:InsertMenu,0,menuitem,.uno:InsertPagebreak,Page Break,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertPagebreak""}"
@@ -661,7 +661,7 @@ menu,,10,menu,.uno:HelpMenu,Help,True,,structural-reference,sw/uiconfig/swriter/
 standard,,0,toolbaritem,.uno:OpenUrl,Load URL,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenUrl"", ""visible"": ""false""}"
 standard,,1,toolbaritem,.uno:AddDirect,New,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:AddDirect""}"
 standard,,2,toolbaritem,.uno:NewDoc,Templates,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:NewDoc"", ""visible"": ""false""}"
-standard,,3,toolbaritem,.uno:OpenFromWriter,Open...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenFromWriter""}"
+standard,,3,toolbaritem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenFromWriter""}"
 standard,,4,toolbaritem,.uno:OpenRemote,Open Remote...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenRemote"", ""visible"": ""false""}"
 standard,,5,toolbaritem,.uno:Save,Save,True,file.save,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Save""}"
 standard,,6,toolbaritem,.uno:SaveAs,Save As...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SaveAs"", ""visible"": ""false""}"
@@ -720,7 +720,7 @@ standard,,58,toolbaritem,.uno:BasicShapes,Basic Shapes,True,,not-implemented,sw/
 standard,,59,toolbaritem,.uno:InsertDraw,Draw Functions,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertDraw""}"
 standard,,60,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,61,toolbaritem,.uno:ViewDataSourceBrowser,Data Sources,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ViewDataSourceBrowser"", ""visible"": ""false""}"
-standard,,62,toolbaritem,.uno:Zoom,Zoom...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Zoom"", ""visible"": ""false""}"
+standard,,62,toolbaritem,.uno:Zoom,Zoom...,False,,viewport-zoom,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Zoom"", ""visible"": ""false""}"
 standard,,63,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,64,toolbaritem,.uno:HelpIndex,%PRODUCTNAME Help,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:HelpIndex"", ""visible"": ""false""}"
 standard,,65,toolbaritem,.uno:ExtendedHelp,What's This?,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ExtendedHelp"", ""visible"": ""false""}"
@@ -786,7 +786,7 @@ format,,58,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/too
 format,,59,toolbaritem,.uno:SelectAll,Select All,False,edit.selectAll,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SelectAll"", ""visible"": ""false""}"
 format,,60,toolbaritem,.uno:FontDialog,Character...,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontDialog"", ""visible"": ""false""}"
 format,,61,toolbaritem,.uno:ParagraphDialog,Paragraph...,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParagraphDialog"", ""visible"": ""false""}"
-status,,0,statusbaritem,.uno:ModifiedStatus,Document Modified,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:ModifiedStatus"", ""mandatory"": ""true"", ""ownerdraw"": ""true"", ""width"": ""16""}"
+status,,0,statusbaritem,.uno:ModifiedStatus,Document Modified,True,,session-status,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:ModifiedStatus"", ""mandatory"": ""true"", ""ownerdraw"": ""true"", ""width"": ""16""}"
 status,,1,statusbaritem,.uno:StatePageNumber,Page Number,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""left"", ""autosize"": ""true"", ""href"": "".uno:StatePageNumber"", ""mandatory"": ""true"", ""width"": ""54""}"
 status,,2,statusbaritem,.uno:StateWordCount,StateWordCount,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""left"", ""autosize"": ""true"", ""href"": "".uno:StateWordCount""}"
 status,,3,statusbaritem,.uno:StateAccessibilityCheck,StateAccessibilityCheck,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""left"", ""href"": "".uno:StateAccessibilityCheck"", ""ownerdraw"": ""true"", ""width"": ""32""}"
@@ -798,4 +798,4 @@ status,,8,statusbaritem,.uno:Signature,Digital Signatures...,True,,not-implement
 status,,9,statusbaritem,.uno:Size,Size,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""left"", ""autosize"": ""true"", ""href"": "".uno:Size"", ""mandatory"": ""false"", ""ownerdraw"": ""true"", ""width"": ""10""}"
 status,,10,statusbaritem,.uno:ViewLayout,ViewLayout,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:ViewLayout"", ""ownerdraw"": ""true"", ""width"": ""74""}"
 status,,11,statusbaritem,.uno:ZoomSlider,ZoomSlider,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:ZoomSlider"", ""mandatory"": ""true"", ""ownerdraw"": ""true"", ""width"": ""130""}"
-status,,12,statusbaritem,.uno:Zoom,Zoom...,True,,not-implemented,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:Zoom"", ""mandatory"": ""true"", ""width"": ""35""}"
+status,,12,statusbaritem,.uno:Zoom,Zoom...,True,,viewport-zoom,sw/uiconfig/swriter/statusbar/statusbar.xml,"{""align"": ""center"", ""href"": "".uno:Zoom"", ""mandatory"": ""true"", ""width"": ""35""}"

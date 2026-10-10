@@ -49,7 +49,7 @@ def main():
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
    popup=el.find('menu:menupopup',NS)
    if popup is not None: item['children']=entries(popup,region,parent+'/'+cmd)
-   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':label,'default_visible':item['visible'],'registry_id':item['registryId'],'implementation':'connected' if item['registryId'] else 'structural-reference' if popup is not None or sep else 'not-implemented','source':SOURCES[region],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
+   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':label,'default_visible':item['visible'],'registry_id':item['registryId'],'implementation':'connected' if item['registryId'] else 'application-open' if cmd in ('.uno:Open','.uno:OpenFromWriter') else 'session-status' if cmd == '.uno:ModifiedStatus' else 'viewport-zoom' if cmd == '.uno:Zoom' else 'structural-reference' if popup is not None or sep else 'not-implemented','source':SOURCES[region],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
@@ -59,7 +59,7 @@ def main():
  data['sidebarPanels']=[n.get('{'+NS['oor']+'}name') for n in roots['sidebar'].iter('node') if n.find("prop[@oor:name='ImplementationURL']",NS) is not None]
  (ROOT/'qml/ClassicReference.js').write_text('// Derived layout: LibreOffice MPL-2.0 / incorporated Apache-2.0. See docs/ui/classic-reference.md.\n.pragma library\nvar data = '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')
  with (ROOT/'docs/ui/official-command-inventory.csv').open('w',newline='') as f:
-  w=csv.DictWriter(f,fieldnames=list(inventory[0])); w.writeheader(); w.writerows(inventory)
+  w=csv.DictWriter(f,fieldnames=list(inventory[0]),lineterminator="\n"); w.writeheader(); w.writerows(inventory)
  (ROOT/'docs/ui/official-reference-sources.json').write_text(json.dumps({'tag':TAG,'sources':provenance},indent=2)+'\n')
  print(json.dumps({'inventoryRows':len(inventory),'topMenus':len(data['menu']),'standardVisible':sum(x['visible'] and not x['separator'] for x in data['standard']),'formatVisible':sum(x['visible'] and not x['separator'] for x in data['format'])}))
 if __name__=='__main__': main()
