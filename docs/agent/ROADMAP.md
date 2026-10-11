@@ -3,7 +3,8 @@
 状态来自 [STATE](STATE.md) 索引的实际报告，不使用百分比。DONE 只代表节点中
 写明的有界成果完成；IN PROGRESS 表示已部分实现，可能当前暂停；BLOCKED
 需要新证据、环境或决策；PLANNED 尚未实现。箭头表示后项验收所需的前置，
-不是要求所有并行工作按同一顺序开发。
+不是要求所有并行工作按同一顺序开发，也不是自治调度的全局停止条件。Human/main
+门禁只阻塞依赖它的 claim/action；已授权 Qt 开发分支可继续独立产品迭代。
 
 ```mermaid
 flowchart TD
@@ -23,9 +24,9 @@ flowchart TD
     FlutterArchive["DONE: 旧 Flutter 十文件恢复核验与独立远端归档"]
     Reviewer["IN PROGRESS: 文字审查闭环已验证 / 图像与长期机制未闭合"]
     Human["BLOCKED: Human 视觉和条件接受决定"]
-    Main["BLOCKED: 本轮禁止 main 合并 / 待授权"]
+    Main["BLOCKED: main 接入待 Human 授权；不阻塞 Qt 开发"]
     Dev["IN PROGRESS: Qt 开发分支验证与正常远端同步"]
-    Daily["PLANNED: Qt main 上日常证据驱动迭代"]
+    Daily["IN PROGRESS: Qt 开发分支持续证据驱动迭代"]
     Baseline["PLANNED: 官方 Classic 可验证验收基线"]
     Release["PLANNED: 完整可发行产品验收"]
     Qt --> Lok
@@ -45,10 +46,12 @@ flowchart TD
     Qt --> Main
     Safe --> Main
     Human --> Main
-    Main --> Daily
     Qt --> Dev
     Safe --> Dev
-    Dev --> Ui
+    Dev --> Daily
+    Daily --> Ui
+    Daily --> Commands
+    Daily --> Interaction
     Ui --> Baseline
     Commands --> Baseline
     Interaction --> Baseline
@@ -63,9 +66,9 @@ flowchart TD
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive done;
-    class Ui,Commands,Interaction,A11y,Reviewer,Dev active;
+    class Ui,Commands,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human,Main blocked;
-    class Platforms,Daily,Baseline,Release planned;
+    class Platforms,Baseline,Release planned;
 ```
 
 | 节点 | 依据与范围 |
@@ -76,7 +79,7 @@ flowchart TD
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
-| Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，v3 开发 FF/归档/PR 更新已授权，main/Human 决策未解除；Dev 不依赖 main 合并，外部 ChatGPT 不构成强制依赖 |
+| Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，v3 开发 FF/归档/PR 更新已授权，main/Human 决策未解除；**main 不再作为 Daily 的前置**，Qt 开发分支在既有授权内持续迭代。外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
 | Governance | 19 项恢复故障测试、4 项图标提取测试和真实 Mermaid 解析；[静态 CI](../../.github/workflows/static-quality.yml) 本地及私有 GitHub Actions 的 push/PR 实际通过；最新 source/run 见 STATE，Node 24 Actions 固定 SHA，hosted 不替代 Core/GUI |
 | Reviewer | [Chrome 实验](chrome-review.md)：历史有限文字审查已形成真实修复闭环；本批次新评审 NOT RUN。图片视觉、记忆来源/长期机制仍 PARTIAL；不表示后台运行 |
