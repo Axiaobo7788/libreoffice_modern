@@ -41,7 +41,7 @@ Ready、Release、force/history rewrite 仍未授权**。详细合并条件见
 | 输入回归同步 | VERIFIED 有界：两次全回归的原始失败保留；Fcitx 测试现在等待逐字预编辑/实际提交和键盘切换，并检查正文焦点；未删除或降低原断言。专项复现及最终完整回归通过，不宣称所有环境无限稳定 |
 | 字体状态 | PARTIAL：实际跟踪观察到 CharFontName、FontHeight 和 StyleApply 值；此前缺日志问题通过强制 stderr 采证解决。初始/混合选区、typed args、一般字体/字号/样式 selector 仍未验收，三个入口保持 disabled fixture |
 | 恢复与 CI | 本地 VERIFIED：19 项恢复故障测试，含真实临时 Git 的正常 FF、竞争、回退与其他引用变化；4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。hosted VERIFIED：5e690f4 的 push/PR Static quality 实际成功；Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
-| 官方视觉与外部审查 | 六按钮状态 NOT RUN；通用 native 控制面不可用，但已发现匹配 runtime 注册官方 UITest 服务与固定 tag 的应用 API。实际调用/截图未验证，应继续测试该受支持替代路径。新 ChatGPT 审查 NOT RUN / 视觉 REVIEW HOLD；不重复历史有效发现 |
+| 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 本轮验证与证据
 
@@ -80,6 +80,15 @@ hosted 静态验证 source：`5e690f4f49e351f5b9bd2ceb859a2dc2e98b1856`；
 `actions-provenance.json`；最终仅文档提交的 checks 仍须按 GitHub 当前 HEAD 核对。
 
 ## 下一项与人工边界
+
+最新有界实验：`.local/chrome-image-review-2026-10-11/`。开始 checkout `2d43d17`，
+应用 source848 未变；本轮只有图片通信/证据及两份文档更新，应用回归 NOT RUN。
+两个受控附件测试和一次四图审查后停止；实际消息/回复各三份，重载后七 PNG /
+一 JSON 仍存在。本次没有历史 file URL 门禁，开关内部状态与旧失败根因仍 unknown。
+首个 chooser 触发超时及等待 selector deadline 保留，没有修改权限或绕过控制。
+模型给图标局部 PASS / 当前忠实度 REVISE / 功能与缩放 HOLD；额外强调的横向
+滚动条和样式 fixture 文字已核对，主要重复已有差距，不计为新的功能 Bug。
+候选是同条件官方工具栏溢出/几何采证；本轮不启动修复、后台对话或远端写入。
 
 优先推进 FontHeight / CharFontName 的受控 uniform/mixed-selection 和 typed-argument
 验证，再决定真实 selector 接入；现在已有可观测 native 状态通道，不能用 catalogue

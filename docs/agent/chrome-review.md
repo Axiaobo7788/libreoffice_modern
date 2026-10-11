@@ -2,6 +2,8 @@
 
 以下各次实验的轮数与停止边界是历史执行记录，当前连续任务池权限见
 [STATE](STATE.md)。历史图片上传失败不代表当前连接/权限仍然失败。
+最新图片联调结果见[2026-10-11 实验](#图片传递与视觉审查联调--2026-10-11)：
+本次实际 PNG/JSON 送达、内容读取及四图对照 VERIFIED；长期可靠性仍 PARTIAL。
 
 日期：2026-10-10。**本轮总体 PARTIAL：有限文字闭环 VERIFIED，图片上传 BLOCKED。**
 在已登录的 Chrome provider `3` 中新建独立项目测试对话，实际发送三个问题并读取
@@ -172,3 +174,63 @@ Codex 确认这个验证缺口后，在现有 live Writer 用例中补入真实 
 本地 ignored `.local/classic-separators-2026-10-10/` 保存先行 self-review、唯一
 request、真实 reply DOM、网页 JPEG、补验日志和证据身份；Git 中只记录以上事实，
 没有私人聊天全文。Human 视觉门禁与 **ACCEPT WITH CONDITIONS** 保留，完成后停止。
+
+## 图片传递与视觉审查联调 — 2026-10-11
+
+**VERIFIED：本次已通过 Chrome 将真实受控截图交给网页版 ChatGPT，并读取完整
+视觉反馈。** 开始 checkout `2d43d17c7252e9abf8a991a4477ea55b03b3a044`，应用仍为
+已验证 source `848416d1a8d5c7c3ee13d420b40b9bec9ec32e18`；本次没有改应用或重跑
+应用回归，没有合并 main、推送或修改 PR #1。只发送两个附件测试和一个视觉请求，
+共三条消息、三份完成答复；随后重载同一专用对话，七张 PNG、一份 JSON 和三份
+答复仍存在。未覆盖草稿、修改账号/扩展权限或进行额外对话。
+
+| 阶段 | 限定结果 |
+| --- | --- |
+| A Chrome 连接 | VERIFIED：provider 3，当前 profile「您的 Chrome」，重新创建命名图片 task / 新测试 tab；不是复用旧聊天或重复文本接入实验 |
+| B 本地读取 | VERIFIED：360×240 PNG / 5,236 bytes、1280×800 PNG / 19,493 bytes、UTF-8 JSON / 156 bytes；ASCII 与中文空格副本共九文件可读、格式和 SHA256 核对通过 |
+| C 工具上传 | VERIFIED：受支持 filechooser.setFiles 接受小 PNG、正常 PNG 的 ASCII/中文空格两个路径、JSON 及四张项目 PNG；网页上传进度完成。本次没有 file URL 拒绝 |
+| D 附件接收 | VERIFIED：composer 实际预览、已发送消息中的附件、完成回复和重载后持久存在分别检查；不以选择成功或预览代替送达 |
+| E 内容识别 | VERIFIED：未在提示词披露的两组随机文字、颜色/形状位置和 42/Q，以及 JSON 随机 test_id / 数组 / 中文原值均从实际回复核对；这是一次有界内容读取验证 |
+| F 多图对照 | VERIFIED：模型区分官方、当前 Qt、历史 before/after，并引用实际图中的文字占位、滚动条、样式字段及区域；不是只依据文件名、哈希或工程报告 |
+| G 反馈与归档 | VERIFIED：三份完成答复、发送/预览/重载状态及网页截图保存到 ignored 本地；完整私聊不进 Git，模型意见不替代 Human 产品验收 |
+
+权限依据仍为[官方上传要求](https://learn.chatgpt.com/docs/chrome-extension#upload-files)：
+开启 Allow access to file URLs 后重新开始 Chrome task。当前工具元数据可核对
+provider/profile/extension instance；同一 profile 的已打开扩展页面显示 ChatGPT
+扩展 ID。接口未直接提供权限开关或 instance 到扩展 package 的映射，故没有声称
+独立读取该设置。用户此前修改权限后，本次新 task 实测成功；**历史门禁消失的
+具体原因未确定**，不能归因为用户此前未开启设置，也不能宣称修复了客户端代码。
+
+保留负面证据：首次直接点击隐藏 file input 未触发 chooser，10 秒超时并重置
+REPL；改用可见“添加照片和文件 / 从计算机上传”后成功。等待回复隐藏 stop 控件
+曾返回 selector deadline；之后同一回复实际完成，没有重复发送或忽略失败。
+小图回复把矩形色块称为正方形，是识别细节错误；第二份答复的 SHA256 相同说法
+没有独立可见的计算过程，不作为模型能力证据。配对哈希由本机另行核对。
+
+四张原始 PNG 均与既有生成 manifest 的哈希一致，发送前由 Codex 实际查看并
+封存视觉自评，未发送该自评。图片分别来自：
+
+- 官方 `.local/classic-iteration-01/official-writer.png`：Dev 25.8.3.2.0 / f48，
+  GTK3/X11、Colibre small、DPI96；有效 UI scale 未精确校准，不能冒充 release 二进制等价。
+- 当前 Qt `.local/autonomy-v3-2026-10-11/final/dpr-1/writer-live.png`：source848，
+  Qt 6.11.2 offscreen/software DPR1；与本次 checkout 的应用代码一致。
+- 历史 `.local/classic-iteration-01/{before,after}/writer-live.png`：source1b40147 /
+  ee77a3c，同一受控八页 Writer 场景；不是最新 before/after 或本次新渲染。
+
+模型对历史 Standard 图标的可见替换给局部 PASS，对当前 Classic 忠实度给 REVISE；
+32+25 资源完整性、真实命令、六状态、跨 GTK/Qt 缩放和完整产品均 HOLD。三个建议
+是工具栏几何/溢出、Formatting 字段忠实度、Classic 工作区结构/页面比例。
+与封存自评一致的是按钮底板、额外开发 chrome、标尺/Sidebar/状态栏缺口与缩放
+不确定性。相较自评额外强调的两排横向滚动条及 Paragraph style / Default Paragraph
+Style 差异，已由原图和 `LmClassicChrome.qml` 的 Flickable / AlwaysOn ScrollBar /
+fixture 字段代码核对；前者已在 parity 台账，后者是已声明 fixture 的表现，不能
+包装成新功能缺陷。模型附带的局部图派生链未独立核对，不作为额外官方来源。
+
+**审查增益 PARTIAL**：实际图像沟通与具体观察有价值，本次没有发现新的功能 Bug，
+也没有验证长期稳定性。下一项候选是官方同条件工具栏溢出/几何采证，仍需校准后
+决定呈现修复；不直接采纳模型的 P0 标签或据单图改共享控件。本轮到此停止。
+完整 Classic 与 Human 视觉验收仍 PARTIAL / HOLD，架构 ACCEPT WITH CONDITIONS。
+
+ignored `.local/chrome-image-review-2026-10-11/` 保存材料哈希、真实请求/答复、
+封存自评、来源清单、选择器失败、路径对照、重载计数和网页 JPEG。恢复时缺少这些
+证据须降级，不能仅凭本报告重新声称实际实验 VERIFIED。
