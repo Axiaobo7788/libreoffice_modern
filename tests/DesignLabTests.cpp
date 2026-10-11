@@ -1667,6 +1667,75 @@ private slots:
     QVERIFY(!commands->get("writer.bullets")->checked);
     QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
   }
+  void classicParagraphAlignmentWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/alignment 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("alignment validation.odt"),owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView"); auto *bar=findItem("classicFormatToolbar");
+    const QStringList ids{"writer.alignLeft","writer.alignCenter","writer.alignRight","writer.alignJustify"};
+    QList<QQuickItem *> buttons;
+    for(const auto &id:ids) { auto *b=findItem("tool-"+id); QVERIFY(b); buttons.append(b); }
+    QVERIFY(document && bar); bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
+    const auto check=[&](int active) {
+      for(int i=0;i<ids.size();++i) {
+        QTRY_VERIFY(commands->get(ids[i])->stateObserved && buttons[i]->isEnabled());
+        QTRY_COMPARE(commands->get(ids[i])->checked,i==active);
+        auto *a=QAccessible::queryAccessibleInterface(buttons[i]); QVERIFY(a && !a->state().disabled && a->state().checkable);
+        QCOMPARE(a->state().checked,i==active); QVERIFY(!a->text(QAccessible::Name).contains("not implemented"));
+      }
+    };
+    check(0); QVERIFY(!session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-alignment-initial");
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    click(buttons[1]->objectName()); QTRY_VERIFY(document->hasActiveFocus()); check(1);
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); check(0);
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); check(-1);
+    capture("classic-alignment-mixed");
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    click(buttons[3]->objectName()); check(3); QCOMPARE(dispatched.size(),1);
+    QCOMPARE(dispatched.last()[0].toString(),QString("writer.alignJustify")); QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-alignment-justified");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier); check(-1);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); check(3);
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    for(const auto &id:ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); check(3);
+    QVERIFY(!session->dirty()); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-alignment-reopened");
+    buttons[0]->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(buttons[1]->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(buttons[2]->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(buttons[3]->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier); QTRY_VERIFY(buttons[2]->hasActiveFocus());
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_L,Qt::ControlModifier); check(0);
+    auto *right=QAccessible::queryAccessibleInterface(buttons[2]);auto *actions=right->actionInterface();
+    QVERIFY(actions && actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    actions->doAction(QAccessibleActionInterface::pressAction()); check(2);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-alignment-right");
+    buttons[3]->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Return); check(3);
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_J,Qt::ControlModifier); check(3);
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10); check(3); checkLabels(window->contentItem());
+    }
+    configure(0,2,false,true,"zh");
+    for(const int width:{800,390}) {
+      window->resize(width,760); QTest::qWait(20); revealFormatEntries(buttons[2],buttons[3],bar); check(3); checkLabels(window->contentItem());
+    }
+    configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
+    session->close(true); for(const auto &id:ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->checked);
+    session->open(QUrl::fromLocalFile(dir.filePath("readonly formatting.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->readOnly() && !session->dirty());
+    for(int i=0;i<ids.size();++i) {
+      QVERIFY(!buttons[i]->isEnabled() && !commands->trigger(ids[i]));
+      QVERIFY(QAccessible::queryAccessibleInterface(buttons[i])->state().disabled);
+    }
+    capture("classic-alignment-readonly");
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();

@@ -762,7 +762,7 @@ format,,34,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/too
 format,,35,toolbaritem,.uno:LeftPara,Left,True,writer.alignLeft,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:LeftPara""}"
 format,,36,toolbaritem,.uno:CenterPara,Center,True,writer.alignCenter,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CenterPara""}"
 format,,37,toolbaritem,.uno:RightPara,Right,True,writer.alignRight,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:RightPara""}"
-format,,38,toolbaritem,.uno:JustifyPara,Justified,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:JustifyPara""}"
+format,,38,toolbaritem,.uno:JustifyPara,Justified,True,writer.alignJustify,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:JustifyPara""}"
 format,,39,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,40,toolbaritem,.uno:CellVertTop,Top,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertTop"", ""visible"": ""false""}"
 format,,41,toolbaritem,.uno:CellVertCenter,Center,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertCenter"", ""visible"": ""false""}"

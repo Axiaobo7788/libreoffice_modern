@@ -295,6 +295,61 @@ private slots:
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
   }
+  void paragraphAlignmentWorkflow() {
+    open("alignment validation.odt");
+    const QStringList unos{".uno:LeftPara", ".uno:CenterPara", ".uno:RightPara", ".uno:JustifyPara"};
+    const QStringList ids{"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"};
+    const auto check = [&](int active) {
+      for (int i = 0; i < unos.size(); ++i) {
+        QTRY_COMPARE(states.value(unos[i]), i == active ? QString("true") : QString("false"));
+        QTRY_VERIFY(commands->get(ids[i])->stateObserved && commands->get(ids[i])->enabled);
+        QCOMPARE(commands->get(ids[i])->checked, i == active);
+      }
+    };
+    check(0); QVERIFY(!session->dirty());
+    key(1029 | 0x2000);
+    QVERIFY(commands->trigger(ids[1])); barrier(); check(1);
+    key(1028 | 0x2000); check(0);
+    session->command(".uno:SelectAll"); barrier(); check(-1);
+    QVERIFY(commands->trigger(ids[3])); barrier(); check(3);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier(); check(-1);
+    key(1028 | 0x2000); check(0); key(1029 | 0x2000); check(1);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier(); check(3);
+    session->command(".uno:SelectAll"); barrier();
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    for (const int index : {3, 1, 2, 0}) {
+      session->command(".uno:SelectAll"); barrier();
+      QVERIFY(commands->trigger(ids[index])); barrier(); check(index);
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + QString("/native-alignment-%1.odt").arg(index)));
+      }
+      session->open(QUrl::fromLocalFile(owned));
+      for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier(); check(index);
+      for (const int code : {1028 | 0x2000, 1029 | 0x2000}) { key(code); check(index); }
+      QVERIFY(!session->dirty());
+    }
+    // Malformed native state and stale callbacks cannot invent availability.
+    emit session->commandState(unos[3], "invalid");
+    QVERIFY(!commands->get(ids[3])->enabled && !commands->get(ids[3])->stateObserved && !commands->get(ids[3])->checked);
+    QVERIFY(!commands->trigger(ids[3]));
+    session->close(true);
+    for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
+    open("readonly formatting.odt"); QVERIFY(session->readOnly());
+    for (int i = 0; i < unos.size(); ++i) {
+      emit session->commandState(unos[i], "true"); // fault injection, not real readonly state
+      QVERIFY(!commands->get(ids[i])->enabled && !commands->trigger(ids[i]));
+    }
+    QVERIFY(!session->dirty());
+  }
   void listIndentRegistryWorkflow() {
     open();
     auto *increase = commands->get("writer.indentIncrease");
@@ -701,6 +756,8 @@ private slots:
     QTRY_VERIFY(commands->get("writer.indentIncrease")->stateObserved && commands->get("writer.indentDecrease")->stateObserved);
     QVERIFY(commands->setValue(size->id, "18.5")); barrier();
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
+      QTRY_VERIFY(commands->get(id)->stateObserved && commands->get(id)->enabled);
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
@@ -717,6 +774,8 @@ private slots:
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
+      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));
     QSignalSpy protectedAction(session.get(), &lm::DocumentSession::protectedAction);

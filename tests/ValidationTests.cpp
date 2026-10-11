@@ -770,7 +770,7 @@ private slots:
     const auto originalCommands = commands->rowCount();
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
-    QVERIFY(commands->shortcutCount() == 3014);
+    QCOMPARE(commands->shortcutCount(), 3015); // Existing 14 + official Ctrl+J.
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));

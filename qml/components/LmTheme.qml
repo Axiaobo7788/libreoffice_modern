@@ -47,7 +47,7 @@ QtObject {
         switch (id) {
         case "bold": return "B"; case "italic": return "I"; case "underline": return "U";
         case "undo": return "↶"; case "redo": return "↷"; case "save": return "↓";
-        case "align-left": return "≡‹"; case "align-center": return "≡"; case "align-right": return "›≡";
+        case "align-left": return "≡‹"; case "align-center": return "≡"; case "align-right": return "›≡"; case "align-justify": return "☰";
         case "style": return "H₁"; case "copy": return tr("Copy", "复制"); case "cut": return tr("Cut", "剪切"); case "paste": return tr("Paste", "粘贴");
         default: return "•";
         }

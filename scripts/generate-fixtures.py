@@ -65,6 +65,13 @@ with ZipFile(args.output/'readonly list.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('settings.xml', settings)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
 
+# Two wrapped paragraphs make alignment observable on the canvas as well as ODT.
+alignment_content = format_content.replace('Alpha formatting sample.', 'Alpha alignment sample with enough controlled words to wrap across several lines and make the paragraph alignment visible in the actual Writer canvas.').replace('Beta formatting sample.', 'Beta alignment sample with enough controlled words to wrap across several lines and verify both paragraphs after undo redo save and reopen.')
+with ZipFile(args.output/'alignment validation.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', alignment_content)
+    z.writestr('META-INF/manifest.xml', manifest)
+
 # Named paragraph styles, rather than automatic direct-formatting styles above.
 # The official increase limit is exactly 5670 twips = 3.9375 inches. Both
 # paragraphs start at that limit, so native Increase must be disabled.

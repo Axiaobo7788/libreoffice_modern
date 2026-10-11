@@ -42,6 +42,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Ctrl+E", "Paragraph", true},
       {"writer.alignRight", "Align right", "align-right", ".uno:RightPara",
        "Ctrl+R", "Paragraph", true},
+      {"writer.alignJustify", "Justified", "align-justify", ".uno:JustifyPara",
+       "Ctrl+J", "Paragraph", true},
       {"writer.heading1", "Heading 1", "style", ".uno:StyleApply", "Ctrl+1",
        "Styles"},
       {"edit.selectAll", "Select all", "select-all", ".uno:SelectAll", "Ctrl+A",
@@ -88,7 +90,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     for (auto *c : m_commands) {
       if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
-          c->id.startsWith("writer.indent")) continue;
+          c->id.startsWith("writer.indent") || c->id.startsWith("writer.align")) continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -179,7 +181,7 @@ void CommandRegistry::refreshValueAvailability() {
                            (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
   for (auto *c : m_commands) {
     const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
-                              c->id.startsWith("writer.lineSpacing");
+                              c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
                                     c->id.startsWith("writer.indent");
     if (!c->requiresValue && !nativeToggle && !nativeAvailability) continue;
@@ -235,7 +237,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         continue;
       }
       if (c->id == "writer.bullets" || c->id == "writer.numbering" ||
-          c->id.startsWith("writer.lineSpacing")) {
+          c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align")) {
         // Official IsActivePayload is a native boolean; do not infer state
         // from a fixture or optimistically invert it after dispatch.
         c->stateObserved = value == "true" || value == "false";

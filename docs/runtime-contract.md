@@ -332,3 +332,27 @@ when its displayed margin is unchanged; native dirty protection is retained.
 Real default bullet/number list levels, Undo/Redo, save/reopen and boundaries are
 validated separately from ordinary paragraph indent. Custom definitions, restart,
 protected/RTL contexts and a full style manager remain outside this bounded slice.
+
+## Native paragraph alignment slice (2026-10-12)
+
+`writer.alignLeft/Center/Right/Justify` use argument-free `.uno:LeftPara`,
+`.uno:CenterPara`, `.uno:RightPara` and `.uno:JustifyPara`. Official `svx.sdi` and
+Writer `txtattr.cxx` directly set paragraph adjustment; no guessed enum/JSON is sent.
+`sfx2/source/control/unoctitm.cxx` subscribes all four as IsActivePayload booleans.
+The existing left/center/right identities now require ready, writable, verified text
+context and observed true/false state just like the new Justify identity. Close/crash
+clears state; malformed payload disables it; readonly cannot be bypassed by a stale
+boolean. Checked state comes from Core, not local activation.
+
+Uniform paragraphs and cursor changes select the corresponding native flag. Mixed
+alignment invalidates Writer's adjustment item, and IsActivePayload's default false
+can leave all four flags false; this does not invent an aggregate mixed value or pick
+a default. Native callbacks after Undo/Redo and save/reopen own current state. The
+controlled normal LTR fixture persists ODT `fo:text-align=start/center/end/justify`
+with original text. RTL, protected regions and special HTML contexts remain NOT RUN;
+IsActivePayload alone does not expose all native disabled-context reasons.
+
+Official release/runtime-revision sources and native preflight are in ignored
+`.local/core-formatting-2026-10-12/alignment/`; related full candidate identity is
+recorded in STATE. Ctrl+J is the official en-US JustifyPara accelerator. Original
+Classic SVG, slot position, order and reference metadata remain unchanged.
