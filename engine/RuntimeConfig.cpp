@@ -73,7 +73,7 @@ void RuntimeConfig::configureEnvironment() const {
   qputenv("SAL_DISABLE_OPENCL", "1");
   qputenv("VCL_HIDE_WINDOWS", "1");
   qputenv("OOO_DISABLE_RECOVERY", "1");
-  qputenv("SAL_LOK_OPTIONS", "unipoll");
+  qputenv("SAL_LOK_OPTIONS", "unipoll:compact_fonts");
   qputenv("LC_NUMERIC", "C");
 }
 } // namespace lm

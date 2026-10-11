@@ -13,6 +13,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(qint64 engineProcessId READ engineProcessId NOTIFY changed)
   Q_PROPERTY(bool ready READ ready NOTIFY changed)
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
+  Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
+  Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
   Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
   Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
@@ -54,6 +56,8 @@ public:
   qint64 engineProcessId() const { return m_processId; }
   bool ready() const { return m_ready; }
   bool readOnly() const { return m_readOnly; }
+  QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
+  QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   bool dirty() const { return m_dirty; }
   bool dirtyStateUnknown() const { return m_dirty && !m_confirmedDirty; }
   QString dirtyStateReason() const { return m_dirtyReason; }
@@ -167,6 +171,8 @@ private:
   bool m_contextValid = false;
   bool m_selectionValid = false;
   QString m_error, m_title, m_path, m_version;
+  QStringList m_fontFamilies;
+  QString m_fontCatalogueError;
   QSize m_size;
   QRectF m_caret;
   quint64 m_epoch = 0, m_revision = 0;

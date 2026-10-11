@@ -169,3 +169,22 @@ format edit stayed dirty-unknown and emitted no new ModifiedStatus=true.
 `saveThenFormatAgain` verifies successive native dirty/clean cycles and a new
 Unicode destination plus save/reopen. Epoch/request/edit-generation protection
 remains independent; a successful save never clears edits made after its request.
+
+
+Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
+with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official
+[25.8 Core implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
+provides a flat `FontNames` array; the legacy object repeats every size and treats
+dots in family names as property-tree paths. The helper reads this once per open,
+accepts at most 1 MiB / 8192 names / 256 UTF-16 units per name, and sends it in the
+epoch-tagged Opened message. Malformed/empty/over-budget catalogues stay empty
+with an explicit nonfatal error; document editing and native selection value are
+independent. Closed/crashed/loading sessions expose no stale choices. No Qt font
+list substitutes for Core. A missing requested family can remain the document's
+native value while Core substitutes glyphs; catalogue membership does not rewrite it.
+
+2026-10-12 targeted actual runtime observed 734 Core families, preserved a deliberately
+missing requested family, and exercised the actual Classic popup with exactly one
+dispatch and restored document focus. This is environment-specific capability,
+not a cross-platform font guarantee. Deterministic tests cover malformed/empty/large
+responses and preserve dotted/Chinese names; CJK text shaping remains unverified.

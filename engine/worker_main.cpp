@@ -40,13 +40,15 @@ int main(int argc, char **argv) {
     });
     QObject::connect(worker, &lm::LibreOfficeWorker::opened, &app,
                      [&](quint64 e, QSize s, int n, double ms, QString version,
-                         bool readOnly) {
+                         bool readOnly, QStringList fonts, QString fontError) {
                        send(lm::Message::Opened, e,
                             {{"size", s},
                              {"parts", n},
                              {"ms", ms},
                              {"version", version},
-                             {"readOnly", readOnly}});
+                             {"readOnly", readOnly},
+                             {"fontFamilies", fonts},
+                             {"fontCatalogueError", fontError}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {

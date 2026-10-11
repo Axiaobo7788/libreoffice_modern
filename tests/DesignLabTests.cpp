@@ -1030,6 +1030,9 @@ private slots:
     QTRY_VERIFY(size->isEnabled() && family->isEnabled());
     QTRY_COMPARE(size->property("editText").toString(), QString("12"));
     QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Serif"));
+    QVERIFY2(session->fontCatalogueError().isEmpty(), qPrintable(session->fontCatalogueError()));
+    QTRY_COMPARE(family->property("model").toStringList(), session->fontFamilies());
+    QCOMPARE(family->property("count").toInt(), session->fontFamilies().size());
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
     capture("classic-fonts-uniform");
     QVERIFY(commands->trigger("edit.selectAll"));
@@ -1125,7 +1128,23 @@ private slots:
           checkOfficialToolbarGroups();
           capture(QString("classic-fonts-skin-%1-density-%2-dark-%3").arg(skin).arg(density).arg(dark));
         }
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    QTest::mouseClick(window, Qt::LeftButton, {},
+        family->mapToScene(QPointF(family->width() - 10, family->height() / 2)).toPoint());
+    auto *fontPopup = family->property("popup").value<QObject *>();
+    QTRY_VERIFY(fontPopup && fontPopup->property("visible").toBool());
+    capture("classic-native-font-catalogue");
+    QTest::keyClick(window, Qt::Key_Down);
+    const int choice = family->property("highlightedIndex").toInt();
+    QVERIFY(choice >= 0 && choice < session->fontFamilies().size());
+    const auto chosen = session->fontFamilies().at(choice);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontName")->value, chosen, 10000);
+    QCOMPARE(dispatched.size(), 5);
+    QTRY_VERIFY(document->hasActiveFocus());
     session->close(true);
+    QTRY_COMPARE(family->property("count").toInt(), 0);
     QVERIFY(!size->isEnabled() && !family->isEnabled());
     QVERIFY(size->property("editText").toString().isEmpty());
     const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
@@ -1136,7 +1155,7 @@ private slots:
     QVERIFY(!size->isEnabled() && !family->isEnabled());
     QVERIFY(QAccessible::queryAccessibleInterface(size)->state().disabled);
     capture("classic-fonts-readonly");
-    QCOMPARE(dispatched.size(), 4);
+    QCOMPARE(dispatched.size(), 5);
     QVERIFY(!session->dirty());
   }
   void cleanupTestCase() {

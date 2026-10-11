@@ -278,7 +278,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       m_openPending = false;
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
-                p.value("readOnly").toBool());
+                p.value("readOnly").toBool(),
+                p.value("fontFamilies").toStringList(),
+                p.value("fontCatalogueError").toString());
     break;
   case Message::Failed:
     if (epoch == m_epoch)

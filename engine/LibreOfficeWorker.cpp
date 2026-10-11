@@ -1,5 +1,6 @@
 #include "LibreOfficeWorker.h"
 #include "RuntimeManifest.h"
+#include "FontCatalogue.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -221,8 +222,19 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
     return;
   }
   const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
+  char *fontJson = d->pClass->getCommandValues(d, ".uno:CharFontName");
+  int fontBytes = 0;
+  if (fontJson)
+    while (fontBytes <= MaximumFontCatalogueBytes && fontJson[fontBytes])
+      ++fontBytes;
+  QString fontError;
+  const auto fontFamilies = parseFontFamilies(
+      fontJson && fontBytes <= MaximumFontCatalogueBytes
+          ? QByteArray(fontJson, fontBytes) : QByteArray(), &fontError);
+  free(fontJson);
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
-              clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly);
+              clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
+              fontFamilies, fontError);
   free(version);
   refreshTextContext();
 }

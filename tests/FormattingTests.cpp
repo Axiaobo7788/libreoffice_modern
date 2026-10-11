@@ -1,5 +1,6 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
+#include "engine/FontCatalogue.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QFile>
@@ -51,6 +52,52 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void fontCatalogueBounds() {
+    QString error;
+    const auto valid = R"({"commandName":".uno:CharFontName","FontNames":["Font.With.Dots","中文字体","Font.With.Dots"]})";
+    QCOMPARE(lm::parseFontFamilies(valid, &error), (QStringList{"Font.With.Dots", "中文字体"}));
+    QVERIFY(error.isEmpty());
+    for (const auto &invalid : {QByteArray(), QByteArray("{}"),
+          QByteArray(R"({"commandName":".uno:CharFontName","FontNames":[]})"),
+          QByteArray(R"({"commandName":".uno:CharFontName","FontNames":["Good",5]})"),
+          QByteArray(R"({"commandName":".uno:CharFontName","FontNames":["bad\nname"]})"),
+          QByteArray(lm::MaximumFontCatalogueBytes + 1, ' ')}) {
+      QVERIFY(lm::parseFontFamilies(invalid, &error).isEmpty());
+      QVERIFY(!error.isEmpty());
+    }
+    QJsonArray many;
+    for (int i=0; i<8193; ++i) many.append(QString::number(i));
+    const auto oversized = QJsonDocument(QJsonObject{{"commandName", ".uno:CharFontName"}, {"FontNames", many}}).toJson();
+    QVERIFY(lm::parseFontFamilies(oversized, &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+  }
+  void nativeFontCatalogue() {
+    open();
+    QVERIFY2(session->fontCatalogueError().isEmpty(), qPrintable(session->fontCatalogueError()));
+    const auto fonts = session->fontFamilies();
+    QVERIFY(fonts.contains("Liberation Serif") && fonts.contains("Liberation Sans") && fonts.contains("Liberation Mono"));
+    QVERIFY(fonts.size() <= 8192);
+    qInfo() << "native font catalogue" << fonts.size() << "families";
+    auto *family = commands->get("writer.fontName");
+    QTRY_COMPARE(family->value, QString("Liberation Serif"));
+    QVERIFY(!session->dirty());
+    // Documents retain a requested family even when Core substitutes glyphs.
+    // Catalogue membership must never replace the actual stored/native value.
+    const auto missing = QString("LM Missing Test Font 20261012");
+    QVERIFY(!fonts.contains(missing));
+    QVERIFY(commands->setValue(family->id, missing)); barrier();
+    QTRY_COMPARE(family->value, missing);
+    QCOMPARE(session->fontFamilies(), fonts);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->close(true);
+    QVERIFY(session->fontFamilies().isEmpty());
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(session->fontFamilies().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->fontFamilies(), fonts);
+    QTRY_COMPARE(family->value, QString("Liberation Serif"));
+    QVERIFY(!session->dirty());
+  }
   void nativeSelectionAndTypedArguments() {
     open();
     QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:FontHeight"), QString("12"), 10000);
@@ -190,6 +237,7 @@ private slots:
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
+    QVERIFY(session->fontFamilies().isEmpty());
     QVERIFY(session->dirty() && session->recoveryRequired());
     QVERIFY(!size->enabled && !family->enabled);
     QVERIFY(!size->stateObserved && !family->stateObserved);
