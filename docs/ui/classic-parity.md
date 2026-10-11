@@ -300,3 +300,10 @@ Task DONE triggered native ResetAttributes preflight: four saved phases preserve
 styles and original text while direct 18.5pt returns to inherited 12/18pt and back through
 Undo/Redo. This is PARTIAL backend evidence, not an implemented UI workflow. Next READY:
 readonly, language/link preservation and a real Clear Direct Formatting toolbar slice.
+
+Clear-formatting preflight extension (backend only): four boundary ODTs retain fr-FR in
+every nonempty text run, the controlled hyperlink, original text and named styles across
+direct/reset/Undo/Redo. A separate real readonly document reports native ResetAttributes
+disabled and frontend suppression leaves dirty=false with no command result. Direction
+callbacks were not observed. The hashed ignored index is in STATE; Registry, toolbar,
+Ctrl+M, collapsed/no-op and UI lifecycle remain READY / NOT RUN, not implemented.

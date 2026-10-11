@@ -48,7 +48,7 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | 列表层级缩进 | VERIFIED 有界：原 Increment/Decrement 入口仅在已观察 native 列表上下文与 enabled 状态开放；mouse/Space、Undo/Redo、dirty、两类列表保存重开及最大层级通过。ODT 深度为 2/2 和 10/10、原文保留；实际只读 native false 与注入旧回调均不绕过禁用。普通段落缩进 PARKED，未虚构宽度边界 |
 | 段落对齐 | VERIFIED 有界普通 LTR：左/中/右/两端对齐 argument-free 与 native bool 同步，mixed 全 false、cursor、Undo/Redo、dirty、四次保存重开、readonly/crash/错误状态和实际 QML mouse/Tab/Return/Accessible/Ctrl+J 通过；ODT start/center/end/justify、原文精确。RTL/保护区/特殊 HTML NOT RUN |
 | 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
-| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：2904562 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
+| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：2599d8e 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 最新证据与历史边界
@@ -131,8 +131,12 @@ Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格�
 最高价值 READY：清除直接格式的真实工作流。ResetAttributes 为官方 argument-free /
 EnabledPayload；独立 native 探针已完成直接格式→清除→Undo/Redo→四次保存重开，
 ODT 确认 18.5/18.5 与原命名样式 12/18 往返，样式和原文保留。预检 PARTIAL，
-尚未接通 UI；先补只读、language/link 保留、collapsed/mixed state 与实际控件/focus。
-证据：`.local/core-formatting-2026-10-12/reset/preflight/result.json` 与 saved-content.json。
+尚未接通 UI。新增受控边界 probe 的四份 ODT 又证实所有非空文本的 fr-FR、
+受控 hyperlink、原文/命名样式与 direct/reset/Undo/Redo 字号保留；真实只读的 native
+Reset state=disabled，前端拒绝分发且 dirty=false。direction callback 未观察，不宣称方向状态验证。
+最高 READY：最小真实 Registry/toolbar/Ctrl+M 切片，补 collapsed/no-op、state lifecycle、
+实际控件/focus/Accessible 与对应全回归；table/list/protected/RTL 仍未验收。
+证据与文件哈希：`.local/core-formatting-2026-10-12/reset/preflight-index.json`。
 这不是 Feature DONE；不得把 probe 的成功当成真实 selector/toolbar 已实现。
 
 普通段落缩进 **PARKED**：两次实际 native 边界实验在第 16 次增加后仍报告 enabled，
@@ -190,7 +194,14 @@ Classic/平台完整验收。当前未闭合 Milestone，不把这些切片合�
 门禁，原快捷键保留并新增官方 Ctrl+J，stress 精确总数相应从 3014 到 3015。
 [五图 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/ac40e6e5d017d8f58c6645e04a452596faf44d56/manifest.json)。
 Task DONE 后已重排并执行 ResetAttributes native 预检，没有把完整 Milestone 升级；
-清除格式的 readonly/language/link/UI 仍 READY，固定 Reviewer/Human 门禁不阻塞它。
+清除格式的 readonly/language/link native 预检随后通过，UI/failure lifecycle 仍 READY，
+固定 Reviewer/Human 门禁不阻塞它。
+
+本次持续会话在资源/上下文恢复边界收尾：所有应用改动已提交并逐里程碑全回归，
+正常 FF 推送 main 与精选证据；当前 sourceac 无额外应用 diff。清除格式只到原生预检，
+整个授权方向仍有 machine-actionable READY 工作，未宣称 Feature/Milestone DONE 或全局无任务。
+下次从 main/STATE/严格恢复检查继续该最高 READY，而不是重复迁移/图标/治理。
+AUTONOMOUS_DEVELOPMENT 授权继续有效；本会话退出后没有运行中的后台开发服务。
 
 ## 下一项与人工边界
 
