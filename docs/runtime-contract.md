@@ -227,3 +227,28 @@ callbacks until cursor movement. They stay empty/disabled; no hidden navigation
 or catalogue fallback is used to pretend current state is known. Initial native
 state completeness on those documents remains PARTIAL and needs a supported
 state-query/bootstrap contract.
+
+
+## Default bullets and numbering
+
+Official [svx.sdi](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)
+exposes DefaultBullet / DefaultNumbering with optional `On:boolean`.
+[Writer txtnum.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/txtnum.cxx)
+uses that value when supplied and otherwise toggles `SelectionHasBullet/Number`.
+The bounded Registry slice uses the official argument-free toggle, with actual native
+IsActivePayload boolean checked state; it never optimistically flips a fixture.
+Availability requires ready, writable native view, verified text context and an observed
+boolean. Close/crash clears observation and disables both commands.
+
+[Selection predicates](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/core/edit/ednumber.cxx)
+walk selected text nodes; a nonempty unlisted paragraph produces false. This native
+boolean is not a three-state mixed-selection API. Real tests cover a mixed selection
+where applying bullets makes both paragraphs listed, Undo restores the distinct state,
+and Redo restores both. The original official command locations, order, separator and
+resource identities stay unchanged; only verified Registry adapters are added.
+
+Native preflight verifies both toggles, explicit On:boolean, Undo/Redo, confirmed dirty,
+three saves/reopens, readonly rejection, and extracted ODT list-level definitions with
+two original text paragraphs (or no list when toggled off). This implements default
+lists only: list-format dialogs, custom levels, restart/continue controls, nested lists,
+complex scripts and protected-section behavior are not included in this slice.

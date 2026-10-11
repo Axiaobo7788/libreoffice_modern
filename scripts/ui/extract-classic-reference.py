@@ -20,7 +20,7 @@ SOURCES = {
 NS={'oor':'http://openoffice.org/2001/registry','menu':'http://openoffice.org/2001/menu', 'toolbar':'http://openoffice.org/2001/toolbar', 'xlink':'http://www.w3.org/1999/xlink'}
 # Exact argument-free identities already present in CommandRegistry. StyleApply
 # is deliberately excluded: the toolbar selector has no Heading-1 arguments.
-CONNECTED={'.uno:'+uno:cid for uno,cid in [('Bold','writer.bold'),('Italic','writer.italic'),('Underline','writer.underline'),('Undo','edit.undo'),('Redo','edit.redo'),('Save','file.save'),('LeftPara','writer.alignLeft'),('CenterPara','writer.alignCenter'),('RightPara','writer.alignRight'),('SelectAll','edit.selectAll'),('Copy','edit.copy'),('Cut','edit.cut'),('Paste','edit.paste')]}
+CONNECTED={'.uno:'+uno:cid for uno,cid in [('Bold','writer.bold'),('Italic','writer.italic'),('Underline','writer.underline'),('Undo','edit.undo'),('Redo','edit.redo'),('Save','file.save'),('LeftPara','writer.alignLeft'),('CenterPara','writer.alignCenter'),('RightPara','writer.alignRight'),('DefaultBullet','writer.bullets'),('DefaultNumbering','writer.numbering'),('SelectAll','edit.selectAll'),('Copy','edit.copy'),('Cut','edit.cut'),('Paste','edit.paste')]}
 def main():
  p=argparse.ArgumentParser(); p.add_argument('--cache',type=Path,required=True); p.add_argument('--fetch',action='store_true'); args=p.parse_args()
  roots={}; provenance={}

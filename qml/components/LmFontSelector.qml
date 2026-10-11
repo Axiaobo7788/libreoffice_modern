@@ -69,7 +69,7 @@ LmFontPicker {
         selectByMouse: true
         padding: 0
         background: null
-        placeholderText: !root.enabled ? LmTheme.tr("Unavailable", "不可用")
+        placeholderText: !root.enabled ? (root.pointSize ? "—" : LmTheme.tr("Unavailable", "不可用"))
             : root.command.indeterminate ? "—" : ""
         Accessible.name: root.accessibleLabel
         onTextEdited: root.userEdited = true

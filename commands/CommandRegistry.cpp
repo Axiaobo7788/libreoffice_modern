@@ -24,6 +24,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
+      {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
+      {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -77,7 +79,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->requiresValue) continue;
+      if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -163,11 +165,13 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
 void CommandRegistry::refreshValueAvailability() {
   if (!m_session->ready()) m_nativeParagraphNames.clear();
   for (auto *c : m_commands) {
-    if (!c->requiresValue) continue;
+    const bool list = c->id == "writer.bullets" || c->id == "writer.numbering";
+    if (!c->requiresValue && !list) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
       c->stateObserved = c->indeterminate = false;
       c->value.clear();
+      c->checked = false;
     }
     const bool enabled = m_session->ready() && !m_session->readOnly() &&
                          m_session->textContextValid() && c->stateObserved &&
@@ -200,6 +204,17 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
+      if (c->id == "writer.bullets" || c->id == "writer.numbering") {
+        // Official IsActivePayload is a native boolean; do not infer state
+        // from a fixture or optimistically invert it after dispatch.
+        c->stateObserved = value == "true" || value == "false";
+        c->value = c->stateObserved ? value : QString();
+        c->checked = c->stateObserved && value == "true";
+        c->enabled = m_session->ready() && !m_session->readOnly() &&
+                     m_session->textContextValid() && c->stateObserved;
+        emit c->stateChanged();
+        continue;
+      }
       if (c->requiresValue) {
         bool ok = false;
         const double points = value.toDouble(&ok);

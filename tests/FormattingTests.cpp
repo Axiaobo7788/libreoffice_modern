@@ -38,7 +38,7 @@ class FormattingTests : public QObject {
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus")
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering")
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -139,6 +139,107 @@ private slots:
     QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
     key(1029 | 0x2000);
     QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
+    QVERIFY(!session->dirty());
+  }
+  void nativeListContract() {
+    open();
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    QVERIFY(!session->dirty());
+    session->command(".uno:SelectAll"); barrier();
+    session->command(".uno:DefaultBullet"); barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("true"));
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->command(".uno:Undo"); barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+    session->command(".uno:Redo"); barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("true"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    for (const auto &kind : {QString("bullet"), QString("number"), QString("off")}) {
+      if (kind == "number") {
+        // Official optional On:boolean sets numbering explicitly; absence
+        // toggles the native selection (Writer txtnum.cxx / svx.sdi).
+        session->command(".uno:DefaultNumbering", R"({"On":{"type":"boolean","value":true}})"); barrier();
+      } else if (kind == "off") {
+        session->command(".uno:DefaultNumbering"); barrier();
+      }
+      QTRY_COMPARE(states.value(".uno:DefaultBullet"), kind == "bullet" ? QString("true") : QString("false"));
+      QTRY_COMPARE(states.value(".uno:DefaultNumbering"), kind == "number" ? QString("true") : QString("false"));
+      const auto count = saved.size();
+      session->save(); QTRY_VERIFY_WITH_TIMEOUT(saved.size() == count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + "/native-list-" + kind + ".odt"));
+      }
+      session->open(QUrl::fromLocalFile(owned));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+      for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+        key(code);
+        QTRY_COMPARE(states.value(".uno:DefaultBullet"), kind == "bullet" ? QString("true") : QString("false"));
+        QTRY_COMPARE(states.value(".uno:DefaultNumbering"), kind == "number" ? QString("true") : QString("false"));
+      }
+      QVERIFY(!session->dirty());
+      session->command(".uno:SelectAll"); barrier();
+    }
+    open("readonly formatting.odt");
+    QVERIFY(session->readOnly());
+    session->command(".uno:DefaultBullet"); barrier();
+    QVERIFY(!session->dirty());
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+  }
+  void listRegistryWorkflow() {
+    open();
+    auto *bullet = commands->get("writer.bullets");
+    auto *number = commands->get("writer.numbering");
+    QVERIFY(bullet && number && bullet->checkable && number->checkable);
+    QTRY_VERIFY(bullet->enabled && number->enabled);
+    QVERIFY(bullet->stateObserved && number->stateObserved);
+    QVERIFY(!bullet->checked && !number->checked && !session->dirty());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    key(1029 | 0x2000);
+    QVERIFY(commands->trigger(bullet->id)); barrier();
+    QTRY_VERIFY(bullet->checked);
+    QCOMPARE(dispatched.size(), 1);
+    key(1028 | 0x2000);
+    QTRY_VERIFY(!bullet->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    // Official SelectionHasBullet is false for a nonempty unbulleted
+    // paragraph in a mixed selection; it is not an invented mixed flag.
+    QTRY_VERIFY(!bullet->checked);
+    QVERIFY(commands->trigger(bullet->id)); barrier();
+    QTRY_VERIFY(bullet->checked && !number->checked);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    key(1028 | 0x2000); QTRY_VERIFY(!bullet->checked);
+    key(1029 | 0x2000); QTRY_VERIFY(bullet->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    key(1028 | 0x2000); QTRY_VERIFY(bullet->checked);
+    key(1029 | 0x2000); QTRY_VERIFY(bullet->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QVERIFY(commands->trigger(number->id)); barrier();
+    QTRY_VERIFY(number->checked && !bullet->checked);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!bullet->enabled && !number->enabled && !bullet->stateObserved && !number->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+      key(code); QTRY_VERIFY(number->checked && !bullet->checked);
+    }
+    QVERIFY(!session->dirty());
+    session->close();
+    QVERIFY(!bullet->enabled && !number->enabled && !bullet->checked && !number->checked);
+    session->open(QUrl::fromLocalFile(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly formatting.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly() && !bullet->enabled && !number->enabled);
+    const int count = dispatched.size();
+    QVERIFY(!commands->trigger(bullet->id) && !commands->trigger(number->id));
+    QCOMPARE(dispatched.size(), count);
     QVERIFY(!session->dirty());
   }
   void paragraphStyleRegistryWorkflow() {
@@ -352,6 +453,8 @@ private slots:
     QVERIFY(session->dirty() && session->recoveryRequired());
     QVERIFY(!size->enabled && !family->enabled);
     QVERIFY(!size->stateObserved && !family->stateObserved);
+    QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
+    QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));
     QSignalSpy protectedAction(session.get(), &lm::DocumentSession::protectedAction);
