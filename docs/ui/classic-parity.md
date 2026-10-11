@@ -115,3 +115,14 @@ binary-equivalent to release 8ca; new hover/pressed/focus observations were not 
 TASK-08 preflight is [recorded separately in the existing reference](classic-reference.md#formatting-command-preflight--2026-10-11).
 External review this batch is NOT RUN / visual REVIEW HOLD. Full Classic remains
 **PARTIAL**, architecture **ACCEPT WITH CONDITIONS**.
+
+### v3 mouse formatting and typing — 2026-10-11
+
+Actual QML + owned Writer reproduced a typing-target defect: clicking Classic Bold
+moved active focus from the document to the toolbar button. Classic toolbar buttons
+now use Tab focus, preserving mouse typing and existing keyboard/Accessible activation;
+shared Modern buttons, command order, identities and separator normalization are unchanged.
+The new native test checks one dispatch, Core checked state, document focus, subsequent
+text and confirmed dirty state. Existing Tab/Shift+Tab/Space/Return/Enter/Accessible/readonly
+regressions also passed. Before/after evidence and final full-suite identity are indexed
+by [STATE](../agent/STATE.md); full Classic remains PARTIAL.

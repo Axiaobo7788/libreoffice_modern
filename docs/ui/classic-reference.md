@@ -71,3 +71,16 @@ may silently clear unsaved edits. None of these three selectors gained a working
 in this batch.
 
 Derived layout metadata incorporates LibreOffice source licensed under MPL-2.0 and notices of incorporated Apache-2.0 work. Original notices: [MPL](https://www.mozilla.org/MPL/2.0/), [Apache license](https://www.apache.org/licenses/LICENSE-2.0), [LibreOffice NOTICE](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/NOTICE). Upstream XML remains an ignored source cache; metadata preserves provenance. Full product legal packaging remains a release condition.
+
+v3 observation update: forcing Qt helper logs to stderr made callback tracing observable.
+On the owned keyboard/formatting sequence, actual native values included CharFontName
+`Liberation Serif`/`Liberation Sans`, FontHeight `12`/`18`, and StyleApply
+`Default Paragraph Style`/`Body Text`/`Heading 1`. This is evidence of existing state
+callbacks after editing/style changes, not acceptance of initial or mixed selection, typed
+font arguments, or enabled selectors. The previous missing-log evidence is preserved;
+see `.local/autonomy-v3-2026-10-11/formatting-state-observation.json` on the verification host.
+The runtime also registers the official UITest service; the pinned
+[XUITest](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/offapi/com/sun/star/ui/test/XUITest.idl)
+and [XUIObject](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/offapi/com/sun/star/ui/test/XUIObject.idl)
+provide an application-specific control alternative to investigate. Actual service calls,
+image capture and the six official button states remain NOT RUN; registration is not GUI acceptance.

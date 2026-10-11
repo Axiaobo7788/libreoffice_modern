@@ -858,6 +858,40 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }
+  void classicMouseFormattingKeepsDocumentFocus() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    const auto owned = temporary.path() + "/mouse-formatting.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("blank validation.odt");
+    QVERIFY(QFile::copy(fixture, owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    auto *bold = findItem("tool-writer.bold");
+    QVERIFY(bold && bold->isEnabled());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    click("tool-writer.bold");
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    capture("classic-mouse-formatting-focus");
+    QVERIFY2(document->hasActiveFocus(), "Mouse formatting must retain the document typing target");
+    for (char c : QByteArray("Typed after formatting"))
+      QTest::keyClick(window, c);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    QCOMPARE(selected.last().first().toString().trimmed(), QString("Typed after formatting"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+  }
   void classicKeyboardAndAccessibility() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);

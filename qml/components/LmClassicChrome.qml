@@ -96,6 +96,9 @@ Rectangle {
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: field ? (entry.uno === ".uno:FontHeight" ? 64 : 172) : Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
+                                    // Mouse formatting keeps the document typing target;
+                                    // toolbar keyboard traversal still uses Tab focus.
+                                    focusPolicy: Qt.TabFocus
                                     text: field ? (entry.uno === ".uno:StyleApply" ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.uno === ".uno:CharFontName" ? "Liberation Serif ▾" : "12 pt ▾") : entry.label
                                     icon.source: field ? "" : Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
