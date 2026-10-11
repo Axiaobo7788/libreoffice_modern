@@ -1,5 +1,15 @@
 # LibreOffice Modern UI previews
 
+Latest validated source: `0a8c3b34f7b6b56f28184c92b66b531e5ce746a9` on `main`.
+
+[List-level manifest](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/manifest.json) · [Base](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-base.png) · [Nested](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-nested.png) · [Reopened](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-reopened.png) · [Plain paragraph disabled](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-plain-disabled.png) · [Read-only](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-readonly.png)
+
+Five controlled live Writer images; list levels only. Ordinary paragraph indentation is PARKED after native boundary failures. Full matrices remain ignored locally. Whole Classic/Writer and Human visual acceptance remain PARTIAL.
+
+Previous evidence index:
+
+# LibreOffice Modern UI previews
+
 Latest validated source: `55529ee7d176a1ccb4c10166a251bdd06f6197e5` on `main`.
 
 [Paragraph spacing manifest](55529ee7d176a1ccb4c10166a251bdd06f6197e5/manifest.json) · [Increased](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-increased.png) · [Reopened](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-reopened.png) · [Mixed state](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-mixed.png)
