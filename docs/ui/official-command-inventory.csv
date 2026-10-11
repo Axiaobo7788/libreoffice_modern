@@ -300,8 +300,8 @@ menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,1,menuitem,.uno:SpacePara115,Line S
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,2,menuitem,.uno:SpacePara15,Line Spacing: 1.5,True,writer.lineSpacing15,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara15""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,3,menuitem,.uno:SpacePara2,Line Spacing: 2,True,writer.lineSpacing2,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara2""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,4,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,5,menuitem,.uno:ParaspaceIncrease,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceIncrease""}"
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,6,menuitem,.uno:ParaspaceDecrease,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceDecrease""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,5,menuitem,.uno:ParaspaceIncrease,Increase,True,writer.paragraphSpacingIncrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceIncrease""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,6,menuitem,.uno:ParaspaceDecrease,Decrease,True,writer.paragraphSpacingDecrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceDecrease""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,8,menuitem,.uno:IncrementIndent,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementIndent""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,9,menuitem,.uno:DecrementIndent,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementIndent""}"
@@ -777,8 +777,8 @@ format,,49,toolbaritem,.uno:DecrementIndent,Decrease,True,,not-implemented,sw/ui
 format,,50,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,51,toolbaritem,.uno:LineSpacing,Line Spacing,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:LineSpacing""}"
 format,,52,toolbaritem,.uno:Spacing,Character Spacing,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Spacing"", ""visible"": ""false""}"
-format,,53,toolbaritem,.uno:ParaspaceIncrease,Increase,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaspaceIncrease""}"
-format,,54,toolbaritem,.uno:ParaspaceDecrease,Decrease,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaspaceDecrease""}"
+format,,53,toolbaritem,.uno:ParaspaceIncrease,Increase,True,writer.paragraphSpacingIncrease,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaspaceIncrease""}"
+format,,54,toolbaritem,.uno:ParaspaceDecrease,Decrease,True,writer.paragraphSpacingDecrease,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaspaceDecrease""}"
 format,,55,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,56,toolbaritem,.uno:ParaLeftToRight,Left-To-Right,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaLeftToRight""}"
 format,,57,toolbaritem,.uno:ParaRightToLeft,Right-To-Left,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaRightToLeft""}"

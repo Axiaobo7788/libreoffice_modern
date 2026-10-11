@@ -17,6 +17,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QScopeGuard>
+#include <QWheelEvent>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <cmath>
@@ -1495,6 +1496,113 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-spacing-readonly");
     QTest::keyClick(window, Qt::Key_Escape);
+  }
+  void classicParagraphSpacingWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/paragraph spacing 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"), owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *increase = findItem("tool-writer.paragraphSpacingIncrease");
+    auto *decrease = findItem("tool-writer.paragraphSpacingDecrease");
+    QVERIFY(document && increase && decrease);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(increase->isEnabled() && !decrease->isEnabled());
+    auto *a = QAccessible::queryAccessibleInterface(increase);
+    auto *d = QAccessible::queryAccessibleInterface(decrease);
+    QVERIFY(a && d && !a->state().disabled && d->state().disabled && !a->state().checkable);
+    QCOMPARE(a->text(QAccessible::Name), QString("Increase Paragraph Spacing"));
+    QCOMPARE(d->text(QAccessible::Name), QString("Decrease Paragraph Spacing"));
+    auto *bar = findItem("classicFormatToolbar");
+    QVERIFY(bar);
+    // These official entries overflow at 1440px. Exercise an actual horizontal
+    // wheel gesture before clicking, rather than clicking outside the viewport.
+    for (int i = 0; i < 8 &&
+         decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width(); ++i) {
+      const auto scene = bar->mapToScene(QPointF(bar->width() / 2, bar->height() / 2));
+      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(-120, 0),
+                        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+      QGuiApplication::sendEvent(window, &wheel);
+      QTest::qWait(30);
+    }
+    QVERIFY(bar->property("contentX").toReal() > 0);
+    QTRY_VERIFY(!bar->property("moving").toBool());
+    if (decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width()) {
+      auto *scrollbar = findItem("classicFormatScrollbar");
+      QVERIFY(scrollbar && scrollbar->isVisible());
+      auto *thumb = scrollbar->property("contentItem").value<QQuickItem *>();
+      QVERIFY(thumb);
+      const auto start = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2)).toPoint();
+      const auto end = scrollbar->mapToScene(QPointF(scrollbar->width()-2, scrollbar->height()/2)).toPoint();
+      QTest::mousePress(window, Qt::LeftButton, {}, start);
+      QTest::mouseMove(window, end, 50);
+      QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+      QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(increase->mapToScene(QPointF()).x() >= 0);
+    QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    capture("classic-paragraph-spacing-initial");
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    click(increase->objectName());
+    QTRY_VERIFY(decrease->isEnabled() && session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!d->state().disabled);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-paragraph-spacing-increased");
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!decrease->isEnabled());
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(decrease->isEnabled());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(increase->isEnabled() && decrease->isEnabled());
+    QVERIFY(!session->dirty());
+    capture("classic-paragraph-spacing-reopened");
+    QVERIFY(commands->trigger("edit.selectAll"));
+    const auto count = dispatched.size();
+    decrease->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!decrease->isEnabled());
+    QCOMPARE(dispatched.size(), count + 1);
+    document->forceActiveFocus();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-paragraph-spacing-decreased");
+    // The disabled native lower bound does not dispatch another no-op intent.
+    click(decrease->objectName());
+    QCOMPARE(dispatched.size(), count + 1);
+    // Distinct margins make both native actions unavailable for SelectAll.
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    click(increase->objectName());
+    QTRY_VERIFY(decrease->isEnabled());
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(!increase->isEnabled() && !decrease->isEnabled());
+    QVERIFY(a->state().disabled && d->state().disabled);
+    capture("classic-paragraph-spacing-mixed");
+    session->close(true);
+    QVERIFY(!increase->isEnabled() && !decrease->isEnabled());
+    session->open(QUrl::fromLocalFile(fixtureDir.filePath("readonly formatting.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly() && !increase->isEnabled() && !decrease->isEnabled());
+    capture("classic-paragraph-spacing-readonly");
+    QVERIFY(!session->dirty());
   }
   void cleanupTestCase() {
     if (!window) {

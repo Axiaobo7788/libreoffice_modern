@@ -295,6 +295,78 @@ private slots:
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
   }
+  void paragraphSpacingRegistryWorkflow() {
+    open();
+    auto *increase = commands->get("writer.paragraphSpacingIncrease");
+    auto *decrease = commands->get("writer.paragraphSpacingDecrease");
+    QVERIFY(increase && decrease && !increase->checkable && !decrease->checkable);
+    key(1029 | 0x2000); key(1028 | 0x2000);
+    QTRY_VERIFY(increase->enabled && decrease->stateObserved && !decrease->enabled);
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(!commands->trigger(decrease->id));
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty());
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QVERIFY(commands->trigger(increase->id)); barrier();
+    QTRY_VERIFY(decrease->enabled && session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!results.isEmpty());
+    for (const auto &row : results) {
+      const auto result = QJsonDocument::fromJson(row[0].toByteArray()).object();
+      if (result.value("commandName") == increase->uno)
+        qInfo() << "spacing dispatch result (not a no-change proof)" << result;
+    }
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(!decrease->enabled);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY(decrease->enabled && session->dirty() && !session->dirtyStateUnknown());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    for (int step : {1, 2, 1, 0}) {
+      if (saved.size() == 1) { QVERIFY(commands->trigger(increase->id)); barrier(); }
+      else if (saved.size() > 1) { QVERIFY(commands->trigger(decrease->id)); barrier(); }
+      QTRY_VERIFY(increase->enabled && decrease->enabled == (step > 0));
+      const auto count = saved.size();
+      QVERIFY(commands->trigger("file.save"));
+      QTRY_VERIFY_WITH_TIMEOUT(saved.size() == count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + QString("/native-paragraph-step-%1-value-%2.odt").arg(count).arg(step)));
+      }
+      session->open(QUrl::fromLocalFile(owned));
+      QVERIFY(!increase->enabled && !decrease->enabled && !increase->stateObserved && !decrease->stateObserved);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+      for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+        key(code); QTRY_VERIFY(increase->enabled && decrease->enabled == (step > 0));
+      }
+      QVERIFY(!session->dirty());
+      QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    }
+    // Mixed paragraph margins are disabled by the official GetCurAttr state.
+    key(1028 | 0x2000);
+    QVERIFY(commands->trigger(increase->id)); barrier();
+    QTRY_VERIFY(decrease->enabled);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(!increase->enabled && !decrease->enabled);
+    QVERIFY(!commands->trigger(increase->id) && !commands->trigger(decrease->id));
+    open("spacing limit.odt");
+    key(1029 | 0x2000); key(1028 | 0x2000);
+    // open() replaces the test-owned registry; reacquire its command objects.
+    increase = commands->get("writer.paragraphSpacingIncrease");
+    decrease = commands->get("writer.paragraphSpacingDecrease");
+    QTRY_VERIFY(increase->stateObserved && !increase->enabled && decrease->enabled);
+    QVERIFY(!commands->trigger(increase->id) && !session->dirty());
+    QVERIFY(commands->trigger(decrease->id)); barrier();
+    QTRY_VERIFY(increase->enabled && session->dirty() && !session->dirtyStateUnknown());
+    open("readonly formatting.odt");
+    QVERIFY(session->readOnly());
+    for (const auto &id : {"writer.paragraphSpacingIncrease", "writer.paragraphSpacingDecrease"})
+      QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(!session->dirty());
+  }
   void listRegistryWorkflow() {
     open();
     auto *bullet = commands->get("writer.bullets");
@@ -548,6 +620,9 @@ private slots:
     auto *size = commands->get("writer.fontSize");
     auto *family = commands->get("writer.fontName");
     QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_VERIFY(commands->get("writer.paragraphSpacingIncrease")->stateObserved &&
+                commands->get("writer.paragraphSpacingIncrease")->enabled &&
+                commands->get("writer.paragraphSpacingDecrease")->stateObserved);
     QVERIFY(commands->setValue(size->id, "18.5")); barrier();
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
     const auto pid = session->engineProcessId();
@@ -561,6 +636,8 @@ private slots:
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})
+      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    for (const auto &id : {"writer.paragraphSpacingIncrease", "writer.paragraphSpacingDecrease"})
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));

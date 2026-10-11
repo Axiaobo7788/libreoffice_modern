@@ -279,3 +279,31 @@ confirmed dirty, save/reopen, readonly and malformed/cleared status. QML tests e
 mouse, Return/Space, native checked/accessibility state, menu focus and narrow paths.
 These are preset slices; arbitrary line/paragraph spacing and full paragraph dialogs
 remain unimplemented. Latest complete-candidate evidence and source are in STATE.
+
+## Paragraph spacing increase/decrease
+
+The official argument-free ParaspaceIncrease / ParaspaceDecrease commands and
+EnabledPayload subscriptions are present in the pinned svx.sdi / unoctitm.cxx.
+[Writer viewtab.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/viewtab.cxx)
+increments or decrements both upper/lower paragraph margins by 57 internal twips,
+clamping to 0..5670. Its state handler disables both actions for mixed margins,
+Decrease at zero, and Increase when both margins reach the limit. Registry observes
+these native enabled/disabled values, with ready/writable/text-context gates; it
+does not calculate limits or infer availability from fixture values.
+
+This Writer handler takes a const SfxRequest and does not mark it Done. The Sfx
+dispatch listener therefore reports success=false even when the real document changed.
+In [Kit's listener](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx),
+wasModified is captured before dispatch; it is not an after-change flag. These result
+fields must not silently discard pending edits. Native ModifiedStatus, actual
+Undo/Redo and saved content establish the mutation. The existing generation/epoch
+save protections remain in force.
+
+Tests save/reopen four uniform margin values (57/114/57/0 twips), verify both original
+paragraphs, native mixed/zero/maximum disabling, readonly/crash and real toolbar input.
+Exported ODT decimal lengths are converted back to the nearest integer twip for this
+serialization check; the application sends no typed spacing value or unit conversion.
+Official GenericCommands ContextLabel/TooltipLabel supplies the full accessible names
+for the short Increase/Decrease entries. All official positions, sources and icons
+are preserved. Arbitrary upper/lower editors and paragraph dialogs remain outside
+this bounded incremental workflow; final source and full regression are indexed in STATE.

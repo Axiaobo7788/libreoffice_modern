@@ -53,6 +53,15 @@ for name, readonly in [('formatting validation.odt', False), ('readonly formatti
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
 
 # Named paragraph styles, rather than automatic direct-formatting styles above.
+# The official increase limit is exactly 5670 twips = 3.9375 inches. Both
+# paragraphs start at that limit, so native Increase must be disabled.
+limit_content = format_content.replace('<style:text-properties',
+    '<style:paragraph-properties fo:margin-top="3.9375in" fo:margin-bottom="3.9375in"/><style:text-properties')
+with ZipFile(args.output/'spacing limit.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', limit_content)
+    z.writestr('META-INF/manifest.xml', manifest)
+
 named_styles = '''<?xml version="1.0" encoding="UTF-8"?>
 <office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3"><office:styles>
 <style:style style:name="LMBodyA" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties fo:font-size="12pt"/></style:style>

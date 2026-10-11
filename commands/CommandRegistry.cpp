@@ -29,6 +29,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.lineSpacing1", "Line Spacing: 1", "paragraph", ".uno:SpacePara1", "", "Paragraph", true},
       {"writer.lineSpacing15", "Line Spacing: 1.5", "paragraph", ".uno:SpacePara15", "", "Paragraph", true},
       {"writer.lineSpacing2", "Line Spacing: 2", "paragraph", ".uno:SpacePara2", "", "Paragraph", true},
+      {"writer.paragraphSpacingIncrease", "Increase Paragraph Spacing", "paragraph", ".uno:ParaspaceIncrease", "", "Paragraph"},
+      {"writer.paragraphSpacingDecrease", "Decrease Paragraph Spacing", "paragraph", ".uno:ParaspaceDecrease", "", "Paragraph"},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -83,7 +85,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
       if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
-          c->id.startsWith("writer.lineSpacing")) continue;
+          c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing")) continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -171,7 +173,8 @@ void CommandRegistry::refreshValueAvailability() {
   for (auto *c : m_commands) {
     const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing");
-    if (!c->requiresValue && !nativeToggle) continue;
+    const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing");
+    if (!c->requiresValue && !nativeToggle && !nativeAvailability) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
       c->stateObserved = c->indeterminate = false;
@@ -180,6 +183,7 @@ void CommandRegistry::refreshValueAvailability() {
     }
     const bool enabled = m_session->ready() && !m_session->readOnly() &&
                          m_session->textContextValid() && c->stateObserved &&
+                         (!nativeAvailability || c->value == "enabled") &&
                          (c->id != "writer.paragraphStyle" || !m_session->paragraphStyles().isEmpty());
     if (reset || enabled != c->enabled) {
       c->enabled = enabled;
@@ -209,6 +213,18 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
+      if (c->id.startsWith("writer.paragraphSpacing")) {
+        // Core's EnabledPayload covers mixed selection and the native limits.
+        // A dispatch result can report false even after changing the document;
+        // modified state and undo/save evidence remain authoritative.
+        c->stateObserved = value == "enabled" || value == "disabled";
+        c->value = c->stateObserved ? value : QString();
+        c->checked = false;
+        c->enabled = m_session->ready() && !m_session->readOnly() &&
+                     m_session->textContextValid() && c->value == "enabled";
+        emit c->stateChanged();
+        continue;
+      }
       if (c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing")) {
         // Official IsActivePayload is a native boolean; do not infer state
