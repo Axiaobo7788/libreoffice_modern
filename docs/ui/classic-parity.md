@@ -273,3 +273,30 @@ This is bounded list-level capability, not generic indent, advanced list customi
 Milestone completion. Next READY: native paragraph alignment workflow including the
 original JustifyPara slot; existing left/center/right dispatch tests are insufficient for
 full mixed-state, Undo/save/reopen and failure-boundary acceptance.
+
+### Native paragraph alignment — 2026-10-12
+
+Source `ac40e6e` connects the original JustifyPara slot and official Ctrl+J; existing
+left/center/right identities and shortcuts are retained, with native boolean observation
+plus ready/writable/text-context gates. Argument-free Writer handlers and all four
+IsActivePayload subscriptions match the release tag and current Dev revision byte-for-byte.
+Original XML, SVG, order and separators are unchanged. Mixed paragraph alignment can
+leave all four native flags false; no default or aggregate value is invented.
+
+Initial uniform state, cursor changes, mixed selection, Undo/Redo, confirmed dirty,
+four Unicode-path save/reopen states, readonly/stale callbacks, malformed state and
+crash cleanup pass. Actual QML mouse, Ctrl+J, Tab/Shift+Tab, Return, Accessible press,
+12 skin/density/dark combinations and 800/390 high-contrast Chinese-width navigation
+pass. The original shortcut stress assertion increases exactly by one to 3015.
+Saved ODTs independently contain start/center/end/justify in both original paragraphs.
+Fresh CTest **14/14 (353.32s)**, formatting **18 passed**, Design Lab DPR 1/2 each
+**29 passed / 298 PNG / zero QML warnings**, original coverage retained.
+[Five controlled images](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/ac40e6e5d017d8f58c6645e04a452596faf44d56)
+cover initial/mixed/justified/reopened/readonly; Codex inspected the actual justified
+canvas. Full matrices stay local; publisher prepare validates full reports and PNGs,
+CLI dry-run NOT RUN. RTL/protected/special HTML contexts and whole Milestone remain PARTIAL.
+
+Task DONE triggered native ResetAttributes preflight: four saved phases preserve named
+styles and original text while direct 18.5pt returns to inherited 12/18pt and back through
+Undo/Redo. This is PARTIAL backend evidence, not an implemented UI workflow. Next READY:
+readonly, language/link preservation and a real Clear Direct Formatting toolbar slice.
