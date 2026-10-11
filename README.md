@@ -1,5 +1,15 @@
 # LibreOffice Modern UI previews
 
+Latest validated source: `ac40e6e5d017d8f58c6645e04a452596faf44d56` on `main`.
+
+[Alignment manifest](ac40e6e5d017d8f58c6645e04a452596faf44d56/manifest.json) · [Initial](ac40e6e5d017d8f58c6645e04a452596faf44d56/alignment-initial.png) · [Mixed](ac40e6e5d017d8f58c6645e04a452596faf44d56/alignment-mixed.png) · [Justified](ac40e6e5d017d8f58c6645e04a452596faf44d56/alignment-justified.png) · [Reopened](ac40e6e5d017d8f58c6645e04a452596faf44d56/alignment-reopened.png) · [Read-only](ac40e6e5d017d8f58c6645e04a452596faf44d56/alignment-readonly.png)
+
+Five controlled normal LTR Writer images. Full matrices stay ignored locally. RTL/protected/special HTML contexts and whole Classic/Writer remain unaccepted. Publication does not trigger automatic external review.
+
+Previous evidence index:
+
+# LibreOffice Modern UI previews
+
 Latest validated source: `0a8c3b34f7b6b56f28184c92b66b531e5ce746a9` on `main`.
 
 [List-level manifest](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/manifest.json) · [Base](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-base.png) · [Nested](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-nested.png) · [Reopened](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-reopened.png) · [Plain paragraph disabled](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-plain-disabled.png) · [Read-only](0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/list-readonly.png)
