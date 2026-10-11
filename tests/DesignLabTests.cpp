@@ -1663,7 +1663,8 @@ private slots:
     session->close(true); QVERIFY(!increase->isEnabled() && !decrease->isEnabled());
     session->open(QUrl::fromLocalFile(dir.filePath("readonly list.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !increase->isEnabled() && !decrease->isEnabled() && !session->dirty());
-    QTRY_VERIFY(commands->get("writer.bullets")->stateObserved && commands->get("writer.bullets")->checked);
+    QTRY_COMPARE(commands->get("writer.bullets")->value, QString("false"));
+    QVERIFY(!commands->get("writer.bullets")->checked);
     QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
   }
   void cleanupTestCase() {

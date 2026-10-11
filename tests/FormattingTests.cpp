@@ -353,10 +353,22 @@ private slots:
     session->close(true);
     QVERIFY(!increase->stateObserved && !decrease->stateObserved && !increase->enabled && !decrease->enabled);
     open("readonly list.odt"); QVERIFY(session->readOnly());
-    QTRY_VERIFY(commands->get("writer.bullets")->stateObserved && commands->get("writer.bullets")->checked);
+    // Disabled readonly slots have an empty native Any; IsActivePayload
+    // serializes its default false even though the document contains a list.
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+    QVERIFY(!commands->get("writer.bullets")->checked);
     for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
       QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
+    // Fault injection, not a claim about real readonly checked state. An old
+    // writable callback must not bypass this actual document's readonly guard.
+    emit session->commandState(".uno:DefaultBullet", "true");
+    emit session->commandState(".uno:IncrementIndent", "enabled");
+    emit session->commandState(".uno:DecrementIndent", "enabled");
+    QVERIFY(commands->get("writer.bullets")->checked);
+    for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
+      QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(session->readOnly() && !session->dirty());
   }
   void paragraphSpacingRegistryWorkflow() {
     open();
@@ -622,8 +634,6 @@ private slots:
     QTRY_COMPARE(family->value, QString("Liberation Sans"));
     QVERIFY(commands->trigger("edit.selectAll")); barrier();
     QTRY_VERIFY(size->indeterminate && family->indeterminate);
-    for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
-      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
     QVERIFY(!commands->trigger(size->id));
@@ -704,6 +714,8 @@ private slots:
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     for (const auto &id : {"writer.paragraphSpacingIncrease", "writer.paragraphSpacingDecrease"})
+      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));
