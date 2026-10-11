@@ -215,3 +215,30 @@ Formatting Feature/Milestone. Next READY: paragraph spacing Increase/Decrease, w
 preflight showed real ODT changes despite result.success=false; preserve dirty and
 verify the actual native workflow before connecting. Initial font bootstrap and
 Human/fixed Reviewer gates remain separately PARKED.
+
+### Native paragraph spacing increments — 2026-10-12
+
+Source `55529ee` connects the original Increase/Decrease paragraph-spacing entries.
+Native EnabledPayload controls availability, including zero, maximum and mixed-margin
+selection. Official argument-free actions move upper/lower margins by 57 twips and
+clamp at 5670; the unchanged native command result can report false after real mutation.
+Dirty/save protection therefore retains authoritative native modified state and generations.
+Official short Labels remain in reference data; full ContextLabel/TooltipLabel supplies
+accessible names. Original command order, separators, resource/source identities remain.
+
+Fresh full CTest **14/14 (306.10s)**, formatting **16 passed**, Design Lab DPR 1/2
+**27 passed / 286 PNG / zero QML warnings each**. Actual toolbar mouse after horizontal
+navigation, Return, native mixed/readonly/zero disable, Undo/Redo, crash reset and four
+save/reopen values pass. Saved ODTs independently contain upper/lower margins
+**57/114/57/0 twips** in both paragraphs and exact original text. Existing toolbar keyboard
+focus policy is retained; no automatic document-focus claim is made for toolbar Return.
+[Five controlled live images](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/55529ee7d176a1ccb4c10166a251bdd06f6197e5)
+include before/increased/reopened/mixed/readonly. Codex inspected increased and mixed PNGs.
+The earlier out-of-window click and click before Flickable stopped remain negative evidence.
+
+This closes the bounded increment workflow; arbitrary paragraph formatting and the whole
+Milestone remain PARTIAL. StyleUpdateByExample preflight changed a shared named style after
+real text selection and retained it on reopen, but native availability and Undo definition
+semantics remain unproved, so its UI stays disabled. Next READY: actual IncrementIndent /
+DecrementIndent paragraph and list-context contracts. Initial font bootstrap and fixed
+Reviewer/Human gates remain PARKED with their separate resume conditions in STATE.
