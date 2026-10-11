@@ -1,7 +1,7 @@
 # LibreOffice Modern UI previews
 
-Latest validated source: `6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e` on `refactor/promote-qt-root`.
+Latest validated source: `504eb25fea128ac96402db64f6ae3d5f4ca6187a` on `main`.
 
-[Manifest](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/manifest.json) · [Overview](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/overview.png) · [Controlled live Writer](6ba31e0f28141c5eb369b507ddc15a98d9c6ca8e/writer-live.png)
+[Manifest](504eb25fea128ac96402db64f6ae3d5f4ca6187a/manifest.json) · [Uniform selection](504eb25fea128ac96402db64f6ae3d5f4ca6187a/fonts-uniform.png) · [Mixed selection](504eb25fea128ac96402db64f6ae3d5f4ca6187a/fonts-mixed.png) · [Edited selection](504eb25fea128ac96402db64f6ae3d5f4ca6187a/fonts-edited.png) · [Invalid input](504eb25fea128ac96402db64f6ae3d5f4ca6187a/fonts-invalid.png)
 
-Only selected owned fixtures are published. Complete raw evidence remains ignored locally. Product visual acceptance is pending; publication does not trigger automatic ChatGPT review.
+Five selected controlled Writer captures; both full DPR runs remain ignored locally. Classic and full Writer remain PARTIAL. Publication does not trigger automatic external review.
