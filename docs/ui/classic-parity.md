@@ -126,3 +126,23 @@ The new native test checks one dispatch, Core checked state, document focus, sub
 text and confirmed dirty state. Existing Tab/Shift+Tab/Space/Return/Enter/Accessible/readonly
 regressions also passed. Before/after evidence and final full-suite identity are indexed
 by [STATE](../agent/STATE.md); full Classic remains PARTIAL.
+
+### Native font selectors and adjacent failure paths — 2026-10-12
+
+Source `504eb25` adds real editable font family/point-size selectors in the original
+Classic positions. Official typed properties and native mixed/default ambiguity are
+documented in [runtime contract](../runtime-contract.md); no catalogue value substitutes
+for selection state. Controlled Writer tests cover initial/cursor/mixed state, typed input,
+Undo/Redo, confirmed dirty, save/reopen with Unicode paths, readonly and helper crash/restart.
+Actual QML tests cover Return, Escape, invalid input without dispatch, popup selection,
+exactly one dispatch, Tab/Shift+Tab, Accessible names and returning focus to the document.
+
+Three evidence-backed adjacent defects were fixed: save-copy left Core modified state
+inconsistent with editor ownership; stale-lock view readonly needed EditDoc as well as
+load readonly; long-to-short document switching retained an out-of-bounds scroll position
+and produced an empty canvas. Original failures remain in ignored evidence.
+Fresh full CTest **14/14** and DPR 1/2 **23 passed / 251 PNG / zero QML warnings each**
+are indexed by STATE. Representative edited/invalid/dark-touch captures were inspected.
+Core font catalogue and CJK/complex-script/protected-section formatting remain unverified;
+paragraph style is still disabled. External Feature review PARKED pending the trusted fixed
+Reviewer locator; Human/full Classic visual acceptance remains HOLD.

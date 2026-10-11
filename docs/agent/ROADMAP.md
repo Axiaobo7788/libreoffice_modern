@@ -15,6 +15,8 @@ flowchart TD
     Evidence["DONE: 可重复截图工具与 v2 基线发布"]
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
+    FontSlice["DONE: 字体/字号文本工作流与保存/只读边界"]
+    Formatting["IN PROGRESS: 原生目录 / 样式 / 段落 / 列表"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
     FullA11y["BLOCKED: 全文 API 与真实读屏验收"]
@@ -36,6 +38,9 @@ flowchart TD
     Structure --> Ui
     Evidence --> Ui
     Lok --> Commands
+    Commands --> FontSlice
+    FontSlice --> Formatting
+    Formatting --> Baseline
     Safe --> Interaction
     Lok --> A11y
     A11y --> FullA11y
@@ -64,8 +69,8 @@ flowchart TD
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
-    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main done;
-    class Ui,Commands,Interaction,A11y,Reviewer,Dev,Daily active;
+    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice done;
+    class Ui,Commands,Formatting,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human blocked;
     class Platforms,Baseline,Release planned;
 ```
@@ -74,8 +79,9 @@ flowchart TD
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新应用 source 两 DPR 共 464 PNG 在本地，v2 的 462 PNG / 16 精选 dry-run 是历史证据；本轮没有新发布 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新应用 source 两 DPR 共 502 PNG 在本地，v2 的 462 PNG / 16 精选 dry-run 是历史证据；本轮没有新发布 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
+| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) source504 的真实 native/QML uniform/mixed/typed/Undo/dirty/save/reopen/readonly/crash 通过；完整 CTest 14/14，两 DPR 502 PNG。Core 字体建议目录、StyleApply selector、列表/段落和复杂脚本仍待闭合，不能把 DONE 文本切片当成 Milestone 完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |

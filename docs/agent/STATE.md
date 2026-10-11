@@ -16,10 +16,12 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`848416d1a8d5c7c3ee13d420b40b9bec9ec32e18`。
-最新验证记录：`.local/autonomy-v3-2026-10-11/final/verification.json`。
-其后只改交接 Markdown、agent 检查和独立静态 CI；应用源码未变，后续应用修改
-必须重新验收，不继承这个 PASS。CI 与本机 runtime 验证身份分开。
+最新验证应用 source：`504eb25fea128ac96402db64f6ae3d5f4ca6187a`。
+最新验证记录：`.local/core-formatting-2026-10-12/final/verification.json`。
+2026-10-12：完整 CTest **14/14，203.90s**；新增 Writer formatting **7/7**，
+Design Lab DPR 1/2 各 **23 passed / 251 PNG / 零 QML warnings**，共 502 PNG。
+这是 offscreen/software DPR，不是物理高 DPI/Vulkan 验收。Qt 6.11.2 / Dev f48 /
+匹配 headers 与 manifest 未变；后续应用修改必须重新验收，CI 身份单独核对。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -38,11 +40,23 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | Qt 主线与 PR | VERIFIED：main 已正式包含 Qt 根目录、32 Standard / 25 Formatting 图标、分隔符、键盘/语义和 v3 修复；4073a96 图片审查与三笔最终治理均已整合。PR #1 已 MERGED；最新 main 的远端身份/CI 按当前 Git 与 Actions 核对，历史静态成功不冒充本轮运行 |
 | 鼠标格式操作 | VERIFIED：实际 Classic Bold 点击曾夺走正文焦点；限定 toolbar 的 Tab focus 修复后，点击一次、Core checked、立即打字和确认 dirty 测试通过。键盘/Accessible/readonly 保留；[parity](../ui/classic-parity.md) 记录差距 |
 | 输入回归同步 | VERIFIED 有界：两次全回归的原始失败保留；Fcitx 测试现在等待逐字预编辑/实际提交和键盘切换，并检查正文焦点；未删除或降低原断言。专项复现及最终完整回归通过，不宣称所有环境无限稳定 |
-| 字体状态 | PARTIAL：实际跟踪观察到 CharFontName、FontHeight 和 StyleApply 值；此前缺日志问题通过强制 stderr 采证解决。初始/混合选区、typed args、一般字体/字号/样式 selector 仍未验收，三个入口保持 disabled fixture |
+| 字体工作流 | VERIFIED 有界文本切片：Classic 字体/字号 selector 真实接入 native state；uniform/cursor/mixed、typed args、Undo/Redo、dirty、Unicode 路径 save/reopen、readonly、helper crash、输入/焦点/Accessible 与 12 皮肤密度明暗组合通过。家族建议仍用 Qt 本地目录，Core catalogue 是下一 READY；CJK/复杂脚本/保护区尚未验收，style 仍 disabled fixture |
+| 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
 | 恢复与 CI | 本轮本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。历史 hosted VERIFIED：5e690f4 的 push/PR Static quality 实际成功；当前 main 的新 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
-## 已验证应用 source 的历史证据
+## 最新证据与历史边界
+
+`.local/core-formatting-2026-10-12/` 保存 release tag / Dev f48 的官方源码哈希、
+native 回调与 typed 参数、连续三次保存、readonly/kill/restart、实际 QML 输入/弹出/焦点，
+以及两 DPR 的完整图像/日志索引。首轮完整回归 **13/14** 的空白画布失败、修复前
+滚动位置 25349.2 的确定性失败、save-copy 的 dirty unknown 与 stale-lock 只读发现均保留；
+后来 PASS 不删除这些负面证据。封存 self-review 位于该根目录。
+外部 Feature 二审 **PARKED**：尚未定位 Human 指定固定 Reviewer；已有图片联调
+会话身份不能自行等同长期 Reviewer。RESUME WHEN：提供/确认固定会话定位后，提交
+增量原始证据；不阻塞 Core 字体目录与其他 Writer READY 功能。最新截图目前本地。
+
+以下为 source `848416d1a8d5c7c3ee13d420b40b9bec9ec32e18` 的历史结果，不能冒充最新源码：
 
 重新 configure/build：应用、helper、QML/resources、全部测试目标成功。
 完整 **CTest 13/13，177.62s**；真实 Writer **13/13**、Foundation **10/10**、render
@@ -108,11 +122,12 @@ Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格�
 4. Bullets / numbering；
 5. Paragraph formatting / spacing。
 
-当前最高价值 READY 调查仍是 FontHeight / CharFontName：先闭合 uniform selection、mixed selection、
-typed argument 与 native state 契约，再决定真实 selector 接入。若该 Task DONE，必须回到本 Milestone
-re-plan；不得因交付一份报告而 Final。若字体路径被证据阻塞，则精确 PARKED 并改选同 Milestone 或其他
-已授权 workstream 的高价值 READY 工作。临时 Git/CI/Reviewer 维护完成后也按同样规则返回此 Milestone，
-除非 Human 明确暂停/停止/只做该任务，或满足 AUTONOMY 的全局停止条件。
+最高价值 READY：以官方 getCommandValues / compact_fonts 契约替换 Qt 家族建议目录，
+保持 catalogue 与当前选区值独立；随后建立原生 ParagraphStyles 目录/StyleApply 的真实切片。
+字体/字号文本工作流已闭合上述有界契约，但复杂脚本、Core 目录和样式管理仍 PARTIAL。
+本轮四项有实质成果的 Task 已增加真实格式输入，并修复保存、锁冲突和文档切换失败边界；
+战略复盘没有转回图标/间距小项。最大的瓶颈是原生选择目录、段落/列表功能、Classic 结构忠实度。
+Task DONE 后继续本 Milestone；Reviewer/Human 门禁只阻塞相应 claim。
 
 ## 下一项与人工边界
 
@@ -125,9 +140,8 @@ re-plan；不得因交付一份报告而 Final。若字体路径被证据阻塞�
 滚动条和样式 fixture 文字已核对，主要重复已有差距，不计为新的功能 Bug。
 该图片实验未启动修复、后台对话或远端写入；当时的候选是同条件官方工具栏溢出/几何采证。
 
-优先推进 FontHeight / CharFontName 的受控 uniform/mixed-selection 和 typed-argument
-验证，再决定真实 selector 接入；现在已有可观测 native 状态通道，不能用 catalogue
-伪造当前值。官方六状态可并行调查 UITest 的隔离运行/图像能力，未经校准不修改底板。
+优先推进 Core 字体目录与原生段落样式切片；不以 catalogue 伪造当前 selection value。
+官方六状态可调查 UITest 的隔离运行/图像能力，未经校准不修改底板。
 完整菜单、标尺、状态栏、Sidebar/Navigator、原型开发 chrome 仍有差距。
 [唯一命令覆盖](../ui/command-coverage.csv) 保持功能事实来源，fixture 不计真功能。
 
