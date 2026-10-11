@@ -242,3 +242,34 @@ real text selection and retained it on reopen, but native availability and Undo 
 semantics remain unproved, so its UI stays disabled. Next READY: actual IncrementIndent /
 DecrementIndent paragraph and list-context contracts. Initial font bootstrap and fixed
 Reviewer/Human gates remain PARKED with their separate resume conditions in STATE.
+
+### Native list-level indent slice — 2026-10-12
+
+Source `0a8c3b3` connects original IncrementIndent/DecrementIndent entries only when
+observed native list context and EnabledPayload permit. Official identity/order/icons/
+reference sources are unchanged; ordinary paragraph indentation is explicitly disabled.
+Two boundary experiments retained native Increase enabled after 16 increments, while
+serialized paragraph margin reached 14.1752in and caret x clamped at page width. Official
+IsMoveLeftMargin reads RES_LR_SPACE but MoveLeftMargin changes RES_MARGIN_TEXTLEFT;
+a guessed Qt viewport limit would conceal this contract gap. Plain paragraph path PARKED
+until a reliable native boundary or matching Core fix is verified.
+
+Real bullet/number list levels, Undo/Redo, confirmed dirty, Unicode-path save/reopen,
+minimum/maximum disable, readonly/crash and actual toolbar mouse/Space/Accessible
+pass. Independent ODT inspection confirms both original paragraphs at depth 2/2 for
+bullet and number, and 10/10 at maximum. Readonly Core checked=false is retained even
+when rendered document contains a list; injected stale writable callbacks cannot bypass
+readonly guards. Tooltip/Accessible description states the list-only limitation.
+
+Fresh CTest **14/14 (329.99s)**, formatting **17 passed**, Design Lab DPR 1/2 each
+**28 passed / 292 PNG / zero QML warnings**, all original coverage retained. Source
+dc60007's first full run **12/14** remains archived: new readonly-state expectation and
+a misplaced added crash assertion were corrected without weakening original tests.
+[Five controlled images](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/0a8c3b34f7b6b56f28184c92b66b531e5ce746a9)
+cover base/nested/reopened/plain-disabled/readonly; Codex inspected nested/readonly PNGs.
+Published through existing prepare/report/PNG validation; full CLI dry-run NOT RUN.
+
+This is bounded list-level capability, not generic indent, advanced list customization or
+Milestone completion. Next READY: native paragraph alignment workflow including the
+original JustifyPara slot; existing left/center/right dispatch tests are insufficient for
+full mixed-state, Undo/save/reopen and failure-boundary acceptance.
