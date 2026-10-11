@@ -24,9 +24,9 @@ main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序�
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
 PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC，保留历史。
-用户已授权本轮正常 FF 推送 main，并在 CI 成功后删除已被 main/archive 覆盖的退休
-分支；日常合格开发默认 main。force/history rewrite、未知资产清理、Release 仍禁止。
-本轮只做仓库收敛，不启动新的产品任务。详见 [收敛记录](git-governance.md#当前主线收敛--2026-10-11)。
+用户已授权并完成本轮正常 FF 推送 main；CI 成功后，已被 main/archive 覆盖的退休分支也已
+按审计清理。日常合格开发默认 main。force/history rewrite、未知资产清理、Release 仍禁止。
+主线收敛 bounded task 已完成，不再限制后续产品工作；详见 [收敛记录](git-governance.md#当前主线收敛--2026-10-11)。
 
 ## 最新成果与状态
 
@@ -91,6 +91,28 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 图标提取测试、31 Markdown / 117 本地链接、114 原始 SVG hash、21 历史截图与
 464 当前 source 截图 hash，以及真实 Mermaid flowchart-v2 解析；未运行浏览器渲染。
 应用源码与 source848 等价，本轮 build/CTest/Writer GUI 回归 **NOT RUN**，未继承为新 PASS。
+
+## 当前自治模式与 Active Milestone
+
+**AUTONOMOUS_DEVELOPMENT: ENABLED**
+
+当前 Milestone：**Writer core formatting becomes genuinely usable**。目标是在既有
+Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格式能力从 fixture/局部命令
+推进为真实、可观察、可撤销并可保存重开的用户工作流；这不是完整 Writer 或完整 Classic 的完成声明。
+
+当前 Feature 候选按产品价值重新评估，不固定为机械队列：
+
+1. Font family；
+2. Font size；
+3. Style selection / style management 的首个真实切片；
+4. Bullets / numbering；
+5. Paragraph formatting / spacing。
+
+当前最高价值 READY 调查仍是 FontHeight / CharFontName：先闭合 uniform selection、mixed selection、
+typed argument 与 native state 契约，再决定真实 selector 接入。若该 Task DONE，必须回到本 Milestone
+re-plan；不得因交付一份报告而 Final。若字体路径被证据阻塞，则精确 PARKED 并改选同 Milestone 或其他
+已授权 workstream 的高价值 READY 工作。临时 Git/CI/Reviewer 维护完成后也按同样规则返回此 Milestone，
+除非 Human 明确暂停/停止/只做该任务，或满足 AUTONOMY 的全局停止条件。
 
 ## 下一项与人工边界
 

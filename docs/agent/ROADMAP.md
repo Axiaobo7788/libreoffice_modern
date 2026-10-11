@@ -26,7 +26,7 @@ flowchart TD
     Human["BLOCKED: 完整 Classic 的 Human 视觉验收"]
     Main["DONE: Qt 正式 main / PR 1 已合并"]
     Dev["IN PROGRESS: main 验证与正常远端同步"]
-    Daily["IN PROGRESS: main 上证据驱动迭代 / 本轮仅收敛"]
+    Daily["IN PROGRESS: main 上持续证据驱动产品自治"]
     Baseline["PLANNED: 官方 Classic 可验证验收基线"]
     Release["PLANNED: 完整可发行产品验收"]
     Qt --> Lok
@@ -78,7 +78,7 @@ flowchart TD
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
-| Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢。Daily 默认 main，Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
+| Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
 | Governance | 本轮 27 项恢复测试保留原 19 项并覆盖三分支/main 正常 FF、竞争/回退/缺引用/重复与未知活动引用；4 项图标提取及真实 Mermaid 解析通过。[静态 CI](../../.github/workflows/static-quality.yml) 的历史 push/PR 已实际通过，当前 HEAD 运行另核对；Node 24 Actions 固定 SHA，hosted 不替代 Core/GUI |
 | Reviewer | [Chrome 实验](chrome-review.md)：有限文字闭环和 2026-10-11 PNG/JSON、四图对照及完整回复读取 VERIFIED；固定长期 Reviewer 的增益/稳定性仍 PARTIAL。本轮新评审 NOT RUN，不表示后台运行 |

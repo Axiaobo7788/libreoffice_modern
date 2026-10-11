@@ -4,8 +4,9 @@
 不授予无限会话、后台运行或改变产品方向的权限。Qt 已正式接入 main，日常开发
 默认复用 main；合格成果经必要验证、敏感检查和重新 fetch/竞争核对后可正常 FF 推送。
 Flutter 与精选截图分别保留在 archive/flutter-prototype 和 ui-previews，均不合入 Qt。
-PR #1 已 MERGED，保留其历史。本轮获准在最终 main CI 成功后清理经逐个审计的退休
-分支；不是任意删除分支、改写历史或发布 Release 的通用授权。
+PR #1 已 MERGED，保留其历史；最终 main CI 成功后，退休分支已按逐个审计完成清理，
+远端长期只保留 main、archive/flutter-prototype、ui-previews。该历史动作不是任意删除分支、
+改写历史或发布 Release 的通用授权。
 最新用户指令优先于历史任务限制；权限冲突必须先核对具体动作与当前授权。
 
 ## 发现与风险分级
@@ -37,6 +38,21 @@ PR #1 已 MERGED，保留其历史。本轮获准在最终 main CI 成功后清�
 Task 调度使用 `READY / DOING / VERIFY / DONE / PARKED / HUMAN` 语义。`PARKED` 必须写清精确
 blocker、已尝试的有界路径和 `RESUME WHEN` 条件；它不是全局停止信号。`HUMAN` 只标识必须等待
 产品/不可逆决定的范围。状态可记入现有 STATE/领域台账，不建立第二套长期任务数据库。
+
+## 持久自治与临时有界任务
+
+自治是否持续由 [STATE](STATE.md) 的当前模式声明。STATE 为
+`AUTONOMOUS_DEVELOPMENT: ENABLED` 时，它是跨 Task 的持续工程授权，而不是“一条提示词只做一个任务”：
+普通 Task、维护任务或一次性调查完成后，默认回到当前 Milestone 重新调度。
+
+Human 后续插入一个 **bounded task**（例如 Git 收敛、证据修复、单个回归排障）时，默认只临时覆盖
+执行优先级，不静默撤销长期自治。该任务完成后，应恢复进入原 Milestone 的最高价值 READY 工作。
+只有以下情况会取消或暂停这种恢复：Human 明确说 stop / pause / only this task / 不继续，Human 明确
+替换了产品方向或 Milestone，或本协议的全局停止条件成立。显式 Human 指令始终优先。
+
+恢复新会话时，Git/工作区/证据健康检查是进入产品工作的门禁，不是新的默认 Milestone。健康确认后
+应读取 STATE 的 Active Milestone 与 READY/PARKED，优先继续真实用户能力；不得因为治理工作更容易验证，
+反复把仓库整理、文档润色、图标/间距或测试清理当作主要产出。
 
 ## 自主调度与反偏置
 

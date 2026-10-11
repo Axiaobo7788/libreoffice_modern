@@ -14,9 +14,11 @@ LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计�
    [自治协议](docs/agent/AUTONOMY.md)；运行 `python3 scripts/agent/check-handoff.py`。
 3. 联网任务重新 `git fetch origin` 后再核对引用。STATE 是带日期的快照，
    实际 Git/源码/证据优先；缺失的本地证据必须报告，不能用聊天摘要补成 PASS。
-4. 按当前任务读取技术文档、复核证据，选一项有依据且在授权范围内的工作。
-   `HUMAN_DIRECTED` 完成 Human 指定 WHAT 后交付；`AUTONOMOUS_DEVELOPMENT` 中普通
-   Task 完成后默认重新调度而不是结束。资源结束时保存可恢复状态，不声称退出后自动运行。
+4. 按当前任务读取技术文档、复核证据。仓库健康确认后先恢复 STATE 声明的当前 Milestone，
+   再选择最高价值 READY 产品任务；治理/整理不是恢复后的默认工作。`HUMAN_DIRECTED` 完成 Human
+   指定 WHAT 后交付；`AUTONOMOUS_DEVELOPMENT` 中普通 Task 完成后默认重新调度而不是结束。
+   临时 bounded maintenance 只暂时提高该任务优先级，完成后恢复长期自治，除非 Human 明确要求
+   stop/pause/only-this-task，或全局停止条件成立。资源结束时保存可恢复状态，不声称退出后自动运行。
 
 ## 自治收敛摘要
 
@@ -53,8 +55,9 @@ Task。只在没有高价值 READY 工作、剩余工作全部依赖 Human/devic
 Flutter 最终归档；`ui-previews` 是独立 orphan 精选视觉证据。日常自治开发默认
 使用 main，只有危险实验、大规模重构或明确 PR 工作才临时隔离，不逐任务建分支/worktree/PR。
 已验证成果在敏感检查、必要回归、重新 fetch 和 FF/竞争核对通过后，可正常推送 main。
-本轮最终收敛已获授权：最终 main CI 成功后，可逐个删除有效成果已被 main/archive
-包含的退休分支；不将此授权推广到未经审查的新分支或资产。PR #1 已 MERGED，保留历史，
+主线最终收敛已完成：远端长期只保留 main、archive/flutter-prototype、ui-previews；
+退休分支已在最终 main CI 成功后按审计清理。该历史授权不推广到未经审查的新分支或资产。
+PR #1 已 MERGED，保留历史，
 不 reopen、删除或创建重复迁移 PR。详情见 [收敛记录](docs/agent/git-governance.md)。
 **禁止 force-push、历史重写、覆盖未知修改、删除 tag/历史提交对象或发布 Release**。
 远端非 FF、未知竞争或权限冲突停止相关写入。资源结束保存交接，不声称后台持续运行。
