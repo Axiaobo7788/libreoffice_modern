@@ -17,7 +17,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
-Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Chrome text review is available; image review remains unverified. Main integration remains a pending explicitly authorized action.
+Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; current Feature review is PARKED pending the trusted Human-designated Reviewer locator. See STATE for exact evidence and boundaries.
 
 ## Separator repair — 2026-10-10
 
@@ -146,3 +146,25 @@ are indexed by STATE. Representative edited/invalid/dark-touch captures were ins
 Core font catalogue and CJK/complex-script/protected-section formatting remain unverified;
 paragraph style is still disabled. External Feature review PARKED pending the trusted fixed
 Reviewer locator; Human/full Classic visual acceptance remains HOLD.
+
+### Native catalogues and existing paragraph styles — 2026-10-12
+
+Source `bb45801` replaces Qt font suggestions with the document-native Core catalogue
+(734 families here) and connects the existing StyleApply position to 128 native paragraph
+style names. Values remain callback-only. Typed internal Style / observed display Template
+names, cross-paragraph application, Undo/Redo, dirty, two saves/reopens, readonly, actual
+QML Enter/popup/Tab/Accessible/focus and unavailable popup cleanup are verified. Unknown
+names never create styles. Style management and localized catalogue display mapping remain
+unimplemented; the representative StyleApply value does not prove selection uniformity.
+
+Model installation no longer substitutes its first font for an unknown native value;
+unedited Tab traversal no longer dispatches a formatting command. Original failures and
+stale async mixed-style observations are retained. Helper trace confirms the named-style
+fixture lacks initial font/size callbacks until cursor movement; supported state bootstrap
+is PARKED, so overall font completeness stays PARTIAL.
+
+Fresh CTest **14/14 (229.75s)**; formatting **11 passed**; DPR 1/2 **24 passed / 257 PNG /
+zero QML warnings each**. [STATE](../agent/STATE.md) indexes all 514 hashes, runtime and
+negative evidence. Five controlled style PNGs are [published by exact source identity](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/bb45801dca42eaee893a3099050f9803d8060424).
+Codex inspected initial/applied representatives; this is not VCL pixel or Human visual
+acceptance. Next READY is real bullets/numbering, using official source and native preflight.
