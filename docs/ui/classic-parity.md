@@ -168,3 +168,25 @@ zero QML warnings each**. [STATE](../agent/STATE.md) indexes all 514 hashes, run
 negative evidence. Five controlled style PNGs are [published by exact source identity](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/bb45801dca42eaee893a3099050f9803d8060424).
 Codex inspected initial/applied representatives; this is not VCL pixel or Human visual
 acceptance. Next READY is real bullets/numbering, using official source and native preflight.
+
+### Native default lists — 2026-10-12
+
+Source `09dd849` connects only the official DefaultBullet/DefaultNumbering entries in
+Formatting and Format menus to the single Registry. Native bool observations gate
+availability/checked; readonly and helper loss disable them. Official source and native
+mixed-selection tests establish the false state for a nonempty unlisted paragraph;
+applying/Undo/Redo faithfully retains Core behavior rather than a fabricated mixed flag.
+Actual QML mouse clicks, Ctrl+Z/Shift+Ctrl+Z/Ctrl+S, document focus, Accessible checked/
+disabled, save/reopen and readonly refusal pass. Original command order, visibility,
+10/11 separators, all resources and upstream hashes stay unchanged. Saved native ODTs
+independently contain two bullet items, two numbered items, or no list after toggling off,
+with both original paragraphs retained.
+
+Fresh CTest **14/14 (251.21s)**, formatting **13 passed**, DPR 1/2 **25 passed / 261 PNG /
+zero QML warnings each**. [Four controlled list images](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/09dd84953f599832f839329bf25c6473ee6067bf)
+and manifest are published; STATE indexes all 522 local image hashes. The incorrect test
+function name and Accessible label expectation are preserved separately; exact official
+Ordered/Unordered List labels now pass. Codex inspected the actual numbering canvas.
+Only flat default lists are verified; nested/custom/restart/continue/protected-context
+behavior remains PARTIAL. Next READY: official line-spacing presets and their state
+contracts, especially the uninitialized SpacePara115. Milestone and full Classic remain PARTIAL.
