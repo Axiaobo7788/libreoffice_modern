@@ -1,5 +1,15 @@
 # LibreOffice Modern UI previews
 
+Latest validated source: `55529ee7d176a1ccb4c10166a251bdd06f6197e5` on `main`.
+
+[Paragraph spacing manifest](55529ee7d176a1ccb4c10166a251bdd06f6197e5/manifest.json) · [Increased](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-increased.png) · [Reopened](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-reopened.png) · [Mixed state](55529ee7d176a1ccb4c10166a251bdd06f6197e5/paragraph-mixed.png)
+
+Five selected controlled live Writer images. Full matrices remain ignored locally; Human product visual acceptance pending.
+
+Previous evidence index:
+
+# LibreOffice Modern UI previews
+
 Latest validated source: `13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f` on `main`.
 
 [Manifest](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/manifest.json) · [Line-spacing menu](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-menu.png) · [Saved native double spacing](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-reopened.png) · [Phone menu](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-phone.png)
