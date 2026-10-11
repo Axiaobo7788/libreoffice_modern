@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators | Fifteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators | Eighteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
@@ -190,3 +190,28 @@ Ordered/Unordered List labels now pass. Codex inspected the actual numbering can
 Only flat default lists are verified; nested/custom/restart/continue/protected-context
 behavior remains PARTIAL. Next READY: official line-spacing presets and their state
 contracts, especially the uninitialized SpacePara115. Milestone and full Classic remain PARTIAL.
+
+### Native line-spacing presets — 2026-10-12
+
+Source `13a9f13` connects the original Format > Spacing entries for 1 / 1.5 / 2 to
+observed native boolean states. All official sources, menu hierarchy/order/visibility
+and toolbar separators are unchanged; SpacePara115 and the generic LineSpacing dialog
+remain disabled. Mixed/custom spacing can leave all three flags false. Initial status
+is not fabricated; unavailable/readonly/crash disables commands. Successful menu
+formatting returns document focus; Escape preserves menu navigation.
+
+Native preflight and Registry tests verify mixed paragraphs, Undo/Redo, confirmed dirty,
+save/reopen and exact ODT line-height 100/115/150/200 percent with original fixture text.
+Actual QML mouse, Return/Space, Accessible checked/disabled, native reopen state and
+12 skin/density/dark combinations plus 800/390 narrow menus pass. Fresh full CTest
+**14/14 (281.48s)**, formatting **15 passed**, Design Lab DPR 1/2 **26 passed / 280 PNG /
+zero QML warnings each**. [Five selected controlled images](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews/13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f)
+and manifest are published; STATE indexes 560 local PNG hashes. Codex inspected reopened
+and Phone menu images. Test readiness errors and incorrect remembered XML text remain
+negative evidence; the corrected check compares exact original fixture text.
+
+This closes a bounded preset workflow, not arbitrary paragraph spacing or the entire
+Formatting Feature/Milestone. Next READY: paragraph spacing Increase/Decrease, whose
+preflight showed real ODT changes despite result.success=false; preserve dirty and
+verify the actual native workflow before connecting. Initial font bootstrap and
+Human/fixed Reviewer gates remain separately PARKED.
