@@ -145,6 +145,11 @@ void ModernDocumentView::setSession(DocumentSession *s) {
           emit preeditChanged();
         }
       }
+      // Document replacement and reflow can shrink bounds without changing
+      // item geometry. An old offset past the new document requests no tiles,
+      // especially when a toolbar retains focus and no caret reveal runs.
+      setScrollY(m_scrollY);
+      setScrollX(m_scrollX);
       updateCaret();
       updateInputMethod(Qt::ImEnabled | Qt::ImQueryInput);
       emit viewportChanged();

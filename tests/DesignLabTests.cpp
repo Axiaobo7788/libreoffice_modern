@@ -982,6 +982,36 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }
+  void documentSwitchReclampsViewport() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    const auto large = temporary.path() + "/viewport-large.odt";
+    const auto small = temporary.path() + "/viewport-small.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), large));
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                           .dir().filePath("formatting validation.odt"), small));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(large));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->setZoom(3);
+    document->setScrollY(1e8);
+    document->setScrollX(1e8);
+    QVERIFY(document->scrollY() > 10000 && document->scrollX() > 0);
+    findItem("classic-menu-0")->forceActiveFocus();
+    QTRY_VERIFY(!document->hasActiveFocus());
+    session->open(QUrl::fromLocalFile(small));
+    QCOMPARE(document->scrollY(), 0.);
+    QCOMPARE(document->scrollX(), 0.);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    QVERIFY(document->scrollY() <= qMax(0., document->contentHeight() - document->height()));
+    QVERIFY(!document->hasActiveFocus());
+    capture("writer-document-switch-viewport");
+    document->setZoom(1);
+  }
   void classicFontSelectors() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
