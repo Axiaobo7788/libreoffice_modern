@@ -33,13 +33,14 @@ LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计�
 ## 分支与权限
 
 `main` 仍是 Flutter；Qt 候选为 `refactor/promote-qt-root`，Standard 图标历史在
-`codex/classic-standard-icons-trial`，最新 Formatting/交互成果由 STATE 索引。本轮复用既有隔离分支
-`codex/agent-governance-chrome-trial`，详情见 [收敛方案](docs/agent/git-governance.md)。
+`codex/classic-standard-icons-trial`，最新 Formatting/交互成果由 STATE 索引。v3 开发复用
+`refactor/promote-qt-root`；治理分支保留为 checkpoint，详情见 [收敛方案](docs/agent/git-governance.md)。
 以后 main 经授权接入 Qt 后，日常迭代复用 main，不默认创建分支/worktree/PR。
-最新授权为长周期任务池 v2：在本次会话内连续选择有证据的任务、验证并本地提交，
-不按每个 GREEN 任务暂停；资源不足时保存交接后停止，不声称后台持续运行。
+最新授权为自治权限 v3：连续实施和验证有依据的产品任务；敏感检查、必要完整回归、
+重新 fetch 和 FF/竞争核对通过后，可正常推送本开发分支及独立 Flutter 归档，更新 Draft PR #1。
+不按每个 GREEN 任务暂停；资源不足时保存交接，不声称后台持续运行。
 **禁止合并 main、force-push、历史重写、
-关闭 PR #1、删除历史分支**。远端写入须符合当前明确授权，本轮不推送/改 PR。
+关闭 PR #1、删除历史分支、发布 Release、擅自标记 PR Ready**。远端非 FF、竞争或权限冲突停止相关写入。
 后续用户明确授权可以改变此任务边界，不能被旧文档静默撤销。
 
 保护旧 Flutter checkout 的 8 tracked + 2 untracked；archive/flutter-prototype 不包含这些修改。
