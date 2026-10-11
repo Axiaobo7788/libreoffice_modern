@@ -6,7 +6,7 @@ The layout baseline is the official Writer Standard Toolbar (Classic) configurat
 | --- | --- | --- |
 | Eleven menus | [menubar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/menubar/menubar.xml) | Exact hierarchy/order/separators; nested virtual list; unavailable commands disabled |
 | Standard toolbar | [standardbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml) | 32 default visible command slots, official order and separators; horizontal overflow |
-| Formatting toolbar | [textobjectbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml) | 28 default visible command slots; font family/size have native editable selectors; paragraph style remains a disabled reference fixture |
+| Formatting toolbar | [textobjectbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml) | 28 default visible command slots; font family/size and existing paragraph styles have native editable selectors; style management remains disabled |
 | Canvas | Native LOK tile API | Existing real Writer document view; Design Lab scenario 8 is explicitly a UI fixture |
 | Sidebar | [Sidebar.xcu](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu) | Properties/Styles/Gallery/Navigator reference decks; optional, collapsed by default; mobile drawer |
 | Status | [statusbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml) | Bottom status/zoom position; modified/saving/read-only/unknown state live; remaining thirteen official slots inventoried, not all implemented |
@@ -18,11 +18,11 @@ The layout baseline is the official Writer Standard Toolbar (Classic) configurat
 
 Thirteen argument-free identities map to the existing Command Registry. `writer.heading1` remains the fourteenth verified command, available from the palette/sidebar. The official StyleApply toolbar selector does not carry Heading-1 arguments, so it is not routed to that command. Open/OpenFromWriter route to the existing Qt file dialog; unavailable entries never dispatch guessed UNO parameters. Export, print, dialogs and complex controls await verified APIs or Legacy Compatibility, explicitly not implemented here.
 
-Two parameterized identities, `writer.fontName` and `writer.fontSize`, now live in the same
+Three parameterized identities, `writer.fontName`, `writer.fontSize` and `writer.paragraphStyle`, now live in the same
 Registry. Classic's display adapters bind those verified selectors without rewriting the
 official XML-derived entries/registry IDs. The argument-free palette excludes them until
 it has a parameter interaction. Current values come only from native callbacks, never from
-the local font suggestions or point presets. See the current
+the native catalogue or point presets. See the current
 [typed font contract](../runtime-contract.md#writer-font-dispatch-and-selection-state) and
 [coverage](command-coverage.csv); the older preflight below remains historical evidence.
 

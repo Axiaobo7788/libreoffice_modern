@@ -87,14 +87,15 @@ Rectangle {
                             property var entry: modelData
                             height: LmTheme.controlHeight
                             sourceComponent: entry.separator ? separator
-                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" ? fontSelector : tool
+                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector : tool
                             Component { id: separator; Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
                             Component {
                                 id: fontSelector
                                 LmFontSelector {
                                     readonly property var entry: parent.entry
                                     pointSize: entry.uno === ".uno:FontHeight"
-                                    command: commandRegistry.get(pointSize ? "writer.fontSize" : "writer.fontName")
+                                    paragraphStyle: entry.uno === ".uno:StyleApply"
+                                    command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
                                     objectName: "classic-reference-" + entry.uno
                                     width: pointSize ? 64 : 172
                                     height: LmTheme.controlHeight
@@ -105,18 +106,17 @@ Rectangle {
                                 id: tool
                                 LmButton {
                                     readonly property var entry: parent.entry
-                                    readonly property bool field: entry.uno === ".uno:StyleApply"
                                     readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
-                                    width: field ? (entry.uno === ".uno:FontHeight" ? 64 : 172) : Math.max(implicitWidth, LmTheme.controlHeight + 10)
+                                    width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
                                     // Mouse formatting keeps the document typing target;
                                     // toolbar keyboard traversal still uses Tab focus.
                                     focusPolicy: Qt.TabFocus
-                                    text: field ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.label
-                                    icon.source: field ? "" : Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
+                                    text: entry.label
+                                    icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
-                                    font.pixelSize: field ? LmTheme.smallSize : 13
+                                    font.pixelSize: 13
                                     enabled: command ? command.enabled : entry.uno === ".uno:OpenFromWriter"
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false

@@ -280,7 +280,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),
                 p.value("fontFamilies").toStringList(),
-                p.value("fontCatalogueError").toString());
+                p.value("fontCatalogueError").toString(),
+                p.value("paragraphStyles").toStringList(),
+                p.value("styleCatalogueError").toString());
     break;
   case Message::Failed:
     if (epoch == m_epoch)

@@ -188,3 +188,42 @@ missing requested family, and exercised the actual Classic popup with exactly on
 dispatch and restored document focus. This is environment-specific capability,
 not a cross-platform font guarantee. Deterministic tests cover malformed/empty/large
 responses and preserve dotted/Chinese names; CJK text shaping remains unverified.
+
+
+## Existing paragraph style selection
+
+The official [sfx.sdi StyleApply slot](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/sdi/sfx.sdi#L4444)
+accepts `Style:string`, `Template:string`, and `FamilyName:string`.
+[Writer docst.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/app/docst.cxx)
+resolves `Style` (internal name) with `FamilyName=ParagraphStyles` to DisplayName;
+`Template` is the UI-name path. Only existing native catalogue names or actual
+observed paragraph display names are accepted. The observed-name set is bounded
+to 8192, cleared when the document becomes unavailable, and never guesses translations.
+Unknown text does not create a style or invoke an argument-free headless dialog.
+
+`getCommandValues(.uno:StyleApply)` supplies internal `commandValues.ParagraphStyles`
+([Core implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx));
+other families and the `Commands` array, including ResetAttributes, are excluded.
+The same 1 MiB / 8192-name / 256-unit limits apply to each catalogue.
+The native StyleApply callback reports a representative paragraph style, not a
+uniform/mixed aggregate. A selection barrier does not flush every async state
+callback: an initial LMBodyB observation settled to LMBodyA after SelectAll.
+Tests now wait for the actual settled state; the earlier observation is retained.
+
+Actual named-style fixtures exercise LMBodyA/LMBodyB, applying Heading 1 across
+both, Undo/Redo restoring the distinct paragraphs, dirty, save/reopen, readonly,
+and the internal `Text body` versus native display `Body Text` alias. Applying
+a known display alias to a mixed selection is verified even after the current
+representative changes to Heading 1. Style creation/editing/management and full
+localized catalogue display mapping remain unimplemented.
+
+Actual QML exposed additional boundaries: model installation can select the first
+font without a native state, and editable ComboBox emits activated on focus-out
+([Qt 6.11.2 implementation](https://code.qt.io/cgit/qt/qtdeclarative.git/tree/src/quicktemplates/qquickcombobox.cpp?h=6.11.2)).
+Selectors restore model indices from native value, keep unknown values empty,
+distinguish unedited Tab traversal from Enter application, and close popups on
+unavailable state. Some inherited-style documents do not emit initial font/size
+callbacks until cursor movement. They stay empty/disabled; no hidden navigation
+or catalogue fallback is used to pretend current state is known. Initial native
+state completeness on those documents remains PARTIAL and needs a supported
+state-query/bootstrap contract.

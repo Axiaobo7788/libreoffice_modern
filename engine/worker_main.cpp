@@ -40,7 +40,8 @@ int main(int argc, char **argv) {
     });
     QObject::connect(worker, &lm::LibreOfficeWorker::opened, &app,
                      [&](quint64 e, QSize s, int n, double ms, QString version,
-                         bool readOnly, QStringList fonts, QString fontError) {
+                         bool readOnly, QStringList fonts, QString fontError,
+                         QStringList styles, QString styleError) {
                        send(lm::Message::Opened, e,
                             {{"size", s},
                              {"parts", n},
@@ -48,7 +49,9 @@ int main(int argc, char **argv) {
                              {"version", version},
                              {"readOnly", readOnly},
                              {"fontFamilies", fonts},
-                             {"fontCatalogueError", fontError}});
+                             {"fontCatalogueError", fontError},
+                             {"paragraphStyles", styles},
+                             {"styleCatalogueError", styleError}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {

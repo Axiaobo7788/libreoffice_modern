@@ -1,6 +1,6 @@
 #include "LibreOfficeWorker.h"
 #include "RuntimeManifest.h"
-#include "FontCatalogue.h"
+#include "FormattingCatalogue.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -14,6 +14,16 @@
 #include <QUrl>
 #include <cstdlib>
 namespace lm {
+static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char *uno) {
+  char *raw = document->pClass->getCommandValues(document, uno);
+  int size = 0;
+  if (raw)
+    while (size <= MaximumFormattingCatalogueBytes && raw[size]) ++size;
+  const auto result = raw && size <= MaximumFormattingCatalogueBytes
+      ? QByteArray(raw, size) : QByteArray();
+  free(raw);
+  return result;
+}
 void LibreOfficeWorker::OfficeDelete::operator()(LibreOfficeKit *p) const {
   if (p)
     p->pClass->destroy(p);
@@ -222,19 +232,15 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
     return;
   }
   const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
-  char *fontJson = d->pClass->getCommandValues(d, ".uno:CharFontName");
-  int fontBytes = 0;
-  if (fontJson)
-    while (fontBytes <= MaximumFontCatalogueBytes && fontJson[fontBytes])
-      ++fontBytes;
   QString fontError;
   const auto fontFamilies = parseFontFamilies(
-      fontJson && fontBytes <= MaximumFontCatalogueBytes
-          ? QByteArray(fontJson, fontBytes) : QByteArray(), &fontError);
-  free(fontJson);
+      commandCatalogue(d, ".uno:CharFontName"), &fontError);
+  QString styleError;
+  const auto paragraphStyles = parseParagraphStyles(
+      commandCatalogue(d, ".uno:StyleApply"), &styleError);
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
-              fontFamilies, fontError);
+              fontFamilies, fontError, paragraphStyles, styleError);
   free(version);
   refreshTextContext();
 }

@@ -23,6 +23,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Character", true},
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
+      {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -50,10 +51,12 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     c->checkable = s.checkable;
     c->context = "document";
     c->argumentsMetadata = "{}";
-    if (c->id == "writer.fontName" || c->id == "writer.fontSize") {
+    if (c->id == "writer.fontName" || c->id == "writer.fontSize" || c->id == "writer.paragraphStyle") {
       c->requiresValue = true;
       c->argumentsMetadata = c->id == "writer.fontSize"
           ? "FontHeight.Height: float (2–999.9 points; one decimal)"
+          : c->id == "writer.paragraphStyle"
+          ? "Style: native ParagraphStyles name; FamilyName: string=ParagraphStyles"
           : "CharFontName.FamilyName: string";
     }
     if (c->id == "writer.heading1") {
@@ -133,6 +136,21 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
         return false;
     member = "CharFontName.FamilyName";
     argument = {{"type", "string"}, {"value", value}};
+  } else if (id == "writer.paragraphStyle") {
+    // Existing native styles only. Unknown input must not create a style or
+    // send an argument-free dialog command to the headless helper.
+    const bool internal = m_session->paragraphStyles().contains(value);
+    // StyleApply callbacks carry DisplayName, while the catalogue carries the
+    // internal name. Previously observed native display names are known styles.
+    // Template + FamilyName is the official UI-name path; never guess aliases.
+    if (!internal && (value.isEmpty() ||
+        (value != c->value && !m_nativeParagraphNames.contains(value)))) return false;
+    m_session->command(c->uno, QJsonDocument(QJsonObject{
+        {internal ? "Style" : "Template", QJsonObject{{"type", "string"}, {"value", value}}},
+        {"FamilyName", QJsonObject{{"type", "string"}, {"value", "ParagraphStyles"}}}})
+        .toJson(QJsonDocument::Compact));
+    emit triggered(id);
+    return true;
   } else {
     return false;
   }
@@ -143,6 +161,7 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
   return true;
 }
 void CommandRegistry::refreshValueAvailability() {
+  if (!m_session->ready()) m_nativeParagraphNames.clear();
   for (auto *c : m_commands) {
     if (!c->requiresValue) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
@@ -151,7 +170,8 @@ void CommandRegistry::refreshValueAvailability() {
       c->value.clear();
     }
     const bool enabled = m_session->ready() && !m_session->readOnly() &&
-                         m_session->textContextValid() && c->stateObserved;
+                         m_session->textContextValid() && c->stateObserved &&
+                         (c->id != "writer.paragraphStyle" || !m_session->paragraphStyles().isEmpty());
     if (reset || enabled != c->enabled) {
       c->enabled = enabled;
       emit c->stateChanged();
@@ -171,6 +191,13 @@ void CommandRegistry::execute(Command *c) {
   emit triggered(id);
 }
 void CommandRegistry::state(const QString &uno, const QString &value) {
+  // Display names are authoritative observations, not guessed translations.
+  // Keep a bounded, document-lifetime set so a known alias remains applicable
+  // after selecting several paragraphs changes the reported representative.
+  if (uno == ".uno:StyleApply" && m_session->ready() && m_session->textContextValid() &&
+      !value.isEmpty() && value != "disabled" && value != "enabled" &&
+      value.size() <= 256 && m_nativeParagraphNames.size() < 8192)
+    m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
       if (c->requiresValue) {
@@ -183,7 +210,8 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
             (c->id == "writer.fontSize" ? points == 0 : value.isEmpty());
         c->value = c->stateObserved && !c->indeterminate ? value : QString();
         c->enabled = m_session->ready() && !m_session->readOnly() &&
-                     m_session->textContextValid() && c->stateObserved;
+                     m_session->textContextValid() && c->stateObserved &&
+                     (c->id != "writer.paragraphStyle" || !m_session->paragraphStyles().isEmpty());
         emit c->stateChanged();
         continue;
       }

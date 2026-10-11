@@ -52,6 +52,23 @@ for name, readonly in [('formatting validation.odt', False), ('readonly formatti
             z.writestr('settings.xml', settings)
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
 
+# Named paragraph styles, rather than automatic direct-formatting styles above.
+named_styles = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3"><office:styles>
+<style:style style:name="LMBodyA" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties fo:font-size="12pt"/></style:style>
+<style:style style:name="LMBodyB" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties fo:font-size="18pt"/></style:style>
+</office:styles></office:document-styles>'''
+named_content = format_content.replace('text:style-name="Uniform"', 'text:style-name="LMBodyA"').replace('text:style-name="Other"', 'text:style-name="LMBodyB"')
+for name, readonly in [('styles validation.odt', False), ('readonly styles.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', named_content)
+        z.writestr('styles.xml', named_styles)
+        if readonly: z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

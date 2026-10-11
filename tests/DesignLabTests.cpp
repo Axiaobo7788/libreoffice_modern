@@ -1,7 +1,9 @@
+#define LOK_USE_UNSTABLE_API
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
 #include <QAccessible>
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QJSValue>
@@ -170,7 +172,8 @@ class DesignLabTests : public QObject {
         const auto registryId = entry.value("registryId").toString();
         const auto *command = commands->get(registryId.isEmpty()
             ? previousCommand == ".uno:FontHeight" ? "writer.fontSize"
-              : previousCommand == ".uno:CharFontName" ? "writer.fontName" : ""
+              : previousCommand == ".uno:CharFontName" ? "writer.fontName"
+              : previousCommand == ".uno:StyleApply" ? "writer.paragraphStyle" : ""
             : registryId);
         QCOMPARE(item->isEnabled(), command ? command->enabled
                    : previousCommand == ".uno:OpenFromWriter");
@@ -262,16 +265,9 @@ class DesignLabTests : public QObject {
       QVERIFY(field && !field->isEnabled());
       const auto entry = scriptVariant(field->property("entry")).toMap();
       QVERIFY(entry.value("registryId").toString().isEmpty());
-      if (QString(uno) == ".uno:StyleApply") {
-        QVERIFY(field->property("field").toBool());
-        QVERIFY(!field->property("text").toString().isEmpty());
-        auto *image = field->findChild<QQuickItem *>("buttonIcon");
-        QVERIFY(image && image->property("source").toUrl().isEmpty() && !image->isVisible());
-      } else {
-        QVERIFY(field->property("editable").toBool());
-        QVERIFY(field->property("editText").toString().isEmpty());
-        QVERIFY(!field->findChild<QQuickItem *>("buttonIcon"));
-      }
+      QVERIFY(field->property("editable").toBool());
+      QVERIFY(field->property("editText").toString().isEmpty());
+      QVERIFY(!field->findChild<QQuickItem *>("buttonIcon"));
     }
   }
   void click(const QString &name) {
@@ -944,13 +940,7 @@ private slots:
     QTest::keyClick(window, Qt::Key_Enter);
     QCOMPARE(dispatched.size(), 4);
     QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 10000);
-    for (const auto &uno : {".uno:StyleApply"}) {
-      auto *field = findItem(QString("classic-reference-") + uno);
-      auto *a = QAccessible::queryAccessibleInterface(field);
-      QVERIFY(a && a->state().disabled);
-      QVERIFY(a->text(QAccessible::Name).contains("not implemented"));
-    }
-    for (const auto &uno : {".uno:CharFontName", ".uno:FontHeight"}) {
+    for (const auto &uno : {".uno:CharFontName", ".uno:FontHeight", ".uno:StyleApply"}) {
       auto *field = findItem(QString("classic-reference-") + uno);
       auto *a = QAccessible::queryAccessibleInterface(field);
       QTRY_VERIFY(field && field->isEnabled());
@@ -1143,7 +1133,11 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontName")->value, chosen, 10000);
     QCOMPARE(dispatched.size(), 5);
     QTRY_VERIFY(document->hasActiveFocus());
+    QTest::mouseClick(window, Qt::LeftButton, {},
+        family->mapToScene(QPointF(family->width() - 10, family->height() / 2)).toPoint());
+    QTRY_VERIFY(fontPopup->property("visible").toBool());
     session->close(true);
+    QTRY_VERIFY(!fontPopup->property("visible").toBool());
     QTRY_COMPARE(family->property("count").toInt(), 0);
     QVERIFY(!size->isEnabled() && !family->isEnabled());
     QVERIFY(size->property("editText").toString().isEmpty());
@@ -1156,6 +1150,122 @@ private slots:
     QVERIFY(QAccessible::queryAccessibleInterface(size)->state().disabled);
     capture("classic-fonts-readonly");
     QCOMPARE(dispatched.size(), 5);
+    QVERIFY(!session->dirty());
+  }
+  void classicParagraphStyleSelector() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/style selector 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("styles validation.odt"), owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *field = findItem("classic-reference-.uno:StyleApply");
+    auto *editor = findItem("fontSelectorEditor-writer.paragraphStyle");
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(field && editor && document);
+    QTRY_VERIFY(field->isEnabled());
+    QTRY_COMPARE(field->property("editText").toString(), QString("LMBodyA"));
+    QCOMPARE(field->property("model").toStringList(), session->paragraphStyles());
+    // This native document does not initially send font callbacks. An empty
+    // native value must stay empty when the nonempty font model is installed.
+    for (const auto &id : {"writer.fontName", "writer.fontSize"}) {
+      if (!commands->get(id)->stateObserved) {
+        auto *unknown = findItem(QString("classic-reference-") + (QString(id)=="writer.fontName" ? ".uno:CharFontName" : ".uno:FontHeight"));
+        QVERIFY(!unknown->isEnabled());
+        QTRY_VERIFY(unknown->property("editText").toString().isEmpty());
+      }
+    }
+    auto *accessible = QAccessible::queryAccessibleInterface(editor);
+    QVERIFY(accessible && accessible->role() == QAccessible::EditableText);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph style"));
+    auto *fieldAccessible = QAccessible::queryAccessibleInterface(field);
+    QVERIFY(fieldAccessible && fieldAccessible->text(QAccessible::Description).contains("selected paragraphs"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    capture("classic-style-initial");
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("Unknown style must not be created")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(field->property("inputError").toBool());
+    QVERIFY(editor->hasActiveFocus() && !session->dirty());
+    QCOMPARE(dispatched.size(), 0);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(field->property("editText").toString(), QString("LMBodyA"));
+    // Native cursor changes establish font state; disabled fields are correctly
+    // skipped by Qt traversal until that state is known.
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyB"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyA"));
+    QTRY_VERIFY(commands->get("writer.fontName")->enabled && commands->get("writer.fontSize")->enabled);
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(findItem("fontSelectorEditor-writer.fontName")->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(editor->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyB"));
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyA"));
+    capture("classic-style-mixed-cursor");
+    dispatched.clear();
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("Heading 1")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.paragraphStyle")->value, QString("Heading 1"), 10000);
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-style-heading");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyA"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyB"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("Heading 1"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(field->property("editText").toString(), QString("Heading 1"));
+    const auto count = dispatched.size();
+    QTest::mouseClick(window, Qt::LeftButton, {},
+        field->mapToScene(QPointF(field->width() - 10, field->height() / 2)).toPoint());
+    auto *popup = field->property("popup").value<QObject *>();
+    QTRY_VERIFY(popup && popup->property("visible").toBool());
+    capture("classic-style-popup");
+    QTest::keyClick(window, Qt::Key_Down);
+    const int choice = field->property("highlightedIndex").toInt();
+    QVERIFY(choice >= 0 && choice < session->paragraphStyles().size());
+    const auto chosen = session->paragraphStyles().at(choice);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.paragraphStyle")->value, chosen, 10000);
+    QCOMPARE(dispatched.size(), count + 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    session->close(true);
+    QTRY_COMPARE(field->property("count").toInt(), 0);
+    QVERIFY(!field->isEnabled() && field->property("editText").toString().isEmpty());
+    session->open(QUrl::fromLocalFile(fixtureDir.filePath("readonly styles.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly() && !field->isEnabled());
+    QVERIFY(QAccessible::queryAccessibleInterface(field)->state().disabled);
+    capture("classic-style-readonly");
     QVERIFY(!session->dirty());
   }
   void cleanupTestCase() {

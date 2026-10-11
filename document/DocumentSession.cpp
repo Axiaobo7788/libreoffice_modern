@@ -31,12 +31,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::opened, this,
           [this](quint64 epoch, QSize size, int, double ms,
                  const QString &version, bool readOnly, const QStringList &fonts,
-                 const QString &fontError) {
+                 const QString &fontError, const QStringList &styles,
+                 const QString &styleError) {
             if (epoch != m_epoch)
               return;
             m_ready = true;
             m_fontFamilies = fonts;
             m_fontCatalogueError = fontError;
+            m_paragraphStyles = styles;
+            m_styleCatalogueError = styleError;
             m_loadReadOnly = readOnly;
             m_readOnly = m_loadReadOnly || m_viewReadOnly;
             m_lifecycle = DocumentOpen;
@@ -284,6 +287,8 @@ void DocumentSession::resetDocument() {
   m_loadReadOnly = m_viewReadOnly = false;
   m_fontFamilies.clear();
   m_fontCatalogueError.clear();
+  m_paragraphStyles.clear();
+  m_styleCatalogueError.clear();
   m_visible.clear();
   m_flight.clear();
   m_flightTicket = 0;

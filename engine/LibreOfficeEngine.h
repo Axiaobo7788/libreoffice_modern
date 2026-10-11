@@ -44,7 +44,8 @@ signals:
   void processStarted(qint64 pid);
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
               QString version, bool readOnly, QStringList fontFamilies,
-              QString fontCatalogueError);
+              QString fontCatalogueError, QStringList paragraphStyles,
+              QString styleCatalogueError);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,

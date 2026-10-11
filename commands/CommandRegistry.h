@@ -64,6 +64,7 @@ private:
   QHash<QString, Command *> m_ids;
   QHash<int, QString> m_shortcuts;
   QHash<int, QString> m_applicationShortcuts;
+  QSet<QString> m_nativeParagraphNames;
 };
 } // namespace lm
 Q_DECLARE_METATYPE(lm::Command *)

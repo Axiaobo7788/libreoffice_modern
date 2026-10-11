@@ -1,6 +1,6 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
-#include "engine/FontCatalogue.h"
+#include "engine/FormattingCatalogue.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QFile>
@@ -61,7 +61,7 @@ private slots:
           QByteArray(R"({"commandName":".uno:CharFontName","FontNames":[]})"),
           QByteArray(R"({"commandName":".uno:CharFontName","FontNames":["Good",5]})"),
           QByteArray(R"({"commandName":".uno:CharFontName","FontNames":["bad\nname"]})"),
-          QByteArray(lm::MaximumFontCatalogueBytes + 1, ' ')}) {
+          QByteArray(lm::MaximumFormattingCatalogueBytes + 1, ' ')}) {
       QVERIFY(lm::parseFontFamilies(invalid, &error).isEmpty());
       QVERIFY(!error.isEmpty());
     }
@@ -97,6 +97,116 @@ private slots:
     QCOMPARE(session->fontFamilies(), fonts);
     QTRY_COMPARE(family->value, QString("Liberation Serif"));
     QVERIFY(!session->dirty());
+  }
+  void nativeParagraphStyleContract() {
+    open("styles validation.odt");
+    QVERIFY2(session->styleCatalogueError().isEmpty(), qPrintable(session->styleCatalogueError()));
+    const auto styles = session->paragraphStyles();
+    qInfo() << "native paragraph styles" << styles.size() << styles;
+    QVERIFY(styles.contains("Heading 1"));
+    QTRY_VERIFY(states.contains(".uno:StyleApply"));
+    const auto initial = states.value(".uno:StyleApply");
+    qInfo() << "initial paragraph style" << initial;
+    QVERIFY(!initial.isEmpty() && !session->dirty());
+    key(1029 | 0x2000);
+    QTRY_VERIFY(states.value(".uno:StyleApply") != initial);
+    const auto other = states.value(".uno:StyleApply");
+    qInfo() << "cursor paragraph style" << other;
+    session->command(".uno:SelectAll"); barrier();
+    qInfo() << "mixed paragraph style" << states.value(".uno:StyleApply");
+    // A selection barrier does not flush async state callbacks. Wait for the
+    // representative paragraph value; it is not an aggregate mixed flag.
+    QTRY_COMPARE(states.value(".uno:StyleApply"), initial);
+    qInfo() << "settled representative paragraph style" << states.value(".uno:StyleApply");
+    // Official sfx.sdi accepts the internal style name and family. Writer's
+    // docst.cxx resolves DisplayName before applying; do not invent an enum.
+    session->command(".uno:StyleApply", R"({"Style":{"type":"string","value":"Heading 1"},"FamilyName":{"type":"string","value":"ParagraphStyles"}})"); barrier();
+    QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->command(".uno:Undo"); barrier();
+    key(1028 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:StyleApply"), initial);
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:StyleApply"), other);
+    session->command(".uno:Redo"); barrier();
+    QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
+    QVERIFY(!session->dirty());
+  }
+  void paragraphStyleRegistryWorkflow() {
+    open("styles validation.odt");
+    auto *style = commands->get("writer.paragraphStyle");
+    QVERIFY(style && style->requiresValue);
+    QTRY_VERIFY(style->enabled);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QVERIFY(session->paragraphStyles().contains("LMBodyA") && session->paragraphStyles().contains("LMBodyB"));
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(!commands->trigger(style->id));
+    for (const auto &invalid : {QString(), QString("Unknown style must not be created"), QString(".uno:ResetAttributes")})
+      QVERIFY(!commands->setValue(style->id, invalid));
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty());
+    key(1029 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyB"));
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QVERIFY(commands->setValue(style->id, "Heading 1")); barrier();
+    QTRY_COMPARE(style->value, QString("Heading 1"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    key(1028 | 0x2000); QTRY_COMPARE(style->value, QString("LMBodyA"));
+    key(1029 | 0x2000); QTRY_COMPARE(style->value, QString("LMBodyB"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(style->value, QString("Heading 1"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!style->enabled && style->value.isEmpty() && session->paragraphStyles().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE(style->value, QString("Heading 1"));
+    key(1029 | 0x2000); QTRY_COMPARE(style->value, QString("Heading 1"));
+    QVERIFY(commands->setValue(style->id, "Text body")); barrier();
+    QTRY_VERIFY(!style->value.isEmpty() && style->value != "Heading 1");
+    const auto bodyDisplay = style->value;
+    qInfo() << "native body display alias" << bodyDisplay;
+    QVERIFY(!session->paragraphStyles().contains(bodyDisplay));
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_COMPARE(style->value, QString("Heading 1"));
+    // Same cursor value is not a no-op for a mixed selection: the first
+    // paragraph is still Heading 1. Apply the actual native display alias.
+    QVERIFY(commands->setValue(style->id, bodyDisplay)); barrier();
+    key(1028 | 0x2000); QTRY_COMPARE(style->value, bodyDisplay);
+    key(1029 | 0x2000); QTRY_COMPARE(style->value, bodyDisplay);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->save(); QTRY_VERIFY_WITH_TIMEOUT(saved.size() == 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE(style->value, bodyDisplay);
+    key(1029 | 0x2000); QTRY_COMPARE(style->value, bodyDisplay);
+    session->close();
+    QVERIFY(!style->enabled && style->value.isEmpty());
+    session->open(QUrl::fromLocalFile(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly styles.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly() && !style->enabled);
+    QVERIFY(!commands->setValue(style->id, "Heading 1"));
+    QVERIFY(!session->dirty());
+    QString error;
+    QVERIFY(lm::parseParagraphStyles(R"({"commandName":".uno:StyleApply","commandValues":{"ParagraphStyles":["Heading 1"],"Commands":[{"id":".uno:ResetAttributes"}]}})", &error)==QStringList{"Heading 1"});
+    QVERIFY(error.isEmpty());
+    QVERIFY(lm::parseParagraphStyles(R"({"commandName":".uno:StyleApply","commandValues":{"Commands":[{"id":".uno:ResetAttributes"}]}})", &error).isEmpty());
+    QVERIFY(!error.isEmpty());
   }
   void nativeSelectionAndTypedArguments() {
     open();
@@ -238,6 +348,7 @@ private slots:
     QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
     QVERIFY(session->fontFamilies().isEmpty());
+    QVERIFY(session->paragraphStyles().isEmpty());
     QVERIFY(session->dirty() && session->recoveryRequired());
     QVERIFY(!size->enabled && !family->enabled);
     QVERIFY(!size->stateObserved && !family->stateObserved);
