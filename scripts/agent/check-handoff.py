@@ -84,7 +84,7 @@ def check_links(root, documents, errors):
     return count
 
 
-def check_snapshot(root, state, errors):
+def check_snapshot(root, state, errors, fast_forwards=None):
     rows = re.findall(r'^\| (origin/[^| ]+) \| `([a-f0-9]{40})` \|$', state, re.M)
     if len(rows) < 5:
         errors.append('STATE must identify the five audited remote refs with exact SHAs')
@@ -92,6 +92,19 @@ def check_snapshot(root, state, errors):
         try:
             actual = git(root, 'rev-parse', '--verify', ref)
             if actual != recorded:
+                # A state document cannot contain the SHA of its own commit.
+                # Accept only the explicitly active v3 development checkpoint,
+                # advanced normally to history already present in this checkout.
+                active = '活动开发引用：`origin/refactor/promote-qt-root`' in state
+                def ancestor(before, after):
+                    return subprocess.run(['git', 'merge-base', '--is-ancestor', before, after],
+                                          cwd=root, capture_output=True).returncode == 0
+                if (active and ref == 'origin/refactor/promote-qt-root' and
+                        ancestor(recorded, actual) and ancestor(actual, 'HEAD')):
+                    if fast_forwards is not None:
+                        fast_forwards.append({'ref': ref, 'checkpoint': recorded, 'actual': actual,
+                                              'status': 'Known fast-forward contained in HEAD'})
+                    continue
                 errors.append(f'Stale STATE ref {ref}: recorded {recorded}, actual {actual}; refresh state after fetch')
         except subprocess.CalledProcessError:
             errors.append(f'Missing ref {ref}; fetch explicitly and re-audit')
@@ -289,7 +302,8 @@ def main():
                           'gitAndRuntimeEvidence': 'NOT RUN; use full recovery mode',
                           'errors': errors}, ensure_ascii=False, indent=2))
         return 1 if errors else 0
-    refs = check_snapshot(ROOT, state, errors)
+    fast_forwards = []
+    refs = check_snapshot(ROOT, state, errors, fast_forwards)
     # This is the verified application source, not the current documentation commit.
     match = re.search(r'最新验证应用 source：`([a-f0-9]{40})`', state)
     if not match:
@@ -320,6 +334,7 @@ def main():
         'workingTree': git(ROOT, 'status', '--porcelain=v1'),
         'worktrees': git(ROOT, 'worktree', 'list', '--porcelain'),
         'snapshotRefsChecked': refs, 'verifiedApplicationSource': source,
+        'snapshotFastForwards': fast_forwards,
         'applicationSourceUnchanged': not application_changes,
         'documentsChecked': len(set(names)), 'localLinksChecked': links,
         'assetHashesChecked': asset_counts, 'historicalEvidence': evidence,

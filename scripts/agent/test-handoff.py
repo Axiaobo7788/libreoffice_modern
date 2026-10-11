@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 
@@ -125,6 +126,63 @@ class EvidenceTests(unittest.TestCase):
         self.data['screenshots'][0]['file'] = '../private.png'
         with self.assertRaisesRegex(ValueError, 'Unsafe'):
             self.check()
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.run_git('init', '-q')
+        self.run_git('commit', '--allow-empty', '-qm', 'checkpoint')
+        self.base = audit.git(self.root, 'rev-parse', 'HEAD')
+        self.refs = ['main', 'archive/flutter-prototype', 'reboot/qml-validation',
+                     'feature/foundation-ui-v1', 'refactor/promote-qt-root']
+        for name in self.refs:
+            self.run_git('update-ref', 'refs/remotes/origin/' + name, self.base)
+        self.state = '活动开发引用：`origin/refactor/promote-qt-root`\n' + '\n'.join(
+            f'| origin/{name} | `{self.base}` |' for name in self.refs)
+        self.run_git('commit', '--allow-empty', '-qm', 'validated development')
+        self.tip = audit.git(self.root, 'rev-parse', 'HEAD')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_git(self, *args):
+        subprocess.run(['git', '-c', 'user.name=Recovery test', '-c',
+                        'user.email=recovery@example.invalid', *args], cwd=self.root,
+                       check=True, capture_output=True)
+
+    def check(self):
+        errors, advances = [], []
+        self.assertEqual(audit.check_snapshot(self.root, self.state, errors, advances), 5)
+        return errors, advances
+
+    def test_known_development_fast_forward(self):
+        self.run_git('update-ref', 'refs/remotes/origin/refactor/promote-qt-root', self.tip)
+        errors, advances = self.check()
+        self.assertEqual(errors, [])
+        self.assertEqual(advances[0]['actual'], self.tip)
+
+    def test_uncontained_competitive_update_rejected(self):
+        other = audit.git(self.root, '-c', 'user.name=Recovery test', '-c',
+                          'user.email=recovery@example.invalid', 'commit-tree',
+                          'HEAD^{tree}', '-p', self.base, '-m', 'external competitor')
+        self.run_git('update-ref', 'refs/remotes/origin/refactor/promote-qt-root', other)
+        self.assertTrue(self.check()[0])
+
+    def test_other_reference_remains_exact(self):
+        self.run_git('update-ref', 'refs/remotes/origin/main', self.tip)
+        self.assertTrue(self.check()[0])
+
+    def test_unannounced_active_reference_rejected(self):
+        self.state = self.state.replace('活动开发引用：', '历史开发引用：')
+        self.run_git('update-ref', 'refs/remotes/origin/refactor/promote-qt-root', self.tip)
+        self.assertTrue(self.check()[0])
+
+    def test_rewind_rejected(self):
+        self.state = self.state.replace(f'| origin/refactor/promote-qt-root | `{self.base}` |',
+                                        f'| origin/refactor/promote-qt-root | `{self.tip}` |')
+        self.assertTrue(self.check()[0])
 
 
 if __name__ == '__main__':
