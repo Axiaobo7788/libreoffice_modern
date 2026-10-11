@@ -11,7 +11,7 @@
 | origin/archive/flutter-prototype | `3b9c66629e8c477a3b6b1cf6e239272e07991a41` |
 | origin/reboot/qml-validation | `05e6ccb4eaf8173837288258ec9e9d5e0979482b` |
 | origin/feature/foundation-ui-v1 | `9147b2e8a6f9c5bda537f284079fa802843e5f9d` |
-| origin/refactor/promote-qt-root | `1b40147c488fd574444c18c226ec0ede75fbc1e5` |
+| origin/refactor/promote-qt-root | `5e690f4f49e351f5b9bd2ceb859a2dc2e98b1856` |
 | origin/codex/classic-standard-icons-trial | `6c9430ffdee2665363e7973ac28ae0a50692b01d` |
 | origin/codex/flutter-local-archive-20261011 | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `de5ab491ed9907ad798f79b1436cef31d1cdbf73` |
@@ -22,9 +22,10 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`848416d1a8d5c7c3ee13d420b40b9bec9ec32e18`。
 最新验证记录：`.local/autonomy-v3-2026-10-11/final/verification.json`。
-其后的交接文件只改 Markdown；后续应用修改必须重新验收，不继承这个 PASS。
-main 对该 source **0 ahead / 40 behind**，原 Qt remote checkpoint 对该 source **0 / 19**，
-均为 FF 关系。v3 已授权正常同步开发/归档分支及更新 Draft PR #1；**main 合并、
+其后只改交接 Markdown、agent 检查和独立静态 CI；应用源码未变，后续应用修改
+必须重新验收，不继承这个 PASS。CI 与本机 runtime 验证身份分开。
+main 对该 source **0 ahead / 40 behind**，推送前 Qt checkpoint 对该 source **0 / 19**；
+最新远端已正常 FF 包含该 source，main 仍为其祖先。v3 已授权正常同步开发/归档分支及更新 Draft PR #1；**main 合并、
 Ready、Release、force/history rewrite 仍未授权**。详细合并条件见
 [收敛方案](git-governance.md#自治-v3-开发分支持久化--2026-10-11)。
 
@@ -35,11 +36,11 @@ Ready、Release、force/history rewrite 仍未授权**。详细合并条件见
 | 领域 | 限定事实 |
 | --- | --- |
 | Flutter 持久化 | VERIFIED：十文件恢复、Git blobs、原始哈希与敏感检查再次通过；56e05c2 已实际正常 push 到独立 `codex/flutter-local-archive-20261011`；远端身份复核。旧 8 tracked + 2 untracked 工作区不变；原 archive 不覆盖，归档不合入 Qt |
-| Qt 候选与 PR | 本地 VERIFIED：既有迁移、32 Standard / 25 Formatting 图标、分隔符、键盘/语义和 v3 修复全部 FF 汇入 refactor。远端 Qt push / PR 更新 / hosted CI 待本里程碑完成后复核；未合 main |
+| Qt 候选与 PR | 本地 VERIFIED：既有迁移、32 Standard / 25 Formatting 图标、分隔符、键盘/语义和 v3 修复全部 FF 汇入 refactor。VERIFIED：已正常 FF push，PR #1 描述更新且 OPEN/Draft/CLEAN；Node 24 静态 CI 的 push/PR 实际成功，未合 main |
 | 鼠标格式操作 | VERIFIED：实际 Classic Bold 点击曾夺走正文焦点；限定 toolbar 的 Tab focus 修复后，点击一次、Core checked、立即打字和确认 dirty 测试通过。键盘/Accessible/readonly 保留；[parity](../ui/classic-parity.md) 记录差距 |
 | 输入回归同步 | VERIFIED 有界：两次全回归的原始失败保留；Fcitx 测试现在等待逐字预编辑/实际提交和键盘切换，并检查正文焦点；未删除或降低原断言。专项复现及最终完整回归通过，不宣称所有环境无限稳定 |
 | 字体状态 | PARTIAL：实际跟踪观察到 CharFontName、FontHeight 和 StyleApply 值；此前缺日志问题通过强制 stderr 采证解决。初始/混合选区、typed args、一般字体/字号/样式 selector 仍未验收，三个入口保持 disabled fixture |
-| 恢复与 CI | 本地 VERIFIED：19 项恢复故障测试，含真实临时 Git 的正常 FF、竞争、回退与其他引用变化；4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。GitHub Actions NOT RUN，等待本次同步触发 |
+| 恢复与 CI | 本地 VERIFIED：19 项恢复故障测试，含真实临时 Git 的正常 FF、竞争、回退与其他引用变化；4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。hosted VERIFIED：5e690f4 的 push/PR Static quality 实际成功；Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；通用 native 控制面不可用，但已发现匹配 runtime 注册官方 UITest 服务与固定 tag 的应用 API。实际调用/截图未验证，应继续测试该受支持替代路径。新 ChatGPT 审查 NOT RUN / 视觉 REVIEW HOLD；不重复历史有效发现 |
 
 ## 本轮验证与证据
@@ -71,6 +72,12 @@ Design Lab 实际 offscreen/software DPR 1/2 各 **21 passed / 232 PNG / 零 QML
 
 ignored 证据不会随 clone 分发；无证据时普通恢复应 PARTIAL，严格恢复应失败。
 审计保存日志/哈希不是重新执行测试，不能用聊天摘要补成 PASS。
+
+hosted 静态验证 source：`5e690f4f49e351f5b9bd2ceb859a2dc2e98b1856`；
+[实际 push 运行](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38118894580) /
+[实际 PR 运行](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38118895323)。
+日志及 Action tag/commit/runtime 来源位于本轮证据根的 `actions-node24.*` /
+`actions-provenance.json`；最终仅文档提交的 checks 仍须按 GitHub 当前 HEAD 核对。
 
 ## 下一项与人工边界
 

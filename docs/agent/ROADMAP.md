@@ -78,7 +78,7 @@ flowchart TD
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，v3 开发 FF/归档/PR 更新已授权，main/Human 决策未解除；Dev 不依赖 main 合并，外部 ChatGPT 不构成强制依赖 |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
-| Governance | 19 项恢复故障测试、4 项图标提取测试和真实 Mermaid 解析；[静态 CI](../../.github/workflows/static-quality.yml) 本地等价通过，GitHub Actions NOT RUN |
+| Governance | 19 项恢复故障测试、4 项图标提取测试和真实 Mermaid 解析；[静态 CI](../../.github/workflows/static-quality.yml) 本地及私有 GitHub Actions 的 push/PR 实际通过；最新 source/run 见 STATE，Node 24 Actions 固定 SHA，hosted 不替代 Core/GUI |
 | Reviewer | [Chrome 实验](chrome-review.md)：历史有限文字审查已形成真实修复闭环；本批次新评审 NOT RUN。图片视觉、记忆来源/长期机制仍 PARTIAL；不表示后台运行 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
