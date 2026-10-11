@@ -307,3 +307,28 @@ Official GenericCommands ContextLabel/TooltipLabel supplies the full accessible 
 for the short Increase/Decrease entries. All official positions, sources and icons
 are preserved. Arbitrary upper/lower editors and paragraph dialogs remain outside
 this bounded incremental workflow; final source and full regression are indexed in STATE.
+
+## Bounded list-level indent slice (2026-10-12)
+
+`.uno:IncrementIndent` / `.uno:DecrementIndent` are official argument-free commands
+(`svx.sdi`). Writer `textsh1.cxx` changes list level through `NumUpDown` in list
+context, and otherwise changes paragraph margin. Kit uses EnabledPayload for both.
+The Registry only enables this slice when an observed native DefaultBullet or
+DefaultNumbering boolean identifies the current list and native indent availability
+is observed enabled; readonly/unavailable/malformed/crash disables it. Native list
+state transitions refresh availability, without optimistic checked or level values.
+The first/last supported levels remain native, not guessed Qt numeric state.
+
+Plain paragraph indent remains disabled. A controlled width-boundary experiment in
+`.local/core-formatting-2026-10-12/indent/` saved a 14.1752in left margin while
+IncrementIndent still reported enabled and caret rendering stopped moving at x11367.
+`SwEditShell::IsMoveLeftMargin` reads RES_LR_SPACE, but `SwDoc::MoveLeftMargin` reads
+and writes RES_MARGIN_TEXTLEFT; the corresponding release/Dev source files match.
+The initial native guard assumption failed twice and is preserved, including raw
+callbacks, ODT, source hashes and an isolated candidate patch. No viewport-based
+margin limit is invented. Zero-margin Decrease also calls native SetModified even
+when its displayed margin is unchanged; native dirty protection is retained.
+
+Real default bullet/number list levels, Undo/Redo, save/reopen and boundaries are
+validated separately from ordinary paragraph indent. Custom definitions, restart,
+protected/RTL contexts and a full style manager remain outside this bounded slice.

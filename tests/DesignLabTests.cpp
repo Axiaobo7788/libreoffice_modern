@@ -97,6 +97,34 @@ class DesignLabTests : public QObject {
         return match;
     return nullptr;
   }
+  void revealFormatEntries(QQuickItem *increase, QQuickItem *decrease, QQuickItem *bar) {
+    // Native selector widths can put the official entries past 1440px.
+    // Exercise actual horizontal input and verify settled clickable geometry.
+    for (int i = 0; i < 8 &&
+         decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width(); ++i) {
+      const auto scene = bar->mapToScene(QPointF(bar->width() / 2, bar->height() / 2));
+      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(-120, 0),
+                        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+      QGuiApplication::sendEvent(window, &wheel);
+      QTest::qWait(30);
+    }
+    // A gesture is needed only when the entries start outside the viewport.
+    QTRY_VERIFY(!bar->property("moving").toBool());
+    if (decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width()) {
+      auto *scrollbar = findItem("classicFormatScrollbar");
+      QVERIFY(scrollbar && scrollbar->isVisible());
+      auto *thumb = scrollbar->property("contentItem").value<QQuickItem *>();
+      QVERIFY(thumb);
+      const auto start = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2)).toPoint();
+      const auto end = scrollbar->mapToScene(QPointF(scrollbar->width()-2, scrollbar->height()/2)).toPoint();
+      QTest::mousePress(window, Qt::LeftButton, {}, start);
+      QTest::mouseMove(window, end, 50);
+      QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+      QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(increase->mapToScene(QPointF()).x() >= 0);
+    QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
+  }
   void checkLabels(QQuickItem *parent) {
     if (parent->isVisible() && parent->property("labelClipped").isValid())
       QVERIFY2(!parent->property("labelClipped").toBool(),
@@ -1522,32 +1550,8 @@ private slots:
     QCOMPARE(d->text(QAccessible::Name), QString("Decrease Paragraph Spacing"));
     auto *bar = findItem("classicFormatToolbar");
     QVERIFY(bar);
-    // These official entries overflow at 1440px. Exercise an actual horizontal
-    // wheel gesture before clicking, rather than clicking outside the viewport.
-    for (int i = 0; i < 8 &&
-         decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width(); ++i) {
-      const auto scene = bar->mapToScene(QPointF(bar->width() / 2, bar->height() / 2));
-      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(-120, 0),
-                        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
-      QGuiApplication::sendEvent(window, &wheel);
-      QTest::qWait(30);
-    }
+    revealFormatEntries(increase, decrease, bar);
     QVERIFY(bar->property("contentX").toReal() > 0);
-    QTRY_VERIFY(!bar->property("moving").toBool());
-    if (decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width()) {
-      auto *scrollbar = findItem("classicFormatScrollbar");
-      QVERIFY(scrollbar && scrollbar->isVisible());
-      auto *thumb = scrollbar->property("contentItem").value<QQuickItem *>();
-      QVERIFY(thumb);
-      const auto start = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2)).toPoint();
-      const auto end = scrollbar->mapToScene(QPointF(scrollbar->width()-2, scrollbar->height()/2)).toPoint();
-      QTest::mousePress(window, Qt::LeftButton, {}, start);
-      QTest::mouseMove(window, end, 50);
-      QTest::mouseRelease(window, Qt::LeftButton, {}, end);
-      QTRY_VERIFY(!bar->property("moving").toBool());
-    }
-    QVERIFY(increase->mapToScene(QPointF()).x() >= 0);
-    QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
     capture("classic-paragraph-spacing-initial");
     QVERIFY(commands->trigger("edit.selectAll"));
@@ -1603,6 +1607,64 @@ private slots:
     QVERIFY(session->readOnly() && !increase->isEnabled() && !decrease->isEnabled());
     capture("classic-paragraph-spacing-readonly");
     QVERIFY(!session->dirty());
+  }
+  void classicListIndentWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/list indent 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("formatting validation.odt"),owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *increase = findItem("tool-writer.indentIncrease");
+    auto *decrease = findItem("tool-writer.indentDecrease"); auto *bar = findItem("classicFormatToolbar");
+    QVERIFY(document && increase && decrease && bar);
+    bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.indentIncrease")->stateObserved && commands->get("writer.indentDecrease")->stateObserved);
+    QVERIFY(!increase->isEnabled() && !decrease->isEnabled());
+    auto *a=QAccessible::queryAccessibleInterface(increase);auto *d=QAccessible::queryAccessibleInterface(decrease);
+    QVERIFY(a && d && a->state().disabled && d->state().disabled && !a->state().checkable);
+    QCOMPARE(a->text(QAccessible::Name),QString("Increase Indent")); QCOMPARE(d->text(QAccessible::Name),QString("Decrease Indent"));
+    revealFormatEntries(increase,decrease,bar); capture("classic-list-indent-plain-disabled");
+    QVERIFY(commands->trigger("edit.selectAll")); QVERIFY(commands->trigger("writer.bullets"));
+    QTRY_VERIFY(commands->get("writer.bullets")->checked && increase->isEnabled() && !decrease->isEnabled());
+    QVERIFY(!a->state().disabled && d->state().disabled); capture("classic-list-indent-base");
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    click(increase->objectName()); QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(decrease->isEnabled() && !d->state().disabled);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); QCOMPARE(dispatched.size(),1);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-list-indent-nested");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);
+    QTRY_VERIFY(!decrease->isEnabled());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY(decrease->isEnabled());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTRY_VERIFY(increase->isEnabled() && decrease->isEnabled()); QVERIFY(!session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-list-indent-reopened");
+    QVERIFY(commands->trigger("edit.selectAll")); decrease->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
+    QTRY_VERIFY(!decrease->isEnabled()); document->forceActiveFocus();
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-list-indent-decreased");
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10);
+      QVERIFY(increase->isEnabled() && !decrease->isEnabled());
+      QCOMPARE(a->text(QAccessible::Name),QString("Increase Indent")); QVERIFY(!a->state().checkable && d->state().disabled);
+      checkLabels(window->contentItem());
+    }
+    configure(0,0,false,false,"en");
+    QVERIFY(commands->trigger("writer.bullets")); QTRY_VERIFY(!commands->get("writer.bullets")->checked);
+    QTRY_VERIFY(!increase->isEnabled() && !decrease->isEnabled());
+    QVERIFY(!commands->trigger("writer.indentIncrease"));
+    session->close(true); QVERIFY(!increase->isEnabled() && !decrease->isEnabled());
+    session->open(QUrl::fromLocalFile(dir.filePath("readonly list.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->readOnly() && !increase->isEnabled() && !decrease->isEnabled() && !session->dirty());
+    QTRY_VERIFY(commands->get("writer.bullets")->stateObserved && commands->get("writer.bullets")->checked);
+    QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
   }
   void cleanupTestCase() {
     if (!window) {

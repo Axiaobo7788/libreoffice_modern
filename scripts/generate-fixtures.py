@@ -52,6 +52,19 @@ for name, readonly in [('formatting validation.odt', False), ('readonly formatti
             z.writestr('settings.xml', settings)
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
 
+# A controlled active list opened through the same native readonly setting.
+# Exercise readonly gating while list state is true, not just a plain paragraph.
+list_style = '<text:list-style style:name="LMBullets"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0.25in" text:min-label-width="0.25in"/></text:list-level-style-bullet></text:list-style>'
+readonly_list = format_content.replace('</office:automatic-styles>', list_style + '</office:automatic-styles>')
+readonly_list = readonly_list.replace('<office:text><text:p', '<office:text><text:list text:style-name="LMBullets"><text:list-item><text:p')
+readonly_list = readonly_list.replace('</text:p><text:p', '</text:p></text:list-item><text:list-item><text:p')
+readonly_list = readonly_list.replace('</text:p></office:text>', '</text:p></text:list-item></text:list></office:text>')
+with ZipFile(args.output/'readonly list.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', readonly_list)
+    z.writestr('settings.xml', settings)
+    z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
+
 # Named paragraph styles, rather than automatic direct-formatting styles above.
 # The official increase limit is exactly 5670 twips = 3.9375 inches. Both
 # paragraphs start at that limit, so native Increase must be disabled.

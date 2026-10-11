@@ -113,7 +113,8 @@ Rectangle {
                                 LmButton {
                                     readonly property var entry: parent.entry
                                     readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
-                                    readonly property bool paragraphSpacing: command && command.id.indexOf("writer.paragraphSpacing") === 0
+                                    readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
+                                    readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent)
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
@@ -128,11 +129,12 @@ Rectangle {
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked
+                                    Accessible.description: listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
                                     // Official ContextLabel/TooltipLabel disambiguate
                                     // these short Label="Increase"/"Decrease" entries.
-                                    Accessible.name: (paragraphSpacing ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
+                                    Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
                                     ToolTip.visible: hovered
-                                    ToolTip.text: (paragraphSpacing ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
+                                    ToolTip.text: (contextualLabel ? command.label : entry.label) + (listIndent ? LmTheme.tr(" · list levels only; paragraph indent not implemented", " · 仅列表层级；段落缩进尚未实现") : root.supported(entry) ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
                                     // Official ToolBox::KeyInput activates the focused item on Return.
                                     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                                     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }

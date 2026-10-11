@@ -295,6 +295,69 @@ private slots:
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
   }
+  void listIndentRegistryWorkflow() {
+    open();
+    auto *increase = commands->get("writer.indentIncrease");
+    auto *decrease = commands->get("writer.indentDecrease");
+    QVERIFY(increase && decrease && !increase->checkable && !decrease->checkable);
+    key(1029 | 0x2000); key(1028 | 0x2000);
+    QTRY_VERIFY(increase->stateObserved && decrease->stateObserved);
+    QVERIFY(!increase->enabled && !decrease->enabled);
+    QSignalSpy blocked(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(!commands->trigger(increase->id) && !commands->trigger(decrease->id));
+    QCOMPARE(blocked.size(), 0); QVERIFY(!session->dirty());
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    // The same official identities change list level, not paragraph margin.
+    for (const auto &kind : {QString("bullet"), QString("number")}) {
+      open(); increase = commands->get("writer.indentIncrease"); decrease = commands->get("writer.indentDecrease");
+      QVERIFY(commands->trigger("edit.selectAll")); barrier();
+      auto *list = commands->get(kind == "bullet" ? "writer.bullets" : "writer.numbering");
+      QTRY_VERIFY(list->enabled); QVERIFY(commands->trigger(list->id)); barrier();
+      QTRY_VERIFY(list->checked && increase->enabled && !decrease->enabled);
+      QVERIFY(!commands->trigger(decrease->id));
+      QVERIFY(commands->trigger(increase->id)); barrier(); QTRY_VERIFY(decrease->enabled);
+      QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier(); QTRY_VERIFY(!decrease->enabled);
+      QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier(); QTRY_VERIFY(decrease->enabled);
+      QSignalSpy listSaved(session.get(), &lm::DocumentSession::saved);
+      QVERIFY(commands->trigger("file.save")); QTRY_VERIFY_WITH_TIMEOUT(!listSaved.isEmpty(), 10000);
+      QVERIFY(listSaved.last()[0].toBool() && !session->dirty()); if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + "/native-indent-" + kind + "-level2.odt"));
+      }
+      session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+      for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+        key(code); QTRY_VERIFY(list->checked && increase->enabled && decrease->enabled);
+      }
+      QVERIFY(!session->dirty());
+      if (kind == "number") {
+        QVERIFY(commands->trigger("edit.selectAll")); barrier();
+        for (int level = 2; level <= 9; ++level) {
+          QTRY_VERIFY(increase->enabled); QVERIFY(commands->trigger(increase->id)); barrier();
+        }
+        QTRY_VERIFY(!increase->enabled && decrease->enabled);
+        QVERIFY(!commands->trigger(increase->id));
+        const auto maxSaved = listSaved.size();
+        QVERIFY(commands->trigger("file.save")); QTRY_COMPARE_WITH_TIMEOUT(listSaved.size(), maxSaved + 1, 10000);
+        QVERIFY(listSaved.last()[0].toBool() && !session->dirty());
+        if (!evidence.isEmpty()) QVERIFY(QFile::copy(owned, evidence + "/native-indent-number-max.odt"));
+        session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+        for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+          key(code); QTRY_VERIFY(list->checked && !increase->enabled && decrease->enabled);
+        }
+        QVERIFY(!session->dirty());
+        QVERIFY(commands->trigger(decrease->id)); barrier(); QTRY_VERIFY(increase->enabled);
+      }
+    }
+    emit session->commandState(".uno:IncrementIndent", "invalid");
+    QVERIFY(!increase->stateObserved && !increase->enabled);
+    session->close(true);
+    QVERIFY(!increase->stateObserved && !decrease->stateObserved && !increase->enabled && !decrease->enabled);
+    open("readonly list.odt"); QVERIFY(session->readOnly());
+    QTRY_VERIFY(commands->get("writer.bullets")->stateObserved && commands->get("writer.bullets")->checked);
+    for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
+      QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(!session->dirty());
+  }
   void paragraphSpacingRegistryWorkflow() {
     open();
     auto *increase = commands->get("writer.paragraphSpacingIncrease");
@@ -559,6 +622,8 @@ private slots:
     QTRY_COMPARE(family->value, QString("Liberation Sans"));
     QVERIFY(commands->trigger("edit.selectAll")); barrier();
     QTRY_VERIFY(size->indeterminate && family->indeterminate);
+    for (const auto &id : {"writer.indentIncrease", "writer.indentDecrease"})
+      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
     QVERIFY(!commands->trigger(size->id));
@@ -623,6 +688,7 @@ private slots:
     QTRY_VERIFY(commands->get("writer.paragraphSpacingIncrease")->stateObserved &&
                 commands->get("writer.paragraphSpacingIncrease")->enabled &&
                 commands->get("writer.paragraphSpacingDecrease")->stateObserved);
+    QTRY_VERIFY(commands->get("writer.indentIncrease")->stateObserved && commands->get("writer.indentDecrease")->stateObserved);
     QVERIFY(commands->setValue(size->id, "18.5")); barrier();
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
     const auto pid = session->engineProcessId();

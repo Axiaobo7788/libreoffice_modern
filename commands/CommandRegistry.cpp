@@ -31,6 +31,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.lineSpacing2", "Line Spacing: 2", "paragraph", ".uno:SpacePara2", "", "Paragraph", true},
       {"writer.paragraphSpacingIncrease", "Increase Paragraph Spacing", "paragraph", ".uno:ParaspaceIncrease", "", "Paragraph"},
       {"writer.paragraphSpacingDecrease", "Decrease Paragraph Spacing", "paragraph", ".uno:ParaspaceDecrease", "", "Paragraph"},
+      {"writer.indentIncrease", "Increase Indent", "paragraph", ".uno:IncrementIndent", "", "Paragraph"},
+      {"writer.indentDecrease", "Decrease Indent", "paragraph", ".uno:DecrementIndent", "", "Paragraph"},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -85,7 +87,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
       if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
-          c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing")) continue;
+          c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
+          c->id.startsWith("writer.indent")) continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -170,10 +173,15 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
 }
 void CommandRegistry::refreshValueAvailability() {
   if (!m_session->ready()) m_nativeParagraphNames.clear();
+  // Plain-paragraph width availability is inconsistent in the pinned Core.
+  // Keep that path disabled; these identities are verified only for list levels.
+  const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
+                           (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
   for (auto *c : m_commands) {
     const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing");
-    const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing");
+    const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
+                                    c->id.startsWith("writer.indent");
     if (!c->requiresValue && !nativeToggle && !nativeAvailability) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
@@ -184,6 +192,7 @@ void CommandRegistry::refreshValueAvailability() {
     const bool enabled = m_session->ready() && !m_session->readOnly() &&
                          m_session->textContextValid() && c->stateObserved &&
                          (!nativeAvailability || c->value == "enabled") &&
+                         (!c->id.startsWith("writer.indent") || listContext) &&
                          (c->id != "writer.paragraphStyle" || !m_session->paragraphStyles().isEmpty());
     if (reset || enabled != c->enabled) {
       c->enabled = enabled;
@@ -213,15 +222,15 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id.startsWith("writer.paragraphSpacing")) {
-        // Core's EnabledPayload covers mixed selection and the native limits.
+      if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent")) {
+        // Core's EnabledPayload owns native availability, including paragraph
+        // width and list levels; do not derive it from local margin values.
         // A dispatch result can report false even after changing the document;
         // modified state and undo/save evidence remain authoritative.
         c->stateObserved = value == "enabled" || value == "disabled";
         c->value = c->stateObserved ? value : QString();
         c->checked = false;
-        c->enabled = m_session->ready() && !m_session->readOnly() &&
-                     m_session->textContextValid() && c->value == "enabled";
+        refreshValueAvailability();
         emit c->stateChanged();
         continue;
       }
@@ -263,6 +272,8 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         c->checked = value == "true";
       emit c->stateChanged();
     }
+  if (uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering")
+    refreshValueAvailability();
 }
 bool CommandRegistry::addShortcut(const QString &id, const QString &sequence) {
   const auto key = QKeySequence(sequence);

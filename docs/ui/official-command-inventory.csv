@@ -303,8 +303,8 @@ menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,4,menuseparator,,,True,,structural-
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,5,menuitem,.uno:ParaspaceIncrease,Increase,True,writer.paragraphSpacingIncrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceIncrease""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,6,menuitem,.uno:ParaspaceDecrease,Decrease,True,writer.paragraphSpacingDecrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceDecrease""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,8,menuitem,.uno:IncrementIndent,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementIndent""}"
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,9,menuitem,.uno:DecrementIndent,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementIndent""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,8,menuitem,.uno:IncrementIndent,Increase,True,writer.indentIncrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementIndent""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,9,menuitem,.uno:DecrementIndent,Decrease,True,writer.indentDecrease,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementIndent""}"
 menu,/.uno:FormatMenu,1,menu,.uno:FormatSpacingMenu,Spacing,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatSpacingMenu""}"
 menu,/.uno:FormatMenu/.uno:TextAlign,0,menuitem,.uno:CommonAlignLeft,Left,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CommonAlignLeft"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:TextAlign,1,menuitem,.uno:CommonAlignHorizontalCenter,Centered,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CommonAlignHorizontalCenter"", ""style"": ""radio""}"
@@ -772,8 +772,8 @@ format,,44,toolbaritem,.uno:DefaultBullet,Unordered List,True,writer.bullets,con
 format,,45,toolbaritem,.uno:DefaultNumbering,Ordered List,True,writer.numbering,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DefaultNumbering""}"
 format,,46,toolbaritem,.uno:SetOutline,Outline Format,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SetOutline""}"
 format,,47,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
-format,,48,toolbaritem,.uno:IncrementIndent,Increase,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:IncrementIndent""}"
-format,,49,toolbaritem,.uno:DecrementIndent,Decrease,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DecrementIndent""}"
+format,,48,toolbaritem,.uno:IncrementIndent,Increase,True,writer.indentIncrease,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:IncrementIndent""}"
+format,,49,toolbaritem,.uno:DecrementIndent,Decrease,True,writer.indentDecrease,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DecrementIndent""}"
 format,,50,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,51,toolbaritem,.uno:LineSpacing,Line Spacing,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:LineSpacing""}"
 format,,52,toolbaritem,.uno:Spacing,Character Spacing,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Spacing"", ""visible"": ""false""}"
