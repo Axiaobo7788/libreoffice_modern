@@ -230,6 +230,8 @@ private slots:
     window->resize(1280, 820);
   }
   void keyboardAndIme() {
+    activateForInput();
+    QTRY_COMPARE_WITH_TIMEOUT(QGuiApplication::focusWindow(), window, 10000);
     for (int repetition = 0; repetition < 12; ++repetition) {
       resetText("Alpha");
       view->forceActiveFocus();
@@ -273,6 +275,8 @@ private slots:
     }
     metrics["rapidKeyImeRepetitions"] = 12;
     resetText("ABCDE");
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Home);
     QTest::keyClick(window, Qt::Key_Delete);
     QTest::keyClick(window, Qt::Key_End);
@@ -323,8 +327,17 @@ private slots:
         QTest::qWait(25);
       }
     };
-    for (char c : QByteArray("nihao"))
-      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    auto compose = [&](const QByteArray &text) {
+      QString expected;
+      for (char c : text) {
+        expected += QChar(c);
+        native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+        // Fcitx filters asynchronously. A fixed 25ms delay is not an ack.
+        QTRY_COMPARE_WITH_TIMEOUT(QString(view->preedit()).remove(' '),
+                                  expected, 3000);
+      }
+    };
+    compose("nihao");
     QTRY_VERIFY2_WITH_TIMEOUT(
         !view->preedit().isEmpty(),
         qPrintable(rejected.isEmpty() ? QString("No preedit event")
@@ -335,14 +348,18 @@ private slots:
     QVERIFY(!view->inputMethodQuery(Qt::ImCursorRectangle).toRectF().isEmpty());
     native(0x20, Qt::Key_Space, " ");
     QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
-    for (char c : QByteArray("shijie"))
-      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("你好"), 3000);
+    compose("shijie");
     native(0x20, Qt::Key_Space, " ");
-    for (char c : QByteArray("quxiao"))
-      native(c, QChar(c).toUpper().unicode(), QString(QChar(c)));
+    QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("世界"), 3000);
+    compose("quxiao");
     native(0xff1b, Qt::Key_Escape, {});
     QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
     controller.call("SetCurrentIM", "keyboard-us");
+    QTRY_COMPARE_WITH_TIMEOUT(
+        QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
+        QString("keyboard-us"), 3000);
     native('X', Qt::Key_X, "X");
     QTest::qWait(150);
     commands->trigger("edit.selectAll");
@@ -387,6 +404,8 @@ private slots:
     commands->trigger("edit.selectAll");
     QTest::qWait(100);
     QCOMPARE(selectedText().trimmed(), QString("Command state"));
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
     QSignalSpy copied(commands.get(), &lm::CommandRegistry::triggered);
     QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
     QVERIFY(!copied.isEmpty());
