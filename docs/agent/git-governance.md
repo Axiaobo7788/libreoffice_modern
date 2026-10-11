@@ -2,7 +2,7 @@
 
 本文件主体是 2026-10-10 治理实验的历史快照；其中“本轮”、停止及权限措辞
 只描述当次执行。当前授权与验证身份以 [STATE](STATE.md) 和实际 Git 为准。
-任务池 v2 允许会话内连续本地开发与安全归档；main/远端/PR 动作仍须批准。
+v3 允许合格开发/独立归档正常 FF 推送及 Draft PR #1 更新；main/Ready/Release 仍须批准。
 
 审计：2026-10-10，重新 `git fetch origin` 后核对全部 refs、祖先关系和 worktrees。
 精确远端快照见 [STATE](STATE.md)，原始审计 JSON 保留 ignored
@@ -186,3 +186,20 @@ reboot/foundation/Qt/Standard 分支没有待单独 cherry-pick 的独有成果�
 TASK-03 的新 Agent 使用 `fork_turns=none`，仅从磁盘/Git回答恢复问题；它发现的三项
 历史权限歧义已修正。ignored 本地报告不能被新 clone 自动继承，缺失需降级并重生成。
 正式记录复用 STATE/ROADMAP/parity；没有新增平行 Registry 或另一份长篇验收报告。
+
+## 自治 v3 开发分支持久化 — 2026-10-11
+
+旧 Flutter 56e05c2 十文件已恢复验证、再次检查敏感内容并正常推送独立归档；
+旧 checkout 与原 archive 保持不变。开发复用 refactor/promote-qt-root，完整继承
+Qt 迁移、Standard/Formatting 图标、分隔符及最新实际交互成果；不逐任务建 PR。
+当前精确 source、fetch checkpoint、完整回归与 hosted CI 由 STATE 索引，不用旧表
+作为本轮授权或远端实时状态。已授权的 FF push / Draft PR 更新不再等待逐项批准。
+恢复工具对明确的活动开发引用报告已包含于 HEAD 的正常 FF，其他漂移仍失败。
+
+main 决策包：先锁定最新已验收开发 tip 与实际远端 main，确认 main 无独有提交、
+保留归档/工作区、必要完整回归及 hosted 静态检查通过；由 Human 决定是否在现存
+ACCEPT WITH CONDITIONS 下接入 Qt 开发主线。得到 main 授权后才执行正常 FF，
+随后必要真实 Writer/完整回归和正常 push；任何竞争/保护/权限冲突停止。
+完整 Classic、全文无障碍、所有平台和正式发行条件不等于开发主线迁移门禁全部必需。
+本轮不合 main、不 Ready、无 Release。撤销已发布改动使用经过验证的正常 revert，
+保留原提交和归档，不 reset/force/delete。PR #1 保持同一 Draft，ui-previews 不合代码。

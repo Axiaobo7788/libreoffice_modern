@@ -20,10 +20,11 @@ flowchart TD
     Platforms["PLANNED: Windows / macOS / 移动与实机验收"]
     Runtime["BLOCKED: clean Core CI / 依赖 / 来源与法律闭合"]
     Governance["DONE: 导航 / 治理方案 / 恢复审计工具"]
-    FlutterArchive["DONE: 旧 Flutter 十文件本地 Git 归档与恢复核验"]
+    FlutterArchive["DONE: 旧 Flutter 十文件恢复核验与独立远端归档"]
     Reviewer["IN PROGRESS: 文字审查闭环已验证 / 图像与长期机制未闭合"]
     Human["BLOCKED: Human 视觉和条件接受决定"]
     Main["BLOCKED: 本轮禁止 main 合并 / 待授权"]
+    Dev["IN PROGRESS: Qt 开发分支验证与正常远端同步"]
     Daily["PLANNED: Qt main 上日常证据驱动迭代"]
     Baseline["PLANNED: 官方 Classic 可验证验收基线"]
     Release["PLANNED: 完整可发行产品验收"]
@@ -45,7 +46,9 @@ flowchart TD
     Safe --> Main
     Human --> Main
     Main --> Daily
-    Daily --> Ui
+    Qt --> Dev
+    Safe --> Dev
+    Dev --> Ui
     Ui --> Baseline
     Commands --> Baseline
     Interaction --> Baseline
@@ -60,7 +63,7 @@ flowchart TD
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive done;
-    class Ui,Commands,Interaction,A11y,Reviewer active;
+    class Ui,Commands,Interaction,A11y,Reviewer,Dev active;
     class FullA11y,Runtime,Human,Main blocked;
     class Platforms,Daily,Baseline,Release planned;
 ```
@@ -68,14 +71,14 @@ flowchart TD
 | 节点 | 依据与范围 |
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
-| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；按钮六状态新采集 BLOCKED，视觉/行为仍未全面对齐 |
+| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；当前 source 两 DPR 共 462 PNG / 16 精选图仅 dry-run，本地未发布 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
-| Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，权限/Human 决策未解除；外部 ChatGPT 不构成强制依赖 |
-| FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；远端备份待授权，归档不合入 Qt |
-| Governance | 14 项恢复故障测试、4 项图标提取测试和真实 Mermaid 解析；[静态 CI](../../.github/workflows/static-quality.yml) 本地等价通过，GitHub Actions NOT RUN |
+| Governance / Main / Daily | [治理验收与合并方案](git-governance.md)：Git 可 FF，v3 开发 FF/归档/PR 更新已授权，main/Human 决策未解除；Dev 不依赖 main 合并，外部 ChatGPT 不构成强制依赖 |
+| FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
+| Governance | 19 项恢复故障测试、4 项图标提取测试和真实 Mermaid 解析；[静态 CI](../../.github/workflows/static-quality.yml) 本地等价通过，GitHub Actions NOT RUN |
 | Reviewer | [Chrome 实验](chrome-review.md)：历史有限文字审查已形成真实修复闭环；本批次新评审 NOT RUN。图片视觉、记忆来源/长期机制仍 PARTIAL；不表示后台运行 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
