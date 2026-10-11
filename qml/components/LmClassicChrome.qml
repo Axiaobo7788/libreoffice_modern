@@ -12,6 +12,7 @@ Rectangle {
     property var ancestors: []
     property string menuTitle: ""
     property Item menuAnchor
+    property bool returnToDocument: false
     property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal openRequested()
@@ -31,6 +32,7 @@ Rectangle {
         return result
     }
     function openMenu(items, title, anchor) {
+        returnToDocument = false
         currentItems = items; menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
@@ -42,7 +44,11 @@ Rectangle {
     }
     function activate(entry) {
         if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = entry.children; menuTitle = entry.label; return }
-        if (entry.registryId) commandRegistry.trigger(entry.registryId)
+        if (entry.registryId) {
+            const command = commandRegistry.get(entry.registryId)
+            returnToDocument = commandRegistry.trigger(entry.registryId) && command
+                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles")
+        }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
         referenceMenu.close()
     }
@@ -145,7 +151,11 @@ Rectangle {
         padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: menuList.forceActiveFocus()
-        onClosed: if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
+        onClosed: {
+            if (root.returnToDocument) root.formattingCompleted()
+            else if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
+            root.returnToDocument = false
+        }
         contentItem: ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
@@ -161,6 +171,7 @@ Rectangle {
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     required property var modelData
+                    objectName: "classic-menu-entry-" + (modelData.registryId || modelData.uno)
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
                     checked: command ? command.checked : false

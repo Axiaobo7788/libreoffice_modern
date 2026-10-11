@@ -252,3 +252,30 @@ three saves/reopens, readonly rejection, and extracted ODT list-level definition
 two original text paragraphs (or no list when toggled off). This implements default
 lists only: list-format dialogs, custom levels, restart/continue controls, nested lists,
 complex scripts and protected-section behavior are not included in this slice.
+
+## Paragraph line-spacing presets
+
+Official [svx.sdi](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)
+defines argument-free SpacePara1 / SpacePara115 / SpacePara15 / SpacePara2.
+[Writer txtattr.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/txtattr.cxx)
+sets automatic single spacing or proportional 115/150/200 percent. The bounded
+Registry slice connects only 1 / 1.5 / 2, whose native boolean status subscriptions
+exist in [unoctitm.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/unoctitm.cxx).
+SpacePara115 is absent from that subscription inventory and the real preflight did
+not observe its callback; its original Classic entry remains disabled. No generic
+LineSpacing dialog or guessed typed argument is sent.
+
+Availability requires ready, writable native view, verified text context and an
+observed boolean. Missing initial status keeps the entry disabled; it is not inferred
+from a font/style catalogue. Mixed or unsupported spacing can leave all three flags
+false, as Writer's actual item-state calculation does; this is not an invented mixed
+state. Close/crash clears observations. Actual menu mutation returns focus to the
+document; Escape cancellation restores the originating menu control.
+
+The native preflight saves all four values and independently checks both paragraphs'
+ODT `fo:line-height` as exactly 100%, 115%, 150% or 200%, retaining the original text.
+Registry tests exercise distinct paragraph values, mixed selection, Undo/Redo,
+confirmed dirty, save/reopen, readonly and malformed/cleared status. QML tests exercise
+mouse, Return/Space, native checked/accessibility state, menu focus and narrow paths.
+These are preset slices; arbitrary line/paragraph spacing and full paragraph dialogs
+remain unimplemented. Latest complete-candidate evidence and source are in STATE.

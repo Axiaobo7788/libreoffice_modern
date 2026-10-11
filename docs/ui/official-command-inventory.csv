@@ -295,10 +295,10 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,27,menuitem,.uno:ChangeCaseToFullWidth
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,28,menuitem,.uno:ChangeCaseToHiragana,Hiragana,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToHiragana""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,29,menuitem,.uno:ChangeCaseToKatakana,Katakana,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToKatakana""}"
 menu,/.uno:FormatMenu,0,menu,.uno:FormatTextMenu,Text,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatTextMenu""}"
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,0,menuitem,.uno:SpacePara1,Line Spacing: 1,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara1""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,0,menuitem,.uno:SpacePara1,Line Spacing: 1,True,writer.lineSpacing1,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara1""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,1,menuitem,.uno:SpacePara115,Line Spacing: 1.15,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara115""}"
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,2,menuitem,.uno:SpacePara15,Line Spacing: 1.5,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara15""}"
-menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,3,menuitem,.uno:SpacePara2,Line Spacing: 2,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara2""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,2,menuitem,.uno:SpacePara15,Line Spacing: 1.5,True,writer.lineSpacing15,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara15""}"
+menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,3,menuitem,.uno:SpacePara2,Line Spacing: 2,True,writer.lineSpacing2,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpacePara2""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,4,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,5,menuitem,.uno:ParaspaceIncrease,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceIncrease""}"
 menu,/.uno:FormatMenu/.uno:FormatSpacingMenu,6,menuitem,.uno:ParaspaceDecrease,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParaspaceDecrease""}"

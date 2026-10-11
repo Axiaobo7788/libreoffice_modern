@@ -26,6 +26,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
       {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
+      {"writer.lineSpacing1", "Line Spacing: 1", "paragraph", ".uno:SpacePara1", "", "Paragraph", true},
+      {"writer.lineSpacing15", "Line Spacing: 1.5", "paragraph", ".uno:SpacePara15", "", "Paragraph", true},
+      {"writer.lineSpacing2", "Line Spacing: 2", "paragraph", ".uno:SpacePara2", "", "Paragraph", true},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -79,7 +82,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering") continue;
+      if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+          c->id.startsWith("writer.lineSpacing")) continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -165,8 +169,9 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
 void CommandRegistry::refreshValueAvailability() {
   if (!m_session->ready()) m_nativeParagraphNames.clear();
   for (auto *c : m_commands) {
-    const bool list = c->id == "writer.bullets" || c->id == "writer.numbering";
-    if (!c->requiresValue && !list) continue;
+    const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
+                              c->id.startsWith("writer.lineSpacing");
+    if (!c->requiresValue && !nativeToggle) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
       c->stateObserved = c->indeterminate = false;
@@ -204,7 +209,8 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "writer.bullets" || c->id == "writer.numbering") {
+      if (c->id == "writer.bullets" || c->id == "writer.numbering" ||
+          c->id.startsWith("writer.lineSpacing")) {
         // Official IsActivePayload is a native boolean; do not infer state
         // from a fixture or optimistically invert it after dispatch.
         c->stateObserved = value == "true" || value == "false";

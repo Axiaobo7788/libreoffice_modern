@@ -35,10 +35,15 @@ class FormattingTests : public QObject {
     session = std::make_unique<lm::DocumentSession>(config);
     commands = std::make_unique<lm::CommandRegistry>(session.get());
     states.clear();
+    connect(session.get(), &lm::DocumentSession::changed, this, [this] {
+      // Reopen/crash must not satisfy assertions with the previous document's
+      // callback dictionary. Registry state already has this lifetime guard.
+      if (!session->ready()) states.clear();
+    });
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering")
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -189,6 +194,106 @@ private slots:
     session->command(".uno:DefaultBullet"); barrier();
     QVERIFY(!session->dirty());
     QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+  }
+  void nativeLineSpacingContract() {
+    open();
+    qInfo() << "initial line-spacing callbacks" << states.value(".uno:SpacePara1")
+            << states.value(".uno:SpacePara15") << states.value(".uno:SpacePara2");
+    session->command(".uno:SelectAll"); barrier();
+    session->command(".uno:SpacePara15"); barrier();
+    QTRY_COMPARE(states.value(".uno:SpacePara15"), QString("true"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->command(".uno:Undo"); barrier();
+    QTRY_COMPARE(states.value(".uno:SpacePara1"), QString("true"));
+    session->command(".uno:Redo"); barrier();
+    QTRY_COMPARE(states.value(".uno:SpacePara15"), QString("true"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    for (const auto &suffix : {QString("15"), QString("2"), QString("115"), QString("1")}) {
+      if (suffix != "15") { session->command(".uno:SpacePara" + suffix); barrier(); }
+      for (const auto &known : {QString("1"), QString("15"), QString("2")})
+        QTRY_COMPARE(states.value(".uno:SpacePara" + known), suffix == known ? QString("true") : QString("false"));
+      const auto count = saved.size();
+      session->save(); QTRY_VERIFY_WITH_TIMEOUT(saved.size() == count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + "/native-spacing-" + suffix + ".odt"));
+      }
+      session->open(QUrl::fromLocalFile(owned));
+      QVERIFY(states.isEmpty());
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+      for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+        key(code);
+        for (const auto &known : {QString("1"), QString("15"), QString("2")})
+          QTRY_COMPARE(states.value(".uno:SpacePara" + known), suffix == known ? QString("true") : QString("false"));
+      }
+      QVERIFY(!session->dirty());
+      session->command(".uno:SelectAll"); barrier();
+    }
+    qInfo() << "SpacePara115 callback observed" << states.contains(".uno:SpacePara115");
+    open("readonly formatting.odt");
+    QVERIFY(session->readOnly());
+    session->command(".uno:SpacePara2"); barrier();
+    QVERIFY(!session->dirty());
+  }
+  void lineSpacingRegistryWorkflow() {
+    open();
+    const QStringList ids{"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"};
+    for (const auto &id : ids) {
+      auto *command = commands->get(id);
+      QVERIFY(command && command->checkable && !command->requiresValue);
+      if (!command->stateObserved) {
+        QVERIFY(!command->enabled && !commands->trigger(id));
+      }
+    }
+    // Explicit user navigation, not a hidden production bootstrap operation.
+    key(1029 | 0x2000); key(1028 | 0x2000);
+    for (const auto &id : ids) QTRY_VERIFY(commands->get(id)->enabled);
+    QTRY_VERIFY(commands->get(ids[0])->checked);
+    QVERIFY(commands->trigger(ids[1])); barrier();
+    QTRY_VERIFY(commands->get(ids[1])->checked);
+    key(1029 | 0x2000);
+    QVERIFY(commands->trigger(ids[2])); barrier();
+    QTRY_VERIFY(commands->get(ids[2])->checked);
+    session->command(".uno:SelectAll"); barrier();
+    for (const auto &id : ids) QTRY_VERIFY(!commands->get(id)->checked);
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(commands->trigger(ids[0])); barrier();
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(commands->get(ids[0])->checked && !commands->get(ids[1])->checked && !commands->get(ids[2])->checked);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    key(1028 | 0x2000); QTRY_VERIFY(commands->get(ids[1])->checked);
+    key(1029 | 0x2000); QTRY_VERIFY(commands->get(ids[2])->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+      key(code); QTRY_VERIFY(commands->get(ids[0])->checked);
+    }
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    for (int code : {1028 | 0x2000, 1029 | 0x2000}) {
+      key(code); QTRY_VERIFY(commands->get(ids[0])->checked);
+    }
+    QVERIFY(!session->dirty());
+    // Injected malformed state is a deterministic failure-boundary check;
+    // earlier values and save/reopen assertions came from actual Core.
+    emit session->commandState(".uno:SpacePara15", "invalid");
+    QVERIFY(!commands->get(ids[1])->stateObserved && !commands->get(ids[1])->enabled);
+    QVERIFY(!commands->trigger(ids[1]));
+    session->close(true);
+    for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
+    open("readonly formatting.odt");
+    QVERIFY(session->readOnly());
+    for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(!session->dirty());
   }
   void listRegistryWorkflow() {
     open();
@@ -455,6 +560,8 @@ private slots:
     QVERIFY(!size->stateObserved && !family->stateObserved);
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
+    for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})
+      QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     QVERIFY(size->value.isEmpty() && family->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));
     QSignalSpy protectedAction(session.get(), &lm::DocumentSession::protectedAction);

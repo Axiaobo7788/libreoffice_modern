@@ -1343,6 +1343,159 @@ private slots:
     session->close(true);
     QVERIFY(!bullet->isEnabled() && !number->isEnabled());
   }
+  void classicLineSpacingWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/line spacing 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"), owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QQuickItem *entries = nullptr;
+    QVERIFY(document && menu);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing1")->enabled);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    const auto showSpacing = [&] {
+      if (findItem("classic-menu-4") && findItem("classic-menu-4")->isVisible())
+        click("classic-menu-4");
+      else {
+        click("classicCollapsedMenu");
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QTRY_VERIFY(findItem("classic-menu-entry-.uno:FormatMenu"));
+        click("classic-menu-entry-.uno:FormatMenu");
+      }
+      QTRY_VERIFY(menu->property("visible").toBool());
+      entries = findItem("classicMenuEntries");
+      QVERIFY(entries);
+      QTRY_VERIFY(findItem("classic-menu-entry-.uno:FormatSpacingMenu"));
+      click("classic-menu-entry-.uno:FormatSpacingMenu");
+      QTRY_COMPARE(entries->property("count").toInt(), 10);
+      QTRY_VERIFY(findItem("classic-menu-entry-writer.lineSpacing1") &&
+                  findItem("classic-menu-entry-writer.lineSpacing15") &&
+                  findItem("classic-menu-entry-writer.lineSpacing2") &&
+                  findItem("classic-menu-entry-.uno:SpacePara115"));
+    };
+    showSpacing();
+    auto *one = findItem("classic-menu-entry-writer.lineSpacing1");
+    auto *oneHalf = findItem("classic-menu-entry-writer.lineSpacing15");
+    auto *two = findItem("classic-menu-entry-writer.lineSpacing2");
+    auto *unsupported = findItem("classic-menu-entry-.uno:SpacePara115");
+    QVERIFY(one && oneHalf && two && unsupported);
+    QVERIFY(one->isEnabled() && oneHalf->isEnabled() && two->isEnabled() && !unsupported->isEnabled());
+    auto *a = QAccessible::queryAccessibleInterface(oneHalf);
+    QVERIFY(a && a->state().checkable && !a->state().checked && !a->state().disabled);
+    QVERIFY(QAccessible::queryAccessibleInterface(unsupported)->state().disabled);
+    click(unsupported->objectName());
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(menu->property("visible").toBool() && !session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    capture("classic-spacing-menu-initial");
+    click(oneHalf->objectName());
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-spacing-one-half");
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing1")->checked);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
+    showSpacing();
+    // ListView keyboard selection is the actual menu navigation path.
+    entries->setProperty("currentIndex", 0);
+    entries->forceActiveFocus();
+    for (int i = 0; i < 3; ++i) QTest::keyClick(window, Qt::Key_Down);
+    QCOMPARE(entries->property("currentIndex").toInt(), 3);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(commands->get("writer.lineSpacing2")->checked);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 4);
+    showSpacing();
+    two = findItem("classic-menu-entry-writer.lineSpacing2");
+    QVERIFY(two && two->isEnabled());
+    two->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(commands->get("writer.lineSpacing2")->checked);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 5);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-spacing-double");
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing2")->checked);
+    QVERIFY(!session->dirty());
+    showSpacing();
+    QVERIFY(findItem("classic-menu-entry-writer.lineSpacing2")->property("checked").toBool());
+    QVERIFY(QAccessible::queryAccessibleInterface(findItem("classic-menu-entry-writer.lineSpacing2"))->state().checked);
+    capture("classic-spacing-reopened-checked");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(findItem("classic-menu-4")->hasActiveFocus());
+    // Exercise the same real checked/disabled delegates across the existing
+    // experimental skins and densities, without changing Classic identities.
+    for (int skin = 0; skin < 2; ++skin)
+      for (int density = 0; density < 3; ++density)
+        for (bool dark : {false, true}) {
+          configure(skin, density, dark, density == 2, dark ? "zh" : "en");
+          window->resize(1280, 800);
+          showSpacing();
+          auto *entry = findItem("classic-menu-entry-writer.lineSpacing2");
+          QVERIFY(entry && entry->isEnabled() && entry->property("checked").toBool());
+          QVERIFY(QAccessible::queryAccessibleInterface(entry)->state().checked);
+          QVERIFY(menu->property("x").toReal() >= 0 && menu->property("y").toReal() >= 0);
+          QVERIFY(menu->property("x").toReal() + menu->property("width").toReal() <= window->width());
+          QVERIFY(menu->property("y").toReal() + menu->property("height").toReal() <= window->height());
+          capture(QString("classic-spacing-skin-%1-density-%2-dark-%3").arg(skin).arg(density).arg(dark));
+          QTest::keyClick(window, Qt::Key_Escape);
+          QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+    for (int width : {800, 390}) {
+      configure(0, 2, false, false, "zh");
+      window->resize(width, 760);
+      QTest::qWait(30);
+      showSpacing();
+      auto *entry = findItem("classic-menu-entry-writer.lineSpacing2");
+      QVERIFY(entry && entry->isEnabled() && entry->property("checked").toBool());
+      QVERIFY(menu->property("x").toReal() >= 0 && menu->property("y").toReal() >= 0);
+      QVERIFY(menu->property("x").toReal() + menu->property("width").toReal() <= window->width());
+      QVERIFY(menu->property("y").toReal() + menu->property("height").toReal() <= window->height());
+      capture(QString("classic-spacing-narrow-%1").arg(width));
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!menu->property("visible").toBool());
+      QTRY_VERIFY(findItem("classicCollapsedMenu")->hasActiveFocus());
+    }
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    session->open(QUrl::fromLocalFile(fixtureDir.filePath("readonly formatting.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    showSpacing();
+    for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"}) {
+      auto *entry = findItem(QString("classic-menu-entry-") + id);
+      QVERIFY(entry && !entry->isEnabled());
+      QVERIFY(QAccessible::queryAccessibleInterface(entry)->state().disabled);
+    }
+    QVERIFY(!session->dirty());
+    capture("classic-spacing-readonly");
+    QTest::keyClick(window, Qt::Key_Escape);
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();
