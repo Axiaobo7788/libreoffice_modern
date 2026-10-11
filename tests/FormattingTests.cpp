@@ -105,6 +105,32 @@ private slots:
     QCOMPARE(states.value(".uno:CharFontName"), beforeFamily);
     QVERIFY(!session->dirty());
   }
+  void saveThenFormatAgain() {
+    open();
+    session->command(".uno:SelectAll"); barrier();
+    session->command(".uno:FontHeight", R"({"FontHeight.Height":{"type":"float","value":18.5}})"); barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_VERIFY_WITH_TIMEOUT(saved.size() == 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->command(".uno:FontHeight", R"({"FontHeight.Height":{"type":"float","value":12}})"); barrier();
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("12"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty() && !session->dirtyStateUnknown(), 10000);
+    const auto secondPath = work.path() + "/saved again 中文.odt";
+    session->save(QUrl::fromLocalFile(secondPath));
+    QTRY_VERIFY_WITH_TIMEOUT(saved.size() == 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->command(".uno:FontHeight", R"({"FontHeight.Height":{"type":"float","value":14}})"); barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty() && !session->dirtyStateUnknown(), 10000);
+    session->save();
+    QTRY_VERIFY_WITH_TIMEOUT(saved.size() == 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(secondPath));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("14"));
+  }
   void cleanup() { session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

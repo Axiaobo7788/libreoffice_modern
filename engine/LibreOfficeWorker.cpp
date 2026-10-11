@@ -449,7 +449,7 @@ void LibreOfficeWorker::save(const QString &path, quint64 request) {
                d->pClass->saveAs(
                    d, QUrl::fromLocalFile(path).toEncoded().constData(),
                    path.endsWith(".docx", Qt::CaseInsensitive) ? "docx" : "odt",
-                   nullptr));
+                   "TakeOwnership"));
   else
     emit saved(m_epoch, request, false);
 }

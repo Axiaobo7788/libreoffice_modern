@@ -158,3 +158,14 @@ read-only rejection. These are native contract tests; selector interaction and
 all Writer formatting features require their own evidence. Official source
 hashes and equality checks against runtime revision `f48bd21` are retained in
 ignored `.local/core-formatting-2026-10-12/official-sources.json`.
+
+The editor's save operation passes `TakeOwnership` to LOK `saveAs`, for both
+in-place save and an explicitly chosen ODT/DOCX destination. Official
+[doc_saveAs](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
+otherwise uses `storeToURL` (save a copy); `TakeOwnership` selects `storeAsURL`,
+updates Core's document location and resets its native modified state. Without
+it, the shell's clean state after a successful copy diverged from Core: the next
+format edit stayed dirty-unknown and emitted no new ModifiedStatus=true.
+`saveThenFormatAgain` verifies successive native dirty/clean cycles and a new
+Unicode destination plus save/reopen. Epoch/request/edit-generation protection
+remains independent; a successful save never clears edits made after its request.
