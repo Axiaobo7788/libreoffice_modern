@@ -15,7 +15,24 @@ LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计�
 3. 联网任务重新 `git fetch origin` 后再核对引用。STATE 是带日期的快照，
    实际 Git/源码/证据优先；缺失的本地证据必须报告，不能用聊天摘要补成 PASS。
 4. 按当前任务读取技术文档、复核证据，选一项有依据且在授权范围内的工作。
-   每轮保存简短状态与失败证据；资源结束就停止，不声称退出后自动运行。
+   `HUMAN_DIRECTED` 完成 Human 指定 WHAT 后交付；`AUTONOMOUS_DEVELOPMENT` 中普通
+   Task 完成后默认重新调度而不是结束。资源结束时保存可恢复状态，不声称退出后自动运行。
+
+## 自治收敛摘要
+
+自治模式按 **Task → Feature → Milestone** 三层判断完成度：Task 只闭合一个有限工程问题；
+Feature 必须闭合对应用户工作流及必要失败边界；Milestone 才代表一个阶段性产品目标达到约定
+验收。Task `DONE` 不等于 Feature/Milestone 完成，也不等于自治会话应结束。
+
+受阻任务进入 `PARKED` 并记录精确 blocker 与恢复条件；Human/device/external gate 只阻塞依赖它的
+claim/action，其他已授权机器工作继续。下一任务按产品价值、依赖解锁、缺口严重度、可验证性、
+等待时间（aging）与风险/成本综合排序，避免连续挑选低风险视觉/治理小项而饿死高价值功能。
+每完成约 4–6 个有效自治 Task 或一个 Feature，执行一次战略复盘并重新排序。
+
+准备结束自治批次前，必须盘点整个已授权方向的 machine-actionable remainder，而不只检查当前
+Task。只在没有高价值 READY 工作、剩余工作全部依赖 Human/device/external、出现系统性安全/
+正确性风险、连续迭代没有新增有效证据，或会话/环境资源耗尽时结束。详细规则见
+[自治协议](docs/agent/AUTONOMY.md)。
 
 ## 源码与事实来源
 
