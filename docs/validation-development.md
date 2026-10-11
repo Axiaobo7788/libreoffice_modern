@@ -1,7 +1,7 @@
 # Architecture Lab：构建、运行与边界
 
 这是 Architecture Validation 与 Foundation v1 共用的可运行实验，不是正式 Writer 重写。
-Flutter 已提交原型及旧 C wrapper 保存在 `archive/flutter-prototype`；当前 **Qt 候选 checkout** 为 Qt/QML 根目录，远端 main 仍是 Flutter（2026-10-11 审计）。独立旧 checkout 的十文件修改已经安全保存到单独本地归档分支，不在原 archive 内，也不合入 Qt。当前引用与权限见 [STATE](agent/STATE.md)，历史 build/runtime 产物不进入 Git。
+`main` 是正式 Qt/QML/C++/LibreOfficeKit 开发主线。Flutter 原型、旧 C wrapper 和独立旧 checkout 的十文件修改均保存在正式 `archive/flutter-prototype` / `56e05c2`；旧 checkout 保持不变，归档不合入 Qt。`ui-previews` 独立保存精选截图。当前引用与权限见 [STATE](agent/STATE.md)，历史 build/runtime 产物不进入 Git。
 
 ## 构建和运行
 

@@ -49,19 +49,19 @@ Task。只在没有高价值 READY 工作、剩余工作全部依赖 Human/devic
 
 ## 分支与权限
 
-`main` 仍是 Flutter；Qt 候选为 `refactor/promote-qt-root`，Standard 图标历史在
-`codex/classic-standard-icons-trial`，最新 Formatting/交互成果由 STATE 索引。v3 开发复用
-`refactor/promote-qt-root`；治理分支保留为 checkpoint，详情见 [收敛方案](docs/agent/git-governance.md)。
-以后 main 经授权接入 Qt 后，日常迭代复用 main，不默认创建分支/worktree/PR。
-最新授权为自治权限 v3：连续实施和验证有依据的产品任务；敏感检查、必要完整回归、
-重新 fetch 和 FF/竞争核对通过后，可正常推送本开发分支及独立 Flutter 归档，更新 Draft PR #1。
-不按每个 GREEN 任务暂停；资源不足时保存交接，不声称后台持续运行。
-**禁止合并 main、force-push、历史重写、
-关闭 PR #1、删除历史分支、发布 Release、擅自标记 PR Ready**。远端非 FF、竞争或权限冲突停止相关写入。
-后续用户明确授权可以改变此任务边界，不能被旧文档静默撤销。
+`main` 是 Qt/QML/C++/LibreOfficeKit 正式开发主线；`archive/flutter-prototype` 是
+Flutter 最终归档；`ui-previews` 是独立 orphan 精选视觉证据。日常自治开发默认
+使用 main，只有危险实验、大规模重构或明确 PR 工作才临时隔离，不逐任务建分支/worktree/PR。
+已验证成果在敏感检查、必要回归、重新 fetch 和 FF/竞争核对通过后，可正常推送 main。
+本轮最终收敛已获授权：最终 main CI 成功后，可逐个删除有效成果已被 main/archive
+包含的退休分支；不将此授权推广到未经审查的新分支或资产。PR #1 已 MERGED，保留历史，
+不 reopen、删除或创建重复迁移 PR。详情见 [收敛记录](docs/agent/git-governance.md)。
+**禁止 force-push、历史重写、覆盖未知修改、删除 tag/历史提交对象或发布 Release**。
+远端非 FF、未知竞争或权限冲突停止相关写入。资源结束保存交接，不声称后台持续运行。
+后续用户明确授权可以改变任务边界，不能被旧文档静默撤销。
 
-保护旧 Flutter checkout 的 8 tracked + 2 untracked；archive/flutter-prototype 不包含这些修改。
-本地恢复归档分支与哈希见 STATE；不得把该归档合入 Qt 代码。
+保护旧 Flutter checkout 的 8 tracked + 2 untracked；正式 archive 的 `56e05c2` 已包含
+全部十文件，并与原始哈希/隔离恢复匹配，身份见 STATE；不得把该归档合入 Qt 代码。
 不覆盖旧 checkout，不使用 `git clean -fdx` 清未知资产。已有 baseline worktree
 的 CMake 测量修改也须保留。截图只用受控文档/fixtures；日志、runtime、私聊和
 个人文件留 ignored `.local/`，不得提交凭据或新增通信授权。

@@ -1,8 +1,35 @@
 # Git 治理、收敛方案与本轮验收
 
-本文件主体是 2026-10-10 治理实验的历史快照；其中“本轮”、停止及权限措辞
-只描述当次执行。当前授权与验证身份以 [STATE](STATE.md) 和实际 Git 为准。
-v3 允许合格开发/独立归档正常 FF 推送及 Draft PR #1 更新；main/Ready/Release 仍须批准。
+## 当前主线收敛 — 2026-10-11
+
+`main` 是 Qt/QML/C++/LibreOfficeKit 正式开发主线，PR #1 已 MERGED，合并提交
+`2d43d17c7252e9abf8a991a4477ea55b03b3a044`。日常开发默认 main；Flutter 最终归档
+`archive/flutter-prototype` 为 `56e05c2398e96569ac41e5e29dd7725253abb5cf`，独立
+`ui-previews` 为精选视觉证据，不参与代码合并。完整 Classic/发行仍未完成。
+
+本轮从已合并的 Qt main 正常 FF 收入 `4073a96` 的真实图片审查记录，再按原顺序
+cherry-pick -x 三笔治理：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、
+`06f28b2 → 48e1032`。patch 等价已核对，没有额外 merge、公开历史 rebase 或 force。
+应用源码仍等价于已完整验证的 `848416d1a8d5c7c3ee13d420b40b9bec9ec32e18`。
+本轮新增变更仅为当前状态 Markdown、恢复检查和静态 CI 的 main 分支选择。
+
+用户授权最终 main 验证/正常 FF push，并仅在其 GitHub Actions 成功后清理退休
+refactor/trial/feature/reboot/重复归档 refs。删除前逐个重新 fetch，核查 merge-base、
+双向 commit 数、独有提交和 changed files；成果须完整进入 main/archive（治理重放
+以 patch 等价核对），工作区不得依赖未知独有修改。ui-previews、tag、原 checkout
+和提交对象保留；未来未知分支不能按名字套用这次删除授权。远端竞争/非 FF 停止。
+
+十文件再次与旧 checkout、原 inventory、正式归档 blobs 和隔离恢复哈希一致；
+旧 8 tracked + 2 untracked 与 baseline 的 CMake 测量修改均保留。审计、验证、CI 和
+清理结果保存在 ignored `.local/main-convergence-2026-10-11/`；完整历史恢复点
+`pre-convergence.bundle` 已实际 verify。最新状态/证据入口见 [STATE](STATE.md)。
+撤销已发布变更使用正常 revert 和必要验证，不 reset/force 或重写历史。
+
+## 历史治理快照（原始记录保留）
+
+**以下正文与各日期小节均为 2026-10-10/11 当次执行记录**；“main 是 Flutter”、
+候选/待合并、Draft/权限/停止措辞只描述当时，不是当前规则。当前规则由上节、
+[STATE](STATE.md) 与实际 Git 决定，后续已授权收敛不会被旧报告静默撤销。
 
 审计：2026-10-10，重新 `git fetch origin` 后核对全部 refs、祖先关系和 worktrees。
 精确远端快照见 [STATE](STATE.md)，原始审计 JSON 保留 ignored

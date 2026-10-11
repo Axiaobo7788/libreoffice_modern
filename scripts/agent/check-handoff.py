@@ -86,20 +86,30 @@ def check_links(root, documents, errors):
 
 def check_snapshot(root, state, errors, fast_forwards=None):
     rows = re.findall(r'^\| (origin/[^| ]+) \| `([a-f0-9]{40})` \|$', state, re.M)
-    if len(rows) < 5:
-        errors.append('STATE must identify the five audited remote refs with exact SHAs')
+    refs = [ref for ref, _ in rows]
+    required = {'origin/main', 'origin/archive/flutter-prototype', 'origin/ui-previews'}
+    missing = required - set(refs)
+    if missing:
+        errors.append('STATE missing retained remote refs with exact SHAs: ' + ', '.join(sorted(missing)))
+    if len(refs) != len(set(refs)):
+        errors.append('STATE contains duplicate audited remote refs')
+    active_refs = re.findall(r'^活动开发引用：`(origin/[^`\n]+)`$', state, re.M)
+    active = active_refs[0] if len(active_refs) == 1 else None
+    if active_refs and (active not in refs or active not in
+                        {'origin/main', 'origin/refactor/promote-qt-root'}):
+        errors.append('STATE active development ref must identify one audited main or historical Qt ref')
+        active = None
     for ref, recorded in rows:
         try:
             actual = git(root, 'rev-parse', '--verify', ref)
             if actual != recorded:
                 # A state document cannot contain the SHA of its own commit.
-                # Accept only the explicitly active v3 development checkpoint,
+                # Accept only the explicitly active development checkpoint,
                 # advanced normally to history already present in this checkout.
-                active = '活动开发引用：`origin/refactor/promote-qt-root`' in state
                 def ancestor(before, after):
                     return subprocess.run(['git', 'merge-base', '--is-ancestor', before, after],
                                           cwd=root, capture_output=True).returncode == 0
-                if (active and ref == 'origin/refactor/promote-qt-root' and
+                if (ref == active and
                         ancestor(recorded, actual) and ancestor(actual, 'HEAD')):
                     if fast_forwards is not None:
                         fast_forwards.append({'ref': ref, 'checkpoint': recorded, 'actual': actual,

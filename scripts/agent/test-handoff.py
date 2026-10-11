@@ -136,7 +136,7 @@ class SnapshotTests(unittest.TestCase):
         self.run_git('commit', '--allow-empty', '-qm', 'checkpoint')
         self.base = audit.git(self.root, 'rev-parse', 'HEAD')
         self.refs = ['main', 'archive/flutter-prototype', 'reboot/qml-validation',
-                     'feature/foundation-ui-v1', 'refactor/promote-qt-root']
+                     'feature/foundation-ui-v1', 'refactor/promote-qt-root', 'ui-previews']
         for name in self.refs:
             self.run_git('update-ref', 'refs/remotes/origin/' + name, self.base)
         self.state = '活动开发引用：`origin/refactor/promote-qt-root`\n' + '\n'.join(
@@ -154,8 +154,61 @@ class SnapshotTests(unittest.TestCase):
 
     def check(self):
         errors, advances = [], []
-        self.assertEqual(audit.check_snapshot(self.root, self.state, errors, advances), 5)
+        self.assertEqual(audit.check_snapshot(self.root, self.state, errors, advances), len(self.refs))
         return errors, advances
+
+    def converge(self):
+        self.refs = ['main', 'archive/flutter-prototype', 'ui-previews']
+        self.state = '活动开发引用：`origin/main`\n' + '\n'.join(
+            f'| origin/{name} | `{self.base}` |' for name in self.refs)
+
+    def test_converged_three_refs(self):
+        self.converge()
+        self.assertEqual(self.check(), ([], []))
+
+    def test_main_known_fast_forward(self):
+        self.converge()
+        self.run_git('update-ref', 'refs/remotes/origin/main', self.tip)
+        errors, advances = self.check()
+        self.assertEqual(errors, [])
+        self.assertEqual(advances[0]['actual'], self.tip)
+
+    def test_main_competitor_rejected(self):
+        self.converge()
+        other = audit.git(self.root, '-c', 'user.name=Recovery test', '-c',
+                          'user.email=recovery@example.invalid', 'commit-tree',
+                          'HEAD^{tree}', '-p', self.base, '-m', 'external main update')
+        self.run_git('update-ref', 'refs/remotes/origin/main', other)
+        self.assertTrue(self.check()[0])
+
+    def test_main_rewind_rejected(self):
+        self.converge()
+        self.state = self.state.replace(f'| origin/main | `{self.base}` |',
+                                        f'| origin/main | `{self.tip}` |')
+        self.assertTrue(self.check()[0])
+
+    def test_archive_drift_after_convergence_rejected(self):
+        self.converge()
+        self.run_git('update-ref', 'refs/remotes/origin/archive/flutter-prototype', self.tip)
+        self.assertTrue(self.check()[0])
+
+    def test_missing_retained_ref_rejected(self):
+        self.converge()
+        self.refs.remove('ui-previews')
+        self.state = self.state.replace(f'\n| origin/ui-previews | `{self.base}` |', '')
+        self.assertTrue(self.check()[0])
+
+    def test_duplicate_ref_rejected(self):
+        self.converge()
+        self.refs.append('main')
+        self.state += f'\n| origin/main | `{self.base}` |'
+        self.assertTrue(self.check()[0])
+
+    def test_unknown_active_ref_rejected(self):
+        self.converge()
+        self.state = self.state.replace('活动开发引用：`origin/main`',
+                                        '活动开发引用：`origin/ui-previews`')
+        self.assertTrue(self.check()[0])
 
     def test_known_development_fast_forward(self):
         self.run_git('update-ref', 'refs/remotes/origin/refactor/promote-qt-root', self.tip)

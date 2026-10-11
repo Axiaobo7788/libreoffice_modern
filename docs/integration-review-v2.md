@@ -6,6 +6,8 @@ runtime 条件未解除。没有启动完整 Writer/Calc/Impress 开发或更换
 
 本报告是 v2 执行快照，不是实时 Git/权限台账。最新状态与治理门禁见
 [STATE](agent/STATE.md)；后续图标成果见 [Classic 试验](ui/classic-iteration-01.md)。
+2026-10-11 状态更新：Qt 已正式进入 main，PR #1 已 MERGED；下文保留 v2 当时的
+分支、验收和待决策记录。主线迁移不解除完整 Classic/Human 视觉或发行条件。
 
 ## Git、工作区和迁移验收
 

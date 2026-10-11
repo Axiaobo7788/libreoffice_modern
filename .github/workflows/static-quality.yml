@@ -2,7 +2,7 @@ name: Static quality
 on:
   pull_request:
   push:
-    branches: [main, refactor/promote-qt-root, codex/agent-governance-chrome-trial]
+    branches: [main]
 permissions:
   contents: read
 jobs:
