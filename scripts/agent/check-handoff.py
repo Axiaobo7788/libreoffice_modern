@@ -314,8 +314,10 @@ def main():
         errors.append('Verified application source is not in current HEAD ancestry')
     changes = git(ROOT, 'diff', '--name-only', source).splitlines()
     changes += git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
+    # Static CI has its own hosted validation; it does not change app/runtime sources.
     application_changes = [p for p in changes if not (
-        p.endswith('.md') or p.startswith('scripts/agent/'))]
+        p.endswith('.md') or p.startswith('scripts/agent/') or
+        p == '.github/workflows/static-quality.yml')]
     if application_changes:
         errors.append('Application differs from last verified source; update evidence/state: ' + ', '.join(application_changes))
     names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
