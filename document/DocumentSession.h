@@ -150,6 +150,7 @@ private:
   mutable quint64 m_cacheHits = 0, m_cacheMisses = 0;
   qint64 m_processId = 0;
   bool m_ready = false, m_readOnly = false;
+  bool m_loadReadOnly = false, m_viewReadOnly = false;
   bool m_dirty = false, m_recoveryRequired = false, m_explicitStop = false;
   bool m_confirmedDirty = false;
   bool m_visualEditPending = false;

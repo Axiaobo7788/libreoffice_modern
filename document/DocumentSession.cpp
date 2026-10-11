@@ -34,7 +34,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch != m_epoch)
               return;
             m_ready = true;
-            m_readOnly = readOnly;
+            m_loadReadOnly = readOnly;
+            m_readOnly = m_loadReadOnly || m_viewReadOnly;
             m_lifecycle = DocumentOpen;
             m_size = size;
             m_openMs = ms;
@@ -277,6 +278,7 @@ void DocumentSession::resetDocument() {
   ++*m_latest;
   m_ready = false;
   m_readOnly = false;
+  m_loadReadOnly = m_viewReadOnly = false;
   m_visible.clear();
   m_flight.clear();
   m_flightTicket = 0;
@@ -315,7 +317,8 @@ DocumentSession::commandSemantics(const QString &uno) {
   // conditional, never guessed to be navigation based on their spelling.
   if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" ||
       uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
-      uno == ".uno:RightPara" || uno == ".uno:StyleApply")
+      uno == ".uno:RightPara" || uno == ".uno:StyleApply" ||
+      uno == ".uno:FontHeight" || uno == ".uno:CharFontName")
     return Mutating;
   return Conditional;
 }
@@ -666,6 +669,17 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0)
       emit commandState(QString::fromUtf8(payload.left(i)),
                         QString::fromUtf8(payload.mid(i + 1)));
+    // .uno:ReadOnly reports IsLoadReadonly only. EditDoc's native bool also
+    // covers a medium opened read-only after a stale lock / permission issue.
+    // Its false/disabled serialization is conservatively non-editable.
+    if (payload == ".uno:EditDoc=false" || payload == ".uno:EditDoc=true") {
+      m_viewReadOnly = payload.endsWith("false");
+      const bool readOnly = m_loadReadOnly || m_viewReadOnly;
+      if (readOnly != m_readOnly) {
+        m_readOnly = readOnly;
+        emit changed();
+      }
+    }
     if (payload == ".uno:ModifiedStatus=true") {
       if (!m_dirty)
         ++m_editGeneration;

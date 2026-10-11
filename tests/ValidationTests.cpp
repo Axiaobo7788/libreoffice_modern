@@ -767,8 +767,9 @@ private slots:
     window->resize(1280, 820);
     QTest::qWait(100);
     screenshot("scale-models");
+    const auto originalCommands = commands->rowCount();
     commands->addSyntheticCommands(3000);
-    QVERIFY(commands->rowCount() == 3014);
+    QCOMPARE(commands->rowCount(), originalCommands + 3000);
     QVERIFY(commands->shortcutCount() == 3014);
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);

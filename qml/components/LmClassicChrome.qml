@@ -16,6 +16,7 @@ Rectangle {
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal openRequested()
     signal sidebarRequested()
+    signal formattingCompleted()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
     color: LmTheme.surface
     function visibleToolbarItems(items) {
@@ -85,13 +86,26 @@ Rectangle {
                             required property var modelData
                             property var entry: modelData
                             height: LmTheme.controlHeight
-                            sourceComponent: entry.separator ? separator : tool
+                            sourceComponent: entry.separator ? separator
+                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" ? fontSelector : tool
                             Component { id: separator; Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
+                            Component {
+                                id: fontSelector
+                                LmFontSelector {
+                                    readonly property var entry: parent.entry
+                                    pointSize: entry.uno === ".uno:FontHeight"
+                                    command: commandRegistry.get(pointSize ? "writer.fontSize" : "writer.fontName")
+                                    objectName: "classic-reference-" + entry.uno
+                                    width: pointSize ? 64 : 172
+                                    height: LmTheme.controlHeight
+                                    onCompleted: root.formattingCompleted()
+                                }
+                            }
                             Component {
                                 id: tool
                                 LmButton {
                                     readonly property var entry: parent.entry
-                                    readonly property bool field: [".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"].indexOf(entry.uno) >= 0
+                                    readonly property bool field: entry.uno === ".uno:StyleApply"
                                     readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: field ? (entry.uno === ".uno:FontHeight" ? 64 : 172) : Math.max(implicitWidth, LmTheme.controlHeight + 10)
@@ -99,7 +113,7 @@ Rectangle {
                                     // Mouse formatting keeps the document typing target;
                                     // toolbar keyboard traversal still uses Tab focus.
                                     focusPolicy: Qt.TabFocus
-                                    text: field ? (entry.uno === ".uno:StyleApply" ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.uno === ".uno:CharFontName" ? "Liberation Serif ▾" : "12 pt ▾") : entry.label
+                                    text: field ? LmTheme.tr("Paragraph style ▾", "段落样式 ▾") : entry.label
                                     icon.source: field ? "" : Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
                                     font.pixelSize: field ? LmTheme.smallSize : 13

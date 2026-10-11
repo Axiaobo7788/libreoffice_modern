@@ -14,15 +14,19 @@ class Command : public QObject {
   Q_PROPERTY(QString context MEMBER context CONSTANT)
   Q_PROPERTY(QString argumentsMetadata MEMBER argumentsMetadata CONSTANT)
   Q_PROPERTY(bool checkable MEMBER checkable CONSTANT)
+  Q_PROPERTY(bool requiresValue MEMBER requiresValue CONSTANT)
   Q_PROPERTY(bool enabled MEMBER enabled NOTIFY stateChanged)
   Q_PROPERTY(bool checked MEMBER checked NOTIFY stateChanged)
   Q_PROPERTY(QString value MEMBER value NOTIFY stateChanged)
+  Q_PROPERTY(bool stateObserved MEMBER stateObserved NOTIFY stateChanged)
+  Q_PROPERTY(bool indeterminate MEMBER indeterminate NOTIFY stateChanged)
 public:
   using QObject::QObject;
   QString id, label, icon, uno, shortcut, category, context, argumentsMetadata,
       value;
   QByteArray arguments;
   bool enabled = false, checked = false, checkable = false;
+  bool requiresValue = false, stateObserved = false, indeterminate = false;
 signals:
   void stateChanged();
 };
@@ -40,6 +44,7 @@ public:
   }
   Q_INVOKABLE lm::Command *get(const QString &id) const;
   Q_INVOKABLE bool trigger(const QString &id);
+  Q_INVOKABLE bool setValue(const QString &id, const QString &value);
   bool dispatchKey(QKeyEvent *event);
   bool addShortcut(const QString &id, const QString &sequence);
   int shortcutCount() const { return m_shortcuts.size(); }
@@ -51,7 +56,9 @@ signals:
 private:
   void execute(Command *command);
   void state(const QString &uno, const QString &value);
+  void refreshValueAvailability();
   bool m_lastReady = false;
+  bool m_lastReadOnly = false;
   DocumentSession *m_session;
   QList<Command *> m_commands;
   QHash<QString, Command *> m_ids;

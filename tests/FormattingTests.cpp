@@ -8,11 +8,15 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#ifdef Q_OS_UNIX
+#include <signal.h>
+#endif
 
 class FormattingTests : public QObject {
   Q_OBJECT
   QTemporaryDir work;
   std::unique_ptr<lm::DocumentSession> session;
+  std::unique_ptr<lm::CommandRegistry> commands;
   QMap<QString, QString> states;
   QString owned;
   void barrier() {
@@ -26,16 +30,17 @@ class FormattingTests : public QObject {
   }
   void open(const QString &name = "formatting validation.odt") {
     auto config = lm::RuntimeConfig::discover();
-    config.profile = work.path() + "/profile";
+    config.profile = work.path() + "/profile-" + QTest::currentTestFunction();
     session = std::make_unique<lm::DocumentSession>(config);
+    commands = std::make_unique<lm::CommandRegistry>(session.get());
     states.clear();
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName")
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus")
                 qInfo() << "native formatting state" << uno << value;
             });
-    owned = work.path() + "/controlled 中文 font.odt";
+    owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
     QFile::remove(owned); // Only this test's owned temporary copy.
     QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                            .dir().filePath(name), owned));
@@ -105,6 +110,126 @@ private slots:
     QCOMPARE(states.value(".uno:CharFontName"), beforeFamily);
     QVERIFY(!session->dirty());
   }
+  void registryFontWorkflow() {
+    open();
+    auto *size = commands->get("writer.fontSize");
+    auto *family = commands->get("writer.fontName");
+    QVERIFY(size && family && size->requiresValue && family->requiresValue);
+    QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_COMPARE(family->value, QString("Liberation Serif"));
+    QVERIFY(size->stateObserved && !size->indeterminate);
+    key(1029 | 0x2000);
+    QTRY_COMPARE(size->value, QString("18"));
+    QTRY_COMPARE(family->value, QString("Liberation Sans"));
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(size->indeterminate && family->indeterminate);
+    QVERIFY(size->value.isEmpty() && family->value.isEmpty());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QVERIFY(!commands->trigger(size->id));
+    QVERIFY(!commands->trigger(family->id));
+    for (const auto *value : {"", "1", "0", "-1", "1000", "12.55", "nan", "1e2", "12pt"})
+      QVERIFY(!commands->setValue(size->id, value));
+    for (const auto &value : {QString(), QString("   "), QString("a\nb"), QString(257, 'x')})
+      QVERIFY(!commands->setValue(family->id, value));
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty());
+    QVERIFY(commands->setValue(size->id, "18.5")); barrier();
+    QTRY_COMPARE(size->value, QString("18.5"));
+    QVERIFY(!size->indeterminate);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(size->indeterminate);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(size->value, QString("18.5"));
+    QVERIFY(commands->setValue(family->id, "Liberation Mono")); barrier();
+    QTRY_COMPARE(family->value, QString("Liberation Mono"));
+    QVERIFY(!family->indeterminate && session->dirty());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(family->indeterminate);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(family->value, QString("Liberation Mono"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!size->enabled && !family->enabled);
+    QVERIFY(!size->stateObserved && size->value.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_COMPARE(size->value, QString("18.5"));
+    QTRY_COMPARE(family->value, QString("Liberation Mono"));
+    session->close(true);
+    QVERIFY(!size->enabled && !family->enabled);
+    QVERIFY(size->value.isEmpty() && family->value.isEmpty());
+    QVERIFY(!commands->setValue(size->id, "12"));
+    QVERIFY(!commands->setValue(family->id, "Liberation Serif"));
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly formatting.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly() && !size->enabled && !family->enabled);
+    QVERIFY(!commands->setValue(size->id, "12"));
+    QVERIFY(!commands->setValue(family->id, "Liberation Serif"));
+    QVERIFY(!session->dirty());
+  }
+#ifdef Q_OS_UNIX
+  void formattingCrashAndRestart() {
+    open();
+    auto *size = commands->get("writer.fontSize");
+    auto *family = commands->get("writer.fontName");
+    QTRY_VERIFY(size->enabled && family->enabled);
+    QVERIFY(commands->setValue(size->id, "18.5")); barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
+    QVERIFY(session->dirty() && session->recoveryRequired());
+    QVERIFY(!size->enabled && !family->enabled);
+    QVERIFY(!size->stateObserved && !family->stateObserved);
+    QVERIFY(size->value.isEmpty() && family->value.isEmpty());
+    QVERIFY(!commands->setValue(size->id, "12"));
+    QSignalSpy protectedAction(session.get(), &lm::DocumentSession::protectedAction);
+    session->open(QUrl::fromLocalFile(owned));
+    QCOMPARE(protectedAction.size(), 1);
+    QVERIFY(session->recoveryRequired());
+    session->open(QUrl::fromLocalFile(owned), true); // Explicit discard: test-owned copy only.
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    // SIGKILL leaves Core's lock file: IsLoadReadonly=false is not sufficient
+    // proof of editability. Observe actual EditDoc=false, don't delete the lock.
+    QTRY_COMPARE(states.value(".uno:EditDoc"), QString("false"));
+    QTRY_VERIFY(session->readOnly());
+    QVERIFY(!size->enabled && !family->enabled);
+    QVERIFY(!commands->get("writer.bold")->enabled);
+    QVERIFY(!commands->setValue(size->id, "12"));
+    QVERIFY(!session->dirty());
+    const auto recovered = work.path() + "/fresh recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_COMPARE(family->value, QString("Liberation Serif"));
+    QVERIFY(session->engineProcessId() != pid && !session->dirty());
+    // A malformed native value must fail closed, then recover from real Core
+    // state after a cursor change. This injected part is deterministic only.
+    emit session->commandState(".uno:FontHeight", "not-a-number");
+    QVERIFY(!size->stateObserved && !size->enabled && size->value.isEmpty());
+    QVERIFY(!commands->setValue(size->id, "12"));
+    key(1029 | 0x2000);
+    QTRY_COMPARE(size->value, QString("18"));
+    QTRY_VERIFY(size->enabled);
+    QVERIFY(!session->dirty());
+  }
+#endif
   void saveThenFormatAgain() {
     open();
     session->command(".uno:SelectAll"); barrier();
@@ -131,7 +256,7 @@ private slots:
     barrier();
     QTRY_COMPARE(states.value(".uno:FontHeight"), QString("14"));
   }
-  void cleanup() { session.reset(); }
+  void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)
 #include "FormattingTests.moc"

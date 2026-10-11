@@ -20,7 +20,9 @@ bool CommandSearchModel::filterAcceptsRow(int row,
                       ->data(sourceModel()->index(row, 0, parent),
                              CommandRegistry::CommandRole)
                       .value<Command *>();
-  return command && (command->label.contains(m_query, Qt::CaseInsensitive) ||
+  // This palette dispatches argument-free actions. Parameterized controls
+  // remain available in Classic without pretending a click supplies a value.
+  return command && !command->requiresValue && (command->label.contains(m_query, Qt::CaseInsensitive) ||
                      command->id.contains(m_query, Qt::CaseInsensitive));
 }
 } // namespace lm

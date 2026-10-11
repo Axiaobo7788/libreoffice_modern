@@ -168,7 +168,10 @@ class DesignLabTests : public QObject {
         actualCommands.append(entry);
         previousCommand = entry.value("uno").toString();
         const auto registryId = entry.value("registryId").toString();
-        const auto *command = commands->get(registryId);
+        const auto *command = commands->get(registryId.isEmpty()
+            ? previousCommand == ".uno:FontHeight" ? "writer.fontSize"
+              : previousCommand == ".uno:CharFontName" ? "writer.fontName" : ""
+            : registryId);
         QCOMPARE(item->isEnabled(), command ? command->enabled
                    : previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
@@ -259,10 +262,16 @@ class DesignLabTests : public QObject {
       QVERIFY(field && !field->isEnabled());
       const auto entry = scriptVariant(field->property("entry")).toMap();
       QVERIFY(entry.value("registryId").toString().isEmpty());
-      QVERIFY(field->property("field").toBool());
-      QVERIFY(!field->property("text").toString().isEmpty());
-      auto *image = field->findChild<QQuickItem *>("buttonIcon");
-      QVERIFY(image && image->property("source").toUrl().isEmpty() && !image->isVisible());
+      if (QString(uno) == ".uno:StyleApply") {
+        QVERIFY(field->property("field").toBool());
+        QVERIFY(!field->property("text").toString().isEmpty());
+        auto *image = field->findChild<QQuickItem *>("buttonIcon");
+        QVERIFY(image && image->property("source").toUrl().isEmpty() && !image->isVisible());
+      } else {
+        QVERIFY(field->property("editable").toBool());
+        QVERIFY(field->property("editText").toString().isEmpty());
+        QVERIFY(!field->findChild<QQuickItem *>("buttonIcon"));
+      }
     }
   }
   void click(const QString &name) {
@@ -935,11 +944,18 @@ private slots:
     QTest::keyClick(window, Qt::Key_Enter);
     QCOMPARE(dispatched.size(), 4);
     QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 10000);
-    for (const auto &uno : {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}) {
+    for (const auto &uno : {".uno:StyleApply"}) {
       auto *field = findItem(QString("classic-reference-") + uno);
       auto *a = QAccessible::queryAccessibleInterface(field);
       QVERIFY(a && a->state().disabled);
       QVERIFY(a->text(QAccessible::Name).contains("not implemented"));
+    }
+    for (const auto &uno : {".uno:CharFontName", ".uno:FontHeight"}) {
+      auto *field = findItem(QString("classic-reference-") + uno);
+      auto *a = QAccessible::queryAccessibleInterface(field);
+      QTRY_VERIFY(field && field->isEnabled());
+      QVERIFY(a && !a->state().disabled);
+      QVERIFY(!a->text(QAccessible::Name).contains("not implemented"));
     }
     click("classic-menu-1");
     auto *menu = window->findChild<QObject *>("classicReferenceMenu");
@@ -965,6 +981,133 @@ private slots:
     QVERIFY(!session->dirty());
     session->close(true);
     QTRY_VERIFY(!session->ready());
+  }
+  void classicFontSelectors() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    const auto owned = temporary.path() + "/font-selectors 中文.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("formatting validation.odt");
+    QVERIFY(QFile::copy(fixture, owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *size = findItem("classic-reference-.uno:FontHeight");
+    auto *family = findItem("classic-reference-.uno:CharFontName");
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(size && family && document);
+    QTRY_VERIFY(size->isEnabled() && family->isEnabled());
+    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Serif"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
+    capture("classic-fonts-uniform");
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate && commands->get("writer.fontName")->indeterminate);
+    QTRY_COMPARE(size->property("editText").toString(), QString());
+    QTRY_COMPARE(family->property("editText").toString(), QString());
+    capture("classic-fonts-mixed");
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    auto *editor = findItem("fontSelectorEditor-writer.fontSize");
+    QVERIFY(editor);
+    click(editor->objectName());
+    QTRY_VERIFY(editor->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(editor);
+    QVERIFY(accessible && accessible->role() == QAccessible::EditableText);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Font size"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("18.5")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("18.5"), 10000);
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    click("fontSelectorEditor-writer.fontName");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("Liberation Mono")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontName")->value, QString("Liberation Mono"), 10000);
+    QCOMPARE(dispatched.size(), 2);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-fonts-edited");
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(size->property("editText").toString(), QString("18.5"));
+    QCOMPARE(dispatched.size(), 2);
+    QVERIFY(!session->dirty());
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("1000")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(size->property("inputError").toBool());
+    QVERIFY(editor->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 2);
+    QVERIFY(!session->dirty());
+    capture("classic-fonts-invalid");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+    // A known preset must also dispatch exactly once (editable ComboBox emits
+    // both accepted/activated on some entry paths).
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("12"), 10000);
+    QCOMPARE(dispatched.size(), 3);
+    QTRY_VERIFY(document->hasActiveFocus());
+    click(editor->objectName());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    auto *familyEditor = findItem("fontSelectorEditor-writer.fontName");
+    QVERIFY(familyEditor);
+    QTRY_VERIFY(familyEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(editor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+    // Exercise the actual popup/activation route separately from free typing.
+    QTest::mouseClick(window, Qt::LeftButton, {},
+        size->mapToScene(QPointF(size->width() - 10, size->height() / 2)).toPoint());
+    auto *popup = size->property("popup").value<QObject *>();
+    QVERIFY(popup);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    capture("classic-fonts-popup");
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("13"), 10000);
+    QCOMPARE(dispatched.size(), 4);
+    QTRY_VERIFY(document->hasActiveFocus());
+    for (int skin = 0; skin < 2; ++skin)
+      for (int density = 0; density < 3; ++density)
+        for (int dark = 0; dark < 2; ++dark) {
+          configure(skin, density, dark, density == 2, density % 2 ? "zh" : "en");
+          window->resize(density == 2 ? QSize(800, 800) : QSize(1280, 800));
+          QTRY_COMPARE(size->property("editText").toString(), QString("13"));
+          QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));
+          checkOfficialToolbarGroups();
+          capture(QString("classic-fonts-skin-%1-density-%2-dark-%3").arg(skin).arg(density).arg(dark));
+        }
+    session->close(true);
+    QVERIFY(!size->isEnabled() && !family->isEnabled());
+    QVERIFY(size->property("editText").toString().isEmpty());
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly formatting.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    QVERIFY(!size->isEnabled() && !family->isEnabled());
+    QVERIFY(QAccessible::queryAccessibleInterface(size)->state().disabled);
+    capture("classic-fonts-readonly");
+    QCOMPARE(dispatched.size(), 4);
+    QVERIFY(!session->dirty());
   }
   void cleanupTestCase() {
     if (!window) {

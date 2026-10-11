@@ -1,5 +1,9 @@
 #include "CommandRegistry.h"
 #include <QKeySequence>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <cmath>
 namespace lm {
 CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     : QAbstractListModel(parent), m_session(session) {
@@ -17,6 +21,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Character", true},
       {"writer.underline", "Underline", "underline", ".uno:Underline", "Ctrl+U",
        "Character", true},
+      {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
+      {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
@@ -44,6 +50,12 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     c->checkable = s.checkable;
     c->context = "document";
     c->argumentsMetadata = "{}";
+    if (c->id == "writer.fontName" || c->id == "writer.fontSize") {
+      c->requiresValue = true;
+      c->argumentsMetadata = c->id == "writer.fontSize"
+          ? "FontHeight.Height: float (2–999.9 points; one decimal)"
+          : "CharFontName.FamilyName: string";
+    }
     if (c->id == "writer.heading1") {
       c->arguments = "{\"Style\":{\"type\":\"string\",\"value\":\"Heading "
                      "1\"},\"FamilyName\":{\"type\":\"string\",\"value\":"
@@ -55,10 +67,14 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     addShortcut(c->id, c->shortcut);
   }
   connect(session, &DocumentSession::changed, this, [this] {
-    if (m_lastReady == m_session->ready())
+    refreshValueAvailability();
+    if (m_lastReady == m_session->ready() &&
+        m_lastReadOnly == m_session->readOnly())
       return;
     m_lastReady = m_session->ready();
+    m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
+      if (c->requiresValue) continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -71,6 +87,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
   });
   connect(session, &DocumentSession::commandState, this,
           &CommandRegistry::state);
+  connect(session, &DocumentSession::textContextChanged, this,
+          &CommandRegistry::refreshValueAvailability);
 }
 QVariant CommandRegistry::data(const QModelIndex &i, int role) const {
   return i.isValid() && i.row() < m_commands.size() && role == CommandRole
@@ -82,10 +100,63 @@ Command *CommandRegistry::get(const QString &id) const {
 }
 bool CommandRegistry::trigger(const QString &id) {
   auto *c = get(id);
-  if (!c || !c->enabled)
+  if (!c || !c->enabled || c->requiresValue)
     return false;
   execute(c);
   return true;
+}
+bool CommandRegistry::setValue(const QString &id, const QString &input) {
+  auto *c = get(id);
+  if (!c || !c->requiresValue || !c->enabled || !m_session->ready() ||
+      m_session->readOnly() || !m_session->textContextValid())
+    return false;
+  const auto value = input.trimmed();
+  QJsonObject argument;
+  QString member;
+  if (id == "writer.fontSize") {
+    // Official FontSizeBox uses 2..999.9 points / one decimal, not backend's
+    // much wider item conversion range. Reject rather than clamp typos.
+    static const QRegularExpression number("^[0-9]{1,3}(\\.[0-9])?$");
+    bool ok = false;
+    const double points = value.toDouble(&ok);
+    if (!number.match(value).hasMatch() || !ok || !std::isfinite(points) ||
+        points < 2 || points > 999.9)
+      return false;
+    member = "FontHeight.Height";
+    argument = {{"type", "float"}, {"value", points}};
+  } else if (id == "writer.fontName") {
+    if (value.isEmpty() || value.size() > 256)
+      return false;
+    for (const auto ch : value)
+      if (ch.category() == QChar::Other_Control ||
+          ch.category() == QChar::Other_Surrogate)
+        return false;
+    member = "CharFontName.FamilyName";
+    argument = {{"type", "string"}, {"value", value}};
+  } else {
+    return false;
+  }
+  m_session->command(c->uno, QJsonDocument(QJsonObject{{member, argument}})
+                                .toJson(QJsonDocument::Compact));
+  // The current value remains native-only: no optimistic selection state.
+  emit triggered(id);
+  return true;
+}
+void CommandRegistry::refreshValueAvailability() {
+  for (auto *c : m_commands) {
+    if (!c->requiresValue) continue;
+    const bool reset = !m_session->ready() && c->stateObserved;
+    if (reset) {
+      c->stateObserved = c->indeterminate = false;
+      c->value.clear();
+    }
+    const bool enabled = m_session->ready() && !m_session->readOnly() &&
+                         m_session->textContextValid() && c->stateObserved;
+    if (reset || enabled != c->enabled) {
+      c->enabled = enabled;
+      emit c->stateChanged();
+    }
+  }
 }
 void CommandRegistry::execute(Command *c) {
   const auto &id = c->id;
@@ -102,6 +173,20 @@ void CommandRegistry::execute(Command *c) {
 void CommandRegistry::state(const QString &uno, const QString &value) {
   for (auto *c : m_commands)
     if (c->uno == uno) {
+      if (c->requiresValue) {
+        bool ok = false;
+        const double points = value.toDouble(&ok);
+        c->stateObserved = c->id == "writer.fontSize"
+            ? ok && std::isfinite(points) && points >= 0 && points <= 10000
+            : value != "disabled" && value != "enabled";
+        c->indeterminate = c->stateObserved &&
+            (c->id == "writer.fontSize" ? points == 0 : value.isEmpty());
+        c->value = c->stateObserved && !c->indeterminate ? value : QString();
+        c->enabled = m_session->ready() && !m_session->readOnly() &&
+                     m_session->textContextValid() && c->stateObserved;
+        emit c->stateChanged();
+        continue;
+      }
       c->value = value;
       if (value == "disabled")
         c->enabled = false;
