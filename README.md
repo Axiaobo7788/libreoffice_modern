@@ -1,5 +1,15 @@
 # LibreOffice Modern UI previews
 
+Latest validated source: `13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f` on `main`.
+
+[Manifest](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/manifest.json) · [Line-spacing menu](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-menu.png) · [Saved native double spacing](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-reopened.png) · [Phone menu](13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/spacing-phone.png)
+
+Controlled Writer presets only; complete Classic/Writer and Human visual acceptance remain PARTIAL. Full raw matrices stay ignored locally. Publication does not trigger automatic external review.
+
+## Previous validated checkpoints
+
+# LibreOffice Modern UI previews
+
 Latest validated application source: `09dd84953f599832f839329bf25c6473ee6067bf` on `main`.
 
 [Manifest](09dd84953f599832f839329bf25c6473ee6067bf/manifest.json) · [Before listing](09dd84953f599832f839329bf25c6473ee6067bf/list-initial.png) · [Bullets](09dd84953f599832f839329bf25c6473ee6067bf/list-bullets.png) · [Numbering](09dd84953f599832f839329bf25c6473ee6067bf/list-numbering.png) · [Read-only](09dd84953f599832f839329bf25c6473ee6067bf/list-readonly.png)
