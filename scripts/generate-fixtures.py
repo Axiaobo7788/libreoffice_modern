@@ -37,6 +37,21 @@ with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('settings.xml', settings)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
 
+# Latin-script formatting with explicit uniform paragraphs and a mixed selection.
+# Values are document content, not a font catalogue or a simulated native state.
+format_content = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3">
+<office:font-face-decls><style:font-face style:name="Serif" svg:font-family="Liberation Serif"/><style:font-face style:name="Sans" svg:font-family="Liberation Sans"/></office:font-face-decls>
+<office:automatic-styles><style:style style:name="Uniform" style:family="paragraph"><style:text-properties style:font-name="Serif" fo:font-size="12pt"/></style:style><style:style style:name="Other" style:family="paragraph"><style:text-properties style:font-name="Sans" fo:font-size="18pt"/></style:style></office:automatic-styles>
+<office:body><office:text><text:p text:style-name="Uniform">Alpha formatting sample.</text:p><text:p text:style-name="Other">Beta formatting sample.</text:p></office:text></office:body></office:document-content>'''
+for name, readonly in [('formatting validation.odt', False), ('readonly formatting.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', format_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
+
 import struct
 import zlib
 def png_chunk(kind, data):

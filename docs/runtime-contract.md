@@ -128,3 +128,33 @@ unfulfilled source/notice/replacement requirements. See official
 full dependency closure (including Java/Python and JPEG-XR), corresponding source/license
 clearance and supported Linux baseline. Non-Linux deployment and loader audits
 are NOT RUN. No runtime binaries, local packages or large logs are committed.
+
+## Writer font dispatch and selection state
+
+The pinned 25.8.3.2 contract is `FontHeight.Height: float` (points) for
+`.uno:FontHeight`, and `CharFontName.FamilyName: string` for `.uno:CharFontName`.
+The member names and types come from official
+[svxitems.sdi](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svxitems.sdi),
+the command items from [svx.sdi](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi),
+and conversion from [textitem.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/editeng/source/items/textitem.cxx).
+For example, the LOK JSON argument is
+`{"FontHeight.Height":{"type":"float","value":18.5}}`.
+The official [FontSizeBox](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svtools/source/control/ctrlbox.cxx)
+uses 2–999.9 points with one decimal digit; the selector slice should validate
+that range rather than silently clamp an invalid input.
+
+`LOK_CALLBACK_STATE_CHANGED` reports `FontHeight=<number>` and
+`CharFontName=<family>`. The [LOK state serializers](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/unoctitm.cxx)
+lose the enabled/DONT_CARE distinction: `0` / empty can mean mixed formatting
+**or** disabled/unavailable state. Never substitute a catalogue default or
+claim every empty state means a mixed selection. Document readiness, read-only
+and verified text context remain independent applicability gates.
+
+[FormattingTests](../tests/FormattingTests.cpp) uses generated owned documents
+with 12 pt Liberation Serif / 18 pt Liberation Sans paragraphs. It verifies
+initial and cursor state, mixed selection, typed 18.5 pt / Liberation Mono,
+native synchronization, Undo/Redo, dirty, save/reopen under a Unicode path, and
+read-only rejection. These are native contract tests; selector interaction and
+all Writer formatting features require their own evidence. Official source
+hashes and equality checks against runtime revision `f48bd21` are retained in
+ignored `.local/core-formatting-2026-10-12/official-sources.json`.
