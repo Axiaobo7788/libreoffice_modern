@@ -414,6 +414,10 @@ private slots:
     QTRY_VERIFY(commands->get("writer.bold" )->enabled);
     QVERIFY(commands->trigger("writer.bold")); barrier();
     QTRY_VERIFY(commands->get("writer.bold")->checked);
+    for (const auto *id : {"writer.italic", "writer.underline"}) {
+      QTRY_VERIFY(commands->get(id)->enabled); QVERIFY(commands->trigger(id)); barrier();
+      QTRY_VERIFY(commands->get(id)->checked);
+    }
     QTRY_VERIFY(commands->get("writer.strikeout")->enabled);
     QVERIFY(commands->trigger("writer.strikeout")); barrier();
     QTRY_VERIFY(commands->get("writer.strikeout")->checked);
@@ -430,6 +434,7 @@ private slots:
     QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    const auto appliedCopy = work.path() + "/BIU applied 中文.odt";
     for (const auto &phase : {QString("direct"), QString("reset"), QString("undo"), QString("redo")}) {
       if (phase != "direct") {
         const auto id = phase == "reset" ? reset->id : phase == "undo" ? QString("edit.undo") : QString("edit.redo");
@@ -440,6 +445,8 @@ private slots:
       QTRY_COMPARE(commands->get("writer.fontSize")->value, direct ? QString("18.5") : QString());
       QTRY_COMPARE(commands->get("writer.fontName")->value, direct ? QString("Liberation Mono") : QString("Liberation Serif"));
       QTRY_COMPARE(commands->get("writer.bold")->checked, direct);
+      QTRY_COMPARE(commands->get("writer.italic")->checked, direct);
+      QTRY_COMPARE(commands->get("writer.underline")->checked, direct);
       QTRY_COMPARE(commands->get("writer.strikeout")->checked, direct);
       QTRY_COMPARE(commands->get("writer.alignCenter")->checked, direct);
       QTRY_COMPARE(commands->get("writer.lineSpacing15")->checked, direct);
@@ -451,11 +458,19 @@ private slots:
       QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
       QVERIFY(saved.last()[0].toBool() && !session->dirty());
       verifyResetSave("combined-" + phase);
+      if (phase == "direct") QVERIFY(QFile::copy(owned, appliedCopy));
       if (!evidence.isEmpty()) {
         QVERIFY(QDir().mkpath(evidence));
         QVERIFY(QFile::copy(owned, evidence + "/native-reset-" + phase + ".odt"));
       }
     }
+    session->open(QUrl::fromLocalFile(appliedCopy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); key(1028 | 0x2000); key(1027);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    for (const auto *id : {"writer.bold", "writer.italic", "writer.underline"})
+      QTRY_VERIFY(commands->get(id)->checked && commands->get(id)->enabled);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(!session->dirty());
     session->open(QUrl::fromLocalFile(owned));
     QVERIFY(!reset->enabled && !reset->stateObserved);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();

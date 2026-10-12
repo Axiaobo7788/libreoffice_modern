@@ -106,6 +106,8 @@ for index, paragraph in enumerate(paragraphs):
     def visit(element, current):
         current = dict(current)
         current.update(inherited(element.get(q("text:style-name"))))
+        if element.tag == q("text:a"):
+            current["_controlledHyperlink"] = True
         if element.text and element.text.strip():
             runs.append((element.text, current))
         for child in element:
@@ -138,6 +140,11 @@ for index, paragraph in enumerate(paragraphs):
             assert current.get(q("style:text-line-through-style"), "none") == ("solid" if struck else "none"), "wrong saved strikethrough state"
             if struck:
                 assert current.get(q("style:text-line-through-type"), "single") == "single", "wrong line-through type"
+        if combined:
+            assert current.get(q("fo:font-style"), "normal") == ("italic" if direct else "normal"), "wrong saved italic reset/undo state"
+            # Clearing direct underline keeps the ordinary Internet Link style.
+            underline = "solid" if direct or current.get("_controlledHyperlink") else "none"
+            assert current.get(q("style:text-underline-style"), "none") == underline, "wrong saved underline reset/undo state"
         if not no_op:
             # Identify the controlled French range by document position. A
             # merged run containing Chinese must not hide lost French metadata.

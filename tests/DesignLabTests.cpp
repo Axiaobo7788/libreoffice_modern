@@ -1915,6 +1915,10 @@ private slots:
     QTRY_COMPARE(commands->get("writer.fontSize")->value,QString("18.5"));
     QTRY_VERIFY(commands->get("writer.bold" )->enabled);
     QVERIFY(commands->trigger("writer.bold")); QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTest::keyClick(window, Qt::Key_I, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.italic")->checked);
+    QTest::keyClick(window, Qt::Key_U, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.underline")->checked);
     QTRY_VERIFY(commands->get("writer.strikeout")->enabled);
     QVERIFY(commands->trigger("writer.strikeout")); QTRY_VERIFY(commands->get("writer.strikeout")->checked);
     QTRY_VERIFY(commands->get("writer.alignCenter" )->enabled);
@@ -1932,7 +1936,7 @@ private slots:
       QTRY_VERIFY(button->isEnabled() && reset->stateObserved);
       QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate && commands->get("writer.fontSize")->value.isEmpty());
       QTRY_COMPARE(commands->get("writer.fontName")->value,QString("Liberation Serif"));
-      QTRY_VERIFY(!commands->get("writer.bold")->checked && !commands->get("writer.strikeout")->checked && commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
+      QTRY_VERIFY(!commands->get("writer.bold")->checked && !commands->get("writer.italic")->checked && !commands->get("writer.underline")->checked && !commands->get("writer.strikeout")->checked && commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
       QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentDecrease")->enabled);
     };
     checkReset(); QCOMPARE(dispatched.size(),1);
@@ -1941,7 +1945,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-clear-direct-after");
     QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);
     QTRY_COMPARE(commands->get("writer.fontSize")->value,QString("18.5"));
-    QTRY_VERIFY(commands->get("writer.bold")->checked && commands->get("writer.alignCenter")->checked);
+    QTRY_VERIFY(commands->get("writer.bold")->checked && commands->get("writer.italic")->checked && commands->get("writer.underline")->checked && commands->get("writer.alignCenter")->checked);
     QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); checkReset();
     QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
     QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
