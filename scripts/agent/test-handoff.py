@@ -128,6 +128,22 @@ class EvidenceTests(unittest.TestCase):
             self.check()
 
 
+class ApplicationIdentityTests(unittest.TestCase):
+    def test_coverage_ledger_does_not_change_application_identity(self):
+        # Exercise actual Git changes, with two application paths as controls.
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            subprocess.run(['git','init','-q'],cwd=root,check=True)
+            for name in ('docs/ui/command-coverage.csv','qml/Main.qml','docs/ui/unknown.csv'):
+                p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text('before')
+            subprocess.run(['git','add','.'],cwd=root,check=True)
+            subprocess.run(['git','commit','-qm','source'],cwd=root,check=True)
+            for name in ('docs/ui/command-coverage.csv','qml/Main.qml','docs/ui/unknown.csv'):
+                (root/name).write_text('after')
+            changes=audit.git(root,'diff','--name-only','HEAD').splitlines()
+            self.assertEqual(audit.application_paths(changes),['docs/ui/unknown.csv','qml/Main.qml'])
+
+
 class SnapshotTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

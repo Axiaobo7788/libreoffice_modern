@@ -283,6 +283,15 @@ def check_assets(root, errors):
     return counts
 
 
+def application_paths(paths):
+    # This CSV is the human-readable coverage ledger, not generated QML or a
+    # runtime resource. Keep other CSVs and unknown files fail-closed.
+    return [p for p in paths if not (
+        p.endswith('.md') or p.startswith('scripts/agent/') or
+        p == '.github/workflows/static-quality.yml' or
+        p == 'docs/ui/command-coverage.csv')]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
@@ -325,9 +334,7 @@ def main():
     changes = git(ROOT, 'diff', '--name-only', source).splitlines()
     changes += git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
     # Static CI has its own hosted validation; it does not change app/runtime sources.
-    application_changes = [p for p in changes if not (
-        p.endswith('.md') or p.startswith('scripts/agent/') or
-        p == '.github/workflows/static-quality.yml')]
+    application_changes = application_paths(changes)
     if application_changes:
         errors.append('Application differs from last verified source; update evidence/state: ' + ', '.join(application_changes))
     names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
