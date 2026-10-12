@@ -42,12 +42,13 @@ QtObject {
         if (language !== "zh") return command.label
         const labels = { "writer.superscript": "上标", "writer.subscript": "下标", "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴" }
         if (command.id === "file.saveAs") return "另存为…"
+        if (command.id === "file.exportPdf") return "直接导出为 PDF"
         return labels[command.id] || command.label
     }
     function glyph(id: string): string {
         switch (id) {
         case "superscript": return "x²"; case "subscript": return "x₂"; case "strikeout": return "S̶"; case "clear-format": return "A⌫"; case "bold": return "B"; case "italic": return "I"; case "underline": return "U";
-        case "undo": return "↶"; case "redo": return "↷"; case "save": return "↓";
+        case "undo": return "↶"; case "redo": return "↷"; case "save": return "↓"; case "pdf": return "PDF";
         case "align-left": return "≡‹"; case "align-center": return "≡"; case "align-right": return "›≡"; case "align-justify": return "☰";
         case "style": return "H₁"; case "copy": return tr("Copy", "复制"); case "cut": return tr("Cut", "剪切"); case "paste": return tr("Paste", "粘贴");
         default: return "•";

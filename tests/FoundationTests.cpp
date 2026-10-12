@@ -193,9 +193,15 @@ private slots:
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/pdf-profile";
     lm::DocumentSession owned(config);lm::CommandRegistry commands(&owned);
     QSignalSpy exported(&owned,&lm::DocumentSession::exportedPdf), saved(&owned,&lm::DocumentSession::saved);
+    auto *exportAction=commands.get("file.exportPdf");QVERIFY(exportAction && !exportAction->enabled);
+    QSignalSpy chooserRequests(&commands,&lm::CommandRegistry::exportPdfRequested);
     owned.exportPdf({},owned.documentEpoch());QCOMPARE(exported.size(),1);QVERIFY(!exported.last()[0].toBool());
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
     const auto epoch=owned.documentEpoch();const auto url=owned.documentUrl();const auto title=owned.title();
+    QVERIFY(exportAction->enabled);QVERIFY(commands.trigger("file.exportPdf"));QCOMPARE(chooserRequests.size(),1);
+    QCOMPARE(exported.size(),1); // Requesting a chooser never sends a native dialog command.
+    QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:ExportDirectToPDF")),Q_ARG(QString,QString("disabled")));
+    QVERIFY(exportAction->enabled); // Local API availability is independent of a Core shell dialog.
     for(const auto &target:{QUrl(),QUrl("https://example.invalid/export.pdf"),QUrl::fromLocalFile(work.path()+"/wrong.odt")}) {
       const auto n=exported.size();owned.exportPdf(target,epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QVERIFY(!owned.dirty());
     }
@@ -220,7 +226,9 @@ private slots:
     QVERIFY(!exported.last()[0].toBool() && owned.dirty() && !owned.exportPending());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);
     const auto target=work.path()+"/exported 中文.PDF";
     n=exported.size();owned.exportPdf(QUrl::fromLocalFile(target),epoch);
-    QVERIFY(owned.exportPending() && !commands.get("file.saveAs")->enabled);
+    QVERIFY(owned.exportPending() && !commands.get("file.saveAs")->enabled && !exportAction->enabled && !commands.get("file.save")->enabled);
+    QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:Save")),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!commands.get("file.save")->enabled && !commands.trigger("file.save") && !commands.trigger("file.exportPdf"));
     owned.exportPdf({},epoch);QCOMPARE(exported.size(),n); // Reentry cannot cancel the active ack.
     QSignalSpy protection(&owned,&lm::DocumentSession::protectedAction);
     owned.close();QCOMPARE(protection.size(),1);QVERIFY(owned.ready());
@@ -249,7 +257,7 @@ private slots:
       if (!ok) resetObserved=!owned.ready() && owned.documentEpoch()!=epoch && !owned.exportPending();
     });
     owned.open(QUrl::fromLocalFile(readonly),true);QCOMPARE(exported.size(),n+1);QVERIFY(resetObserved);disconnect(observeReset);
-    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly());
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly() && exportAction->enabled && !commands.get("file.save")->enabled);
     QCOMPARE(exported.size(),n+1); // A late old-document ack cannot succeed in the replacement.
 
     n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/readonly.pdf"),epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool()); // Old epoch.

@@ -24,6 +24,10 @@
 #include <QTemporaryDir>
 #include <QtTest>
 #include <cmath>
+#include <QProcess>
+#ifdef Q_OS_UNIX
+#include <csignal>
+#endif
 #include <algorithm>
 class DesignLabTests : public QObject {
   Q_OBJECT
@@ -84,6 +88,43 @@ class DesignLabTests : public QObject {
         {"renderer", qEnvironmentVariable("QT_QUICK_BACKEND", "default")}});
     ++captures;
   }
+  QQuickItem *visibleFileNameField() {
+      // Reopening a platform dialog can retain hidden QObject-owned controls.
+      // Select its currently rendered surface, not the first historical child.
+      for (auto *item:window->findChildren<QQuickItem *>("fileNameTextField")) {
+        if (!item->isVisible() || !item->window() || !item->window()->isVisible()) continue;
+        bool opening=false;
+        for (auto *owner=item->parent(); owner && owner!=window; owner=owner->parent())
+          if (owner->property("opened").isValid() && !owner->property("opened").toBool()) opening=true;
+        if (!opening) return item;
+      }
+      return nullptr;
+  }
+
+  QQuickItem *standardRoleButton(QQuickItem *parent, int role) {
+      const auto visit = [&](auto &&self, QQuickItem *item) -> QQuickItem * {
+        // Read the existing attached object: platform-generated standard
+        // buttons do not necessarily have a QML context importing its type.
+        // No private Qt header/API or translated button text is required.
+        if (item->isVisible() && item->isEnabled())
+          for (auto *attached:item->children())
+            if (QByteArray(attached->metaObject()->className())=="QQuickDialogButtonBoxAttached" &&
+                attached->property("buttonRole").toInt()==role) return item;
+        for (auto *child:item->childItems()) if (auto *match=self(self,child)) return match;
+        return nullptr;
+      };
+      return visit(visit,parent);
+  }
+  void pressRenderedButton(QQuickItem *button) {
+      // A freshly opened fallback dialog can expose its QObject buttons
+      // before the first frame has laid them out. Click the rendered geometry.
+      button->ensurePolished();
+      QVERIFY(!button->window()->grabWindow().isNull());
+      QVERIFY(button->width()>0 && button->height()>0);
+      QTest::mouseClick(button->window(),Qt::LeftButton,{},
+                       button->mapToScene(QPointF(button->width()/2,button->height()/2)).toPoint());
+  }
+
   void configure(int skin, int density, bool dark, bool contrast,
                  const QString &language, int mode = 0) {
     QVERIFY(QMetaObject::invokeMethod(
@@ -808,6 +849,144 @@ private slots:
     QCOMPARE(triggered.size(), 0);
     capture(QString("classic-separator-edge-%1").arg(QTest::currentDataTag()));
   }
+  void classicPdfExportWorkflow() {
+    configure(0,0,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source=temporary.path()+"/PDF UI source 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("mixed script formatting.odt"),source));
+    const auto bytes=[](const QString &path) {QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<QQuickItem *>("documentView");QVERIFY(document);
+    document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QSignalSpy exported(session.get(),&lm::DocumentSession::exportedPdf),saved(session.get(),&lm::DocumentSession::saved);
+    QPointer<QObject> picker;
+    const auto currentPicker=[&] {return window->property("pdfExportDialog").value<QObject *>();};
+    const auto cleanup=qScopeGuard([&] {
+      if (QTest::currentTestFailed()) capture("pdf-export-failure");
+      if (auto *dialog=currentPicker()) QMetaObject::invokeMethod(dialog,"close");
+      if (auto *dialog=window->findChild<QObject *>("unsavedDocumentDialog")) QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);QCoreApplication::processEvents();
+    });
+    auto *action=commands->get("file.exportPdf");QVERIFY(action && action->enabled);
+    auto *tool=findItem("tool-file.exportPdf");QVERIFY(tool && tool->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(tool);QVERIFY(accessible);
+    QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+    pressRenderedButton(tool);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QQuickItem *filename=nullptr;QTRY_VERIFY((filename=visibleFileNameField()));
+    QCOMPARE(filename->window(),window);QCOMPARE(picker->property("fileMode").toInt(),2);
+    QCOMPARE(picker->property("nameFilters").toStringList(),QStringList{"PDF Document (*.pdf)"});
+    capture("classic-pdf-export-picker",true,filename->window());
+    QTest::keyClick(filename->window(),Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(exported.isEmpty() && saved.isEmpty() && !session->dirty());QCOMPARE(bytes(source),original);
+    QSignalSpy selection(session.get(),&lm::DocumentSession::selectionReady);
+    commands->trigger("edit.selectAll");session->requestSelection();QTRY_VERIFY(!selection.isEmpty());
+    session->paste("PDF export 中文\nSecond line");QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    const auto url=session->documentUrl();const auto title=session->title();
+    const auto target=temporary.path()+"/PDF UI exported 中文.pdf";
+    const auto openPicker=[&] {
+      QVERIFY(commands->trigger("file.exportPdf"));
+      QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+      QTRY_VERIFY((filename=visibleFileNameField()));
+    };
+    const auto chooseName=[&](const QString &name) {
+      filename->forceActiveFocus();QTRY_VERIFY(filename->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(name);
+      QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
+      QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+      QTRY_COMPARE(filename->property("text").toString(),name);
+    };
+    const auto acceptPicker=[&] {
+      auto *button=standardRoleButton(filename->window()->contentItem(),0);QVERIFY(button);
+      pressRenderedButton(button);
+    };
+    openPicker();chooseName(QFileInfo(target).fileName());capture("classic-pdf-export-dirty-selection",true);
+    acceptPicker();QTRY_COMPARE_WITH_TIMEOUT(exported.size(),1,10000);QVERIFY(exported.last()[0].toBool());
+    QVERIFY(session->dirty() && !session->exportPending());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);
+    QCOMPARE(session->documentUrl(),url);QCOMPARE(session->title(),title);QVERIFY(bytes(target).startsWith("%PDF-"));
+    auto *notice=findItem("documentErrorNotice");QTRY_VERIFY(notice && notice->isVisible());
+    QCOMPARE(notice->property("severity").toString(),QString("success"));
+    QVERIFY(notice->property("text").toString().contains("Unsaved edits"));
+    capture("classic-pdf-export-confirmed-unsaved");QTRY_VERIFY(document->hasActiveFocus());
+    const auto before=bytes(target);
+    openPicker();chooseName(QFileInfo(target).fileName());acceptPicker();
+    QQuickItem *no=nullptr;QTRY_VERIFY((no=standardRoleButton(window->contentItem(),6)));
+    capture("classic-pdf-export-overwrite",true);pressRenderedButton(no);
+    QCOMPARE(bytes(target),before);QCOMPARE(exported.size(),1);QVERIFY(session->dirty());
+    if (picker && picker->property("visible").toBool()) QMetaObject::invokeMethod(picker,"close");
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    // A real failure must reach the existing error notice without a Save ack.
+    QFile blocker(temporary.path()+"/pdf-ui-blocker");QVERIFY(blocker.open(QIODevice::WriteOnly));blocker.write("owned blocker");blocker.close();
+    openPicker();chooseName("pdf-ui-blocker/failure.pdf");acceptPicker();
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);QVERIFY(!exported.last()[0].toBool());
+    QVERIFY(session->dirty());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);
+    QTRY_COMPARE(notice->property("severity").toString(),QString("error"));capture("classic-pdf-export-failure-notice");
+    // Default export is independent of Save. Own helper signals make the busy
+    // UI checks deterministic rather than racing a fast export completion.
+#ifdef Q_OS_UNIX
+    const auto pid=pid_t(session->engineProcessId());QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
+    const auto resume=qScopeGuard([&] {if(session->engineProcessId()==pid)::kill(pid,SIGCONT);});
+#endif
+    openPicker();chooseName(QFileInfo(target).fileName());acceptPicker();
+    QQuickItem *yes=nullptr;QTRY_VERIFY((yes=standardRoleButton(window->contentItem(),5)));pressRenderedButton(yes);
+#ifdef Q_OS_UNIX
+    QTRY_VERIFY(session->exportPending());QVERIFY(!action->enabled && !commands->get("file.save")->enabled && !commands->get("file.saveAs")->enabled);
+    session->close();auto *protection=window->findChild<QObject *>("unsavedDocumentDialog");QVERIFY(protection);
+    QTRY_VERIFY(protection->property("visible").toBool());
+    QVERIFY(!findItem("protectionSave")->isEnabled() && !findItem("protectionDiscard")->isEnabled());
+    QVERIFY(!window->property("waitingForSave").toBool());
+    capture("classic-pdf-export-close-protection");pressRenderedButton(findItem("protectionCancel"));
+    QTRY_VERIFY(!protection->property("visible").toBool());QVERIFY(session->ready());
+    session->paste(" Later edit");QVERIFY(::kill(pid,SIGCONT)==0);
+#else
+    session->paste(" Later edit");
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),3,10000);QVERIFY(exported.last()[0].toBool());
+    QVERIFY(session->dirty());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);QCOMPARE(session->documentUrl(),url);
+    QTRY_VERIFY(commands->get("file.save")->enabled);QVERIFY(commands->trigger("file.save"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_pdf_export.py"),target,source});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if (const auto evidence=qEnvironmentVariable("LM_EXPORT_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));QVERIFY(QFile::copy(target,evidence+"/ui-pdf-export.pdf"));QVERIFY(QFile::copy(source,evidence+"/ui-save-after-pdf.odt"));
+    }
+    session->open(url);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(!session->dirty());
+    selection.clear();commands->trigger("edit.selectAll");session->requestSelection();QTRY_VERIFY(!selection.isEmpty());
+    QCOMPARE(selection.last()[0].toString().trimmed(),QString("PDF export 中文\nSecond line Later edit"));capture("classic-pdf-export-editable-reopened");
+    // Palette and official nested menu use this Registry identity; the full
+    // export-options command remains an explicitly disabled reference.
+    document->forceActiveFocus();QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
+    auto *search=findItem("paletteSearch");QTRY_VERIFY(search && search->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("Export Directly as PDF");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_Return);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());QTRY_VERIFY((filename=visibleFileNameField()));
+    QTest::keyClick(filename->window(),Qt::Key_Escape);QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    pressRenderedButton(findItem("classic-menu-0"));
+    auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    auto *chrome=findItem("classicChrome");auto *entries=findItem("classicMenuEntries");QVERIFY(chrome && entries);
+    // Derive the official row from the same immutable menu reference used by
+    // the structural test; currentItems can be a converted QVariantList.
+    const auto menus=chrome->property("menus").value<QJSValue>().toVariant().toList();QVERIFY(!menus.isEmpty());
+    const auto list=menus.first().toMap()["children"].toList();int exportIndex=-1;
+    for(int i=0;i<list.size();++i) if(list[i].toMap()["uno"].toString()==".uno:ExportAsMenu") exportIndex=i;
+    QVERIFY(exportIndex>=0);QVERIFY(QMetaObject::invokeMethod(entries,"positionViewAtIndex",Q_ARG(int,exportIndex),Q_ARG(int,0)));
+    QQuickItem *submenu=nullptr;QTRY_VERIFY((submenu=findItem("classic-menu-entry-.uno:ExportAsMenu")) && submenu->isVisible());pressRenderedButton(submenu);
+    QQuickItem *entry=nullptr;QTRY_VERIFY((entry=findItem("classic-menu-entry-file.exportPdf")) && entry->isVisible());
+    QVERIFY(!findItem("classic-menu-entry-.uno:ExportToPDF")->isEnabled());capture("classic-pdf-export-official-menu");pressRenderedButton(entry);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    const auto epoch=session->documentEpoch();session->open(url);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->documentEpoch()!=epoch);QTRY_VERIFY(!picker || !picker->property("visible").toBool());QCOMPARE(exported.size(),3);
+    const auto readonly=temporary.path()+"/readonly PDF UI.odt";QVERIFY(QFile::copy(dir.filePath("readonly formatting.odt"),readonly));
+    const auto readonlyBytes=bytes(readonly);session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly() && action->enabled);
+    openPicker();chooseName("readonly UI.pdf");acceptPicker();QTRY_COMPARE_WITH_TIMEOUT(exported.size(),4,10000);QVERIFY(exported.last()[0].toBool());
+    QVERIFY(session->readOnly() && !session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(session->documentUrl(),QUrl::fromLocalFile(readonly));capture("classic-pdf-export-readonly");
+    session->close();QTRY_VERIFY(!session->ready());QVERIFY(!action->enabled);QTRY_VERIFY(currentPicker()==nullptr);
+    QTRY_COMPARE(window->findChildren<QObject *>("pdfExportDialog").size(),0);
+  }
+
   void classicSaveAsPickerWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900);
     window->setProperty("designMode", false); window->setProperty("scaleMode", false);
@@ -850,19 +1029,7 @@ private slots:
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
     QCOMPARE(picker->property("fileMode").toInt(),2);
     QCOMPARE(picker->property("selectedFile").toUrl(),QUrl::fromLocalFile(source));
-    const auto fileNameField = [&]() -> QQuickItem * {
-      // Reopening a platform dialog can retain hidden QObject-owned controls.
-      // Select its currently rendered surface, not the first historical child.
-      for (auto *item:window->findChildren<QQuickItem *>("fileNameTextField")) {
-        if (!item->isVisible() || !item->window() || !item->window()->isVisible()) continue;
-        bool opening=false;
-        for (auto *owner=item->parent(); owner && owner!=window; owner=owner->parent())
-          if (owner->property("opened").isValid() && !owner->property("opened").toBool()) opening=true;
-        if (!opening) return item;
-      }
-      return nullptr;
-    };
-    QQuickItem *filename=nullptr; QTRY_VERIFY((filename=fileNameField()));
+    QQuickItem *filename=nullptr; QTRY_VERIFY((filename=visibleFileNameField()));
     auto *surface=filename->window(); QVERIFY(surface);
     // The public Item fallback shares the application window. A separate
     // quick dialog window can steal initial file selection on activation.
@@ -878,35 +1045,12 @@ private slots:
     };
     const auto original = bytes(source); QVERIFY(!original.isEmpty());
     const auto target = temporary.path()+"/另存 UI.docx";
-    const auto roleButton = [&](QQuickItem *parent, int role) -> QQuickItem * {
-      const auto visit = [&](auto &&self, QQuickItem *item) -> QQuickItem * {
-        // Read the existing attached object: platform-generated standard
-        // buttons do not necessarily have a QML context importing its type.
-        // No private Qt header/API or translated button text is required.
-        if (item->isVisible() && item->isEnabled())
-          for (auto *attached:item->children())
-            if (QByteArray(attached->metaObject()->className())=="QQuickDialogButtonBoxAttached" &&
-                attached->property("buttonRole").toInt()==role) return item;
-        for (auto *child:item->childItems()) if (auto *match=self(self,child)) return match;
-        return nullptr;
-      };
-      return visit(visit,parent);
-    };
-    const auto pressButton = [](QQuickItem *button) {
-      // A freshly opened fallback dialog can expose its QObject buttons
-      // before the first frame has laid them out. Click the rendered geometry.
-      button->ensurePolished();
-      QVERIFY(!button->window()->grabWindow().isNull());
-      QVERIFY(button->width()>0 && button->height()>0);
-      QTest::mouseClick(button->window(),Qt::LeftButton,{},
-                       button->mapToScene(QPointF(button->width()/2,button->height()/2)).toPoint());
-    };
     // Select a real filter with keyboard input, then paste a Unicode filename
     // into the platform fallback's actual text field. Calling accept() would
     // bypass the behavior and overwrite confirmation this test must exercise.
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     QQuickItem *filter=nullptr;
     for (auto *item:filename->parentItem()->childItems())
       if (QByteArray(item->metaObject()->className()).contains("ComboBox")) filter=item;
@@ -917,9 +1061,9 @@ private slots:
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
     QTRY_COMPARE(filename->property("text").toString(),QFileInfo(target).fileName());
-    QQuickItem *saveButton=nullptr; QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0)));
+    QQuickItem *saveButton=nullptr; QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0)));
     capture("classic-save-as-docx-selection",true,filename->window());
-    pressButton(saveButton);
+    pressRenderedButton(saveButton);
     auto *warning=window->findChild<QObject *>("saveAsFormatWarning"); QVERIFY(warning);
     QTRY_VERIFY(warning->property("visible").toBool());
     QCOMPARE(saved.size(),0); QVERIFY(!QFile::exists(target));
@@ -941,7 +1085,7 @@ private slots:
       capture(QString("classic-save-as-warning-%1-%2-%3-%4").arg(config[0]).arg(config[1]).arg(config[3]).arg(config[4]));
     }
     configure(0,0,false,false,"en"); window->resize(1440,900);
-    auto *docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressButton(docxButton);
+    auto *docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressRenderedButton(docxButton);
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000); QVERIFY(saved.last().first().toBool());
     QCOMPARE(QFileInfo(session->documentUrl().toLocalFile()).canonicalFilePath(),QFileInfo(target).canonicalFilePath());
     QVERIFY(!session->dirty());
@@ -952,22 +1096,22 @@ private slots:
     // it first and prove neither the bytes nor the save acknowledgement change.
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     capture("classic-save-as-existing-target-before-confirm",true,filename->window());
     QTRY_VERIFY(picker->property("selectedFile").toUrl().isLocalFile());
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     QQuickItem *noButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((noButton=roleButton(quick->contentItem(),6))) return true;
+          if ((noButton=standardRoleButton(quick->contentItem(),6))) return true;
       return false;
     })());
     capture("classic-save-as-overwrite-confirmation",true,noButton->window());
-    pressButton(noButton);
+    pressRenderedButton(noButton);
     QCOMPARE(saved.size(),1); QCOMPARE(bytes(target),targetBefore);
     if (picker && picker->property("visible").toBool()) {
-      QTRY_VERIFY((filename=fileNameField()));
+      QTRY_VERIFY((filename=visibleFileNameField()));
       QTest::keyClick(filename->window(),Qt::Key_Escape);
     }
     QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
@@ -975,36 +1119,36 @@ private slots:
     session->paste(" UI overwrite 中文"); QVERIFY(session->dirty());
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((filename=visibleFileNameField()));
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     QQuickItem *yesButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+          if ((yesButton=standardRoleButton(quick->contentItem(),5))) return true;
       return false;
     })());
-    pressButton(yesButton);
+    pressRenderedButton(yesButton);
     QTRY_VERIFY(warning->property("visible").toBool());
     // Cancelling the format warning is another no-save boundary, even after
     // the destination's overwrite choice has already been confirmed.
-    auto *cancelFormat=findItem("saveAsFormatCancel"); QVERIFY(cancelFormat); pressButton(cancelFormat);
+    auto *cancelFormat=findItem("saveAsFormatCancel"); QVERIFY(cancelFormat); pressRenderedButton(cancelFormat);
     QTRY_VERIFY(!warning->property("visible").toBool());
     QCOMPARE(saved.size(),1); QCOMPARE(bytes(target),targetBefore); QVERIFY(session->dirty());
     QTRY_VERIFY(document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((filename=visibleFileNameField()));
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     yesButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+          if ((yesButton=standardRoleButton(quick->contentItem(),5))) return true;
       return false;
     })());
-    pressButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
-    docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressButton(docxButton);
+    pressRenderedButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
+    docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressRenderedButton(docxButton);
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(),2,10000); QVERIFY(saved.last().first().toBool());
     QVERIFY(!session->dirty()); QVERIFY(bytes(target)!=targetBefore); QCOMPARE(bytes(source),original);
     QTRY_VERIFY(document->hasActiveFocus());
@@ -1023,39 +1167,39 @@ private slots:
     const auto guardedOdt=bytes(odtTarget);
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((filename=visibleFileNameField()));
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     yesButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+          if ((yesButton=standardRoleButton(quick->contentItem(),5))) return true;
       return false;
     })());
-    pressButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
-    auto *odtButton=findItem("saveAsUseOdt"); QVERIFY(odtButton); pressButton(odtButton);
+    pressRenderedButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
+    auto *odtButton=findItem("saveAsUseOdt"); QVERIFY(odtButton); pressRenderedButton(odtButton);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QCOMPARE(saved.size(),2);
     QTRY_COMPARE(filterIndex(),0);
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     QTRY_COMPARE(filename->property("text").toString(),QFileInfo(odtTarget).fileName());
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     noButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((noButton=roleButton(quick->contentItem(),6))) return true;
+          if ((noButton=standardRoleButton(quick->contentItem(),6))) return true;
       return false;
     })());
-    pressButton(noButton); QCOMPARE(bytes(odtTarget),guardedOdt); QCOMPARE(saved.size(),2);
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    pressRenderedButton(noButton); QCOMPARE(bytes(odtTarget),guardedOdt); QCOMPARE(saved.size(),2);
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     yesButton=nullptr;
     QTRY_VERIFY(([&] {
       for (auto *win:QGuiApplication::allWindows())
         if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
-          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+          if ((yesButton=standardRoleButton(quick->contentItem(),5))) return true;
       return false;
     })());
-    pressButton(yesButton);
+    pressRenderedButton(yesButton);
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(),3,10000); QVERIFY(saved.last().first().toBool());
     QCOMPARE(QFileInfo(session->documentUrl().toLocalFile()).canonicalFilePath(),odtTarget);
     QVERIFY(!session->dirty()); QCOMPARE(bytes(source),original); QVERIFY(bytes(odtTarget)!=guardedOdt);
@@ -1069,7 +1213,7 @@ private slots:
     QVERIFY(session->documentEpoch()!=epoch); QTRY_VERIFY(!picker || !picker->property("visible").toBool());
     QCOMPARE(saved.size(),3); QCOMPARE(bytes(source),original);
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
-    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=visibleFileNameField()));
     filter=nullptr;
     for (auto *item:filename->parentItem()->childItems())
       if (QByteArray(item->metaObject()->className()).contains("ComboBox")) filter=item;
@@ -1079,23 +1223,23 @@ private slots:
     filename->forceActiveFocus(); QGuiApplication::clipboard()->setText("stale warning.docx");
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     QTRY_VERIFY(warning->property("visible").toBool());
     session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QTRY_VERIFY(!warning->property("visible").toBool()); QCOMPARE(saved.size(),3);
     QVERIFY(!QFile::exists(temporary.path()+"/stale warning.docx"));
     // The File menu is the official primary entry, including its unchanged
     // source order. A palette/menu launch must not steal the modal's focus.
-    auto *fileMenu=findItem("classic-menu-0"); QVERIFY(fileMenu); pressButton(fileMenu);
+    auto *fileMenu=findItem("classic-menu-0"); QVERIFY(fileMenu); pressRenderedButton(fileMenu);
     QQuickItem *menuEntry=nullptr; QTRY_VERIFY((menuEntry=findItem("classic-menu-entry-file.saveAs")) && menuEntry->isVisible());
-    QVERIFY(menuEntry->isEnabled()); pressButton(menuEntry);
+    QVERIFY(menuEntry->isEnabled()); pressRenderedButton(menuEntry);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     QTest::keyClick(filename->window(),Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
     fileMenu->forceActiveFocus(); QVERIFY(!document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
-    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=visibleFileNameField()));
     QTest::keyClick(filename->window(),Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
@@ -1103,7 +1247,7 @@ private slots:
     QGuiApplication::clipboard()->setText("Save As");
     QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
     QTest::keyClick(window,Qt::Key_Return); QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     filename->forceActiveFocus(); QTRY_VERIFY(filename->hasActiveFocus());
     QTest::keyClick(filename->window(),Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
@@ -1116,12 +1260,12 @@ private slots:
     QTRY_VERIFY(session->readOnly()); QVERIFY(action->enabled); document->forceActiveFocus();
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
-    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((filename=visibleFileNameField()));
     filename->forceActiveFocus(); QGuiApplication::clipboard()->setText("readonly copy 中文.odt");
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
     QTRY_COMPARE(filename->property("text").toString(),QString("readonly copy 中文.odt"));
-    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(),4,10000); QVERIFY(saved.last().first().toBool());
     QVERIFY(session->readOnly() && !session->dirty()); QCOMPARE(bytes(readonly),readonlyBytes);
     QVERIFY(QFile::exists(temporary.path()+"/readonly copy 中文.odt"));
