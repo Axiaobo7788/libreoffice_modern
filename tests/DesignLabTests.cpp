@@ -1064,6 +1064,24 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && document->visibleTileCount() > 0 && session->pendingTileCount() == 0, 20000);
     const auto paper = (document->mapToScene(document->documentToItem(QPointF(0,0)) + QPointF(40,40)) * window->devicePixelRatio()).toPoint();
     QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper), QColor(Qt::white), 20000); capture("classic-cjk-font-before");
+    const auto cursorState = [&](const QString &font, const QString &height) {
+      QTRY_COMPARE(family->property("editText").toString(), font);
+      QTRY_COMPARE(size->property("editText").toString(), height);
+      QVERIFY(family->isEnabled() && size->isEnabled() && document->hasActiveFocus());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    };
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier); QTest::keyClick(window, Qt::Key_Right);
+    cursorState("Liberation Serif", "12");
+    for (int i = 0; i < 6; ++i) QTest::keyClick(window, Qt::Key_Right);
+    cursorState("DejaVu Sans", "20"); QTest::keyClick(window, Qt::Key_Left, Qt::ShiftModifier);
+    selected.clear(); session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(), QString("中")); cursorState("DejaVu Sans", "20");
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier); cursorState("DejaVu Sans", "24");
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    for (int i = 0; i < 13; ++i) QTest::keyClick(window, Qt::Key_Right);
+    cursorState("Liberation Serif", "12"); QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_COMPARE(family->property("editText").toString(), QString());
+    QTRY_COMPARE(size->property("editText").toString(), QString());
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
     const auto enter = [&](const QString &id, const QByteArray &value) {
       const auto object = "fontSelectorEditor-" + id; auto *editor = findItem(object); QVERIFY(editor);
@@ -1075,7 +1093,14 @@ private slots:
       QTest::keyClick(window, Qt::Key_Return); QTRY_COMPARE(dispatched.size(), count + 1); QCOMPARE(dispatched.last()[0].toString(), id);
       QTRY_COMPARE(commands->get(id)->value, QString::fromLatin1(value)); QTRY_VERIFY(document->hasActiveFocus());
     };
-    enter("writer.fontName", "Liberation Mono"); enter("writer.fontSize", "18.5");
+    enter("writer.fontName", "Liberation Mono");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(family->property("editText").toString(), QString());
+    QTRY_COMPARE(size->property("editText").toString(), QString()); QVERIFY(session->dirty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));
+    QTRY_COMPARE(size->property("editText").toString(), QString()); QTRY_VERIFY(document->hasActiveFocus());
+    enter("writer.fontSize", "18.5");
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000); capture("classic-cjk-font-edited");
     QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
     QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate); QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));

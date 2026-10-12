@@ -909,6 +909,23 @@ private slots:
     open("mixed script formatting.odt");
     auto *family = commands->get("writer.fontName"), *size = commands->get("writer.fontSize");
     QVERIFY(family && size);
+    // Real script-specific navigation, measured against the pinned Core.
+    // No catalogue value or hidden application bootstrap stands in for state.
+    const auto cursorState = [&](const QString &font, const QString &height) {
+      QTRY_VERIFY(family->enabled && size->enabled);
+      QTRY_COMPARE(family->value, font); QTRY_COMPARE(size->value, height);
+      QVERIFY(!family->indeterminate && !size->indeterminate);
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    };
+    key(1028 | 0x2000); key(1027); cursorState("Liberation Serif", "12");
+    for (int i = 0; i < 6; ++i) key(1027);
+    cursorState("DejaVu Sans", "20"); key(1026 | 0x1000);
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(), QString("中")); cursorState("DejaVu Sans", "20");
+    key(1029 | 0x2000); cursorState("DejaVu Sans", "24");
+    key(1028 | 0x2000); for (int i = 0; i < 13; ++i) key(1027);
+    cursorState("Liberation Serif", "12");
     QVERIFY(commands->trigger("edit.selectAll")); barrier();
     QTRY_VERIFY(family->enabled && size->enabled && family->indeterminate && size->indeterminate);
     QCOMPARE(states.value(".uno:FontHeight"), QString("0"));
@@ -924,6 +941,12 @@ private slots:
       if (!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(owned, evidence + "/native-cjk-" + phase + ".odt")); }
     };
     QVERIFY(commands->setValue(family->id, "Liberation Mono")); barrier();
+    QTRY_COMPARE(family->value, QString("Liberation Mono"));
+    QTRY_VERIFY(size->indeterminate && session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(family->indeterminate && size->indeterminate);
+    QVERIFY(session->dirty()); // Native Modified=false cannot erase an unsaved operation guard.
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
     QTRY_COMPARE(family->value, QString("Liberation Mono"));
     QTRY_VERIFY(size->indeterminate && session->dirty() && !session->dirtyStateUnknown());
     savePhase("family");
