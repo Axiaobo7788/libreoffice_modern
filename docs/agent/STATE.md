@@ -9,17 +9,17 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `fe5649aed8c96a02294726d7103576e5c1ebaa7f` |
+| origin/ui-previews | `52910c69e4757e487ff5c315ee50c7453d12039e` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`ac40e6e5d017d8f58c6645e04a452596faf44d56`。
-最新验证记录：`.local/core-formatting-2026-10-12/final-alignment/verification.json`。
-2026-10-12：完整 CTest **14/14，353.32s**；Writer formatting **18 passed**，
-Design Lab DPR 1/2 各 **29 passed / 298 PNG / 零 QML warnings**，共 596 PNG。
+最新验证应用 source：`dbe0352d8f9afcff2ef850c9251b69fd9c33bb19`。
+最新验证记录：`.local/core-formatting-2026-10-12/final-reset/verification.json`。
+2026-10-12：完整 CTest **14/14，378.41s**；Writer formatting **20 passed**，
+Design Lab DPR 1/2 各 **30 passed / 303 PNG / 零 QML warnings**，共 606 PNG。
 这是 offscreen/software DPR，不是物理高 DPI/Vulkan 验收。Qt 6.11.2 / Dev f48 /
 匹配 headers 与 manifest 未变；后续应用修改必须重新验收，CI 身份单独核对。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
@@ -46,9 +46,10 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | 段落行距 | VERIFIED 有界切片：官方 Format > Spacing 的 1 / 1.5 / 2 native bool、混合段落、Undo/Redo、dirty/save/reopen、readonly/crash、实际菜单鼠标/Return/Space/Accessible/focus 与两皮肤三密度、800/390 窄屏通过。四个预检保存值的 ODT line-height 精确为 100/115/150/200%；1.15 缺 state subscription、通用对话框继续 disabled |
 | 段落间距 | VERIFIED 有界切片：官方 Increase/Decrease、native enabled/disabled、零/5670 twips 上限/混合选区、Undo/Redo、confirmed dirty、四次保存重开、readonly/crash 与真实 QML 点击/横向导航/Return/Accessible 通过。ODT 上下间距均为 57/114/57/0 twips，正文精确保留；success=false 不被误用为未修改证明。任意输入/保护区未验收 |
 | 列表层级缩进 | VERIFIED 有界：原 Increment/Decrement 入口仅在已观察 native 列表上下文与 enabled 状态开放；mouse/Space、Undo/Redo、dirty、两类列表保存重开及最大层级通过。ODT 深度为 2/2 和 10/10、原文保留；实际只读 native false 与注入旧回调均不绕过禁用。普通段落缩进 PARKED，未虚构宽度边界 |
+| 清除直接格式 | VERIFIED 有界：原官方 ResetAttributes toolbar/menu/palette 与 Ctrl+M，native availability/readonly/crash，组合字体/对齐/行距/level-2 list、collapsed 当前词、Undo/Redo 和七份保存 ODT 的原文/命名样式/fr-FR/link 保留均通过；Core no-op ModifiedStatus=true 仍保留 dirty/关闭保护，表格/保护/RTL NOT RUN |
 | 段落对齐 | VERIFIED 有界普通 LTR：左/中/右/两端对齐 argument-free 与 native bool 同步，mixed 全 false、cursor、Undo/Redo、dirty、四次保存重开、readonly/crash/错误状态和实际 QML mouse/Tab/Return/Accessible/Ctrl+J 通过；ODT start/center/end/justify、原文精确。RTL/保护区/特殊 HTML NOT RUN |
 | 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
-| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：2599d8e 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
+| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：582a83d 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 最新证据与历史边界
@@ -58,9 +59,12 @@ native 回调与 typed 参数、连续三次保存、readonly/kill/restart、实
 以及两 DPR 的完整图像/日志索引。首轮完整回归 **13/14** 的空白画布失败、修复前
 滚动位置 25349.2 的确定性失败、save-copy 的 dirty unknown 与 stale-lock 只读发现均保留；
 后来 PASS 不删除这些负面证据。封存 self-review 位于该根目录。
-外部 Feature 二审 **PARKED**：尚未定位 Human 指定固定 Reviewer；已有图片联调
-会话身份不能自行等同长期 Reviewer。RESUME WHEN：提供/确认固定会话定位后，提交
-增量原始证据；不阻塞 Core 字体目录与其他 Writer READY 功能。source504 字体五图、sourcebb45801 样式五图与 source09dd849 列表四图已通过现有 publisher 的 prepare/报告/PNG 校验发布到独立 ui-previews（没有伪称完整 CLI dry-run）。source13a9f13 行距五图亦已发布；source55529ee 段落间距五图也已通过相同校验发布，含初始/增大/重开/混合/只读；[段落间距 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/55529ee7d176a1ccb4c10166a251bdd06f6197e5/manifest.json)。[最新行距 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/manifest.json)。
+固定 Reviewer 已由 Human 定位，sourceac 的外部格式二审 **VERIFIED 有界通信 / PARTIAL 增益**：
+实际 4 PNG、两次发送与完整回复，新增组合 ResetAttributes 回归意见，native no-op 证据后
+撤回 clean-state 建议。新 sourcedbe 实现未再送二审；Human 完整视觉仍 HOLD。
+私有定位、封存自评、真实聊天和网页 JPEG 位于 `.local/core-formatting-review-2026-10-12/`，
+不提交会话 ID/全文。旧 Reviewer PARKED 已解除，不构成其他 Writer 任务的依赖。
+source504 字体五图、sourcebb45801 样式五图与 source09dd849 列表四图已通过现有 publisher 的 prepare/报告/PNG 校验发布到独立 ui-previews（没有伪称完整 CLI dry-run）。source13a9f13 行距五图亦已发布；source55529ee 段落间距五图也已通过相同校验发布，含初始/增大/重开/混合/只读；[段落间距 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/55529ee7d176a1ccb4c10166a251bdd06f6197e5/manifest.json)。[最新行距 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/13a9f13e53fb9279d5e5067a4a5ec14d0b3cda4f/manifest.json)。
 
 以下为 source `848416d1a8d5c7c3ee13d420b40b9bec9ec32e18` 的历史结果，不能冒充最新源码：
 
@@ -87,7 +91,7 @@ Design Lab 实际 offscreen/software DPR 1/2 各 **21 passed / 232 PNG / 零 QML
   图标和分隔符历史。Dev f48 与 release tag `8ca8d55c161d602844f5428fa4b58097424e324e`
   不同；原始 XML/114 SVG 一致不能推导完整二进制等价。
 - Flutter 原备份、恢复 clone 和 baseline worktree 的 CMake 测量修改保留；
-  preview worktree / ui-previews 独立，不参与代码合并。完整矩阵仅本地，三十四张精选截图按各自源码身份远端发布。
+  preview worktree / ui-previews 独立，不参与代码合并。完整矩阵仅本地，精选截图按各自源码身份远端发布。
 
 ignored 证据不会随 clone 分发；无证据时普通恢复应 PARTIAL，严格恢复应失败。
 审计保存日志/哈希不是重新执行测试，不能用聊天摘要补成 PASS。
@@ -128,16 +132,24 @@ Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格�
 4. Bullets / numbering；
 5. Paragraph formatting / spacing。
 
-最高价值 READY：清除直接格式的真实工作流。ResetAttributes 为官方 argument-free /
-EnabledPayload；独立 native 探针已完成直接格式→清除→Undo/Redo→四次保存重开，
-ODT 确认 18.5/18.5 与原命名样式 12/18 往返，样式和原文保留。预检 PARTIAL，
-尚未接通 UI。新增受控边界 probe 的四份 ODT 又证实所有非空文本的 fr-FR、
-受控 hyperlink、原文/命名样式与 direct/reset/Undo/Redo 字号保留；真实只读的 native
-Reset state=disabled，前端拒绝分发且 dirty=false。direction callback 未观察，不宣称方向状态验证。
-最高 READY：最小真实 Registry/toolbar/Ctrl+M 切片，补 collapsed/no-op、state lifecycle、
-实际控件/focus/Accessible 与对应全回归；table/list/protected/RTL 仍未验收。
-证据与文件哈希：`.local/core-formatting-2026-10-12/reset/preflight-index.json`。
-这不是 Feature DONE；不得把 probe 的成功当成真实 selector/toolbar 已实现。
+清除直接格式的有界用户工作流已 **DONE**：source `dbe0352` 的完整回归与两 DPR
+实际 UI 通过，七份新保存 ODT 独立检查组合属性/光标词范围/Undo/Redo/保存重开。
+Core 原生 no-op dirty 不被手工消除；之前失败保留在 `.local/core-formatting-2026-10-12/reset/`。
+完整 Feature 的表格/保护/RTL 仍 NOT RUN，Milestone 不升级。
+
+重新调度最高价值 READY：**Strikeout 的真实字符格式切片**。继承字体 bootstrap、
+样式更新 availability 和普通段落缩进仍缺安全契约，不能伪造状态接通。Strikeout 是
+已存在的官方 Formatting 入口；25.8.3.2 的 SvxCrossedOutItem Toggle 与 Kit IsActivePayload
+已核对。sourcedbe 的受控 native 预检实际 on/Undo/Redo/off、confirmed dirty、四次保存
+和重开通过；ODF solid/none 与原文/命名样式/font/fr-FR/link 保留已独立检查。
+证据 `.local/core-formatting-2026-10-12/strikeout/preflight/verified.json`；Registry、mixed/cursor、
+readonly/crash 与实际 QML 仍 READY / NOT IMPLEMENTED。这是预检 Task，不是 Feature DONE。
+
+策略复盘：本轮新增可用清除格式能力与组合安全验证，没有转回视觉/治理小项。
+前三产品瓶颈仍是原生初始字体状态、样式管理/任意段落格式、完整 Classic/平台验收。
+对官方 getCommandValues 的 Writer/lokhelper 扩展检查再次确认没有通用 FontHeight 或
+StyleUpdateByExample state 查询；源码证据在 `.local/core-formatting-2026-10-12/state-research/`。
+未用目录替代 selection state，也未采用隐藏光标移动。
 
 普通段落缩进 **PARKED**：两次实际 native 边界实验在第 16 次增加后仍报告 enabled，
 保存左边距 14.1752in，caret 横坐标被页面宽度夹住；官方 IsMoveLeftMargin 读取
@@ -186,8 +198,8 @@ Classic/平台完整验收。当前未闭合 Milestone，不把这些切片合�
 独立确认两段的 2/2、2/2、10/10 深度与原文，readonly/nested PNG 已查看。
 五张精选图经现有 publisher prepare / 全报告 / PNG 检查发布；CLI dry-run NOT RUN。
 [列表层级 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/0a8c3b34f7b6b56f28184c92b66b531e5ce746a9/manifest.json)。
-自主重新排序：下一 READY 为 paragraph alignment，普通缩进/样式更新/初始 font/固定 Reviewer
-各自 PARKED；本 Milestone 仍 PARTIAL，不因局部 Task DONE 停止。
+自主重新排序：下一 READY 为 paragraph alignment，普通缩进/样式更新/初始 font
+各自 PARKED；固定 Reviewer 的历史 PARKED 已在本次解除；本 Milestone 仍 PARTIAL，不因局部 Task DONE 停止。
 
 段落对齐随后闭合：sourceac40e6e 全回归 14/14，formatting 18，29/298 各 DPR；
 四份 ODT 与两端对齐 PNG 已另行检查。新增 Justify 与既有三命令统一 native state/lifecycle
@@ -197,7 +209,7 @@ Task DONE 后已重排并执行 ResetAttributes native 预检，没有把完整 
 清除格式的 readonly/language/link native 预检随后通过，UI/failure lifecycle 仍 READY，
 固定 Reviewer/Human 门禁不阻塞它。
 
-本次持续会话在资源/上下文恢复边界收尾：所有应用改动已提交并逐里程碑全回归，
+此前 sourceac 持续会话在资源/上下文恢复边界收尾：所有应用改动已提交并逐里程碑全回归，
 正常 FF 推送 main 与精选证据；当前 sourceac 无额外应用 diff。清除格式只到原生预检，
 整个授权方向仍有 machine-actionable READY 工作，未宣称 Feature/Milestone DONE 或全局无任务。
 下次从 main/STATE/严格恢复检查继续该最高 READY，而不是重复迁移/图标/治理。
@@ -224,3 +236,11 @@ Qt 主线决定已完成；仍需 Human 决定完整 Classic 视觉基线和重�
 全文无障碍、高级 IME、平台实机、物理高 DPI/Vulkan 与 clean Core CI /
 发行依赖法律条件继续保留。正常已授权开发分支同步不再逐提交请示。
 会话资源结束保存提交/身份/证据后停止；没有退出后持续运行的后台服务。
+
+
+2026-10-12 清除格式当前检查点：source `dbe0352`，本地 full evidence 与每张 PNG 哈希
+见最新 verification.json。现有 publisher prepare 校验两份完整报告、PNG/尺寸/大小后，
+[五图 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/dbe0352d8f9afcff2ef850c9251b69fd9c33bb19/manifest.json)
+独立发布；CLI dry-run NOT RUN，不把复用 prepare 叫成完整 CLI 执行。
+当前 main 的远端推送与 hosted CI 按对应 HEAD 单独核对；软件 DPR 不等于实机验收。
+Task DONE 后已执行下一 Strikeout native 预检，持续自治仍 ENABLED。

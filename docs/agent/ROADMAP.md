@@ -79,15 +79,15 @@ flowchart TD
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 sourceac40e6e 两 DPR 共 596 PNG 在本地；source504 字体五图 / sourcebb 样式五图 / source09 列表四图 / source13 行距五图 / source555 段落间距五图 / source0a8 列表层级五图 / sourceac 对齐五图已精选发布，完整矩阵不进 Git。v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 sourcedbe0352 两 DPR 共 606 PNG 在本地；source504 字体五图 / sourcebb 样式五图 / source09 列表四图 / source13 行距五图 / source555 段落间距五图 / source0a8 列表层级五图 / sourceac 对齐五图 / sourcedbe 清除格式五图已精选发布，完整矩阵不进 Git。v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
-| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) sourceac40e6e 的 native/QML 字体、原生目录、现有段落样式、默认列表、1/1.5/2 行距、段落间距增减和列表层级 1–10 与普通 LTR 四种对齐切片通过；完整 CTest 14/14，formatting 18 passed，两 DPR 596 PNG。继承样式文档初始 font state PARKED；样式更新 availability/Undo 与名称本地化、普通段落缩进、清除直接格式完整工作流、1.15/任意段落间距/高级列表和复杂脚本仍未闭合。DONE 只指有界文本切片，不是整个 Font Feature 或 Milestone 完成 |
+| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) sourcedbe0352 的 native/QML 字体、原生目录、现有段落样式、默认列表、1/1.5/2 行距、段落间距增减和列表层级 1–10 与普通 LTR 四种对齐及清除直接格式切片通过；完整 CTest 14/14，formatting 20 passed，两 DPR 606 PNG。继承样式文档初始 font state PARKED；样式更新 availability/Undo 与名称本地化、普通段落缩进、清除格式的表格/保护/RTL、Strikeout UI、1.15/任意段落间距/高级列表和复杂脚本仍未闭合。DONE 只指有界文本切片，不是整个 Font Feature 或 Milestone 完成 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
 | Governance | 本轮 27 项恢复测试保留原 19 项并覆盖三分支/main 正常 FF、竞争/回退/缺引用/重复与未知活动引用；4 项图标提取及真实 Mermaid 解析通过。[静态 CI](../../.github/workflows/static-quality.yml) 的历史 push/PR 已实际通过，当前 HEAD 运行另核对；Node 24 Actions 固定 SHA，hosted 不替代 Core/GUI |
-| Reviewer | [Chrome 实验](chrome-review.md)：有限文字闭环和 2026-10-11 PNG/JSON、四图对照及完整回复读取 VERIFIED；固定长期 Reviewer 的增益/稳定性仍 PARTIAL。本轮新评审 NOT RUN，不表示后台运行 |
+| Reviewer | [Chrome 实验](chrome-review.md)：有限文字闭环和 2026-10-11 PNG/JSON、四图对照及完整回复读取 VERIFIED；固定长期 Reviewer 的增益/稳定性仍 PARTIAL。2026-10-12 固定 Reviewer 实际四图和一次澄清已完成，新增组合清除格式测试意见与 native no-op 修订；新清除实现二审 NOT RUN，不表示后台运行 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

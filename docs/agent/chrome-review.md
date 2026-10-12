@@ -234,3 +234,26 @@ fixture 字段代码核对；前者已在 parity 台账，后者是已声明 fix
 ignored `.local/chrome-image-review-2026-10-11/` 保存材料哈希、真实请求/答复、
 封存自评、来源清单、选择器失败、路径对照、重载计数和网页 JPEG。恢复时缺少这些
 证据须降级，不能仅凭本报告重新声称实际实验 VERIFIED。
+
+## 固定 Reviewer 的格式功能二审 — 2026-10-12
+
+Human 已明确给出固定既有 Reviewer 对话；定位只保存到 ignored
+`.local/core-formatting-review-2026-10-12/fixed-reviewer.json`，不在版本库暴露私人 ID。
+本次复用该对话，没有创建替代对话、改动账号设置或覆盖草稿。发送前已封存 Codex
+自评；资料仅含原始增量目标、source `ac40e6e`、官方依据、实际四张受控 PNG 与必要测试。
+
+**通信与实际图片观察 VERIFIED**：4 个上传完成并出现在已发送消息中；两次请求、
+两份完整回复均从真实网页读取。模型提及未在提示披露的文件名、空字体字段、空心项目
+符号、选中对齐和状态栏，已对照实际像素。官方图来自 Dev f48/GTK3/X11/DPI96，
+Qt 图来自 sourceac/offscreen/software DPR1，跨 toolkit 有效 scale 仍未完全校准。
+
+**审查增益 PARTIAL**：新有效意见是 Clear Direct Formatting 与现有字体、对齐、
+行距、嵌套列表一起验证，而非只检查字号；随后真实 Core 保存证据支持这一回归需求。
+初始继承字体状态、Classic 结构差距是已知项，不记作新发现。Reviewer 曾建议 no-op
+必须保持 clean；一次澄清给出实际 ModifiedStatus=true、Undo=disabled 后，它明确撤回
+该要求，接受 native dirty 与关闭保护。未把它的 PASS 当作测试或 Human 产品验收。
+
+本次在“初评 + 一次澄清”后停止。新 Clear Direct Formatting 实现未送二审，不能声称
+Reviewer 已验收它；完整 Classic/Human 视觉仍 HOLD，长期稳定性仍 PARTIAL。
+完整请求/答复、发送状态、封存自评、4 PNG 哈希、网页 JPEG 和 `result.json` 都在上述
+ignored 目录。缺失本地记录时须降级；私人聊天全文不提交 Git，也没有后台循环。
