@@ -13,6 +13,9 @@
 #include <qpa/qplatforminputcontext.h>
 #include <qpa/qplatformintegration.h>
 #endif
+#ifdef LM_HAS_FCITX_CANDIDATES
+#include <fcitxqtinputcontextproxy.h>
+#endif
 #include <QFile>
 #include <QInputMethodEvent>
 #include <QItemSelectionModel>
@@ -318,6 +321,30 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(
         QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
         QString("pinyin"), 3000);
+#ifdef LM_HAS_FCITX_CANDIDATES
+    // Observe this test window's actual Fcitx candidate identities. Prediction
+    // ranking is user/dictionary dependent; Space does not necessarily mean
+    // the phrase this test intends to commit.
+    const auto candidateProxies =
+        context->findChildren<fcitx::FcitxQtInputContextProxy *>();
+    QCOMPARE(candidateProxies.size(), 1);
+    auto *candidateProxy = candidateProxies.first();
+    QVERIFY(candidateProxy->isValid());
+    QStringList candidateWords;
+    auto candidateConnection = connect(
+        candidateProxy, &fcitx::FcitxQtInputContextProxy::updateClientSideUI,
+        this, [&](const fcitx::FcitxQtFormattedPreeditList &, int,
+                  const fcitx::FcitxQtFormattedPreeditList &,
+                  const fcitx::FcitxQtFormattedPreeditList &,
+                  const fcitx::FcitxQtStringKeyValueList &items, int, int, bool,
+                  bool) {
+          candidateWords.clear();
+          for (const auto &item : items)
+            candidateWords.append(item.value());
+        });
+    auto disconnectCandidates =
+        qScopeGuard([&] { disconnect(candidateConnection); });
+#endif
     QSignalSpy rejected(view, &lm::ModernDocumentView::inputMethodRejected);
     auto native = [&](uint keyval, int qtkey, QString text) {
       // GUI automation shares the desktop. Reacquire only our test window
@@ -347,6 +374,26 @@ private slots:
                                   expected, 3000);
       }
     };
+    auto commitCandidate = [&](const QString &phrase) {
+#ifdef LM_HAS_FCITX_CANDIDATES
+      QTRY_VERIFY_WITH_TIMEOUT(candidateWords.contains(phrase), 3000);
+      const auto index = candidateWords.indexOf(phrase);
+      qInfo() << "Fcitx selected actual candidate" << phrase << "index" << index;
+      if (index == 0) {
+        native(0x20, Qt::Key_Space, " ");
+      } else {
+        auto reply = candidateProxy->selectCandidate(index);
+        QTRY_VERIFY_WITH_TIMEOUT(reply.isFinished(), 3000);
+        QVERIFY(!reply.isError());
+      }
+      metrics["fcitxCandidateIdentityVerified"] = true;
+#else
+      // Preserve the original native Space path and all content assertions
+      // when the optional candidate API SDK is absent; never fake its result.
+      native(0x20, Qt::Key_Space, " ");
+      metrics["fcitxCandidateIdentityVerified"] = false;
+#endif
+    };
     compose("nihao");
     QTRY_VERIFY2_WITH_TIMEOUT(
         !view->preedit().isEmpty(),
@@ -356,11 +403,11 @@ private slots:
     metrics["fcitxPreedit"] = view->preedit();
     screenshot("fcitx-composition");
     QVERIFY(!view->inputMethodQuery(Qt::ImCursorRectangle).toRectF().isEmpty());
-    native(0x20, Qt::Key_Space, " ");
+    commitCandidate(QStringLiteral("你好"));
     QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
     QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("你好"), 3000);
     compose("shijie");
-    native(0x20, Qt::Key_Space, " ");
+    commitCandidate(QStringLiteral("世界"));
     QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
     QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("世界"), 3000);
     compose("quxiao");
