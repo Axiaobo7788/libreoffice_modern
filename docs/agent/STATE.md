@@ -9,35 +9,34 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `e85bed838dcc65fdb49660eb98b3639bc7fc0655` |
+| origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`dd815c3b872bb56ccac3aa342978a8855de36a34`。
-最新验证记录：`.local/table-continuation-verification-2026-10-13.json`。
-2026-10-13：在 sourcea4 的 guarded Table 删除工作流上，新增 test-only 紧邻路径：
-删除2×2整表及1×1最后一列后，不点击/导航/refocus，实际英文ZX、Fcitx取消/你好、
-文本Undo/Redo与十份严格ODT保存重开通过。targeted-1 的准备上下文失配及后续失败保留；
-targeted-2 加强实际Beta段落/caret同步后5/5，原删除后焦点和内容断言未放宽。
-新完整隔离Wayland/private DBus/Fcitx CTest16/16，720.16s；Writer13、Foundation18、
-TableStructure10、TableDelete9、formatting24、input11、A11y8 passed。增量全target构建PASS。
-应用实现与Design Lab仍精确对应`a4d6a216f707fbbb665e80fa9034925a2dff26d5`；没有生产改动。
-DPR1本次完整执行51/388PNG/零QMLwarning，报告实际render identity a4；DPR2本次NOT RUN，
-保留a4历史51/388PNG/零warning基线，不能冒充dd的新执行。索引核验776PNG、49保存、
-5export、15image、182table文件。恢复检查现允许已证明非视觉测试改动复用原始视觉身份，
-仍强制新完整CTest，36项故障测试PASS；生产/资源/DesignLab/fixture变化或坏hash仍拒绝。
-固定Reviewer已实际看四张a4图，一次有证据澄清后撤回立即输入的REVISE；当时full Gate仍HOLD，
-后续本机PASS不表示Reviewer执行。其跨操作Undo建议另以native英文/IME/删除/恢复表格/Redo
-十份ODT独立核验；不是combined GUI/Fcitx chain验收，没有第三次网页循环。
-普通basic Table v1有界机器出口成立，完整Table/Classic/Writer PARTIAL，Human视觉HOLD。
-wasModified仍为执行前快照，success=false可确实修改；dirty/保存保护不按回执清除。
-source264超时、sourcebd3 Save As初选失效及所有新负面证据保留，初选可靠性PARKED。
+最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
+最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
+2026-10-13：图片环绕已从native预检连接为真实有界工作流：六个原Format > Wrap入口，
+前后端epoch/graphic ID/generation/availability与独立readonly fence；无猜测参数或checked值。
+完整隔离Wayland/private DBus/Fcitx CTest17/17，795.76s；Writer13、Foundation18、ImageWrap10、
+TableStructure10、TableDelete9、formatting24、logic15、input11、A11y8 passed。
+全target重新configure/build PASS；当前source的software offscreen DPR1/2均55/408PNG/零QMLwarning，
+两次都是新执行，共816PNG，没有借用旧Table render identity。索引同时核验
+47 ODT/2 DOCX、5 exports、116 image、182 table文件及binary hashes。
+六种native history/dirty/save/reopen、ack前立即Save、readonly/stale/duplicate/kill与实际
+mouse/Return/Space/palette/focus/Accessible/390 Touch HC通过。Void success=false仍可能修改，
+显示可见警告而非清dirty；timeout/真正错误仍error。重开writing-mode/background默认物化
+等价仍PARTIAL；原严格ODF失败保留，不声称任意graphic/style/RTL fidelity。
+ui-1错误点击长菜单屏幕外delegate、ui-2 palette首项其实是disabled Strikethrough的失败保留；
+以实际导航/target identity/viewport同步修正测试，原效果断言保留。brief owned Ninja重叠亦保留，
+已串行重建。前次source264超时、sourcebd3 Save As初选失效不因新PASS抹除。
+本次环绕外部Reviewer NOT RUN；先前Table二审不能冒充本Feature验收。Human完整视觉HOLD。
+普通selected PNG wrap v1有界机器出口成立，完整Image/Table/Classic/Writer PARTIAL；
 物理HiDPI/nativeGTK/Vulkan NOT RUN；架构ACCEPT WITH CONDITIONS。
-当前精选视觉仍为未变a4五图，publisher完整CLI本次NOT RUN。
-[删除切片 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/a4d6a216f707fbbb665e80fa9034925a2dff26d5/manifest.json)。
+精选环绕图使用既有publisher prepare/报告/PNG核验；完整CLI dry-run NOT RUN。
+[环绕切片 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/648290acb6a70def9abbbc40ca3c189b6f119644/manifest.json)。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -139,16 +138,30 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Selected image wrapping becomes usable with native context, Undo/Redo and save/reopen**。
-普通basic Table v1已达到有界机器出口：插入/行列增删、native cells与真实IME、history/dirty/
-保存重开/readonly/失败及原菜单UI均有证据；advanced merge/nested/protected、完整Table和Human
-视觉仍PARTIAL/HOLD。不把这些高级边界无限串成basic出口前置。
-最高 READY：图片选区callback身份与输入队列失效/readonly契约；先证明guard，再连接原Format > Wrap。
-六个official无参数槽release/Dev处理切片一致，30份native ODT的wrap/anchor/像素/正文/history
-已独立验证；重开后的writing-mode/background默认物化等价尚未证明，严格失败保留，fidelity PARTIAL。
-`getSelectionType`是clipboard transferable，不是当前图片身份；reset后SVG仍导出选区，不能用它
-作fresh对象guard。精确同步API候选PARKED，继续调查既有serialized callback/input fence路径。
-证据`.local/image-wrap-preflight-2026-10-13/`；应用环绕入口仍disabled，未把preflight当真实UI功能。
+当前 Active Milestone：**Manual page breaks become usable through Classic controls and saved document layout**。
+最高READY：原Standard/Insert菜单的 InsertPagebreak 无参数槽；先核对官方文本处理、
+native availability、实际分页/Undo/Redo/dirty/save/reopen和readonly，再连接现有Registry/入口。
+它能增加真实文档布局能力，避免反复图标/间距polish；不会猜通用InsertBreak对话框参数。
+
+STATUS: PARKED — 普通图片锚定的当前状态/availability契约。
+REASON: 三个实际无参数槽可修改anchor，但145 native回调没有anchor状态；六个官方
+anchor getCommandValues均null，pinned UNO payload列表没有相应项。不能用最后请求伪造checked。
+ATTEMPTED: release8ca/Devf48 basesh与原popup哈希一致；三个native流程15ODT的anchor、
+正文/链接/图片字节与像素/history通过；原no-op与过早回执实验保留并修正；实际callback
+availability barrier后仍无状态，再查询六个官方getCommandValues。应用API/UI/readonly NOT RUN。
+RESUME WHEN: 受支持的当前anchor/availability接口或匹配Core明确提供callback，可验证guard、
+readonly和布局；ToPage/ToFrame在LOK中明确disabled，不擅自开放。完整Image仍PARTIAL。
+证据`.local/image-anchor-preflight-2026-10-13/parked-contract.json`；原web.find无匹配的
+“处理器缺失”推断已撤回，直接pinned文件找到实现，初始记录与更正均保留。
+
+### Image wrapping v1出口与 Strategic Review — 2026-10-13
+
+新增用户能力是选中嵌入PNG后真实设置六种环绕，撤销重做、立即保存及重开；不是按钮fixture。
+六API与四真实UI输入路线、保存ODF/像素/正文/布局和失败保护已闭合普通有界工作流。
+当前前三瓶颈为**图片锚定/布局管理、Classic结构/行为、复杂表格/样式管理**。
+不让没有native checked值或任意RTL/style fidelity无限阻塞普通v1出口；这些仍PARTIAL。
+锚定优先于再修图标/间距，因为已有官方入口、明确三个LOK支持槽和可验证ODF，直接增加布局能力。
+READY仍存在，Feature checkpoint不结束自治；外部环绕review/Human视觉不阻塞独立native研究。
 
 ### Basic Table v1出口与 Strategic Review — 2026-10-13
 

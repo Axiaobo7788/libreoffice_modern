@@ -623,3 +623,28 @@ ZX你好; ten ODT checked. This is native evidence, not a combined GUI chain cla
 Ordinary basic Table v1 bounded machine exit is reached; full Table/Writer/Classic PARTIAL,
 Human visual HOLD. Next product focus is original Format > Wrap: six native slots/30 ODT verified
 in preflight, but current object guard/readonly/UI and unrelated-style fidelity are not yet closed.
+
+## Guarded selected-image wrapping v1 — 2026-10-13
+
+Source `648290acb6a70def9abbbc40ca3c189b6f119644` connects the original Format > Wrap None/Parallel/Optimal/Before/After/Through
+identities and order. No original source metadata, visibility or sequence was changed; only the six
+Registry mappings are connected. Background/Contour/AnchorOnly/TextWrap remain disabled fixtures.
+Native state is availability only; no fake current-mode checkmark. Fresh graphic ID/generation/epoch,
+readonly, single pending and helper/save boundaries are independently guarded.
+
+New HIGH CTest17/17 (795.76s), ImageWrap10, Foundation18 and Writer13 pass. Fresh current-source
+software DPR1/2 each55/408PNG/zeroQMLwarnings; four real UI rows cover mouse/Return/Space/palette,
+actual image canvas, history/save/reopen, focus/Accessible and390 MD3 Touch Dark HC readonly.
+Six native API modes plus immediate-save-before-ack independently validate ODT wrap, anchor,
+geometry, original body/links and PNG bytes/pixels. Void false remains an unconfirmed visible warning
+with unsaved protection, not evidence of failure or unchanged state.
+[Six representative actual UI images](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/648290acb6a70def9abbbc40ca3c189b6f119644/manifest.json).
+
+Original wrong offscreen delegate click and disabled Strikethrough palette selection failures survive;
+actual navigation/target/viewport synchronization fixed the test setup without removing effect assertions.
+Reopened default writing-mode/background equivalence remains PARTIAL, as does arbitrary style/RTL
+fidelity. Full Chinese submenu localization, native checked Wrap values, official six-state capture,
+physical HiDPI/native GTK/Vulkan and Human full visual acceptance remain unverified.
+External wrapping review NOT RUN; historical table review is separate. Ordinary selected PNG wrap v1
+has bounded machine exit; full Image/Classic/Writer PARTIAL, ACCEPT WITH CONDITIONS.
+Next READY is three ordinary anchor commands' native state/history/readonly contract, before any UI.

@@ -469,3 +469,23 @@ Neither false field proves unchanged. Show unconfirmed completion and retain dir
 only positive pre-dispatch rejection or the authoritative native/save contract can reconcile state.
 ReadOnlyDoc=true, argument-free JumpToNextTable is navigation and does not mark readonly
 documents dirty; explicit parameters remain refused. No multi-cell/merge/nested claim.
+
+## Guarded selected-image wrapping (2026-10-13)
+
+ImageWrap is a typed, parameter-free request for six official SfxVoidItem slots in
+engine/ImageActions.h. GRAPHIC_SELECTION must identify a WriterGraphic with valid positive geometry
+and a bounded numeric document-local ID; a monotonic generation and epoch fence the selected object.
+Clipboard selection type and stale SVG exports cannot substitute for current image identity.
+Both GUI and helper invalidate context before input/selection/general commands and require fresh
+native availability and independently checked writable view. A raw wrap command with arguments is
+rejected before creating an edit intent. One pending operation is allowed; close/failure/epoch clear
+context, while timeout or uncertain receipt preserves unknown edits and save/close protection.
+
+Native Wrap state is EnabledPayload, not a checked mode. The Registry therefore does not synthesize
+checkmarks. SfxVoid false can still change image layout: an unconfirmed-completion warning remains
+visible with dirty protection; it is not presented as confirmed success and does not clear dirty.
+Immediate Save queues behind the already-dispatched wrap and is verified by saved ODF and reopen.
+Six native modes, Undo/Redo, readonly, stale queued input, duplicate requests and helper interruption
+have bounded application tests. Original Format menu order and disabled unsupported entries remain.
+Reopened writing-mode/background materialization is explicitly PARTIAL; arbitrary style fidelity is
+not claimed. Anchor/Page/Frame and other management do not become supported through this allowlist.
