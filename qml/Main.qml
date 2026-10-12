@@ -304,7 +304,7 @@ LmApplicationWindow {
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: root.protectionError !== ""; text: root.protectionError; color: LmTheme.error }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
-                LmButton { objectName: "protectionSave"; text: LmTheme.tr("Save", "保存"); enabled: documentSession.ready && !documentSession.savePending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
+                LmButton { objectName: "protectionSave"; text: LmTheme.tr("Save", "保存"); enabled: documentSession.ready && !documentSession.readOnly && !documentSession.savePending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
                 LmButton { objectName: "protectionDiscard"; text: LmTheme.tr("Discard", "放弃"); destructive: true; enabled: !documentSession.savePending && !documentSession.exportPending && !root.waitingForSave; onClicked: root.continueProtectedAction(true) }
                 LmButton { objectName: "protectionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !root.waitingForSave; onClicked: { root.pendingAction = ""; unsaved.close() } }
             }

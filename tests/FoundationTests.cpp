@@ -249,6 +249,23 @@ private slots:
     // A clean export also must not manufacture dirty or a save acknowledgement.
     n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/clean.pdf"),epoch);QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
     QVERIFY(exported.last()[0].toBool() && !owned.dirty());QCOMPARE(saved.size(),1);QCOMPARE(owned.documentUrl(),url);
+    // A completion observer can enqueue another export during changed().
+    // Each receipt must identify its own target, not the new request's path.
+    const auto firstReceipt=QUrl::fromLocalFile(work.path()+"/first-receipt.pdf");
+    const auto secondReceipt=QUrl::fromLocalFile(work.path()+"/second-receipt.pdf");
+    int receiptStage=1;
+    const auto chained=connect(&owned,&lm::DocumentSession::changed,this,[&] {
+      if (receiptStage==1 && owned.ready() && !owned.exportPending()) {
+        receiptStage=2;owned.exportPdf(secondReceipt,epoch);
+      }
+    });
+    n=exported.size();owned.exportPdf(firstReceipt,epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+2,10000);disconnect(chained);
+    QCOMPARE(receiptStage,2);
+    QCOMPARE(exported[n][1].toUrl(),firstReceipt);
+    QCOMPARE(exported[n+1][1].toUrl(),secondReceipt);
+    QVERIFY(exported[n][0].toBool() && exported[n+1][0].toBool());
+    QVERIFY(!owned.exportPending() && !owned.dirty());QCOMPARE(saved.size(),1);QCOMPARE(owned.documentUrl(),url);
     // Controlled readonly export is a copy, and cannot unlock or modify its source.
     const auto readonly=dir.filePath("readonly formatting.odt");const auto readonlyBytes=bytes(readonly);
     n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/interrupted.pdf"),epoch);QVERIFY(owned.exportPending());
@@ -294,8 +311,14 @@ private slots:
     owned.paste("Crash export unsaved");QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
     const auto crashPid=pid_t(owned.engineProcessId());QVERIFY(crashPid>0 && crashPid!=pid);QVERIFY(::kill(crashPid,SIGSTOP)==0);
     const auto crashCleanup=qScopeGuard([&owned,crashPid]{if(owned.engineProcessId()==crashPid)::kill(crashPid,SIGKILL);});
+    bool completedFailureState=false;
+    const auto failureReceipt=connect(&owned,&lm::DocumentSession::exportedPdf,this,[&](bool ok,const QUrl &target) {
+      if (!ok && target.fileName()=="crash.pdf")
+        completedFailureState=owned.lifecycle()==lm::DocumentSession::Crashed && !owned.ready() && !owned.exportPending() && owned.recoveryRequired();
+    });
     owned.exportPdf(QUrl::fromLocalFile(work.path()+"/crash.pdf"),owned.documentEpoch());QVERIFY(owned.exportPending());QVERIFY(::kill(crashPid,SIGKILL)==0);
-    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);QVERIFY(!exported.last()[0].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);disconnect(failureReceipt);
+    QVERIFY(!exported.last()[0].toBool() && completedFailureState);
     QVERIFY(!owned.exportPending() && !owned.ready() && owned.dirty() && owned.recoveryRequired());QCOMPARE(saved.size(),0);QCOMPARE(owned.documentUrl(),newest);
 #else
     QSKIP("Actual helper signals require Unix; other platforms remain NOT RUN");
