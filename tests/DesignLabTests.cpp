@@ -1020,6 +1020,102 @@ private slots:
     const auto ro=temporary.path()+"/readonly Table UI.odt";QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),ro));const auto roBytes=bytes(ro);session->open(QUrl::fromLocalFile(ro));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !action->enabled && !tool->isEnabled());emit session->commandState(".uno:InsertTable","enabled");QVERIFY(!action->enabled && !commands->trigger("writer.insertTable"));QVERIFY(!session->dirty());QCOMPARE(bytes(ro),roBytes);capture("classic-table-readonly");
   }
+  void classicTableStructureWorkflow_data() {
+    QTest::addColumn<QString>("mode");QTest::addColumn<QString>("id");QTest::addColumn<int>("activation");
+    QTest::newRow("rows-before") << QString("rows-before") << QString("writer.tableRowsBefore") << 0;
+    QTest::newRow("rows-after") << QString("rows-after") << QString("writer.tableRowsAfter") << 1;
+    QTest::newRow("columns-before") << QString("columns-before") << QString("writer.tableColumnsBefore") << 2;
+    QTest::newRow("columns-after") << QString("columns-after") << QString("writer.tableColumnsAfter") << 3;
+  }
+  void classicTableStructureWorkflow() {
+    QFETCH(QString,mode);QFETCH(QString,id);QFETCH(int,activation);
+    configure(0,0,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI structure "+mode,source=prefix+" source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("table-structure-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    auto *action=commands->get(id);QVERIFY(action && action->arguments.isEmpty() && !action->checkable);
+    QTRY_VERIFY(action->stateObserved);QVERIFY(!action->enabled && !commands->trigger(id));QVERIFY(!session->dirty());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") && session->cursorPosition()==session->surroundingText().size());
+    pressRenderedButton(findItem("tool-writer.insertTable"));
+    auto *dialog=window->findChild<QObject *>("tableInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    auto n=results.size();pressRenderedButton(findItem("tableInsertionAccept"));QTRY_VERIFY(receipt(".uno:InsertTable",n));QTRY_VERIFY(document->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("A1 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));
+    QTest::keyClick(window,Qt::Key_Tab);QGuiApplication::clipboard()->setText("B1 value");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1 value"));
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTest::keyClick(window,Qt::Key_Home);QTest::keyClick(window,Qt::Key_End,Qt::ShiftModifier);
+    QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));QTest::keyClick(window,Qt::Key_Home);QTRY_VERIFY(action->enabled);
+    const auto baseline=prefix+" baseline.odt",applied=prefix+" applied.odt",undone=prefix+" undo.odt",redone=prefix+" redo.odt",reopened=prefix+" reopened.odt";
+    session->save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());QTRY_VERIFY(action->enabled);
+    const auto openMenu=[&]() {
+      if(auto *top=findItem("classic-menu-6");top && top->isVisible())pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *table=nullptr;
+        QTRY_VERIFY((table=findItem("classic-menu-entry-.uno:TableMenu")) && table->isVisible());pressRenderedButton(table);
+      }
+      QQuickItem *submenu=nullptr;
+      QTRY_VERIFY((submenu=findItem("classic-menu-entry-.uno:TableInsertMenu")) && submenu->isVisible());pressRenderedButton(submenu);
+    };
+    openMenu();QQuickItem *entry=nullptr;QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isVisible() && entry->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled);
+    // The native parameter dialogs and delete/merge commands remain fixtures.
+    QVERIFY(!findItem("classic-menu-entry-.uno:InsertRowDialog")->isEnabled());
+    QVERIFY(!findItem("classic-menu-entry-.uno:InsertColumnDialog")->isEnabled());
+    checkLabels(window->contentItem());capture("classic-table-structure-menu-"+mode);
+    n=results.size();
+    if(activation==0)pressRenderedButton(entry);
+    else if(activation==1) {
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",0);list->forceActiveFocus();
+      QTest::keyClick(window,Qt::Key_Down);QCOMPARE(list->property("currentIndex").toInt(),1);
+      QCOMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"classic-menu-entry-"+id);
+      QTest::keyClick(window,Qt::Key_Return);
+    } else if(activation==2) {
+      entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
+    } else {
+      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);
+      QTRY_VERIFY(!menu->property("visible").toBool());QTRY_VERIFY(findItem("classic-menu-6")->hasActiveFocus());
+      QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+      QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
+      QTest::keyClick(window,Qt::Key_Return);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,n),10000);QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-table-structure-applied-"+mode);
+    n=saved.size();session->save(QUrl::fromLocalFile(applied));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(receipt(".uno:Undo",n));
+    n=saved.size();session->save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(receipt(".uno:Redo",n));
+    n=saved.size();session->save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    session->close();QTRY_VERIFY(!session->ready());QVERIFY(!action->enabled);
+    session->open(QUrl::fromLocalFile(redone));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--structure",mode,fixture,baseline,applied,undone,redone,reopened});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());QCOMPARE(bytes(source),original);
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{baseline,applied,undone,redone,reopened})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile report(evidence+"/ui-structure-"+mode+".json");QVERIFY(report.open(QIODevice::WriteOnly));report.write(oracle.readAllStandardOutput());
+    }
+    const auto readonly=QFileInfo(fixture).dir().filePath("readonly mixed script.odt");const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+    // Old enabled state cannot override readonly or expose a queued mutation.
+    QMetaObject::invokeMethod(session.get(),"commandState",Qt::DirectConnection,Q_ARG(QString,action->uno),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!action->enabled && !commands->trigger(id));
+    configure(1,2,true,true,"zh");window->resize(390,760);openMenu();QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isVisible());
+    QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+    QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-structure-readonly-"+mode);
+  }
   void classicEmbeddedImageWorkflow() {
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
