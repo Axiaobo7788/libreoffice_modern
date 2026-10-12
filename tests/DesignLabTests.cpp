@@ -5,11 +5,14 @@
 #include <QAccessible>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
+#include <QClipboard>
 #include <QFile>
 #include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -38,12 +41,13 @@ class DesignLabTests : public QObject {
   QStringList warnings;
   int captures = 0;
   QJsonArray captureMetadata;
-  void capture(const QString &name, bool preservePointer = false) {
+  void capture(const QString &name, bool preservePointer = false, QQuickWindow *surface = nullptr) {
+    if (!surface) surface = window;
     if (!preservePointer)
       QTest::mouseMove(window, QPoint(15, window->height() - 15));
-    window->update();
+    surface->update();
     QTest::qWait(25);
-    const auto image = window->grabWindow();
+    const auto image = surface->grabWindow();
     QVERIFY2(!image.isNull(), qPrintable(name));
     QVERIFY(image.save(evidence + "/" + name + ".png"));
     captureMetadata.append(QJsonObject{
@@ -62,9 +66,11 @@ class DesignLabTests : public QObject {
          theme->property("effectiveDark").toBool() ? "dark" : "light"},
         {"highContrast", theme->property("contrastMode").toBool()},
         {"language", theme->property("languageCode").toString()},
-        {"viewportWidth", window->width()},
-        {"viewportHeight", window->height()},
-        {"actualDpr", window->devicePixelRatio()},
+        {"systemLocale", QLocale::system().name()},
+        {"surfaceType", surface==window ? "application" : "qt-file-dialog"},
+        {"viewportWidth", surface->width()},
+        {"viewportHeight", surface->height()},
+        {"actualDpr", surface->devicePixelRatio()},
         {"pixelWidth", image.width()},
         {"pixelHeight", image.height()},
         {"standardToolbarEntries", QJsonArray::fromStringList(
@@ -801,6 +807,299 @@ private slots:
              fixture); // Normalization cannot rewrite its input.
     QCOMPARE(triggered.size(), 0);
     capture(QString("classic-separator-edge-%1").arg(QTest::currentDataTag()));
+  }
+  void classicSaveAsPickerWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode", false); window->setProperty("scaleMode", false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source=temporary.path()+"/Save As UI 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("mixed script formatting.odt"),source));
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<QQuickItem *>("documentView"); QVERIFY(document);
+    document->forceActiveFocus(); QTRY_VERIFY(document->hasActiveFocus());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved);
+    QPointer<QObject> picker;
+    const auto currentPicker = [&]() -> QObject * {
+      return window->property("saveAsDialog").value<QObject *>();
+    };
+    const auto filterIndex = [&]() {
+      auto *current=picker ? picker->property("selectedNameFilter").value<QObject *>() : nullptr;
+      return current ? current->property("index").toInt() : -1;
+    };
+    auto *action=commands->get("file.saveAs"); QVERIFY(action && action->enabled);
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QCOMPARE(picker->property("fileMode").toInt(),2);
+    QCOMPARE(picker->property("selectedFile").toUrl(),QUrl::fromLocalFile(source));
+    const auto fileNameField = [&]() -> QQuickItem * {
+      // Reopening a platform dialog can retain hidden QObject-owned controls.
+      // Select its currently rendered surface, not the first historical child.
+      for (auto *item:window->findChildren<QQuickItem *>("fileNameTextField")) {
+        if (!item->isVisible() || !item->window() || !item->window()->isVisible()) continue;
+        bool opening=false;
+        for (auto *owner=item->parent(); owner && owner!=window; owner=owner->parent())
+          if (owner->property("opened").isValid() && !owner->property("opened").toBool()) opening=true;
+        if (!opening) return item;
+      }
+      return nullptr;
+    };
+    QQuickItem *filename=nullptr; QTRY_VERIFY((filename=fileNameField()));
+    auto *surface=filename->window(); QVERIFY(surface);
+    capture("classic-save-as-picker",false,surface);
+    QTest::keyClick(surface,Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QVERIFY(saved.isEmpty() && !session->dirty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    const auto target = temporary.path()+"/另存 UI.docx";
+    const auto roleButton = [&](QQuickItem *parent, int role) -> QQuickItem * {
+      const auto visit = [&](auto &&self, QQuickItem *item) -> QQuickItem * {
+        // Read the existing attached object: platform-generated standard
+        // buttons do not necessarily have a QML context importing its type.
+        // No private Qt header/API or translated button text is required.
+        if (item->isVisible() && item->isEnabled())
+          for (auto *attached:item->children())
+            if (QByteArray(attached->metaObject()->className())=="QQuickDialogButtonBoxAttached" &&
+                attached->property("buttonRole").toInt()==role) return item;
+        for (auto *child:item->childItems()) if (auto *match=self(self,child)) return match;
+        return nullptr;
+      };
+      return visit(visit,parent);
+    };
+    const auto pressButton = [](QQuickItem *button) {
+      QTest::mouseClick(button->window(),Qt::LeftButton,{},
+                       button->mapToScene(QPointF(button->width()/2,button->height()/2)).toPoint());
+    };
+    // Select a real filter with keyboard input, then paste a Unicode filename
+    // into the platform fallback's actual text field. Calling accept() would
+    // bypass the behavior and overwrite confirmation this test must exercise.
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    QQuickItem *filter=nullptr;
+    for (auto *item:filename->parentItem()->childItems())
+      if (QByteArray(item->metaObject()->className()).contains("ComboBox")) filter=item;
+    QVERIFY(filter); filter->forceActiveFocus(); QTRY_VERIFY(filter->hasActiveFocus());
+    QTest::keyClick(filter->window(),Qt::Key_End);
+    QTRY_COMPARE(filterIndex(),1);
+    filename->forceActiveFocus(); QGuiApplication::clipboard()->setText(QFileInfo(target).fileName());
+    QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(filename->property("text").toString(),QFileInfo(target).fileName());
+    QQuickItem *saveButton=nullptr; QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0)));
+    capture("classic-save-as-docx-selection",true,filename->window());
+    pressButton(saveButton);
+    auto *warning=window->findChild<QObject *>("saveAsFormatWarning"); QVERIFY(warning);
+    QTRY_VERIFY(warning->property("visible").toBool());
+    QCOMPARE(saved.size(),0); QVERIFY(!QFile::exists(target));
+    capture("classic-save-as-format-warning");
+    for (const auto &config:QList<QList<int>>{{0,0,0,0,1440},{1,1,1,0,800},{0,2,0,0,390},{1,2,1,1,390}}) {
+      configure(config[0],config[1],config[2],config[3],config[4]==390 ? "zh" : "en");
+      window->resize(config[4],760);
+      auto *keep=findItem("saveAsUseOdt"); auto *use=findItem("saveAsUseDocx");
+      QVERIFY(keep && use); checkLabels(window->contentItem());
+      for (auto *button:{keep,use,findItem("saveAsFormatCancel")}) {
+        QVERIFY(button && button->isVisible() && button->isEnabled());
+        QTRY_VERIFY(([&] {
+          const auto bounds=button->mapRectToScene(QRectF(0,0,button->width(),button->height()));
+          return bounds.left()>=0 && bounds.right()<=window->width() && bounds.top()>=0 && bounds.bottom()<=window->height();
+        })());
+        auto *accessible=QAccessible::queryAccessibleInterface(button); QVERIFY(accessible);
+        QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+      }
+      capture(QString("classic-save-as-warning-%1-%2-%3-%4").arg(config[0]).arg(config[1]).arg(config[3]).arg(config[4]));
+    }
+    configure(0,0,false,false,"en"); window->resize(1440,900);
+    auto *docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressButton(docxButton);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000); QVERIFY(saved.last().first().toBool());
+    QCOMPARE(QFileInfo(session->documentUrl().toLocalFile()).canonicalFilePath(),QFileInfo(target).canonicalFilePath());
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(source),original); QVERIFY(!bytes(target).isEmpty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    const auto targetBefore=bytes(target);
+    // An existing destination must offer a separate overwrite choice. Reject
+    // it first and prove neither the bytes nor the save acknowledgement change.
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    capture("classic-save-as-existing-target-before-confirm",true,filename->window());
+    QTRY_VERIFY(picker->property("selectedFile").toUrl().isLocalFile());
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QQuickItem *noButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((noButton=roleButton(quick->contentItem(),6))) return true;
+      return false;
+    })());
+    capture("classic-save-as-overwrite-confirmation",true,noButton->window());
+    pressButton(noButton);
+    QCOMPARE(saved.size(),1); QCOMPARE(bytes(target),targetBefore);
+    if (picker && picker->property("visible").toBool()) {
+      QTRY_VERIFY((filename=fileNameField()));
+      QTest::keyClick(filename->window(),Qt::Key_Escape);
+    }
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
+    // Confirm the same existing destination after an actual edit.
+    session->paste(" UI overwrite 中文"); QVERIFY(session->dirty());
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QQuickItem *yesButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+      return false;
+    })());
+    pressButton(yesButton);
+    QTRY_VERIFY(warning->property("visible").toBool());
+    // Cancelling the format warning is another no-save boundary, even after
+    // the destination's overwrite choice has already been confirmed.
+    auto *cancelFormat=findItem("saveAsFormatCancel"); QVERIFY(cancelFormat); pressButton(cancelFormat);
+    QTRY_VERIFY(!warning->property("visible").toBool());
+    QCOMPARE(saved.size(),1); QCOMPARE(bytes(target),targetBefore); QVERIFY(session->dirty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    yesButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+      return false;
+    })());
+    pressButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
+    docxButton=findItem("saveAsUseDocx"); QVERIFY(docxButton); pressButton(docxButton);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),2,10000); QVERIFY(saved.last().first().toBool());
+    QVERIFY(!session->dirty()); QVERIFY(bytes(target)!=targetBefore); QCOMPARE(bytes(source),original);
+    QTRY_VERIFY(document->hasActiveFocus());
+    session->open(QUrl::fromLocalFile(target)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QSignalSpy selection(session.get(),&lm::DocumentSession::selectionReady);
+    commands->trigger("edit.selectAll"); session->requestSelection(); QTRY_VERIFY(!selection.isEmpty());
+    QVERIFY(selection.last().first().toString().contains(" UI overwrite 中文"));
+    document->forceActiveFocus();
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs()>=0 && session->pendingTileCount()==0,10000);
+    capture("classic-save-as-docx-reopened");
+    // Choose ODT from the foreign-format warning. An existing ODT needs a NEW
+    // overwrite confirmation; the old DOCX confirmation cannot authorize it.
+    const auto odtTarget=temporary.path()+"/另存 UI.odt";
+    QFile odtGuard(odtTarget); QVERIFY(odtGuard.open(QIODevice::WriteOnly));
+    odtGuard.write("owned ODT destination guard"); odtGuard.close();
+    const auto guardedOdt=bytes(odtTarget);
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    yesButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+      return false;
+    })());
+    pressButton(yesButton); QTRY_VERIFY(warning->property("visible").toBool());
+    auto *odtButton=findItem("saveAsUseOdt"); QVERIFY(odtButton); pressButton(odtButton);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QCOMPARE(saved.size(),2);
+    QTRY_COMPARE(filterIndex(),0);
+    QTRY_VERIFY((filename=fileNameField()));
+    QTRY_COMPARE(filename->property("text").toString(),QFileInfo(odtTarget).fileName());
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    noButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((noButton=roleButton(quick->contentItem(),6))) return true;
+      return false;
+    })());
+    pressButton(noButton); QCOMPARE(bytes(odtTarget),guardedOdt); QCOMPARE(saved.size(),2);
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    yesButton=nullptr;
+    QTRY_VERIFY(([&] {
+      for (auto *win:QGuiApplication::allWindows())
+        if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+          if ((yesButton=roleButton(quick->contentItem(),5))) return true;
+      return false;
+    })());
+    pressButton(yesButton);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),3,10000); QVERIFY(saved.last().first().toBool());
+    QCOMPARE(QFileInfo(session->documentUrl().toLocalFile()).canonicalFilePath(),odtTarget);
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(source),original); QVERIFY(bytes(odtTarget)!=guardedOdt);
+    capture("classic-save-as-odt-return");
+    // A pending dialog belongs to one document epoch, including reopening the
+    // same filename. No stale target may be applied to the replacement document.
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    const auto epoch=session->documentEpoch();
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->documentEpoch()!=epoch); QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(saved.size(),3); QCOMPARE(bytes(source),original);
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=fileNameField()));
+    filter=nullptr;
+    for (auto *item:filename->parentItem()->childItems())
+      if (QByteArray(item->metaObject()->className()).contains("ComboBox")) filter=item;
+    QVERIFY(filter); filter->forceActiveFocus(); QTRY_VERIFY(filter->hasActiveFocus());
+    QTest::keyClick(filter->window(),Qt::Key_End);
+    QTRY_COMPARE(filterIndex(),1);
+    filename->forceActiveFocus(); QGuiApplication::clipboard()->setText("stale warning.docx");
+    QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_VERIFY(warning->property("visible").toBool());
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTRY_VERIFY(!warning->property("visible").toBool()); QCOMPARE(saved.size(),3);
+    QVERIFY(!QFile::exists(temporary.path()+"/stale warning.docx"));
+    // The File menu is the official primary entry, including its unchanged
+    // source order. A palette/menu launch must not steal the modal's focus.
+    auto *fileMenu=findItem("classic-menu-0"); QVERIFY(fileMenu); pressButton(fileMenu);
+    QQuickItem *menuEntry=nullptr; QTRY_VERIFY((menuEntry=findItem("classic-menu-entry-file.saveAs")) && menuEntry->isVisible());
+    QVERIFY(menuEntry->isEnabled()); pressButton(menuEntry);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    QTest::keyClick(filename->window(),Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
+    fileMenu->forceActiveFocus(); QVERIFY(!document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=fileNameField()));
+    QTest::keyClick(filename->window(),Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
+    auto *paletteSearch=findItem("paletteSearch"); QTRY_VERIFY(paletteSearch && paletteSearch->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("Save As");
+    QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_Return); QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    filename->forceActiveFocus(); QTRY_VERIFY(filename->hasActiveFocus());
+    QTest::keyClick(filename->window(),Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool()); QTRY_VERIFY(document->hasActiveFocus());
+    // Read-only means no mutation/in-place save, but a genuine new copy is
+    // still a usable Save As operation. The import's readonly flag stays true.
+    const auto readonly=temporary.path()+"/Read only UI 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),readonly));
+    const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTRY_VERIFY(session->readOnly()); QVERIFY(action->enabled); document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename=fileNameField()));
+    filename->forceActiveFocus(); QGuiApplication::clipboard()->setText("readonly copy 中文.odt");
+    QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
+    QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(filename->property("text").toString(),QString("readonly copy 中文.odt"));
+    QTRY_VERIFY((saveButton=roleButton(filename->window()->contentItem(),0))); pressButton(saveButton);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),4,10000); QVERIFY(saved.last().first().toBool());
+    QVERIFY(session->readOnly() && !session->dirty()); QCOMPARE(bytes(readonly),readonlyBytes);
+    QVERIFY(QFile::exists(temporary.path()+"/readonly copy 中文.odt"));
+    session->close(); QTRY_VERIFY(!session->ready()); QVERIFY(!action->enabled);
+    QTRY_VERIFY(currentPicker()==nullptr);
+    QTRY_COMPARE(window->findChildren<QObject *>("saveAsDialog").size(),0);
   }
   void ownedWriterEvidence() {
     configure(0, 0, false, false, "en");

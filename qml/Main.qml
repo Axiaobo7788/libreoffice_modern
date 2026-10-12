@@ -25,6 +25,8 @@ LmApplicationWindow {
     property bool waitingForSave: false
     property bool allowWindowClose: false
     property string protectionError: ""
+    property QtObject saveAsDialog: null
+    readonly property bool saveAsOpen: saveAsDialog !== null && saveAsDialog.visible
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
     }
@@ -36,6 +38,40 @@ LmApplicationWindow {
         else if (action === "stop") documentSession.stop(discard)
         else if (action === "quit") { documentSession.close(discard); allowWindowClose = true; root.close() }
     }
+    function requestSaveAs() {
+        const command = commandRegistry.get("file.saveAs")
+        if (!command || !command.enabled || root.saveAsOpen || foreignFormat.visible) return
+        openSaveAsPicker(documentSession.documentUrl,
+                         documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
+                         documentSession.documentEpoch)
+    }
+    function openSaveAsPicker(target, format, epoch) {
+        if (root.saveAsOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
+        // Qt 6.11's fallback caches a ComboBox index across opens even when
+        // the public name-filter changes. Use a fresh public FileDialog and
+        // put the current format first so displayed filter and proxy agree.
+        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch})
+        if (!picker) return
+        root.saveAsDialog = picker
+        const current = target.toString()
+        picker.currentFolder = current.slice(0, current.lastIndexOf("/") + 1)
+        // Changing the folder clears the Qt fallback's old selected file.
+        // Apply the initial filename last, including repeated Save As opens.
+        picker.selectedFile = target
+        picker.open()
+    }
+    function restoreSaveAsFocus() {
+        Qt.callLater(function() {
+            if (!root.saveAsOpen && !foreignFormat.visible && root.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+                root.requestActivate()
+                document.forceActiveFocus()
+            }
+        })
+    }
+    Connections {
+        target: commandRegistry
+        function onSaveAsRequested() { root.requestSaveAs() }
+    }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -46,6 +82,10 @@ LmApplicationWindow {
         ignoreUnknownSignals: true
         function onProtectedAction(action, target) { root.requestProtection(action, target) }
         function onChanged() {
+            if (root.saveAsOpen && (!documentSession.ready ||
+                saveAsDialog.requestEpoch !== documentSession.documentEpoch)) saveAsDialog.close()
+            if (foreignFormat.visible && (!documentSession.ready ||
+                foreignFormat.requestEpoch !== documentSession.documentEpoch)) foreignFormat.close()
             if (root.waitingForSave && !documentSession.savePending && !documentSession.ready) {
                 root.waitingForSave = false
                 root.protectionError = LmTheme.tr("Saving stopped without confirmation. Unsaved edits have not been recovered.", "保存已停止，未获得确认。未保存修改尚未恢复。")
@@ -60,6 +100,14 @@ LmApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+Shift+P"; context: Qt.ApplicationShortcut; onActivated: palette.open() }
     Shortcut { sequence: "Ctrl+O"; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut {
+        sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
+        enabled: {
+            const action = commandRegistry.get("file.saveAs")
+            return action && action.enabled && !root.saveAsOpen && !foreignFormat.visible && !unsaved.visible
+        }
+        onActivated: commandRegistry.trigger("file.saveAs")
+    }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         Rectangle {
@@ -129,8 +177,81 @@ LmApplicationWindow {
     }
     LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent } }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    Component { id: saveAsComponent; FileDialog {
+        id: picker; objectName: "saveAsDialog"
+        parentWindow: root
+        property double requestEpoch: -1
+        property string initialFormat: "odt"
+        title: LmTheme.tr("Save As", "另存为")
+        fileMode: FileDialog.SaveFile
+        nameFilters: initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+                                              : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
+        defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
+        // Qt's default overwrite confirmation remains enabled. Never rewrite
+        // the target extension after that confirmation; Core validates it.
+        onAccepted: {
+            const format = selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
+            if (format === "docx") {
+                foreignFormat.target = selectedFile
+                foreignFormat.requestEpoch = requestEpoch
+                foreignFormat.open()
+            } else documentSession.saveAs(selectedFile, format, requestEpoch)
+            root.restoreSaveAsFocus()
+        }
+        onRejected: root.restoreSaveAsFocus()
+        onVisibleChanged: if (!visible) Qt.callLater(function() {
+            if (picker.visible) return
+            if (root.saveAsDialog === picker) root.saveAsDialog = null
+            picker.destroy()
+            root.restoreSaveAsFocus()
+        })
+    } }
+    LmDialog {
+        id: foreignFormat; objectName: "saveAsFormatWarning"; anchors.centerIn: parent
+        property url target
+        property double requestEpoch: -1
+        title: LmTheme.tr("Non-standard file format", "非标准文件格式")
+        width: Math.min(520, root.width - 32)
+        standardButtons: Dialog.NoButton
+        onOpened: keepOdf.forceActiveFocus()
+        onClosed: root.restoreSaveAsFocus()
+        // Writer 25.8.3.2 guisaveas.cxx WarnUnacceptableFormat and sfx2
+        // STR_QUERY_ALIENFORMAT: offer ODF, explicit foreign format, and cancel.
+        // This is a local save decision, not a UNO dialog or a fidelity claim.
+        ColumnLayout {
+            width: parent.width
+            Text {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.text
+                text: LmTheme.tr("Some formatting or content may not be preserved in Word DOCX format. Use OpenDocument (ODT) to keep LibreOffice's native format, or explicitly choose DOCX.", "Word DOCX 格式可能无法保留部分格式或内容。可使用 LibreOffice 原生 OpenDocument（ODT）格式，或明确选择 DOCX。")
+            }
+            Flow {
+                Layout.fillWidth: true; spacing: LmTheme.spacing
+                LmButton {
+                    id: keepOdf; objectName: "saveAsUseOdt"; text: LmTheme.tr("Use ODT Format", "使用 ODT 格式")
+                    onClicked: {
+                        const target = foreignFormat.target.toString().replace(/\.docx$/i, ".odt")
+                        foreignFormat.close()
+                        if (documentSession.ready && foreignFormat.requestEpoch === documentSession.documentEpoch) {
+                            // Return to the picker BEFORE accepting the ODT target,
+                            // so its own overwrite confirmation is required.
+                            root.openSaveAsPicker(target, "odt", foreignFormat.requestEpoch)
+                        }
+                    }
+                }
+                LmButton {
+                    objectName: "saveAsUseDocx"; text: LmTheme.tr("Use Word DOCX Format", "使用 Word DOCX 格式")
+                    onClicked: {
+                        const target = foreignFormat.target; const epoch = foreignFormat.requestEpoch
+                        foreignFormat.close()
+                        documentSession.saveAs(target, "docx", epoch)
+                    }
+                }
+                LmButton { objectName: "saveAsFormatCancel"; text: LmTheme.tr("Cancel", "取消"); onClicked: foreignFormat.close() }
+            }
+        }
+    }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
-    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode) document.forceActiveFocus() }
+    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
         ColumnLayout {
