@@ -460,3 +460,29 @@ Exact current identity/negative evidence are in STATE. Ordinary Formatting v1 is
 bounded closure candidate; initial inherited font bootstrap, advanced contexts, full
 Classic Human acceptance and release remain open. Next READY is Save As/format-selection
 contract preflight, not further unbounded formatting exploration.
+
+
+## Ordinary Save As v1 checkpoint — 2026-10-12
+
+Application source `83ae12d98f5a62c486a35d09d18b16c87e04dbf4` adds the existing official File > Save As identity
+via local verified LOK saveAs, palette and Ctrl+Shift+S; it does not dispatch the native
+UNO dialog. Official default-hidden Standard entry, order and source metadata remain
+unchanged. Actual ODT/DOCX selector, Cancel/Escape, overwrite Yes/No, explicit DOCX risk
+warning, separate ODT destination confirmation, same-file document epoch change and
+readonly copy preserve save/dirty/identity protections. Accessible labels, real mouse/
+keyboard/focus and narrow LO/MD3/high-contrast warning checks passed.
+
+Full high gate: CTest 14/14 (456.02s), Writer13/Foundation12/formatting24, DPR1/2 each
+34 passed /328 PNG/zero QML warnings; independent ZIP/XML checks cover all controlled
+text/font/size/BIU runs in DOCX and returned ODT. First12/14 and standalone modal-click
+failures are preserved; actual frame synchronization fixes the test's early click, and
+modal failure cleanup prevents cross-test contamination. Advanced conversion fidelity,
+filter options, native GTK/physical HiDPI, external new Feature review and full Human
+Classic acceptance remain NOT RUN/HOLD. Ordinary Save As v1 is a bounded machine
+closure candidate; complete Writer/Classic stays PARTIAL, ACCEPT WITH CONDITIONS.
+
+[Six selected screenshots and manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/83ae12d98f5a62c486a35d09d18b16c87e04dbf4/manifest.json)
+were produced through existing publisher prepare (full CLI dry-run NOT RUN). Raw656
+PNGs,49 saved files, before/after/negative cases and self-review stay in ignored
+`.local/save-as-feature-2026-10-12/`. Strategic re-plan selects independent PDF export;
+its native identity/dirty preflight passed, application export remains unimplemented.

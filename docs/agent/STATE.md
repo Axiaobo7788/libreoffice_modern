@@ -9,29 +9,32 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `e6aa966773c75c2a13cd8507c575b1541b47e28a` |
+| origin/ui-previews | `8171fdaff7702bd04699787f4076c2ec469f630e` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`6eaa2a19ba7037985ce0cfed783775eda3af2a64`。
-最新验证记录：`.local/save-as-identity-checkpoint-2026-10-12/verification.json`。
-2026-10-12：本次重新 configure / full build / 完整 CTest **14/14，450.18s**；Foundation **11 passed**；Writer
-**13 passed**、formatting **23 passed**、logic **14 passed**，Design Lab DPR 1/2 各
-**33 passed / 317 PNG / 零 QML warnings**，共 634 PNG、46 份 native 保存 ODT，逐文件哈希已索引。
-本次唯一新增生产改动是 DocumentSession 的只读保存文件身份保护；其他 QML/engine/commands/
-models/runtime/CMake 与 source50c99e3 相同。此前新增脚本光标/family Undo 与 BIU 精确保存回归
-仍全部保留。完整回归使用独立 DBus / KWin virtual Wayland / Fcitx / XDG profile，
-实际 DBus owner PID 的 config/data/cache 已核对，安全 activation harness 另跑 5 passed，
-观察真实非首位候选“世界”；不是共享物理桌面稳定性、物理 HiDPI/Vulkan 或发布验收。
-Qt 6.11.2 / Dev f48 / 匹配 headers 与 manifest 未变。runtime 的 libcurl version-information
-警告保留原日志，QML warning 为空；不把两类混为一谈。后续应用变动不能继承该 PASS。
-此前 v1 source d3820ec 的六张受控 Writer 图已用现有 publisher prepare 校验/优化并发布：
-[Formatting v1 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/d3820ec80e6f8a029d7e484ea072462461036e74/manifest.json)。
-本次数据安全修复不重复发布视觉基线；两 DPR 各 96 个 Classic fixture 与 d3820ec 像素一致。
-完整 CLI dry-run 与本次外部二审 NOT RUN；精选发布不等于 Human 视觉验收。
+最新验证应用 source：`83ae12d98f5a62c486a35d09d18b16c87e04dbf4`。
+最新验证记录：`.local/save-as-feature-2026-10-12/checkpoint/verification.json`。
+2026-10-12：Save As v1 的重新 configure/full build 与完整 HIGH Gate **CTest 14/14，456.02s**；
+Writer **13**、Foundation **12**、formatting **24**、input **11**、A11y **8 passed**。
+Design Lab offscreen/software DPR 1/2 各 **34 passed / 328 PNG / 零 QML warnings**；
+共 656 PNG、47 ODT + 2 DOCX 已逐文件索引。Qt 6.11.2 / Dev `f48bd21` / 匹配 headers
+与 manifest 未变；Wayland/IME 回归使用独立 DBus/KWin virtual/Fcitx/XDG，物理高 DPI、
+Vulkan/native GTK、完整 DOCX 转换 fidelity 与完整 Classic Human 视觉 **NOT RUN / HOLD**。
+实际菜单/palette/Ctrl+Shift+S、取消、覆盖 Yes/No、DOCX 警告、改选 ODT 的独立覆盖确认、
+同文件 reopen epoch、readonly 新副本/原文件不变、鼠标/键盘/Accessible/focus 均已验证。
+另存副本保留 native readonly 标志；不宣称任意复杂文档等价或完整过滤选项。
+首轮 **12/14，526.97s** 的 modal 点击/污染/超时及快捷键数量失败保留于
+`.local/save-as-feature-2026-10-12/negative-full-1/`；standalone 重现、初始参数/序列/保存
+检查器失败、Qt 文件夹/文件名与缓存 filter 差异均保留；后来的 PASS 没有覆盖这些证据。
+新的点击同步在真实 rendered geometry 上执行，未弱化保存字节或覆盖确认断言。
+六张受控精选图已通过现有 publisher prepare 的 source/PNG/尺寸/预算校验并正常 FF 发布：
+[Save As manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/83ae12d98f5a62c486a35d09d18b16c87e04dbf4/manifest.json)。
+完整 publisher CLI dry-run 与本次外部 Feature 二审 **NOT RUN**；图片发布不代替产品视觉验收。
+上一 source6eaa2a1 的 14/14、634 PNG/46 ODT 为历史同文件 alias 安全证据，不混为本次结果。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -133,11 +136,40 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Save As / ODT-DOCX format selection becomes safely usable**。
-Formatting 普通文本 v1 已形成有界 closure candidate（下表）；高级上下文、完整 Formatting/
-Writer/Classic 仍 PARTIAL，不继续无界深挖它们来阻塞下一阶段。新 Milestone 要闭合真实目标/
-格式选择、取消/覆盖确认、文档身份、保存期间编辑、失败/只读与保存重开；当前只有 backend
-preflight 和同文件 alias 保护，UI 仍 NOT IMPLEMENTED，不宣称 Feature Done。
+当前 Active Milestone：**PDF export preserves editable identity and unsaved state**。
+Save As / ODT-DOCX 普通本地 v1 已闭合机器工作流并形成 **VERIFIED 有界 closure candidate**；
+完整 Writer/Classic 与高级 DOCX fidelity 仍 PARTIAL。当前最高 READY 是独立 PDF export 的
+request/epoch/失败/readonly/超时契约及真实 UI，不能复用 TakeOwnership 或 saved(clean) ack。
+
+### Save As Feature Gate 与重新调度 — 2026-10-12
+
+已新增 `file.saveAs` 的官方 File 菜单映射、palette 和 Ctrl+Shift+S，原 Standard 默认隐藏项
+及所有官方原始次序/来源/启用和图标身份保留。Qt public FileDialog 按当前格式新建、明确
+parentWindow、先 folder 后 filename，默认覆盖确认保留。DOCX 选择需确认非标准格式风险，
+取消不 dispatch；改用 ODT 重新挑目标并获得独立覆盖选择。会话 API 拒绝 empty/nonlocal/
+格式后缀不匹配/stale epoch，已有 request/edit-generation/readonly alias 保护保留。
+真实 DOCX/ODT 往返的每个受控字符/run 由 ZIP/XML 独立检查；不是通用 fidelity 验收。
+生产及持久回归提交 `55b43e3 → 07b937d → fed8ff9 → 9795bc5 → 83ae12d`；上方 source
+是最后实际编译应用/测试身份，后续覆盖台账与交接文档不是新 GUI 运行。
+
+Feature self-review：普通文件选择、确认、失败/取消、身份、继续编辑、保存重开与只读副本
+出口有机器证据；高级格式/复杂布局转换及原版 VCL 对话框像素等价为 Advanced/Human。
+新二审 NOT RUN，不沿用历史 Reviewer PASS。没有把 Task 数/测试数相加成完整 Writer。
+Strategic Review：本轮新增了用户实际另存 ODT/DOCX 的能力，退出继续深挖普通格式的循环。
+前三瓶颈调整为 **PDF 独立导出、图片插入、表格真实工作流**；高级格式与完整 Classic 仍
+各自保留边界，不成为这些独立 READY 的全局阻塞。
+
+PDF native preflight 已执行：`.local/pdf-export-preflight-2026-10-12/run-2/`，匹配 Core、
+受控 Unicode 文本/自有 profile；无 TakeOwnership 的 native saveAs(pdf) 使用 storeToURL，
+失败目标不清 dirty、成功导出原 ODT 字节不变/native dirty=true，随后 native Save 写回原
+ODT 且 dirty=false。实际 PDF page 已查看，layout 文本与独立 ODT 两段精确一致。
+release tag / Dev f48 的 doc_saveAs 函数等价仅限该函数，不推导完整二进制等价。
+首轮探针退出 **SIGSEGV** 保留：文档在 runLoop 返回后销毁与既有 helper 生命周期不符；
+按既有 worker 顺序在 live loop 内销毁后 exit0。普通 pdftotext 的跨字体 run 排序失败保留，
+layout-aware 精确两行 + 实际 page/ODT 校验通过。**这只是 backend preflight，export API/
+IPC/request/timeout、readonly/关闭/并发/UI 仍 NOT IMPLEMENTED / NOT RUN**。
+下一 READY：独立 export request 与现有 Save ack 分离，先持久失败/身份/dirty 回归，再接入口。
+Reviewer/物理设备/Human 完整视觉按原恢复条件 PARKED，只阻塞相应 claim。
 
 ### Validation budget 与 Formatting v1 出口 — 2026-10-12
 
@@ -241,9 +273,9 @@ ODT 独立检查互斥/off/Clear、mixed/collapsed、Undo/Redo 与原文/命名�
 此前 CJK family Undo/Redo 与脚本光标的预检已在 `7845e4d` 中持久化 native/QML，
 不再作为未执行 READY。独立七保存与错误 FontName 参数负面证据仍保留于
 `.local/core-formatting-2026-10-12/font-scripts/`；glyph fallback/CTL/保护与继承字体 bootstrap
-未升级。最新完整验证 source/记录在顶部；恢复后继续持久 DOCX 转换/身份回归，不重复已完成预检或工具/图标任务。
+未升级。最新完整验证 source/记录在顶部；恢复后继续独立 PDF export request，不重复已闭合普通 Save As/格式预检或工具/图标任务。
 
-会话资源交接：整个授权方向仍有 Save As 等独立 machine-actionable READY。资源边界时保存
+会话资源交接：整个授权方向仍有 PDF export、图片/表格等独立 machine-actionable READY。资源边界时保存
 提交/完整证据与正常 FF/CI 检查点，恢复先核对 Git 和本节；AUTONOMOUS_DEVELOPMENT 保持
 ENABLED，不声称退出后自动运行，也不把本次候选验收扩大成完整 Writer/Milestone DONE。
 

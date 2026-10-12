@@ -185,9 +185,25 @@ rejects same-file aliases before dispatch, fails closed on unexpected identity-q
 errors, and still permits a genuinely new target. Foundation verifies rejected aliases,
 original hashes and new-copy/reopen; the copy retains its native LoadReadonly setting.
 A standalone Unicode DOCX/ODT roundtrip also preserves later-edit guards and repeated
-Save. Exact source/runtime/negative evidence is in STATE. This does not implement
-Save As UI, cancellation/overwrite confirmation or certify arbitrary conversion fidelity;
-an empty save URL means current-file Save, so UI Cancel must not dispatch it.
+Save. Exact source/runtime/negative evidence is in STATE. The ordinary Save As UI now
+uses a strict `saveAs(url, format, expectedEpoch)` fence: empty/nonlocal targets,
+mismatched ODT/DOCX suffixes and stale documents are rejected. A fresh public Qt
+FileDialog preserves overwrite confirmation; accepting DOCX requires a foreign-format
+warning, and changing to ODT requires a new target/overwrite choice. Cancel never calls
+the legacy empty-URL Save. Menu, palette, shortcut, actual dialog, request lifetime,
+read-only new copy and independently checked DOCX/ODT round trips are covered by the
+current STATE checkpoint. Arbitrary conversion fidelity and advanced filter options
+remain outside this bounded slice.
+
+PDF export must be a separate request/confirmation, without `TakeOwnership`, and
+must never use the dirty-clearing Save acknowledgement. A direct matched-runtime
+preflight preserved native dirty and original ODT bytes after exporting a PDF, then
+native Save wrote to that same ODT location. Controlled Unicode PDF text/page and saved
+ODT were independently checked. Application export API/IPC, timeout, readonly and UI
+are still unimplemented. The initial standalone probe crashed during incorrect
+post-runLoop document teardown; its later owned experiment adopted the existing
+helper's live-loop document destruction order. Full negative and successful evidence
+is indexed in STATE; this is not an application export Feature PASS.
 
 Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
 with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official
