@@ -123,6 +123,8 @@ public:
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
+  Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
+  bool tableStructureAvailable(const QString &uno) const;
   bool tableInsertionAvailable() const { return imageInsertionAvailable(); }
   Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
   bool imageInsertionAvailable() const {
@@ -151,6 +153,7 @@ signals:
   void replacementRejected(QString error);
   void imageInsertionRejected(QString error);
   void tableInsertionRejected(QString error);
+  void tableStructureRejected(QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -185,6 +188,9 @@ private:
   bool m_confirmedDirty = false;
   bool m_visualEditPending = false;
   QSet<quint64> m_unconfirmedEdits;
+  QSet<QString> m_tableCommandsEnabled;
+  QString m_pendingTableCommand;
+  quint64 m_pendingTableIntent = 0;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

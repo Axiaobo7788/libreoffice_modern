@@ -97,6 +97,10 @@ int main(int argc, char **argv) {
           send(lm::Message::Saved, e,
                {{"request", QVariant::fromValue(request)}, {"ok", ok}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::tableStructureRejected, &app,
+        [&](quint64 e, quint64 intent, const QString &reason) {
+          send(lm::Message::TableStructureRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -223,6 +227,10 @@ int main(int argc, char **argv) {
               case Message::Save:
                 worker->save(data.value("path").toString(),
                              data.value("request").toULongLong());
+                break;
+              case Message::TableStructure:
+                worker->tableStructure(data.value("uno").toString(), data.value("text").toString(),
+                                       data.value("cursor").toInt(), e, data.value("intent").toULongLong());
                 break;
               case Message::InsertTable:
                 worker->insertTable(data.value("rows").toInt(), data.value("columns").toInt(),

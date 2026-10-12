@@ -224,6 +224,16 @@ void LibreOfficeEngine::command(const QString &uno, const QByteArray &args,
   send(Message::Command,
        {{"uno", uno}, {"args", args}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expectedText,
+                                      int cursor, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Table structure rejected before mutation: stale document");
+    emit tableStructureRejected(epoch, intent, "The document changed before the table action");
+    return;
+  }
+  send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
+                                {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -332,6 +342,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ExportedPdf:
     emit exportedPdf(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::TableStructureRejected:
+    emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

@@ -6,6 +6,7 @@
 #include <QRect>
 #include <QSize>
 #include <QStringList>
+#include <QSet>
 #include <atomic>
 #include <deque>
 #include <functional>
@@ -28,6 +29,8 @@ public:
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void tableStructure(const QString &uno, const QString &expectedText, int cursor,
+                      quint64 epoch, quint64 intent);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0);
@@ -65,6 +68,7 @@ signals:
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
+  void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
 
 private:
   struct OfficeDelete {
@@ -100,6 +104,7 @@ private:
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   bool m_textContextKnown = false;
   bool m_tableFocusObserved = false;
+  QSet<QString> m_tableCommandsEnabled;
   bool m_contextNeedsParagraph = false;
   std::deque<std::function<void()>> m_operations;
 };

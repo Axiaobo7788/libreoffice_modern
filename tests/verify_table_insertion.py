@@ -16,7 +16,13 @@ def links(node):return [(a.get('{'+NS['xlink']+'}href'),''.join(a.itertext())) f
 args=sys.argv[1:]
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']
-if cellText:
+structure=args[:1]==['--structure']
+if structure:
+ mode=args[1];assert mode in ('rows-before','rows-after','columns-before','columns-after')
+ source,*saved=args[2:];assert len(saved)==5
+ changed=(3,2,True) if mode.startswith('rows') else (2,3,True)
+ shapes=[(2,2,True),changed,(2,2,True),changed,changed]
+elif cellText:
  expectedCells=args[1:3];assert len(expectedCells)==2
  source,*saved=args[3:];assert len(saved)==2
  shapes=[(2,2,True),(2,2,True)]
@@ -43,10 +49,17 @@ for path,(rows,cols,filled) in zip(saved,shapes):
    cells=r.findall('table:table-cell',NS);assert len(cells)==cols,(path,len(cells),cols)
    values.append([''.join(c.itertext()) for c in cells])
  wanted=[['']*cols for _ in range(rows)]
- if filled:wanted[0]=expectedCells if cellText else ['A1 中文','B1 value']
+ if filled:
+  if structure:
+   ri=1 if mode=='rows-before' and rows==3 else 0
+   ci=1 if mode=='columns-before' and cols==3 else 0
+   wanted[ri][ci]='A1 中文'
+   wanted[ri][ci+(2 if mode=='columns-after' and cols==3 else 1)]='B1 value'
+  else:wanted[0]=expectedCells if cellText else ['A1 中文','B1 value']
  assert values==wanted,(path,values,wanted)
  checks.append({'file':Path(path).name,'rows':rows,'columns':cols,'cells':rows*cols,'cellTextVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
 scope="Explicit dimensions and empty cells" if dimensions else "Pre-dispatch rejection preserves original paragraphs/links with no table" if len(saved)==1 else "Controlled2x2/cell/Undo/Redo/ODT reopen"
 if len(saved)==2:scope="Explicit native IME A1/B1 text and save/reopen" if cellText else "Stale native cell-context replacement/insertion rejected; original A1/B1 and document preserved"
 if len(saved)==7:scope+=" and1x1/32x8 dimension boundaries"
+if structure:scope="Argument-free "+mode+" native structure/cell preservation/Undo/Redo/save/reopen"
 print(json.dumps({"status":"PASS","scope":scope+"; ODF oracle alone does not prove UI/nested/protection/arbitrary fidelity","checks":checks},ensure_ascii=False))

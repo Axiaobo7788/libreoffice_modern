@@ -39,7 +39,9 @@ enum class Message : quint16 {
   InsertImage,
   ImageInsertionRejected,
   InsertTable,
-  TableInsertionRejected
+  TableInsertionRejected,
+  TableStructure,
+  TableStructureRejected
 };
 class EngineChannel : public QObject {
   Q_OBJECT

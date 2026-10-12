@@ -1,5 +1,6 @@
 #include "DocumentSession.h"
 #include "engine/TileInvalidation.h"
+#include "engine/TableActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFile>
@@ -58,6 +59,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               return;
             m_error = error;
             m_ready = false;
+            m_tableCommandsEnabled.clear();
+            m_pendingTableCommand.clear();
+            m_pendingTableIntent = 0;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -216,6 +220,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable()) emit changed();
           });
+  connect(m_engine, &LibreOfficeEngine::tableStructureRejected, this,
+          [this](quint64 epoch, quint64 intent, const QString &reason) {
+            if (epoch != m_epoch) return;
+            if (intent == m_pendingTableIntent) {
+              m_pendingTableCommand.clear(); m_pendingTableIntent = 0;
+            }
+            m_error = reason; emit changed(); emit tableStructureRejected(reason);
+          });
   connect(m_engine, &LibreOfficeEngine::tableInsertionRejected, this,
           [this](quint64 epoch, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -348,6 +360,9 @@ void DocumentSession::resetDocument() {
   m_dirty = m_confirmedDirty = false;
   m_visualEditPending = false;
   m_unconfirmedEdits.clear();
+  m_tableCommandsEnabled.clear();
+  m_pendingTableCommand.clear();
+  m_pendingTableIntent = 0;
   m_dirtyReason.clear();
   m_saveRequest = 0;
   m_recoveryRequired = false;
@@ -566,6 +581,14 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (isTableStructureCommand(uno)) {
+    if (args.isEmpty()) tableStructure(uno, m_epoch);
+    else {
+      m_error = "Table row/column actions do not accept unverified arguments";
+      emit changed(); emit tableStructureRejected(m_error);
+    }
+    return;
+  }
   if (!m_ready)
     return;
   const auto semantics = commandSemantics(uno);
@@ -651,6 +674,37 @@ QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const
   if (!m_graphicSelectionKnown || m_graphicSelectionActive)
     return "Insertion requires a verified text cursor outside a graphic selection";
   return "Insertion requires a text cursor without a selection";
+}
+bool DocumentSession::tableStructureAvailable(const QString &uno) const {
+  return isTableStructureCommand(uno) && m_tableCommandsEnabled.contains(uno) &&
+         m_pendingTableCommand.isEmpty() && tableInsertionAvailable();
+}
+bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_error = reason; emit changed(); emit tableStructureRejected(reason); return false;
+  };
+  if (expectedEpoch != m_epoch || !tableInsertionAvailable())
+    return reject(insertionUnavailableReason(expectedEpoch));
+  if (!tableStructureAvailable(uno) || m_contextText.size() > 65536)
+    return reject("The native table action is unavailable or already pending");
+  const auto text = m_contextText; const auto cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  // One structural request at a time. No optimistic native state or duplicate
+  // queue; a native result/rejection, document reset or helper exit releases it.
+  m_pendingTableCommand = uno;
+  const auto intent = m_pendingTableIntent = markEdited();
+  m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, uno, text, cursor, epoch, intent] {
+    m_engine->tableStructure(uno, text, cursor, epoch, intent);
+  });
+  QTimer::singleShot(15000, this, [this, epoch, intent] {
+    if (epoch != m_epoch || intent != m_pendingTableIntent) return;
+    m_error = "Table action has no native acknowledgement; unsaved state remains protected";
+    // A late native result may still arrive. Do not retry or clear dirty on a
+    // timeout: keep this action fenced until acknowledgement/close/recovery.
+    emit changed(); emit tableStructureRejected(m_error);
+  });
+  return true;
 }
 bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
@@ -854,6 +908,12 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   }
   case LOK_CALLBACK_STATE_CHANGED: {
     const auto i = payload.indexOf('=');
+    const auto uno = QString::fromUtf8(payload.left(i));
+    if (i > 0 && isTableStructureCommand(uno)) {
+      if (payload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
+      else m_tableCommandsEnabled.remove(uno);
+      emit changed();
+    }
     if (i > 0)
       emit commandState(QString::fromUtf8(payload.left(i)),
                         QString::fromUtf8(payload.mid(i + 1)));
@@ -891,6 +951,13 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   }
   case LOK_CALLBACK_UNO_COMMAND_RESULT: {
     const auto result = QJsonDocument::fromJson(payload).object();
+    if (!m_pendingTableCommand.isEmpty() &&
+        result.value("commandName").toString() == m_pendingTableCommand) {
+      m_pendingTableCommand.clear(); m_pendingTableIntent = 0;
+      m_error = result.value("success") == QJsonValue(true) ? QString()
+          : "Native table action did not confirm success; unsaved state remains protected";
+      emit changed();
+    }
     const auto semantics =
         commandSemantics(result.value("commandName").toString());
     if (semantics == Mutating || semantics == Conditional) {

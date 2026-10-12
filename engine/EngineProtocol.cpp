@@ -67,7 +67,7 @@ void EngineChannel::read() {
     QVariantMap payload;
     data >> version >> type >> payload;
     if (version != 3 || data.status() != QDataStream::Ok || !data.atEnd() ||
-        type > quint16(Message::TableInsertionRejected)) {
+        type > quint16(Message::TableStructureRejected)) {
       fail("Invalid engine protocol");
       return;
     }

@@ -1,6 +1,7 @@
 #include "LibreOfficeWorker.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
+#include "TableActions.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -117,6 +118,15 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
+  if (type == LOK_CALLBACK_STATE_CHANGED) {
+    const auto bytes = QByteArray(payload ? payload : "");
+    const auto split = bytes.indexOf('=');
+    const auto uno = QString::fromUtf8(bytes.left(split));
+    if (split > 0 && isTableStructureCommand(uno)) {
+      if (bytes.mid(split + 1) == "enabled") c->engine->m_tableCommandsEnabled.insert(uno);
+      else c->engine->m_tableCommandsEnabled.remove(uno);
+    }
+  }
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
     c->engine->m_graphicSelectionKnown = true;
     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
@@ -349,6 +359,7 @@ void LibreOfficeWorker::close() {
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
+  m_tableCommandsEnabled.clear();
   m_document.reset();
 }
 void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
@@ -414,6 +425,11 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent) {
+  if (isTableStructureCommand(uno)) {
+    emit editUnchanged(m_epoch, intent, "Table structure requires a validated text snapshot");
+    emit tableStructureRejected(m_epoch, intent, "Use the validated table action API");
+    return;
+  }
   if ((uno == ".uno:Undo" || uno == ".uno:Redo") &&
       historyCount(uno == ".uno:Redo") == 0) {
     emit editUnchanged(m_epoch, intent, "Native undo/redo history is empty");
@@ -454,6 +470,24 @@ QString LibreOfficeWorker::insertionContextError(const QString &expected, int cu
     return "The text cursor changed before insertion; choose the action again";
   }
   return {};
+}
+void LibreOfficeWorker::tableStructure(const QString &uno, const QString &expected,
+                                      int cursor, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "Table structure rejected before mutation");
+    emit tableStructureRejected(epoch, intent, reason);
+  };
+  if (!isTableStructureCommand(uno) || !m_tableCommandsEnabled.contains(uno)) {
+    reject("The native table action is unavailable"); return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
+    reject(error); return;
+  }
+  // Invalidate before dispatch: structural edits can move the real cell even
+  // if Core's cached paragraph/caret still equals the preceding snapshot.
+  invalidateTableTextContext();
+  m_document->pClass->postUnoCommand(m_document.get(), uno.toUtf8().constData(), nullptr, true);
+  // Void/result false never proves unchanged; native modified/save owns dirty.
 }
 void LibreOfficeWorker::insertTable(int rows, int columns, const QString &expected,
                                    int cursor, quint64 epoch, quint64 intent) {
