@@ -286,3 +286,20 @@ VERIFIED 有界通信/看图：source0ff 的四张受控 dialog/cell/context/高
 Fcitx回归由工程侧执行。没有把其局部PASS转为完整Table/Human验收；source05a复审 NOT RUN。
 本次未执行第二次澄清，不无限对话；私有全文、截图、定位及封存自评均留 ignored
 `.local/table-feature-2026-10-13/review/`。独立审查增益仍 PARTIAL，非成熟后台接口。
+
+## Row/column insertion finite review — 2026-10-13
+
+VERIFIED bounded communication / PARTIAL added value: the existing Human-designated fixed
+Reviewer actually received four controlled source2642920 screenshots and returned a complete
+reply. Codex self-review was sealed separately. New useful findings were a factual SDI item-type
+error (rows Void, columns Image; both argument-free) and missing B2/multiline positioning
+evidence. Official sources corrected the first; real B2/ODF tests added the second. One evidence
+clarification and actual final reply followed, with no additional conversation loop.
+
+The Reviewer accepted these bounded corrections, explicitly could not execute tests or inspect
+saved ODT, and retained HOLD for the then-running final Gate. Later sourcebd3 full CTest15 and
+DPR diagnostics are separate machine evidence, not a retroactive Reviewer execution. Weak
+high-contrast disabled appearance was an observation, not proof that disabled commands execute.
+Full Table/Writer/Classic and Human product visual acceptance remain PARTIAL/HOLD. Raw replies,
+images, self-review and private locator stay ignored in the existing table-structure review folder;
+no account setting, new chat or background communication was created.

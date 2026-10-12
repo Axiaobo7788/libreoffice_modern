@@ -436,3 +436,21 @@ Official release/runtime-revision sources and native preflight are in ignored
 `.local/core-formatting-2026-10-12/alignment/`; related full candidate identity is
 recorded in STATE. Ctrl+J is the official en-US JustifyPara accelerator. Original
 Classic SVG, slot position, order and reference metadata remain unchanged.
+
+## Direct current-cell row/column insertion slice (2026-10-13)
+
+`TableStructure` is a typed, epoch-fenced request for the four direct Before/After insertion
+slots in `engine/TableActions.h`; no UNO arguments are sent. Writer25.8 SDI rows are
+SfxVoidItem, columns SfxImageItem, both with empty input arguments; native enabled
+subscriptions do not depend on this item type. Generic command/Count requests are refused.
+
+Frontend and worker independently require observed native enabled, actual writable view,
+fresh matching paragraph/caret, collapsed selection and no composition/object selection.
+Only one structural request may be pending; native receipt releases it, pre-dispatch rejection
+can prove unchanged, while timeout/transport failure keeps unknown edits and recovery
+protection. Native success=false is not an unchanged proof. Context is invalidated before
+dispatch; lifecycle/epoch clearing and save-generation fences remain. The real Table menu
+returns focus to the document; Registry owns availability and identity. Tests include A1/B2
+with multiline A2, exact shifted cell positions, Undo/Redo/save/reopen, stale queued selection,
+readonly, duplicate queue and helper failure. Full Table and protected/nested contexts are not
+claimed. STATE indexes exact source and current full/negative evidence.

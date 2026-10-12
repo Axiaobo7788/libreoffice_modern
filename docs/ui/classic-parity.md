@@ -563,3 +563,26 @@ Native history/cell navigation may lack fresh paragraph: stale replacement/inser
 real selection/input refresh supported; automatic restoration and conservative Tab dirty unknown
 PARKED. Full Table/Classic remains PARTIAL; management/nested/protected/arbitrary replacement,
 physical HiDPI/native GTK/Vulkan/Human visual NOT RUN/HOLD. Reviewer does not execute tests.
+
+## Native row/column insertion slice — 2026-10-13
+
+Source `bd3d59832b9bf47800de73bcb4bb08a72a5cabe3` connects the four existing Table > Insert identities without changing the 800-item
+source inventory/order/visibility. The SDI rows use SfxVoidItem and columns SfxImageItem; all four
+input argument lists are empty, and native EnabledPayload is independent of item type. No
+parameter dialog, optimistic checked state or generic Count dispatch is introduced.
+
+Real menu mouse/Return/Space/palette, Accessible enabled state, returned document focus,
+readonly phone and exact A1/B2 insertion positions passed; multiline A2, outside text/links,
+Undo/Redo, dirty/save/reopen are checked from saved ODF. HIGH CTest15/15 (633.13s), latest
+software DPR1/2 each47/376PNG/zeroQMLwarnings. Four tests moved into their own120s suite
+with original99-line assertions byte-identical after the old Foundation timeout; no reduced gate.
+[Six selected current UI images](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/bd3d59832b9bf47800de73bcb4bb08a72a5cabe3/manifest.json).
+
+First DPR2 preselection failure survives alongside the passing full diagnostic recheck; Qt
+fallback initial selection reliability remains PARKED, not fixed by fresh XDG or one PASS.
+Fixed external Reviewer actually read four images and found the slot-type factual error and
+B2 positioning gap; official source and new actual ODF evidence resolve these bounded points.
+It did not execute tests. Weak high-contrast disabled differentiation remains a visual gap;
+official six states and full Human acceptance HOLD/NOT RUN. Delete/merge/nested/protected
+contexts remain unimplemented or preflight-only, not complete Table. Raw evidence and
+negative gates remain ignored in `.local/table-structure-final-2026-10-13/` and preflight folders.

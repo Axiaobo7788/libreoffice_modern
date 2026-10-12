@@ -9,42 +9,36 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `87ccb881a208a79a44bde9c8a4ce37938621cc9e` |
+| origin/ui-previews | `5d11bbf21a987093b8abf2e7733d424a3d6fb717` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`05a264337692830988f9e787a618c45f3955de62`。
-最新验证记录：`.local/table-feature-2026-10-13/checkpoint-final/verification.json`。
-2026-10-13：Table typed API、原官方入口/参数 UI、失效 cell context 防护及真实 Fcitx 回归，
-重新 configure/full build；HIGH Gate **CTest 14/14，556.49s**。
-Writer **13**、Foundation **18**、formatting **24**、input **11**、A11y **8 passed**；
-Design Lab software/offscreen DPR 1/2 各 **43 passed / 364 PNG / 零 QML warnings**。
-728 PNG、47 ODT + 2 DOCX、5 export、15 image 与32 table 保存/检查文件已索引。
-Qt 6.11.2、Dev `f48bd21eb74b0791477f054da186b072e103d642` 与匹配 headers/manifest；
-独立DPR2首次42/43：Qt初始选择错为profile.odt，保存未触发、负面日志保留。
-同source用全新私有XDG配置/数据/cache重验43/43；自动预选一般性修复仍PARKED，
-环境重验不是Core/Qt根因已修复的声明。
-真实 Wayland/Fcitx 使用 private DBus/KWin virtual/XDG，owned 临时环境清理核验通过。
-Table 普通有界工作流：1–32行/列、最多256格，native UInt16参数与双层 epoch/readonly/
-collapsed/graphic/context校验；真实 Standard/Table菜单/palette、默认Return/Tab/Space/
-Accessible/焦点、空/零/超预算 no-blur 输入拒绝、真实文档格线/单元格、Undo/Redo/dirty/
-save/reopen与独立 ODF 原段落/链接/精确格数通过。真实 Fcitx 候选/取消/英文切换与 A1/B1
-中文、文字 Undo/Redo 和保存重开通过；不把模拟 IME 或 candidate rank 猜测计入证明。
-修复 Core 在表格历史/导航后缓存旧 paragraph 的安全边界：没有新 paragraph 时 context
-不可用，replacement/新插入拒绝；不生成假 context、不清 dirty。自动恢复与 Tab dirty
-unknown 仍 PARKED。错误明确区分缺 context/selection/readonly/epoch；Table 完整 Feature/Milestone
-**PARTIAL**，嵌套/保护/结构管理/任意 replacement、物理 HiDPI/native GTK/Vulkan **NOT RUN**。
-完整 Classic Human 视觉 HOLD。PNG/PDF/Save As/格式/输入/保存保护在同 source 重新回归；
-此前 source8d 的 Image Gate、688图与六图 manifest 是历史检查点，不冒充此次身份。
-固定 Reviewer 实际读取 source0ff 四图并提出参数提交测试缺口和误导错误信息；两项已由
-真实 QML/ODF 复核并修复。新 source05a 二审 NOT RUN；Reviewer 不替代执行测试/Human。
-负面证据：`.local/table-feature-2026-10-13/negative-evidence.json`、`ime/negative-1/`、
-`ime/negative-2/` 和 checkpoint-final/dpr-2 的 Qt 自动预选失败；原 stale B1、四个参数失败、测试 caret/异步 enabled 假设失败均保留。
-精选六图经既有 publisher prepare 校验/正常 FF 发布：[Table manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/05a264337692830988f9e787a618c45f3955de62/manifest.json)。
-完整 publisher CLI dry-run NOT RUN；软件 DPR 不代表物理显示器或官方像素等价。
+最新验证应用 source：`bd3d59832b9bf47800de73bcb4bb08a72a5cabe3`。
+最新验证记录：`.local/table-structure-final-2026-10-13/verification.json`。
+2026-10-13：四个原官方行/列前后插入入口已连接 guarded argument-free API；native enabled、
+双层 epoch/readonly/collapsed/current-paragraph 校验、单笔 pending 与拒绝/超时/断开保护保留。
+真实菜单 mouse/Return/Space/palette、正文焦点、readonly phone 与严格 ODF 通过；A1/B2 操作
+及多段 A2 的精确位置、原段落/链接、Undo/Redo/dirty/save/reopen 均验证。
+Qt6.11.2、Dev `f48bd21eb74b0791477f054da186b072e103d642` 与匹配 headers/manifest；
+configure/full build PASS，隔离 Wayland/private DBus/Fcitx HIGH **CTest15/15，633.13s**；
+Writer13、Foundation18、Table10、formatting24、input11、A11y8 passed。
+Design software/offscreen DPR1/2 最新完整断言各47 passed/376PNG/零QMLwarnings；752图、
+47ODT+2DOCX、5export、15image、104table文件已索引。不是物理HiDPI/nativeGTK/Vulkan验收。
+source264 首轮 Foundation120s超时保留：四个结构用例迁至独立120s串行suite，原99行断言
+逐字相同，原 Foundation18 与新增 Table10 在最新全回归完成；未放宽watchdog或断言。
+sourcebd3 DPR2首次46/47：Save As预选为profile.odt，保存未触发；fresh XDG没有修复它。
+官方Qt源码/实际日志专项与完整诊断序列随后断言全通过，但自动初始选择可靠性仍 **PARKED**，
+不能把一次PASS称为修复。无私有API/全局设置/持续回写覆盖用户输入。
+固定 Reviewer 实际读 source264 四图；发现 SDI type描述错误（RowsVoid/ColumnsImage，均无输入
+参数）和B2位置覆盖缺口，已依据官方源码纠正并补真实B2/多段ODF验证；仅一次澄清、完整答复
+留 ignored。Reviewer 不执行测试，不替代Human；完整Table/Classic/Writer PARTIAL。
+精选六图通过既有publisher prepare/PNG/manifest核验；完整CLI dry-run NOT RUN。
+[行列插入 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/bd3d59832b9bf47800de73bcb4bb08a72a5cabe3/manifest.json)。
+负面证据另保留 `.local/table-structure-feature-2026-10-13/negative-gate.json`、preflight api/ui失败、
+final/dpr-2，以及既往stale B1/IME失败；later PASS不删除它们。独立环境清理核验通过。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -146,11 +140,27 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Table insertion becomes usable through native cells, Undo/Redo and save/reopen**。
+当前 Active Milestone：**Table basic editing becomes usable through native cells, Undo/Redo and save/reopen**。
 PNG-only 嵌入普通 v1 已形成 **VERIFIED 有界机器 closure candidate**；不代表完整图片功能。
-最高 READY：原官方行/列结构操作的 native enabled 与双层 context/epoch/readonly API及独立 ODF 回归；
-有据且无 native-dialog fallback 才连接真实入口。基本 insertion v1 有界机器 candidate；
-当前阶段及完整 Table 仍 PARTIAL，嵌套/保护/Human 视觉独立保留。
+最高 READY：原官方 DeleteRows/DeleteColumns/DeleteTable 的 guarded current-cell slice。
+四个插入操作普通工作流已形成 VERIFIED 有界机器 candidate；完整Table仍PARTIAL。
+原生删除2x2、最后一行/列及Undo/save/reopen预检已通过；最后一行/列删除会移除整个表格，
+不是保留空壳。真正只读表格fixture已用原settings字节仅改LoadReadonly核实；先前ET序列化
+丢失值引用的ooo命名空间、查询失败与零删除dispatch证据保留。应用删除API/UI尚 **NOT RUN**。
+下一步必须闭合双层readonly/context/epoch、真实官方菜单与ODF，不能靠native enabled开放。
+
+STATUS: PARKED — Qt6.11 fallback Save As 初始选择可靠性。
+REASON: sourcebd3 fresh XDG DPR2再现profile.odt；最新诊断PASS不能解释间歇失效。
+ATTEMPTED: 官方public/impl/platform源码、当前目录/文件顺序与实际filter/ListView日志；
+原始断言全部保留。拒绝延迟/持续写回用户文件名、私有API与全局环境绕行。
+RESUME WHEN: 官方修复或public初始化契约，可由确定性实际Qt负/正例证明；没有未经确认的保存。
+
+### Table row/column Feature checkpoint 与 Strategic Review — 2026-10-13
+
+新增用户能力为真实当前cell之前/之后插入行列；B2多段ODF与keyboard/focus/readonly证据成立。
+前三瓶颈仍为表格删除/合并管理、图片管理、Classic结构/行为。下一READY删除三入口有官方无参数
+契约与原生preflight；不继续无限图标/间距polish。普通插入v1达到有界机器出口，嵌套/保护/
+任意replacement及Human视觉独立保留；不是完整Table里程碑DONE。
 
 ### Table checkpoint 与 Strategic Review — 2026-10-13
 
