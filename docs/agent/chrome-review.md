@@ -303,3 +303,15 @@ high-contrast disabled appearance was an observation, not proof that disabled co
 Full Table/Writer/Classic and Human product visual acceptance remain PARTIAL/HOLD. Raw replies,
 images, self-review and private locator stay ignored in the existing table-structure review folder;
 no account setting, new chat or background communication was created.
+
+## Table deletion review — 2026-10-13
+
+VERIFIED bounded communication: fixed Human-selected Reviewer received four controlled current
+sourcea4 PNGs, reported image details beyond filenames and read pinned official SDI/handler/receipt
+sources. It confirmed wasModified is pre-dispatch and false receipt is not unchanged. One valuable
+new unproven gap: immediate keyboard/real IME after whole-table removal, without refocus/navigation.
+This became READY, not a claimed Bug or reason to block independent work. Self-review was sealed
+before send; complete reply/proof and failures remain ignored in
+`.local/table-delete-feature-2026-10-13/review/`. No new conversation/account changes,
+private transcript commit or automatic retry. Review-time exact Gate was HOLD; later local Gate
+does not imply the Reviewer executed tests. Full Table/Writer/Classic and Human visual HOLD.

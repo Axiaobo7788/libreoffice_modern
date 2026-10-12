@@ -454,3 +454,18 @@ returns focus to the document; Registry owns availability and identity. Tests in
 with multiline A2, exact shifted cell positions, Undo/Redo/save/reopen, stale queued selection,
 readonly, duplicate queue and helper failure. Full Table and protected/nested contexts are not
 claimed. STATE indexes exact source and current full/negative evidence.
+
+## Guarded current-cell deletion (2026-10-13)
+
+The existing typed TableStructure allowlist also includes DeleteRows/DeleteColumns/DeleteTable:
+three official SfxVoidItem() argument-free slots, original Table > Delete order and Registry IDs.
+Insertion guards, single pending/rejection/late receipt/epoch/helper/save-generation fences
+remain. A1/B2 and last row/column removal, actual readonly table, exact ODF history/reopen and
+queued interruption are tested. Removing the last row/column removes the whole table.
+
+DispatchResultListener wasModified is a PRE-DISPATCH IsModified snapshot (official init.cxx),
+not a mutation result. DeleteTable destroys its shell and can return success=false while modifying.
+Neither false field proves unchanged. Show unconfirmed completion and retain dirty/save protection;
+only positive pre-dispatch rejection or the authoritative native/save contract can reconcile state.
+ReadOnlyDoc=true, argument-free JumpToNextTable is navigation and does not mark readonly
+documents dirty; explicit parameters remain refused. No multi-cell/merge/nested claim.

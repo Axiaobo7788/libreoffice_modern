@@ -586,3 +586,23 @@ It did not execute tests. Weak high-contrast disabled differentiation remains a 
 official six states and full Human acceptance HOLD/NOT RUN. Delete/merge/nested/protected
 contexts remain unimplemented or preflight-only, not complete Table. Raw evidence and
 negative gates remain ignored in `.local/table-structure-final-2026-10-13/` and preflight folders.
+
+## Current-cell Table deletion checkpoint — 2026-10-13
+
+Source `a4d6a216f707fbbb665e80fa9034925a2dff26d5` connects only the original three Table > Delete
+identities/order. Native SfxVoidItem() slots send no guessed arguments; frontend/helper require
+native enabled, readonly, epoch and fresh collapsed current-cell context, with one pending fence.
+Seven actual A1/B2/last-row/last-column cases plus init/cleanup pass; exact ODF retains required
+cells, multiline A2, outside text/links and Undo/Redo/save/reopen. Real readonly table,
+queued stale selection, duplicate requests and helper interruption are covered. Actual QML
+mouse/Return/Space/palette, document focus and390 Chinese MD3 Touch HC zero activation pass.
+HIGH CTest16/16 (704.80s), software DPR1/2 each51/388PNG/zeroQMLwarnings;
+[Five representative UI images](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/a4d6a216f707fbbb665e80fa9034925a2dff26d5/manifest.json).
+
+wasModified is the pre-dispatch snapshot, not mutation evidence. Whole-table deletion can
+return success=false yet remove the table. The visible unconfirmed-completion warning retains
+dirty/save protection. Seven failed wrong expectations and official-source correction survive;
+old timeout/SaveAs failures are not erased by this Gate. Weak HC disabled appearance remains
+an existing visual gap. Fixed Reviewer actually inspected four images and raised one relevant
+unproven gap: immediate input/IME without refocus after the table disappears. This is next READY;
+no Feature/Milestone DONE claim. Full Table/Classic/Writer PARTIAL, ACCEPT WITH CONDITIONS.
