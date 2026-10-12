@@ -57,6 +57,59 @@ virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用
 不等于物理显示器或共享桌面长期稳定性验收。当前精确源码、日志和隔离 runner 在 STATE
 的 ignored evidence 索引；runner 未进入 CI，也没有声称新 clone 自动具备这套 GUI 环境。
 
+## 验证预算与函数级调用
+
+权威预算见 [AUTONOMY](agent/AUTONOMY.md#validation-budgettask--feature--milestone)。
+计划器只建议，不运行、skip 或过滤 CTest 注册，也不替代 evidence 判断：
+
+```sh
+python3 scripts/agent/validation-plan.py --base <verified-source>
+python3 scripts/agent/validation-plan.py --base <base> --head <commit> --gate feature --json
+python3 scripts/agent/test-validation-plan.py
+python3 scripts/agent/test-validation-plan.py --retrospective-json
+```
+
+2026-10-12 已用真实 Qt 6.11.2 binary 的 `-functions` 确认以下语法，并实际运行；不拆 executable：
+
+```sh
+# 已匹配的 build，未改 CMake 时仅增量构建。
+cmake --build out/migration-verification --target formatting-tests design-lab-tests -j4
+# 首先在本次独立 ignored run-dir 生成 fixtures，并设置 LM_TEST_DOCUMENT 到该目录。
+# LM_LO_RUNTIME / LM_RUNTIME_REQUIRE_MANIFEST=1 使用已验证 runtime；不用系统 26.8。
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
+  out/migration-verification/formatting-tests mixedScriptFontWorkflow registryFontWorkflow readOnlyRejectsFormatting
+LM_BUILD_DIR=out/migration-verification LM_DESIGN_EVIDENCE=<owned-run-dir>/ui \
+  scripts/run-design-lab.sh --test classicMixedScriptFontSelectors
+```
+
+环境、受控 fixtures 与专用 profile 仍必要；直接 binary 不自动运行 CTest fixture setup。
+各运行保存独立日志、不覆盖旧失败；真实 GUI 串行，单 build 目录一个 Ninja。
+函数级运行仍自动执行 init/cleanup；Design Lab 的 cleanup 保留 QML warnings 断言。
+编译时 LM_SOURCE_COMMIT 是配置 checkpoint，不保证等于当前 HEAD；增量运行记录实际
+source/patch/binary/runtime hash。未知或变化的依赖、失配资源或真实失败必须升级。
+
+回放的是以下真实 commit 相对 parent；不是重新运行这些历史产品，也不冒充当前 GUI PASS：
+
+| historical change | expected gate | planner gate | missing? | over-testing? | final judgement |
+| --- | --- | --- | --- | --- | --- |
+| Strikeout `c0d871e` | FEATURE | FEATURE | no | no full matrix | PASS：完整相关 native formatting、Classic Strikeout/clear/state/只读 |
+| Super/Sub `7aa1284` | FEATURE | FEATURE | no | no full matrix | PASS：相关 suite/Classic escapement；仅 timeout 改动需 configure |
+| CJK test/workflow `50c99e3` | TASK | TASK | no | no full matrix | PASS：共享 ODF/fixture 消费者需 formatting suite，UI 只跑 mixed-script function |
+| Profile protection `b9a4919` | HIGH-RISK | MILESTONE_OR_HIGH_RISK | no | safety justified | PASS：logic/fault、Foundation/lifecycle、完整 CTest/Writer |
+| Save ownership `9a51fdb` | HIGH-RISK | MILESTONE_OR_HIGH_RISK | no | safety justified | PASS：repeated save/dirty/identity/reopen、Foundation/Writer/failure |
+| Docs checkpoint `515fcfb` | TASK | TASK | no | no application | PASS：static/handoff/docs；应用 build/GUI/CTest NOT RUN |
+
+局限：以当前 inline private slots / CMake 显式注册为准，不是任意 C++/CMake parser；未知形状
+或共享生产逻辑保守 HIGH。三个 native bool 和纯 literal labels/mapping 的 diff 例外都有故障测试；
+没有证明局部的共享 QML/模型/资源变动不走例外。test helper 改动可能需要整个相关 suite。
+不会估计百分比、自动认可 DoD、降低高风险或从文件未改推导所有依赖均安全。
+
+本次函数调用实验（产品/测试 binary 未变）native 三个 function **23.48s**，UI 一个
+function **7.69s / 4 PNG**，增量 build **0.27s**；完整 GUI/Writer/CTest 本轮 NOT RUN。
+历史同源码完整流程为 CTest 429.20s + DPR2 额外运行，634 PNG。比较只说明有限任务预算
+节省重复成本，不证明 targeted 覆盖等于 Milestone Gate。记录与首次解析遗漏三个 Python
+注册入口的失败日志保留于 `.local/validation-budget-2026-10-12/`，回放修正后再启用。
+
 ## 所有权、线程和退出
 
 | 所在位置 | 责任及对象 |

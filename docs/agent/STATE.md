@@ -131,13 +131,34 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格式能力从 fixture/局部命令
 推进为真实、可观察、可撤销并可保存重开的用户工作流；这不是完整 Writer 或完整 Classic 的完成声明。
 
-当前 Feature 候选按产品价值重新评估，不固定为机械队列：
+### Validation budget 与 Formatting v1 出口 — 2026-10-12
 
-1. Font family；
-2. Font size；
-3. Style selection / style management 的首个真实切片；
-4. Bullets / numbering；
-5. Paragraph formatting / spacing。
+本轮验证策略改为 [TASK / FEATURE / HIGH-RISK](AUTONOMY.md#validation-budgettask--feature--milestone)：
+普通 Task 函数级/邻近回归后本地提交；相关 Feature checkpoint 再完整相关 suite、代表 evidence、
+FF push/CI；save/runtime/profile/IME/shared state/共享视觉等仍走重验证。只读
+`validation-plan.py` 的六类真实历史回放通过，未知依赖保守升级；不是测试执行器或完成裁判。
+本轮只改验证工具/规则/静态 CI：应用完整 GUI/Writer/CTest **NOT RUN**，不继承 source50 的全量
+PASS。实际函数调用实验为 native 三个 function 23.48s、QML 一个 7.69s/4 PNG；旧 source50
+完整 634 图仍是上方历史验证身份。日志/失败/回放：`.local/validation-budget-2026-10-12/`。
+
+**Formatting v1 closure candidate: PARTIAL，尚未 DONE**。普通文本出口按以下证据复核：
+
+| v1 能力 | 已有证据与剩余门禁 |
+| --- | --- |
+| 字体/字号、普通 Latin/CJK mixed | source50 native/QML/四保存/size Undo/readonly 已验证；family Undo/脚本光标预检充分，持久 UI 回归 READY |
+| Bold/Italic/Underline | 真实 Registry/native state/键盘已验证；v1 closure 前补普通文本保存重开属性的精确组合断言，不以按钮 checked 代替 |
+| Strikeout、Super/Sub、Clear Direct Formatting | source50 完整回归包含已有有界工作流与独立 ODT；no-op dirty 保守保护继续 |
+| 现有段落样式、四种对齐、默认列表/层级、基本行距/段落间距 | source50 相关 suites/UI/save/reopen 已有证据；“基本”限已验证的参数/默认行为，不包括通用对话框 |
+| Undo/Redo、dirty、save/reopen、readonly、mouse/keyboard/Accessible | 有界普通文本真实回归；closure 按相关工作流复核，不等于全文读屏或全平台 |
+
+Advanced/PARKED 不无限阻塞 v1：继承样式初始 font callback 特例、glyph fallback 深验、CTL/RTL、
+保护区、普通段落 indent Core anomaly、StyleUpdateByExample、任意间距/高级列表、table-cell。
+只允许延期高级上下文；若发现影响普通文本或数据损坏，立即回到 v1 阻塞项并升级验证。
+目前无该类未隔离的数据损坏 claim；初始 state 缺失仍正确 unavailable，不伪造 value。
+
+恢复产品自治的下一 READY 仍是 CJK family Undo/Redo + 脚本光标的持久 native/QML；随后补普通
+BIU 保存证据并进行 v1 Feature/closure review。v1 达标后做 Strategic Review，按实际依赖/风险
+比较 Save As/格式选择、Export PDF、Insert Image、Table，不继续无界深挖高级 formatting。
 
 清除直接格式的有界用户工作流已 **DONE**：source `dbe0352` 的完整回归与两 DPR
 实际 UI 通过，七份新保存 ODT 独立检查组合属性/光标词范围/Undo/Redo/保存重开。

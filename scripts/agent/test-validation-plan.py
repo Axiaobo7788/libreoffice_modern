@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Planner regressions + committed-history replay; no Core/GUI execution."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('validation_plan', Path(__file__).with_name('validation-plan.py'))
+planner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(planner)
+
+# Immutable historical changes, not expected-current HEADs.
+HISTORY = (
+    ('Strikeout', 'c0d871e7471caf542484b6d3d18238c24d76a865', 'FEATURE', 'MEDIUM', 'classicStrikeoutWorkflow'),
+    ('Superscript/Subscript', '7aa12842a21e884e642ff0f70733b90364c332f6', 'FEATURE', 'MEDIUM', 'classicEscapementWorkflow'),
+    ('CJK tests', '50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9', 'TASK', 'MEDIUM', 'classicMixedScriptFontSelectors'),
+    ('Profile protection', 'b9a4919', 'MILESTONE_OR_HIGH_RISK', 'HIGH', None),
+    ('Save ownership', '9a51fdbdc054d91bb7c801d636fb6b9728e643e5', 'MILESTONE_OR_HIGH_RISK', 'HIGH', None),
+    ('Docs checkpoint', '515fcfbcfd84ad3429aac5df82141827a9f435e9', 'TASK', 'LOW', None),
+)
+
+
+def replay():
+    rows = []
+    for title, commit, gate, risk, ui in HISTORY:
+        head = planner.git(ROOT, 'rev-parse', commit).decode().strip()
+        plan = planner.plan(ROOT, head + '^', head)
+        required = {item['target']: item['functions'] for item in plan['requiredTests']}
+        missing = plan['gate'] != gate or plan['risk'] != risk
+        if ui:
+            missing |= ui not in required.get('design-lab-tests', [])
+        over = gate != planner.GATES[2] and 'full Design Lab DPR matrix' not in plan['notRequired']
+        if risk == 'HIGH':
+            missing |= not {'logic-hardening-tests', 'foundation-tests', 'validation-tests'} <= required.keys()
+        if title == 'Docs checkpoint':
+            missing |= bool(plan['buildTargets'] or required)
+        rows.append({'historicalChange': title, 'commit': head, 'expectedGate': gate,
+                     'plannerGate': plan['gate'], 'missing': bool(missing), 'overTesting': bool(over),
+                     'judgement': 'FAIL' if missing or over else 'PASS', 'plan': plan})
+    return rows
+
+
+class PlannerTests(unittest.TestCase):
+    def test_retrospective(self):
+        for row in replay():
+            with self.subTest(change=row['historicalChange']):
+                self.assertEqual(row['judgement'], 'PASS', row['plan'])
+
+    def test_registry_shared_change_cannot_be_local(self):
+        text = (ROOT/'commands/CommandRegistry.cpp').read_text()
+        self.assertFalse(planner.local_registry(text, text.replace('m_session->ready()', 'true', 1)))
+        self.assertFalse(planner.local_registry(text, text + '\n// unreviewed shared logic\n'))
+        self.assertFalse(planner.local_registry(text, text.replace('.uno:Strikeout', '.uno:Save')))
+        parent=planner.read_at(ROOT,'c0d871e^','commands/CommandRegistry.cpp')
+        added=planner.read_at(ROOT,'c0d871e','commands/CommandRegistry.cpp')
+        self.assertFalse(planner.local_registry(parent, added.replace('.uno:Strikeout', '.uno:Save')))
+
+    def test_reference_structure_not_just_extension(self):
+        text = (ROOT/'qml/ClassicReference.js').read_text()
+        self.assertTrue(planner.reference_mapping_only(text, text.replace('"registryId":"writer.bold"', '"registryId":""', 1)))
+        self.assertFalse(planner.reference_mapping_only(text, text.replace('"visible":true', '"visible":false', 1)))
+        self.assertFalse(planner.reference_mapping_only(text, 'evil();\n' + text))
+
+    def test_theme_geometry_not_labels(self):
+        text = (ROOT/'qml/components/LmTheme.qml').read_text()
+        self.assertTrue(planner.theme_labels_only(text, text.replace('"加粗"', '"Bold"')))
+        self.assertFalse(planner.theme_labels_only(text, text + '\nproperty int width: 10\n'))
+        geometry = '\nfunction geometry(s) { switch(s) { case "width": return "40"; } }'
+        self.assertFalse(planner.theme_labels_only(text + geometry, text + geometry.replace('"40"', '"50"')))
+
+    def test_timeout_cannot_relax_registration_or_shorten_deadline(self):
+        text = (ROOT/'CMakeLists.txt').read_text()
+        self.assertTrue(planner.formatting_timeout_only(text, text.replace('TIMEOUT 240', 'TIMEOUT 250')))
+        self.assertFalse(planner.formatting_timeout_only(text, text.replace('TIMEOUT 240', 'TIMEOUT 100')))
+        self.assertFalse(planner.formatting_timeout_only(text, text.replace('RUN_SERIAL TRUE', 'RUN_SERIAL FALSE')))
+
+    def test_actual_inventory_includes_foreach_and_function_slots(self):
+        targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
+        self.assertEqual(len(registered), 14)
+        self.assertEqual(registered['foundation-input'], 'input-tests')
+        self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])
+        self.assertNotIn('open', targets['formatting-tests']['functions'])
+
+    def test_direct_function_and_shared_helper(self):
+        old = 'class T {\n  void helper() {\n  }\nprivate slots:\n  void first() {\n    QVERIFY(true);\n  }\n  void second() {\n    QVERIFY(true);\n  }\n};'
+        functions, shared = planner.affected_slots(old, old.replace('QVERIFY(true);', 'QVERIFY(false);', 1))
+        self.assertEqual(functions, ['first']); self.assertFalse(shared)
+        _, shared = planner.affected_slots(old, old.replace('void helper()', 'void other()'))
+        self.assertTrue(shared)
+
+    def test_working_tree_staged_untracked_and_deleted_high_path(self):
+        with tempfile.TemporaryDirectory(prefix='lm-plan 中文 ') as folder:
+            root = Path(folder)
+            subprocess.run(['git','init','-q',str(root)],check=True)
+            for key, value in (('user.name','Planner Test'),('user.email','planner@example.invalid')):
+                planner.git(root,'config',key,value)
+            (root/'CMakeLists.txt').write_text((ROOT/'CMakeLists.txt').read_text())
+            (root/'docs').mkdir(); (root/'docs/note.md').write_text('baseline\n')
+            (root/'engine').mkdir(); (root/'engine/RuntimeConfig.cpp').write_text('guard\n')
+            planner.git(root,'add','.'); planner.git(root,'commit','-qm','fixture')
+            base=planner.git(root,'rev-parse','HEAD').decode().strip()
+            (root/'docs/note.md').write_text('staged\n'); planner.git(root,'add','docs/note.md')
+            (root/'docs/extra.md').write_text('untracked\n')
+            plan=planner.plan(root,base)
+            self.assertEqual(plan['gate'],'TASK'); self.assertFalse(plan['buildTargets'])
+            self.assertIn('docs/extra.md',plan['changedAreas'])
+            (root/'engine/RuntimeConfig.cpp').unlink()
+            plan=planner.plan(root,base,requested='TASK')
+            self.assertEqual(plan['gate'],'MILESTONE_OR_HIGH_RISK')
+            self.assertNotIn('full CTest',plan['notRequired'])
+
+    def test_explicit_escalation_and_invalid_revision(self):
+        head=planner.git(ROOT,'rev-parse','515fcfb').decode().strip()
+        plan=planner.plan(ROOT,head+'^',head,requested='MILESTONE_OR_HIGH_RISK')
+        self.assertEqual(plan['risk'],'HIGH')
+        with self.assertRaises(subprocess.CalledProcessError):
+            planner.plan(ROOT,'not-a-real-ref')
+
+    def test_binary_identity_and_do_not_follow_private_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            (root/'image.png').write_bytes(b'\x89PNG\xff\x00')
+            self.assertEqual(planner.read_at(root,None,'image.png').encode('utf-8','surrogateescape'),b'\x89PNG\xff\x00')
+            (root/'private').write_text('MUST NOT READ')
+            (root/'link').symlink_to('private')
+            self.assertEqual(planner.read_at(root,None,'link'),'private')
+
+
+if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] == ['--retrospective-json']:
+        rows = replay()
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        raise SystemExit(any(row['judgement'] != 'PASS' for row in rows))
+    unittest.main()

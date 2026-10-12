@@ -16,7 +16,8 @@ flowchart TD
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号有界文本工作流与保存/只读边界"]
-    Formatting["IN PROGRESS: 初始状态缺口 / 样式管理 / 段落 / 列表"]
+    Formatting["IN PROGRESS: Formatting v1 closure candidate / 普通文本出口"]
+    Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
     FullA11y["BLOCKED: 全文 API 与真实读屏验收"]
@@ -41,6 +42,7 @@ flowchart TD
     Commands --> FontSlice
     FontSlice --> Formatting
     Formatting --> Baseline
+    Formatting -. separate followup .-> Advanced
     Safe --> Interaction
     Lok --> A11y
     A11y --> FullA11y
@@ -72,7 +74,7 @@ flowchart TD
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice done;
     class Ui,Commands,Formatting,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human blocked;
-    class Platforms,Baseline,Release planned;
+    class Platforms,Baseline,Release,Advanced planned;
 ```
 
 | 节点 | 依据与范围 |
@@ -92,3 +94,8 @@ flowchart TD
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
 只维护这张依赖索引与现有领域文档，不建立第二份功能 Registry 或历史日志。
+
+Formatting v1 出口与高级延期项见 STATE；当前 candidate 为 PARTIAL，不能把 FontSlice DONE
+当作 Milestone DONE。Validation budget 已分三级，Task 不默认支付完整矩阵与逐提交 push/CI；
+高风险/Milestone 保留强验证。v1 后重新比较 Save As/PDF/Image/Table，不把高级格式无限串为
+普通文本出口依赖。

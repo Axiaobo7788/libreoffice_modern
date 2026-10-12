@@ -84,12 +84,50 @@ dirty/save 与 readonly，只要这些是证明同一已授权 Feature 所必需
 4. 对照 before/after 和官方参考，自审裁剪、状态、共享组件影响及证据身份。
    发现直接关联的可复现缺陷自主修复；保存每次失败，后续 PASS 不覆盖原记录。
 5. 复审最终 diff、staged 范围、whitespace/敏感内容；清晰增量提交，记录源码 SHA、
-   测试命令/结果、截图路径、边界与下一项依据。若若干项改进涉及应用，执行完整
-   CTest/Design Lab/真实 Writer 编辑保存回归；远端代码推送前完整回归和 FF 核对。
+   测试命令/结果、边界与下一项依据。按下述 validation budget 验收；普通 Task 本地提交后
+   继续，相关 Task 汇聚到 Feature checkpoint 才做必要回归、证据/文档、FF 推送与 CI。
 
 优先维护已有 parity/技术文档；[STATE](STATE.md) 只保留当前摘要与索引，不复制
 测试报告。ADR 是架构决策来源；[命令覆盖](../ui/command-coverage.csv) 是功能来源。
 提交的 source SHA、截图 manifest source SHA、文档提交 SHA 可以不同，须明确说明。
+
+## Validation budget：Task / Feature / Milestone
+
+验证强度与 blast radius 成正比，不与 commit 数量成正比。权限 GREEN/YELLOW/RED 与
+验证 TASK/FEATURE/HIGH-RISK 是不同维度；预算不授予额外产品或远端权限。
+
+| Gate | 必须证明 | 默认预算与提交节奏 |
+| --- | --- | --- |
+| TASK | 有限修改在直接影响范围成立，紧邻失败路径与必要真实 Core 行为成立；不能升为 Feature Done | 受影响 Qt Test function + 邻近函数；有 UI interaction 时少量对应 Design Lab function。本地小提交后 re-plan；不默认 full CTest、全 DPR、数百 PNG、发布、逐 Task push/CI 或完整 STATE 历史 |
+| FEATURE | 2–4 个相关 Task 汇成工作流、Feature DoD 或相关 main checkpoint；state/mixed/input、Undo/Redo、dirty、save/reopen、readonly/failure 与相关 UI/焦点/无障碍 | 完整相关 suite + 少量 initial/applied/mixed/readonly/reopen 图与必要 ODT。更新 STATE/parity/coverage 的新增事实；fresh fetch、竞争核对、正常 FF push 与 exact HEAD CI。不默认无关完整视觉矩阵 |
+| MILESTONE_OR_HIGH_RISK | Milestone closure、release-ish checkpoint，或保存/dirty/identity、runtime/IPC/helper、profile/个人数据、IME、文档生命周期、共享 command/state、render/cache、共享 QML/layout/skin/resource/A11y，或连续失败未收敛 | 必要 configure、full build、完整 CTest/Writer、完整相关 Design Lab/DPR、fault/recovery。完整 manifest 与精选 durable evidence、CI、适用 Reviewer。不得用小 patch 行数降级 |
+
+同一 Feature 正常累积 Task A/B/C 的独立提交，不 squash 不同目标。数据安全或高 blast radius
+修复可独立 checkpoint/push。Task Gate PASS 仅允许安全继续；Feature Gate 不是 Release Gate。
+实际失败或未知依赖可随时升级；不得因为计划器输出 MEDIUM 而拒绝已经有证据必要的回归。
+
+只读建议工具：`python3 scripts/agent/validation-plan.py --base <verified-source>`；
+`--head <commit>` 回放历史，`--gate feature|milestone` 仅提升预算，自动 HIGH 不能降级。
+工具读取 working tree（含 staged/非 ignored untracked）、实际 CMake 注册、Qt slots 和必要 diff；
+输出风险、目标、理由、命令建议与升级条件，不执行测试，不证明 PASS，不是 C++/QML 依赖分析器。
+未知生产路径保守 HIGH。当前仅能证明三个已有 native bool 扩展与 literal labels/Registry mapping
+为局部：任何共享逻辑/geometry/order/visibility/source 改动都退出该例外；不是第二套 Registry。
+已知限制与六类真实历史回放见 [开发验证](../validation-development.md#验证预算与函数级调用)。
+
+Visual-impact gate：无生产 QML、visual model、布局/主题/密度、资源或工具栏/菜单结构变化，
+默认不跑全 Design Lab DPR matrix；真实 interaction 跑对应 function。test-only/backend/ODF/docs
+不因“保险”重做几百图。共享测试 helper/ODF checker 变化仍覆盖全部实际消费者的相关 suite；
+状态/输入/生命周期失败可升级即使没有视觉 diff。视觉 hash identity 不代替行为测试。
+
+Build budget：CMake/toolchain/dependency/Qt-runtime config/target registration 未变，不要求 configure；
+已有匹配 build 使用 Ninja 受影响 target 增量构建，test-only 只构建 test targets，docs-only 应用
+build/GUI/CTest 写 NOT RUN。Feature/fresh directory/build-system checkpoint 需要相应 configure。
+不建自定义缓存。配置时的 LM_SOURCE_COMMIT 可能落后；记录实际 HEAD/patch、binary/runtime
+身份，不能用旧编译 macro 或旧截图伪造本次 source。发布 baseline 前重新校准 manifest identity。
+
+Evidence 分级：Task 保留复现、必要日志、精确 targeted 结果和必要 before/after；Feature 保留少量
+代表图/保存文件；Milestone 才默认完整 hashes/manifest/精选发布与更广复核。失败日志不可覆盖。
+不删除/弱化断言、不增加无理由 skip、不隐藏 warning，也不因本地证据尚未发布而重复跑全矩阵。
 
 ## 独立审查与返工
 
@@ -136,6 +174,6 @@ Evidence Publisher / `ui-previews` / CI artifact 机制持久化**少量精选**
 runtime identity 和测试摘要（仅在既有授权范围内），而不是把数百张本地截图全部提交。远端精选证据
 不能代替完整本地复现，缺失本地证据时仍按现有规则降级。
 
-小改专项验证，真实行为相关回归，推送主要候选前完整必要回归。恢复顺序：AGENTS → 实际 Git/工作区
+按上述 gate 做专项/Feature/高风险验证，checkpoint 前必要回归。恢复顺序：AGENTS → 实际 Git/工作区
 → STATE/ROADMAP → 任务技术文档 → 复核关键证据 → 重新排序 READY/PARKED → 选择下一项。
 `check-handoff.py` 给出漂移、缺文件和证据身份；它不 fetch、改分支、运行应用、发送消息或代替人工阅读。

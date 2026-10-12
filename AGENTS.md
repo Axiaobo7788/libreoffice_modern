@@ -71,6 +71,11 @@ PR #1 已 MERGED，保留历史，
 
 ## 常用验证
 
+先按 [三级验证预算](docs/agent/AUTONOMY.md#validation-budgettask--feature--milestone) 选择范围：
+`python3 scripts/agent/validation-plan.py --base <verified-source>`。普通 Task 使用 Qt Test 函数级
+验证和增量 target，本地提交后继续；相关 Feature checkpoint 再 FF push/CI。以下全量命令用于
+Milestone/高风险或新目录恢复，不是每个 Task 默认流程。
+
 ```sh
 python3 scripts/agent/check-handoff.py
 cmake -S . -B out/migration-verification -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo

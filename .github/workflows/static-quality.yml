@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Planner replays real ancestor commits; shallow history cannot certify it.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -19,6 +21,7 @@ jobs:
         run: |
           python3 scripts/agent/test-handoff.py
           python3 scripts/ui/test-classic-icons.py
+          python3 scripts/agent/test-validation-plan.py
       - name: Actual Mermaid syntax
         run: |
           npm install --prefix .local/mermaid-ci --ignore-scripts --no-audit --no-fund mermaid@12.1.0 jsdom@30.1.2
