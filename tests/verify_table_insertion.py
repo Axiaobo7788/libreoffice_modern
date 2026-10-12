@@ -24,6 +24,25 @@ if args[:1]==['--readonly-copy']:
    for entry in z.infolist():output.writestr(entry,settings if entry.filename=='settings.xml' else z.read(entry.filename))
  print(json.dumps({'status':'PASS','scope':'Controlled readonly-copy fixture only; native readOnly must be tested separately'}))
  sys.exit(0)
+if args[:1]==['--delete-input']:
+ mode=args[1];assert mode in ('table','last-column')
+ source,*saved=args[2:];assert len(saved)==5
+ original=body(source);expected=paragraphs(original);assert not original.findall('.//table:table',NS)
+ checks=[]
+ for i,path in enumerate(saved):
+  node=body(path);tables=node.findall('.//table:table',NS)
+  assert len(tables)==(1 if i==0 else 0),(path,len(tables))
+  if i==0:
+   assert paragraphs(node)==expected+[''],(path,paragraphs(node))
+   rows=tables[0].findall('table:table-row',NS)
+   wanted=[['Cell one']] if mode=='last-column' else [['A1: 你好','B1: 世界X'],['','']]
+   actual=[[''.join(c.itertext()) for c in r.findall('table:table-cell',NS)] for r in rows]
+   assert actual==wanted,(path,actual,wanted)
+  else:
+   assert paragraphs(node)==expected+['ZX' if i==2 else 'ZX你好'],(path,paragraphs(node),expected)
+  assert links(node)==links(original),(path,links(node),links(original))
+  checks.append({'file':Path(path).name,'tableCount':len(tables),'exactBodyAndInputVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+ print(json.dumps({'status':'PASS','scope':mode+' deletion then immediate native keyboard/IME, text Undo/Redo/save/reopen; no stale-cell content; ODF alone does not prove focus or real IME','checks':checks},ensure_ascii=False));sys.exit(0)
 deletion=args[:1]==['--delete']
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']

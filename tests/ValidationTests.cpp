@@ -353,6 +353,7 @@ private slots:
       // sent to an inactive window as document-input evidence.
       if (QGuiApplication::focusWindow() != window) {
         metrics["fcitxActivationReacquired"] = true;
+        metrics["fcitxReacquisitions"] = metrics.value("fcitxReacquisitions").toInt()+1;
         activateForInput();
         view->forceActiveFocus();
       }
@@ -486,6 +487,55 @@ private slots:
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--cell-text",QStringLiteral("A1: 你好"),QStringLiteral("B1: 世界X"),fixture,filled,reopened});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
     if(const auto tableEvidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!tableEvidence.isEmpty()){QVERIFY(QDir().mkpath(tableEvidence));for(const auto &path:{tableSource,filled,reopened})QVERIFY(QFile::copy(path,tableEvidence+"/"+QFileInfo(path).fileName()));QFile result(tableEvidence+"/fcitx-cell-odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
     metrics["fcitxTableCellsSaveReopenVerified"]=true;
+
+    // A disappearing table must leave the live document ready for immediate
+    // keyboard/IME input, without a click, navigation or forced context refresh.
+    for(const auto &deletion:QStringList{".uno:DeleteTable",".uno:DeleteColumns"}) {
+      const bool lastColumn=deletion==".uno:DeleteColumns";
+      session->open(QUrl::fromLocalFile(lastColumn?tableSource:filled),true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      view->forceActiveFocus();context->setFocusObject(view);
+      if(lastColumn) {
+        QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+        // Availability can still describe the preceding paragraph while the
+        // queued End reaches Core. Observe the actual destination first.
+        QTRY_COMPARE(session->surroundingText(),QStringLiteral("Beta 字体测试。"));
+        QTRY_COMPARE(session->cursorPosition(),QStringLiteral("Beta 字体测试。").size());
+        QTRY_VERIFY(session->tableInsertionAvailable());
+        from=tableResults.size();QVERIFY(session->insertTable(1,1,session->documentEpoch()));QTRY_VERIFY2(tableReceipt(".uno:InsertTable",from),qPrintable(session->error()));
+        session->paste("Cell one");QTRY_COMPARE(session->surroundingText(),QStringLiteral("Cell one"));
+      } else {
+        from=tableResults.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(tableReceipt(".uno:JumpToNextTable",from));
+      }
+      QTest::keyClick(window,Qt::Key_Home);QTest::keyClick(window,Qt::Key_End,Qt::ShiftModifier);QTest::keyClick(window,Qt::Key_Home);
+      QTRY_VERIFY(session->tableStructureAvailable(deletion));
+      const auto prefix=work.path()+"/Fcitx delete "+(lastColumn?QString("last-column"):QString("table"));
+      const auto baseline=prefix+" baseline.odt",continued=prefix+" continued.odt",undone=prefix+" text-undo.odt",redone=prefix+" text-redo.odt",reopenedInput=prefix+" reopened.odt";
+      auto saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());
+      QTRY_VERIFY(session->tableStructureAvailable(deletion));
+      const auto reacquisitionsBefore=metrics.value("fcitxReacquisitions").toInt();
+      from=tableResults.size();QVERIFY(commands->trigger(lastColumn?"writer.tableDeleteColumns":"writer.tableDeleteTable"));QTRY_VERIFY(tableReceipt(deletion,from));
+      QVERIFY(view->hasActiveFocus());QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      // No forceActiveFocus/setFocusObject/Home/click occurs after deletion.
+      QCOMPARE(QGuiApplication::focusWindow(),window);
+      native('Z',Qt::Key_Z,"Z");native('X',Qt::Key_X,"X");QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX"));
+      controller.call("SetCurrentIM","pinyin");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("pinyin"));
+      compose("quxiao");native(0xff1b,Qt::Key_Escape,{});QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX"));
+      compose("nihao");screenshot(lastColumn?"fcitx-after-delete-last-column-composition":"fcitx-after-delete-table-composition");commitCandidate(QStringLiteral("你好"));QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX你好"));
+      QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+      QCOMPARE(metrics.value("fcitxReacquisitions").toInt(),reacquisitionsBefore);
+      saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(continued));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());
+      from=tableResults.size();QTRY_VERIFY(commands->get("edit.undo")->enabled);QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(tableReceipt(".uno:Undo",from));QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX"));
+      saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool());
+      from=tableResults.size();QTRY_VERIFY(commands->get("edit.redo")->enabled);QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(tableReceipt(".uno:Redo",from));QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX你好"));
+      saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool());
+      session->close();QTRY_VERIFY(!session->ready());session->open(QUrl::fromLocalFile(redone));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(reopenedInput));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());
+      QProcess continuationOracle;continuationOracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--delete-input",lastColumn?"last-column":"table",fixture,baseline,continued,undone,redone,reopenedInput});QVERIFY(continuationOracle.waitForFinished(10000));QVERIFY2(continuationOracle.exitCode()==0,continuationOracle.readAllStandardError().constData());QCOMPARE(bytes(tableSource),originalBytes);
+      if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()){QVERIFY(QDir().mkpath(evidence));for(const auto &path:{baseline,continued,undone,redone,reopenedInput})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));QFile report(evidence+"/fcitx-delete-"+(lastColumn?QString("last-column"):QString("table"))+".json");QVERIFY(report.open(QIODevice::WriteOnly));report.write(continuationOracle.readAllStandardOutput());}
+      controller.call("SetCurrentIM","keyboard-us");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("keyboard-us"));
+    }
+    metrics["fcitxTableDeletionImmediateInputVerified"]=true;
     session->open(QUrl::fromLocalFile(document),true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     tableCleanup.dismiss(); // Preserve the original suite's following workflows.
