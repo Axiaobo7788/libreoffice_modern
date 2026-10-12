@@ -16,7 +16,7 @@ flowchart TD
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号有界文本工作流与保存/只读边界"]
-    Formatting["IN PROGRESS: Formatting v1 closure candidate / 普通文本出口"]
+    Formatting["IN PROGRESS: Formatting v1 candidate 机器验证 / 完整阶段 PARTIAL"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
@@ -81,9 +81,9 @@ flowchart TD
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 source50c99e3 两 DPR 共 634 PNG 在本地；各有界格式工作流与上标下标五图、最新中英混排四图已精选发布，完整矩阵不进 Git。manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 sourced3820ec 两 DPR 共 634 PNG 在本地；各有界格式工作流与上标下标五图、中英混排四图、最新 v1 六图已精选发布，完整矩阵不进 Git。manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
-| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) source50c99e3 保留已有格式切片，并补齐中英混排 family-apply/size 的真实 native/QML/Undo/保存/只读回归；完整 CTest 14/14，formatting 23 passed，两 DPR 634 PNG、46 保存 ODT。CJK family Undo/Redo 七保存与脚本光标状态新预检通过，持久 UI 仍 READY；继承样式初始 font state PARKED。样式更新的保存 Undo/Redo 已有证据，availability/state/reopen 仍 PARKED；名称本地化、普通段落缩进、表格/保护/RTL、1.15/任意段落间距/高级列表/复杂脚本仍未闭合。DONE 只指有界文本切片，不是整个 Font Feature 或 Milestone 完成 |
+| FontSlice / Formatting | [STATE](STATE.md) sourced3820ec：本次完整 CTest 14/14、formatting 23、两 DPR 634 PNG、46 保存 ODT；新增持久 CJK 光标/family Undo 和组合 BIU 保存/清除/重开精确属性，v1 closure candidate 有界机器证据 VERIFIED。继承初始 callback、glyph fallback/RTL/保护、普通缩进 Core anomaly、StyleUpdate/custom spacing/高级列表/table-cell 独立 Advanced/PARKED；不把这些作为所有普通 v1 工作流的强制前置。完整阶段/Writer/Classic 仍 PARTIAL。下一 READY 为 Save As/ODT-DOCX 契约预检，未实现 selector，不继承为功能 DONE |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；共享桌面失焦与候选“时节”失败保留，实际 Fcitx 候选身份/输入/保存同步在隔离 KWin virtual Wayland 完整回归通过，物理桌面长期稳定性 PARTIAL。当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
@@ -95,7 +95,7 @@ flowchart TD
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
 只维护这张依赖索引与现有领域文档，不建立第二份功能 Registry 或历史日志。
 
-Formatting v1 出口与高级延期项见 STATE；当前 candidate 为 PARTIAL，不能把 FontSlice DONE
+Formatting v1 出口与高级延期项见 STATE；当前 candidate 为有界机器验证，完整阶段 PARTIAL，不能把 FontSlice DONE
 当作 Milestone DONE。Validation budget 已分三级，Task 不默认支付完整矩阵与逐提交 push/CI；
 高风险/Milestone 保留强验证。v1 后重新比较 Save As/PDF/Image/Table，不把高级格式无限串为
 普通文本出口依赖。

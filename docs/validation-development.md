@@ -110,6 +110,13 @@ function **7.69s / 4 PNG**，增量 build **0.27s**；完整 GUI/Writer/CTest �
 节省重复成本，不证明 targeted 覆盖等于 Milestone Gate。记录与首次解析遗漏三个 Python
 注册入口的失败日志保留于 `.local/validation-budget-2026-10-12/`，回放修正后再启用。
 
+随后恢复产品自治，实际应用预算：`7845e4d` 为 test-only Task，native 三 function
+23.02s + UI 一个 9.79s/4 PNG；`d3820ec` 改共享 ODF oracle，因此升级相关完整 suite
+23 passed/186.58s + 三 UI function 22.31s/10 PNG。v1 closure checkpoint 才重新 configure/
+full build，完整 CTest 14/14/443.77s + DPR2 33 passed/126.49s，共 634 PNG；六张精选图
+通过现有 prepare 发布，完整 CLI dry-run NOT RUN。各 Gate 覆盖不同，不以耗时比声称等效。
+当前 full source、runtime、PNG/ODT hash 和负面结果见 STATE；后续仅文档提交不重跑应用。
+
 ## 所有权、线程和退出
 
 | 所在位置 | 责任及对象 |

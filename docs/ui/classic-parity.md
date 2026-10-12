@@ -444,9 +444,19 @@ images are selected through the existing publisher prepare; full CLI dry-run and
 external review NOT RUN. Glyph fallback identity, physical HiDPI, CTL/RTL/protection,
 inherited-font bootstrap and complete Feature/Milestone acceptance remain open.
 
-Next READY is persistent CJK family Undo/Redo and script-specific cursor behavior.
-Independent seven-save native comparison now proves exact per-character baseline/Undo
-and applied/Redo restoration. Real navigation/selection also yields measured Latin12,
-Asian20/24 and Latin12 callbacks with no dirty state; the selected character is “中”.
-These preflights support implementation/testing, not an already finished UI workflow.
-Exact source/runtime/hashes and recovery pointers are in STATE and ignored evidence.
+The earlier family Undo/cursor preflight is now persistent in source7845e4d native and
+actual QML tests: Latin12 → Asian20 (actual selected “中”) → Asian24 → Latin12 remains
+clean, and native family Undo/Redo returns mixed → applied. No production command or
+selector behavior changed. Source d3820ec also checks combined Bold/Italic/Underline
+through four saved ODT phases, Clear/Undo/Redo and applied-copy reopen, together with
+actual QML checked states. The inherited InternetLink underline is retained after
+Clear; wrong italic/underline ODT faults are rejected rather than weakening the oracle.
+
+Related Feature Gate ran full formatting 23 passed and three QML functions (5 including
+init/cleanup), 46 saved ODTs and ten images. Only the subsequent v1 closure checkpoint
+ran full CTest 14/14 and DPR1/2 each 33/317. Six controlled live images were preserved
+through existing publisher prepare; complete CLI dry-run and new external review NOT RUN.
+Exact current identity/negative evidence are in STATE. Ordinary Formatting v1 is a
+bounded closure candidate; initial inherited font bootstrap, advanced contexts, full
+Classic Human acceptance and release remain open. Next READY is Save As/format-selection
+contract preflight, not further unbounded formatting exploration.
