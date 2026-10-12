@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators | Eighteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
@@ -368,3 +368,18 @@ run; exact candidate full regression identity is in STATE. The original failed r
 ODF expectation is preserved: native redo restores solid, so the phase oracle was
 corrected rather than weakening the saved-attribute assertion. Full double-line/custom,
 protection, RTL and complex scripts remain NOT RUN; complete Classic/Writer stays PARTIAL.
+
+The first targeted PNG exposed an evidence bug: pending=0 preceded the first paint,
+and selection-text replies preceded deferred font-state callbacks. The final test
+waits for an actual tile/page and native FontHeight=0 before capture. The standalone
+probe confirms mixed inherited fonts from both cursor directions; an unpaired key-up
+does not change the result. This does not solve initial inherited-font bootstrap.
+Full sourcec0 CTest 14/14, formatting 21 and DPR 1/2 each 31/308 passed; all 96 Classic
+fixture combinations are pixel-identical to sourcedbe. Eight new saved ODTs were
+checked; wrong line style/type fault samples failed. Five owned images are published
+via the existing publisher prepare; full CLI dry-run and new external review NOT RUN.
+
+Next READY: existing official Superscript/Subscript entries. Native six-save preflight
+proves mutual exclusion/Undo/Redo/off/Clear and unchanged text/style/font/language/link;
+Registry/UI/readonly/mixed/collapsed remain unimplemented. No new shortcut or guessed
+parameter is added by this preflight.

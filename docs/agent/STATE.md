@@ -9,17 +9,17 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `52910c69e4757e487ff5c315ee50c7453d12039e` |
+| origin/ui-previews | `c6ca5898d29123b0850e1c8497360aa91a7a43b9` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`dbe0352d8f9afcff2ef850c9251b69fd9c33bb19`。
-最新验证记录：`.local/core-formatting-2026-10-12/final-reset/verification.json`。
-2026-10-12：完整 CTest **14/14，378.41s**；Writer formatting **20 passed**，
-Design Lab DPR 1/2 各 **30 passed / 303 PNG / 零 QML warnings**，共 606 PNG。
+最新验证应用 source：`c0d871e7471caf542484b6d3d18238c24d76a865`。
+最新验证记录：`.local/core-formatting-2026-10-12/final-strikeout/verification.json`。
+2026-10-12：完整 CTest **14/14，392.82s**；Writer formatting **21 passed**，
+Design Lab DPR 1/2 各 **31 passed / 308 PNG / 零 QML warnings**，共 616 PNG。
 这是 offscreen/software DPR，不是物理高 DPI/Vulkan 验收。Qt 6.11.2 / Dev f48 /
 匹配 headers 与 manifest 未变；后续应用修改必须重新验收，CI 身份单独核对。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
@@ -47,9 +47,10 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | 段落间距 | VERIFIED 有界切片：官方 Increase/Decrease、native enabled/disabled、零/5670 twips 上限/混合选区、Undo/Redo、confirmed dirty、四次保存重开、readonly/crash 与真实 QML 点击/横向导航/Return/Accessible 通过。ODT 上下间距均为 57/114/57/0 twips，正文精确保留；success=false 不被误用为未修改证明。任意输入/保护区未验收 |
 | 列表层级缩进 | VERIFIED 有界：原 Increment/Decrement 入口仅在已观察 native 列表上下文与 enabled 状态开放；mouse/Space、Undo/Redo、dirty、两类列表保存重开及最大层级通过。ODT 深度为 2/2 和 10/10、原文保留；实际只读 native false 与注入旧回调均不绕过禁用。普通段落缩进 PARKED，未虚构宽度边界 |
 | 清除直接格式 | VERIFIED 有界：原官方 ResetAttributes toolbar/menu/palette 与 Ctrl+M，native availability/readonly/crash，组合字体/对齐/行距/level-2 list、collapsed 当前词、Undo/Redo 和七份保存 ODT 的原文/命名样式/fr-FR/link 保留均通过；Core no-op ModifiedStatus=true 仍保留 dirty/关闭保护，表格/保护/RTL NOT RUN |
+| 删除线 | VERIFIED 有界：原官方 Strikeout 入口与 Colibre 图标、原生 bool 与 mixed/cursor/current-word，Undo/Redo、dirty、八份 ODT 精确属性/原文/样式/fr-FR/link、保存重开/只读/crash 与实际 QML mouse/keyboard/Accessible/窄屏通过；double-line/custom/保护/RTL NOT RUN |
 | 段落对齐 | VERIFIED 有界普通 LTR：左/中/右/两端对齐 argument-free 与 native bool 同步，mixed 全 false、cursor、Undo/Redo、dirty、四次保存重开、readonly/crash/错误状态和实际 QML mouse/Tab/Return/Accessible/Ctrl+J 通过；ODT start/center/end/justify、原文精确。RTL/保护区/特殊 HTML NOT RUN |
 | 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
-| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：582a83d 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
+| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：5ead628 的 main Static quality 成功；后续新 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 最新证据与历史边界
@@ -137,13 +138,21 @@ Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格�
 Core 原生 no-op dirty 不被手工消除；之前失败保留在 `.local/core-formatting-2026-10-12/reset/`。
 完整 Feature 的表格/保护/RTL 仍 NOT RUN，Milestone 不升级。
 
-重新调度最高价值 READY：**Strikeout 的真实字符格式切片**。继承字体 bootstrap、
-样式更新 availability 和普通段落缩进仍缺安全契约，不能伪造状态接通。Strikeout 是
-已存在的官方 Formatting 入口；25.8.3.2 的 SvxCrossedOutItem Toggle 与 Kit IsActivePayload
-已核对。sourcedbe 的受控 native 预检实际 on/Undo/Redo/off、confirmed dirty、四次保存
-和重开通过；ODF solid/none 与原文/命名样式/font/fr-FR/link 保留已独立检查。
-证据 `.local/core-formatting-2026-10-12/strikeout/preflight/verified.json`；Registry、mixed/cursor、
-readonly/crash 与实际 QML 仍 READY / NOT IMPLEMENTED。这是预检 Task，不是 Feature DONE。
+删除线的有界用户切片已 **DONE**：source `c0d871e` 的完整回归与两 DPR 通过，
+原有用例未删减。八份新 ODT、正常/开启/Undo/重开/只读五图已核对并精选发布：
+[manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/c0d871e7471caf542484b6d3d18238c24d76a865/manifest.json)。
+原错误 Redo ODF oracle、首帧前空白截图和过早抓取 inherited mixed 字号均保留。
+原生对照证实延后 FontHeight=0 会到达，未配对 key-up 不改变结果；测试等待真实
+mixed callback 与首帧，不用固定字号/假 selection value。独立验证器的错误线型/类型
+fault ODT 被拒绝；96 Classic fixture 组合与上轮逐像素相同。新实现二审 NOT RUN。
+
+重新调度最高价值 READY：**官方 SuperScript/SubScript 的真实字符格式切片**。
+现有 Formatting 两入口仍 disabled。官方 Writer ExecCharAttr 的无参数 toggle/互斥和
+Kit IsActivePayload 已核对；sourcec0 的受控 native 预检 six saves/reopen、Undo/Redo、
+互斥、off/Clear 与确认 dirty 实际通过。六份 ODT 记录 super 58% / sub 58% / off 0% 100%，
+原文/命名样式/继承字体/fr-FR/link 保留；`.local/core-formatting-2026-10-12/escapement/preflight/verified.json`。
+Registry/UI、mixed/collapsed、readonly/crash 仍 READY / NOT RUN，不能把预检当 Feature DONE。
+继承字体 bootstrap、样式管理 availability 与普通缩进的 PARKED 恢复条件未变。
 
 策略复盘：本轮新增可用清除格式能力与组合安全验证，没有转回视觉/治理小项。
 前三产品瓶颈仍是原生初始字体状态、样式管理/任意段落格式、完整 Classic/平台验收。
