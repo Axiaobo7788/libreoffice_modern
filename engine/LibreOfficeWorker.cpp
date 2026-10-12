@@ -124,12 +124,25 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED)
     c->engine->m_nonTextContext = true;
   else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
+           type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED ||
+           type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
            type == LOK_CALLBACK_A11Y_CARET_CHANGED) {
     c->engine->m_nonTextContext = false;
     c->engine->m_textContextKnown = true;
+    // A caret-only event can retain the previous cell's paragraph after
+    // table Undo/Redo in Core25.8. Paragraph/focus or text-selection events
+    // update the native paragraph, so only those can restore its availability.
+    if (type != LOK_CALLBACK_A11Y_CARET_CHANGED)
+      c->engine->m_contextNeedsParagraph = false;
+    if (type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)
+      c->engine->m_tableFocusObserved = true;
   }
   emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
   if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
+      // Writer uses this callback instead of FOCUS_CHANGED when moving
+      // between cells (or leaving a table). Its listener has already updated
+      // the focused paragraph; refresh even when the caret offset is equal.
+      type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED ||
       type == LOK_CALLBACK_A11Y_CARET_CHANGED ||
       type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
       type == LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR ||
@@ -255,7 +268,7 @@ void LibreOfficeWorker::refreshTextContext() {
   if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
     return;
-  if (m_nonTextContext) {
+  if (m_nonTextContext || m_contextNeedsParagraph) {
     emit textContext(m_epoch, {}, -1);
     return;
   }
@@ -271,13 +284,23 @@ void LibreOfficeWorker::refreshTextContext() {
                                       : -1);
   free(paragraph);
 }
+void LibreOfficeWorker::invalidateTableTextContext() {
+  if (!m_tableFocusObserved)
+    return;
+  // Keep this conservative until close: Core can omit table exit/focus
+  // notifications after history restores. No cell text is synthesized.
+  m_contextNeedsParagraph = true;
+  emit textContext(m_epoch, {}, -1);
+}
 void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
                                            int from, int length,
                                            const QString &commit,
                                            quint64 intent) {
   auto *d = m_document.get();
   QString error;
-  if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+  if (m_contextNeedsParagraph) {
+    error = "Native paragraph context is unavailable after table navigation";
+  } else if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
     error = "Runtime does not support validated text replacement";
@@ -314,6 +337,7 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
   refreshTextContext();
 }
 void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
+  invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->setTextSelection(
         d, start ? LOK_SETTEXTSELECTION_START : LOK_SETTEXTSELECTION_END,
@@ -324,6 +348,7 @@ void LibreOfficeWorker::close() {
   m_nonTextContext = false;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   m_textContextKnown = false;
+  m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_document.reset();
 }
 void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
@@ -379,7 +404,7 @@ int LibreOfficeWorker::historyCount(bool redo) const {
   return valid ? count : -1;
 }
 QByteArray LibreOfficeWorker::paragraphSnapshot() const {
-  if (!m_document ||
+  if (!m_document || m_contextNeedsParagraph ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getA11yFocusedParagraph))
     return {};
   char *raw = m_document->pClass->getA11yFocusedParagraph(m_document.get());
@@ -394,6 +419,10 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(m_epoch, intent, "Native undo/redo history is empty");
     return;
   }
+  if (uno == ".uno:Undo" || uno == ".uno:Redo" ||
+      uno.startsWith(".uno:GoTo") || uno.startsWith(".uno:JumpTo") ||
+      uno.startsWith(".uno:Select"))
+    invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
@@ -401,7 +430,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
 }
 QString LibreOfficeWorker::insertionContextError(const QString &expected, int cursor, quint64 epoch) const {
   auto *d = m_document.get();
-  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive || expected.size() > 65536 ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
@@ -483,6 +512,9 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
     // The LOK API implements deletion synchronously specifically for this
     // order.
     const int base = code & 0x0fff;
+    if (type == LOK_KEYEVENT_KEYINPUT &&
+        ((base >= 1024 && base <= 1031) || base == 1280 || base == 1282))
+      invalidateTableTextContext();
     if (type == LOK_KEYEVENT_KEYINPUT && !(code & 0xf000) &&
         (base == 1283 || base == 1286) &&
         LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
@@ -502,6 +534,8 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
 }
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
                               int modifiers) {
+  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN)
+    invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
 }

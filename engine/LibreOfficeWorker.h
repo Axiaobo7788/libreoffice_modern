@@ -81,6 +81,7 @@ private:
   int historyCount(bool redo = false) const;
   QByteArray paragraphSnapshot() const;
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
+  void invalidateTableTextContext();
   void runLoop();
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);
@@ -98,6 +99,8 @@ private:
   bool m_nonTextContext = false;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   bool m_textContextKnown = false;
+  bool m_tableFocusObserved = false;
+  bool m_contextNeedsParagraph = false;
   std::deque<std::function<void()>> m_operations;
 };
 } // namespace lm

@@ -307,6 +307,43 @@ private slots:
     native.save(after,700);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[2].toBool());
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),source,after});
     QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {QVERIFY(QDir().mkpath(evidence));QVERIFY(QFile::copy(after,evidence+"/table-native-rejected.odt"));QFile result(evidence+"/native-boundary-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
+  void tableNativeCellContextRejection() {
+    const auto source=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/table-cell-context-profile";
+    lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),replacement(&native,&lm::LibreOfficeEngine::replacementResult),rejected(&native,&lm::LibreOfficeEngine::tableInsertionRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    const auto paragraph=[&]{return context.isEmpty()?QJsonObject():QJsonDocument::fromJson(context.last()[1].toByteArray()).object();};
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<callbacks.size();++i)if(callbacks[i][1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT && QJsonDocument::fromJson(callbacks[i][2].toByteArray()).object()["commandName"]==name)return true;return false;};
+    const auto key=[&](int code){native.key(LOK_KEYEVENT_KEYINPUT,0,code);native.key(LOK_KEYEVENT_KEYUP,0,code);};
+    native.open(source,77);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
+    auto from=callbacks.size();native.command(".uno:GoToEndOfDoc",{});QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("Beta 字体测试。"));
+    from=callbacks.size();native.insertTable(2,2,"Beta 字体测试。",10,77,900);QTRY_VERIFY(receipt(".uno:InsertTable",from));
+    const auto blank=work.path()+"/cell-context blank.odt",filled=work.path()+"/cell-context filled.odt";
+    native.save(blank,901);QTRY_COMPARE(saved.size(),1);QVERIFY(saved.last()[2].toBool());
+    from=callbacks.size();native.command(".uno:Undo",{});QTRY_VERIFY(receipt(".uno:Undo",from));from=callbacks.size();native.command(".uno:Redo",{});QTRY_VERIFY(receipt(".uno:Redo",from));
+    native.paste(QStringLiteral("A1 中文").toUtf8(),"text/plain;charset=utf-8");QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("A1 中文"));
+    key(1282);native.paste("B1 value","text/plain;charset=utf-8");QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("B1 value"));
+    key(1282|0x1000);key(1029);QTRY_VERIFY(!context.isEmpty() && !paragraph().contains("content") && context.last()[2].toInt()==-1);
+    // Bypass the GUI intentionally. Native cache can still claim B1/offset5
+    // while the cursor is in A1. Both worker mutations must reject it.
+    native.replaceTextContext("B1 value",5,-1,1,"BAD",990);QTRY_COMPARE(replacement.size(),1);QVERIFY(replacement.last()[1].toString().contains("unavailable"));
+    native.insertTable(2,2,"B1 value",5,77,991);QTRY_COMPARE(rejected.size(),1);QVERIFY(rejected.last()[1].toString().contains("available"));
+    QTRY_VERIFY(unchanged.size()>=2);QCOMPARE(unchanged.last()[1].toULongLong(),quint64(991));
+    // An explicit native selection, unlike a caret-only event, refreshes the
+    // real cell paragraph. It must still contain the unmodified A1 text.
+    key(1028);key(1029|0x1000);QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("A1 中文"));
+    key(1028);key(1282);key(1029|0x1000);QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("B1 value"));key(1028);
+    native.save(filled,992);QTRY_COMPARE(saved.size(),2);QVERIFY(saved.last()[2].toBool());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),source,blank,filled});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{blank,filled})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile check(evidence+"/cell-context-odf-check.json");QVERIFY(check.open(QIODevice::WriteOnly));check.write(oracle.readAllStandardOutput());
+      QJsonArray events;for(const auto &event:callbacks){const int type=event[1].toInt();if(type==LOK_CALLBACK_A11Y_FOCUS_CHANGED || type==LOK_CALLBACK_A11Y_CARET_CHANGED || type==LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED || type==LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)events.append(QJsonObject{{"type",type},{"payload",QJsonDocument::fromJson(event[2].toByteArray()).object()}});}
+      QFile trace(evidence+"/cell-context-callbacks.json");QVERIFY(trace.open(QIODevice::WriteOnly));trace.write(QJsonDocument(events).toJson());
+    }
     native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
   }
   void tableInsertionApiWorkflow() {
