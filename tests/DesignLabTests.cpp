@@ -864,6 +864,10 @@ private slots:
     };
     QQuickItem *filename=nullptr; QTRY_VERIFY((filename=fileNameField()));
     auto *surface=filename->window(); QVERIFY(surface);
+    // The public Item fallback shares the application window. A separate
+    // quick dialog window can steal initial file selection on activation.
+    QCOMPARE(picker->property("popupType").toInt(),0); // Popup.Item
+    QCOMPARE(surface,window);
     capture("classic-save-as-picker",false,surface);
     QTest::keyClick(surface,Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());

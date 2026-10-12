@@ -180,6 +180,10 @@ LmApplicationWindow {
     Component { id: saveAsComponent; FileDialog {
         id: picker; objectName: "saveAsDialog"
         parentWindow: root
+        // Keep the Qt fallback in the existing window: a separate Window
+        // can reset its initial file selection during activation (Qt 6.11).
+        // Public API since 6.10; Qt native dialogs ignore this property.
+        popupType: Popup.Item
         property double requestEpoch: -1
         property string initialFormat: "odt"
         title: LmTheme.tr("Save As", "另存为")
