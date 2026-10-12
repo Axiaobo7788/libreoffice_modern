@@ -8,6 +8,9 @@
 依赖：Qt ≥ 6.10（Core、Gui、Quick、QuickControls2、Network）、仓库内匹配的 LOK headers、
 C++20 编译器、CMake ≥ 3.24。测试另外需要 Qt Test、DBus、Python 3；
 Qt GuiPrivate 仅用于可选的 fcitx 平台插件注入测试，应用和 renderer 不依赖私有 Qt API。
+可选 `Fcitx5Qt6DBusAddons` SDK 仅链接验证目标：从实际 input-context 的候选回调读取目标
+词，在受控测试中选择其真实 index。缺 SDK 时保留原生 Space 路径和原断言，不假装已验证候选身份；
+用户词频可以改变第一候选，不能把“世界必须排名第一”当作应用正确性条件。
 
 ```bash
 cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -32,7 +35,9 @@ out/validation/libreoffice-modern --runtime "$LM_LO_RUNTIME" \
 
 默认 profile 是应用自己的 AppLocalDataLocation/lok-profile。
 `LM_LO_PROFILE` 可覆盖为另一个专用目录；校验拒绝个人 LibreOffice 配置目录、
-runtime 内的目录及通过现存祖先符号链接指向这些位置的路径。
+runtime 内的目录及通过现存祖先符号链接指向这些位置的路径。Linux 上同时拒绝当前
+GenericConfigLocation 和默认 HOME/.config 下的 LibreOffice profile，避免 XDG_CONFIG_HOME
+迁移后放行原个人目录；测试只建立自身的受控路径，不读取或修改个人 profile 内容。
 每个 helper 在这个专用 parent 下创建独立 QTemporaryDir profile，在进程停止后删除其拥有的目录；不会复用 parent 作为个人 profile。测试与编译资源 smoke 都只使用 ignored 本地目录。
 
 测试输出在 `.local/evidence/<LM_RUN_NAME>`；`LM_RUN_NAME` 默认 `wayland`。
@@ -45,6 +50,12 @@ frame/polish；不要把窗口遮挡后的不绘制当作 delegate 规模证明�
 激活自身 PID/title 的窗口，随即卸载。它不修改 KWin 配置，不随应用发布，也
 不伪造 `QGuiApplication::focusWindow()`。其他 compositor 应在专用 GUI test
 session 保持窗口实际活跃；不支持 Qt Android/读屏器时按报告记录 NOT RUN。
+
+共享桌面可以在异步 IME 组合期间移走焦点。2026-10-12 的完整回归改在独立 DBus / KWin
+virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用受控候选排序验证
+“世界”不在第一位的路径；原失焦与候选误判日志保留。该环境证明实际 Qt/Fcitx/LOK 交互，
+不等于物理显示器或共享桌面长期稳定性验收。当前精确源码、日志和隔离 runner 在 STATE
+的 ignored evidence 索引；runner 未进入 CI，也没有声称新 clone 自动具备这套 GUI 环境。
 
 ## 所有权、线程和退出
 

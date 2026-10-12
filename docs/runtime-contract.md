@@ -70,6 +70,13 @@ it does not append the caller's path and removes LD_PRELOAD/UNO_PATH/bootstrap
 injection. Bootstrap URLs are percent-encoded for Unicode/spaces. Each helper
 gets a unique temporary profile outside the runtime/personal profile.
 
+On Linux, personal-profile rejection covers both the configured generic config
+directory and the default `HOME/.config/libreoffice`, including existing ancestor
+symlinks. Relocating `XDG_CONFIG_HOME` must not make the original personal profile
+eligible for a helper. The relocation regression creates only owned fixtures and
+also checks that a dedicated helper profile remains valid; it never opens personal
+profile content. Exact current source/test identity is indexed in STATE.
+
 Linux `/proc/self/maps` verifies LO internal modules load from the chosen runtime
 and rejects mixed internal builds. The runtime and packaged application/Qt reports check ELF ldd and
 RPATH/RUNPATH and preserves external dependency paths and warnings. Common OS/GPU

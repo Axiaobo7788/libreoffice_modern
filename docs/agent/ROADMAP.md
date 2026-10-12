@@ -15,7 +15,7 @@ flowchart TD
     Evidence["DONE: 可重复截图工具与 v2 基线发布"]
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
-    FontSlice["DONE: 字体/字号文本工作流与保存/只读边界"]
+    FontSlice["DONE: 字体/字号有界文本工作流与保存/只读边界"]
     Formatting["IN PROGRESS: 初始状态缺口 / 样式管理 / 段落 / 列表"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
@@ -79,10 +79,10 @@ flowchart TD
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 sourcec0d871e 两 DPR 共 616 PNG 在本地；source504 字体五图 / sourcebb 样式五图 / source09 列表四图 / source13 行距五图 / source555 段落间距五图 / source0a8 列表层级五图 / sourceac 对齐五图 / sourcedbe 清除格式五图 / sourcec0 删除线五图已精选发布，完整矩阵不进 Git。v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 source3e62679 两 DPR 共 626 PNG 在本地；字体/样式/列表/行距/段落间距/列表层级/对齐/清除格式/删除线与本次上标下标的少量受控图已精选发布，完整矩阵不进 Git。最新五图 manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
-| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) sourcec0d871e 的 native/QML 字体、原生目录、现有段落样式、默认列表、1/1.5/2 行距、段落间距增减和列表层级 1–10 与普通 LTR 四种对齐及清除直接格式与删除线切片通过；完整 CTest 14/14，formatting 21 passed，两 DPR 616 PNG。继承样式文档初始 font state PARKED；样式更新 availability/Undo 与名称本地化、普通段落缩进、清除格式的表格/保护/RTL、SuperScript/SubScript UI（后端六保存预检已过）、1.15/任意段落间距/高级列表和复杂脚本仍未闭合。DONE 只指有界文本切片，不是整个 Font Feature 或 Milestone 完成 |
-| Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；当前段落/受限 replacement，不能推定全文读屏/实机 |
+| FontSlice / Formatting | 2026-10-12 [STATE](STATE.md) source3e62679 的 native/QML 字体、原生目录、现有段落样式、默认列表、1/1.5/2 行距、段落间距增减、列表层级 1–10、普通 LTR 对齐、清除直接格式、删除线与上标/下标切片通过；完整 CTest 14/14，formatting 22 passed，两 DPR 626 PNG。字体中英混排的原生 typed/state/保存预检已取得证据，仍待持久回归与实际 UI；继承样式初始 font state PARKED。样式更新新增 Undo/Redo 保存定义证据，availability/state/reopen 仍 PARKED；名称本地化、普通段落缩进、表格/保护/RTL、1.15/任意段落间距/高级列表和复杂脚本仍未闭合。DONE 只指有界文本切片，不是整个 Font Feature 或 Milestone 完成 |
+| Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；共享桌面失焦与候选“时节”失败保留，实际 Fcitx 候选身份/输入/保存同步在隔离 KWin virtual Wayland 完整回归通过，物理桌面长期稳定性 PARTIAL。当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |

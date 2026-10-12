@@ -379,10 +379,9 @@ fixture combinations are pixel-identical to sourcedbe. Eight new saved ODTs were
 checked; wrong line style/type fault samples failed. Five owned images are published
 via the existing publisher prepare; full CLI dry-run and new external review NOT RUN.
 
-Next READY: existing official Superscript/Subscript entries. Native six-save preflight
-proves mutual exclusion/Undo/Redo/off/Clear and unchanged text/style/font/language/link;
-Registry/UI/readonly/mixed/collapsed remain unimplemented. No new shortcut or guessed
-parameter is added by this preflight.
+At this checkpoint, the next candidate was the existing official Superscript/Subscript
+entries, with a six-save native preflight. The subsequent implementation and remaining
+boundaries are recorded below; the earlier preflight does not count as UI completion.
 
 ### Native Superscript / Subscript — 2026-10-12
 
@@ -408,3 +407,22 @@ deadline, after the preceding 21-case suite measured 162.83s; per-operation fail
 limits and all correctness assertions remain unchanged. Wrong super/sub sign ODF
 fault is rejected. Manual position/relative size, protected/RTL/complex scripts and
 new external review are NOT RUN. Complete Feature contexts/Milestone remain PARTIAL.
+
+Full source3e62679 CTest 14/14 and formatting 22 passed; offscreen/software DPR 1/2
+each 32/313 passed with zero QML warnings. Nine new saved ODTs are independently
+checked; the 96 Classic fixture combinations in each DPR are pixel-identical to
+sourcec0. Five controlled live Writer images are published through the existing
+publisher prepare; complete CLI dry-run NOT RUN. Full CTest uses isolated virtual
+Wayland/Fcitx, including a controlled non-first candidate; it does not certify shared
+physical desktop stability. Current exact evidence identity is in STATE.
+
+Next READY returns to FontHeight/CharFontName's mixed-script contract, after three
+character-format slices. Existing verified `FamilyName` string and `Height` float
+arguments change both Western/Asian attributes on a controlled Latin/CJK selection;
+four saved ODTs prove size Undo/Redo and preserved Chinese text/style/language/link.
+The native query after real cursor navigation also reflects the reopened value.
+Initial inherited-font bootstrap, actual CJK selector/render regression, glyph fallback
+and complex scripts remain PARTIAL / NOT RUN. Wrong standalone `FontName` argument
+returned success without modification; the diagnostic and dirty/unknown guard are
+preserved, rather than using a success flag as proof of editing. The Registry contract
+was already correct and was not changed by this preflight.
