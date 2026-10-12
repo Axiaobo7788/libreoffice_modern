@@ -960,8 +960,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (!m_pendingTableCommand.isEmpty() &&
         result.value("commandName").toString() == m_pendingTableCommand) {
       m_pendingTableCommand.clear(); m_pendingTableIntent = 0;
+      // DeleteTable returns after destroying its shell, without completing
+      // the SfxRequest. Neither success=false nor wasModified (the pre-dispatch
+      // snapshot) proves unchanged. Keep dirty/save protection and ask for review.
       m_error = result.value("success") == QJsonValue(true) ? QString()
-          : "Native table action did not confirm success; unsaved state remains protected";
+          : "Table action completion was not confirmed. Check the result before saving; unsaved changes remain protected.";
       emit changed();
     }
     const auto semantics =

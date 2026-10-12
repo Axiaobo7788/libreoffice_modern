@@ -220,6 +220,13 @@ private slots:
     from=results.size();QVERIFY(owned.tableStructure(uno,owned.documentEpoch()));
     QVERIFY(!owned.tableStructureAvailable(uno) && !owned.tableStructure(uno,owned.documentEpoch()));
     QTRY_VERIFY_WITH_TIMEOUT(receipt(uno,from),10000);QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QJsonObject nativeResult;for(int i=from;i<results.size();++i){const auto result=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(result["commandName"]==uno)nativeResult=result;}
+    // Native wasModified is the pre-dispatch snapshot: baseline is clean,
+    // but this action has changed the document (ModifiedStatus + ODF below).
+    QCOMPARE(nativeResult["wasModified"],QJsonValue(false));
+    if(nativeResult["success"]==QJsonValue(false))
+      QCOMPARE(owned.error(),QStringLiteral("Table action completion was not confirmed. Check the result before saving; unsaved changes remain protected."));
+    else QVERIFY(owned.error().isEmpty());
     n=saved.size();owned.save(QUrl::fromLocalFile(applied));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
     from=results.size();owned.command(".uno:Undo");QTRY_VERIFY(receipt(".uno:Undo",from));
     n=saved.size();owned.save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
