@@ -320,6 +320,16 @@ private slots:
         QString("pinyin"), 3000);
     QSignalSpy rejected(view, &lm::ModernDocumentView::inputMethodRejected);
     auto native = [&](uint keyval, int qtkey, QString text) {
+      // GUI automation shares the desktop. Reacquire only our test window
+      // when the compositor moved activation elsewhere; do not accept keys
+      // sent to an inactive window as document-input evidence.
+      if (QGuiApplication::focusWindow() != window) {
+        metrics["fcitxActivationReacquired"] = true;
+        activateForInput();
+        view->forceActiveFocus();
+      }
+      QTRY_COMPARE_WITH_TIMEOUT(QGuiApplication::focusWindow(), window, 3000);
+      QVERIFY(view->hasActiveFocus());
       for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
         QKeyEvent key(type, qtkey, Qt::NoModifier, 0, keyval, 0, text);
         if (!context->filterEvent(&key))
@@ -361,7 +371,14 @@ private slots:
         QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
         QString("keyboard-us"), 3000);
     native('X', Qt::Key_X, "X");
-    QTest::qWait(150);
+    // The IM switch acknowledgement is not a character-commit acknowledgement.
+    // Verify the actual English insertion before changing the selection.
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        session->surroundingText().contains("X"),
+        qPrintable(rejected.isEmpty()
+                       ? QString("English input not committed")
+                       : rejected.last().first().toString()),
+        5000);
     commands->trigger("edit.selectAll");
     QTest::qWait(150);
     const auto text = selectedText();
@@ -374,6 +391,7 @@ private slots:
 #endif
   }
   void commandsAndClipboard() {
+    auto restoreSize = qScopeGuard([&] { window->resize(1280, 820); });
     activateForInput();
     QTRY_VERIFY_WITH_TIMEOUT(QGuiApplication::focusWindow() == window, 10000);
     resetText("Command state");
@@ -386,11 +404,14 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.italic")->checked, 5000);
     QVERIFY(commands->trigger("writer.underline"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.underline")->checked, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignLeft")->enabled, 5000);
     QVERIFY(commands->trigger("writer.alignLeft"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignLeft")->checked, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignCenter")->enabled, 5000);
     QVERIFY(commands->trigger("writer.alignCenter"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignCenter")->checked,
                              5000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignRight")->enabled, 5000);
     QVERIFY(commands->trigger("writer.alignRight"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignRight")->checked, 5000);
     QVERIFY(commands->trigger("writer.heading1"));
@@ -490,13 +511,22 @@ private slots:
     QTest::qWait(100);
     QCOMPARE(QGuiApplication::clipboard()->text(),
              QString("preserve without selection"));
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
     QSignalSpy commandSave(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy saveDispatch(commands.get(), &lm::CommandRegistry::triggered);
     QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
-    QVERIFY(commandSave.wait(10000));
+    QTRY_VERIFY(!saveDispatch.isEmpty());
+    QCOMPARE(saveDispatch.last()[0].toString(), QString("file.save"));
+    // A signal received during keyClick is already success, not a reason to
+    // wait for a second save signal and report a false timeout.
+    QTRY_VERIFY_WITH_TIMEOUT(!commandSave.isEmpty(), 10000);
     QVERIFY(commandSave.first().first().toBool());
     metrics["typedSaveAndStyleStateVerified"] = true;
   }
   void commandSurfaces() {
+    window->resize(1280, 820);
+    QTRY_COMPARE(window->width(), 1280);
     session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
