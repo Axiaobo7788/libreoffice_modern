@@ -873,6 +873,49 @@ private slots:
     QCOMPARE(triggered.size(), 0);
     capture(QString("classic-separator-edge-%1").arg(QTest::currentDataTag()));
   }
+  void classicTableDimensionCommit_data() {
+    QTest::addColumn<QString>("field");
+    QTest::addColumn<QString>("typed");
+    QTest::addColumn<QString>("activation");
+    QTest::addColumn<int>("wantedRows");
+    QTest::addColumn<int>("wantedColumns");
+    QTest::newRow("mouse-last-column") << "Columns" << "3" << "mouse" << 2 << 3;
+    QTest::newRow("return-in-column") << "Columns" << "3" << "return" << 2 << 3;
+    QTest::newRow("tab-space-last-row") << "Rows" << "3" << "space" << 3 << 2;
+    QTest::newRow("over-budget-no-blur") << "Columns" << "17" << "overflow" << 0 << 0;
+    QTest::newRow("empty-no-blur") << "Columns" << "" << "mouse" << 0 << 0;
+    QTest::newRow("zero-no-blur") << "Columns" << "0" << "mouse" << 0 << 0;
+  }
+  void classicTableDimensionCommit() {
+    QFETCH(QString,field);QFETCH(QString,typed);QFETCH(QString,activation);
+    QFETCH(int,wantedRows);QFETCH(int,wantedColumns);
+    configure(0,1,false,false,"en",0);window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto source=temporary.path()+"/dimension source "+QString::fromLatin1(QTest::currentDataTag())+".odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &p){QFile f(p);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};const auto original=bytes(source);
+    auto *dialog=window->findChild<QObject *>("tableInsertionDialog");QVERIFY(dialog);
+    const auto cleanup=qScopeGuard([&]{if(QTest::currentTestFailed())capture("dimension-failure-"+QString::fromLatin1(QTest::currentDataTag()));QMetaObject::invokeMethod(dialog,"close");session->close(true);QCoreApplication::processEvents();});
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    auto *document=window->findChild<QQuickItem *>("documentView");QVERIFY(document);document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("Beta 字体测试。"));
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("writer.insertTable"));QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *accept=findItem("tableInsertionAccept");auto *control=findItem("tableInsertion"+field);QVERIFY(accept && control);
+    const auto type=[&](QQuickItem *spin,const QString &text){auto *input=spin->property("contentItem").value<QQuickItem *>();QVERIFY(input);input->forceActiveFocus();QTRY_VERIFY(input->hasActiveFocus());QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_Backspace);if(!text.isEmpty()){QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);}QTRY_COMPARE(input->property("text").toString(),text);};
+    if(activation=="overflow"){type(findItem("tableInsertionRows"),"16");QTest::keyClick(window,Qt::Key_Tab);}
+    type(control,typed); // Deliberately do not blur the final edited field.
+    capture("classic-table-dimension-"+QString::fromLatin1(QTest::currentDataTag()));
+    if(!wantedRows){QVERIFY(!accept->isEnabled());pressRenderedButton(accept);QTest::keyClick(window,Qt::Key_Return);QVERIFY(dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(results.size(),0);QCOMPARE(bytes(source),original);return;}
+    if(activation=="return")QTest::keyClick(window,Qt::Key_Return);
+    else if(activation=="space"){for(int i=0;i<12 && !accept->hasActiveFocus();++i)QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(accept->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
+    else pressRenderedButton(accept);
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY_WITH_TIMEOUT(session->dirty() && !session->dirtyStateUnknown(),10000);QTRY_VERIFY(document->hasActiveFocus());
+    const auto output=temporary.path()+"/dimension result "+QString::fromLatin1(QTest::currentDataTag())+".odt";session->save(QUrl::fromLocalFile(output));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.first()[0].toBool() && !session->dirty());QCOMPARE(bytes(source),original);
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--dimensions",QString::number(wantedRows),QString::number(wantedColumns),fixture,output});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()){QVERIFY(QDir().mkpath(evidence));QVERIFY(QFile::copy(output,evidence+"/"+QFileInfo(output).fileName()));QFile result(evidence+"/dimension-"+QString::fromLatin1(QTest::currentDataTag())+".json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
+  }
   void classicTableInsertionWorkflow() {
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);

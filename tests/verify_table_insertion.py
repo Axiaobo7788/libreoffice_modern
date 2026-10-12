@@ -13,8 +13,15 @@ def body(path):
 
 def paragraphs(node):return [''.join(p.itertext()) for p in node.findall('text:p',NS)]
 def links(node):return [(a.get('{'+NS['xlink']+'}href'),''.join(a.itertext())) for a in node.findall('.//text:a',NS)]
-source,*saved=sys.argv[1:];assert len(saved) in (1,2,5,7)
-shapes=[(0,0,False)] if len(saved)==1 else [(2,2,False),(2,2,True)] if len(saved)==2 else [(2,2,False),(0,0,False),(2,2,False),(2,2,True),(2,2,True),(1,1,False),(32,8,False)]
+args=sys.argv[1:]
+dimensions=args[:1]==['--dimensions']
+if dimensions:
+ rows,cols=map(int,args[1:3]);assert 1<=rows<=32 and 1<=cols<=32 and rows*cols<=256
+ source,*saved=args[3:];assert len(saved)==1
+ shapes=[(rows,cols,False)]
+else:
+ source,*saved=args;assert len(saved) in (1,2,5,7)
+ shapes=[(0,0,False)] if len(saved)==1 else [(2,2,False),(2,2,True)] if len(saved)==2 else [(2,2,False),(0,0,False),(2,2,False),(2,2,True),(2,2,True),(1,1,False),(32,8,False)]
 original=body(source);expected=paragraphs(original);assert not original.findall('.//table:table',NS)
 shapes=shapes[:len(saved)]
 checks=[]
@@ -34,7 +41,7 @@ for path,(rows,cols,filled) in zip(saved,shapes):
  if filled:wanted[0]=['A1 中文','B1 value']
  assert values==wanted,(path,values,wanted)
  checks.append({'file':Path(path).name,'rows':rows,'columns':cols,'cells':rows*cols,'cellTextVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
-scope="Pre-dispatch rejection preserves original paragraphs/links with no table" if len(saved)==1 else "Controlled2x2/cell/Undo/Redo/ODT reopen"
+scope="Explicit dimensions and empty cells" if dimensions else "Pre-dispatch rejection preserves original paragraphs/links with no table" if len(saved)==1 else "Controlled2x2/cell/Undo/Redo/ODT reopen"
 if len(saved)==2:scope="Stale native cell-context replacement/insertion rejected; original A1/B1 and document preserved"
 if len(saved)==7:scope+=" and1x1/32x8 dimension boundaries"
 print(json.dumps({"status":"PASS","scope":scope+"; ODF oracle alone does not prove UI/nested/protection/arbitrary fidelity","checks":checks},ensure_ascii=False))

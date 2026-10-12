@@ -245,12 +245,23 @@ LmApplicationWindow {
     LmDialog {
         id: tableDialog; objectName: "tableInsertionDialog"; anchors.centerIn: parent
         property double requestEpoch: -1
-        readonly property bool dimensionsValid: tableRows.value * tableColumns.value <= 256
+        readonly property bool dimensionsValid: tableRows.contentItem.acceptableInput
+                                               && tableColumns.contentItem.acceptableInput
+                                               && !tableRows.inputMethodComposing && !tableColumns.inputMethodComposing
+                                               && tableRows.value * tableColumns.value <= 256
         title: LmTheme.tr("Insert Table", "插入表格")
         width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton
         onOpened: tableColumns.forceActiveFocus()
         onClosed: root.restoreSaveAsFocus()
         onAccepted: documentSession.insertTable(tableRows.value, tableColumns.value, requestEpoch)
+        // Native inserttable.ui makes Insert the default action. SpinBox live
+        // values and acceptableInput prevent Return from dispatching old text.
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: tableDialog.visible && tableAccept.enabled
+                     && (root.activeFocusItem === tableColumns.contentItem || root.activeFocusItem === tableRows.contentItem)
+            onActivated: tableAccept.click()
+        }
         // Writer25.8.3.2 inserttable.ui: Columns then Rows, both default2,
         // Insert/Cancel. Local bounded basic slice, not full native dialog parity.
         ColumnLayout {
@@ -261,7 +272,7 @@ LmApplicationWindow {
                 Text { text: LmTheme.tr("Columns:", "列数："); color: LmTheme.text }
                 SpinBox {
                     id: tableColumns; objectName: "tableInsertionColumns"
-                    from: 1; to: 32; value: 2; editable: true
+                    from: 1; to: 32; value: 2; editable: true; live: true
                     Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
                     palette.text: LmTheme.text; palette.buttonText: LmTheme.text
                     palette.base: LmTheme.surface; palette.button: LmTheme.elevated
@@ -273,7 +284,7 @@ LmApplicationWindow {
                 Text { text: LmTheme.tr("Rows:", "行数："); color: LmTheme.text }
                 SpinBox {
                     id: tableRows; objectName: "tableInsertionRows"
-                    from: 1; to: 32; value: 2; editable: true
+                    from: 1; to: 32; value: 2; editable: true; live: true
                     Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
                     palette.text: LmTheme.text; palette.buttonText: LmTheme.text
                     palette.base: LmTheme.surface; palette.button: LmTheme.elevated
@@ -291,7 +302,7 @@ LmApplicationWindow {
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
                 LmButton {
-                    objectName: "tableInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    id: tableAccept; objectName: "tableInsertionAccept"; text: LmTheme.tr("Insert", "插入")
                     enabled: tableDialog.dimensionsValid && documentSession.tableInsertionAvailable && tableDialog.requestEpoch === documentSession.documentEpoch
                     Keys.onReturnPressed: if (enabled) clicked()
                     Keys.onEnterPressed: if (enabled) clicked()
