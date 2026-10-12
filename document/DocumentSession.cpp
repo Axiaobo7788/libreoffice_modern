@@ -636,12 +636,28 @@ void DocumentSession::copy(bool cut) {
         m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
 }
+QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const {
+  // Diagnostics only: both APIs retain their original availability/epoch gate.
+  if (expectedEpoch != m_epoch)
+    return "The document changed; choose insertion again";
+  if (!m_ready || m_recoveryRequired)
+    return "The document is unavailable; insertion was not sent";
+  if (m_readOnly)
+    return "The document is read-only; insertion was not sent";
+  if (savePending() || exportPending())
+    return "Wait for saving or export to finish before insertion";
+  if (!textContextValid())
+    return "Native text context is unavailable; insertion was not sent";
+  if (!m_graphicSelectionKnown || m_graphicSelectionActive)
+    return "Insertion requires a verified text cursor outside a graphic selection";
+  return "Insertion requires a text cursor without a selection";
+}
 bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_error = reason; emit changed(); emit tableInsertionRejected(reason); return false;
   };
   if (expectedEpoch != m_epoch || !tableInsertionAvailable())
-    return reject("Table insertion requires this document's writable text cursor without a selection");
+    return reject(insertionUnavailableReason(expectedEpoch));
   if (rows < 1 || rows > 32 || columns < 1 || columns > 32 || rows * columns > 256 ||
       m_contextText.size() > 65536)
     return reject("Use 1–32 rows/columns and at most 256 cells within the text-context budget");
@@ -659,7 +675,7 @@ bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
     m_error = reason; emit changed(); emit imageInsertionRejected(reason); return false;
   };
   if (expectedEpoch != m_epoch || !imageInsertionAvailable())
-    return reject("Image insertion requires this document's writable text cursor without a selection");
+    return reject(insertionUnavailableReason(expectedEpoch));
   const QFileInfo file(url.toLocalFile());
   if (url.isEmpty() || !url.isLocalFile() || !file.isFile() || !file.isReadable() ||
       file.size() < 1 || file.size() > 16 * 1024 * 1024 || file.suffix().compare("png", Qt::CaseInsensitive) ||

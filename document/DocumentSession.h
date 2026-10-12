@@ -163,6 +163,7 @@ private:
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
   void resetDocument();
+  QString insertionUnavailableReason(quint64 expectedEpoch) const;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

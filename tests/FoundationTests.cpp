@@ -356,15 +356,15 @@ private slots:
     const auto bytes=[](const QString &path){QFile f(path);if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll();};
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
     const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
-    QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());
+    QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());QVERIFY(owned.error().contains("unavailable"));
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
     const auto epoch=owned.documentEpoch();
     for(const auto size:QList<QSize>{{0,2},{2,0},{-1,2},{2,-1},{33,1},{1,33},{32,32},{257,1},{65536,1},{INT_MAX,INT_MAX}}) {
       QVERIFY(!owned.insertTable(size.height(),size.width(),epoch));QVERIFY(!owned.dirty());QCOMPARE(bytes(source),original);
     }
-    QVERIFY(!owned.insertTable(2,2,epoch-1));QVERIFY(!owned.dirty());
+    QVERIFY(!owned.insertTable(2,2,epoch-1));QVERIFY(!owned.dirty());QVERIFY(owned.error().contains("document changed"));
     owned.command(".uno:SelectAll");QTRY_VERIFY(owned.textSelectionValid() && owned.anchorPosition()!=owned.cursorPosition());
-    QVERIFY(!owned.tableInsertionAvailable() && !owned.insertTable(2,2,epoch));QVERIFY(!owned.dirty());
+    QVERIFY(!owned.tableInsertionAvailable() && !owned.insertTable(2,2,epoch));QVERIFY(!owned.dirty());QVERIFY(owned.error().contains("without a selection"));
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
 #ifdef Q_OS_UNIX
     const auto pid=owned.engineProcessId();QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
@@ -407,7 +407,7 @@ private slots:
     }
     const auto readonly=dir.filePath("readonly mixed script.odt");const auto readonlyBytes=bytes(readonly);QVERIFY(!readonlyBytes.isEmpty());
     owned.open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly() && !owned.tableInsertionAvailable());
-    from=results.size();QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());QCOMPARE(results.size(),from);QCOMPARE(bytes(readonly),readonlyBytes);
+    from=results.size();QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());QVERIFY(owned.error().contains("read-only"));QCOMPARE(results.size(),from);QCOMPARE(bytes(readonly),readonlyBytes);
 #ifdef Q_OS_UNIX
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
     const auto faultPid=owned.engineProcessId();QVERIFY(faultPid>0);QVERIFY(::kill(faultPid,SIGSTOP)==0);

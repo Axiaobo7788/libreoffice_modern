@@ -977,7 +977,7 @@ private slots:
     QVERIFY(!document->inputMethodQuery(Qt::ImSurroundingText).isValid());
     const auto dirtyBeforeRejection=session->dirty(),unknownBeforeRejection=session->dirtyStateUnknown();const auto reasonBeforeRejection=session->dirtyStateReason();const auto resultsBeforeRejection=results.size();
     QInputMethodEvent staleReplacement;staleReplacement.setCommitString("BAD",-1,1);QCoreApplication::sendEvent(document,&staleReplacement);QVERIFY(!staleReplacement.isAccepted());
-    QVERIFY(!session->insertTable(2,2,session->documentEpoch()));QCOMPARE(session->dirty(),dirtyBeforeRejection);QCOMPARE(session->dirtyStateUnknown(),unknownBeforeRejection);QCOMPARE(session->dirtyStateReason(),reasonBeforeRejection);QCOMPARE(results.size(),resultsBeforeRejection);capture("classic-table-context-unavailable");
+    QVERIFY(!session->insertTable(2,2,session->documentEpoch()));QVERIFY(session->error().contains("Native text context is unavailable"));QCOMPARE(session->dirty(),dirtyBeforeRejection);QCOMPARE(session->dirtyStateUnknown(),unknownBeforeRejection);QCOMPARE(session->dirtyStateReason(),reasonBeforeRejection);QCOMPARE(results.size(),resultsBeforeRejection);capture("classic-table-context-unavailable");
     // A real selection change makes Core refresh its paragraph. This is an
     // explicit user action, not an automatic workaround for the parked gap.
     QTest::keyClick(window,Qt::Key_End,Qt::ShiftModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));QTRY_VERIFY(session->textSelectionValid());
