@@ -29,6 +29,8 @@ LmApplicationWindow {
     readonly property bool saveAsOpen: saveAsDialog !== null && saveAsDialog.visible
     property QtObject pdfExportDialog: null
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
+    property QtObject imageInsertionDialog: null
+    readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
     property string exportNotice: ""
     property double exportNoticeEpoch: -1
     function requestProtection(action, target) {
@@ -42,23 +44,33 @@ LmApplicationWindow {
         else if (action === "stop") documentSession.stop(discard)
         else if (action === "quit") { documentSession.close(discard); allowWindowClose = true; root.close() }
     }
+    function requestImageInsertion() {
+        const command = commandRegistry.get("writer.insertImage")
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        const picker = imageInsertionComponent.createObject(root, {requestEpoch: documentSession.documentEpoch})
+        if (!picker) return
+        root.imageInsertionDialog = picker
+        const current = documentSession.documentUrl.toString()
+        picker.currentFolder = current.slice(0, current.lastIndexOf("/") + 1)
+        picker.open()
+    }
     function requestSaveAs() {
         const command = commandRegistry.get("file.saveAs")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || foreignFormat.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible) return
         openSaveAsPicker(documentSession.documentUrl,
                          documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
                          documentSession.documentEpoch)
     }
     function requestPdfExport() {
         const command = commandRegistry.get("file.exportPdf")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible || unsaved.visible) return
         const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.exportNotice = ""
         openFilePicker(target, "pdf", documentSession.documentEpoch, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
     function openFilePicker(target, format, epoch, pdf) {
-        if (root.saveAsOpen || root.pdfExportOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
+        if (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
@@ -75,7 +87,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -83,6 +95,7 @@ LmApplicationWindow {
     }
     Connections {
         target: commandRegistry
+        function onInsertImageRequested() { root.requestImageInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
         function onExportPdfRequested() { root.requestPdfExport() }
     }
@@ -103,6 +116,8 @@ LmApplicationWindow {
         }
         function onChanged() {
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
+            if (root.imageInsertionOpen && (!documentSession.ready ||
+                imageInsertionDialog.requestEpoch !== documentSession.documentEpoch)) imageInsertionDialog.close()
             if (root.pdfExportOpen && (!documentSession.ready ||
                 pdfExportDialog.requestEpoch !== documentSession.documentEpoch)) pdfExportDialog.close()
             if (root.saveAsOpen && (!documentSession.ready ||
@@ -127,7 +142,7 @@ LmApplicationWindow {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -210,11 +225,25 @@ LmApplicationWindow {
         // WindowShortcut outside a modal popup is intentionally blocked by Qt.
         // Application context is fenced to this active window and its picker.
         context: Qt.ApplicationShortcut
-        enabled: root.active && (root.saveAsOpen || root.pdfExportOpen) && root.activeFocusItem
+        enabled: root.active && (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen) && root.activeFocusItem
                  && typeof root.activeFocusItem.click === "function" && root.activeFocusItem.enabled && root.activeFocusItem.visible
+                 && root.activeFocusItem.DialogButtonBox.buttonRole !== DialogButtonBox.InvalidRole
         onActivated: root.activeFocusItem.click()
     }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    Component { id: imageInsertionComponent; FileDialog {
+        id: imagePicker; objectName: "imageInsertionDialog"
+        parentWindow: root; popupType: Popup.Item
+        property double requestEpoch: -1
+        title: LmTheme.tr("Insert Image (embedded PNG)", "插入图像（嵌入 PNG）")
+        fileMode: FileDialog.OpenFile; nameFilters: ["PNG images (*.png)"]
+        onAccepted: documentSession.insertImage(selectedFile, requestEpoch)
+        onVisibleChanged: if (!visible) Qt.callLater(function() {
+            if (imagePicker.visible) return
+            if (root.imageInsertionDialog === imagePicker) root.imageInsertionDialog = null
+            imagePicker.destroy(); root.restoreSaveAsFocus()
+        })
+    } }
     Component { id: saveAsComponent; FileDialog {
         id: picker; objectName: pdfExportMode ? "pdfExportDialog" : "saveAsDialog"
         property bool pdfExportMode: false
@@ -296,7 +325,7 @@ LmApplicationWindow {
         }
     }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
-    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !foreignFormat.visible) document.forceActiveFocus() }
+    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
         ColumnLayout {

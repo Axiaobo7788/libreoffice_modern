@@ -13,6 +13,7 @@ Rectangle {
     property string menuTitle: ""
     property Item menuAnchor
     property bool returnToDocument: false
+    property var afterMenuClose: null
     property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal openRequested()
@@ -44,12 +45,19 @@ Rectangle {
     }
     function activate(entry) {
         if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = entry.children; menuTitle = entry.label; return }
+        if (!referenceMenu.visible) {
+            if (entry.registryId) commandRegistry.trigger(entry.registryId)
+            else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
+            return
+        }
         if (entry.registryId) {
             const command = commandRegistry.get(entry.registryId)
-            returnToDocument = commandRegistry.trigger(entry.registryId) && command
+            const id = entry.registryId
+            returnToDocument = command && command.enabled
                 && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles")
+            afterMenuClose = function() { commandRegistry.trigger(id) }
         }
-        else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
+        else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         referenceMenu.close()
     }
     Column {
@@ -129,7 +137,7 @@ Rectangle {
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked
-                                    Accessible.description: listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
+                                    Accessible.description: command && command.id === "writer.insertImage" ? LmTheme.tr("Embedded PNG at a text cursor; image replacement is not implemented", "在文本光标处嵌入 PNG；尚未实现图像替换") : listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
                                     // Official ContextLabel/TooltipLabel disambiguate
                                     // these short Label="Increase"/"Decrease" entries.
                                     Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
@@ -157,9 +165,14 @@ Rectangle {
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: menuList.forceActiveFocus()
         onClosed: {
+            // Closing restores menu focus. Dispatch only afterwards so a new
+            // modal picker keeps its own keyboard focus and Escape handling.
+            const action = root.afterMenuClose
+            root.afterMenuClose = null
             if (root.returnToDocument) root.formattingCompleted()
             else if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
             root.returnToDocument = false
+            if (action) Qt.callLater(action)
         }
         contentItem: ColumnLayout {
             RowLayout {

@@ -190,7 +190,7 @@ menu,/.uno:InsertMenu/.uno:BreaksMenu,2,menuseparator,,,True,,structural-referen
 menu,/.uno:InsertMenu/.uno:BreaksMenu,3,menuitem,.uno:InsertBreak,Manual Break...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertBreak""}"
 menu,/.uno:InsertMenu,1,menu,.uno:BreaksMenu,More Breaks,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BreaksMenu""}"
 menu,/.uno:InsertMenu,2,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:InsertMenu,3,menuitem,.uno:InsertGraphic,Image...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertGraphic""}"
+menu,/.uno:InsertMenu,3,menuitem,.uno:InsertGraphic,Image...,True,writer.insertImage,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertGraphic""}"
 menu,/.uno:InsertMenu,4,menuitem,.uno:InsertObjectChart,Chart...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertObjectChart""}"
 menu,/.uno:InsertMenu/.uno:GraphicMenu,0,menuitem,.uno:Gallery,Gallery,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Gallery""}"
 menu,/.uno:InsertMenu/.uno:GraphicMenu/.uno:Scan,0,menuitem,.uno:TwainSelect,Select Source...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TwainSelect""}"
@@ -693,7 +693,7 @@ standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,,not-implemented
 standard,,32,toolbaritem,.uno:ControlCodes,Formatting Marks,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ControlCodes""}"
 standard,,33,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,34,toolbaritem,.uno:InsertTable,Table,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertTable""}"
-standard,,35,toolbaritem,.uno:InsertGraphic,Image...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertGraphic""}"
+standard,,35,toolbaritem,.uno:InsertGraphic,Image...,True,writer.insertImage,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertGraphic""}"
 standard,,36,toolbaritem,.uno:InsertObjectChart,Chart...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertObjectChart""}"
 standard,,37,toolbaritem,.uno:InsertObjectStarMath,Formula Object...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertObjectStarMath"", ""visible"": ""false""}"
 standard,,38,toolbaritem,.uno:DrawText,Text Box,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:DrawText""}"

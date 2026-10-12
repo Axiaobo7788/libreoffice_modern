@@ -858,6 +858,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       invalidate();
       m_visualEditPending = false;
     }
+    if (result.value("commandName").toString() == ".uno:InsertGraphic") {
+      m_error = result.value("success") == QJsonValue(true) ? QString()
+          : "Image insertion was not confirmed; unsaved state remains protected";
+      emit changed();
+    }
     emit commandResult(payload);
     break;
   }

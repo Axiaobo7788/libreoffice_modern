@@ -18,14 +18,16 @@ def inspect(path):
    with Image.open(io.BytesIO(z.read(href))) as image:
     image.load();pixels=image.convert('RGBA');images.append((image.size,hashlib.sha256(pixels.tobytes()).hexdigest()))
   return paragraphs,images
-source,png,*saved=sys.argv[1:];assert len(saved)==4
+source,png,*saved=sys.argv[1:];assert len(saved) in (4,5)
 expected,original=inspect(source);assert not original
 with Image.open(png) as image:
  image.load();signature=(image.size,hashlib.sha256(image.convert('RGBA').tobytes()).hexdigest())
 checks=[]
-for path,count in zip(saved,(1,0,1,1)):
+for i,(path,count) in enumerate(zip(saved,(1,0,1,1,1))):
  paragraphs,images=inspect(path)
- assert paragraphs==expected,(path,paragraphs,expected)
+ wanted=list(expected)
+ if i==4:wanted[-1]+=" Continue 中文"
+ assert paragraphs==wanted,(path,paragraphs,wanted)
  assert images==([signature] if count else []),(path,images,signature)
  checks.append({'file':Path(path).name,'embeddedImages':count,'paragraphsPreserved':True,'pixelsPreserved':True})
 print(json.dumps({'status':'PASS','scope':'Owned ODT PNG insertion/Undo/Redo/offline reopen, not arbitrary image or document fidelity','checks':checks},ensure_ascii=False))

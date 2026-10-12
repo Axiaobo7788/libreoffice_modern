@@ -41,6 +41,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
       {"file.saveAs", "Save As...", "save", ".uno:SaveAs", "Ctrl+Shift+S", "File"},
+      {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"file.exportPdf", "Export Directly as PDF", "pdf", ".uno:ExportDirectToPDF", "", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
        "Ctrl+L", "Paragraph", true},
@@ -94,7 +95,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertImage" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting") continue;
@@ -181,6 +182,10 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
   return true;
 }
 void CommandRegistry::refreshValueAvailability() {
+  if (auto *image = get("writer.insertImage")) {
+    const bool enabled = m_session->imageInsertionAvailable();
+    if (image->enabled != enabled) { image->enabled = enabled; emit image->stateChanged(); }
+  }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() && !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
@@ -227,6 +232,8 @@ void CommandRegistry::execute(Command *c) {
     m_session->save();
   else if (id == "file.saveAs")
     emit saveAsRequested();
+  else if (id == "writer.insertImage")
+    emit insertImageRequested();
   else if (id == "file.exportPdf")
     emit exportPdfRequested();
   else if (id == "edit.copy" || id == "edit.cut")
@@ -247,7 +254,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "writer.insertImage" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting") {
