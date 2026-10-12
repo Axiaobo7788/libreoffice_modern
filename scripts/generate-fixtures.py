@@ -98,6 +98,21 @@ for name, readonly in [('styles validation.odt', False), ('readonly styles.odt',
         if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# ResetAttributes must retain named styles, language and hyperlink semantics.
+reset_content = named_content.replace('office:version="1.3"', 'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3"')
+reset_content = reset_content.replace('</office:automatic-styles>', '<style:style style:name="LMResetFrench" style:family="text"><style:text-properties fo:language="fr" fo:country="FR"/></style:style></office:automatic-styles>')
+reset_content = reset_content.replace('Alpha formatting sample.', '<text:span text:style-name="LMResetFrench">Alpha <text:a xlink:type="simple" xlink:href="https://example.invalid/controlled">formatting</text:a> sample.</text:span>')
+reset_content = reset_content.replace('Beta formatting sample.', '<text:span text:style-name="LMResetFrench">Beta formatting sample.</text:span>')
+for name, readonly in [('reset validation.odt', False), ('readonly reset.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', reset_content)
+        z.writestr('styles.xml', named_styles)
+        if readonly: z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

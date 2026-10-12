@@ -114,7 +114,7 @@ Rectangle {
                                     readonly property var entry: parent.entry
                                     readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                     readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
-                                    readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent)
+                                    readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting")
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight

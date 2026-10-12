@@ -317,7 +317,7 @@ menu,/.uno:FormatMenu/.uno:TextAlign,7,menuitem,.uno:CommonAlignBottom,Bottom,Tr
 menu,/.uno:FormatMenu,2,menu,.uno:TextAlign,Align Text,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TextAlign""}"
 menu,/.uno:FormatMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu,4,menuitem,.uno:FormatPaintbrush,Clone,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatPaintbrush""}"
-menu,/.uno:FormatMenu,5,menuitem,.uno:ResetAttributes,Clear,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ResetAttributes""}"
+menu,/.uno:FormatMenu,5,menuitem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ResetAttributes""}"
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,0,menuitem,.uno:HighlightCharDF,Spotlight Character Direct Formatting,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HighlightCharDF""}"
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,1,menuitem,.uno:SpotlightParaStyles,Spotlight Paragraph Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightParaStyles""}"
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,2,menuitem,.uno:SpotlightCharStyles,Spotlight Character Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightCharStyles""}"
@@ -681,7 +681,7 @@ standard,,19,toolbaritem,.uno:Copy,Copy,True,edit.copy,connected,sw/uiconfig/swr
 standard,,20,toolbaritem,.uno:Paste,Paste,True,edit.paste,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Paste""}"
 standard,,21,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,22,toolbaritem,.uno:FormatPaintbrush,Clone,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:FormatPaintbrush""}"
-standard,,23,toolbaritem,.uno:ResetAttributes,Clear,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ResetAttributes"", ""visible"": ""false""}"
+standard,,23,toolbaritem,.uno:ResetAttributes,Clear,False,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ResetAttributes"", ""visible"": ""false""}"
 standard,,24,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,25,toolbaritem,.uno:Undo,Undo,True,edit.undo,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Undo""}"
 standard,,26,toolbaritem,.uno:Redo,Redo,True,edit.redo,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Redo""}"
@@ -749,7 +749,7 @@ format,,21,toolbaritem,.uno:SubScript,Subscript,True,,not-implemented,sw/uiconfi
 format,,22,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,23,toolbaritem,.uno:Shadowed,Shadow,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Shadowed"", ""visible"": ""false""}"
 format,,24,toolbaritem,.uno:OutlineFont,Outline Font Effect,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:OutlineFont"", ""visible"": ""false""}"
-format,,25,toolbaritem,.uno:ResetAttributes,Clear,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ResetAttributes""}"
+format,,25,toolbaritem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ResetAttributes""}"
 format,,26,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,27,toolbaritem,.uno:ChangeCaseToLower,lowercase,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToLower"", ""visible"": ""false""}"
 format,,28,toolbaritem,.uno:ChangeCaseToUpper,UPPERCASE,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToUpper"", ""visible"": ""false""}"

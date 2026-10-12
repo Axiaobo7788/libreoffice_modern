@@ -6,7 +6,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Eighteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering; other slots fixtures |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
@@ -307,3 +307,40 @@ direct/reset/Undo/Redo. A separate real readonly document reports native ResetAt
 disabled and frontend suppression leaves dirty=false with no command result. Direction
 callbacks were not observed. The hashed ignored index is in STATE; Registry, toolbar,
 Ctrl+M, collapsed/no-op and UI lifecycle remain READY / NOT RUN, not implemented.
+
+
+### Clear Direct Formatting — 2026-10-12
+
+The existing official `.uno:ResetAttributes` positions now share the real
+`writer.clearDirectFormatting` Registry identity and official Ctrl+M shortcut.
+The [25.8.3.2 handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/textsh1.cxx)
+and native EnabledPayload establish argument-free dispatch and availability;
+original XML/SVG/order/visibility/source hashes are unchanged. Missing/invalid state,
+readonly and helper loss disable the entry. An unavailable Ctrl+M is consumed without
+raw-key fallback. Toolbar Tooltip/Accessible.name uses Clear Direct Formatting.
+
+Actual native tests combine font family, 18.5pt, bold, center alignment, 1.5 line spacing
+and a level-two bullet list. Clear/Undo/Redo and seven saved phases are independently
+checked in CTest against serialized ODF: named styles LMBodyA/LMBodyB and their 12/18pt
+definitions, original text, fr-FR and the controlled hyperlink survive. Reset restores
+inherited Serif sizes, normal weight, left alignment and 1.0 spacing; existing list
+identity/depth stays intact. At a collapsed caret inside Alpha, the measured Core
+contract clears that word's character formatting while surrounding words retain theirs;
+Undo/Redo/save/reopen verify that boundary. This is not a generic assertion for all
+cursor positions or document contexts.
+
+Native no-op calls at collapsed/selected inherited-style text report ModifiedStatus=true
+while Undo remains disabled. The application retains dirty and close protection until
+save; it does not invent a clean state. The fixed external Reviewer withdrew its no-op
+clean-state recommendation after this evidence. Its new useful suggestion was the
+cross-format composition regression above; it has not reviewed this implementation.
+
+Actual QML mouse/Tab/Shift+Tab/Space/Return/Accessible/Ctrl+M/Escape, readonly, both skins,
+three densities, Light/Dark, Chinese high contrast and 800/390 widths passed targeted
+checks. Before/after/reopen/phone/readonly PNGs were inspected. Initial font-family
+fixture arrangement uses an already verified typed native command, not a claim that
+inherited-font bootstrap is solved. Earlier async readiness and narrow-toolbar test
+failures are preserved; the latter was fixed by real scrollbar positioning, without
+weakening geometry assertions or changing product layout. Exact full regression source
+and results remain in STATE. Tables/protection/RTL/complex scripts are NOT RUN; the
+complete formatting Milestone and Classic product remain PARTIAL.

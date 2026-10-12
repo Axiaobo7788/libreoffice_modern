@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -43,7 +44,7 @@ class FormattingTests : public QObject {
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -54,6 +55,16 @@ class FormattingTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(), 20000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
     barrier();
+  }
+  void verifyResetSave(const QString &phase) {
+    QProcess checker;
+    checker.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                  {QStringLiteral(LM_TEST_SCRIPTS "/verify_reset_odt.py"), owned, phase});
+    QVERIFY(checker.waitForFinished(10000));
+    const auto errors = checker.readAllStandardError();
+    QVERIFY2(checker.exitStatus() == QProcess::NormalExit && checker.exitCode() == 0,
+             errors.constData());
+    qInfo().noquote() << checker.readAllStandardOutput();
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
@@ -294,6 +305,148 @@ private slots:
     QVERIFY(session->readOnly());
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
+  }
+  void clearDirectFormattingWorkflow() {
+    open("reset validation.odt");
+    auto *reset = commands->get("writer.clearDirectFormatting");
+    QVERIFY(reset && !reset->checkable && !reset->requiresValue);
+    QCOMPARE(reset->shortcut, QString("Ctrl+M"));
+    QTRY_VERIFY(reset->stateObserved && reset->enabled);
+    QVERIFY(!session->dirty());
+    key(1029 | 0x2000); key(1028 | 0x2000);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    // Arrange the controlled selection with the previously verified typed
+    // native contract. Inherited-style initial family state remains PARKED;
+    // this test does not claim the font selector bootstraps that state.
+    session->command(".uno:CharFontName", R"({"CharFontName.FamilyName":{"type":"string","value":"Liberation Mono"}})"); barrier();
+    QTRY_COMPARE(commands->get("writer.fontName")->value, QString("Liberation Mono"));
+    QVERIFY(commands->setValue("writer.fontSize", "18.5")); barrier();
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_VERIFY(commands->get("writer.bold" )->enabled);
+    QVERIFY(commands->trigger("writer.bold")); barrier();
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(commands->get("writer.alignCenter" )->enabled);
+    QVERIFY(commands->trigger("writer.alignCenter")); barrier();
+    QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
+    QTRY_VERIFY(commands->get("writer.bullets")->enabled);
+    QVERIFY(commands->trigger("writer.bullets")); barrier();
+    QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentIncrease")->enabled);
+    QVERIFY(commands->trigger("writer.indentIncrease")); barrier();
+    QTRY_VERIFY(commands->get("writer.indentDecrease")->enabled);
+    QTRY_VERIFY(commands->get("writer.lineSpacing15" )->enabled);
+    QVERIFY(commands->trigger("writer.lineSpacing15")); barrier();
+    QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    for (const auto &phase : {QString("direct"), QString("reset"), QString("undo"), QString("redo")}) {
+      if (phase != "direct") {
+        const auto id = phase == "reset" ? reset->id : phase == "undo" ? QString("edit.undo") : QString("edit.redo");
+        QTRY_VERIFY(commands->get(id)->enabled);
+        QVERIFY(commands->trigger(id)); barrier();
+      }
+      const bool direct = phase == "direct" || phase == "undo";
+      QTRY_COMPARE(commands->get("writer.fontSize")->value, direct ? QString("18.5") : QString());
+      QTRY_COMPARE(commands->get("writer.fontName")->value, direct ? QString("Liberation Mono") : QString("Liberation Serif"));
+      QTRY_COMPARE(commands->get("writer.bold")->checked, direct);
+      QTRY_COMPARE(commands->get("writer.alignCenter")->checked, direct);
+      QTRY_COMPARE(commands->get("writer.lineSpacing15")->checked, direct);
+      // Pinned Core clears direct character/paragraph attributes but keeps
+      // the existing list identity and level. Do not assume list removal.
+      QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentDecrease")->enabled);
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave("combined-" + phase);
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned, evidence + "/native-reset-" + phase + ".odt"));
+      }
+    }
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!reset->enabled && !reset->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    for (const auto &position : {qMakePair(1028 | 0x2000, QString("12")), qMakePair(1029 | 0x2000, QString("18"))}) {
+      key(position.first);
+      QTRY_COMPARE(commands->get("writer.fontSize")->value, position.second);
+      QTRY_VERIFY(reset->enabled && commands->get("writer.bullets")->checked && commands->get("writer.indentDecrease")->enabled);
+      QTRY_VERIFY(commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
+    }
+    QVERIFY(!session->dirty());
+    // A real collapsed caret inside the first word must reset that word only,
+    // retain surrounding direct formatting and restore it through Undo/Redo.
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    session->command(".uno:CharFontName", R"({"CharFontName.FamilyName":{"type":"string","value":"Liberation Mono"}})"); barrier();
+    QTRY_COMPARE(commands->get("writer.fontName")->value, QString("Liberation Mono"));
+    QVERIFY(commands->setValue("writer.fontSize", "18.5")); barrier();
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_VERIFY(commands->get("writer.bold")->enabled && !commands->get("writer.bold")->checked);
+    QVERIFY(commands->trigger("writer.bold")); barrier(); QTRY_VERIFY(commands->get("writer.bold")->checked);
+    key(1028 | 0x2000); key(1027); // Ctrl+Home then Right: inside Alpha, no selection
+    for (const auto &phase : {QString("reset"), QString("undo"), QString("redo")}) {
+      const auto id = phase == "reset" ? reset->id : phase == "undo" ? QString("edit.undo") : QString("edit.redo");
+      QTRY_VERIFY(commands->get(id)->enabled); QVERIFY(commands->trigger(id)); barrier();
+      const bool direct = phase == "undo";
+      QTRY_COMPARE(commands->get("writer.fontSize")->value, direct ? QString("18.5") : QString("12"));
+      QTRY_COMPARE(commands->get("writer.fontName")->value, direct ? QString("Liberation Mono") : QString("Liberation Serif"));
+      QTRY_COMPARE(commands->get("writer.bold")->checked, direct);
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave("collapsed-" + phase);
+      if (!evidence.isEmpty()) QVERIFY(QFile::copy(owned, evidence + "/native-reset-collapsed-" + phase + ".odt"));
+    }
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    key(1028 | 0x2000); key(1027); QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("12"));
+    key(1029 | 0x2000); QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(!session->dirty());
+    // Invalid/disabled availability must block both UI and the registered
+    // shortcut; swallowing it prevents raw-key fallback to a second dispatch.
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    for (const auto &payload : {QString("invalid"), QString("disabled")}) {
+      emit session->commandState(".uno:ResetAttributes", payload);
+      QVERIFY(!reset->enabled && !commands->trigger(reset->id));
+      QKeyEvent shortcut(QEvent::KeyPress, Qt::Key_M, Qt::ControlModifier);
+      QVERIFY(commands->dispatchKey(&shortcut));
+      QCOMPARE(triggered.size(), 0); QVERIFY(!session->dirty());
+    }
+    session->close(true);
+    QVERIFY(!reset->enabled && !reset->stateObserved && reset->value.isEmpty());
+    open("readonly reset.odt"); reset = commands->get("writer.clearDirectFormatting");
+    QTRY_COMPARE(states.value(".uno:ResetAttributes"), QString("disabled"));
+    QVERIFY(session->readOnly() && !reset->enabled && !commands->trigger(reset->id));
+    emit session->commandState(".uno:ResetAttributes", "enabled"); // stale writable callback fault injection
+    QVERIFY(!reset->enabled && !commands->trigger(reset->id));
+    QSignalSpy readonlyTriggered(commands.get(), &lm::CommandRegistry::triggered);
+    QKeyEvent readonlyShortcut(QEvent::KeyPress, Qt::Key_M, Qt::ControlModifier);
+    QVERIFY(commands->dispatchKey(&readonlyShortcut));
+    QCOMPARE(readonlyTriggered.size(), 0); QVERIFY(!session->dirty());
+  }
+  void clearDirectFormattingNativeNoOp() {
+    open("styles validation.odt");
+    auto *reset = commands->get("writer.clearDirectFormatting");
+    QTRY_VERIFY(reset->enabled);
+    QTRY_COMPARE(states.value(".uno:ModifiedStatus"), QString("false"));
+    QTRY_COMPARE(states.value(".uno:Undo"), QString("disabled"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    // No hidden selection change: first call is at the initial collapsed caret.
+    // Native Core reports modified even with no undo item. Preserve that signal
+    // rather than clearing dirty based on our assumption that nothing changed.
+    for (const bool select : {false, true}) {
+      if (select) { QVERIFY(commands->trigger("edit.selectAll")); barrier(); }
+      QVERIFY(commands->trigger(reset->id)); barrier();
+      QTRY_COMPARE(states.value(".uno:ModifiedStatus"), QString("true"));
+      QTRY_COMPARE(states.value(".uno:Undo"), QString("disabled"));
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      QSignalSpy protectedClose(session.get(), &lm::DocumentSession::protectedAction);
+      session->close();
+      QCOMPARE(protectedClose.size(), 1);
+      QVERIFY(session->ready() && session->dirty());
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave("no-op");
+    }
   }
   void paragraphAlignmentWorkflow() {
     open("alignment validation.odt");
@@ -750,6 +903,7 @@ private slots:
     auto *size = commands->get("writer.fontSize");
     auto *family = commands->get("writer.fontName");
     QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_VERIFY(commands->get("writer.clearDirectFormatting")->enabled && commands->get("writer.clearDirectFormatting")->stateObserved);
     QTRY_VERIFY(commands->get("writer.paragraphSpacingIncrease")->stateObserved &&
                 commands->get("writer.paragraphSpacingIncrease")->enabled &&
                 commands->get("writer.paragraphSpacingDecrease")->stateObserved);
@@ -766,6 +920,7 @@ private slots:
     QVERIFY(session->dirty() && session->recoveryRequired());
     QVERIFY(!size->enabled && !family->enabled);
     QVERIFY(!size->stateObserved && !family->stateObserved);
+    QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})

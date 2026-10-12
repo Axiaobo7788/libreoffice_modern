@@ -21,6 +21,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Character", true},
       {"writer.underline", "Underline", "underline", ".uno:Underline", "Ctrl+U",
        "Character", true},
+      {"writer.clearDirectFormatting", "Clear Direct Formatting", "clear-format", ".uno:ResetAttributes", "Ctrl+M", "Character"},
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
@@ -90,7 +91,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     for (auto *c : m_commands) {
       if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
-          c->id.startsWith("writer.indent") || c->id.startsWith("writer.align")) continue;
+          c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
+          c->id == "writer.clearDirectFormatting") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -183,7 +185,7 @@ void CommandRegistry::refreshValueAvailability() {
     const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
-                                    c->id.startsWith("writer.indent");
+                                    c->id.startsWith("writer.indent") || c->id == "writer.clearDirectFormatting";
     if (!c->requiresValue && !nativeToggle && !nativeAvailability) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
@@ -224,7 +226,8 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent")) {
+      if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
+          c->id == "writer.clearDirectFormatting") {
         // Core's EnabledPayload owns native availability, including paragraph
         // width and list levels; do not derive it from local margin values.
         // A dispatch result can report false even after changing the document;
@@ -299,6 +302,9 @@ bool CommandRegistry::dispatchKey(QKeyEvent *event) {
   auto *c = get(id);
   if (!c || !m_session->ready())
     return false;
+  // Reset has an authoritative EnabledPayload contract. Consume an unavailable
+  // shortcut without falling through to raw LOK input or inventing availability.
+  if (id == "writer.clearDirectFormatting" && !c->enabled) return true;
   // A state callback can lag a preceding Ctrl+A or edit in the same key burst.
   // Keep keyboard intents on the ordered backend path: Core checks the actual
   // current state. UI surfaces still use trigger() and their enabled binding.

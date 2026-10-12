@@ -1,0 +1,124 @@
+"""Independent saved-ODF assertions for the controlled ResetAttributes workflow.
+
+Invoked by the native QTest, so language/link/text regressions fail CTest rather
+than depending on an optional manual inspection of an evidence directory.
+"""
+import json
+import sys
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+NS = {
+    "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+    "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+    "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+    "xlink": "http://www.w3.org/1999/xlink",
+    "svg": "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0",
+}
+
+
+def q(name):
+    prefix, local = name.split(":")
+    return "{" + NS[prefix] + "}" + local
+
+
+path, phase = sys.argv[1:]
+with ZipFile(path) as archive:
+    content = ET.fromstring(archive.read("content.xml"))
+    styles = ET.fromstring(archive.read("styles.xml"))
+
+definitions = {}
+defaults = {}
+faces = {}
+for root in (styles, content):
+    for face in root.iter(q("style:font-face")):
+        faces[face.get(q("style:name"))] = face.get(q("svg:font-family"), "").strip("'")
+    for element in root.iter(q("style:style")):
+        definitions[element.get(q("style:name"))] = element
+    for element in root.iter(q("style:default-style")):
+        defaults[element.get(q("style:family"))] = element
+
+
+def properties(element):
+    result = {}
+    for name in ("style:text-properties", "style:paragraph-properties"):
+        child = element.find(q(name))
+        if child is not None:
+            result.update(child.attrib)
+    return result
+
+
+def inherited(name, seen=()):
+    assert name not in seen, "cyclic saved style inheritance"
+    element = definitions.get(name)
+    if element is None:
+        return {}
+    parent = element.get(q("style:parent-style-name"))
+    result = inherited(parent, seen + (name,)) if parent else {}
+    result.update(properties(element))
+    return result
+
+
+def named_parent(name):
+    seen = set()
+    while name not in ("LMBodyA", "LMBodyB"):
+        assert name and name not in seen and name in definitions, "lost named paragraph style"
+        seen.add(name)
+        name = definitions[name].get(q("style:parent-style-name"))
+    return name
+
+
+parents = {child: parent for parent in content.iter() for child in parent}
+paragraphs = list(content.iter(q("text:p")))
+assert ["".join(p.itertext()) for p in paragraphs] == ["Alpha formatting sample.", "Beta formatting sample."], "changed original text"
+assert [named_parent(p.get(q("text:style-name"))) for p in paragraphs] == ["LMBodyA", "LMBodyB"], "changed paragraph style identity"
+for name, size in (("LMBodyA", "12pt"), ("LMBodyB", "18pt")):
+    assert inherited(name).get(q("fo:font-size")) == size, "modified named style definition"
+
+direct = phase in ("direct", "undo", "combined-direct", "combined-undo", "collapsed-direct", "collapsed-undo")
+combined = phase.startswith("combined-")
+collapsed = phase.startswith("collapsed-")
+no_op = phase == "no-op"
+summary = []
+for index, paragraph in enumerate(paragraphs):
+    props = properties(defaults["paragraph"]) if "paragraph" in defaults else {}
+    props.update(inherited(paragraph.get(q("text:style-name"))))
+    depth, ancestor = 0, parents.get(paragraph)
+    while ancestor is not None:
+        depth += ancestor.tag == q("text:list")
+        ancestor = parents.get(ancestor)
+    if combined or collapsed:
+        assert depth == 2, "lost existing list level during reset/undo"
+    if combined:
+        assert props.get(q("fo:text-align"), "start") == ("center" if direct else "start"), "incorrect paragraph alignment reset"
+        assert props.get(q("fo:line-height"), "100%") == ("150%" if direct else "100%"), "incorrect paragraph line-spacing reset"
+
+    runs = []
+
+    def visit(element, current):
+        current = dict(current)
+        current.update(inherited(element.get(q("text:style-name"))))
+        if element.text and element.text.strip():
+            runs.append((element.text, current))
+        for child in element:
+            visit(child, current)
+            if child.tail and child.tail.strip():
+                runs.append((child.tail, current))
+
+    visit(paragraph, props)
+    for text, current in runs:
+        # Reset at a collapsed caret inside Alpha clears the actual current
+        # word, not the other words or the second paragraph. This is the
+        # measured pinned-Core contract, including undo/redo of that boundary.
+        run_direct = direct or (collapsed and not text.startswith("Alpha"))
+        assert current.get(q("fo:font-size")) == ("18.5pt" if run_direct else ("12pt", "18pt")[index]), "wrong effective font size"
+        if not no_op:
+            assert current.get(q("fo:language")) == "fr" and current.get(q("fo:country")) == "FR", "lost language"
+            assert current.get(q("fo:font-weight"), "normal") == ("bold" if run_direct else "normal"), "wrong bold reset/undo state"
+            assert faces.get(current.get(q("style:font-name"))) == ("Liberation Mono" if run_direct else "Liberation Serif"), "wrong effective font family"
+    summary.append({"namedStyle": ("LMBodyA", "LMBodyB")[index], "listDepth": depth, "textRuns": len(runs)})
+
+links = [e.get(q("xlink:href")) for e in content.iter(q("text:a"))]
+assert links == ([] if no_op else ["https://example.invalid/controlled"]), "lost or changed controlled hyperlink"
+print(json.dumps({"phase": phase, "status": "VERIFIED", "paragraphs": summary}))

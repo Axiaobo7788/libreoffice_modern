@@ -21,6 +21,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 #include <cmath>
+#include <algorithm>
 class DesignLabTests : public QObject {
   Q_OBJECT
   QTemporaryDir temporary;
@@ -98,31 +99,43 @@ class DesignLabTests : public QObject {
     return nullptr;
   }
   void revealFormatEntries(QQuickItem *increase, QQuickItem *decrease, QQuickItem *bar) {
-    // Native selector widths can put the official entries past 1440px.
-    // Exercise actual horizontal input and verify settled clickable geometry.
-    for (int i = 0; i < 8 &&
-         decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width(); ++i) {
-      const auto scene = bar->mapToScene(QPointF(bar->width() / 2, bar->height() / 2));
-      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(-120, 0),
+    // Exercise actual horizontal input. Resize can leave a middle entry on
+    // either side of the viewport, so do not always drag to the far right.
+    const auto outside = [&] {
+      return increase->mapToScene(QPointF()).x() < 0 ||
+             decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width();
+    };
+    for (int i = 0; i < 8 && outside(); ++i) {
+      const auto scene = bar->mapToScene(QPointF(bar->width()/2, bar->height()/2));
+      const int direction = increase->mapToScene(QPointF()).x() < 0 ? 120 : -120;
+      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(direction, 0),
                         Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
       QGuiApplication::sendEvent(window, &wheel);
-      QTest::qWait(30);
+      QTRY_VERIFY(!bar->property("moving").toBool());
     }
-    // A gesture is needed only when the entries start outside the viewport.
-    QTRY_VERIFY(!bar->property("moving").toBool());
-    if (decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width()) {
+    if (outside()) {
       auto *scrollbar = findItem("classicFormatScrollbar");
       QVERIFY(scrollbar && scrollbar->isVisible());
       auto *thumb = scrollbar->property("contentItem").value<QQuickItem *>();
       QVERIFY(thumb);
+      const double left = increase->mapToScene(QPointF()).x();
+      const double right = decrease->mapToScene(QPointF(decrease->width(), 0)).x();
+      const double maximum = bar->property("contentWidth").toDouble() - bar->width();
+      QVERIFY(maximum > 0 && right-left <= bar->width());
+      const double desired = std::clamp(bar->property("contentX").toDouble() +
+                                       (left+right-bar->width())/2, 0.0, maximum);
       const auto start = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2)).toPoint();
-      const auto end = scrollbar->mapToScene(QPointF(scrollbar->width()-2, scrollbar->height()/2)).toPoint();
+      const auto end = scrollbar->mapToScene(QPointF(thumb->width()/2 +
+                            desired/maximum*(scrollbar->width()-thumb->width()),
+                            scrollbar->height()/2)).toPoint();
       QTest::mousePress(window, Qt::LeftButton, {}, start);
       QTest::mouseMove(window, end, 50);
       QTest::mouseRelease(window, Qt::LeftButton, {}, end);
       QTRY_VERIFY(!bar->property("moving").toBool());
     }
-    QVERIFY(increase->mapToScene(QPointF()).x() >= 0);
+    QVERIFY2(increase->mapToScene(QPointF()).x() >= 0,
+             qPrintable(QString("toolbar left=%1 contentX=%2 viewport=%3")
+                 .arg(increase->mapToScene(QPointF()).x()).arg(bar->property("contentX").toDouble()).arg(window->width())));
     QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
   }
   void checkLabels(QQuickItem *parent) {
@@ -1666,6 +1679,97 @@ private slots:
     QTRY_COMPARE(commands->get("writer.bullets")->value, QString("false"));
     QVERIFY(!commands->get("writer.bullets")->checked);
     QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
+  }
+  void classicClearDirectFormattingWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/clear direct formatting 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("reset validation.odt"),owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *button=findItem("tool-writer.clearDirectFormatting"); auto *bar=findItem("classicFormatToolbar");
+    auto *reset=commands->get("writer.clearDirectFormatting");
+    QVERIFY(document && button && bar && reset);
+    QTRY_VERIFY(reset->stateObserved && button->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible && !accessible->state().disabled && !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Clear Direct Formatting"));
+    QVERIFY(!button->property("checked").toBool());
+    document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    // Native fixture arrangement; no claim that inherited-style initial
+    // font-family availability is solved by this ResetAttributes workflow.
+    session->command(".uno:CharFontName",R"({"CharFontName.FamilyName":{"type":"string","value":"Liberation Mono"}})");
+    QTRY_COMPARE(commands->get("writer.fontName")->value,QString("Liberation Mono"));
+    QTRY_VERIFY(commands->get("writer.fontSize")->enabled);
+    QVERIFY(commands->setValue("writer.fontSize","18.5"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value,QString("18.5"));
+    QTRY_VERIFY(commands->get("writer.bold" )->enabled);
+    QVERIFY(commands->trigger("writer.bold")); QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(commands->get("writer.alignCenter" )->enabled);
+    QVERIFY(commands->trigger("writer.alignCenter")); QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
+    QTRY_VERIFY(commands->get("writer.bullets" )->enabled);
+    QVERIFY(commands->trigger("writer.bullets")); QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentIncrease")->enabled);
+    QVERIFY(commands->trigger("writer.indentIncrease")); QTRY_VERIFY(commands->get("writer.indentDecrease")->enabled);
+    QTRY_VERIFY(commands->get("writer.lineSpacing15" )->enabled);
+    QVERIFY(commands->trigger("writer.lineSpacing15")); QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
+    bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-clear-direct-before");
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    click(button->objectName()); QTRY_VERIFY(document->hasActiveFocus());
+    const auto checkReset=[&] {
+      QTRY_VERIFY(button->isEnabled() && reset->stateObserved);
+      QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate && commands->get("writer.fontSize")->value.isEmpty());
+      QTRY_COMPARE(commands->get("writer.fontName")->value,QString("Liberation Serif"));
+      QTRY_VERIFY(!commands->get("writer.bold")->checked && commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
+      QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentDecrease")->enabled);
+    };
+    checkReset(); QCOMPARE(dispatched.size(),1);
+    QCOMPARE(dispatched.last()[0].toString(),QString("writer.clearDirectFormatting"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-clear-direct-after");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value,QString("18.5"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked && commands->get("writer.alignCenter")->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); checkReset();
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!button->isEnabled() && !reset->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    checkReset(); QVERIFY(!session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-clear-direct-reopened");
+    // Keyboard traversal/activation and accessibility use the real same command.
+    button->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);
+    QVERIFY(!button->hasActiveFocus()); QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(button->hasActiveFocus());
+    auto count=dispatched.size(); QTest::keyClick(window,Qt::Key_Space); QTRY_COMPARE(dispatched.size(),count+1); checkReset();
+    button->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE(dispatched.size(),count+1);
+    auto *actions=accessible->actionInterface(); QVERIFY(actions && actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    count=dispatched.size(); actions->doAction(QAccessibleActionInterface::pressAction()); QTRY_COMPARE(dispatched.size(),count+1);
+    document->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_M,Qt::ControlModifier);
+    QTRY_COMPARE(dispatched.size(),count+1); QCOMPARE(dispatched.last()[0].toString(),reset->id); checkReset();
+    count=dispatched.size(); QTest::keyClick(window,Qt::Key_Escape); QCOMPARE(dispatched.size(),count);
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10);
+      QVERIFY(button->isEnabled() && !accessible->state().disabled && !accessible->state().checkable);
+      QCOMPARE(accessible->text(QAccessible::Name),QString("Clear Direct Formatting")); checkLabels(window->contentItem());
+    }
+    configure(0,2,false,true,"zh");
+    for(const int width:{800,390}) {
+      window->resize(width,760); QTest::qWait(20); revealFormatEntries(button,button,bar);
+      QVERIFY(button->isEnabled()); checkLabels(window->contentItem());
+    }
+    capture("classic-clear-direct-phone");
+    configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
+    session->close(true); QVERIFY(!button->isEnabled() && !reset->stateObserved);
+    session->open(QUrl::fromLocalFile(dir.filePath("readonly reset.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTRY_COMPARE(reset->value,QString("disabled")); QVERIFY(session->readOnly() && !button->isEnabled());
+    QVERIFY(accessible->state().disabled && !commands->trigger(reset->id));
+    document->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_M,Qt::ControlModifier);
+    QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-clear-direct-readonly");
   }
   void classicParagraphAlignmentWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
