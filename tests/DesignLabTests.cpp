@@ -1212,6 +1212,117 @@ private slots:
     QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-delete-readonly-"+mode);
   }
+  void classicImageWrapWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("id"); QTest::addColumn<int>("activation");
+    QTest::newRow("none-mouse") << QString("none") << QString("writer.imageWrapNone") << 0;
+    QTest::newRow("before-return") << QString("before") << QString("writer.imageWrapBefore") << 1;
+    QTest::newRow("after-space") << QString("after") << QString("writer.imageWrapAfter") << 2;
+    QTest::newRow("through-palette") << QString("through") << QString("writer.imageWrapThrough") << 3;
+  }
+  void classicImageWrapWorkflow() {
+    QFETCH(QString,mode); QFETCH(QString,id); QFETCH(int,activation);
+    configure(0,0,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt"),prefix=temporary.path()+"/UI wrap "+mode;
+    const auto source=prefix+" source 中文.odt",png=prefix+" image 中文.png";
+    QVERIFY(QFile::copy(fixture,source));
+    QImage image(240,120,QImage::Format_ARGB32); image.fill(QColor(220,32,48));
+    for(int y=0;y<120;++y)for(int x=120;x<240;++x)image.setPixelColor(x,y,QColor(32,180,96));
+    QVERIFY(image.save(png,"PNG"));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source); QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object().value("commandName")==uno)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("image-wrap-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true); configure(0,0,false,false,"en"); window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->imageInsertionAvailable(),20000);
+    auto *action=commands->get(id); QVERIFY(action && action->arguments.isEmpty() && !action->checkable && !action->enabled);
+    QVERIFY(!commands->trigger(id)); QVERIFY(!session->dirty());
+    auto *document=findItem("documentView"); QVERIFY(document); document->forceActiveFocus(); QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") && session->cursorPosition()==10 && session->imageInsertionAvailable());
+    auto n=results.size(); QVERIFY(session->insertImage(QUrl::fromLocalFile(png),session->documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic",n)); QTRY_VERIFY(action->enabled);
+    const auto hasImagePixels=[&] {
+      const auto frame=window->grabWindow(); if(frame.isNull())return false;
+      const auto rect=document->mapRectToScene(document->boundingRect()); const auto dpr=window->devicePixelRatio();
+      const auto crop=QRect(qRound(rect.x()*dpr),qRound(rect.y()*dpr),qRound(rect.width()*dpr),qRound(rect.height()*dpr)).intersected(frame.rect());
+      int red=0,green=0;
+      for(int y=crop.top();y<=crop.bottom();++y)for(int x=crop.left();x<=crop.right();++x){const auto c=frame.pixelColor(x,y);red+=c.red()>180 && c.green()<100 && c.blue()<100;green+=c.green()>120 && c.red()<80 && c.blue()<130;}
+      return red>1000 && green>1000;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);
+    const auto baseline=prefix+" baseline.odt",applied=prefix+" applied.odt",undone=prefix+" undo.odt",redone=prefix+" redo.odt",reopened=prefix+" reopened.odt";
+    session->save(QUrl::fromLocalFile(baseline)); QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty()); QTRY_VERIFY(action->enabled); capture("classic-image-wrap-initial-"+mode);
+    const auto openMenu=[&] {
+      if(auto *top=findItem("classic-menu-4");top && top->isVisible())pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu")); QQuickItem *format=nullptr;
+        QTRY_VERIFY((format=findItem("classic-menu-entry-.uno:FormatMenu")) && format->isVisible()); pressRenderedButton(format);
+      }
+      // Format has 33 official entries; Wrap is below the first viewport.
+      // Scroll with actual list navigation before clicking rendered geometry.
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();list->setProperty("currentIndex",0);
+      for(int i=0;i<29;++i)QTest::keyClick(window,Qt::Key_Down);
+      QTRY_COMPARE(list->property("currentIndex").toInt(),29);
+      QQuickItem *wrap=nullptr;QTRY_VERIFY((wrap=findItem("classic-menu-entry-.uno:WrapMenu")) && wrap->isVisible());
+      QTRY_VERIFY(wrap->mapToItem(list,QPointF(wrap->width()/2,wrap->height()/2)).y()>0 && wrap->mapToItem(list,QPointF(wrap->width()/2,wrap->height()/2)).y()<list->height());
+      pressRenderedButton(wrap);
+    };
+    openMenu(); QQuickItem *entry=nullptr; QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isVisible() && entry->isEnabled());
+    const auto labels=QStringList{"None","Parallel","Optimal","Before","After","Through"};
+    const auto ids=QStringList{"writer.imageWrapNone","writer.imageWrapParallel","writer.imageWrapOptimal","writer.imageWrapBefore","writer.imageWrapAfter","writer.imageWrapThrough"};
+    for(int i=0;i<ids.size();++i){auto *item=findItem("classic-menu-entry-"+ids[i]);QVERIFY(item && item->isEnabled());auto *a=QAccessible::queryAccessibleInterface(item);QVERIFY(a);QCOMPARE(a->text(QAccessible::Name),labels[i]);QVERIFY(!a->state().disabled && !a->state().checkable && !a->state().checked);}
+    for(const auto &uno:QStringList{".uno:WrapThroughTransparencyToggle",".uno:WrapContour",".uno:ContourDialog",".uno:WrapAnchorOnly",".uno:TextWrap"}){auto *item=findItem("classic-menu-entry-"+uno);QVERIFY(item && !item->isEnabled());}
+    checkLabels(window->contentItem()); capture("classic-image-wrap-menu-"+mode); n=results.size();
+    if(activation==0)pressRenderedButton(entry);
+    else if(activation==1){auto *list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",0);list->forceActiveFocus();for(int i=0;i<3;++i)QTest::keyClick(window,Qt::Key_Down);QCOMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"classic-menu-entry-"+id);QTest::keyClick(window,Qt::Key_Return);}
+    else if(activation==2){entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
+    else {
+      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);QTRY_VERIFY(!menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+      QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
+      // "Through" also matches the disabled "Strikethrough" result. Choose
+      // the actual rendered second row; Return must not assume search ranking.
+      auto *palette=window->findChild<QObject *>("commandPalette");QVERIFY(palette);
+      auto *list=palette->property("commandList").value<QQuickItem *>();QVERIFY(list);
+      QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),QString("palette-writer.strikeout"));
+      QTest::keyClick(window,Qt::Key_Down);QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"palette-"+id);
+      QTest::keyClick(window,Qt::Key_Return);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,n),10000); QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    auto *notice=findItem("documentErrorNotice");QVERIFY(notice);QTRY_VERIFY(notice->isVisible());QCOMPARE(notice->property("severity").toString(),QString("warning"));QVERIFY(!session->error().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels() && session->pendingTileCount()==0,10000); capture("classic-image-wrap-applied-"+mode);
+    n=saved.size();session->save(QUrl::fromLocalFile(applied));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(receipt(".uno:Undo",n));
+    n=saved.size();session->save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(receipt(".uno:Redo",n));
+    n=saved.size();session->save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    session->close();QTRY_VERIFY(!session->ready() && !action->enabled);session->open(QUrl::fromLocalFile(redone));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels() && session->pendingTileCount()==0,10000);capture("classic-image-wrap-reopened-"+mode);
+    n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_image_wrap.py"),mode,fixture,png,baseline,applied,undone,redone,reopened});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());QCOMPARE(bytes(source),original);
+    if(const auto evidence=qEnvironmentVariable("LM_IMAGE_EVIDENCE");!evidence.isEmpty()){
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,png,baseline,applied,undone,redone,reopened})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile result(evidence+"/ui-wrap-"+mode+".json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
+    }
+    const auto readonly=prefix+" readonly image.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(copy.waitForFinished(10000));QVERIFY(copy.exitCode()==0);const auto roBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+    emit session->commandState(action->uno,"enabled");QVERIFY(!action->enabled && !commands->trigger(id));
+    configure(1,2,true,true,"zh");window->resize(390,760);openMenu();QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isVisible());
+    QVERIFY(!entry->isEnabled());QVERIFY(QAccessible::queryAccessibleInterface(entry)->state().disabled);checkLabels(window->contentItem());
+    n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+    QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-image-wrap-readonly-"+mode);
+  }
   void classicEmbeddedImageWorkflow() {
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);

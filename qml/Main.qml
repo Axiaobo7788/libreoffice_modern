@@ -189,7 +189,7 @@ LmApplicationWindow {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
             visible: documentSession.ready && (documentSession.error !== "" || root.exportNotice !== "")
             text: documentSession.error || root.exportNotice
-            severity: documentSession.error ? "error" : "success"
+            severity: documentSession.error ? documentSession.errorSeverity : "success"
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0; visible: !root.scaleMode && !root.designMode

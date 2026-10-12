@@ -73,13 +73,17 @@ class PlannerTests(unittest.TestCase):
 
     def test_timeout_cannot_relax_registration_or_shorten_deadline(self):
         text = (ROOT/'CMakeLists.txt').read_text()
-        self.assertTrue(planner.formatting_timeout_only(text, text.replace('TIMEOUT 240', 'TIMEOUT 250')))
-        self.assertFalse(planner.formatting_timeout_only(text, text.replace('TIMEOUT 240', 'TIMEOUT 100')))
+        self.assertTrue(planner.formatting_timeout_only(text, text.replace('writer-formatting PROPERTIES TIMEOUT 240', 'writer-formatting PROPERTIES TIMEOUT 250')))
+        self.assertFalse(planner.formatting_timeout_only(text, text.replace('writer-formatting PROPERTIES TIMEOUT 240', 'writer-formatting PROPERTIES TIMEOUT 100')))
+        self.assertFalse(planner.formatting_timeout_only(text, text.replace('design-lab PROPERTIES TIMEOUT 240', 'design-lab PROPERTIES TIMEOUT 250')))
         self.assertFalse(planner.formatting_timeout_only(text, text.replace('RUN_SERIAL TRUE', 'RUN_SERIAL FALSE')))
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
-        self.assertEqual(len(registered), 16)
+        self.assertEqual(len(registered), 17)
+        self.assertEqual(registered['image-wrap'], 'image-tests')
+        self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
+        self.assertIn('imageWrapWorkflow', targets['image-tests']['functions'])
         self.assertEqual(registered['table-structure'], 'table-tests')
         self.assertEqual(registered['table-delete'], 'table-tests')
         self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])

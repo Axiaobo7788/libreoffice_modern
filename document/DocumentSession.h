@@ -33,6 +33,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(
       bool textContextValid READ textContextValid NOTIFY textContextChanged)
   Q_PROPERTY(QString error READ error NOTIFY changed)
+  Q_PROPERTY(QString errorSeverity READ errorSeverity NOTIFY changed)
   Q_PROPERTY(QString title READ title NOTIFY changed)
   Q_PROPERTY(QUrl documentUrl READ documentUrl NOTIFY changed)
   Q_PROPERTY(quint64 documentEpoch READ documentEpoch NOTIFY changed)
@@ -87,6 +88,9 @@ public:
                           int from, int length, const QString &commit);
   void setSelectionHandle(bool start, QPoint twips);
   QString error() const { return m_error; }
+  QString errorSeverity() const {
+    return !m_error.isEmpty() && m_error == m_unconfirmedWrapNotice ? "warning" : "error";
+  }
   QString title() const { return m_title; }
   QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
   quint64 documentEpoch() const { return m_epoch; }
@@ -127,6 +131,8 @@ public:
   bool tableStructureAvailable(const QString &uno) const;
   bool tableInsertionAvailable() const { return imageInsertionAvailable(); }
   Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
+  bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired && !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
@@ -154,6 +160,7 @@ signals:
   void imageInsertionRejected(QString error);
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
+  void imageWrapRejected(QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -167,6 +174,10 @@ private:
   quint64 markEdited();
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;
+  void invalidateGraphicContext();
+  QString m_writerGraphicId, m_pendingWrapCommand;
+  quint64 m_graphicGeneration = 0, m_pendingWrapIntent = 0;
+  QSet<QString> m_imageWrapEnabled;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;
@@ -207,6 +218,7 @@ private:
   bool m_contextNoSelection = false;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
+  QString m_unconfirmedWrapNotice;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;
   QStringList m_paragraphStyles;

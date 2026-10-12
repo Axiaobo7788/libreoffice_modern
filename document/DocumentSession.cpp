@@ -1,6 +1,7 @@
 #include "DocumentSession.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
+#include "engine/ImageActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFile>
@@ -60,6 +61,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_error = error;
             m_ready = false;
             m_tableCommandsEnabled.clear();
+            m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+            m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
             cancelRendering();
@@ -220,6 +223,19 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable()) emit changed();
           });
+  connect(m_engine, &LibreOfficeEngine::graphicContext, this,
+          [this](quint64 epoch, quint64 generation, const QString &id) {
+            if (epoch != m_epoch || generation <= m_graphicGeneration) return;
+            m_graphicGeneration = generation; m_writerGraphicId = id; emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::imageWrapRejected, this,
+          [this](quint64 epoch, quint64 intent, const QString &reason) {
+            if (epoch != m_epoch) return;
+            if (intent == m_pendingWrapIntent) {
+              m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
+            }
+            m_error = reason; emit changed(); emit imageWrapRejected(reason);
+          });
   connect(m_engine, &LibreOfficeEngine::tableStructureRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -361,6 +377,9 @@ void DocumentSession::resetDocument() {
   m_visualEditPending = false;
   m_unconfirmedEdits.clear();
   m_tableCommandsEnabled.clear();
+  m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+  m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
+  m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
   m_pendingTableIntent = 0;
   m_dirtyReason.clear();
@@ -429,6 +448,7 @@ bool DocumentSession::replaceTextContext(const QString &expectedText,
   return true;
 }
 void DocumentSession::setSelectionHandle(bool start, QPoint twips) {
+  invalidateGraphicContext();
   if (m_ready)
     QMetaObject::invokeMethod(
         m_engine, [=, this] { m_engine->setSelectionHandle(start, twips); });
@@ -580,7 +600,16 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
     m_engine->viewport(area, pixels, twips);
   });
 }
+void DocumentSession::invalidateGraphicContext() {
+  if (m_writerGraphicId.isEmpty()) return;
+  m_writerGraphicId.clear(); emit changed();
+}
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (isImageWrapCommand(uno)) {
+    if (args.isEmpty()) imageWrap(uno, m_epoch);
+    else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
+    return;
+  }
   // Writer25.8 SDI/ExecMoveMisc and native evidence verify this as read-only
   // cursor navigation, only with its empty argument contract.
   if (uno == ".uno:JumpToNextTable" && !args.isEmpty()) {
@@ -597,6 +626,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   if (!m_ready)
     return;
+  invalidateGraphicContext();
   const auto semantics = commandSemantics(uno);
   if (m_readOnly && semantics != ReadOnly && semantics != Navigation)
     return;
@@ -609,6 +639,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
 void DocumentSession::key(int type, int character, int code) {
   if (!m_ready)
     return;
+  if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
   if (m_readOnly && (character || base == 1280 || base == 1283 || base == 1286))
     return;
@@ -623,12 +654,15 @@ void DocumentSession::key(int type, int character, int code) {
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
+  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
+      (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
   if (m_ready)
     QMetaObject::invokeMethod(m_engine, [=, this] {
       m_engine->mouse(type, p.x(), p.y(), count, buttons, modifiers);
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
+  invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
     if (!text.isEmpty())
       markEdited();
@@ -637,6 +671,7 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
+  invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
     markEdited();
     QMetaObject::invokeMethod(m_engine, [this, text] {
@@ -645,6 +680,7 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
+  invalidateGraphicContext();
   const auto *data = QGuiApplication::clipboard()->mimeData();
   if (!data || !m_ready || m_readOnly)
     return;
@@ -659,6 +695,7 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
+  if (cut) invalidateGraphicContext();
   if (m_ready && (!cut || !m_readOnly)) {
     const auto intent = cut ? markEdited() : 0;
     QMetaObject::invokeMethod(
@@ -680,6 +717,32 @@ QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const
   if (!m_graphicSelectionKnown || m_graphicSelectionActive)
     return "Insertion requires a verified text cursor outside a graphic selection";
   return "Insertion requires a text cursor without a selection";
+}
+bool DocumentSession::imageWrapAvailable(const QString &uno) const {
+  return isImageWrapCommand(uno) && m_imageWrapEnabled.contains(uno) &&
+         !m_writerGraphicId.isEmpty() && m_graphicGeneration && m_pendingWrapCommand.isEmpty() &&
+         m_ready && !m_readOnly && !m_recoveryRequired && !savePending() && !exportPending();
+}
+bool DocumentSession::imageWrap(const QString &uno, quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !imageWrapAvailable(uno)) {
+    m_error = "Image wrapping requires the current writable image selection and native action";
+    emit changed(); emit imageWrapRejected(m_error); return false;
+  }
+  const auto id = m_writerGraphicId; const auto generation = m_graphicGeneration, epoch = m_epoch;
+  m_pendingWrapCommand = uno;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingWrapCommand != uno) return false;
+  m_pendingWrapIntent = intent;
+  m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, uno, id, generation, epoch, intent] {
+    m_engine->imageWrap(uno, id, generation, epoch, intent);
+  });
+  QTimer::singleShot(15000, this, [this, epoch, intent] {
+    if (epoch != m_epoch || intent != m_pendingWrapIntent) return;
+    m_error = "Image wrap has no native acknowledgement; unsaved state remains protected";
+    emit changed(); emit imageWrapRejected(m_error);
+  });
+  return true;
 }
 bool DocumentSession::tableStructureAvailable(const QString &uno) const {
   return isTableStructureCommand(uno) && m_tableCommandsEnabled.contains(uno) &&
@@ -915,6 +978,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   case LOK_CALLBACK_STATE_CHANGED: {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
+    if (i > 0 && isImageWrapCommand(uno)) {
+      if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
+      else m_imageWrapEnabled.remove(uno);
+      emit changed();
+    }
     if (i > 0 && isTableStructureCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
       else m_tableCommandsEnabled.remove(uno);
@@ -957,6 +1025,17 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   }
   case LOK_CALLBACK_UNO_COMMAND_RESULT: {
     const auto result = QJsonDocument::fromJson(payload).object();
+    if (!m_pendingWrapCommand.isEmpty() &&
+        result.value("commandName").toString() == m_pendingWrapCommand) {
+      m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
+      // SfxVoidItem can change wrapping while reporting success=false. Keep
+      // the inconclusive-result notice and dirty fences, without calling this
+      // a proven native failure. Pre-dispatch rejection/timeout remain errors.
+      m_unconfirmedWrapNotice = result.value("success") == QJsonValue(true) ? QString()
+          : "Image wrap completion was not confirmed. Check the result before saving; unsaved changes remain protected.";
+      m_error = m_unconfirmedWrapNotice;
+      emit changed();
+    }
     if (!m_pendingTableCommand.isEmpty() &&
         result.value("commandName").toString() == m_pendingTableCommand) {
       m_pendingTableCommand.clear(); m_pendingTableIntent = 0;

@@ -54,7 +54,7 @@ Rectangle {
             const command = commandRegistry.get(entry.registryId)
             const id = entry.registryId
             returnToDocument = command && command.enabled
-                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table")
+                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table" || command.category === "Image")
             afterMenuClose = function() { commandRegistry.trigger(id) }
         }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }

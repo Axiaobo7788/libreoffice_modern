@@ -396,12 +396,12 @@ menu,/.uno:FormatMenu,25,menuitem,.uno:NameGroup,Name...,True,,not-implemented,s
 menu,/.uno:FormatMenu,26,menuitem,.uno:ObjectTitleDescription,Alt Text...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ObjectTitleDescription"", ""style"": ""text""}"
 menu,/.uno:FormatMenu,27,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu,28,menuitem,.uno:AnchorMenu,Anchor Menu,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AnchorMenu""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,0,menuitem,.uno:WrapOff,None,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOff""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,1,menuitem,.uno:WrapOn,Parallel,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOn""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,2,menuitem,.uno:WrapIdeal,Optimal,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapIdeal""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,3,menuitem,.uno:WrapLeft,Before,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapLeft""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,4,menuitem,.uno:WrapRight,After,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapRight""}"
-menu,/.uno:FormatMenu/.uno:WrapMenu,5,menuitem,.uno:WrapThrough,Through,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapThrough""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,0,menuitem,.uno:WrapOff,None,True,writer.imageWrapNone,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOff""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,1,menuitem,.uno:WrapOn,Parallel,True,writer.imageWrapParallel,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOn""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,2,menuitem,.uno:WrapIdeal,Optimal,True,writer.imageWrapOptimal,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapIdeal""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,3,menuitem,.uno:WrapLeft,Before,True,writer.imageWrapBefore,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapLeft""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,4,menuitem,.uno:WrapRight,After,True,writer.imageWrapAfter,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapRight""}"
+menu,/.uno:FormatMenu/.uno:WrapMenu,5,menuitem,.uno:WrapThrough,Through,True,writer.imageWrapThrough,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapThrough""}"
 menu,/.uno:FormatMenu/.uno:WrapMenu,6,menuitem,.uno:WrapThroughTransparencyToggle,In Background,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapThroughTransparencyToggle""}"
 menu,/.uno:FormatMenu/.uno:WrapMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:WrapMenu,8,menuitem,.uno:WrapContour,Wrap Contour On,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapContour""}"
