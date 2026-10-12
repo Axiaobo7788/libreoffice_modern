@@ -44,7 +44,7 @@ class FormattingTests : public QObject {
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" || uno == ".uno:SuperScript" || uno == ".uno:SubScript" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -304,6 +304,45 @@ private slots:
     open("readonly formatting.odt");
     QVERIFY(session->readOnly());
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(!session->dirty());
+  }
+  void escapementWorkflow() {
+    open("reset validation.odt");
+    auto *super=commands->get("writer.superscript"), *sub=commands->get("writer.subscript");
+    QVERIFY(super && sub && super->checkable && sub->checkable && !super->requiresValue && !sub->requiresValue);
+    const auto check=[&](bool raised,bool lowered) {
+      QTRY_VERIFY(super->stateObserved && sub->stateObserved && super->enabled && sub->enabled);
+      QTRY_COMPARE(super->checked,raised); QTRY_COMPARE(sub->checked,lowered);
+    };
+    check(false,false); QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase=[&](const QString &phase) {
+      const auto count=saved.size(); session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(),count+1,10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty()); verifyResetSave("escapement-"+phase);
+      const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if(!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(owned,evidence+"/native-escapement-"+phase+".odt")); }
+    };
+    for(const auto &phase:{QString("super"),QString("sub"),QString("undo"),QString("redo"),QString("off"),QString("clear")}) {
+      if(phase=="clear") { QVERIFY(commands->trigger(super->id)); barrier(); check(true,false); }
+      const auto id=phase=="super"?super->id:phase=="undo"?QString("edit.undo"):phase=="redo"?QString("edit.redo"):phase=="clear"?QString("writer.clearDirectFormatting"):sub->id;
+      QTRY_VERIFY(commands->get(id)->enabled); QVERIFY(commands->trigger(id)); barrier();
+      check(phase=="super" || phase=="undo",phase=="sub" || phase=="redo");
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); savePhase(phase);
+    }
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!super->stateObserved && !sub->stateObserved && !super->enabled && !sub->enabled);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); check(false,false); QVERIFY(!session->dirty());
+    key(1028|0x2000); key(1027); QVERIFY(commands->trigger(super->id)); barrier(); check(true,false); savePhase("collapsed-super");
+    key(1029|0x2000); check(false,false); QVERIFY(commands->trigger("edit.selectAll")); barrier(); check(false,false);
+    QVERIFY(commands->trigger(sub->id)); barrier(); check(false,true); savePhase("mixed-sub");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QVERIFY(commands->trigger("edit.selectAll")); barrier(); check(false,false); savePhase("mixed-undo");
+    for(auto *c:{super,sub}) { emit session->commandState(c->uno,"invalid"); QVERIFY(!c->stateObserved && !c->checked && !c->enabled && !commands->trigger(c->id)); }
+    session->close(true); QVERIFY(super->value.isEmpty() && sub->value.isEmpty());
+    open("readonly reset.odt"); QVERIFY(session->readOnly());
+    for(const auto &id:{QString("writer.superscript"),QString("writer.subscript")}) {
+      auto *c=commands->get(id); QVERIFY(!c->enabled && !commands->trigger(id));
+      emit session->commandState(c->uno,"true"); QVERIFY(!c->enabled && !commands->trigger(id));
+    }
     QVERIFY(!session->dirty());
   }
   void strikeoutWorkflow() {
@@ -967,6 +1006,7 @@ private slots:
     for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
       QTRY_VERIFY(commands->get(id)->stateObserved && commands->get(id)->enabled);
     QTRY_VERIFY(commands->get("writer.strikeout")->enabled && commands->get("writer.strikeout")->stateObserved);
+    for(const auto &id:{"writer.superscript","writer.subscript"}) QTRY_VERIFY(commands->get(id)->enabled && commands->get(id)->stateObserved);
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
@@ -977,6 +1017,7 @@ private slots:
     QVERIFY(!size->stateObserved && !family->stateObserved);
     QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
     QVERIFY(!commands->get("writer.strikeout")->enabled && !commands->get("writer.strikeout")->stateObserved && !commands->get("writer.strikeout")->checked);
+    for(const auto &id:{"writer.superscript","writer.subscript"}) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})

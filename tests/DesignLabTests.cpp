@@ -1680,6 +1680,69 @@ private slots:
     QVERIFY(!commands->get("writer.bullets")->checked);
     QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
   }
+  void classicEscapementWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned=temporary.path()+"/escapement 中文.odt"; QVERIFY(QFile::copy(dir.filePath("reset validation.odt"),owned));
+    auto closeOwned=qScopeGuard([&]{session->close(true);}); session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView"); auto *bar=findItem("classicFormatToolbar");
+    auto *sup=findItem("tool-writer.superscript"), *sub=findItem("tool-writer.subscript");
+    auto *raised=commands->get("writer.superscript"), *lowered=commands->get("writer.subscript");
+    QVERIFY(document && bar && sup && sub && raised && lowered);
+    auto *a=QAccessible::queryAccessibleInterface(sup), *b=QAccessible::queryAccessibleInterface(sub); QVERIFY(a && b);
+    const auto check=[&](bool up,bool down) {
+      QTRY_VERIFY(raised->enabled && lowered->enabled && sup->isEnabled() && sub->isEnabled());
+      QTRY_COMPARE(raised->checked,up); QTRY_COMPARE(lowered->checked,down);
+      QTRY_COMPARE(sup->property("checked").toBool(),up); QTRY_COMPARE(sub->property("checked").toBool(),down);
+      QVERIFY(a->state().checkable && b->state().checkable && !a->state().disabled && !b->state().disabled);
+      QCOMPARE(a->state().checked,up); QCOMPARE(b->state().checked,down);
+    };
+    check(false,false); QCOMPARE(a->text(QAccessible::Name),QString("Superscript")); QCOMPARE(b->text(QAccessible::Name),QString("Subscript"));
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.fontSize")->stateObserved && commands->get("writer.fontSize")->indeterminate);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs()>=0 && document->visibleTileCount()>0 && session->pendingTileCount()==0,20000);
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady); session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(),10000);
+    QCOMPARE(selection.last()[0].toString().trimmed(),QString("Alpha formatting sample.\nBeta formatting sample."));
+    const auto paper=(document->mapToScene(document->documentToItem(QPointF(0,0))+QPointF(40,40))*window->devicePixelRatio()).toPoint();
+    QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper),QColor(Qt::white),20000);
+    bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool()); capture("classic-escapement-before");
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    click(sup->objectName()); check(true,false); QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(dispatched.size(),1); QCOMPARE(dispatched.last()[0].toString(),raised->id);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-escapement-super");
+    click(sub->objectName()); check(false,true); QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(dispatched.last()[0].toString(),lowered->id); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-escapement-sub");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier); check(true,false);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); check(false,true);
+    sup->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier); QVERIFY(!sup->hasActiveFocus()); QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(sup->hasActiveFocus());
+    auto count=dispatched.size(); QTest::keyClick(window,Qt::Key_Space); QTRY_COMPARE(dispatched.size(),count+1); check(true,false);
+    sub->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE(dispatched.size(),count+1); check(false,true);
+    auto *actions=a->actionInterface(); QVERIFY(actions && actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    count=dispatched.size(); actions->doAction(QAccessibleActionInterface::pressAction()); QTRY_COMPARE(dispatched.size(),count+1); check(true,false);
+    document->forceActiveFocus(); QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!sup->isEnabled() && !sub->isEnabled()); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); check(true,false);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-escapement-reopened");
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10); check(true,false); checkLabels(window->contentItem());
+    }
+    configure(0,2,false,true,"zh");
+    // The pinned Classic command reference is English. Shell localization does
+    // not establish localized official command names; preserve reference labels.
+    QCOMPARE(a->text(QAccessible::Name),QString("Superscript")); QCOMPARE(b->text(QAccessible::Name),QString("Subscript"));
+    for(const int width:{800,390}) { window->resize(width,760); QTest::qWait(20); revealFormatEntries(sup,sub,bar); check(true,false); checkLabels(window->contentItem()); }
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_M,Qt::ControlModifier); check(false,false);
+    count=dispatched.size(); QTest::keyClick(window,Qt::Key_Escape); QCOMPARE(dispatched.size(),count);
+    configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
+    session->close(true); session->open(QUrl::fromLocalFile(dir.filePath("readonly reset.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->readOnly() && !sup->isEnabled() && !sub->isEnabled() && a->state().disabled && b->state().disabled);
+    count=dispatched.size(); click(sup->objectName()); click(sub->objectName()); actions->doAction(QAccessibleActionInterface::pressAction());
+    QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-escapement-readonly");
+  }
   void classicStrikeoutWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
     const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();

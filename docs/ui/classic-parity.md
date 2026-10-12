@@ -6,7 +6,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
@@ -383,3 +383,28 @@ Next READY: existing official Superscript/Subscript entries. Native six-save pre
 proves mutual exclusion/Undo/Redo/off/Clear and unchanged text/style/font/language/link;
 Registry/UI/readonly/mixed/collapsed remain unimplemented. No new shortcut or guessed
 parameter is added by this preflight.
+
+### Native Superscript / Subscript — 2026-10-12
+
+Two existing official Format > Text and Formatting entries now map to the shared
+Registry. [Writer ExecCharAttr](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/txtattr.cxx)
+implements argument-free toggle and mutual exclusion; Kit IsActivePayload owns both
+checked states. Original command order, SVGs, visibility and reference identities
+remain intact. No guessed JSON arguments or new accelerator are introduced.
+
+Native mutual exclusion, off/Clear, cursor/current-word, mixed-range booleans,
+Undo/Redo, dirty, nine saved ODTs and reopen are verified by the same independent
+preservation checker: automatic super 58% / sub 58% / normal position, exact original
+text, named styles, inherited fonts, fr-FR and hyperlink. Invalid state, readonly and
+helper crash disable both entries. Actual mouse/Tab/Shift-Tab/Space/Return/Accessible,
+body focus, save/reopen, two skins/three densities/Light-Dark/high contrast and
+800/390 widths are exercised; exact full candidate source/results are in STATE.
+
+The first GUI test incorrectly expected Chinese names from the English Classic
+reference. The failure is retained; reference labels are asserted, not translated
+without an official localization baseline. Full command-name localization remains
+PARTIAL. The added saved-document workflows justify a 240s total formatting-suite
+deadline, after the preceding 21-case suite measured 162.83s; per-operation failure
+limits and all correctness assertions remain unchanged. Wrong super/sub sign ODF
+fault is rejected. Manual position/relative size, protected/RTL/complex scripts and
+new external review are NOT RUN. Complete Feature contexts/Milestone remain PARTIAL.
