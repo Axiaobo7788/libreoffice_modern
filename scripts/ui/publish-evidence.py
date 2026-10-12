@@ -57,7 +57,7 @@ def prepare(raw, output, source, branch, reports):
     'url':f'https://github.com/{REPO}/blob/ui-previews/{source}/{dest.name}',
     'rawUrl':f'https://raw.githubusercontent.com/{REPO}/ui-previews/{source}/{dest.name}'})
    # Publish an allowlist of metadata, never raw paths or environment values.
-   allowed=set(REQUIRED)|{'file','actualDpr','pixelWidth','pixelHeight','highContrast','publishedWidth','publishedHeight','bytes','sha256','sourcePngSha256','generatedAt','testResult','githubPath','url','rawUrl'}
+   allowed=set(REQUIRED)|{'file','actualDpr','pixelWidth','pixelHeight','highContrast','systemLocale','surfaceType','publishedWidth','publishedHeight','bytes','sha256','sourcePngSha256','generatedAt','testResult','githubPath','url','rawUrl'}
    images.append({k:v for k,v in entry.items() if k in allowed})
  manifest={'schema':1,'sourceCommit':source,'sourceBranch':branch,'generatedAt':timestamp,
    'contentPolicy':'repository-owned fixtures and generated Writer documents only',
