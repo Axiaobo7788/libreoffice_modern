@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QMetaEnum>
 #include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -96,9 +97,30 @@ class DesignLabTests : public QObject {
         bool opening=false;
         for (auto *owner=item->parent(); owner && owner!=window; owner=owner->parent())
           if (owner->property("opened").isValid() && !owner->property("opened").toBool()) opening=true;
-        if (!opening) return item;
+        if (!opening) { waitForFilePickerModel(item); return item; }
       }
       return nullptr;
+  }
+
+  void waitForFilePickerModel(QQuickItem *filename) {
+    // Qt's FolderListModel is asynchronous. A visible QObject editor can
+    // precede the first frame and filter-model delegate selection. Wait for
+    // the actual rendered list before typing, rather than testing input
+    // against a model reset that the user has not seen yet.
+    auto *surface=filename->window(); QVERIFY(surface);
+    QVERIFY(!surface->grabWindow().isNull());
+    QQuickItem *list=nullptr;
+    for(auto *item:surface->findChildren<QQuickItem *>("fileDialogListView"))
+      if(item->isVisible() && item->window()==surface) {list=item;break;}
+    QVERIFY(list);
+    auto *model=list->property("model").value<QObject *>(); QVERIFY(model);
+    const auto index=model->metaObject()->indexOfEnumerator("Status"); QVERIFY(index>=0);
+    const auto ready=model->metaObject()->enumerator(index).keyToValue("Ready"); QVERIFY(ready>=0);
+    QTRY_COMPARE(model->property("status").toInt(),ready);
+    QTRY_COMPARE(list->property("count").toInt(),model->property("count").toInt());
+    // A delegate/current-index update queued by Ready must also be delivered
+    // before this public editor is used. A rendered frame is the boundary.
+    QVERIFY(!surface->grabWindow().isNull());
   }
 
   QQuickItem *standardRoleButton(QQuickItem *parent, int role) {
@@ -937,6 +959,14 @@ private slots:
     session->close();auto *protection=window->findChild<QObject *>("unsavedDocumentDialog");QVERIFY(protection);
     QTRY_VERIFY(protection->property("visible").toBool());
     QVERIFY(!findItem("protectionSave")->isEnabled() && !findItem("protectionDiscard")->isEnabled());
+    pressRenderedButton(findItem("protectionSave"));
+    pressRenderedButton(findItem("protectionDiscard"));
+    for(const auto name:{"protectionSave","protectionDiscard"}) {
+      findItem(name)->forceActiveFocus();
+      QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+    }
+    QVERIFY(protection->property("visible").toBool() && session->ready() && session->dirty() && session->exportPending());
+    QCOMPARE(saved.size(),0); QCOMPARE(exported.size(),2); QCOMPARE(bytes(source),original);
     QVERIFY(!window->property("waitingForSave").toBool());
     capture("classic-pdf-export-close-protection");pressRenderedButton(findItem("protectionCancel"));
     QTRY_VERIFY(!protection->property("visible").toBool());QVERIFY(session->ready());
@@ -983,6 +1013,24 @@ private slots:
     const auto readonlyBytes=bytes(readonly);session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly() && action->enabled);
     openPicker();chooseName("readonly UI.pdf");acceptPicker();QTRY_COMPARE_WITH_TIMEOUT(exported.size(),4,10000);QVERIFY(exported.last()[0].toBool());
     QVERIFY(session->readOnly() && !session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(session->documentUrl(),QUrl::fromLocalFile(readonly));capture("classic-pdf-export-readonly");
+    for(const auto useEnter:{true,false}) {
+      const auto name=useEnter ? QString("keyboard PDF Enter 中文.pdf") : QString("keyboard PDF Space 中文.pdf");
+      const auto expected=QUrl::fromLocalFile(temporary.path()+"/"+name);
+      openPicker();chooseName(name); const auto count=exported.size();
+      if(useEnter) {
+        QTest::keyClick(filename->window(),Qt::Key_Return);
+        QTRY_COMPARE(picker->property("selectedFile").toUrl(),expected);
+        QCOMPARE(exported.size(),count);
+      }
+      auto *saveButton=standardRoleButton(filename->window()->contentItem(),0);QVERIFY(saveButton);
+      for(int i=0;i<8 && !saveButton->hasActiveFocus();++i) QTest::keyClick(filename->window(),Qt::Key_Tab);
+      QTRY_VERIFY(saveButton->hasActiveFocus());
+      QTest::keyClick(filename->window(),useEnter ? Qt::Key_Return : Qt::Key_Space);
+      QTRY_COMPARE_WITH_TIMEOUT(exported.size(),count+1,10000);
+      QVERIFY(exported.last()[0].toBool());QCOMPARE(exported.last()[1].toUrl(),expected);
+      QVERIFY(bytes(expected.toLocalFile()).startsWith("%PDF-"));QCOMPARE(bytes(readonly),readonlyBytes);
+      QCOMPARE(session->documentUrl(),QUrl::fromLocalFile(readonly));QVERIFY(session->readOnly() && !session->dirty());
+    }
     session->close();QTRY_VERIFY(!session->ready());QVERIFY(!action->enabled);QTRY_VERIFY(currentPicker()==nullptr);
     QTRY_COMPARE(window->findChildren<QObject *>("pdfExportDialog").size(),0);
   }
@@ -1057,6 +1105,7 @@ private slots:
     QVERIFY(filter); filter->forceActiveFocus(); QTRY_VERIFY(filter->hasActiveFocus());
     QTest::keyClick(filter->window(),Qt::Key_End);
     QTRY_COMPARE(filterIndex(),1);
+    waitForFilePickerModel(filename);
     filename->forceActiveFocus(); QGuiApplication::clipboard()->setText(QFileInfo(target).fileName());
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
@@ -1214,12 +1263,14 @@ private slots:
     QCOMPARE(saved.size(),3); QCOMPARE(bytes(source),original);
     QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool()); QTRY_VERIFY((filename=visibleFileNameField()));
+    const auto oldDocxBytes=bytes(target);
     filter=nullptr;
     for (auto *item:filename->parentItem()->childItems())
       if (QByteArray(item->metaObject()->className()).contains("ComboBox")) filter=item;
     QVERIFY(filter); filter->forceActiveFocus(); QTRY_VERIFY(filter->hasActiveFocus());
     QTest::keyClick(filter->window(),Qt::Key_End);
     QTRY_COMPARE(filterIndex(),1);
+    waitForFilePickerModel(filename);
     filename->forceActiveFocus(); QTRY_VERIFY(filename->hasActiveFocus());
     QGuiApplication::clipboard()->setText("stale warning.docx");
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
@@ -1231,6 +1282,35 @@ private slots:
     session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QTRY_VERIFY(!warning->property("visible").toBool()); QCOMPARE(saved.size(),3);
     QVERIFY(!QFile::exists(temporary.path()+"/stale warning.docx"));
+    QCOMPARE(bytes(target),oldDocxBytes);
+    for (const auto useEnter : {true,false}) {
+      QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+      QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
+      QTRY_VERIFY((filename=visibleFileNameField())); filename->forceActiveFocus();
+      QTRY_VERIFY(filename->hasActiveFocus());
+      const auto name=useEnter ? QString("keyboard Enter 中文.odt") : QString("keyboard Tab Space 中文.odt");
+      const auto expected=QUrl::fromLocalFile(temporary.path()+"/"+name);
+      QGuiApplication::clipboard()->setText(name);
+      QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
+      QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+      QTRY_COMPARE(filename->property("text").toString(),name);
+      const auto count=saved.size();
+      if(useEnter) {
+        // Qt's public fallback TextField commits on Return; it is not a
+        // default Save button. Verify that commit independently, then use
+        // actual Tab navigation and Return on the actual Save button.
+        QTest::keyClick(filename->window(),Qt::Key_Return);
+        QTRY_COMPARE(picker->property("selectedFile").toUrl(),expected);
+        QCOMPARE(saved.size(),count);
+      }
+      QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0)));
+      for(int i=0;i<8 && !saveButton->hasActiveFocus();++i) QTest::keyClick(filename->window(),Qt::Key_Tab);
+      QTRY_VERIFY(saveButton->hasActiveFocus());
+      QTest::keyClick(filename->window(),useEnter ? Qt::Key_Return : Qt::Key_Space);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(),count+1,10000); QVERIFY(saved.last()[0].toBool());
+      QCOMPARE(session->documentUrl(),expected); QVERIFY(QFile::exists(expected.toLocalFile())); QVERIFY(!session->dirty());
+      QCOMPARE(bytes(target),oldDocxBytes);
+    }
     // The File menu is the official primary entry, including its unchanged
     // source order. A palette/menu launch must not steal the modal's focus.
     auto *fileMenu=findItem("classic-menu-0"); QVERIFY(fileMenu); pressRenderedButton(fileMenu);
@@ -1269,7 +1349,7 @@ private slots:
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
     QTRY_COMPARE(filename->property("text").toString(),QString("readonly copy 中文.odt"));
     QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
-    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),4,10000); QVERIFY(saved.last().first().toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),6,10000); QVERIFY(saved.last().first().toBool());
     QVERIFY(session->readOnly() && !session->dirty()); QCOMPARE(bytes(readonly),readonlyBytes);
     QVERIFY(QFile::exists(temporary.path()+"/readonly copy 中文.odt"));
     session->close(); QTRY_VERIFY(!session->ready()); QVERIFY(!action->enabled);

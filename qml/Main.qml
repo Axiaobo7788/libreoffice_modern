@@ -200,23 +200,19 @@ LmApplicationWindow {
         }
     }
     LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent } }
-    // Qt's fallback commits its filename on editingFinished, while its Save
-    // button can accept before that editor loses focus. Commit an active
-    // editable field before a click elsewhere in our modal picker. This uses
-    // public Item/focus/pointer APIs; the native platform dialog is unaffected.
-    TapHandler {
-        parent: Overlay.overlay
-        enabled: root.saveAsOpen || root.pdfExportOpen
-        gesturePolicy: TapHandler.DragThreshold // passive; preserve button clicks
-        onPressedChanged: {
-            if (!pressed) return
-            const editor = root.activeFocusItem
-            if (!editor || typeof editor.text !== "string" || editor.readOnly !== false) return
-            const local = editor.mapFromItem(parent, point.position.x, point.position.y)
-            if (editor.contains(local)) return
-            const next = editor.nextItemInFocusChain()
-            if (next && next !== editor) next.forceActiveFocus(Qt.MouseFocusReason)
-        }
+    // The Qt fallback's file-name field commits on Return, but a focused
+    // AbstractButton only activates with Space. Add Return/Enter for its
+    // focused button via the public click() method (Qt >= 6.8). The normal
+    // button-box path retains overwrite confirmation; never accept a picker
+    // directly or infer which translated button is Save.
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        // WindowShortcut outside a modal popup is intentionally blocked by Qt.
+        // Application context is fenced to this active window and its picker.
+        context: Qt.ApplicationShortcut
+        enabled: root.active && (root.saveAsOpen || root.pdfExportOpen) && root.activeFocusItem
+                 && typeof root.activeFocusItem.click === "function" && root.activeFocusItem.enabled && root.activeFocusItem.visible
+        onActivated: root.activeFocusItem.click()
     }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     Component { id: saveAsComponent; FileDialog {
