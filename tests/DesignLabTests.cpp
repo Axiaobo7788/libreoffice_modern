@@ -1220,11 +1220,14 @@ private slots:
     QVERIFY(filter); filter->forceActiveFocus(); QTRY_VERIFY(filter->hasActiveFocus());
     QTest::keyClick(filter->window(),Qt::Key_End);
     QTRY_COMPARE(filterIndex(),1);
-    filename->forceActiveFocus(); QGuiApplication::clipboard()->setText("stale warning.docx");
+    filename->forceActiveFocus(); QTRY_VERIFY(filename->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("stale warning.docx");
     QTest::keyClick(filename->window(),Qt::Key_A,Qt::ControlModifier);
     QTest::keyClick(filename->window(),Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(filename->property("text").toString(),QString("stale warning.docx"));
     QTRY_VERIFY((saveButton=standardRoleButton(filename->window()->contentItem(),0))); pressRenderedButton(saveButton);
     QTRY_VERIFY(warning->property("visible").toBool());
+    QCOMPARE(warning->property("target").toUrl(),QUrl::fromLocalFile(temporary.path()+"/stale warning.docx"));
     session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QTRY_VERIFY(!warning->property("visible").toBool()); QCOMPARE(saved.size(),3);
     QVERIFY(!QFile::exists(temporary.path()+"/stale warning.docx"));
