@@ -1007,6 +1007,87 @@ private slots:
     QCOMPARE(states.value(".uno:CharFontName"), beforeFamily);
     QVERIFY(!session->dirty());
   }
+  void saveAsFormatRoundTrip() {
+    open("mixed script formatting.odt");
+    QFile original(owned);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const auto originalBytes = original.readAll(); original.close();
+    const QString text = "Save As 中文 formatting\nSecond line";
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    session->paste(text); barrier();
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    for (const auto *id : {"writer.fontName", "writer.fontSize"})
+      QTRY_VERIFY(commands->get(id)->enabled);
+    QVERIFY(commands->setValue("writer.fontName", "Liberation Mono")); barrier();
+    QVERIFY(commands->setValue("writer.fontSize", "18.5")); barrier();
+    for (const auto *id : {"writer.bold", "writer.italic", "writer.underline"}) {
+      QTRY_COMPARE(states.value(commands->get(id)->uno), QString("false"));
+      QVERIFY(!commands->get(id)->checked);
+      QVERIFY(commands->trigger(id)); barrier();
+      QTRY_COMPARE(states.value(commands->get(id)->uno), QString("true"));
+      QTRY_VERIFY(commands->get(id)->checked);
+    }
+    key(1029 | 0x2000); // Collapse to end before queuing the later insertion.
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto title = session->title();
+    session->save(QUrl::fromLocalFile(work.path() + "/unsupported.pdf"));
+    QCOMPARE(saved.size(), 1); QVERIFY(!saved.last()[0].toBool());
+    QVERIFY(session->dirty() && !session->savePending()); QCOMPARE(session->title(), title);
+    QFile blocker(work.path() + "/save-as-blocker");
+    QVERIFY(blocker.open(QIODevice::WriteOnly)); blocker.write("owned blocker"); blocker.close();
+    session->save(QUrl::fromLocalFile(blocker.fileName() + "/fail.docx"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(!saved.last()[0].toBool() && session->dirty()); QCOMPARE(session->title(), title);
+    const auto target = work.path() + "/另存 formatted.DOCX";
+    session->save(QUrl::fromLocalFile(target)); QVERIFY(session->savePending());
+    session->paste(" 后续 Later edit");
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && session->dirty());
+    QCOMPARE(session->title(), QFileInfo(target).fileName());
+    const auto verify = [&](const QString &path, const QString &phase) {
+      // Preserve the actual file even if the independent oracle fails.
+      const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/native-save-as-" + phase +
+                                    (path.endsWith(".odt") ? ".odt" : ".docx")));
+      }
+      QProcess checker;
+      checker.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                    {QStringLiteral(LM_TEST_SCRIPTS "/verify_save_as.py"), path, phase});
+      QVERIFY(checker.waitForFinished(5000));
+      QVERIFY2(checker.exitCode() == 0, checker.readAllStandardError().constData());
+    };
+    verify(target, "initial");
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty()); verify(target, "repeated");
+    QVERIFY(original.open(QIODevice::ReadOnly)); QCOMPARE(original.readAll(), originalBytes); original.close();
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); key(1028 | 0x2000); key(1027);
+    QTRY_COMPARE(commands->get("writer.fontName")->value, QString("Liberation Mono"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    for (const auto *id : {"writer.bold", "writer.italic", "writer.underline"})
+      QTRY_VERIFY(commands->get(id)->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(), text + " 后续 Later edit");
+    QVERIFY(!session->dirty() && !session->readOnly());
+    const auto back = work.path() + "/roundtrip 中文.odt";
+    session->save(QUrl::fromLocalFile(back)); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 5, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty()); verify(back, "roundtrip");
+    session->open(QUrl::fromLocalFile(back)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    key(1028 | 0x2000); key(1027);
+    QTRY_COMPARE(commands->get("writer.fontName")->value, QString("Liberation Mono"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    for (const auto *id : {"writer.bold", "writer.italic", "writer.underline"})
+      QTRY_VERIFY(commands->get(id)->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier(); selected.clear();
+    session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(), text + " 后续 Later edit");
+    QVERIFY(!session->dirty());
+  }
   void registryFontWorkflow() {
     open();
     auto *size = commands->get("writer.fontSize");
