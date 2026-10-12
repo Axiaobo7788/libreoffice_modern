@@ -24,13 +24,18 @@ private slots:
   }
   void tableStructureWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("uno");
-    QTest::newRow("rows-before") << QString("rows-before") << QString(".uno:InsertRowsBefore");
-    QTest::newRow("rows-after") << QString("rows-after") << QString(".uno:InsertRowsAfter");
-    QTest::newRow("columns-before") << QString("columns-before") << QString(".uno:InsertColumnsBefore");
-    QTest::newRow("columns-after") << QString("columns-after") << QString(".uno:InsertColumnsAfter");
+    QTest::addColumn<bool>("nonInitialCell");
+    QTest::newRow("rows-before") << QString("rows-before") << QString(".uno:InsertRowsBefore") << false;
+    QTest::newRow("rows-before-b2") << QString("rows-before-b2") << QString(".uno:InsertRowsBefore") << true;
+    QTest::newRow("rows-after") << QString("rows-after") << QString(".uno:InsertRowsAfter") << false;
+    QTest::newRow("rows-after-b2") << QString("rows-after-b2") << QString(".uno:InsertRowsAfter") << true;
+    QTest::newRow("columns-before") << QString("columns-before") << QString(".uno:InsertColumnsBefore") << false;
+    QTest::newRow("columns-before-b2") << QString("columns-before-b2") << QString(".uno:InsertColumnsBefore") << true;
+    QTest::newRow("columns-after") << QString("columns-after") << QString(".uno:InsertColumnsAfter") << false;
+    QTest::newRow("columns-after-b2") << QString("columns-after-b2") << QString(".uno:InsertColumnsAfter") << true;
   }
   void tableStructureWorkflow() {
-    QFETCH(QString,mode); QFETCH(QString,uno);
+    QFETCH(QString,mode); QFETCH(QString,uno); QFETCH(bool,nonInitialCell);
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     const auto prefix=work.path()+"/structure "+mode;
     const auto source=prefix+" source 中文.odt";QVERIFY(QFile::copy(fixture,source));
@@ -52,6 +57,16 @@ private slots:
     key(1282);owned.paste("B1 value");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B1 value"));
     key(1282|0x1000);key(1028);key(1029|0x1000);
     QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A1 中文"));key(1028);
+    if(nonInitialCell) {
+      // Real native navigation into the second row; multiline A2 is not a
+      // synthetic selection snapshot and must survive structural edits.
+      key(1282);key(1282);owned.paste("A2 first\nA2 second");
+      QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A2 second"));
+      key(1282);owned.paste("B2 value");
+      QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B2 value"));
+      key(1028);key(1029|0x1000);
+      QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B2 value"));key(1028);
+    }
     QTRY_VERIFY(owned.tableStructureAvailable(uno));
     const auto baseline=prefix+" baseline.odt",applied=prefix+" applied.odt",undone=prefix+" undo.odt",redone=prefix+" redo.odt",reopened=prefix+" reopened.odt";
     owned.save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
@@ -79,6 +94,10 @@ private slots:
     // once already inside it (and otherwise leaves the body cursor unchanged).
     n=results.size();owned.command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
     key(1028);key(1029|0x1000);QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A1 中文"));key(1028);
+    if(nonInitialCell) {
+      key(1282);key(1282);key(1282);key(1028);key(1029|0x1000);
+      QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B2 value"));key(1028);
+    }
     QTRY_VERIFY_WITH_TIMEOUT(owned.tableStructureAvailable(uno),10000);
 #endif
     from=results.size();QVERIFY(owned.tableStructure(uno,owned.documentEpoch()));

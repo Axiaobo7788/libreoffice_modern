@@ -18,7 +18,8 @@ dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']
 structure=args[:1]==['--structure']
 if structure:
- mode=args[1];assert mode in ('rows-before','rows-after','columns-before','columns-after')
+ mode=args[1];nonInitialCell=mode.endswith('-b2');operation=mode[:-3] if nonInitialCell else mode
+ assert operation in ('rows-before','rows-after','columns-before','columns-after')
  source,*saved=args[2:];assert len(saved)==5
  changed=(3,2,True) if mode.startswith('rows') else (2,3,True)
  shapes=[(2,2,True),changed,(2,2,True),changed,changed]
@@ -51,10 +52,20 @@ for path,(rows,cols,filled) in zip(saved,shapes):
  wanted=[['']*cols for _ in range(rows)]
  if filled:
   if structure:
-   ri=1 if mode=='rows-before' and rows==3 else 0
-   ci=1 if mode=='columns-before' and cols==3 else 0
-   wanted[ri][ci]='A1 中文'
-   wanted[ri][ci+(2 if mode=='columns-after' and cols==3 else 1)]='B1 value'
+   if nonInitialCell:
+    cells=[(0,0,'A1 中文'),(0,1,'B1 value'),(1,0,'A2 firstA2 second'),(1,1,'B2 value')]
+    for r,c,text in cells:
+     shiftedR=r+(1 if rows==3 and operation=='rows-before' and r==1 else 0)
+     shiftedC=c+(1 if cols==3 and operation=='columns-before' and c==1 else 0)
+     wanted[shiftedR][shiftedC]=text
+    multiRow=2 if rows==3 and operation=='rows-before' else 1
+    multiCell=actualRows[multiRow].findall('table:table-cell',NS)[0]
+    assert paragraphs(multiCell)==['A2 first','A2 second'],(path,paragraphs(multiCell))
+   else:
+    ri=1 if operation=='rows-before' and rows==3 else 0
+    ci=1 if operation=='columns-before' and cols==3 else 0
+    wanted[ri][ci]='A1 中文'
+    wanted[ri][ci+(2 if operation=='columns-after' and cols==3 else 1)]='B1 value'
   else:wanted[0]=expectedCells if cellText else ['A1 中文','B1 value']
  assert values==wanted,(path,values,wanted)
  checks.append({'file':Path(path).name,'rows':rows,'columns':cols,'cells':rows*cols,'cellTextVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
