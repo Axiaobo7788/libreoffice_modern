@@ -16,18 +16,21 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`d3820ec80e6f8a029d7e484ea072462461036e74`。
-最新验证记录：`.local/formatting-v1-milestone-2026-10-12/verification.json`。
-2026-10-12：本次重新 configure / full build / 完整 CTest **14/14，443.77s**；Writer
+最新验证应用 source：`6eaa2a19ba7037985ce0cfed783775eda3af2a64`。
+最新验证记录：`.local/save-as-identity-checkpoint-2026-10-12/verification.json`。
+2026-10-12：本次重新 configure / full build / 完整 CTest **14/14，450.18s**；Foundation **11 passed**；Writer
 **13 passed**、formatting **23 passed**、logic **14 passed**，Design Lab DPR 1/2 各
 **33 passed / 317 PNG / 零 QML warnings**，共 634 PNG、46 份 native 保存 ODT，逐文件哈希已索引。
-生产 QML/C++/runtime/CMake 与 source50c99e3 相同；新增测试补脚本光标/family Undo 与 BIU
-组合保存/清除/重开属性。完整回归使用独立 DBus / KWin virtual Wayland / Fcitx / XDG profile，
+本次唯一新增生产改动是 DocumentSession 的只读保存文件身份保护；其他 QML/engine/commands/
+models/runtime/CMake 与 source50c99e3 相同。此前新增脚本光标/family Undo 与 BIU 精确保存回归
+仍全部保留。完整回归使用独立 DBus / KWin virtual Wayland / Fcitx / XDG profile，
+实际 DBus owner PID 的 config/data/cache 已核对，安全 activation harness 另跑 5 passed，
 观察真实非首位候选“世界”；不是共享物理桌面稳定性、物理 HiDPI/Vulkan 或发布验收。
 Qt 6.11.2 / Dev f48 / 匹配 headers 与 manifest 未变。runtime 的 libcurl version-information
 警告保留原日志，QML warning 为空；不把两类混为一谈。后续应用变动不能继承该 PASS。
-六张受控 Writer 图已用现有 publisher prepare 校验/优化并发布：
+此前 v1 source d3820ec 的六张受控 Writer 图已用现有 publisher prepare 校验/优化并发布：
 [Formatting v1 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/d3820ec80e6f8a029d7e484ea072462461036e74/manifest.json)。
+本次数据安全修复不重复发布视觉基线；两 DPR 各 96 个 Classic fixture 与 d3820ec 像素一致。
 完整 CLI dry-run 与本次外部二审 NOT RUN；精选发布不等于 Human 视觉验收。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
@@ -130,9 +133,11 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Milestone：**Writer core formatting becomes genuinely usable**。目标是在既有
-Qt/QML/C++/LibreOfficeKit 与 Writer 25.8.3.2 Classic 边界内，把核心格式能力从 fixture/局部命令
-推进为真实、可观察、可撤销并可保存重开的用户工作流；这不是完整 Writer 或完整 Classic 的完成声明。
+当前 Active Milestone：**Save As / ODT-DOCX format selection becomes safely usable**。
+Formatting 普通文本 v1 已形成有界 closure candidate（下表）；高级上下文、完整 Formatting/
+Writer/Classic 仍 PARTIAL，不继续无界深挖它们来阻塞下一阶段。新 Milestone 要闭合真实目标/
+格式选择、取消/覆盖确认、文档身份、保存期间编辑、失败/只读与保存重开；当前只有 backend
+preflight 和同文件 alias 保护，UI 仍 NOT IMPLEMENTED，不宣称 Feature Done。
 
 ### Validation budget 与 Formatting v1 出口 — 2026-10-12
 
@@ -171,11 +176,31 @@ Milestone Gate；不是每 Task 重跑 634 图。Task/Feature 精确 identity �
 
 Strategic Review：本轮主要增加可信用户工作流证据和降低普通 Task 固定验证成本；高级字体状态
 继续 PARKED，不再无限串为普通 v1 出口依赖。最大的三个产品缺口是另存/格式选择入口与
-转换/所有权边界、PDF 独立导出契约、图片/表格真实插入。下一最高价值 READY 是 **Save As /
+转换/所有权边界、PDF 独立导出契约、图片/表格真实插入。据此首先选择 **Save As /
 ODT-DOCX format selection 的受控 backend preflight**：现有 DocumentSession.save(url) 已接受两种
 后缀且 worker 使用 TakeOwnership，但 UI 只有 Save；需要实际 DOCX 保存/重开身份、重复保存、
 dirty/失败/只读另存与目标保护证据后才能接 UI。PDF 不应复用会改变当前文档身份的保存路径。
-该 READY 不依赖 Human Classic 视觉决策；尚未实现 Save As selector 或声明格式转换 Feature DONE。
+已实际执行该预检：`.local/save-as-preflight-2026-10-12/`。原错误 fixture 路径、长 XDG socket
+启动失败与只读符号链接绕过分别保留；后者保存 success=true 且原文件哈希变化，是实际缺陷。
+`6eaa2a1` 改用 filesystem equivalent 判断原路径/.. /symlink/hardlink，其他查验错误 fail closed，
+不存在的新目标仍允许。Foundation 新持久测试与原保存保护专项 4 passed/9.20s，随后完整
+HIGH-RISK Gate 14/14；同一探针修复后 alias rejected + 原字节不变，DOCX uppercase/Unicode/
+保存期间编辑/重复保存/重开/ODT 往返/只读新副本与独立四文件 ZIP/XML 检查通过。
+这是 backend preflight，复杂格式 fidelity / Save As UI / cancellation / overwrite confirmation
+**NOT RUN**。空 URL 表示 Save 当前文档，UI Cancel 必须不调用 save；只读另存副本仍保留
+LoadReadonly，不能宣布已经变为可编辑文档。下一 READY 为 **持久 DOCX 转换/身份失败路径回归，
+再接 Classic Save As / 格式 selector**；不得跳过独立属性检查、取消与覆盖确认。
+
+隔离 harness 的 DBus auto-activation 竞争与 portal mount 清理失败亦保留：当前完整回归实际
+owner 为专用进程，后续 wrapper 更新仅本次私有 bus 的 activation environment（不用 --systemd），
+NameHasOwner 不提前激活、核对 owner PID，5 Qt passed / wrapper exit0。portal mount 在 bus 退出
+后消失再移除自身 runtime，原 exit1 没有抹除。证据：当前 checkpoint 的 activation-proof/
+activation-proof-final/；旧 harness 没有 owner 记录时不外推环境隔离保证。
+
+当前执行预算进入交接边界：已完成基础设施并返回产品自治，额外闭合两个持久格式回归和一项
+真实数据安全缺陷；仍有上述 machine-actionable READY。恢复后继续 Save As，不将 Task Done
+当作全局无任务，也不声称会话退出后有后台进程。该工作不依赖 Human Classic 视觉决定。
+
 
 清除直接格式的有界用户工作流已 **DONE**：source `dbe0352` 的完整回归与两 DPR
 实际 UI 通过，七份新保存 ODT 独立检查组合属性/光标词范围/Undo/Redo/保存重开。
@@ -216,7 +241,7 @@ ODT 独立检查互斥/off/Clear、mixed/collapsed、Undo/Redo 与原文/命名�
 此前 CJK family Undo/Redo 与脚本光标的预检已在 `7845e4d` 中持久化 native/QML，
 不再作为未执行 READY。独立七保存与错误 FontName 参数负面证据仍保留于
 `.local/core-formatting-2026-10-12/font-scripts/`；glyph fallback/CTL/保护与继承字体 bootstrap
-未升级。最新完整验证 source/记录在顶部；恢复后继续 Save As preflight，不重复工具/图标任务。
+未升级。最新完整验证 source/记录在顶部；恢复后继续持久 DOCX 转换/身份回归，不重复已完成预检或工具/图标任务。
 
 会话资源交接：整个授权方向仍有 Save As 等独立 machine-actionable READY。资源边界时保存
 提交/完整证据与正常 FF/CI 检查点，恢复先核对 Git 和本节；AUTONOMOUS_DEVELOPMENT 保持

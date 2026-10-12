@@ -178,6 +178,17 @@ Unicode destination plus save/reopen. Epoch/request/edit-generation protection
 remains independent; a successful save never clears edits made after its request.
 
 
+The read-only save guard compares filesystem identity, including symlinks, hard links
+and alternate path spelling, rather than only URL strings. A controlled preflight
+proved the old symlink alias was accepted and changed the original bytes. Source6eaa2a1
+rejects same-file aliases before dispatch, fails closed on unexpected identity-query
+errors, and still permits a genuinely new target. Foundation verifies rejected aliases,
+original hashes and new-copy/reopen; the copy retains its native LoadReadonly setting.
+A standalone Unicode DOCX/ODT roundtrip also preserves later-edit guards and repeated
+Save. Exact source/runtime/negative evidence is in STATE. This does not implement
+Save As UI, cancellation/overwrite confirmation or certify arbitrary conversion fidelity;
+an empty save URL means current-file Save, so UI Cancel must not dispatch it.
+
 Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
 with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official
 [25.8 Core implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
