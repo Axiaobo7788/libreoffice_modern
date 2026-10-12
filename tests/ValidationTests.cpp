@@ -23,6 +23,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -435,6 +436,59 @@ private slots:
     QVERIFY(text.contains("X"));
     QVERIFY(!text.contains("quxiao"));
     metrics["fcitxRealCommitVerified"] = true;
+    // Exercise the same real Fcitx channel in native table cells after table
+    // Undo/Redo. Core may stop reporting focused paragraphs across Tab; an
+    // unavailable snapshot must never redirect replacement to the old cell.
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto tableSource=work.path()+"/Fcitx table source 中文.odt";
+    QVERIFY(QFile::copy(fixture,tableSource));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto originalBytes=bytes(tableSource);
+    auto tableCleanup=qScopeGuard([&]{if(QTest::currentTestFailed())screenshot("fcitx-table-failure");session->close(true);QCoreApplication::processEvents();});
+    session->open(QUrl::fromLocalFile(tableSource),true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    view->forceActiveFocus();context->setFocusObject(view);
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_COMPARE(session->surroundingText(),QStringLiteral("Beta 字体测试。"));
+    QSignalSpy tableResults(session.get(),&lm::DocumentSession::commandResult),tableSaved(session.get(),&lm::DocumentSession::saved);
+    const auto tableReceipt=[&](const QString &uno,int from){for(int i=from;i<tableResults.size();++i)if(QJsonDocument::fromJson(tableResults[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
+    QVERIFY(session->insertTable(2,2,session->documentEpoch()));QTRY_VERIFY(tableReceipt(".uno:InsertTable",0));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);auto from=tableResults.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(tableReceipt(".uno:Undo",from));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);from=tableResults.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(tableReceipt(".uno:Redo",from));
+    session->paste("A1: ");QTRY_COMPARE(session->surroundingText(),QString("A1: "));
+    QTest::keyClick(window,Qt::Key_Tab);QVERIFY(view->hasActiveFocus());session->paste("B1: ");QTRY_COMPARE(session->surroundingText(),QString("B1: "));
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(!session->textContextValid());
+    QVERIFY(!view->inputMethodQuery(Qt::ImSurroundingText).isValid());
+    const auto dirtyBefore=session->dirty(),unknownBefore=session->dirtyStateUnknown();const auto reasonBefore=session->dirtyStateReason();
+    const auto rejectedBefore=rejected.size();QInputMethodEvent replacement;replacement.setCommitString("BAD",-1,1);QCoreApplication::sendEvent(view,&replacement);
+    QVERIFY(!replacement.isAccepted());QCOMPARE(rejected.size(),rejectedBefore+1);QCOMPARE(session->dirty(),dirtyBefore);QCOMPARE(session->dirtyStateUnknown(),unknownBefore);QCOMPARE(session->dirtyStateReason(),reasonBefore);
+    // Native Shift+Tab enters the previous cell at its beginning. Explicit
+    // user End selects the append location, without fabricating paragraph data.
+    QTest::keyClick(window,Qt::Key_End);QTRY_VERIFY(!session->textContextValid());
+    controller.call("SetCurrentIM","pinyin");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("pinyin"));context->update(Qt::ImQueryAll);
+    compose("quxiao");native(0xff1b,Qt::Key_Escape,{});QTRY_VERIFY(view->preedit().isEmpty());
+    compose("nihao");screenshot("fcitx-table-a1-composition");commitCandidate(QStringLiteral("你好"));QTRY_VERIFY(view->preedit().isEmpty());
+    QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1: 你好"));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);from=tableResults.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(tableReceipt(".uno:Undo",from));QTRY_COMPARE(session->surroundingText(),QString("A1: "));
+    // Command completion precedes the asynchronous native enabled callback.
+    // Observe Redo availability instead of treating the receipt as its ack.
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);from=tableResults.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(tableReceipt(".uno:Redo",from));QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1: 你好"));
+    QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(!session->textContextValid());QVERIFY(view->hasActiveFocus());context->update(Qt::ImQueryAll);
+    QTest::keyClick(window,Qt::Key_End);QTRY_VERIFY(!session->textContextValid());
+    compose("shijie");commitCandidate(QStringLiteral("世界"));QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界"));
+    controller.call("SetCurrentIM","keyboard-us");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("keyboard-us"));
+    native('X',Qt::Key_X,"X");QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界X"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());screenshot("fcitx-table-cells-applied");
+    const auto filled=work.path()+"/Fcitx table filled.odt",reopened=work.path()+"/Fcitx table reopened.odt";
+    session->save(QUrl::fromLocalFile(filled));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),1,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());QCOMPARE(bytes(tableSource),originalBytes);
+    session->close();QTRY_VERIFY(!session->ready());session->open(QUrl::fromLocalFile(filled));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),2,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--cell-text",QStringLiteral("A1: 你好"),QStringLiteral("B1: 世界X"),fixture,filled,reopened});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto tableEvidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!tableEvidence.isEmpty()){QVERIFY(QDir().mkpath(tableEvidence));for(const auto &path:{tableSource,filled,reopened})QVERIFY(QFile::copy(path,tableEvidence+"/"+QFileInfo(path).fileName()));QFile result(tableEvidence+"/fcitx-cell-odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
+    metrics["fcitxTableCellsSaveReopenVerified"]=true;
+    session->open(QUrl::fromLocalFile(document),true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    tableCleanup.dismiss(); // Preserve the original suite's following workflows.
 #endif
   }
   void commandsAndClipboard() {
