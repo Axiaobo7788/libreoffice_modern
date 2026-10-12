@@ -606,3 +606,20 @@ old timeout/SaveAs failures are not erased by this Gate. Weak HC disabled appear
 an existing visual gap. Fixed Reviewer actually inspected four images and raised one relevant
 unproven gap: immediate input/IME without refocus after the table disappears. This is next READY;
 no Feature/Milestone DONE claim. Full Table/Classic/Writer PARTIAL, ACCEPT WITH CONDITIONS.
+
+## Basic Table immediate-input closure — 2026-10-13
+
+Test source `dd815c3b872bb56ccac3aa342978a8855de36a34` leaves production rendering at a4.
+Actual Fcitx after DeleteTable2x2 and last-column1x1 requires no refocus/navigation: English,
+composition cancel/Chinese candidate, text Undo/Redo and ten strict saved/reopened ODT pass.
+New CTest16/16 (720.16s); current DPR1 actual renderera4 51/388/zero warnings; DPR2 NOT RERUN,
+unchanged a4 baseline retained. Recovery requires new behavior Gate and verifies the old render
+identity instead of relabeling images. First preparation-context failure survives; stronger actual
+paragraph/caret synchronization fixes the test setup, with post-delete assertions intact.
+
+One bounded fixed-Reviewer clarification withdrew the input REVISE; later full Gate is independent.
+Native cross-operation deletion/English/IME Undo restores the exact original cells, Redo returns
+ZX你好; ten ODT checked. This is native evidence, not a combined GUI chain claim.
+Ordinary basic Table v1 bounded machine exit is reached; full Table/Writer/Classic PARTIAL,
+Human visual HOLD. Next product focus is original Format > Wrap: six native slots/30 ODT verified
+in preflight, but current object guard/readonly/UI and unrelated-style fidelity are not yet closed.

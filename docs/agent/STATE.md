@@ -16,27 +16,27 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`a4d6a216f707fbbb665e80fa9034925a2dff26d5`。
-最新验证记录：`.local/table-delete-feature-2026-10-13/verification.json`。
-2026-10-13：原 Table > Delete 三入口为 guarded argument-free DeleteRows/Columns/Table；
-双层 readonly/context/epoch、单 pending、拒绝/超时/断开及保存保护保留。A1/B2、多段A2、
-最后1行/列删除整表、精确保留格/正文/链接、Undo/Redo/dirty/save/reopen、真正readonly表格、
-queued stale selection与helper退出、原菜单mouse/Return/Space/palette和正文focus均通过。
-只读JumpToNextTable经官方无参数/ReadOnlyDoc契约与真实runtime验证；带参拒绝且不dirty。
-Qt6.11.2 / Dev `f48bd21eb74b0791477f054da186b072e103d642` / 匹配headers+manifest；
-configure/full build PASS101.04s，隔离Wayland/private DBus/Fcitx HIGH CTest16/16，704.80s；
-Writer13、Foundation18、TableStructure10、TableDelete9、formatting24、input11、A11y8 passed。
-software/offscreen DPR1/2各51 passed/388PNG/零QMLwarnings；776图、47ODT+2DOCX、
-5export、15image、170table证据文件已索引。物理HiDPI/nativeGTK/Vulkan NOT RUN。
-原生wasModified是执行前IsModified快照，不是修改结果；整表删除可success=false却实际修改。
-界面提示未确认完成并请检查结果，永不依据回执清dirty。错误新预期导致7fail已保留，
-官方init.cxx复核后断言clean-baseline false；真实内容/history/dirty断言未放宽。
-负面证据留preflight/api-targeted-1、readonly-fixture-correction、api-feedback-3与纠正清单；
-先前source264 Foundation超时、sourcebd3 DPR2 SaveAs预选profile.odt亦保留。
-Qt初始选择可靠性仍PARKED；当前PASS不称已修复。没有覆盖用户输入或私有API绕行。
-固定Reviewer实际读当前四图，核实回执语义，新增“整表消失后无refocus继续输入/IME”覆盖建议。
-这是未证实缺口，下一READY将验证；它没有执行本机测试。完整Table/Classic/Writer PARTIAL。
-精选五图使用既有publisher prepare/报告/PNG核验；完整CLI dry-run NOT RUN。
+最新验证应用 source：`dd815c3b872bb56ccac3aa342978a8855de36a34`。
+最新验证记录：`.local/table-continuation-verification-2026-10-13.json`。
+2026-10-13：在 sourcea4 的 guarded Table 删除工作流上，新增 test-only 紧邻路径：
+删除2×2整表及1×1最后一列后，不点击/导航/refocus，实际英文ZX、Fcitx取消/你好、
+文本Undo/Redo与十份严格ODT保存重开通过。targeted-1 的准备上下文失配及后续失败保留；
+targeted-2 加强实际Beta段落/caret同步后5/5，原删除后焦点和内容断言未放宽。
+新完整隔离Wayland/private DBus/Fcitx CTest16/16，720.16s；Writer13、Foundation18、
+TableStructure10、TableDelete9、formatting24、input11、A11y8 passed。增量全target构建PASS。
+应用实现与Design Lab仍精确对应`a4d6a216f707fbbb665e80fa9034925a2dff26d5`；没有生产改动。
+DPR1本次完整执行51/388PNG/零QMLwarning，报告实际render identity a4；DPR2本次NOT RUN，
+保留a4历史51/388PNG/零warning基线，不能冒充dd的新执行。索引核验776PNG、49保存、
+5export、15image、182table文件。恢复检查现允许已证明非视觉测试改动复用原始视觉身份，
+仍强制新完整CTest，36项故障测试PASS；生产/资源/DesignLab/fixture变化或坏hash仍拒绝。
+固定Reviewer已实际看四张a4图，一次有证据澄清后撤回立即输入的REVISE；当时full Gate仍HOLD，
+后续本机PASS不表示Reviewer执行。其跨操作Undo建议另以native英文/IME/删除/恢复表格/Redo
+十份ODT独立核验；不是combined GUI/Fcitx chain验收，没有第三次网页循环。
+普通basic Table v1有界机器出口成立，完整Table/Classic/Writer PARTIAL，Human视觉HOLD。
+wasModified仍为执行前快照，success=false可确实修改；dirty/保存保护不按回执清除。
+source264超时、sourcebd3 Save As初选失效及所有新负面证据保留，初选可靠性PARKED。
+物理HiDPI/nativeGTK/Vulkan NOT RUN；架构ACCEPT WITH CONDITIONS。
+当前精选视觉仍为未变a4五图，publisher完整CLI本次NOT RUN。
 [删除切片 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/a4d6a216f707fbbb665e80fa9034925a2dff26d5/manifest.json)。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
@@ -68,7 +68,7 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | 段落对齐 | VERIFIED 有界普通 LTR：左/中/右/两端对齐 argument-free 与 native bool 同步，mixed 全 false、cursor、Undo/Redo、dirty、四次保存重开、readonly/crash/错误状态和实际 QML mouse/Tab/Return/Accessible/Ctrl+J 通过；ODT start/center/end/justify、原文精确。RTL/保护区/特殊 HTML NOT RUN |
 | 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
 | 个人 profile 隔离 | VERIFIED Linux：迁移 XDG_CONFIG_HOME 后同时拒绝配置位置与 HOME/.config 下的个人 LibreOffice profile，以及现存祖先符号链接；独立 helper profile 仍允许。原完整回归暴露的路径绕过已修复，新故障测试与 logic 14 passed；未读写个人 profile 内容 |
-| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。hosted checkpoint e56f148 的 main Static quality 成功（run 38200161492）；本次当前 HEAD 的精确运行另存 final-cjk/ci-checkpoint.json，不能继承 checkpoint 成功。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
+| 恢复与 CI | 本地 VERIFIED：36 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。hosted checkpoint e56f148 的 main Static quality 成功（run 38200161492）；本次当前 HEAD 的精确运行另存 final-cjk/ci-checkpoint.json，不能继承 checkpoint 成功。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 最新证据与历史边界
@@ -139,13 +139,24 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Table basic editing becomes usable through native cells, Undo/Redo and save/reopen**。
-PNG-only 嵌入普通 v1 已形成 **VERIFIED 有界机器 closure candidate**；不代表完整图片功能。
-最高 READY：整表消失后不额外点击或导航，真实英文/中文Fcitx输入、取消、文本Undo/Redo与保存重开。
-当前删除普通切片已通过限定Feature Gate；Basic Table还需上述紧邻工作流，不能仅因三命令可用
-就声称Milestone DONE。合并/嵌套/保护/高级样式未实现，不作为普通basic无限前置。
-下一独立候选为Image wrap/anchor：六个官方无参数槽与release/Dev对应实现已核实，native回调/
-对象身份/readonly/history/ODF预检NOT RUN；官方XML或source一致不等于功能通过。
+当前 Active Milestone：**Selected image wrapping becomes usable with native context, Undo/Redo and save/reopen**。
+普通basic Table v1已达到有界机器出口：插入/行列增删、native cells与真实IME、history/dirty/
+保存重开/readonly/失败及原菜单UI均有证据；advanced merge/nested/protected、完整Table和Human
+视觉仍PARTIAL/HOLD。不把这些高级边界无限串成basic出口前置。
+最高 READY：图片选区callback身份与输入队列失效/readonly契约；先证明guard，再连接原Format > Wrap。
+六个official无参数槽release/Dev处理切片一致，30份native ODT的wrap/anchor/像素/正文/history
+已独立验证；重开后的writing-mode/background默认物化等价尚未证明，严格失败保留，fidelity PARTIAL。
+`getSelectionType`是clipboard transferable，不是当前图片身份；reset后SVG仍导出选区，不能用它
+作fresh对象guard。精确同步API候选PARKED，继续调查既有serialized callback/input fence路径。
+证据`.local/image-wrap-preflight-2026-10-13/`；应用环绕入口仍disabled，未把preflight当真实UI功能。
+
+### Basic Table v1出口与 Strategic Review — 2026-10-13
+
+用户现在能实际插表、输入中文、在当前格增删行列、删除整表后立即继续正文、撤销及保存重开。
+这比继续icon/spacing改善更有产品价值；普通basic有界机器出口成立，不代表完整Table/Writer。
+前三瓶颈转为**图片布局管理、Classic结构/行为、复杂表格/样式管理**。选择Image wrap是因为已有
+原官方入口、六个无参数实现和可验证ODF；先处理身份/只读，不能仅依据enabled猜安全分发。
+新增native跨操作history十ODT已验证；高级表格仍独立Future/PARKED，不阻止图片工作流。
 
 STATUS: PARKED — Qt6.11 fallback Save As 初始选择可靠性。
 REASON: sourcebd3 fresh XDG DPR2再现profile.odt；最新诊断PASS不能解释间歇失效。

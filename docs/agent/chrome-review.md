@@ -315,3 +315,13 @@ before send; complete reply/proof and failures remain ignored in
 `.local/table-delete-feature-2026-10-13/review/`. No new conversation/account changes,
 private transcript commit or automatic retry. Review-time exact Gate was HOLD; later local Gate
 does not imply the Reviewer executed tests. Full Table/Writer/Classic and Human visual HOLD.
+
+## Table continuation: one bounded clarification — 2026-10-13
+
+VERIFIED actual send/complete reply in the same fixed conversation, with self-review sealed first.
+Provided targeted real no-refocus Fcitx/ODT facts and accurate old a4/new dd Gate identities; no
+additional images or new chat. Reviewer withdrew the specific input REVISE, retained full-Gate
+HOLD while it was running and kept full product/Human HOLD. New useful concern was combined
+operation Undo history, not a proven defect or claim that it inspected ODT. Native ten-ODT chain
+was subsequently checked locally; fresh full CTest16/16 completed separately. No third message,
+no implicit visual acceptance or unattended service. Full transcript/proof stays ignored.

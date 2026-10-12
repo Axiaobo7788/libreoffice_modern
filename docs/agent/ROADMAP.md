@@ -20,7 +20,8 @@ flowchart TD
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
     Pdf["DONE: 默认 PDF 导出 v1 身份/dirty/真实 UI / 高级未验收"]
     Image["DONE: 嵌入 PNG v1 / Undo保存离线重开 / 高级未验收"]
-    Table["IN PROGRESS: 插入/行列增删切片已验证 / 删除后立即输入READY"]
+    Table["DONE: basic Table v1 有界机器出口 / 完整Table未验收"]
+    ImageWrap["IN PROGRESS: 图片环绕 native预检 / 身份guard与UI READY"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
@@ -54,6 +55,8 @@ flowchart TD
     Safe --> Image
     Image -. next product focus .-> Table
     Lok --> Table
+    Table -. next product focus .-> ImageWrap
+    Image --> ImageWrap
     Formatting -. separate followup .-> Advanced
     Safe --> Interaction
     Lok --> A11y
@@ -83,8 +86,8 @@ flowchart TD
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
-    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image done;
-    class Ui,Commands,Formatting,Table,Interaction,A11y,Reviewer,Dev,Daily active;
+    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image,Table done;
+    class Ui,Commands,Formatting,ImageWrap,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human blocked;
     class Platforms,Baseline,Release,Advanced planned;
 ```
@@ -96,7 +99,7 @@ flowchart TD
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 sourcea4d6a21 两 DPR 共776 PNG、49保存文件/5导出/15图片/170表格证据在本地，删除切片五图精选；sourcebd3行列插入六图为历史checkpoint；PNG六图为source8d历史；source0d的PDF六图是历史checkpoint；source83 的 Save As 六图是历史 checkpoint；此前 source6eaa2a1 为 634 PNG，Formatting v1 六图对应 d3820ec；各有界格式工作流与上标下标五图、中英混排四图、最新 v1 六图已精选发布，完整矩阵不进 Git。manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
 | FontSlice / Formatting | [STATE](STATE.md) 历史 source6eaa2a1：当时完整 CTest 14/14、Foundation 11、formatting 23、两 DPR 634 PNG、46 保存 ODT；新增持久 CJK 光标/family Undo 和组合 BIU 保存/清除/重开精确属性，v1 closure candidate 有界机器证据 VERIFIED。继承初始 callback、glyph fallback/RTL/保护、普通缩进 Core anomaly、StyleUpdate/custom spacing/高级列表/table-cell 独立 Advanced/PARKED；不把这些作为所有普通 v1 工作流的强制前置。完整阶段/Writer/Classic 仍 PARTIAL。Save As/Unicode DOCX preflight 已验证并修复只读 alias 保护；该历史预检之后 source83 已闭合普通 Save As v1；当前最高 READY 见 Image / Table，不继承历史 PASS 为新 source |
-| SaveAs / Pdf / Image / Table | [STATE](STATE.md) / [runtime](../runtime-contract.md)：source8d 完整 CTest14/14、Foundation15、两 DPR688 PNG，PNG双层context/epoch/预算、官方入口/picker/焦点/中文继续输入、Undo/Redo/保存/移走原PNG后ODT重开及独立像素/原文检查通过。高级图片管理/保护/物理设备/Human未验收，PNG普通v1有界机器closure candidate。Table真实typed API/Classic UI/no-blur尺寸/IME cells/Undo/保存重开与32文件oracle已验证；Void false不等于未修改。context自动恢复/Tab dirty未知PARKED；四个行列前后操作及B2/多段严格ODF已验证；三删除槽与last-row/column/readonly/history/ODF通过；sourcea4 CTest16、双DPR51/776PNG；删除后无refocus真IME输入READY，完整Table仍PARTIAL |
+| SaveAs / Pdf / Image / Table | [STATE](STATE.md) / [runtime](../runtime-contract.md)：source8d 完整 CTest14/14、Foundation15、两 DPR688 PNG，PNG双层context/epoch/预算、官方入口/picker/焦点/中文继续输入、Undo/Redo/保存/移走原PNG后ODT重开及独立像素/原文检查通过。高级图片管理/保护/物理设备/Human未验收，PNG普通v1有界机器closure candidate。Table真实typed API/Classic UI/no-blur尺寸/IME cells/Undo/保存重开与32文件oracle已验证；Void false不等于未修改。context自动恢复/Tab dirty未知PARKED；四个行列前后操作及B2/多段严格ODF已验证；三删除槽与last-row/column/readonly/history/ODF通过；source dd815c3 新CTest16/16、删除后无refocus真Fcitx及十ODT通过；DPR1新执行renderer a4，DPR2旧a4基线，本次NOT RUN；native跨操作history另十ODT通过。basic v1有界机器出口，完整Table仍PARTIAL；当前ImageWrap预检30ODT通过但fresh身份/readonly/UI未闭合 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；共享桌面失焦与候选“时节”失败保留，实际 Fcitx 候选身份/输入/保存同步在隔离 KWin virtual Wayland 完整回归通过，物理桌面长期稳定性 PARTIAL。当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
