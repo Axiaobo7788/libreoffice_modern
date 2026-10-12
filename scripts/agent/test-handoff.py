@@ -134,6 +134,8 @@ class ApplicationIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             subprocess.run(['git','init','-q'],cwd=root,check=True)
+            subprocess.run(['git','config','user.name','Recovery fixture'],cwd=root,check=True)
+            subprocess.run(['git','config','user.email','fixture@example.invalid'],cwd=root,check=True)
             for name in ('docs/ui/command-coverage.csv','qml/Main.qml','docs/ui/unknown.csv'):
                 p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text('before')
             subprocess.run(['git','add','.'],cwd=root,check=True)
