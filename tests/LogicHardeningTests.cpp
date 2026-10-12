@@ -4,6 +4,8 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QSignalSpy>
+#include <QScopeGuard>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 class LogicHardeningTests : public QObject {
@@ -30,6 +32,40 @@ private slots:
     auto config = lm::RuntimeConfig::discover();
     config.profile = work.path() + "/profile";
     session = std::make_unique<lm::DocumentSession>(config);
+  }
+  void personalProfileAfterConfigRelocation() {
+#ifdef Q_OS_LINUX
+    const bool wasSet = qEnvironmentVariableIsSet("XDG_CONFIG_HOME");
+    const auto previous = qgetenv("XDG_CONFIG_HOME");
+    auto restore = qScopeGuard([&] {
+      if (wasSet)
+        qputenv("XDG_CONFIG_HOME", previous);
+      else
+        qunsetenv("XDG_CONFIG_HOME");
+    });
+    const auto relocated = work.path() + "/relocated-config";
+    QVERIFY(QDir().mkpath(relocated + "/libreoffice"));
+    qputenv("XDG_CONFIG_HOME", relocated.toUtf8());
+    QCOMPARE(QStandardPaths::writableLocation(
+                 QStandardPaths::GenericConfigLocation), relocated);
+    auto config = lm::RuntimeConfig::discover();
+    for (const auto &personal : {QDir::homePath() + "/.config/libreoffice",
+                                relocated + "/libreoffice"}) {
+      config.profile = personal + "/4/user";
+      QCOMPARE(config.validate(),
+               QString("Personal LibreOffice profile is forbidden"));
+    }
+    // The symlink is inside our fixture and targets a controlled profile root.
+    const auto alias = work.path() + "/xdg-profile-alias";
+    QVERIFY(QFile::link(relocated + "/libreoffice", alias));
+    config.profile = alias + "/4/user/new-helper";
+    QCOMPARE(config.validate(),
+             QString("Personal LibreOffice profile is forbidden"));
+    config.profile = work.path() + "/dedicated-helper";
+    QVERIFY2(config.validate().isEmpty(), qPrintable(config.validate()));
+#else
+    QSKIP("XDG config relocation fixture is Linux-specific");
+#endif
   }
   void noOpUndoRedoCut() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));

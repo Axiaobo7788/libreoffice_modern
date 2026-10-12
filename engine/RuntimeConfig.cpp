@@ -54,14 +54,19 @@ QString RuntimeConfig::validate() const {
                     "program/types.rdb", "share"})
     if (!QFileInfo::exists(root + '/' + file))
       return QString("Runtime incomplete: %1").arg(file);
-  const QString personal =
+  // A relocated XDG config directory does not make the user's existing
+  // default LibreOffice profile safe for an embedded helper to reuse.
+  const QStringList personalLocations{
       QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
-      "/libreoffice";
+          "/libreoffice",
+      QDir::homePath() + "/.config/libreoffice"};
   const auto target = resolvedPath(profile);
-  const auto personalRoot = resolvedPath(personal),
-             runtimeRoot = resolvedPath(root);
-  if (target == personalRoot || target.startsWith(personalRoot + '/'))
-    return "Personal LibreOffice profile is forbidden";
+  const auto runtimeRoot = resolvedPath(root);
+  for (const auto &personal : personalLocations) {
+    const auto personalRoot = resolvedPath(personal);
+    if (target == personalRoot || target.startsWith(personalRoot + '/'))
+      return "Personal LibreOffice profile is forbidden";
+  }
   if (target == runtimeRoot || target.startsWith(runtimeRoot + '/'))
     return "Profile must be outside the runtime";
   return RuntimeManifest::verify(root, requireManifest);
