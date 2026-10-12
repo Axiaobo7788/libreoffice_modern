@@ -97,6 +97,14 @@ int main(int argc, char **argv) {
           send(lm::Message::Saved, e,
                {{"request", QVariant::fromValue(request)}, {"ok", ok}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::graphicContext, &app,
+        [&](quint64 e, quint64 generation, QString id) {
+          send(lm::Message::GraphicContext, e, {{"generation", QVariant::fromValue(generation)}, {"id", id}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::imageWrapRejected, &app,
+        [&](quint64 e, quint64 intent, QString reason) {
+          send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableStructureRejected, &app,
         [&](quint64 e, quint64 intent, const QString &reason) {
           send(lm::Message::TableStructureRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
@@ -227,6 +235,10 @@ int main(int argc, char **argv) {
               case Message::Save:
                 worker->save(data.value("path").toString(),
                              data.value("request").toULongLong());
+                break;
+              case Message::ImageWrap:
+                worker->imageWrap(data.value("uno").toString(), data.value("id").toString(),
+                                  data.value("generation").toULongLong(), e, data.value("intent").toULongLong());
                 break;
               case Message::TableStructure:
                 worker->tableStructure(data.value("uno").toString(), data.value("text").toString(),

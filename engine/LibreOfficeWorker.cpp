@@ -2,6 +2,7 @@
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
 #include "TableActions.h"
+#include "ImageActions.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -122,12 +123,21 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
     const auto uno = QString::fromUtf8(bytes.left(split));
+    if (split > 0 && uno == ".uno:EditDoc")
+      c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
+    if (split > 0 && isImageWrapCommand(uno)) {
+      if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
+      else c->engine->m_imageWrapEnabled.remove(uno);
+    }
     if (split > 0 && isTableStructureCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_tableCommandsEnabled.insert(uno);
       else c->engine->m_tableCommandsEnabled.remove(uno);
     }
   }
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
+    c->engine->m_writerGraphicId = writerGraphicId(QByteArray(payload ? payload : ""));
+    emit c->engine->graphicContext(c->epoch, ++c->engine->m_graphicGeneration,
+                                  c->engine->m_writerGraphicId);
     c->engine->m_graphicSelectionKnown = true;
     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
   }
@@ -294,6 +304,10 @@ void LibreOfficeWorker::refreshTextContext() {
                                       : -1);
   free(paragraph);
 }
+void LibreOfficeWorker::invalidateGraphicContext() {
+  m_writerGraphicId.clear();
+  emit graphicContext(m_epoch, ++m_graphicGeneration, {});
+}
 void LibreOfficeWorker::invalidateTableTextContext() {
   if (!m_tableFocusObserved)
     return;
@@ -335,6 +349,7 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
           error = "Unicode deletion requires an offset-aware Core API";
     }
     if (error.isEmpty()) {
+      invalidateGraphicContext();
       d->pClass->removeTextContext(d, 0, -from, from + length);
       d->pClass->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT,
                                              commit.toUtf8().constData());
@@ -347,6 +362,7 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
   refreshTextContext();
 }
 void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
+  invalidateGraphicContext();
   invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->setTextSelection(
@@ -357,6 +373,9 @@ void LibreOfficeWorker::close() {
   m_composing = false;
   m_nonTextContext = false;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
+  invalidateGraphicContext();
+  m_imageWrapEnabled.clear();
+  m_imageViewWritable = false;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -425,6 +444,12 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent) {
+  if (isImageWrapCommand(uno)) {
+    emit editUnchanged(m_epoch, intent, "Image wrapping requires its validated object token");
+    emit imageWrapRejected(m_epoch, intent, "Use the validated image wrap API");
+    return;
+  }
+  invalidateGraphicContext();
   if (isTableStructureCommand(uno)) {
     emit editUnchanged(m_epoch, intent, "Table structure requires a validated text snapshot");
     emit tableStructureRejected(m_epoch, intent, "Use the validated table action API");
@@ -539,7 +564,34 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
       {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}}).toJson(QJsonDocument::Compact);
   d->pClass->postUnoCommand(d, ".uno:InsertGraphic", args.constData(), true);
 }
+void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64 generation,
+                                  quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "Image wrap rejected before mutation");
+    emit imageWrapRejected(epoch, intent, reason);
+  };
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || !isImageWrapCommand(uno) || id.isEmpty() ||
+      id != m_writerGraphicId || !generation || generation != m_graphicGeneration ||
+      m_composing) {
+    reject("The selected image changed or the native wrap action is unavailable"); return;
+  }
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object().value("success");
+  free(raw);
+  if ((state != QJsonValue(false) && state != QJsonValue(QStringLiteral("false"))) ||
+      !m_imageViewWritable) {
+    reject("Image wrapping requires a verified writable document"); return;
+  }
+  if (!m_imageWrapEnabled.contains(uno)) {
+    reject("The native wrap action is unavailable"); return;
+  }
+  // A prior queued input invalidates this token before returning to VCL. Its
+  // callback flush then supplies the next selection; never query clipboard/SVG.
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
+  if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     // Writer's delete/backspace accelerators otherwise enqueue a second UNO
     // dispatch, which can run after an immediately following IME commit.
@@ -568,12 +620,15 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
 }
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
                               int modifiers) {
+  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
+      (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN)
     invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
+  invalidateGraphicContext();
   m_composing = type != LOK_EXT_TEXTINPUT_END;
   if (auto *d = m_document.get();
       d && LIBREOFFICEKIT_DOCUMENT_HAS(d, postWindowExtTextInputEvent))
@@ -581,6 +636,7 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
                                            text.toUtf8().constData());
 }
 void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime) {
+  invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     const bool result =
         d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
@@ -597,6 +653,7 @@ void LibreOfficeWorker::selection() {
   }
 }
 void LibreOfficeWorker::copy(bool cut, quint64 intent) {
+  if (cut) invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     char *plain =
         d->pClass->getTextSelection(d, "text/plain;charset=utf-8", nullptr);

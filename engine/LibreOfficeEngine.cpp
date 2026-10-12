@@ -254,6 +254,15 @@ void LibreOfficeEngine::insertImage(const QString &path, const QString &expected
   send(Message::InsertImage, {{"path", path}, {"text", expectedText}, {"cursor", cursor},
                              {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::imageWrap(const QString &uno, const QString &id, quint64 generation,
+                                 quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Image wrap rejected before mutation: stale document");
+    emit imageWrapRejected(epoch, intent, "The document changed before image wrapping"); return;
+  }
+  send(Message::ImageWrap, {{"uno", uno}, {"id", id}, {"generation", QVariant::fromValue(generation)},
+                          {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::key(int t, int c, int k, quint64 intent) {
   send(Message::Key, {{"type", t},
                       {"character", c},
@@ -342,6 +351,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ExportedPdf:
     emit exportedPdf(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::GraphicContext:
+    emit graphicContext(epoch, p.value("generation").toULongLong(), p.value("id").toString());
+    break;
+  case Message::ImageWrapRejected:
+    emit imageWrapRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());

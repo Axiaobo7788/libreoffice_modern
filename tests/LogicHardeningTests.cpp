@@ -1,6 +1,7 @@
 #define LOK_USE_UNSTABLE_API
 #include "document/DocumentSession.h"
 #include "engine/TileInvalidation.h"
+#include "engine/ImageActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QSignalSpy>
@@ -66,6 +67,17 @@ private slots:
 #else
     QSKIP("XDG config relocation fixture is Linux-specific");
 #endif
+  }
+  void graphicSelectionIdentityContract() {
+    const QByteArray valid="4604, 1884, 3599, 1799, 0, {\"id\":\"94057773926352\",\"type\":601,\"isWriterGraphic\":true}";
+    QCOMPARE(lm::writerGraphicId(valid),QString("94057773926352"));
+    for(const auto &bad:QList<QByteArray>{"EMPTY","",QByteArray(valid).replace("true","false"),
+        "0,0,1,1,0,{\"id\":123,\"isWriterGraphic\":true}",
+        "0,0,1,1,0,{\"id\":\"../private\",\"isWriterGraphic\":true}",
+        "0,0,-1,1,0,{\"id\":\"123\",\"isWriterGraphic\":true}",
+        "999999999999,0,1,1,0,{\"id\":\"123\",\"isWriterGraphic\":true}",
+        "0,0,1,1,0,{invalid}", QByteArray(65537,'x')})QVERIFY(lm::writerGraphicId(bad).isEmpty());
+    QVERIFY(!lm::isImageWrapCommand(".uno:WrapThroughTransparency"));
   }
   void noOpUndoRedoCut() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));

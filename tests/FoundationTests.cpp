@@ -423,6 +423,67 @@ private slots:
     owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);QVERIFY(!owned.dirty());
 #endif
   }
+  void imageWrapNativeGuard() {
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt");
+    const auto source=work.path()+"/wrap source 中文.odt",png=work.path()+"/wrap owned.png";
+    QVERIFY(QFile::copy(fixture,source));
+    QImage image(240,120,QImage::Format_ARGB32);image.fill(QColor(220,32,48));QVERIFY(image.save(png,"PNG"));
+    const auto bytes=[](const QString &path){QFile f(path);if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/wrap-native-profile";
+    lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),graphics(&native,&lm::LibreOfficeEngine::graphicContext),rejected(&native,&lm::LibreOfficeEngine::imageWrapRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<callbacks.size();++i)if(callbacks[i][1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT && QJsonDocument::fromJson(callbacks[i][2].toByteArray()).object().value("commandName")==name)return true;return false;};
+    const auto state=[&](const QString &uno){for(int i=callbacks.size()-1;i>=0;--i){auto c=callbacks[i];if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray().startsWith(uno.toUtf8()+"="))return QString::fromUtf8(c[2].toByteArray().mid(uno.size()+1));}return QString();};
+    native.open(source,77);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
+    auto n=callbacks.size();native.command(".uno:GoToEndOfDoc",{});QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",n));
+    QTRY_VERIFY(!context.isEmpty() && QJsonDocument::fromJson(context.last()[1].toByteArray()).object().value("content")==QStringLiteral("Beta 字体测试。") && context.last()[2].toInt()==10);
+    native.imageWrap(".uno:WrapOff","999",1,77,900);QTRY_COMPARE(rejected.size(),1);QCOMPARE(unchanged.last()[1].toULongLong(),quint64(900));
+    n=callbacks.size();native.insertImage(png,"Beta 字体测试。",10,77,901);QTRY_VERIFY(receipt(".uno:InsertGraphic",n));
+    QTRY_VERIFY(!graphics.isEmpty() && !graphics.last()[2].toString().isEmpty());
+    const auto id=graphics.last()[2].toString();const auto token=graphics.last()[1].toULongLong();
+    QTRY_COMPARE(state(".uno:WrapOff"),QString("enabled"));
+    QRect bounds;
+    for(int i=callbacks.size()-1;i>=0;--i)if(callbacks[i][1].toInt()==LOK_CALLBACK_GRAPHIC_SELECTION){const auto b=callbacks[i][2].toByteArray();const auto fields=b.left(b.indexOf('{')).split(',');if(fields.size()>=4)bounds=QRect(fields[0].trimmed().toInt(),fields[1].trimmed().toInt(),fields[2].trimmed().toInt(),fields[3].trimmed().toInt());break;}
+    QVERIFY(bounds.isValid());
+    const auto baseline=work.path()+"/wrap baseline.odt",applied=work.path()+"/wrap applied.odt",readonly=work.path()+"/wrap readonly.odt",readonlyAfter=work.path()+"/wrap readonly after.odt";
+    native.save(baseline,910);QTRY_COMPARE(saved.size(),1);QVERIFY(saved.last()[2].toBool());
+    auto r=rejected.size();n=callbacks.size();
+    for(const auto &request:QList<QPair<QString,quint64>>{{".uno:WrapOff",0},{".uno:WrapOff",token+100},{".uno:WrapThroughTransparency",token}})native.imageWrap(request.first,id,request.second,77,920+request.second);
+    native.imageWrap(".uno:WrapOff","not-current",token,77,924);native.imageWrap(".uno:WrapOff",id,token,76,925);
+    QTRY_COMPARE(rejected.size(),r+5);QVERIFY(!receipt(".uno:WrapOff",n));
+    // Generic UNO dispatch must not bypass the typed snapshot API.
+    r=rejected.size();native.command(".uno:WrapOff",{},930);QTRY_COMPARE(rejected.size(),r+1);QVERIFY(!receipt(".uno:WrapOff",n));
+    // Refresh by real user mouse selection, not a hidden select-for-command.
+    const auto click=[&](QPoint point){native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN,point.x(),point.y(),1,1,0);native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP,point.x(),point.y(),1,1,0);};
+    click(QPoint(1600,1600));QTRY_VERIFY(!graphics.isEmpty() && graphics.last()[2].toString().isEmpty());click(bounds.center());QTRY_VERIFY(!graphics.last()[2].toString().isEmpty());
+    for(const auto &uno:QStringList{".uno:WrapOff",".uno:WrapOn",".uno:WrapIdeal",".uno:WrapLeft",".uno:WrapRight",".uno:WrapThrough"}) {
+      QTRY_COMPARE(state(uno),QString("enabled"));const auto current=graphics.last();n=callbacks.size();r=rejected.size();
+      native.imageWrap(uno,current[2].toString(),current[1].toULongLong(),77,940);QTRY_VERIFY(receipt(uno,n));QCOMPARE(rejected.size(),r);
+    }
+    native.save(applied,950);QTRY_COMPARE(saved.size(),2);QVERIFY(saved.last()[2].toBool());
+    // Bypass GUI availability: queue a selection change then the old token.
+    const auto stale=graphics.last();r=rejected.size();n=callbacks.size();
+    click(QPoint(1600,1600));native.imageWrap(".uno:WrapOff",stale[2].toString(),stale[1].toULongLong(),77,960);
+    QTRY_COMPARE(rejected.size(),r+1);QVERIFY(!receipt(".uno:WrapOff",n));QCOMPARE(unchanged.last()[1].toULongLong(),quint64(960));
+    QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});QVERIFY(copy.waitForFinished(10000));QVERIFY(copy.exitCode()==0);
+    const auto readonlyBytes=bytes(readonly);native.open(readonly,78);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),2,20000);QVERIFY(opened.last()[5].toBool());
+    click(bounds.center());QTRY_VERIFY(!graphics.isEmpty() && graphics.last()[0].toULongLong()==78 && !graphics.last()[2].toString().isEmpty());
+    // Pinned Core may report enabled even in readonly image context. Independently
+    // queried ReadOnly must reject every mutating slot before postUnoCommand.
+    r=rejected.size();n=callbacks.size();const auto ro=graphics.last();
+    for(const auto &uno:QStringList{".uno:WrapOff",".uno:WrapOn",".uno:WrapIdeal",".uno:WrapLeft",".uno:WrapRight",".uno:WrapThrough"})native.imageWrap(uno,ro[2].toString(),ro[1].toULongLong(),78,970);
+    QTRY_COMPARE(rejected.size(),r+6);QVERIFY(rejected.last()[2].toString().contains("writable"));
+    for(const auto &uno:QStringList{".uno:WrapOff",".uno:WrapOn",".uno:WrapIdeal",".uno:WrapLeft",".uno:WrapRight",".uno:WrapThrough"})QVERIFY(!receipt(uno,n));
+    native.save(readonlyAfter,980);QTRY_COMPARE(saved.size(),3);QVERIFY(saved.last()[2].toBool());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(bytes(source),original);
+    if(const auto evidence=qEnvironmentVariable("LM_IMAGE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &p:{source,png,baseline,applied,readonly,readonlyAfter})QVERIFY(QFile::copy(p,evidence+"/"+QFileInfo(p).fileName()));
+      QJsonArray audit;for(const auto &c:callbacks)if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED||c[1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT||c[1].toInt()==LOK_CALLBACK_GRAPHIC_SELECTION)audit.append(QJsonObject{{"type",c[1].toInt()},{"payload",QString::fromUtf8(c[2].toByteArray())}});
+      QFile f(evidence+"/wrap-native-audit.json");QVERIFY(f.open(QIODevice::WriteOnly));f.write(QJsonDocument(QJsonObject{{"callbacks",audit},{"rejections",rejected.size()},{"sourceUntouched",true},{"readonlyUntouched",true}}).toJson());
+    }
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
   void embeddedImageApiWorkflow() {
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture = dir.filePath("mixed script formatting.odt");

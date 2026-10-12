@@ -33,6 +33,8 @@ public:
                       quint64 epoch, quint64 intent);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void imageWrap(const QString &uno, const QString &id, quint64 generation,
+                 quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
@@ -69,8 +71,15 @@ signals:
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
+  void graphicContext(quint64 epoch, quint64 generation, QString id);
+  void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
 
 private:
+  void invalidateGraphicContext();
+  QString m_writerGraphicId;
+  quint64 m_graphicGeneration = 0;
+  QSet<QString> m_imageWrapEnabled;
+  bool m_imageViewWritable = false;
   struct OfficeDelete {
     void operator()(_LibreOfficeKit *) const;
   };
