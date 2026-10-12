@@ -79,8 +79,10 @@ class PlannerTests(unittest.TestCase):
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
-        self.assertEqual(len(registered), 15)
+        self.assertEqual(len(registered), 16)
         self.assertEqual(registered['table-structure'], 'table-tests')
+        self.assertEqual(registered['table-delete'], 'table-tests')
+        self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableStructureWorkflow', targets['table-tests']['functions'])
         self.assertEqual(registered['foundation-input'], 'input-tests')
         self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])

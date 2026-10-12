@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Independent bounded ODT table/cell oracle; no native command success assumption."""
-import hashlib,json,sys
+import hashlib,json,sys,re
 from pathlib import Path
 from xml.etree import ElementTree as E
 from zipfile import ZipFile
@@ -14,10 +14,28 @@ def body(path):
 def paragraphs(node):return [''.join(p.itertext()) for p in node.findall('text:p',NS)]
 def links(node):return [(a.get('{'+NS['xlink']+'}href'),''.join(a.itertext())) for a in node.findall('.//text:a',NS)]
 args=sys.argv[1:]
+if args[:1]==['--readonly-copy']:
+ source,target=args[1:];assert len(args)==3
+ with ZipFile(source) as z:
+  settings=z.read('settings.xml')
+  settings,n=re.subn(rb'(<config:config-item\s[^>]*config:name="LoadReadonly"[^>]*>)false(</config:config-item>)',rb'\g<1>true\g<2>',settings)
+  assert n==1, 'Expected exactly one native LoadReadonly=false setting'
+  with ZipFile(target,'w') as output:
+   for entry in z.infolist():output.writestr(entry,settings if entry.filename=='settings.xml' else z.read(entry.filename))
+ print(json.dumps({'status':'PASS','scope':'Controlled readonly-copy fixture only; native readOnly must be tested separately'}))
+ sys.exit(0)
+deletion=args[:1]==['--delete']
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']
 structure=args[:1]==['--structure']
-if structure:
+if deletion:
+ mode=args[1];nonInitialCell=mode.endswith('-b2');operation=mode[:-3] if nonInitialCell else mode
+ assert operation in ('delete-rows','delete-columns','delete-table','delete-last-row','delete-last-column')
+ source,*saved=args[2:];assert len(saved)==5
+ baseRows,baseCols=(1,2) if mode=='delete-last-row' else (2,1) if mode=='delete-last-column' else (2,2)
+ changed=(1,2,True) if operation=='delete-rows' else (2,1,True) if operation=='delete-columns' else (0,0,False)
+ shapes=[(baseRows,baseCols,True),changed,(baseRows,baseCols,True),changed,changed]
+elif structure:
  mode=args[1];nonInitialCell=mode.endswith('-b2');operation=mode[:-3] if nonInitialCell else mode
  assert operation in ('rows-before','rows-after','columns-before','columns-after')
  source,*saved=args[2:];assert len(saved)==5
@@ -40,7 +58,7 @@ checks=[]
 for path,(rows,cols,filled) in zip(saved,shapes):
  node=body(path);tables=node.findall('.//table:table',NS)
  assert len(tables)==(1 if rows else 0),(path,len(tables))
- assert paragraphs(node)==expected+([''] if rows else []),(path,paragraphs(node),expected)
+ assert paragraphs(node)==expected+([''] if rows or deletion else []),(path,paragraphs(node),expected)
  assert links(node)==links(original),(path,links(node),links(original))
  values=[]
  for t in tables:
@@ -51,7 +69,14 @@ for path,(rows,cols,filled) in zip(saved,shapes):
    values.append([''.join(c.itertext()) for c in cells])
  wanted=[['']*cols for _ in range(rows)]
  if filled:
-  if structure:
+  if deletion:
+   initial=[['A1 中文','B1 value'],['A2 firstA2 second','B2 value']] if nonInitialCell else [['A1 中文','B1 value'],['','']]
+   if mode=='delete-last-row':initial=[['A1 中文','B1 value']]
+   elif mode=='delete-last-column':initial=[['A1 中文'],['B1 value']]
+   wanted=initial if (rows,cols)==(baseRows,baseCols) else [initial[0 if nonInitialCell else 1]] if operation=='delete-rows' else [[r[0 if nonInitialCell else 1]] for r in initial]
+   if nonInitialCell and (rows,cols)==(2,2):assert paragraphs(actualRows[1].findall('table:table-cell',NS)[0])==['A2 first','A2 second']
+   if nonInitialCell and operation=='delete-columns' and cols==1:assert paragraphs(actualRows[1].findall('table:table-cell',NS)[0])==['A2 first','A2 second']
+  elif structure:
    if nonInitialCell:
     cells=[(0,0,'A1 中文'),(0,1,'B1 value'),(1,0,'A2 firstA2 second'),(1,1,'B2 value')]
     for r,c,text in cells:
@@ -72,5 +97,6 @@ for path,(rows,cols,filled) in zip(saved,shapes):
 scope="Explicit dimensions and empty cells" if dimensions else "Pre-dispatch rejection preserves original paragraphs/links with no table" if len(saved)==1 else "Controlled2x2/cell/Undo/Redo/ODT reopen"
 if len(saved)==2:scope="Explicit native IME A1/B1 text and save/reopen" if cellText else "Stale native cell-context replacement/insertion rejected; original A1/B1 and document preserved"
 if len(saved)==7:scope+=" and1x1/32x8 dimension boundaries"
+if deletion:scope="Argument-free "+mode+" current-cell deletion including last row/column removal; native history/save/reopen"
 if structure:scope="Argument-free "+mode+" native structure/cell preservation/Undo/Redo/save/reopen"
 print(json.dumps({"status":"PASS","scope":scope+"; ODF oracle alone does not prove UI/nested/protection/arbitrary fidelity","checks":checks},ensure_ascii=False))

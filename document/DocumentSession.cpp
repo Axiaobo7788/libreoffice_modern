@@ -385,7 +385,7 @@ DocumentSession::CommandSemantics
 DocumentSession::commandSemantics(const QString &uno) {
   if (uno == ".uno:Copy")
     return ReadOnly;
-  if (uno == ".uno:SelectAll")
+  if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable")
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
@@ -581,6 +581,12 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  // Writer25.8 SDI/ExecMoveMisc and native evidence verify this as read-only
+  // cursor navigation, only with its empty argument contract.
+  if (uno == ".uno:JumpToNextTable" && !args.isEmpty()) {
+    m_error = "Table navigation does not accept unverified arguments";
+    emit changed(); return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {

@@ -79,8 +79,10 @@ if(BUILD_TESTING)
  set_tests_properties(foundation-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
- add_test(NAME table-structure COMMAND table-tests -o "${LM_TEST_ROOT}/table-structure.txt,txt")
+ add_test(NAME table-structure COMMAND table-tests tableStructureWorkflow -o "${LM_TEST_ROOT}/table-structure.txt,txt")
  set_tests_properties(table-structure PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME table-delete COMMAND table-tests tableDeleteWorkflow -o "${LM_TEST_ROOT}/table-delete.txt,txt")
+ set_tests_properties(table-delete PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
  set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
