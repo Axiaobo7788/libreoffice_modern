@@ -257,3 +257,21 @@ Qt 图来自 sourceac/offscreen/software DPR1，跨 toolkit 有效 scale 仍未�
 Reviewer 已验收它；完整 Classic/Human 视觉仍 HOLD，长期稳定性仍 PARTIAL。
 完整请求/答复、发送状态、封存自评、4 PNG 哈希、网页 JPEG 和 `result.json` 都在上述
 ignored 目录。缺失本地记录时须降级；私人聊天全文不提交 Git，也没有后台循环。
+
+## 固定 Reviewer 的 PDF / picker 有限二审 — 2026-10-13
+
+VERIFIED 有界通信：Human 指定既有对话使用新 Chrome task 恢复，实际上传 source70 的四张
+受控 PDF picker/unsaved/close/reopen PNG，读取初审和一次证据澄清的完整回复；未建新对话、
+改账号/草稿或发送无关源码。封存 self-review 先于发送，最小包未直接喂入其成功判断。
+私有定位、全文/网页图/附件哈希保存在 ignored `.local/pdf-feature-review-2026-10-13/`。
+
+PARTIAL 审查增益：新增 latest filename 的 Enter/Tab-Space 实际 target 证据要求，以及 PNG
+嵌入后原文件不可用的 ODT 重开验证；后者原生 run6 已证明，前者 source0d 已持久回归。
+Pending Save/Discard 本来已 disabled，补充实际 mouse/keyboard 零分发后 Reviewer 撤回该
+核心缺口。首次 source70 DPR2 FAIL 后 Reviewer 正确保留 Feature Gate HOLD/FAIL；没有用
+DPR1 或通信成功代替产品验收。它将旧目标覆盖确认描述成“覆盖”的措辞缺证据：日志只证明
+确认显示、saved 次数不增加，cleanup 取消；没有证明旧文件被写入，Codex 单独纠正记录。
+
+最终 source0d 的 full CTest14/14、DPR1/2 各35/337/零QMLwarnings 是后续机器证据，未再发
+第三轮网页消息。两轮后停止本次 Reviewer 交互，继续独立 Image 产品工作；固定 Reviewer
+可用于后续 Feature checkpoint，长期可靠性与 Human 完整视觉仍 PARTIAL/HOLD。

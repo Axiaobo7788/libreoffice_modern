@@ -9,32 +9,37 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `8171fdaff7702bd04699787f4076c2ec469f630e` |
+| origin/ui-previews | `ceebd3c4071aff941289f6b9f0143ad1709332d0` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`83ae12d98f5a62c486a35d09d18b16c87e04dbf4`。
-最新验证记录：`.local/save-as-feature-2026-10-12/checkpoint/verification.json`。
-2026-10-12：Save As v1 的重新 configure/full build 与完整 HIGH Gate **CTest 14/14，456.02s**；
-Writer **13**、Foundation **12**、formatting **24**、input **11**、A11y **8 passed**。
-Design Lab offscreen/software DPR 1/2 各 **34 passed / 328 PNG / 零 QML warnings**；
-共 656 PNG、47 ODT + 2 DOCX 已逐文件索引。Qt 6.11.2 / Dev `f48bd21` / 匹配 headers
-与 manifest 未变；Wayland/IME 回归使用独立 DBus/KWin virtual/Fcitx/XDG，物理高 DPI、
-Vulkan/native GTK、完整 DOCX 转换 fidelity 与完整 Classic Human 视觉 **NOT RUN / HOLD**。
-实际菜单/palette/Ctrl+Shift+S、取消、覆盖 Yes/No、DOCX 警告、改选 ODT 的独立覆盖确认、
-同文件 reopen epoch、readonly 新副本/原文件不变、鼠标/键盘/Accessible/focus 均已验证。
-另存副本保留 native readonly 标志；不宣称任意复杂文档等价或完整过滤选项。
-首轮 **12/14，526.97s** 的 modal 点击/污染/超时及快捷键数量失败保留于
-`.local/save-as-feature-2026-10-12/negative-full-1/`；standalone 重现、初始参数/序列/保存
-检查器失败、Qt 文件夹/文件名与缓存 filter 差异均保留；后来的 PASS 没有覆盖这些证据。
-新的点击同步在真实 rendered geometry 上执行，未弱化保存字节或覆盖确认断言。
-六张受控精选图已通过现有 publisher prepare 的 source/PNG/尺寸/预算校验并正常 FF 发布：
-[Save As manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/83ae12d98f5a62c486a35d09d18b16c87e04dbf4/manifest.json)。
-完整 publisher CLI dry-run 与本次外部 Feature 二审 **NOT RUN**；图片发布不代替产品视觉验收。
-上一 source6eaa2a1 的 14/14、634 PNG/46 ODT 为历史同文件 alias 安全证据，不混为本次结果。
+最新验证应用 source：`0d7194fd2ca6119ae858f1e80267ef6b9617c9e8`。
+最新验证记录：`.local/pdf-export-feature-2026-10-12/checkpoint-final-4/verification.json`。
+2026-10-13：PDF 默认导出与 Save As 耦合回归重新 configure/full build，完整 HIGH Gate
+**CTest 14/14，519.11s**；Writer **13**、Foundation **14**、formatting **24**、input **11**、
+A11y **8 passed**。Design Lab software/offscreen DPR 1/2 各 **35 passed / 337 PNG / 零 QML warnings**；
+674 PNG、47 ODT + 2 DOCX、5 个导出/保存/独立检查文件已索引。Qt 6.11.2、Dev `f48bd21`
+及匹配 headers/manifest 未变；真实 Wayland/IME 使用私有 DBus/KWin virtual/Fcitx/XDG。
+独立 PDF receipt 不改变原 editable URL/title/dirty，不发 saved(clean)；invalid/alias/readonly、
+覆盖取消、保存并发、晚编辑、epoch、30s timeout、kill/restart、reentrant chained receipt 通过。
+实际官方 toolbar/File/palette、picker mouse/Escape、聚焦 Save 的 Return/Space、关闭保护禁用按钮
+的真实鼠标/键盘与正文焦点已验证。独立 pdftotext/ZIP XML 证明 PDF 不含之后的编辑，随后 ODT
+Save/reopen 包含该编辑。物理 HiDPI/native GTK/Vulkan、高级 PDF options/A/signing、任意 fidelity、
+PDF picker 窄屏矩阵与完整 Classic Human 视觉 **NOT RUN / HOLD**。
+
+source516/70 的完整 CTest 与 DPR1 PASS 曾伴随 DPR2 FAIL，未算 Feature PASS；旧文件覆盖
+**确认**与超时没有证明旧文件被写入。最终诊断确认列表未 Ready 时测试输入被晚到的 Qt
+selection 重置；持久测试等真实 FolderListModel Ready/count/render，且检查最新 URL 和旧文件
+字节。另修复 modal fallback 聚焦按钮 Return 无效，用 public click 保留原覆盖确认路径。
+所有失败/diagnostic patch 位于 `.local/pdf-export-feature-2026-10-12/`，后来 PASS 不覆盖。
+六张受控图已通过既有 publisher prepare 的身份/PNG/尺寸/预算校验并 FF 发布，合计 366301 bytes：
+[PDF manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/0d7194fd2ca6119ae858f1e80267ef6b9617c9e8/manifest.json)。
+完整 CLI dry-run NOT RUN；不能将图片生成或第二模型评价视为 Human 验收。
+固定 Reviewer 对 source70 的四图、初审及一次澄清真实完成；增益 PARTIAL，最终 source0d 未再送审。
+上一 source83ae12d 的 Save As 14/14、656 PNG 与49文件为历史结果，不冒充本次 source。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -136,10 +141,30 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**PDF export preserves editable identity and unsaved state**。
-Save As / ODT-DOCX 普通本地 v1 已闭合机器工作流并形成 **VERIFIED 有界 closure candidate**；
-完整 Writer/Classic 与高级 DOCX fidelity 仍 PARTIAL。当前最高 READY 是独立 PDF export 的
-request/epoch/失败/readonly/超时契约及真实 UI，不能复用 TakeOwnership 或 saved(clean) ack。
+当前 Active Milestone：**Embedded image insertion survives Undo/Redo, save and offline reopen**。
+默认 PDF v1 已形成 **VERIFIED 有界机器 closure candidate**；高级 PDF 选项和 Human 完整视觉
+独立保留，不宣称完整 Writer。最高 READY：嵌入 PNG 的实际应用 API/native context fence，
+再接原官方 Registry/chooser 与 keyboard/Accessible，不能以原生预检替代 Feature。
+
+### PDF Feature Gate 与 Strategic Review — 2026-10-13
+
+新增真实能力为默认 PDF 导出，独立 request/epoch/receipt 保留 editable identity 和 dirty；
+Save/Save As pending 不交错确认，正文晚编辑继续被原保存 generation 保护。真实输入、取消、
+覆盖 No、readonly copy、输出失败/超时/crash、关闭保护与恢复通过上方 exact-source HIGH Gate。
+source9dc → a44 → 510 → 516 → d2b → 70 → 0d 各提交保留范围；70 的尝试未解决 DPR2，
+0d 移除无效 TapHandler，不重写历史。模板首个 PDF filename 空白、system/toolkit 语言混合为
+已观察低优先 READY；窄屏/native GTK/高级过滤与任意 fidelity 保留未验收边界。
+战略复盘：保存/输出普通 v1 已可验证闭合，退出继续微调 chooser 的循环；前三产品瓶颈为
+**图片嵌入、表格真实工作流、完整 Classic 结构/行为**。不让外部/Human 高级边界阻塞独立产品工作。
+
+Image native preflight：`.local/image-insertion-preflight-2026-10-12/verification.json`，官方
+25.8.3.2 `InsertGraphicDlg` / `svx.sdi` 核实 FileName:string local URL 与 AsLink:boolean false；
+两个 release/Dev 源码切片相同不代表完整 binary 等价。run5/6 真实 PNG / Undo / Redo / ODT
+保存重开 / readonly 拒绝；run6 原 PNG 被移出原路径后仍重开并渲染，嵌入图逐像素、原文本
+精确，源只读字节不变。run7 观察到无文本选择的 native start/end 为 -1/-1；图片选择为
+GRAPHIC_SELECTION 非 EMPTY，Undo/正文恢复为 EMPTY。**应用 API/UI NOT IMPLEMENTED**。
+首轮探针 teardown crash、Undo false 误判与只读 string true 的错误断言保留；native preflight
+不是 app/helper 崩溃或 Feature 完成证明。下一 READY 先阻止图片选中时误替换和旧 context dispatch。
 
 ### Save As Feature Gate 与重新调度 — 2026-10-12
 
@@ -159,17 +184,11 @@ Strategic Review：本轮新增了用户实际另存 ODT/DOCX 的能力，退出
 前三瓶颈调整为 **PDF 独立导出、图片插入、表格真实工作流**；高级格式与完整 Classic 仍
 各自保留边界，不成为这些独立 READY 的全局阻塞。
 
-PDF native preflight 已执行：`.local/pdf-export-preflight-2026-10-12/run-2/`，匹配 Core、
-受控 Unicode 文本/自有 profile；无 TakeOwnership 的 native saveAs(pdf) 使用 storeToURL，
-失败目标不清 dirty、成功导出原 ODT 字节不变/native dirty=true，随后 native Save 写回原
-ODT 且 dirty=false。实际 PDF page 已查看，layout 文本与独立 ODT 两段精确一致。
-release tag / Dev f48 的 doc_saveAs 函数等价仅限该函数，不推导完整二进制等价。
-首轮探针退出 **SIGSEGV** 保留：文档在 runLoop 返回后销毁与既有 helper 生命周期不符；
-按既有 worker 顺序在 live loop 内销毁后 exit0。普通 pdftotext 的跨字体 run 排序失败保留，
-layout-aware 精确两行 + 实际 page/ODT 校验通过。**这只是 backend preflight，export API/
-IPC/request/timeout、readonly/关闭/并发/UI 仍 NOT IMPLEMENTED / NOT RUN**。
-下一 READY：独立 export request 与现有 Save ack 分离，先持久失败/身份/dirty 回归，再接入口。
-Reviewer/物理设备/Human 完整视觉按原恢复条件 PARKED，只阻塞相应 claim。
+上方 PDF native preflight 之后已接入真实应用和 exact-source Gate；该历史预检仍留
+`.local/pdf-export-preflight-2026-10-12/`。失败的 post-runLoop teardown 与普通 pdftotext 跨字体
+run 顺序断言保留，后续 live-loop lifetime/layout-aware 独立文本与页面证据不抹掉负面结果。
+Reviewer/物理设备/Human 完整视觉的 PARKED：REASON 为相应完整验收/设备未执行；ATTEMPTED
+为限定截图与软件 DPR/私有 Wayland 回归；RESUME WHEN 为设备/产品审查可用。只阻塞相关 claim。
 
 ### Validation budget 与 Formatting v1 出口 — 2026-10-12
 

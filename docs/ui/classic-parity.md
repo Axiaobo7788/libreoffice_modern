@@ -486,3 +486,32 @@ were produced through existing publisher prepare (full CLI dry-run NOT RUN). Raw
 PNGs,49 saved files, before/after/negative cases and self-review stay in ignored
 `.local/save-as-feature-2026-10-12/`. Strategic re-plan selects independent PDF export;
 its native identity/dirty preflight passed, application export remains unimplemented.
+
+## Default PDF export and coupled picker gate — 2026-10-13
+
+Application source `0d7194fd2ca6119ae858f1e80267ef6b9617c9e8` connects the official
+Standard / File > Export As > Export Directly as PDF identity and palette to a local
+verified export API. Original ordering/resources/default visibility stay intact;
+ExportToPDF advanced options remain disabled. Default export preserves original
+editable identity, unsaved state and save confirmation. Actual picker cancel/overwrite,
+mouse/Return/Space/Accessible/focus, readonly, late-edit PDF snapshot/ODT save/reopen and
+pending-close disabled controls are tested. Full CTest14/14 (519.11s), Foundation14,
+formatting24 and DPR1/2 each35 passed/337PNG/zeroQMLwarnings passed on this source.
+
+Earlier source516/70 full CTest/DPR1 PASS coexisted with DPR2 FAIL; those were not Feature
+passes. Native folder-model Ready/count/render synchronization prevents late selection
+from replacing test input; exact latest URL and old DOCX bytes remain asserted. Public
+modal focused button click adds Return without bypassing overwrite. Diagnostics,
+ineffective TapHandler attempt, timeouts and old-target confirmation stay in ignored
+`.local/pdf-export-feature-2026-10-12/`; no unconfirmed overwrite is called data loss.
+[Six current controlled screenshots](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/0d7194fd2ca6119ae858f1e80267ef6b9617c9e8/manifest.json)
+are FF published through existing prepare; full CLI dry-run NOT RUN. Actual representative
+PNGs were inspected. Initial PDF filename blank and system/toolkit mixed locale are
+observed lower-priority READY gaps. Narrow PDF picker/native GTK/physical HiDPI,
+advanced options/arbitrary fidelity and complete Classic Human acceptance remain
+NOT RUN/HOLD. Fixed Reviewer reviewed source70 four images and one clarification,
+not the later source0d; its feedback adds keyboard/offline-image evidence, not acceptance.
+
+Strategic re-plan selects Image embed/context/API/chooser, then Table. Ordinary Save As
+and default PDF v1 are bounded machine closure candidates; full Writer/Classic PARTIAL,
+architecture ACCEPT WITH CONDITIONS. Native Image preflight never makes its fixture usable.

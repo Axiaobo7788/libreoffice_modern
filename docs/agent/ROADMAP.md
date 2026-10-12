@@ -18,7 +18,9 @@ flowchart TD
     FontSlice["DONE: 字体/字号有界文本工作流与保存/只读边界"]
     Formatting["IN PROGRESS: Formatting v1 candidate 机器验证 / 完整阶段 PARTIAL"]
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
-    Pdf["IN PROGRESS: PDF 身份/dirty 原生预检 / 应用导出待接"]
+    Pdf["DONE: 默认 PDF 导出 v1 身份/dirty/真实 UI / 高级未验收"]
+    Image["IN PROGRESS: 嵌入 PNG 原生/离线重开预检 / 应用 API READY"]
+    Table["PLANNED: 表格真实插入与编辑工作流"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
@@ -48,6 +50,10 @@ flowchart TD
     Safe --> SaveAs
     SaveAs -. next product focus .-> Pdf
     Safe --> Pdf
+    Pdf -. next product focus .-> Image
+    Safe --> Image
+    Image -. next product focus .-> Table
+    Lok --> Table
     Formatting -. separate followup .-> Advanced
     Safe --> Interaction
     Lok --> A11y
@@ -77,20 +83,20 @@ flowchart TD
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
-    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice done;
-    class Ui,Commands,Formatting,SaveAs,Interaction,A11y,Reviewer,Dev,Daily active;
+    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf done;
+    class Ui,Commands,Formatting,Image,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human blocked;
-    class Platforms,Baseline,Release,Advanced planned;
+    class Platforms,Baseline,Release,Advanced,Table planned;
 ```
 
 | 节点 | 依据与范围 |
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 source83ae12d 两 DPR 共 656 PNG、47 ODT/2 DOCX 在本地，Save As 六图已发布；此前 source6eaa2a1 为 634 PNG，Formatting v1 六图对应 d3820ec；各有界格式工作流与上标下标五图、中英混排四图、最新 v1 六图已精选发布，完整矩阵不进 Git。manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；最新 source0d7194f 两 DPR 共 674 PNG、47 ODT/2 DOCX 与5个导出/检查文件在本地，PDF 六图已发布；source83 的 Save As 六图是历史 checkpoint；此前 source6eaa2a1 为 634 PNG，Formatting v1 六图对应 d3820ec；各有界格式工作流与上标下标五图、中英混排四图、最新 v1 六图已精选发布，完整矩阵不进 Git。manifest 见 STATE；本次调用既有 publisher prepare，完整 CLI dry-run NOT RUN；v2 的 462 PNG / 16 精选 dry-run 是历史证据 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：已有有界映射，Formatting/Sidebar/输出与复杂功能未完成 |
-| FontSlice / Formatting | [STATE](STATE.md) 历史 source6eaa2a1：当时完整 CTest 14/14、Foundation 11、formatting 23、两 DPR 634 PNG、46 保存 ODT；新增持久 CJK 光标/family Undo 和组合 BIU 保存/清除/重开精确属性，v1 closure candidate 有界机器证据 VERIFIED。继承初始 callback、glyph fallback/RTL/保护、普通缩进 Core anomaly、StyleUpdate/custom spacing/高级列表/table-cell 独立 Advanced/PARKED；不把这些作为所有普通 v1 工作流的强制前置。完整阶段/Writer/Classic 仍 PARTIAL。Save As/Unicode DOCX preflight 已验证并修复只读 alias 保护；该历史预检之后 source83 已闭合普通 Save As v1；当前最高 READY 见 SaveAs / Pdf，不继承历史 PASS 为新 source |
-| SaveAs / Pdf | [STATE](STATE.md) / [runtime](../runtime-contract.md)：source83ae12d 完整 CTest 14/14、两 DPR 656 PNG、47 ODT/2 DOCX，实际 File/palette/shortcut/selector、覆盖/取消/格式警告、identity/dirty/readonly 与 ZIP/XML round trip 通过。普通 Save As v1 有界 closure candidate；复杂 fidelity/filter options/native GTK/Human 视觉未验收。当前 Active Milestone 为 PDF 独立导出：native storeToURL 已证明原 ODT 位置与 dirty 保留，首轮探针 teardown crash 保留；应用 IPC/API/失败/只读/UI 仍 NOT IMPLEMENTED，最高 READY 为独立 export request |
+| FontSlice / Formatting | [STATE](STATE.md) 历史 source6eaa2a1：当时完整 CTest 14/14、Foundation 11、formatting 23、两 DPR 634 PNG、46 保存 ODT；新增持久 CJK 光标/family Undo 和组合 BIU 保存/清除/重开精确属性，v1 closure candidate 有界机器证据 VERIFIED。继承初始 callback、glyph fallback/RTL/保护、普通缩进 Core anomaly、StyleUpdate/custom spacing/高级列表/table-cell 独立 Advanced/PARKED；不把这些作为所有普通 v1 工作流的强制前置。完整阶段/Writer/Classic 仍 PARTIAL。Save As/Unicode DOCX preflight 已验证并修复只读 alias 保护；该历史预检之后 source83 已闭合普通 Save As v1；当前最高 READY 见 Image / Table，不继承历史 PASS 为新 source |
+| SaveAs / Pdf / Image / Table | [STATE](STATE.md) / [runtime](../runtime-contract.md)：source0d 完整 CTest14/14、两 DPR674 PNG、真实默认 PDF entry/picker/identity/dirty/readonly、超时/crash、Save As keyboard/最新 target/旧文件字节通过。高级 fidelity/native GTK/Human 未验收。PDF 普通 v1 有界机器 closure candidate；当前 Active Image，PNG typed 参数/Undo/Redo/离线 ODT 重开原生预检通过，API/context/Registry/chooser 仍 READY，Table PLANNED，不把预检算功能 |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；共享桌面失焦与候选“时节”失败保留，实际 Fcitx 候选身份/输入/保存同步在隔离 KWin virtual Wayland 完整回归通过，物理桌面长期稳定性 PARTIAL。当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
 | Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |

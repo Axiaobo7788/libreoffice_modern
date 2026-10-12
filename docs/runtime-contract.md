@@ -195,15 +195,37 @@ read-only new copy and independently checked DOCX/ODT round trips are covered by
 current STATE checkpoint. Arbitrary conversion fidelity and advanced filter options
 remain outside this bounded slice.
 
-PDF export must be a separate request/confirmation, without `TakeOwnership`, and
-must never use the dirty-clearing Save acknowledgement. A direct matched-runtime
-preflight preserved native dirty and original ODT bytes after exporting a PDF, then
-native Save wrote to that same ODT location. Controlled Unicode PDF text/page and saved
-ODT were independently checked. Application export API/IPC, timeout, readonly and UI
-are still unimplemented. The initial standalone probe crashed during incorrect
-post-runLoop document teardown; its later owned experiment adopted the existing
-helper's live-loop document destruction order. Full negative and successful evidence
-is indexed in STATE; this is not an application export Feature PASS.
+Default PDF export now uses `exportPdf(localUrl, expectedEpoch)` and independent
+ExportPdf/ExportedPdf IPC messages. The worker uses LOK saveAs(pdf) without
+`TakeOwnership`; receipts never change editable URL/title, edit generation, dirty
+or Save acknowledgement. Local suffix/epoch and filesystem-equivalent aliases are
+checked; stale request/epoch receipts are ignored. Pending Save/export cannot interrupt
+one another. A 30s unknown-output timeout and transport/helper failure preserve
+unsaved recovery protection; reopening a stalled helper first performs bounded teardown.
+Immutable receipt targets survive reentrant observers that start a second export.
+
+Actual official Standard/File/palette entries use the local chooser/API, not guessed
+UNO option JSON. Fresh public FileDialog retains overwrite confirmation and fallback
+Popup.Item; focused buttons accept Return/Space through the normal button path.
+Save/Discard are unavailable while export is pending; Cancel cancels the close request,
+allowing export and later editing to continue. The exact source in STATE passed real
+readonly export, invalid/alias/overwrite/cancel, late-edit PDF snapshot plus independent
+ODT save/reopen, crash and timeout recovery. Advanced options/PDF-A/signing, arbitrary
+fidelity/native GTK/physical HiDPI and narrow PDF chooser remain NOT RUN.
+Initial standalone teardown crash and later DPR2 stale target/timeout failures remain
+indexed; no old-target write/data loss is inferred from an overwrite confirmation.
+The PDF filename prefill and mixed system/toolkit locale remain observed UI gaps.
+
+Image insertion is still a native preflight, not a registered application feature.
+The pinned [Writer handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx)
+and [SDI contract](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)
+define FileName:string (encoded local URL) and AsLink:boolean false for embedded PNG.
+Matched-runtime preflight proves Undo/Redo/save/reopen, including absence of the original
+PNG after embedding; original text/pixels and readonly source bytes are independently
+checked. It also observes graphic selection vs EMPTY and collapsed native text selection
+start/end -1/-1. These contexts must be revalidated before an application insert; the
+handler can replace a selected image. No native InsertGraphic state subscription or
+complete protection/graphical replacement/JPEG/UI acceptance is claimed.
 
 Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
 with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official
