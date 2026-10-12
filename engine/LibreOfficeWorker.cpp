@@ -399,26 +399,19 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
 }
-void LibreOfficeWorker::insertImage(const QString &path, const QString &expected,
-                                   int cursor, quint64 epoch, quint64 intent) {
+QString LibreOfficeWorker::insertionContextError(const QString &expected, int cursor, quint64 epoch) const {
   auto *d = m_document.get();
-  const auto reject = [&](const QString &reason) {
-    // This is positive proof of rejection before postUnoCommand, not a guess
-    // based on a possibly false native command result after mutation.
-    emit editUnchanged(epoch, intent, "Image request rejected before mutation");
-    emit imageInsertionRejected(epoch, reason);
-  };
   if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
       !m_graphicSelectionKnown || m_graphicSelectionActive || expected.size() > 65536 ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
-    reject("Image insertion requires an available text cursor without an object selection"); return;
+    return "Insertion requires an available text cursor without an object selection";
   }
   char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
   const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object().value("success");
   free(raw);
   if (state != QJsonValue(false) && state != QJsonValue(QStringLiteral("false"))) {
-    reject("Image insertion requires a verified writable document"); return;
+    return "Insertion requires a verified writable document";
   }
   raw = d->pClass->getA11yFocusedParagraph(d);
   const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object(); free(raw);
@@ -429,7 +422,44 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
       ((start == -1 && end == -1) || (start == cursor && end == cursor));
   if (!context.contains("content") || context.value("content").toString() != expected ||
       cursor < 0 || cursor > expected.size() || d->pClass->getA11yCaretPosition(d) != cursor || !collapsed) {
-    reject("The text cursor changed before image insertion; choose the image again"); return;
+    return "The text cursor changed before insertion; choose the action again";
+  }
+  return {};
+}
+void LibreOfficeWorker::insertTable(int rows, int columns, const QString &expected,
+                                   int cursor, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "Table request rejected before mutation");
+    emit tableInsertionRejected(epoch, reason);
+  };
+  // Public v1 limits bound native work and never take the zero/missing-argument
+  // dialog path. The native handler deletes selected text, so recheck below.
+  if (rows < 1 || rows > 32 || columns < 1 || columns > 32 || rows * columns > 256) {
+    reject("Use 1–32 rows/columns and at most 256 cells"); return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
+    reject(error); return;
+  }
+  // Writer 25.8.3.2 swriter.sdi uses SfxUInt16Item; JsonToPropertyValues maps
+  // unsigned short to sal_uInt16. No native picker or guessed long arguments.
+  const auto args = QJsonDocument(QJsonObject{
+      {"Columns", QJsonObject{{"type", "unsigned short"}, {"value", columns}}},
+      {"Rows", QJsonObject{{"type", "unsigned short"}, {"value", rows}}}}).toJson(QJsonDocument::Compact);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:InsertTable", args.constData(), true);
+  // Native Void success=false is NOT proof of failure or an unchanged document.
+  // Existing ModifiedStatus and save/edit-generation protections remain authoritative.
+}
+void LibreOfficeWorker::insertImage(const QString &path, const QString &expected,
+                                   int cursor, quint64 epoch, quint64 intent) {
+  auto *d = m_document.get();
+  const auto reject = [&](const QString &reason) {
+    // This is positive proof of rejection before postUnoCommand, not a guess
+    // based on a possibly false native command result after mutation.
+    emit editUnchanged(epoch, intent, "Image request rejected before mutation");
+    emit imageInsertionRejected(epoch, reason);
+  };
+  if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
+    reject(error); return;
   }
   const QFileInfo file(path);
   QImageReader reader(path);

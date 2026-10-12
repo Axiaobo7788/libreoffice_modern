@@ -37,7 +37,9 @@ enum class Message : quint16 {
   ExportPdf,
   ExportedPdf,
   InsertImage,
-  ImageInsertionRejected
+  ImageInsertionRejected,
+  InsertTable,
+  TableInsertionRejected
 };
 class EngineChannel : public QObject {
   Q_OBJECT

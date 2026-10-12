@@ -28,6 +28,8 @@ public:
              quint64 revision);
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void insertTable(int rows, int columns, const QString &expectedText, int cursor,
+                   quint64 epoch, quint64 intent);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0);
@@ -64,6 +66,7 @@ signals:
   void initialized(quint64 epoch);
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
   void imageInsertionRejected(quint64 epoch, QString reason);
+  void tableInsertionRejected(quint64 epoch, QString reason);
 
 private:
   void start();

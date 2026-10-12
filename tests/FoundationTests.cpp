@@ -2,6 +2,8 @@
 #include "commands/CommandRegistry.h"
 #include "document/ModernDocumentView.h"
 #include "engine/RuntimeManifest.h"
+#define LOK_USE_UNSTABLE_API
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -282,6 +284,104 @@ private slots:
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void tableNativePreDispatchRejection() {
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source=dir.filePath("mixed script formatting.odt");
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/table-boundary-profile";
+    lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),rejected(&native,&lm::LibreOfficeEngine::tableInsertionRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    native.open(source,91);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
+    // Bypass the frontend limits intentionally: the helper must never enter
+    // its zero-argument native dialog or allocate an unbounded table.
+    for(const auto size:QList<QSize>{{0,2},{33,1},{32,32}}) {
+      const auto n=rejected.size();const auto intent=quint64(500+n);
+      native.insertTable(size.height(),size.width(),"",0,91,intent);
+      QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QTRY_COMPARE(unchanged.size(),n+1);
+      QCOMPARE(unchanged.last()[0].toULongLong(),quint64(91));QCOMPARE(unchanged.last()[1].toULongLong(),intent);
+    }
+    auto n=rejected.size();native.insertTable(2,2,"",0,90,600);QCOMPARE(rejected.size(),n+1);QCOMPARE(unchanged.last()[0].toULongLong(),quint64(90));
+    // The worker's composition gate is independent of the GUI cursor cache.
+    native.composition(LOK_EXT_TEXTINPUT,{});n=rejected.size();native.insertTable(2,2,"",0,91,601);
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);native.composition(LOK_EXT_TEXTINPUT_END,{});
+    const auto after=work.path()+"/table rejected-before-dispatch.odt";
+    native.save(after,700);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[2].toBool());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),source,after});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
+  void tableInsertionApiWorkflow() {
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt"),source=work.path()+"/table source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/table-api-profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy rejected(&owned,&lm::DocumentSession::tableInsertionRejected),results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved);
+    const auto bytes=[](const QString &path){QFile f(path);if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+    const auto epoch=owned.documentEpoch();
+    for(const auto size:QList<QSize>{{0,2},{2,0},{-1,2},{2,-1},{33,1},{1,33},{32,32},{257,1},{65536,1},{INT_MAX,INT_MAX}}) {
+      QVERIFY(!owned.insertTable(size.height(),size.width(),epoch));QVERIFY(!owned.dirty());QCOMPARE(bytes(source),original);
+    }
+    QVERIFY(!owned.insertTable(2,2,epoch-1));QVERIFY(!owned.dirty());
+    owned.command(".uno:SelectAll");QTRY_VERIFY(owned.textSelectionValid() && owned.anchorPosition()!=owned.cursorPosition());
+    QVERIFY(!owned.tableInsertionAvailable() && !owned.insertTable(2,2,epoch));QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+#ifdef Q_OS_UNIX
+    const auto pid=owned.engineProcessId();QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([&]{::kill(pid,SIGCONT);});
+    // The UI still has a collapsed cursor. The worker must reject the newly
+    // selected native range before InsertTable's DelRight can delete it.
+    owned.command(".uno:SelectAll");const auto staleRejected=rejected.size();
+    QVERIFY(owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),staleRejected+1,10000);QTRY_VERIFY(!owned.dirty());QVERIFY(owned.ready());QCOMPARE(bytes(source),original);
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+#endif
+    int from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));
+    QTRY_VERIFY(owned.tableInsertionAvailable() && owned.surroundingText()==QStringLiteral("Beta 字体测试。") && owned.cursorPosition()==owned.surroundingText().size());
+    from=results.size();QVERIFY(owned.insertTable(2,2,owned.documentEpoch()));QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable",from),10000);
+    QJsonObject inserted;for(int i=from;i<results.size();++i){auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r["commandName"]==QString(".uno:InsertTable"))inserted=r;}
+    // This pinned native handler returns Void false even when it inserts.
+    QCOMPARE(inserted["result"].toObject()["type"].toString(),QString("void"));QCOMPARE(inserted["success"],QJsonValue(false));
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto insertedPath=work.path()+"/table inserted.odt",undoPath=work.path()+"/table undo.odt",redoPath=work.path()+"/table redo.odt",filledPath=work.path()+"/table filled.odt",reopenPath=work.path()+"/table reopened.odt",minimumPath=work.path()+"/table minimum.odt",maximumPath=work.path()+"/table maximum.odt";
+    const auto saveTo=[&](const QString &path){owned.save(QUrl::fromLocalFile(path));};
+    auto n=saved.size();saveTo(insertedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(bytes(source),original);
+    from=results.size();owned.command(".uno:Undo");QTRY_VERIFY(receipt(".uno:Undo",from));n=saved.size();saveTo(undoPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    from=results.size();owned.command(".uno:Redo");QTRY_VERIFY(receipt(".uno:Redo",from));n=saved.size();saveTo(redoPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.paste("A1 中文");QTRY_VERIFY(owned.surroundingText()==QStringLiteral("A1 中文"));
+    from=results.size();owned.command(".uno:JumpToNextCell");QTRY_VERIFY(receipt(".uno:JumpToNextCell",from));owned.paste("B1 value");QTRY_VERIFY(owned.surroundingText()==QStringLiteral("B1 value"));
+    n=saved.size();saveTo(filledPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.close();QTRY_VERIFY(!owned.ready());owned.open(QUrl::fromLocalFile(filledPath));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    n=saved.size();saveTo(reopenPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    for(const auto &pair:QList<QPair<QSize,QString>>{{QSize(1,1),minimumPath},{QSize(8,32),maximumPath}}) {
+      owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+      from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));QTRY_VERIFY(owned.cursorPosition()==owned.surroundingText().size() && owned.surroundingText()==QStringLiteral("Beta 字体测试。"));
+      from=results.size();QVERIFY(owned.insertTable(pair.first.height(),pair.first.width(),owned.documentEpoch()));QTRY_VERIFY(receipt(".uno:InsertTable",from));QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+      n=saved.size();saveTo(pair.second);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    }
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),fixture,insertedPath,undoPath,redoPath,filledPath,reopenPath,minimumPath,maximumPath});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,insertedPath,undoPath,redoPath,filledPath,reopenPath,minimumPath,maximumPath})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile result(evidence+"/odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
+    }
+    const auto readonly=dir.filePath("readonly mixed script.odt");const auto readonlyBytes=bytes(readonly);QVERIFY(!readonlyBytes.isEmpty());
+    owned.open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly() && !owned.tableInsertionAvailable());
+    from=results.size();QVERIFY(!owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(!owned.dirty());QCOMPARE(results.size(),from);QCOMPARE(bytes(readonly),readonlyBytes);
+#ifdef Q_OS_UNIX
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+    const auto faultPid=owned.engineProcessId();QVERIFY(faultPid>0);QVERIFY(::kill(faultPid,SIGSTOP)==0);
+    auto restartStopped=qScopeGuard([&]{::kill(faultPid,SIGCONT);});
+    QVERIFY(owned.insertTable(2,2,owned.documentEpoch()));QVERIFY(owned.dirty());
+    QVERIFY(::kill(faultPid,SIGKILL)==0);restartStopped.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(owned.recoveryRequired() && !owned.ready(),10000);QVERIFY(owned.dirty() && !owned.tableInsertionAvailable());QCOMPARE(bytes(source),original);
+    QSignalSpy protectedAction(&owned,&lm::DocumentSession::protectedAction);owned.close();QCOMPARE(protectedAction.size(),1);
+    owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);QVERIFY(!owned.dirty());
+#endif
+  }
   void embeddedImageApiWorkflow() {
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture = dir.filePath("mixed script formatting.odt");
@@ -336,6 +436,7 @@ private slots:
     bool inserted=false;for(int i=from;i<results.size();++i) { const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r["commandName"]==QString(".uno:InsertGraphic"))inserted=r["success"]==true; }
     QVERIFY(inserted);QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());QTRY_VERIFY(!owned.imageInsertionAvailable());
     QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch())); // Never silently replace the selected graphic.
+    QVERIFY(!owned.tableInsertionAvailable() && !owned.insertTable(2,2,owned.documentEpoch()));
     const auto insertedPath=work.path()+"/image inserted.odt",undoPath=work.path()+"/image undo.odt",redoPath=work.path()+"/image redo.odt",reopenedPath=work.path()+"/image reopened.odt";
     const auto saveTo=[&](const QString &path) { owned.save(QUrl::fromLocalFile(path)); };
     n=saved.size();saveTo(insertedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(bytes(source),original);

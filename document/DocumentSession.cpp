@@ -216,6 +216,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable()) emit changed();
           });
+  connect(m_engine, &LibreOfficeEngine::tableInsertionRejected, this,
+          [this](quint64 epoch, const QString &reason) {
+            if (epoch != m_epoch) return;
+            m_error = reason; emit changed(); emit tableInsertionRejected(reason);
+          });
   connect(m_engine, &LibreOfficeEngine::imageInsertionRejected, this,
           [this](quint64 epoch, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -630,6 +635,24 @@ void DocumentSession::copy(bool cut) {
     QMetaObject::invokeMethod(
         m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
+}
+bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_error = reason; emit changed(); emit tableInsertionRejected(reason); return false;
+  };
+  if (expectedEpoch != m_epoch || !tableInsertionAvailable())
+    return reject("Table insertion requires this document's writable text cursor without a selection");
+  if (rows < 1 || rows > 32 || columns < 1 || columns > 32 || rows * columns > 256 ||
+      m_contextText.size() > 65536)
+    return reject("Use 1–32 rows/columns and at most 256 cells within the text-context budget");
+  const auto text = m_contextText; const int cursor = m_contextCursor;
+  const auto epoch = m_epoch, intent = markEdited();
+  if (epoch != m_epoch) return reject("The document changed before table insertion");
+  m_error.clear();
+  QMetaObject::invokeMethod(m_engine, [this, rows, columns, text, cursor, epoch, intent] {
+    m_engine->insertTable(rows, columns, text, cursor, epoch, intent);
+  });
+  return true;
 }
 bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
