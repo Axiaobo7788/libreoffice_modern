@@ -416,13 +416,37 @@ publisher prepare; complete CLI dry-run NOT RUN. Full CTest uses isolated virtua
 Wayland/Fcitx, including a controlled non-first candidate; it does not certify shared
 physical desktop stability. Current exact evidence identity is in STATE.
 
-Next READY returns to FontHeight/CharFontName's mixed-script contract, after three
+The next task returned to FontHeight/CharFontName's mixed-script contract, after three
 character-format slices. Existing verified `FamilyName` string and `Height` float
 arguments change both Western/Asian attributes on a controlled Latin/CJK selection;
 four saved ODTs prove size Undo/Redo and preserved Chinese text/style/language/link.
 The native query after real cursor navigation also reflects the reopened value.
-Initial inherited-font bootstrap, actual CJK selector/render regression, glyph fallback
-and complex scripts remain PARTIAL / NOT RUN. Wrong standalone `FontName` argument
+At that preflight checkpoint, inherited-font bootstrap, actual CJK selector/render,
+glyph fallback and complex scripts remained PARTIAL / NOT RUN. Wrong standalone `FontName` argument
 returned success without modification; the diagnostic and dirty/unknown guard are
 preserved, rather than using a success flag as proof of editing. The Registry contract
 was already correct and was not changed by this preflight.
+
+### Mixed Latin / CJK font selectors — 2026-10-12
+
+source50c99e3 adds generated owned fixtures and persistent tests, without changing
+product QML/C++/runtime or command identity/arguments. The actual Classic editors show
+native mixed 0/empty, accept family/size once, restore body focus and checked saved
+values after real navigation on reopen. Size Undo/Redo, readonly/Accessible and exact
+Chinese selection text are exercised. Four saved ODTs independently assert effective
+Western/Asian family and 12/18 versus 20/24 inherited sizes, uniform 18.5, named styles,
+fr-FR and hyperlink. The checker uses the French text range's position, so merging a
+Chinese run cannot mask lost language; wrong Asian size and lost-language faults fail.
+
+Full CTest 14/14 (429.20s), formatting 23 and DPR 1/2 each 33/317 pass; each DPR's 96
+Classic fixture combinations remain pixel-identical to source3e. Four controlled live
+images are selected through the existing publisher prepare; full CLI dry-run and new
+external review NOT RUN. Glyph fallback identity, physical HiDPI, CTL/RTL/protection,
+inherited-font bootstrap and complete Feature/Milestone acceptance remain open.
+
+Next READY is persistent CJK family Undo/Redo and script-specific cursor behavior.
+Independent seven-save native comparison now proves exact per-character baseline/Undo
+and applied/Redo restoration. Real navigation/selection also yields measured Latin12,
+Asian20/24 and Latin12 callbacks with no dirty state; the selected character is “中”.
+These preflights support implementation/testing, not an already finished UI workflow.
+Exact source/runtime/hashes and recovery pointers are in STATE and ignored evidence.

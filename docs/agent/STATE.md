@@ -9,20 +9,21 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `7280afe06dd6161b1940c50997dd84e849679728` |
+| origin/ui-previews | `c20d1b96f85c07afc5b317c84375297e4fcb3e90` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`3e62679eb37824baaaa5fbdeb4ead5b3b2e44721`。
-最新验证记录：`.local/core-formatting-2026-10-12/final-escapement/verification.json`。
-2026-10-12：完整 CTest **14/14，414.58s**；Writer **13 passed**、formatting **22 passed**、
-logic **14 passed**；Design Lab DPR 1/2 各 **32 passed / 313 PNG / 零 QML warnings**，共 626 PNG。
+最新验证应用 source：`50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9`。
+最新验证记录：`.local/core-formatting-2026-10-12/final-cjk/verification.json`。
+2026-10-12：完整 CTest **14/14，429.20s**；Writer **13 passed**、formatting **23 passed**、
+logic **14 passed**；Design Lab DPR 1/2 各 **33 passed / 317 PNG / 零 QML warnings**，共 634 PNG。
+新增只涉及混合脚本 fixtures/native/QML/ODF 回归；产品 QML/C++/runtime 与已验证 source3e 相同。
 完整回归在独立 DBus / KWin virtual Wayland / Fcitx / XDG profile 中串行运行；受控候选
 排序明确将“世界”放到 index 1，测试观察原生候选后选择，保留最终“你好世界X”断言。
-不是共享物理桌面焦点稳定性验收。42 份本次 native 保存 ODT 的身份与 626 图哈希均在索引中。
+不是共享物理桌面焦点稳定性验收。46 份本次 native 保存 ODT 的身份与 634 图哈希均在索引中。
 这是 offscreen/software DPR，不是物理高 DPI/Vulkan 验收。Qt 6.11.2 / Dev f48 /
 匹配 headers 与 manifest 未变；后续应用修改必须重新验收，CI 身份单独核对。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
@@ -43,7 +44,7 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | Qt 主线与 PR | VERIFIED：main 已正式包含 Qt 根目录、32 Standard / 25 Formatting 图标、分隔符、键盘/语义和 v3 修复；4073a96 图片审查与三笔最终治理均已整合。PR #1 已 MERGED；最新 main 的远端身份/CI 按当前 Git 与 Actions 核对，历史静态成功不冒充本轮运行 |
 | 鼠标格式操作 | VERIFIED：实际 Classic Bold 点击曾夺走正文焦点；限定 toolbar 的 Tab focus 修复后，点击一次、Core checked、立即打字和确认 dirty 测试通过。键盘/Accessible/readonly 保留；[parity](../ui/classic-parity.md) 记录差距 |
 | 输入回归同步 | VERIFIED 有界：实际窗口/正文焦点、预编辑/提交、保存触发及 native availability 同步；Fcitx SDK 可用时读取当前 input-context 的实际候选并选择“世界”，不假设 Space 的第一候选排名。原无 SDK 路径与断言保留。专项排序干扰与隔离完整回归通过；共享桌面失焦、原候选“时节”等失败保留，实机稳定性 PARTIAL |
-| 字体工作流 | VERIFIED 有界文本切片：真实 font/size native state、typed args、Undo/Redo、dirty、Unicode 路径 save/reopen、readonly/crash 和实际 QML 输入/弹出/焦点通过；建议目录已改为 Core 原生目录（本环境 734 家族），缺失请求字体的实际 native value 不被目录替代。继承样式文档初始 font callbacks 仍 PARTIAL；CJK typed/state/四保存原生预检有界通过，持久 UI/字形 fallback/复杂脚本/保护区 NOT RUN |
+| 字体工作流 | VERIFIED 有界：原文本工作流与原生目录保留；新增 Latin/CJK mixed 0/empty、真实 selector family/size 输入、size Undo/Redo、confirmed dirty、四保存 ODT 的 Western/Asian 字体/字号与中文/样式/fr-FR/link、Unicode save/reopen、实际 QML/Accessible/readonly 通过。继承样式初始 state PARKED；CJK family Undo/Redo 新原生七保存预检通过，持久 family/cursor UI、glyph fallback/CTL/保护区未验收 |
 | 现有段落样式 | VERIFIED 有界切片：128 原生 ParagraphStyles、内部 Style / 已观察 Template 别名、代表段落状态、跨段应用、Undo/Redo、两次保存重开、只读和实际 QML 控件通过。混合选区不是统一样式断言；创建/管理/完整本地化名称映射仍 PARTIAL |
 | 默认项目符号/编号 | VERIFIED 有界切片：现有官方 toolbar/menu/palette 入口、native bool/混合段落语义、Undo/Redo、confirmed dirty、三次保存重开、只读/不可用/crash 与真实 QML 点击/快捷键/Accessible/focus 通过；保存的 ODT 为两项 bullet / 两项 number / off 零列表，正文保留。随后列表层级 1–10 的有界切片已验证；自定义/重启/保护区未验收 |
 | 段落行距 | VERIFIED 有界切片：官方 Format > Spacing 的 1 / 1.5 / 2 native bool、混合段落、Undo/Redo、dirty/save/reopen、readonly/crash、实际菜单鼠标/Return/Space/Accessible/focus 与两皮肤三密度、800/390 窄屏通过。四个预检保存值的 ODT line-height 精确为 100/115/150/200%；1.15 缺 state subscription、通用对话框继续 disabled |
@@ -55,7 +56,7 @@ PR #1 已 **MERGED**，合并提交 `2d43d17`，时间 2026-10-11 10:59:48 UTC�
 | 段落对齐 | VERIFIED 有界普通 LTR：左/中/右/两端对齐 argument-free 与 native bool 同步，mixed 全 false、cursor、Undo/Redo、dirty、四次保存重开、readonly/crash/错误状态和实际 QML mouse/Tab/Return/Accessible/Ctrl+J 通过；ODT start/center/end/justify、原文精确。RTL/保护区/特殊 HTML NOT RUN |
 | 相邻正确性修复 | VERIFIED：LOK saveAs 采用官方 TakeOwnership，使连续保存后的 native modified state 正确；EditDoc 补齐锁冲突只读保护；文档切换重新约束滚动范围，长→短文档不再出现无可见 tiles 的空白画布。原失败与确定性修复前后保留 |
 | 个人 profile 隔离 | VERIFIED Linux：迁移 XDG_CONFIG_HOME 后同时拒绝配置位置与 HOME/.config 下的个人 LibreOffice profile，以及现存祖先符号链接；独立 helper profile 仍允许。原完整回归暴露的路径绕过已修复，新故障测试与 logic 14 passed；未读写个人 profile 内容 |
-| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。最近 hosted VERIFIED：ba4470a 的 main Static quality 成功（run 38193483121）；本次后续 HEAD 的 CI 身份另核对。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
+| 恢复与 CI | 本地 VERIFIED：27 项恢复测试、4 项图标提取测试、静态链接/资源及真正 Mermaid 解析。hosted checkpoint e56f148 的 main Static quality 成功（run 38200161492）；本次当前 HEAD 的精确运行另存 final-cjk/ci-checkpoint.json，不能继承 checkpoint 成功。Actions 固定官方 Node 24 SHA，原 Node 20 弃用日志保留。CI 不运行私有 Core/GUI |
 | 官方视觉与外部审查 | 六按钮状态 NOT RUN；官方 UITest 替代路径的实际调用/截图仍未验证。2026-10-11 Chrome 图片联调 VERIFIED：新 task 中 PNG/JSON 盲读取、ASCII/中文空格路径、四张官方/当前/历史 Qt 图对照及完整回复/重载留存实际通过；审查增益与长期可靠性 PARTIAL，完整产品/Human 视觉仍 HOLD，见 [实验记录](chrome-review.md#图片传递与视觉审查联调--2026-10-11) |
 
 ## 最新证据与历史边界
@@ -165,13 +166,27 @@ ODT 独立检查互斥/off/Clear、mixed/collapsed、Undo/Redo 与原文/命名�
 原生候选“时节”。修复实际同步/profile 判定，并在隔离 Wayland 验证真实候选身份；
 四次原完整失败、临时 trace 与后来的 PASS 分别保留，不声明共享桌面无限稳定。
 
-重新调度最高价值 READY：**FontHeight / CharFontName 的中英混排属性与状态边界**。
-受控 Western/Asian 初始字号不同的文档已验证原生 mixed 0/empty、既有 FamilyName/Height
-typed 参数、四阶段保存、Undo/Redo、confirmed dirty 和真实导航后的重开 state；四份 ODT
-精确保留中文/命名样式/fr-FR/link。索引：`.local/core-formatting-2026-10-12/font-scripts/verified.json`。
-独立探针曾错用 FontName；原生 success=true 却无修改且保持 dirty/unknown，原错误/启动
-失败保留。正确 Registry 参数未改。下一 READY 是把该中英混排边界纳入持久 native/QML
-回归；glyph fallback/CTL/完整 Feature 仍 NOT RUN，继承字体 bootstrap PARKED 未解除。
+中英混排的持久 family-apply / size 用户切片已 **DONE 有界**：source50 的原生 mixed
+0/empty、既有 FamilyName/Height 参数、size Undo/Redo、confirmed dirty、四阶段 ODT、
+真实 Classic selector/Accessible、保存重开和 readonly 通过。正文、命名样式、Western/Asian
+属性、fr-FR/link 由同一独立 ODF 检查器验证；错误 Asian 字号与丢失语言故障被拒绝。
+四图已精选发布：[manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/manifest.json)。
+两 DPR 的 96 Classic fixture 组合各与 source3e 逐像素相同，产品源码未变。
+独立探针错用 FontName 的 success=true/no native modification/dirty-unknown 和缺 helper
+启动失败仍保留；正确 Registry 参数未改，未用目录伪造当前 selection value。
+
+下一最高价值 READY：**CJK 字体家族 Undo/Redo 与脚本光标的持久 native/QML 工作流**。
+source50 的新七保存预检已经逐字符比较 baseline/Undo 与 applied/Redo 的 Western/Asian
+字体/字号/语言，实际恢复一致：`font-scripts/family-undo-run/family-check.json`。
+另一受控原生实验确认 Latin12 → Asian20（选中的真实字符“中”）→ Asian24 → Latin12，
+字体回调为 Serif/DejaVu Sans，导航不 dirty：`font-scripts/cursor-run/verified.json`。
+这些可复现预检只解锁下一 READY，不替代持久 UI/Feature review；glyph fallback/CTL/
+保护区 NOT RUN，继承字体 bootstrap PARKED 未解除。完整 Feature/Milestone 继续 PARTIAL。
+证据目录均相对 `.local/core-formatting-2026-10-12/`；最新完整验收 identity 见顶部。
+
+会话资源交接：当前授权方向仍有上述独立 machine-actionable READY，不能因单 Task DONE
+宣称整体结束。执行预算收尾时保存源码/完整证据与正常 FF/CI 检查点，下次恢复先核对 Git
+和本节再继续；AUTONOMOUS_DEVELOPMENT 保持 ENABLED，不声称会话退出后有后台开发。
 
 策略复盘：本轮新增清除格式、删除线和上标/下标的有界用户能力，并修复相邻数据隔离/
 测试同步问题。字符格式连续三个切片后重新回到高 aging 的字体/CJK 状态契约，避免
