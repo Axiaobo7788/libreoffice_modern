@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -13,6 +14,7 @@
 #include <QSysInfo>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <filesystem>
 #ifdef Q_OS_UNIX
 #include <signal.h>
 #endif
@@ -77,6 +79,63 @@ private slots:
     session->requestSelection();
     QTRY_VERIFY(!selected.isEmpty());
     QVERIFY(selected.last().first().toString().contains("Later edit"));
+  }
+  void readOnlySaveAsFileIdentity() {
+    const auto source = work.path() + "/readonly identity 中文.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("readonly mixed script.odt");
+    QVERIFY(QFile::copy(fixture, source));
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/readonly-identity-profile";
+    lm::DocumentSession owned(config);
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !owned.dirty());
+    const auto hash = [](const QString &path) {
+      QFile file(path);
+      if (!file.open(QIODevice::ReadOnly)) return QByteArray();
+      return QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256);
+    };
+    const auto original = hash(source);
+    QVERIFY(!original.isEmpty());
+    QVERIFY(QDir().mkpath(work.path() + "/alias-dir"));
+    QStringList targets{source, work.path() + "/alias-dir/../readonly identity 中文.odt"};
+#ifdef Q_OS_UNIX
+    const auto symlink = work.path() + "/symlink identity.odt";
+    QVERIFY(QFile::link(source, symlink));
+    QCOMPARE(QFileInfo(symlink).canonicalFilePath(), QFileInfo(source).canonicalFilePath());
+    const auto hardlink = work.path() + "/hardlink identity.odt";
+    std::error_code error;
+    std::filesystem::create_hard_link(QFile::encodeName(source).constData(),
+                                    QFile::encodeName(hardlink).constData(), error);
+    QVERIFY2(!error, error.message().c_str());
+    targets << symlink << hardlink;
+#else
+    qInfo("Unix symlink/hardlink rows NOT RUN; same-path/relative-alias/copy still run");
+#endif
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    for (const auto &target : targets) {
+      const auto count = saved.size();
+      owned.save(QUrl::fromLocalFile(target));
+      QTRY_COMPARE(saved.size(), count + 1);
+      QVERIFY(!saved.last()[0].toBool() && !owned.savePending());
+      QCOMPARE(owned.title(), QFileInfo(source).fileName());
+      QVERIFY(owned.readOnly() && !owned.dirty());
+      QCOMPARE(hash(source), original);
+      QCOMPARE(hash(target), original);
+    }
+    // A genuinely different, not-yet-existing target must remain supported.
+    const auto copy = work.path() + "/new readonly copy 中文.odt";
+    const auto count = saved.size();
+    owned.save(QUrl::fromLocalFile(copy));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && QFile::exists(copy));
+    QCOMPARE(owned.title(), QFileInfo(copy).fileName());
+    QVERIFY(owned.readOnly() && !owned.dirty());
+    QCOMPARE(hash(source), original);
+    owned.open(QUrl::fromLocalFile(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !owned.dirty());
   }
   void manifestIntegrityAndCache() {
     const auto root = work.path() + "/manifest runtime";

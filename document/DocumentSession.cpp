@@ -2,6 +2,7 @@
 #include "engine/TileInvalidation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -9,6 +10,7 @@
 #include <QMimeData>
 #include <QSet>
 #include <QTimer>
+#include <filesystem>
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
@@ -591,7 +593,26 @@ void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending())
     return;
-  if (m_readOnly && path == m_path) {
+  bool sameFile = path == m_path;
+  if (m_readOnly && !sameFile) {
+    // Save As must not bypass read-only protection through a symlink, hard
+    // link or alternate spelling of the current document's file.
+    std::error_code error;
+#ifdef Q_OS_WIN
+    sameFile = std::filesystem::equivalent(path.toStdWString(),
+                                          m_path.toStdWString(), error);
+#else
+    sameFile = std::filesystem::equivalent(QFile::encodeName(path).constData(),
+                                          QFile::encodeName(m_path).constData(), error);
+#endif
+    if (error && error != std::errc::no_such_file_or_directory) {
+      m_error = "Cannot verify read-only save destination; choose a new file";
+      emit changed();
+      emit saved(false);
+      return;
+    }
+  }
+  if (m_readOnly && sameFile) {
     m_error = "Document is read-only; choose Save As to a new file";
     emit changed();
     emit saved(false);
