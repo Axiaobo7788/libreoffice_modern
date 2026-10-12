@@ -1,7 +1,7 @@
 # LibreOffice Modern UI previews
 
-Latest validated source: `50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9` on `main`.
+Latest validated source: `d3820ec80e6f8a029d7e484ea072462461036e74` on `main`.
 
-[Manifest](50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/manifest.json) · [Mixed state](50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/before.png) · [Edited](50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/edited.png) · [Reopened](50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/reopened.png) · [Read only](50c99e3cd4aa79de4101ba75f0e670f8bf9c50d9/readonly.png)
+[Manifest](d3820ec80e6f8a029d7e484ea072462461036e74/manifest.json) · [Controlled mixed-script font workflow](d3820ec80e6f8a029d7e484ea072462461036e74/font-applied.png) · [Clear Direct Formatting before](d3820ec80e6f8a029d7e484ea072462461036e74/combined-before-clear.png) · [After](d3820ec80e6f8a029d7e484ea072462461036e74/combined-after-clear.png)
 
-Four repository-owned controlled Latin/CJK Writer images selected from the full two-DPR regression. Existing publisher prepare validated reports, identity, PNG dimensions and size budgets; complete CLI dry-run NOT RUN. Complete evidence remains ignored locally. Glyph fallback and complete Human visual acceptance are pending; publication does not trigger automatic review.
+Six selected controlled Writer images; complete source-matched DPR1/2 evidence remains local. Ordinary Formatting v1 closure candidate, not complete Writer/Classic or Human visual acceptance. No automatic ChatGPT review is implied.
