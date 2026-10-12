@@ -236,16 +236,20 @@ Image replacement, management, JPEG, protected contexts, physical display and Hu
 acceptance are NOT RUN. Generic helper crash tests do not prove image-specific in-flight
 failure. Source/evidence identity is in STATE; native preflight alone was not Feature PASS.
 
-Table insertion remains native preflight only. Official [Writer SDI](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi)
-and [handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/basesh.cxx)
-require Columns/Rows SfxUInt16Item (`unsigned short` JSON) and optional TableName:string.
-Typed positive dimensions bypass the native dialog; zero/missing dimensions must be
-rejected locally. Native selected text is deleted before insertion, so a future API needs
-collapsed-context revalidation. Native InsertTable returned Void success=false despite
-actual table creation and ModifiedStatus=true in the matched runtime; this receipt cannot
-prove unchanged or justify clearing dirty. Controlled2x2 A1/B1 input/Undo/Redo/seven ODT
-save/reopen/readonly byte checks are in STATE; application/UI, nested/protected contexts
-and bounds/lifecycle are not implemented or verified by this native experiment.
+Table insertion is a bounded real API/Classic UI slice, not native preflight only.
+Pinned Writer SDI/handler require Columns/Rows SfxUInt16Item (`unsigned short` JSON).
+Frontend and helper reject zero/out-of-range/>256-cell dimensions, stale epoch, readonly,
+noncollapsed/graphic/unknown paragraph or composition before dispatch. Official selection
+deletion and native-dialog fallback are never used as parameter UI. Void success=false is
+not an unchanged proof; existing intent/edit-generation/save protections remain.
+Core focused-paragraph cache can be stale after table history/cell navigation. Worker
+invalidates the snapshot before those operations; only fresh paragraph/selection/cell
+callbacks restore it, not caret-offset-only callback63. Replacement/new insertion reject
+unavailable context. Actual native text input/Fcitx/cancel/Undo/ODF save/reopen and public
+SpinBox valid/live no-blur/default-Return behavior are in STATE. Missing context has an
+explicit diagnostic, distinct from actual text selection/readonly/epoch. Automatic
+paragraph restoration, conservative Tab dirty unknown and arbitrary replacement remain
+PARKED; nested/protected/table management and physical/Human validation are not claimed.
 
 Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
 with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official

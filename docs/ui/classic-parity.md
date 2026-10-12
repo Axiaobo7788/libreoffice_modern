@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; bounded Save As/PDF/embedded PNG/Table insertion verified; new/print remain unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
@@ -17,7 +17,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
-Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; current Feature review is PARKED pending the trusted Human-designated Reviewer locator. See STATE for exact evidence and boundaries.
+Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
 ## Separator repair — 2026-10-10
 
@@ -542,3 +542,24 @@ PNG-only ordinary v1 is a bounded machine closure candidate, not complete image/
 Strategic re-plan selects Table typed/context API from actual2x2/cell/ODF/readonly native
 preflight; native Void success=false does not imply unchanged. Full architecture remains
 ACCEPT WITH CONDITIONS, full Classic/Writer PARTIAL.
+
+## Bounded Table workflow — 2026-10-13
+
+Verified source `05a264337692830988f9e787a618c45f3955de62`: real Classic Standard/Table-menu/palette insertion, native
+UInt16 dimensions1–32 and256-cell budget, modal epoch/focus/readonly guards, native grid/cells,
+Undo/Redo/dirty/save/reopen and exact ODF paragraphs/links/geometry. Pinned
+[SDI](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi),
+[handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/basesh.cxx)
+and [dialog](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/inserttable.ui)
+justify Columns/Rows ordering, default2 and default Insert. Only two existing reference
+Registry mappings changed; raw800-entry order/visibility/source identity retained.
+
+External source0ff review identified no-blur parameter/Return verification and misleading
+selection errors. Actual before:4 dimension cases failed; after:real Return/mouse/Tab-Space
+ODF2x3/3x2 and empty/zero/over-budget rejection pass. Real Fcitx candidates in A1/B1,
+cancel/English/text Undo/Redo/save/reopen pass; failed caret/async-state test assumptions retained.
+Final HIGH CTest14/14 and DPR1/2 each43 passed/364PNG/zero QML warnings; [six previews](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/05a264337692830988f9e787a618c45f3955de62/manifest.json).
+Native history/cell navigation may lack fresh paragraph: stale replacement/insertion rejected,
+real selection/input refresh supported; automatic restoration and conservative Tab dirty unknown
+PARKED. Full Table/Classic remains PARTIAL; management/nested/protected/arbitrary replacement,
+physical HiDPI/native GTK/Vulkan/Human visual NOT RUN/HOLD. Reviewer does not execute tests.

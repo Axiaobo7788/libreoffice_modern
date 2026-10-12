@@ -9,39 +9,42 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `7dd9803aa59b1b11b076a0586fce89b9f19565fa` |
+| origin/ui-previews | `87ccb881a208a79a44bde9c8a4ce37938621cc9e` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`8d8a46de715360f569df0be6b43a2f5d46ddb2a1`。
-最新验证记录：`.local/image-feature-2026-10-13/checkpoint/verification.json`。
-2026-10-13：嵌入 PNG API 与真实 Classic UI 重新 configure/full build，HIGH Gate
-**CTest 14/14，524.90s**；Writer **13**、Foundation **15**、formatting **24**、input **11**、
-A11y **8 passed**。Design Lab software/offscreen DPR 1/2 各 **36 passed / 344 PNG / 零 QML warnings**；
-688 PNG、47 ODT + 2 DOCX、5 PDF/export 检查文件和15 image 保存/检查文件已索引。
+最新验证应用 source：`05a264337692830988f9e787a618c45f3955de62`。
+最新验证记录：`.local/table-feature-2026-10-13/checkpoint-final/verification.json`。
+2026-10-13：Table typed API、原官方入口/参数 UI、失效 cell context 防护及真实 Fcitx 回归，
+重新 configure/full build；HIGH Gate **CTest 14/14，556.49s**。
+Writer **13**、Foundation **18**、formatting **24**、input **11**、A11y **8 passed**；
+Design Lab software/offscreen DPR 1/2 各 **43 passed / 364 PNG / 零 QML warnings**。
+728 PNG、47 ODT + 2 DOCX、5 export、15 image 与32 table 保存/检查文件已索引。
 Qt 6.11.2、Dev `f48bd21eb74b0791477f054da186b072e103d642` 与匹配 headers/manifest；
-真实 Wayland/IME 使用私有 DBus/KWin virtual/Fcitx/XDG，owned 临时环境清理核验通过。
-PNG-only API 双层校验 epoch/原生 collapsed text/graphic/read-only/context、文件16 MiB/解码64 MiB；
-原官方 Standard/Insert 菜单/palette、真实 picker mouse/Tab/Return/Escape/目录导航与 Accessible 通过。
-实际 native InsertGraphic、dirty、Undo/Redo/save、移走原 PNG 后 ODT reopen、继续中文输入并再次
-保存重开，以及 corrupt PNG/旧 cursor/readonly 拒绝与原字节保留均通过。独立 ODF oracle 检查
-内嵌 pixels、图片1/0/1、原段落和显式继续输入；没有以命令排队或 screenshot 存在冒充修改。
-修复共享 Classic menu 在 modal 创建后归还 anchor 焦点的问题；菜单关闭再 dispatch，toolbar
-仍直接 dispatch。相邻 Save As/PDF/格式/IME/关闭保护全回归通过。
-物理 HiDPI/native GTK/Vulkan、JPEG/管理/替换/anchor/wrap/保护区、image-specific 在途 helper
-crash **NOT RUN**（通用 helper fault tests 已跑），完整 Classic Human 视觉 **HOLD**。
-新 Image 外部 Review **NOT RUN**；前次 PDF 二审不冒充此次二审。
-负面证据含 UI 测试 null-helper crash（不是应用崩溃）、最初菜单焦点/无效延迟 dispatch、
-Qt Save As 初始选择差异；见 `.local/image-feature-2026-10-13/negative-boundaries.json`。
-后来的 PASS 不覆盖失败；自动预选问题 PARKED，下面记录明确恢复条件。
-六张受控精选 PNG 经既有 publisher prepare 校验并正常 FF 发布，合计364774 bytes：
-[Image manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/8d8a46de715360f569df0be6b43a2f5d46ddb2a1/manifest.json)。
-实际代表 PNG 已查看；完整 CLI dry-run NOT RUN，图片不等于 Human 验收。
-此前 source0d 的 PDF HIGH Gate 14/14、674 PNG/49保存文件/5导出检查及固定 Reviewer source70
-四图/一次澄清为历史 checkpoint，见 parity 和 `.local/pdf-export-feature-2026-10-12/`。
+独立DPR2首次42/43：Qt初始选择错为profile.odt，保存未触发、负面日志保留。
+同source用全新私有XDG配置/数据/cache重验43/43；自动预选一般性修复仍PARKED，
+环境重验不是Core/Qt根因已修复的声明。
+真实 Wayland/Fcitx 使用 private DBus/KWin virtual/XDG，owned 临时环境清理核验通过。
+Table 普通有界工作流：1–32行/列、最多256格，native UInt16参数与双层 epoch/readonly/
+collapsed/graphic/context校验；真实 Standard/Table菜单/palette、默认Return/Tab/Space/
+Accessible/焦点、空/零/超预算 no-blur 输入拒绝、真实文档格线/单元格、Undo/Redo/dirty/
+save/reopen与独立 ODF 原段落/链接/精确格数通过。真实 Fcitx 候选/取消/英文切换与 A1/B1
+中文、文字 Undo/Redo 和保存重开通过；不把模拟 IME 或 candidate rank 猜测计入证明。
+修复 Core 在表格历史/导航后缓存旧 paragraph 的安全边界：没有新 paragraph 时 context
+不可用，replacement/新插入拒绝；不生成假 context、不清 dirty。自动恢复与 Tab dirty
+unknown 仍 PARKED。错误明确区分缺 context/selection/readonly/epoch；Table 完整 Feature/Milestone
+**PARTIAL**，嵌套/保护/结构管理/任意 replacement、物理 HiDPI/native GTK/Vulkan **NOT RUN**。
+完整 Classic Human 视觉 HOLD。PNG/PDF/Save As/格式/输入/保存保护在同 source 重新回归；
+此前 source8d 的 Image Gate、688图与六图 manifest 是历史检查点，不冒充此次身份。
+固定 Reviewer 实际读取 source0ff 四图并提出参数提交测试缺口和误导错误信息；两项已由
+真实 QML/ODF 复核并修复。新 source05a 二审 NOT RUN；Reviewer 不替代执行测试/Human。
+负面证据：`.local/table-feature-2026-10-13/negative-evidence.json`、`ime/negative-1/`、
+`ime/negative-2/` 和 checkpoint-final/dpr-2 的 Qt 自动预选失败；原 stale B1、四个参数失败、测试 caret/异步 enabled 假设失败均保留。
+精选六图经既有 publisher prepare 校验/正常 FF 发布：[Table manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/05a264337692830988f9e787a618c45f3955de62/manifest.json)。
+完整 publisher CLI dry-run NOT RUN；软件 DPR 不代表物理显示器或官方像素等价。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -145,8 +148,30 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 当前 Active Milestone：**Table insertion becomes usable through native cells, Undo/Redo and save/reopen**。
 PNG-only 嵌入普通 v1 已形成 **VERIFIED 有界机器 closure candidate**；不代表完整图片功能。
-最高 READY：表格 typed API 的原生上下文/尺寸/epoch/readonly 双层验证与独立 ODF 回归，再连接
-原官方 Table 入口及本地参数 UI。嵌套/保护/管理和 Human 完整视觉独立保留。
+最高 READY：原官方行/列结构操作的 native enabled 与双层 context/epoch/readonly API及独立 ODF 回归；
+有据且无 native-dialog fallback 才连接真实入口。基本 insertion v1 有界机器 candidate；
+当前阶段及完整 Table 仍 PARTIAL，嵌套/保护/Human 视觉独立保留。
+
+### Table checkpoint 与 Strategic Review — 2026-10-13
+
+本批次新增的是可插入/输入/撤销/保存重开的真实表格，而非假按钮。六个关联 Task 分别
+闭合 typed API、stale native context 防护、Classic UI、有效参数提交、真实 Fcitx 和诊断。
+普通插入 v1 已有机器 closure candidate；完整 Table/Classic/Writer PARTIAL。当前前三瓶颈为
+**表格结构管理、图片管理、Classic 结构/行为**。行/列前后插入原生预检14份ODT的
+格数、A1/B1、history/readonly与原段落/链接已通过；匹配headers的后续状态探针实际观察正文disabled、表格enabled，current-cell/应用双层fence仍需闭合。
+证据 `.local/table-structure-preflight-2026-10-13/verification.json`。下一 READY 沿真实契约扩展，
+不继续无尽 polish，也不凭原生 enabled 或官方 XML 猜测参数。
+
+STATUS: PARKED — 自动 table paragraph 恢复。
+REASON: pinned Core 的 Undo/Redo 后 cell导航可让官方 focused paragraph 保持旧 B1。
+ATTEMPTED: callback67刷新、重新读取官方 API、accessibility reattach；不能安全自动恢复。
+真实用户 selection callback64 与输入能恢复正确内容；没有借隐藏 selection 修改用户状态。
+RESUME WHEN: 官方受支持的准确 cell/paragraph 查询或有界 Core 修复，可通过 A1/B1/IME/history ODF。
+
+STATUS: PARKED — 证明导航 Tab 未修改并解除 unknown。
+REASON: U+0009 同时用于正文制表符/单元格导航/末格加行，现有证据不足以统一归为 Navigation。
+ATTEMPTED: 真实 Tab/ShiftTab、dirty/save、native cells与 ODF；保守 unknown/保存保护继续保留。
+RESUME WHEN: 覆盖上述路径与 save-generation 的明确 native unchanged 证据。
 
 ### Image Feature Gate 与 Strategic Review — 2026-10-13
 
@@ -164,7 +189,7 @@ TableName 为 string。release/Dev 对应处理切片相同，不宣称完整 bi
 **InsertTable 原生 Void result success=false / wasModified=false 仍确实修改文档**，只以
 native ModifiedStatus/ODF作修改证据，不能借 false 清 dirty。官方有选区时会 DelRight；零/缺少
 尺寸会开启原生 dialog，下一 API 必须拒绝。无 native enabled subscription，不伪造状态。
-Table 应用 API/UI **NOT IMPLEMENTED**；原生预检不能代替 Feature。
+该原生预检时应用 API/UI **NOT IMPLEMENTED**；当前有界 API/UI Gate 见上方，预检本身不能代替 Feature。
 
 Save As 自动预选 **PARKED**：REASON：Qt6.11.2 cached fileList 的未过滤index与实际过滤
 Delegate 序列不同；界面seeded filename不证明实际 selected URL。ATTEMPTED：真实模型Ready/

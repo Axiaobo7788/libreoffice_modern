@@ -275,3 +275,14 @@ DPR1 或通信成功代替产品验收。它将旧目标覆盖确认描述成“
 最终 source0d 的 full CTest14/14、DPR1/2 各35/337/零QMLwarnings 是后续机器证据，未再发
 第三轮网页消息。两轮后停止本次 Reviewer 交互，继续独立 Image 产品工作；固定 Reviewer
 可用于后续 Feature checkpoint，长期可靠性与 Human 完整视觉仍 PARTIAL/HOLD。
+
+## 固定 Reviewer 的 Table 增量四图审查 — 2026-10-13
+
+VERIFIED 有界通信/看图：source0ff 的四张受控 dialog/cell/context/高对比窄屏 PNG 实际
+上传至既有 Human指定对话并读取完整回复。发送前封存自评；它指出未提示的蓝色 formatting
+链接、unknown状态、焦点边框，支持实际图像读取，不代表执行代码/测试。
+新增增益：提出最后键入尺寸的 no-blur/Return/TabSpace ODF 缺口，真实测试复现四个失败并修复；
+缺 context 被误报 selection 也经源码/截图确认并纠正。表格IME优先级是已知候选；后来真实
+Fcitx回归由工程侧执行。没有把其局部PASS转为完整Table/Human验收；source05a复审 NOT RUN。
+本次未执行第二次澄清，不无限对话；私有全文、截图、定位及封存自评均留 ignored
+`.local/table-feature-2026-10-13/review/`。独立审查增益仍 PARTIAL，非成熟后台接口。
