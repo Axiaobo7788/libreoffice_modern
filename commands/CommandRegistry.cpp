@@ -40,6 +40,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"edit.undo", "Undo", "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", "Redo", "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
       {"file.save", "Save", "save", ".uno:Save", "Ctrl+S", "File"},
+      {"file.saveAs", "Save As...", "save", ".uno:SaveAs", "Ctrl+Shift+S", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
        "Ctrl+L", "Paragraph", true},
       {"writer.alignCenter", "Center", "align-center", ".uno:CenterPara",
@@ -92,7 +93,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "file.saveAs" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting") continue;
@@ -179,6 +180,11 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
   return true;
 }
 void CommandRegistry::refreshValueAvailability() {
+  // Save As uses the verified local LOK save API, not Core's dialog command.
+  if (auto *saveAs = get("file.saveAs")) {
+    const bool enabled = m_session->ready() && !m_session->savePending() && !m_session->recoveryRequired();
+    if (saveAs->enabled != enabled) { saveAs->enabled = enabled; emit saveAs->stateChanged(); }
+  }
   if (!m_session->ready()) m_nativeParagraphNames.clear();
   // Plain-paragraph width availability is inconsistent in the pinned Core.
   // Keep that path disabled; these identities are verified only for list levels.
@@ -211,6 +217,8 @@ void CommandRegistry::execute(Command *c) {
   const auto &id = c->id;
   if (id == "file.save")
     m_session->save();
+  else if (id == "file.saveAs")
+    emit saveAsRequested();
   else if (id == "edit.copy" || id == "edit.cut")
     m_session->copy(id == "edit.cut");
   else if (id == "edit.paste")
@@ -229,6 +237,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
+      if (c->id == "file.saveAs") { refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting") {
         // Core's EnabledPayload owns native availability, including paragraph
@@ -307,7 +316,7 @@ bool CommandRegistry::dispatchKey(QKeyEvent *event) {
     return false;
   // Reset has an authoritative EnabledPayload contract. Consume an unavailable
   // shortcut without falling through to raw LOK input or inventing availability.
-  if (id == "writer.clearDirectFormatting" && !c->enabled) return true;
+  if ((id == "writer.clearDirectFormatting" || id == "file.saveAs") && !c->enabled) return true;
   // A state callback can lag a preceding Ctrl+A or edit in the same key burst.
   // Keep keyboard intents on the ordered backend path: Core checks the actual
   // current state. UI surfaces still use trigger() and their enabled binding.

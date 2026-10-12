@@ -1,4 +1,5 @@
 #include "document/DocumentSession.h"
+#include "commands/CommandRegistry.h"
 #include "document/ModernDocumentView.h"
 #include "engine/RuntimeManifest.h"
 #include <QCryptographicHash>
@@ -136,6 +137,50 @@ private slots:
     owned.open(QUrl::fromLocalFile(copy));
     QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
     QVERIFY(owned.readOnly() && !owned.dirty());
+  }
+  void saveAsRequestFence() {
+    const auto source = work.path() + "/save-as fence 中文.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
+    auto config = lm::RuntimeConfig::discover(); config.profile = work.path() + "/save-as-fence-profile";
+    lm::DocumentSession owned(config); lm::CommandRegistry commands(&owned);
+    auto *action = commands.get("file.saveAs"); QVERIFY(action && !action->enabled);
+    owned.open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));
+    const auto epoch = owned.documentEpoch(); QTRY_VERIFY(action->enabled);
+    QSignalSpy requested(&commands, &lm::CommandRegistry::saveAsRequested);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy selected(&owned, &lm::DocumentSession::selectionReady);
+    QVERIFY(commands.trigger(action->id)); QCOMPARE(requested.size(), 1);
+    owned.requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QVERIFY(results.isEmpty() && !owned.dirty() && !owned.savePending());
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    owned.paste("Save As fence 中文"); QVERIFY(owned.dirty());
+    owned.saveAs({}, "odt", epoch); QCOMPARE(saved.size(), 1);
+    QVERIFY(!saved.last()[0].toBool() && owned.dirty() && !owned.savePending());
+    owned.saveAs(QUrl::fromLocalFile(source), "docx", epoch); QCOMPARE(saved.size(), 2);
+    QVERIFY(!saved.last()[0].toBool() && owned.dirty());
+    owned.saveAs(QUrl("https://example.invalid/owned.docx"), "docx", epoch); QCOMPARE(saved.size(), 3);
+    QVERIFY(!saved.last()[0].toBool()); QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));
+    owned.open(QUrl::fromLocalFile(source), true); QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.documentEpoch() != epoch && !owned.dirty());
+    const auto target = work.path() + "/fenced target 中文.odt";
+    owned.saveAs(QUrl::fromLocalFile(target), "odt", epoch); QCOMPARE(saved.size(), 4);
+    QVERIFY(!saved.last()[0].toBool() && !QFile::exists(target) && !owned.dirty());
+    owned.paste("Current epoch 中文"); QVERIFY(owned.dirty());
+    owned.saveAs(QUrl::fromLocalFile(target), "odt", owned.documentEpoch());
+    QVERIFY(owned.savePending() && !action->enabled && !commands.trigger(action->id));
+    QKeyEvent shortcut(QEvent::KeyPress, Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(commands.dispatchKey(&shortcut)); QCOMPARE(requested.size(), 1);
+    // Invalid reentry must not emit false and cancel the active request's ack.
+    owned.saveAs({}, "odt", epoch); QCOMPARE(saved.size(), 4);
+    owned.paste(" Later edit"); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 5, 10000);
+    QVERIFY(saved.last()[0].toBool() && owned.dirty());
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(target)); QTRY_VERIFY(action->enabled);
+    owned.save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 6, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.open(QUrl::fromLocalFile(target)); QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!owned.dirty());
+    owned.close(); QTRY_VERIFY(!owned.ready()); QVERIFY(!action->enabled);
   }
   void manifestIntegrityAndCache() {
     const auto root = work.path() + "/manifest runtime";

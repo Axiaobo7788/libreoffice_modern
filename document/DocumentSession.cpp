@@ -589,6 +589,23 @@ void DocumentSession::copy(bool cut) {
         m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
 }
+void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
+  if (savePending()) return; // Do not interrupt another request's confirmation.
+  if (expectedEpoch != m_epoch || !m_ready) {
+    m_error = "The document changed; choose Save As again";
+  } else if (url.isEmpty() || !url.isLocalFile() || url.toLocalFile().isEmpty()) {
+    // An empty URL means in-place Save in the legacy API, never Save As.
+    m_error = "Choose a local filename for Save As";
+  } else if ((format != "odt" && format != "docx") ||
+             QFileInfo(url.toLocalFile()).suffix().toLower() != format) {
+    m_error = "The filename extension must match the selected ODT or DOCX format";
+  } else {
+    save(url);
+    return;
+  }
+  emit changed();
+  emit saved(false);
+}
 void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending())

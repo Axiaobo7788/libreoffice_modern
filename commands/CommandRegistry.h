@@ -51,6 +51,7 @@ public:
   void addSyntheticCommands(int count);
 signals:
   void triggered(QString id);
+  void saveAsRequested();
   void shortcutConflict(QString existing, QString rejected);
 
 private:

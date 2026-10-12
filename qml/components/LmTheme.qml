@@ -41,6 +41,7 @@ QtObject {
         if (!command) return ""
         if (language !== "zh") return command.label
         const labels = { "writer.superscript": "上标", "writer.subscript": "下标", "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴" }
+        if (command.id === "file.saveAs") return "另存为…"
         return labels[command.id] || command.label
     }
     function glyph(id: string): string {

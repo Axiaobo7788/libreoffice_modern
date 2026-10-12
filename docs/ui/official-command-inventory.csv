@@ -16,7 +16,7 @@ menu,/.uno:PickList,9,menuitem,.uno:Reload,Reload,True,,not-implemented,sw/uicon
 menu,/.uno:PickList,10,menuitem,.uno:VersionDialog,Versions...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:VersionDialog"", ""style"": ""text""}"
 menu,/.uno:PickList,11,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:PickList,12,menuitem,.uno:Save,Save,True,file.save,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Save""}"
-menu,/.uno:PickList,13,menuitem,.uno:SaveAs,Save As...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAs""}"
+menu,/.uno:PickList,13,menuitem,.uno:SaveAs,Save As...,True,file.saveAs,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAs""}"
 menu,/.uno:PickList,14,menuitem,.uno:SaveAsRemote,Save Remote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAsRemote"", ""style"": ""text""}"
 menu,/.uno:PickList,15,menuitem,.uno:SaveACopy,Save a Copy...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveACopy"", ""style"": ""text""}"
 menu,/.uno:PickList,16,menuitem,.uno:SaveAll,Save All,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAll"", ""style"": ""text""}"
@@ -664,7 +664,7 @@ standard,,2,toolbaritem,.uno:NewDoc,Templates,False,,not-implemented,sw/uiconfig
 standard,,3,toolbaritem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenFromWriter""}"
 standard,,4,toolbaritem,.uno:OpenRemote,Open Remote...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenRemote"", ""visible"": ""false""}"
 standard,,5,toolbaritem,.uno:Save,Save,True,file.save,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Save""}"
-standard,,6,toolbaritem,.uno:SaveAs,Save As...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SaveAs"", ""visible"": ""false""}"
+standard,,6,toolbaritem,.uno:SaveAs,Save As...,False,file.saveAs,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SaveAs"", ""visible"": ""false""}"
 standard,,7,toolbaritem,.uno:SendMail,Email,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SendMail"", ""visible"": ""false""}"
 standard,,8,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,9,toolbaritem,.uno:EditDoc,Edit Mode,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:EditDoc"", ""visible"": ""false""}"

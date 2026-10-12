@@ -31,6 +31,8 @@ class DocumentSession : public QObject {
       bool textContextValid READ textContextValid NOTIFY textContextChanged)
   Q_PROPERTY(QString error READ error NOTIFY changed)
   Q_PROPERTY(QString title READ title NOTIFY changed)
+  Q_PROPERTY(QUrl documentUrl READ documentUrl NOTIFY changed)
+  Q_PROPERTY(quint64 documentEpoch READ documentEpoch NOTIFY changed)
   Q_PROPERTY(QString runtimeVersion READ runtimeVersion NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
@@ -82,6 +84,8 @@ public:
   void setSelectionHandle(bool start, QPoint twips);
   QString error() const { return m_error; }
   QString title() const { return m_title; }
+  QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
+  quint64 documentEpoch() const { return m_epoch; }
   QString runtimeVersion() const { return m_version; }
   QSize documentSize() const { return m_size; }
   QRectF caret() const { return m_caret; }
@@ -111,6 +115,7 @@ public:
   Q_INVOKABLE void close(bool discardChanges = false);
   Q_INVOKABLE void stop(bool discardChanges = false);
   Q_INVOKABLE void save(const QUrl &url = {});
+  Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
   void command(const QString &uno, const QByteArray &args = {});
   void paste(const QString &text);
   void pasteClipboard();
