@@ -818,6 +818,25 @@ private slots:
     auto *document=window->findChild<QQuickItem *>("documentView"); QVERIFY(document);
     document->forceActiveFocus(); QTRY_VERIFY(document->hasActiveFocus());
     QSignalSpy saved(session.get(),&lm::DocumentSession::saved);
+    // Failure evidence must survive, but a failed modal workflow must not
+    // leave its window or document active in the rest of the shared suite.
+    const auto cleanup = qScopeGuard([&] {
+      auto *dialog=window->property("saveAsDialog").value<QObject *>();
+      if (QTest::currentTestFailed()) {
+        QJsonObject state{{"ready",session->ready()},{"dirty",session->dirty()},
+                         {"savedSignals",saved.size()},{"pickerVisible",dialog && dialog->property("visible").toBool()}};
+        if (dialog) state["selectedFileName"]=QFileInfo(dialog->property("selectedFile").toUrl().toLocalFile()).fileName();
+        QFile file(evidence+"/save-as-failure-state.json");
+        if (file.open(QIODevice::WriteOnly)) file.write(QJsonDocument(state).toJson());
+        for (auto *win:QGuiApplication::allWindows())
+          if (auto *quick=qobject_cast<QQuickWindow *>(win); quick && quick->isVisible())
+            capture(QString("save-as-failure-surface-%1").arg(quick==window ? "application" : "dialog"),true,quick);
+      }
+      if (dialog) QMetaObject::invokeMethod(dialog,"close");
+      if (auto *warning=window->findChild<QObject *>("saveAsFormatWarning")) QMetaObject::invokeMethod(warning,"close");
+      session->close(true);
+      QCoreApplication::processEvents();
+    });
     QPointer<QObject> picker;
     const auto currentPicker = [&]() -> QObject * {
       return window->property("saveAsDialog").value<QObject *>();
@@ -870,6 +889,11 @@ private slots:
       return visit(visit,parent);
     };
     const auto pressButton = [](QQuickItem *button) {
+      // A freshly opened fallback dialog can expose its QObject buttons
+      // before the first frame has laid them out. Click the rendered geometry.
+      button->ensurePolished();
+      QVERIFY(!button->window()->grabWindow().isNull());
+      QVERIFY(button->width()>0 && button->height()>0);
       QTest::mouseClick(button->window(),Qt::LeftButton,{},
                        button->mapToScene(QPointF(button->width()/2,button->height()/2)).toPoint());
     };

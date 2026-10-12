@@ -847,7 +847,7 @@ private slots:
     const auto originalCommands = commands->rowCount();
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
-    QCOMPARE(commands->shortcutCount(), 3016); // Existing 14 + official Ctrl+J and Ctrl+M.
+    QCOMPARE(commands->shortcutCount(), 3017); // Existing 14 + Ctrl+J, Ctrl+M and Save As Ctrl+Shift+S.
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));
