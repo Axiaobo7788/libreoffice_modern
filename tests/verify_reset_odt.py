@@ -71,10 +71,15 @@ def named_parent(name):
 
 parents = {child: parent for parent in content.iter() for child in parent}
 paragraphs = list(content.iter(q("text:p")))
-assert ["".join(p.itertext()) for p in paragraphs] == ["Alpha formatting sample.", "Beta formatting sample."], "changed original text"
+cjk = phase.startswith("cjk-")
+expected_text = ["Alpha 中文样例。 Alpha formatting sample.", "Beta 字体测试。"] if cjk else ["Alpha formatting sample.", "Beta formatting sample."]
+assert ["".join(p.itertext()) for p in paragraphs] == expected_text, "changed original text"
 assert [named_parent(p.get(q("text:style-name"))) for p in paragraphs] == ["LMBodyA", "LMBodyB"], "changed paragraph style identity"
 for name, size in (("LMBodyA", "12pt"), ("LMBodyB", "18pt")):
     assert inherited(name).get(q("fo:font-size")) == size, "modified named style definition"
+if cjk:
+    assert phase in ("cjk-family", "cjk-size", "cjk-undo-size", "cjk-redo-size"), "unknown mixed-script phase"
+    assert [inherited(name).get(q("style:font-size-asian")) for name in ("LMBodyA", "LMBodyB")] == ["20pt", "24pt"], "modified named Asian style definition"
 
 direct = phase in ("direct", "undo", "combined-direct", "combined-undo", "collapsed-direct", "collapsed-undo")
 combined = phase.startswith("combined-")
@@ -109,12 +114,21 @@ for index, paragraph in enumerate(paragraphs):
                 runs.append((child.tail, current))
 
     visit(paragraph, props)
+    if cjk:
+        assert "".join(text for text, _ in runs) == expected_text[index], "incomplete mixed-script run positions"
+    run_offset = 0
     for text, current in runs:
+        start, end = run_offset, run_offset + len(text)
+        run_offset = end
         # Reset at a collapsed caret inside Alpha clears the actual current
         # word, not the other words or the second paragraph. This is the
         # measured pinned-Core contract, including undo/redo of that boundary.
         run_direct = direct or (collapsed and not text.startswith("Alpha"))
-        assert current.get(q("fo:font-size")) == ("18.5pt" if run_direct else ("12pt", "18pt")[index]), "wrong effective font size"
+        uniform_size = run_direct or (cjk and phase in ("cjk-size", "cjk-redo-size"))
+        assert current.get(q("fo:font-size")) == ("18.5pt" if uniform_size else ("12pt", "18pt")[index]), "wrong effective font size"
+        if cjk:
+            assert current.get(q("style:font-size-asian")) == ("18.5pt" if uniform_size else ("20pt", "24pt")[index]), "wrong effective Asian font size"
+            assert faces.get(current.get(q("style:font-name-asian"))) == "Liberation Mono", "wrong effective Asian font family"
         if escapement:
             super_run = phase in ("escapement-super", "escapement-undo") or (phase in ("escapement-collapsed-super", "escapement-mixed-undo") and text.startswith("Alpha"))
             expected = "super 58%" if super_run else "sub 58%" if phase in ("escapement-sub", "escapement-redo", "escapement-mixed-sub") else "0% 100%"
@@ -125,9 +139,14 @@ for index, paragraph in enumerate(paragraphs):
             if struck:
                 assert current.get(q("style:text-line-through-type"), "single") == "single", "wrong line-through type"
         if not no_op:
-            assert current.get(q("fo:language")) == "fr" and current.get(q("fo:country")) == "FR", "lost language"
+            # Identify the controlled French range by document position. A
+            # merged run containing Chinese must not hide lost French metadata.
+            french_start = expected_text[0].find("Alpha formatting sample.")
+            french_overlap = index == 0 and end > french_start and start < french_start + len("Alpha formatting sample.")
+            if not cjk or french_overlap:
+                assert current.get(q("fo:language")) == "fr" and current.get(q("fo:country")) == "FR", "lost language"
             assert current.get(q("fo:font-weight"), "normal") == ("bold" if run_direct else "normal"), "wrong bold reset/undo state"
-            assert faces.get(current.get(q("style:font-name"))) == ("Liberation Mono" if run_direct else "Liberation Serif"), "wrong effective font family"
+            assert faces.get(current.get(q("style:font-name"))) == ("Liberation Mono" if run_direct or cjk else "Liberation Serif"), "wrong effective font family"
     summary.append({"namedStyle": ("LMBodyA", "LMBodyB")[index], "listDepth": depth, "textRuns": len(runs)})
 
 links = [e.get(q("xlink:href")) for e in content.iter(q("text:a"))]

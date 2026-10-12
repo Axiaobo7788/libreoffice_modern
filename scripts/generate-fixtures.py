@@ -113,6 +113,20 @@ for name, readonly in [('reset validation.odt', False), ('readonly reset.odt', T
         if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Different inherited Western/Asian sizes exercise mixed-script selection,
+# not a catalogue-derived guess of the current font or glyph fallback.
+cjk_styles = named_styles.replace('fo:font-size="12pt"', 'fo:font-size="12pt" style:font-size-asian="20pt"').replace('fo:font-size="18pt"', 'fo:font-size="18pt" style:font-size-asian="24pt"')
+cjk_content = reset_content.replace('<text:span text:style-name="LMResetFrench">Alpha ', 'Alpha 中文样例。 <text:span text:style-name="LMResetFrench">Alpha ').replace('<text:span text:style-name="LMResetFrench">Beta formatting sample.</text:span>', 'Beta 字体测试。')
+for name, readonly in [('mixed script formatting.odt', False), ('readonly mixed script.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', cjk_content)
+        z.writestr('styles.xml', cjk_styles)
+        if readonly: z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

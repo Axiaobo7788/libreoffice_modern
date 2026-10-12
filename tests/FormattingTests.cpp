@@ -905,6 +905,54 @@ private slots:
     QTRY_COMPARE(states.value(".uno:CharFontName"), QString("Liberation Mono"));
     QVERIFY(!session->dirty());
   }
+  void mixedScriptFontWorkflow() {
+    open("mixed script formatting.odt");
+    auto *family = commands->get("writer.fontName"), *size = commands->get("writer.fontSize");
+    QVERIFY(family && size);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(family->enabled && size->enabled && family->indeterminate && size->indeterminate);
+    QCOMPARE(states.value(".uno:FontHeight"), QString("0"));
+    QCOMPARE(states.value(".uno:CharFontName"), QString());
+    QVERIFY(!session->dirty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave("cjk-" + phase);
+      const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if (!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(owned, evidence + "/native-cjk-" + phase + ".odt")); }
+    };
+    QVERIFY(commands->setValue(family->id, "Liberation Mono")); barrier();
+    QTRY_COMPARE(family->value, QString("Liberation Mono"));
+    QTRY_VERIFY(size->indeterminate && session->dirty() && !session->dirtyStateUnknown());
+    savePhase("family");
+    QVERIFY(commands->setValue(size->id, "18.5")); barrier();
+    QTRY_COMPARE(size->value, QString("18.5"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); savePhase("size");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(size->indeterminate && session->dirty() && !session->dirtyStateUnknown()); savePhase("undo-size");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(size->value, QString("18.5"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); savePhase("redo-size");
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!family->stateObserved && !size->stateObserved && !family->enabled && !size->enabled);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    // Real user navigation flushes inherited state; no hidden bootstrap or
+    // font-catalogue fallback is added to the application.
+    key(1028 | 0x2000); key(1027);
+    QTRY_COMPARE(family->value, QString("Liberation Mono")); QTRY_COMPARE(size->value, QString("18.5"));
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(!family->indeterminate && !size->indeterminate); QVERIFY(!session->dirty());
+    open("readonly mixed script.odt"); QVERIFY(session->readOnly());
+    for (const auto &id : {QString("writer.fontName"), QString("writer.fontSize")}) {
+      auto *c = commands->get(id);
+      const auto value = id == "writer.fontName" ? QString("Liberation Mono") : QString("18.5");
+      emit session->commandState(c->uno, value);
+      QVERIFY(!c->enabled && !commands->setValue(c->id, value));
+    }
+    QVERIFY(!session->dirty());
+  }
   void readOnlyRejectsFormatting() {
     open("readonly formatting.odt");
     QVERIFY(session->readOnly());

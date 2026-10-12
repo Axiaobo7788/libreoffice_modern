@@ -1044,6 +1044,57 @@ private slots:
     capture("writer-document-switch-viewport");
     document->setZoom(1);
   }
+  void classicMixedScriptFontSelectors() {
+    configure(0, 0, false, false, "en"); window->resize(1440, 900); window->setProperty("designMode", false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/mixed-script 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("mixed script formatting.odt"), owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); }); session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *family = findItem("classic-reference-.uno:CharFontName"), *size = findItem("classic-reference-.uno:FontHeight");
+    QVERIFY(document && family && size); document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier); QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(family->isEnabled() && size->isEnabled() && commands->get("writer.fontName")->indeterminate && commands->get("writer.fontSize")->indeterminate);
+    QTRY_COMPARE(family->property("editText").toString(), QString()); QTRY_COMPARE(size->property("editText").toString(), QString());
+    QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady); session->requestSelection();
+    QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString().trimmed(), QString("Alpha 中文样例。 Alpha formatting sample.\nBeta 字体测试。"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && document->visibleTileCount() > 0 && session->pendingTileCount() == 0, 20000);
+    const auto paper = (document->mapToScene(document->documentToItem(QPointF(0,0)) + QPointF(40,40)) * window->devicePixelRatio()).toPoint();
+    QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper), QColor(Qt::white), 20000); capture("classic-cjk-font-before");
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    const auto enter = [&](const QString &id, const QByteArray &value) {
+      const auto object = "fontSelectorEditor-" + id; auto *editor = findItem(object); QVERIFY(editor);
+      auto *accessible = QAccessible::queryAccessibleInterface(editor); QVERIFY(accessible && accessible->role() == QAccessible::EditableText);
+      QCOMPARE(accessible->text(QAccessible::Name), id == "writer.fontName" ? QString("Font family") : QString("Font size"));
+      const auto count = dispatched.size(); click(object); QTRY_VERIFY(editor->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      for (char ch : value) QTest::keyClick(window, ch);
+      QTest::keyClick(window, Qt::Key_Return); QTRY_COMPARE(dispatched.size(), count + 1); QCOMPARE(dispatched.last()[0].toString(), id);
+      QTRY_COMPARE(commands->get(id)->value, QString::fromLatin1(value)); QTRY_VERIFY(document->hasActiveFocus());
+    };
+    enter("writer.fontName", "Liberation Mono"); enter("writer.fontSize", "18.5");
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000); capture("classic-cjk-font-edited");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate); QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_COMPARE(size->property("editText").toString(), QString("18.5"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved); QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!family->isEnabled() && !size->isEnabled()); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier); QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono")); QTRY_COMPARE(size->property("editText").toString(), QString("18.5"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier); selected.clear(); session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString().trimmed(), QString("Alpha 中文样例。 Alpha formatting sample.\nBeta 字体测试。"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && document->visibleTileCount() > 0 && session->pendingTileCount() == 0, 20000); capture("classic-cjk-font-reopened");
+    session->close(true); session->open(QUrl::fromLocalFile(dir.filePath("readonly mixed script.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly() && !family->isEnabled() && !size->isEnabled());
+    for (auto *field : {family, size}) QVERIFY(QAccessible::queryAccessibleInterface(field)->state().disabled);
+    const auto count = dispatched.size(); QVERIFY(!commands->setValue("writer.fontName", "Liberation Mono") && !commands->setValue("writer.fontSize", "18.5"));
+    QCOMPARE(dispatched.size(), count); QVERIFY(!session->dirty()); capture("classic-cjk-font-readonly");
+  }
   void classicFontSelectors() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
