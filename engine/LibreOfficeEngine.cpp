@@ -252,6 +252,13 @@ void LibreOfficeEngine::save(const QString &path, quint64 request) {
   send(Message::Save,
        {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
+void LibreOfficeEngine::exportPdf(const QString &path, quint64 epoch, quint64 request) {
+  if (epoch != m_epoch) {
+    emit exportedPdf(epoch, request, false);
+    return;
+  }
+  send(Message::ExportPdf, {{"path", path}, {"request", QVariant::fromValue(request)}});
+}
 void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
   send(Message::Viewport,
        {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips}});
@@ -302,6 +309,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::Saved:
     emit saved(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::ExportedPdf:
+    emit exportedPdf(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
     break;
   case Message::Closed:
     emit closed(epoch);

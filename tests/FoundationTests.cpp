@@ -11,6 +11,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQuickWindow>
+#include <QProcess>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSysInfo>
 #include <QTemporaryDir>
@@ -181,6 +183,115 @@ private slots:
     owned.open(QUrl::fromLocalFile(target)); QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
     QVERIFY(!owned.dirty());
     owned.close(); QTRY_VERIFY(!owned.ready()); QVERIFY(!action->enabled);
+  }
+  void pdfExportIdentityAndFailure() {
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source=work.path()+"/export source 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("mixed script formatting.odt"),source));
+    const auto bytes=[](const QString &path) {QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/pdf-profile";
+    lm::DocumentSession owned(config);lm::CommandRegistry commands(&owned);
+    QSignalSpy exported(&owned,&lm::DocumentSession::exportedPdf), saved(&owned,&lm::DocumentSession::saved);
+    owned.exportPdf({},owned.documentEpoch());QCOMPARE(exported.size(),1);QVERIFY(!exported.last()[0].toBool());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    const auto epoch=owned.documentEpoch();const auto url=owned.documentUrl();const auto title=owned.title();
+    for(const auto &target:{QUrl(),QUrl("https://example.invalid/export.pdf"),QUrl::fromLocalFile(work.path()+"/wrong.odt")}) {
+      const auto n=exported.size();owned.exportPdf(target,epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QVERIFY(!owned.dirty());
+    }
+    // A PDF-suffixed alias must never overwrite the editable ODT, even when writable.
+    const auto hard=work.path()+"/export-alias.pdf";
+    std::error_code error;
+    std::filesystem::create_hard_link(std::filesystem::path(QFile::encodeName(source).constData()),std::filesystem::path(QFile::encodeName(hard).constData()),error);
+    QVERIFY2(!error,qPrintable(QString::fromStdString(error.message())));
+    auto n=exported.size();owned.exportPdf(QUrl::fromLocalFile(hard),epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QCOMPARE(bytes(source),original);
+    const auto symlink=work.path()+"/export-symbolic.pdf";QVERIFY(QFile::link(source,symlink));
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(symlink),epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QCOMPARE(bytes(source),original);
+    QSignalSpy selection(&owned,&lm::DocumentSession::selectionReady);
+    commands.trigger("edit.selectAll");owned.requestSelection();QTRY_VERIFY(!selection.isEmpty());
+    owned.paste("PDF export 中文\nSecond line");QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QFile blocker(work.path()+"/pdf-blocker");QVERIFY(blocker.open(QIODevice::WriteOnly));blocker.write("owned blocker");blocker.close();
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(blocker.fileName()+"/fail.pdf"),epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);QVERIFY(!exported.last()[0].toBool() && owned.dirty());
+    // Existing directory passes file-identity checking but Core cannot write a PDF over it.
+    const auto blocked=work.path()+"/blocked.pdf";QVERIFY(QDir().mkpath(blocked));
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(blocked),epoch);
+    QVERIFY(owned.exportPending() && !owned.savePending());QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
+    QVERIFY(!exported.last()[0].toBool() && owned.dirty() && !owned.exportPending());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);
+    const auto target=work.path()+"/exported 中文.PDF";
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(target),epoch);
+    QVERIFY(owned.exportPending() && !commands.get("file.saveAs")->enabled);
+    owned.exportPdf({},epoch);QCOMPARE(exported.size(),n); // Reentry cannot cancel the active ack.
+    QSignalSpy protection(&owned,&lm::DocumentSession::protectedAction);
+    owned.close();QCOMPARE(protection.size(),1);QVERIFY(owned.ready());
+    owned.paste(" Later edit");
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(),QUrl::fromLocalFile(target));
+    QVERIFY(!owned.exportPending() && owned.dirty() && !owned.savePending());QCOMPARE(saved.size(),0);
+    QCOMPARE(owned.documentUrl(),url);QCOMPARE(owned.title(),title);QCOMPARE(bytes(source),original);QVERIFY(bytes(target).startsWith("%PDF-"));
+    owned.save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(owned.documentUrl(),url);QVERIFY(bytes(source)!=original);
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_pdf_export.py"),target,source});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if (const auto evidence=qEnvironmentVariable("LM_EXPORT_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      QVERIFY(QFile::copy(target,evidence+"/pdf-export-snapshot.pdf"));
+      QVERIFY(QFile::copy(source,evidence+"/odt-save-after-pdf.odt"));
+      QFile result(evidence+"/serialization-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
+    }
+    // A clean export also must not manufacture dirty or a save acknowledgement.
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/clean.pdf"),epoch);QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
+    QVERIFY(exported.last()[0].toBool() && !owned.dirty());QCOMPARE(saved.size(),1);QCOMPARE(owned.documentUrl(),url);
+    // Controlled readonly export is a copy, and cannot unlock or modify its source.
+    const auto readonly=dir.filePath("readonly formatting.odt");const auto readonlyBytes=bytes(readonly);
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/interrupted.pdf"),epoch);QVERIFY(owned.exportPending());
+    bool resetObserved=false;
+    const auto observeReset=connect(&owned,&lm::DocumentSession::exportedPdf,this,[&](bool ok,const QUrl &) {
+      if (!ok) resetObserved=!owned.ready() && owned.documentEpoch()!=epoch && !owned.exportPending();
+    });
+    owned.open(QUrl::fromLocalFile(readonly),true);QCOMPARE(exported.size(),n+1);QVERIFY(resetObserved);disconnect(observeReset);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly());
+    QCOMPARE(exported.size(),n+1); // A late old-document ack cannot succeed in the replacement.
+
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/readonly.pdf"),epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool()); // Old epoch.
+    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/readonly.pdf"),owned.documentEpoch());QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
+    QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
+    owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
+  }
+  void pdfExportTimeoutAndCrash() {
+#ifdef Q_OS_UNIX
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/pdf-timeout-profile";
+    lm::DocumentSession owned(config);
+    const auto timeoutSource=work.path()+"/owned timeout source 中文.odt";
+    QVERIFY(QFile::copy(document,timeoutSource));
+    owned.open(QUrl::fromLocalFile(timeoutSource));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    owned.paste("Export timeout unsaved 中文");QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto url=owned.documentUrl();QSignalSpy exported(&owned,&lm::DocumentSession::exportedPdf),saved(&owned,&lm::DocumentSession::saved);
+    const auto pid=pid_t(owned.engineProcessId());QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
+    const auto cleanup=qScopeGuard([&owned,pid]{if(owned.engineProcessId()==pid)::kill(pid,SIGKILL);});
+    owned.exportPdf(QUrl::fromLocalFile(work.path()+"/timeout.pdf"),owned.documentEpoch());QVERIFY(owned.exportPending());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),1,33000);
+    QVERIFY(!exported.last()[0].toBool() && !owned.exportPending() && owned.dirty() && owned.recoveryRequired() && !owned.ready());
+    QCOMPARE(owned.lifecycle(),lm::DocumentSession::TimedOut);QCOMPARE(owned.documentUrl(),url);QCOMPARE(saved.size(),0);QVERIFY(owned.error().contains("unknown"));
+    const auto newest=QUrl::fromLocalFile(work.path()+"/newest recovery 中文.odt");
+    QVERIFY(QFile::copy(document,newest.toLocalFile()));
+    bool reentered=false;
+    const auto reopenDuringReset=connect(&owned,&lm::DocumentSession::changed,this,[&] {
+      if (!reentered && owned.lifecycle()==lm::DocumentSession::Closing) {
+        reentered=true;owned.open(newest,true);
+      }
+    });
+    owned.open(url,true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);disconnect(reopenDuringReset);
+    QVERIFY(reentered);QCOMPARE(owned.documentUrl(),newest);
+    QVERIFY(owned.engineProcessId()!=pid); // Recovery terminates the stalled old helper itself.
+    owned.paste("Crash export unsaved");QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto crashPid=pid_t(owned.engineProcessId());QVERIFY(crashPid>0 && crashPid!=pid);QVERIFY(::kill(crashPid,SIGSTOP)==0);
+    const auto crashCleanup=qScopeGuard([&owned,crashPid]{if(owned.engineProcessId()==crashPid)::kill(crashPid,SIGKILL);});
+    owned.exportPdf(QUrl::fromLocalFile(work.path()+"/crash.pdf"),owned.documentEpoch());QVERIFY(owned.exportPending());QVERIFY(::kill(crashPid,SIGKILL)==0);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);QVERIFY(!exported.last()[0].toBool());
+    QVERIFY(!owned.exportPending() && !owned.ready() && owned.dirty() && owned.recoveryRequired());QCOMPARE(saved.size(),0);QCOMPARE(owned.documentUrl(),newest);
+#else
+    QSKIP("Actual helper signals require Unix; other platforms remain NOT RUN");
+#endif
   }
   void manifestIntegrityAndCache() {
     const auto root = work.path() + "/manifest runtime";

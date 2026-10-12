@@ -63,7 +63,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_flightTicket = 0;
             m_recoveryRequired = m_dirty;
             const bool pending = savePending();
-            m_saveRequest = 0;
+            const bool exporting = exportPending();
+            m_saveRequest = m_exportRequest = 0;
+            if (exporting) emit exportedPdf(false, QUrl::fromLocalFile(m_exportPath));
             if (m_lifecycle != TimedOut) {
               m_lifecycle = error.contains("timed out")      ? TimedOut
                             : error.startsWith("LOK helper") ? Crashed
@@ -163,6 +165,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit saved(ok);
           });
+  connect(m_engine, &LibreOfficeEngine::exportedPdf, this,
+          [this](quint64 e, quint64 request, bool ok) {
+            if (e != m_epoch || !request || request != m_exportRequest || !m_ready) return;
+            m_exportRequest = 0;
+            if (ok) m_error.clear();
+            else m_error = "PDF export failed; output file state may be incomplete";
+            // Do not change editable URL/title, dirty/edit generation or save ack.
+            emit changed();
+            emit exportedPdf(ok, QUrl::fromLocalFile(m_exportPath));
+          });
   connect(m_engine, &LibreOfficeEngine::closed, this, [this](quint64 e) {
     if (e == m_epoch && m_lifecycle == Closing) {
       m_lifecycle = Ready;
@@ -212,6 +224,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (!m_restartAfterStop.isEmpty()) {
               const auto url = m_restartAfterStop;
               m_restartAfterStop.clear();
+              // Transport teardown has finished, including forced termination.
+              // An absent native shutdown ack remains in the failure logs; it
+              // must not send the requested reopen into another timeout loop.
+              m_lifecycle = Stopped;
               QTimer::singleShot(0, this, [this, url] { open(url); });
             }
           });
@@ -232,7 +248,7 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     emit changed();
     return;
   }
-  if ((m_dirty || savePending()) && !discardChanges) {
+  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
     emit protectedAction("open", url);
     return;
   }
@@ -243,6 +259,13 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     return;
   }
   const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
+  if (recovering) {
+    // A timeout can leave the old helper alive or stopped. Reuse the bounded
+    // stop/restart path; sending Open to that old socket is not recovery.
+    stop(true);
+    if (m_restartAfterStop.isEmpty()) m_restartAfterStop = url;
+    return;
+  }
   resetDocument();
   m_lifecycle = recovering ? Recovering : Starting;
   m_path = url.toLocalFile();
@@ -258,7 +281,7 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
   emit changed();
 }
 void DocumentSession::close(bool discardChanges) {
-  if ((m_dirty || savePending()) && !discardChanges) {
+  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
     emit protectedAction("close", {});
     return;
   }
@@ -270,18 +293,22 @@ void DocumentSession::close(bool discardChanges) {
 void DocumentSession::stop(bool discardChanges) {
   if (m_explicitStop)
     return;
-  if ((m_dirty || savePending()) && !discardChanges) {
+  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
     emit protectedAction("stop", {});
     return;
   }
   m_restartAfterStop.clear();
-  resetDocument();
-  m_lifecycle = Closing;
+  // resetDocument emits signals; block reopen reentry before those observers run.
   m_explicitStop = true;
+  m_lifecycle = Closing;
+  resetDocument();
   QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown);
   emit changed();
 }
 void DocumentSession::resetDocument() {
+  const bool interruptedExport = exportPending();
+  const auto interruptedTarget = QUrl::fromLocalFile(m_exportPath);
+  m_exportRequest = 0;
   ++m_epoch;
   ++*m_latest;
   m_ready = false;
@@ -318,6 +345,7 @@ void DocumentSession::resetDocument() {
                             [this, epoch] { m_engine->close(epoch); });
   emit changed();
   emit caretChanged();
+  if (interruptedExport) emit exportedPdf(false, interruptedTarget);
 }
 DocumentSession::CommandSemantics
 DocumentSession::commandSemantics(const QString &uno) {
@@ -589,8 +617,42 @@ void DocumentSession::copy(bool cut) {
         m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
 }
+void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
+  if (exportPending() || savePending()) return;
+  const auto reject = [this, &url](const QString &error) {
+    m_error = error; emit changed(); emit exportedPdf(false, url);
+  };
+  if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
+    reject("The document changed or is unavailable; choose PDF export again"); return;
+  }
+  const auto path = url.toLocalFile();
+  if (url.isEmpty() || !url.isLocalFile() || path.isEmpty() ||
+      QFileInfo(path).suffix().compare("pdf", Qt::CaseInsensitive)) {
+    reject("Choose a local PDF filename"); return;
+  }
+  std::error_code error;
+#ifdef Q_OS_WIN
+  const bool sameFile = std::filesystem::equivalent(path.toStdWString(), m_path.toStdWString(), error);
+#else
+  const bool sameFile = std::filesystem::equivalent(QFile::encodeName(path).constData(), QFile::encodeName(m_path).constData(), error);
+#endif
+  if (path == m_path || sameFile || (error && error != std::errc::no_such_file_or_directory)) {
+    reject("PDF export cannot overwrite the editable document or an unverified file alias"); return;
+  }
+  m_exportRequest = ++m_nextExportRequest; m_exportPath = path; m_error.clear();
+  const auto request = m_exportRequest, epoch = m_epoch;
+  emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, path, epoch, request] { m_engine->exportPdf(path, epoch, request); });
+  QTimer::singleShot(30000, this, [this, epoch, request] {
+    if (epoch != m_epoch || m_exportRequest != request) return;
+    m_exportRequest = 0; m_ready = false; m_recoveryRequired = m_dirty;
+    m_lifecycle = TimedOut;
+    m_error = "PDF export confirmation timed out; output file state is unknown";
+    emit changed(); emit exportedPdf(false, QUrl::fromLocalFile(m_exportPath));
+  });
+}
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
-  if (savePending()) return; // Do not interrupt another request's confirmation.
+  if (savePending() || exportPending()) return; // Do not interrupt another request's confirmation.
   if (expectedEpoch != m_epoch || !m_ready) {
     m_error = "The document changed; choose Save As again";
   } else if (url.isEmpty() || !url.isLocalFile() || url.toLocalFile().isEmpty()) {
@@ -608,7 +670,7 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 }
 void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
-  if (savePending())
+  if (savePending() || exportPending())
     return;
   bool sameFile = path == m_path;
   if (m_readOnly && !sameFile) {

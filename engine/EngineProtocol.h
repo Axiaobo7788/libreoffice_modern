@@ -33,7 +33,9 @@ enum class Message : quint16 {
   SelectionHandle,
   Initialized,
   CancelPaint,
-  EditUnchanged
+  EditUnchanged,
+  ExportPdf,
+  ExportedPdf
 };
 class EngineChannel : public QObject {
   Q_OBJECT

@@ -182,7 +182,7 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
 void CommandRegistry::refreshValueAvailability() {
   // Save As uses the verified local LOK save API, not Core's dialog command.
   if (auto *saveAs = get("file.saveAs")) {
-    const bool enabled = m_session->ready() && !m_session->savePending() && !m_session->recoveryRequired();
+    const bool enabled = m_session->ready() && !m_session->savePending() && !m_session->exportPending() && !m_session->recoveryRequired();
     if (saveAs->enabled != enabled) { saveAs->enabled = enabled; emit saveAs->stateChanged(); }
   }
   if (!m_session->ready()) m_nativeParagraphNames.clear();

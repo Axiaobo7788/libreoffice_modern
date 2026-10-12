@@ -33,6 +33,7 @@ public:
   void copy(bool cut, quint64 intent = 0);
   void selection();
   void save(const QString &path, quint64 request);
+  void exportPdf(const QString &path, quint64 epoch, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
   void refreshTextContext();
   void replaceTextContext(const QString &expected, int cursor, int from,
@@ -52,6 +53,7 @@ signals:
   void selectionReady(quint64 epoch, QString text);
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
   void saved(quint64 epoch, quint64 request, bool success);
+  void exportedPdf(quint64 epoch, quint64 request, bool success);
   void stopped();
   void textContext(quint64 epoch, QByteArray paragraph, int cursor);
   void replacementResult(quint64 epoch, QString error);

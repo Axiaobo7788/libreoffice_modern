@@ -21,6 +21,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
   Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
   Q_PROPERTY(bool savePending READ savePending NOTIFY changed)
+  Q_PROPERTY(bool exportPending READ exportPending NOTIFY changed)
   Q_PROPERTY(bool recoveryRequired READ recoveryRequired NOTIFY changed)
   Q_PROPERTY(Lifecycle lifecycle READ lifecycle NOTIFY changed)
   Q_PROPERTY(
@@ -70,6 +71,7 @@ public:
   enum CommandSemantics { ReadOnly, Navigation, Mutating, Conditional };
   static CommandSemantics commandSemantics(const QString &uno);
   bool savePending() const { return m_saveRequest != 0; }
+  bool exportPending() const { return m_exportRequest != 0; }
   bool recoveryRequired() const { return m_recoveryRequired; }
   Lifecycle lifecycle() const { return m_lifecycle; }
   QString surroundingText() const { return m_contextText; }
@@ -116,6 +118,7 @@ public:
   Q_INVOKABLE void stop(bool discardChanges = false);
   Q_INVOKABLE void save(const QUrl &url = {});
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
+  Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   void command(const QString &uno, const QByteArray &args = {});
   void paste(const QString &text);
   void pasteClipboard();
@@ -130,6 +133,7 @@ signals:
   void commandResult(QByteArray payload);
   void selectionReady(QString text);
   void saved(bool success);
+  void exportedPdf(bool success, QUrl target);
   void contextMenuRequested();
   void selectionGeometry(QByteArray payload);
   void protectedAction(QString action, QUrl target);
@@ -174,6 +178,8 @@ private:
   quint64 m_editGeneration = 0, m_saveGeneration = 0;
   quint64 m_nextSaveRequest = 0, m_saveRequest = 0;
   QString m_savePath;
+  quint64 m_nextExportRequest = 0, m_exportRequest = 0;
+  QString m_exportPath;
   QUrl m_restartAfterStop;
   QString m_contextText;
   int m_contextCursor = -1, m_contextAnchor = -1;

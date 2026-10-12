@@ -6,6 +6,7 @@
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <QAbstractEventDispatcher>
 #include <QDir>
+#include <QFileInfo>
 #include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -470,6 +471,15 @@ void LibreOfficeWorker::save(const QString &path, quint64 request) {
                    "TakeOwnership"));
   else
     emit saved(m_epoch, request, false);
+}
+void LibreOfficeWorker::exportPdf(const QString &path, quint64 epoch, quint64 request) {
+  // Store a copy. TakeOwnership would move the editable document to a PDF
+  // location and incorrectly reset Core's native modified state.
+  const bool ok = request && epoch == m_epoch && m_document &&
+      QFileInfo(path).suffix().compare("pdf", Qt::CaseInsensitive) == 0 &&
+      m_document->pClass->saveAs(m_document.get(),
+          QUrl::fromLocalFile(path).toEncoded().constData(), "pdf", nullptr);
+  emit exportedPdf(epoch, request, ok);
 }
 void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
   if (auto *d = m_document.get()) {
