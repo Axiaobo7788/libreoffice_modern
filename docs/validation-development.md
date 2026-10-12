@@ -202,6 +202,15 @@ Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publishe
 
 ## 可移植质量门禁与新目录恢复
 
+非视觉测试 checkpoint 的索引可显式记录 `visualBaselineSource`，保留既有两 DPR
+视觉基线的原始 source，而 `sourceCommit` 和完整 CTest 必须属于新的行为验证。
+恢复审计只允许该视觉 source 为当前 source 的真实祖先，且应用、构建、资源、fixture、
+Design Lab 均未改变；目前仅允许 `ValidationTests.cpp` 和 `verify_table_insertion.py`
+这两个非绘制测试消费者，以及原有文档/静态治理路径。未知路径继续拒绝复用。
+原截图 SHA256、实际 DPR、完整覆盖、warning 和失败检查均保留；输出明确标记
+`visualEvidenceReused`，不将旧图或旧 DPR2 执行冒充新源码运行。负向恢复测试覆盖
+生产、构建、Design Lab、fixture 改变、缺失祖先、失败的新 CTest、损坏图和 warning。
+
 [Static quality 工作流](../.github/workflows/static-quality.yml) 仅检查 tracked 文档、
 固定资源身份、恢复失败路径与实际 Mermaid 语法。无需私人 runtime、桌面或上传资产。
 2026-10-11 本地等价执行 VERIFIED；GitHub Actions **NOT RUN**，不以 YAML 解析或

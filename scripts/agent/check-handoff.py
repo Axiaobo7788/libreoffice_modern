@@ -209,6 +209,27 @@ def latest_evidence(root, state, source, errors, required):
         data = json.loads(index.read_text())
         if data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or data.get('testResult') != 'PASS':
             errors.append('Current evidence schema/source/result mismatch')
+        # A nonvisual test addition needs new behavior evidence, but does not
+        # turn the earlier, unchanged rendered pixels into new-source captures.
+        visual_source = data.get('visualBaselineSource', source)
+        reused_visual_paths = []
+        if visual_source != source:
+            try:
+                if (not isinstance(visual_source, str) or not re.fullmatch(r'[a-f0-9]{40}', visual_source) or
+                        subprocess.run(['git', 'merge-base', '--is-ancestor', visual_source, source],
+                                       cwd=root, capture_output=True).returncode != 0):
+                    raise ValueError('Visual baseline must be a known ancestor of current source')
+                reused_visual_paths = git(root, 'diff', '--name-only', visual_source, source).splitlines()
+                # Fail closed on production, build, fixtures, resources and
+                # Design Lab changes. These two test consumers do not draw UI;
+                # the complete current CTest below still validates both.
+                affected = set(application_paths(reused_visual_paths)) - {
+                    'tests/ValidationTests.cpp', 'tests/verify_table_insertion.py'}
+                if affected:
+                    raise ValueError('Visual baseline reuse crosses changed application/visual paths: ' +
+                                     ', '.join(sorted(affected)))
+            except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+                errors.append(str(exc))
         log = read_record(index.parent, data['ctest'])
         if log:
             text = log.read_text()
@@ -241,7 +262,7 @@ def latest_evidence(root, state, source, errors, required):
             if report_path:
                 reports_checked += 1
                 report = json.loads(report_path.read_text())
-                if (report.get('sourceCommit') != source or report.get('qmlWarnings') != [] or
+                if (report.get('sourceCommit') != visual_source or report.get('qmlWarnings') != [] or
                     report.get('dpr') != run['dpr'] or report.get('captures') != expected_captures or
                     len(report.get('images', [])) != expected_captures):
                     errors.append('Current Design Lab capture identity/count/warnings mismatch')
@@ -263,6 +284,9 @@ def latest_evidence(root, state, source, errors, required):
                     errors.append('Current evidence PNG/dimensions mismatch')
     status = 'BLOCKED' if len(errors) > initial_error_count else ('PARTIAL' if missing else 'VERIFIED')
     return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+            'visualBaselineSource': visual_source if index.is_file() else None,
+            'visualEvidenceReused': bool(index.is_file() and visual_source != source),
+            'visualBaselineChangedPaths': reused_visual_paths if index.is_file() else [],
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 

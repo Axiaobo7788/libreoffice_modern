@@ -68,6 +68,75 @@ class EvidenceTests(unittest.TestCase):
         self.data['sourceCommit'] = 'b' * 40
         self.check()
 
+    def baseline_fixture(self, changed='tests/ValidationTests.cpp'):
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=self.root, text=True).strip()
+        git('init', '-q')
+        git('config', 'user.name', 'Recovery test')
+        git('config', 'user.email', 'recovery@example.invalid')
+        git('commit', '--allow-empty', '-qm', 'visual baseline')
+        baseline = git('rev-parse', 'HEAD')
+        path = self.root / changed
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('controlled test change\n')
+        git('add', changed)
+        git('commit', '-qm', 'current behavior source')
+        self.source = git('rev-parse', 'HEAD')
+        self.data['sourceCommit'] = self.source
+        self.data['visualBaselineSource'] = baseline
+        for run in self.data['designLabRuns']:
+            p = self.root / run['report']['file']
+            report = json.loads(p.read_text())
+            report['sourceCommit'] = baseline
+            run['report'] = self.record(run['report']['file'], json.dumps(report))
+        return baseline
+
+    def test_nonvisual_test_reuses_explicit_ancestor_visual_baseline(self):
+        baseline = self.baseline_fixture()
+        result = self.check(expected='VERIFIED')
+        self.assertTrue(result['visualEvidenceReused'])
+        self.assertEqual(result['visualBaselineSource'], baseline)
+        self.assertEqual(result['visualBaselineChangedPaths'], ['tests/ValidationTests.cpp'])
+        self.assertEqual(result['checkedScreenshotHashes'], 462)
+
+    def test_visual_baseline_rejects_production_change(self):
+        self.baseline_fixture('document/DocumentSession.cpp')
+        self.check()
+
+    def test_visual_baseline_rejects_design_test_change(self):
+        self.baseline_fixture('tests/DesignLabTests.cpp')
+        self.check()
+
+    def test_visual_baseline_rejects_fixture_change(self):
+        self.baseline_fixture('scripts/generate-fixtures.py')
+        self.check()
+
+    def test_visual_baseline_rejects_build_change(self):
+        self.baseline_fixture('CMakeLists.txt')
+        self.check()
+
+    def test_visual_baseline_rejects_missing_ancestor(self):
+        self.baseline_fixture()
+        self.data['visualBaselineSource'] = '0' * 40
+        self.check()
+
+    def test_visual_baseline_does_not_accept_failed_current_ctest(self):
+        self.baseline_fixture()
+        self.data['ctest'] = self.record('failed.txt', '92% tests passed out of 13')
+        self.check()
+
+    def test_visual_baseline_retains_hash_and_warning_checks(self):
+        self.baseline_fixture()
+        original_hash = self.data['screenshots'][0]['sha256']
+        self.data['screenshots'][0]['sha256'] = '0' * 64
+        self.check()
+        self.data['screenshots'][0]['sha256'] = original_hash
+        run = self.data['designLabRuns'][0]
+        report = json.loads((self.root / run['report']['file']).read_text())
+        report['qmlWarnings'] = ['binding error']
+        run['report'] = self.record(run['report']['file'], json.dumps(report))
+        self.check()
+
     def test_missing_optional_index(self):
         result = audit.latest_evidence(self.root, '最新验证记录：`absent.json`', self.source, [], False)
         self.assertEqual(result['status'], 'PARTIAL')
