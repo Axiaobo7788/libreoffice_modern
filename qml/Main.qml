@@ -200,6 +200,24 @@ LmApplicationWindow {
         }
     }
     LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent } }
+    // Qt's fallback commits its filename on editingFinished, while its Save
+    // button can accept before that editor loses focus. Commit an active
+    // editable field before a click elsewhere in our modal picker. This uses
+    // public Item/focus/pointer APIs; the native platform dialog is unaffected.
+    TapHandler {
+        parent: Overlay.overlay
+        enabled: root.saveAsOpen || root.pdfExportOpen
+        gesturePolicy: TapHandler.DragThreshold // passive; preserve button clicks
+        onPressedChanged: {
+            if (!pressed) return
+            const editor = root.activeFocusItem
+            if (!editor || typeof editor.text !== "string" || editor.readOnly !== false) return
+            const local = editor.mapFromItem(parent, point.position.x, point.position.y)
+            if (editor.contains(local)) return
+            const next = editor.nextItemInFocusChain()
+            if (next && next !== editor) next.forceActiveFocus(Qt.MouseFocusReason)
+        }
+    }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     Component { id: saveAsComponent; FileDialog {
         id: picker; objectName: pdfExportMode ? "pdfExportDialog" : "saveAsDialog"
