@@ -21,6 +21,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Character", true},
       {"writer.underline", "Underline", "underline", ".uno:Underline", "Ctrl+U",
        "Character", true},
+      {"writer.strikeout", "Strikethrough", "strikeout", ".uno:Strikeout", "", "Character", true},
       {"writer.clearDirectFormatting", "Clear Direct Formatting", "clear-format", ".uno:ResetAttributes", "Ctrl+M", "Character"},
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
@@ -89,7 +90,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->requiresValue || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting") continue;
@@ -182,7 +183,7 @@ void CommandRegistry::refreshValueAvailability() {
   const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
                            (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
   for (auto *c : m_commands) {
-    const bool nativeToggle = c->id == "writer.bullets" || c->id == "writer.numbering" ||
+    const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
                                     c->id.startsWith("writer.indent") || c->id == "writer.clearDirectFormatting";
@@ -239,7 +240,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         emit c->stateChanged();
         continue;
       }
-      if (c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "writer.strikeout" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align")) {
         // Official IsActivePayload is a native boolean; do not infer state
         // from a fixture or optimistically invert it after dispatch.

@@ -1680,6 +1680,74 @@ private slots:
     QVERIFY(!commands->get("writer.bullets")->checked);
     QVERIFY(a->state().disabled && d->state().disabled); capture("classic-list-indent-readonly");
   }
+  void classicStrikeoutWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned=temporary.path()+"/strikethrough 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("reset validation.odt"),owned));
+    auto closeOwned=qScopeGuard([&]{session->close(true);});
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *button=findItem("tool-writer.strikeout"); auto *bar=findItem("classicFormatToolbar"); auto *strike=commands->get("writer.strikeout");
+    QVERIFY(document && button && bar && strike);
+    auto *accessible=QAccessible::queryAccessibleInterface(button); QVERIFY(accessible);
+    const auto check=[&](bool active) {
+      QTRY_VERIFY(strike->stateObserved && button->isEnabled());
+      QTRY_COMPARE(strike->checked,active); QTRY_COMPARE(button->property("checked").toBool(),active);
+      QVERIFY(accessible->state().checkable && !accessible->state().disabled);
+      QCOMPARE(accessible->state().checked,active);
+      QCOMPARE(accessible->text(QAccessible::Name),QString("Strikethrough"));
+    };
+    check(false); document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection(); QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(),10000);
+    QCOMPARE(selection.last()[0].toString().trimmed(),QString("Alpha formatting sample.\nBeta formatting sample."));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs()>=0 && document->visibleTileCount()>0 && session->pendingTileCount()==0,20000);
+    const auto paper = (document->mapToScene(document->documentToItem(QPointF(0,0))+QPointF(40,40))*window->devicePixelRatio()).toPoint();
+    QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper),QColor(Qt::white),20000);
+    // A selection text reply and the first tile do not flush deferred native
+    // formatting callbacks. Wait for Core's actual mixed state before evidence.
+    QTRY_VERIFY(commands->get("writer.fontSize")->stateObserved && commands->get("writer.fontSize")->indeterminate);
+    QTRY_VERIFY(commands->get("writer.fontSize")->value.isEmpty());
+    capture("classic-strikeout-before");
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    click(button->objectName()); check(true); QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(dispatched.size(),1); QCOMPARE(dispatched.last()[0].toString(),strike->id);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-strikeout-on");
+    button->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);
+    QVERIFY(!button->hasActiveFocus()); QTest::keyClick(window,Qt::Key_Tab); QTRY_VERIFY(button->hasActiveFocus());
+    auto count=dispatched.size(); QTest::keyClick(window,Qt::Key_Space); QTRY_COMPARE(dispatched.size(),count+1); check(false);
+    document->forceActiveFocus(); QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier); check(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-strikeout-undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); check(false);
+    button->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE(dispatched.size(),count+1); check(true);
+    auto *actions=accessible->actionInterface(); QVERIFY(actions && actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    count=dispatched.size(); actions->doAction(QAccessibleActionInterface::pressAction()); QTRY_COMPARE(dispatched.size(),count+1); check(false);
+    document->forceActiveFocus(); QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier); check(true);
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!button->isEnabled() && !strike->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); check(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-strikeout-reopened");
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10); check(true); checkLabels(window->contentItem());
+    }
+    configure(0,2,false,true,"zh");
+    for(const int width:{800,390}) { window->resize(width,760); QTest::qWait(20); revealFormatEntries(button,button,bar); check(true); checkLabels(window->contentItem()); }
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_M,Qt::ControlModifier); check(false);
+    count=dispatched.size(); QTest::keyClick(window,Qt::Key_Escape); QCOMPARE(dispatched.size(),count);
+    configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
+    session->close(true); session->open(QUrl::fromLocalFile(dir.filePath("readonly reset.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->readOnly() && !button->isEnabled() && accessible->state().disabled);
+    count=dispatched.size(); click(button->objectName()); actions->doAction(QAccessibleActionInterface::pressAction());
+    QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-strikeout-readonly");
+  }
   void classicClearDirectFormattingWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
@@ -1708,6 +1776,8 @@ private slots:
     QTRY_COMPARE(commands->get("writer.fontSize")->value,QString("18.5"));
     QTRY_VERIFY(commands->get("writer.bold" )->enabled);
     QVERIFY(commands->trigger("writer.bold")); QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(commands->get("writer.strikeout")->enabled);
+    QVERIFY(commands->trigger("writer.strikeout")); QTRY_VERIFY(commands->get("writer.strikeout")->checked);
     QTRY_VERIFY(commands->get("writer.alignCenter" )->enabled);
     QVERIFY(commands->trigger("writer.alignCenter")); QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
     QTRY_VERIFY(commands->get("writer.bullets" )->enabled);
@@ -1723,7 +1793,7 @@ private slots:
       QTRY_VERIFY(button->isEnabled() && reset->stateObserved);
       QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate && commands->get("writer.fontSize")->value.isEmpty());
       QTRY_COMPARE(commands->get("writer.fontName")->value,QString("Liberation Serif"));
-      QTRY_VERIFY(!commands->get("writer.bold")->checked && commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
+      QTRY_VERIFY(!commands->get("writer.bold")->checked && !commands->get("writer.strikeout")->checked && commands->get("writer.alignLeft")->checked && commands->get("writer.lineSpacing1")->checked);
       QTRY_VERIFY(commands->get("writer.bullets")->checked && commands->get("writer.indentDecrease")->enabled);
     };
     checkReset(); QCOMPARE(dispatched.size(),1);

@@ -1,4 +1,4 @@
-"""Independent saved-ODF assertions for the controlled ResetAttributes workflow.
+"""Independent saved-ODF assertions for controlled ResetAttributes/Strikeout workflows.
 
 Invoked by the native QTest, so language/link/text regressions fail CTest rather
 than depending on an optional manual inspection of an evidence directory.
@@ -80,6 +80,7 @@ direct = phase in ("direct", "undo", "combined-direct", "combined-undo", "collap
 combined = phase.startswith("combined-")
 collapsed = phase.startswith("collapsed-")
 no_op = phase == "no-op"
+strike = phase.startswith("strike-")
 summary = []
 for index, paragraph in enumerate(paragraphs):
     props = properties(defaults["paragraph"]) if "paragraph" in defaults else {}
@@ -113,6 +114,11 @@ for index, paragraph in enumerate(paragraphs):
         # measured pinned-Core contract, including undo/redo of that boundary.
         run_direct = direct or (collapsed and not text.startswith("Alpha"))
         assert current.get(q("fo:font-size")) == ("18.5pt" if run_direct else ("12pt", "18pt")[index]), "wrong effective font size"
+        if combined or strike:
+            struck = direct if combined else ((phase.endswith("on") or phase == "strike-redo") or (phase in ("strike-collapsed", "strike-mixed-undo") and text.startswith("Alpha")))
+            assert current.get(q("style:text-line-through-style"), "none") == ("solid" if struck else "none"), "wrong saved strikethrough state"
+            if struck:
+                assert current.get(q("style:text-line-through-type"), "single") == "single", "wrong line-through type"
         if not no_op:
             assert current.get(q("fo:language")) == "fr" and current.get(q("fo:country")) == "FR", "lost language"
             assert current.get(q("fo:font-weight"), "normal") == ("bold" if run_direct else "normal"), "wrong bold reset/undo state"

@@ -6,7 +6,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Eighteen exact shared registry mappings and Qt Open; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; new/export/print/insert controls unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark and three selector positions; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/alignment; native font family/size and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
@@ -344,3 +344,27 @@ failures are preserved; the latter was fixed by real scrollbar positioning, with
 weakening geometry assertions or changing product layout. Exact full regression source
 and results remain in STATE. Tables/protection/RTL/complex scripts are NOT RUN; the
 complete formatting Milestone and Classic product remain PARTIAL.
+
+
+### Native Strikethrough — 2026-10-12
+
+The existing official `.uno:Strikeout` Formatting and Format > Text entries now share
+`writer.strikeout`, the original Colibre SVG and official Strikethrough label.
+[25.8.3.2 SvxCrossedOutItem](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)
+Toggle and Kit IsActivePayload support argument-free dispatch and native checked state;
+no new shortcut or JSON argument is invented. Invalid/absent state, readonly, context loss
+and helper lifecycle disable it. XML/order/visibility/source hashes stay unchanged.
+
+Native on/off, cursor and mixed range semantics, collapsed current-word behavior,
+Undo/Redo, dirty, save/reopen and serialized single-line attributes are checked with the
+same independent ODF preservation checker. Original text, named styles, inherited
+font family/size, fr-FR and hyperlink must survive. A mixed selection is the measured
+native false state, not a claim that all its text is unformatted. Clear Direct Formatting
+combination regression now includes Strikethrough and must remove/undo/redo it correctly.
+
+Actual QML mouse/keyboard traversal/Space/Return/Accessible, Undo/Redo, save/reopen,
+readonly, two skins/three densities/Light-Dark/high-contrast Chinese/800-390 widths were
+run; exact candidate full regression identity is in STATE. The original failed redo
+ODF expectation is preserved: native redo restores solid, so the phase oracle was
+corrected rather than weakening the saved-attribute assertion. Full double-line/custom,
+protection, RTL and complex scripts remain NOT RUN; complete Classic/Writer stays PARTIAL.

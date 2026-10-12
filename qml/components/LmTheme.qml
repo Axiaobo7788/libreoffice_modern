@@ -40,12 +40,12 @@ QtObject {
     function commandLabel(command: QtObject): string {
         if (!command) return ""
         if (language !== "zh") return command.label
-        const labels = { "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴" }
+        const labels = { "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴" }
         return labels[command.id] || command.label
     }
     function glyph(id: string): string {
         switch (id) {
-        case "clear-format": return "A⌫"; case "bold": return "B"; case "italic": return "I"; case "underline": return "U";
+        case "strikeout": return "S̶"; case "clear-format": return "A⌫"; case "bold": return "B"; case "italic": return "I"; case "underline": return "U";
         case "undo": return "↶"; case "redo": return "↷"; case "save": return "↓";
         case "align-left": return "≡‹"; case "align-center": return "≡"; case "align-right": return "›≡"; case "align-justify": return "☰";
         case "style": return "H₁"; case "copy": return tr("Copy", "复制"); case "cut": return tr("Cut", "剪切"); case "paste": return tr("Paste", "粘贴");

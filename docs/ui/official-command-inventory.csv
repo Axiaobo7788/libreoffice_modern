@@ -268,7 +268,7 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,0,menuitem,.uno:Bold,Bold,True,writer.
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,1,menuitem,.uno:Italic,Italic,True,writer.italic,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Italic""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,2,menuitem,.uno:UnderlineSingle,Single Underline,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UnderlineSingle""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,3,menuitem,.uno:UnderlineDouble,Double Underline,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UnderlineDouble""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,4,menuitem,.uno:Strikeout,Strikethrough,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Strikeout""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,4,menuitem,.uno:Strikeout,Strikethrough,True,writer.strikeout,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Strikeout""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,5,menuitem,.uno:Overline,Overline,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Overline""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,6,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,7,menuitem,.uno:SuperScript,Superscript,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SuperScript""}"
@@ -741,7 +741,7 @@ format,,13,toolbaritem,.uno:Bold,Bold,True,writer.bold,connected,sw/uiconfig/swr
 format,,14,toolbaritem,.uno:Italic,Italic,True,writer.italic,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Italic""}"
 format,,15,toolbaritem,.uno:Underline,Underline,True,writer.underline,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Underline""}"
 format,,16,toolbaritem,.uno:UnderlineDouble,Double Underline,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:UnderlineDouble"", ""visible"": ""false""}"
-format,,17,toolbaritem,.uno:Strikeout,Strikethrough,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Strikeout""}"
+format,,17,toolbaritem,.uno:Strikeout,Strikethrough,True,writer.strikeout,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Strikeout""}"
 format,,18,toolbaritem,.uno:Overline,Overline,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Overline"", ""visible"": ""false""}"
 format,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,20,toolbaritem,.uno:SuperScript,Superscript,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SuperScript""}"

@@ -44,7 +44,7 @@ class FormattingTests : public QObject {
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -306,6 +306,56 @@ private slots:
     for (const auto &id : ids) QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
     QVERIFY(!session->dirty());
   }
+  void strikeoutWorkflow() {
+    open("reset validation.odt");
+    auto *strike = commands->get("writer.strikeout");
+    QVERIFY(strike && strike->checkable && !strike->requiresValue);
+    QCOMPARE(strike->label, QString("Strikethrough"));
+    QTRY_VERIFY(strike->stateObserved && strike->enabled && !strike->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase) {
+      const auto count=saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count+1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave("strike-"+phase);
+      const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if (!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(owned,evidence+"/native-strike-"+phase+".odt")); }
+    };
+    for(const auto &phase:{QString("on"),QString("undo"),QString("redo"),QString("off")}) {
+      const auto id=phase=="undo"?QString("edit.undo"):phase=="redo"?QString("edit.redo"):strike->id;
+      QTRY_VERIFY(commands->get(id)->enabled); QVERIFY(commands->trigger(id)); barrier();
+      QTRY_COMPARE(strike->checked,phase=="on" || phase=="redo");
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown()); savePhase(phase);
+    }
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!strike->enabled && !strike->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); barrier();
+    QTRY_VERIFY(strike->enabled && !strike->checked); QVERIFY(!session->dirty());
+    key(1028|0x2000); key(1027); // caret inside Alpha, not a selection
+    QVERIFY(commands->trigger(strike->id)); barrier(); QTRY_VERIFY(strike->checked);
+    savePhase("collapsed");
+    key(1029|0x2000); QTRY_VERIFY(!strike->checked); // unformatted Beta
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    // Official IsActivePayload reports false for this mixed range, not a
+    // fabricated uniform assertion or a synthetic checked state.
+    QTRY_VERIFY(strike->stateObserved && strike->enabled && !strike->checked);
+    QVERIFY(commands->trigger(strike->id)); barrier(); QTRY_VERIFY(strike->checked);
+    savePhase("mixed-on");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QVERIFY(commands->trigger("edit.selectAll")); barrier(); QTRY_VERIFY(!strike->checked);
+    savePhase("mixed-undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY(strike->checked);
+    QVERIFY(commands->trigger("writer.clearDirectFormatting")); barrier(); QTRY_VERIFY(!strike->checked);
+    savePhase("clear");
+    emit session->commandState(".uno:Strikeout","invalid");
+    QVERIFY(!strike->stateObserved && !strike->enabled && !strike->checked && !commands->trigger(strike->id));
+    session->close(true); QVERIFY(!strike->enabled && !strike->stateObserved && strike->value.isEmpty());
+    open("readonly reset.odt"); strike=commands->get("writer.strikeout");
+    QVERIFY(session->readOnly() && !strike->enabled && !commands->trigger(strike->id));
+    emit session->commandState(".uno:Strikeout","true");
+    QVERIFY(!strike->enabled && !commands->trigger(strike->id)); QVERIFY(!session->dirty());
+  }
   void clearDirectFormattingWorkflow() {
     open("reset validation.odt");
     auto *reset = commands->get("writer.clearDirectFormatting");
@@ -325,6 +375,9 @@ private slots:
     QTRY_VERIFY(commands->get("writer.bold" )->enabled);
     QVERIFY(commands->trigger("writer.bold")); barrier();
     QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(commands->get("writer.strikeout")->enabled);
+    QVERIFY(commands->trigger("writer.strikeout")); barrier();
+    QTRY_VERIFY(commands->get("writer.strikeout")->checked);
     QTRY_VERIFY(commands->get("writer.alignCenter" )->enabled);
     QVERIFY(commands->trigger("writer.alignCenter")); barrier();
     QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
@@ -348,6 +401,7 @@ private slots:
       QTRY_COMPARE(commands->get("writer.fontSize")->value, direct ? QString("18.5") : QString());
       QTRY_COMPARE(commands->get("writer.fontName")->value, direct ? QString("Liberation Mono") : QString("Liberation Serif"));
       QTRY_COMPARE(commands->get("writer.bold")->checked, direct);
+      QTRY_COMPARE(commands->get("writer.strikeout")->checked, direct);
       QTRY_COMPARE(commands->get("writer.alignCenter")->checked, direct);
       QTRY_COMPARE(commands->get("writer.lineSpacing15")->checked, direct);
       // Pinned Core clears direct character/paragraph attributes but keeps
@@ -912,6 +966,7 @@ private slots:
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
     for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
       QTRY_VERIFY(commands->get(id)->stateObserved && commands->get(id)->enabled);
+    QTRY_VERIFY(commands->get("writer.strikeout")->enabled && commands->get("writer.strikeout")->stateObserved);
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
@@ -921,6 +976,7 @@ private slots:
     QVERIFY(!size->enabled && !family->enabled);
     QVERIFY(!size->stateObserved && !family->stateObserved);
     QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
+    QVERIFY(!commands->get("writer.strikeout")->enabled && !commands->get("writer.strikeout")->stateObserved && !commands->get("writer.strikeout")->checked);
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})
