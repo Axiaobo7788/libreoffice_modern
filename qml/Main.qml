@@ -31,6 +31,8 @@ LmApplicationWindow {
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
     property QtObject imageInsertionDialog: null
     readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
+    property alias tableInsertionDialog: tableDialog
+    readonly property bool tableInsertionOpen: tableDialog.visible
     property string exportNotice: ""
     property double exportNoticeEpoch: -1
     function requestProtection(action, target) {
@@ -44,9 +46,16 @@ LmApplicationWindow {
         else if (action === "stop") documentSession.stop(discard)
         else if (action === "quit") { documentSession.close(discard); allowWindowClose = true; root.close() }
     }
+    function requestTableInsertion() {
+        const command = commandRegistry.get("writer.insertTable")
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        tableDialog.requestEpoch = documentSession.documentEpoch
+        tableColumns.value = 2; tableRows.value = 2
+        tableDialog.open()
+    }
     function requestImageInsertion() {
         const command = commandRegistry.get("writer.insertImage")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
         const picker = imageInsertionComponent.createObject(root, {requestEpoch: documentSession.documentEpoch})
         if (!picker) return
         root.imageInsertionDialog = picker
@@ -56,21 +65,21 @@ LmApplicationWindow {
     }
     function requestSaveAs() {
         const command = commandRegistry.get("file.saveAs")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible) return
         openSaveAsPicker(documentSession.documentUrl,
                          documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
                          documentSession.documentEpoch)
     }
     function requestPdfExport() {
         const command = commandRegistry.get("file.exportPdf")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
         const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.exportNotice = ""
         openFilePicker(target, "pdf", documentSession.documentEpoch, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
     function openFilePicker(target, format, epoch, pdf) {
-        if (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
+        if (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
@@ -87,7 +96,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -95,6 +104,7 @@ LmApplicationWindow {
     }
     Connections {
         target: commandRegistry
+        function onInsertTableRequested() { root.requestTableInsertion() }
         function onInsertImageRequested() { root.requestImageInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
         function onExportPdfRequested() { root.requestPdfExport() }
@@ -115,6 +125,7 @@ LmApplicationWindow {
                 : LmTheme.tr("PDF exported.", "PDF 已导出。")) : ""
         }
         function onChanged() {
+            if (root.tableInsertionOpen && (!documentSession.ready || tableDialog.requestEpoch !== documentSession.documentEpoch)) tableDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
             if (root.imageInsertionOpen && (!documentSession.ready ||
                 imageInsertionDialog.requestEpoch !== documentSession.documentEpoch)) imageInsertionDialog.close()
@@ -136,13 +147,13 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; context: Qt.ApplicationShortcut; onActivated: palette.open() }
-    Shortcut { sequence: "Ctrl+O"; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -231,6 +242,65 @@ LmApplicationWindow {
         onActivated: root.activeFocusItem.click()
     }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    LmDialog {
+        id: tableDialog; objectName: "tableInsertionDialog"; anchors.centerIn: parent
+        property double requestEpoch: -1
+        readonly property bool dimensionsValid: tableRows.value * tableColumns.value <= 256
+        title: LmTheme.tr("Insert Table", "插入表格")
+        width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton
+        onOpened: tableColumns.forceActiveFocus()
+        onClosed: root.restoreSaveAsFocus()
+        onAccepted: documentSession.insertTable(tableRows.value, tableColumns.value, requestEpoch)
+        // Writer25.8.3.2 inserttable.ui: Columns then Rows, both default2,
+        // Insert/Cancel. Local bounded basic slice, not full native dialog parity.
+        ColumnLayout {
+            width: parent.width; spacing: LmTheme.spacing
+            GridLayout {
+                Layout.fillWidth: true; columns: tableDialog.width >= 450 ? 4 : 2
+                columnSpacing: LmTheme.spacing; rowSpacing: LmTheme.spacing
+                Text { text: LmTheme.tr("Columns:", "列数："); color: LmTheme.text }
+                SpinBox {
+                    id: tableColumns; objectName: "tableInsertionColumns"
+                    from: 1; to: 32; value: 2; editable: true
+                    Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
+                    palette.text: LmTheme.text; palette.buttonText: LmTheme.text
+                    palette.base: LmTheme.surface; palette.button: LmTheme.elevated
+                    palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
+                    palette.mid: LmTheme.border
+                    Accessible.name: LmTheme.tr("Columns", "列数")
+                    Accessible.description: LmTheme.tr("1 to 32 columns", "1 到 32 列")
+                }
+                Text { text: LmTheme.tr("Rows:", "行数："); color: LmTheme.text }
+                SpinBox {
+                    id: tableRows; objectName: "tableInsertionRows"
+                    from: 1; to: 32; value: 2; editable: true
+                    Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
+                    palette.text: LmTheme.text; palette.buttonText: LmTheme.text
+                    palette.base: LmTheme.surface; palette.button: LmTheme.elevated
+                    palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
+                    palette.mid: LmTheme.border
+                    Accessible.name: LmTheme.tr("Rows", "行数")
+                    Accessible.description: LmTheme.tr("1 to 32 rows", "1 到 32 行")
+                }
+            }
+            Text {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap
+                color: tableDialog.dimensionsValid ? LmTheme.muted : LmTheme.error
+                text: LmTheme.tr("Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.", "基本表格：最多 256 个单元格。名称、样式和表头设置尚未实现。")
+            }
+            Flow {
+                Layout.fillWidth: true; spacing: LmTheme.spacing
+                LmButton {
+                    objectName: "tableInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    enabled: tableDialog.dimensionsValid && documentSession.tableInsertionAvailable && tableDialog.requestEpoch === documentSession.documentEpoch
+                    Keys.onReturnPressed: if (enabled) clicked()
+                    Keys.onEnterPressed: if (enabled) clicked()
+                    onClicked: tableDialog.accept()
+                }
+                LmButton { objectName: "tableInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); onClicked: tableDialog.reject() }
+            }
+        }
+    }
     Component { id: imageInsertionComponent; FileDialog {
         id: imagePicker; objectName: "imageInsertionDialog"
         parentWindow: root; popupType: Popup.Item
@@ -325,7 +395,7 @@ LmApplicationWindow {
         }
     }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
-    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !foreignFormat.visible) document.forceActiveFocus() }
+    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
         ColumnLayout {

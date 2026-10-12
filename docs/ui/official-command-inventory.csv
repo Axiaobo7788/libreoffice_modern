@@ -464,7 +464,7 @@ menu,/.uno:FormatStylesMenu,27,menuitem,.uno:LoadStyles,Load Styles from Templat
 menu,/.uno:FormatStylesMenu,28,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatStylesMenu,29,menuitem,.uno:DesignerDialog,Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DesignerDialog""}"
 menu,,5,menu,.uno:FormatStylesMenu,Styles,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatStylesMenu""}"
-menu,/.uno:TableMenu,0,menuitem,.uno:InsertTable,Table,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertTable""}"
+menu,/.uno:TableMenu,0,menuitem,.uno:InsertTable,Table,True,writer.insertTable,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertTable""}"
 menu,/.uno:TableMenu/.uno:TableInsertMenu,0,menuitem,.uno:InsertRowsBefore,Insert Rows Above,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertRowsBefore""}"
 menu,/.uno:TableMenu/.uno:TableInsertMenu,1,menuitem,.uno:InsertRowsAfter,Insert Rows Below,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertRowsAfter""}"
 menu,/.uno:TableMenu/.uno:TableInsertMenu,2,menuitem,.uno:InsertRowDialog,Rows...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertRowDialog""}"
@@ -692,7 +692,7 @@ standard,,30,toolbaritem,.uno:SpellingAndGrammarDialog,Spelling,True,,not-implem
 standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellOnline"", ""visible"": ""false""}"
 standard,,32,toolbaritem,.uno:ControlCodes,Formatting Marks,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ControlCodes""}"
 standard,,33,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
-standard,,34,toolbaritem,.uno:InsertTable,Table,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertTable""}"
+standard,,34,toolbaritem,.uno:InsertTable,Table,True,writer.insertTable,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertTable""}"
 standard,,35,toolbaritem,.uno:InsertGraphic,Image...,True,writer.insertImage,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertGraphic""}"
 standard,,36,toolbaritem,.uno:InsertObjectChart,Chart...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertObjectChart""}"
 standard,,37,toolbaritem,.uno:InsertObjectStarMath,Formula Object...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertObjectStarMath"", ""visible"": ""false""}"

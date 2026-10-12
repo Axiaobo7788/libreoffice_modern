@@ -54,6 +54,7 @@ signals:
   void saveAsRequested();
   void exportPdfRequested();
   void insertImageRequested();
+  void insertTableRequested();
   void shortcutConflict(QString existing, QString rejected);
 
 private:

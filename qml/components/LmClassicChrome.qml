@@ -137,7 +137,7 @@ Rectangle {
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked
-                                    Accessible.description: command && command.id === "writer.insertImage" ? LmTheme.tr("Embedded PNG at a text cursor; image replacement is not implemented", "在文本光标处嵌入 PNG；尚未实现图像替换") : listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
+                                    Accessible.description: command && command.id === "writer.insertTable" ? LmTheme.tr("Basic table at a text cursor; up to 32 rows/columns and 256 cells", "在文本光标处插入基本表格；最多 32 行/列和 256 格") : command && command.id === "writer.insertImage" ? LmTheme.tr("Embedded PNG at a text cursor; image replacement is not implemented", "在文本光标处嵌入 PNG；尚未实现图像替换") : listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
                                     // Official ContextLabel/TooltipLabel disambiguate
                                     // these short Label="Increase"/"Decrease" entries.
                                     Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
