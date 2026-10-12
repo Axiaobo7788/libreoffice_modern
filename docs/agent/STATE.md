@@ -9,37 +9,39 @@ Flutter 最终归档与精选视觉证据独立保留。日常默认复用 main�
 | --- | --- |
 | origin/main | `2d43d17c7252e9abf8a991a4477ea55b03b3a044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
-| origin/ui-previews | `ceebd3c4071aff941289f6b9f0143ad1709332d0` |
+| origin/ui-previews | `7dd9803aa59b1b11b076a0586fce89b9f19565fa` |
 
 引用是 fetch 后的 checkpoint，不是实时远端。指定活动开发引用可正常 FF 到当前
 checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual。未知竞争提交、
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新验证应用 source：`0d7194fd2ca6119ae858f1e80267ef6b9617c9e8`。
-最新验证记录：`.local/pdf-export-feature-2026-10-12/checkpoint-final-4/verification.json`。
-2026-10-13：PDF 默认导出与 Save As 耦合回归重新 configure/full build，完整 HIGH Gate
-**CTest 14/14，519.11s**；Writer **13**、Foundation **14**、formatting **24**、input **11**、
-A11y **8 passed**。Design Lab software/offscreen DPR 1/2 各 **35 passed / 337 PNG / 零 QML warnings**；
-674 PNG、47 ODT + 2 DOCX、5 个导出/保存/独立检查文件已索引。Qt 6.11.2、Dev `f48bd21`
-及匹配 headers/manifest 未变；真实 Wayland/IME 使用私有 DBus/KWin virtual/Fcitx/XDG。
-独立 PDF receipt 不改变原 editable URL/title/dirty，不发 saved(clean)；invalid/alias/readonly、
-覆盖取消、保存并发、晚编辑、epoch、30s timeout、kill/restart、reentrant chained receipt 通过。
-实际官方 toolbar/File/palette、picker mouse/Escape、聚焦 Save 的 Return/Space、关闭保护禁用按钮
-的真实鼠标/键盘与正文焦点已验证。独立 pdftotext/ZIP XML 证明 PDF 不含之后的编辑，随后 ODT
-Save/reopen 包含该编辑。物理 HiDPI/native GTK/Vulkan、高级 PDF options/A/signing、任意 fidelity、
-PDF picker 窄屏矩阵与完整 Classic Human 视觉 **NOT RUN / HOLD**。
-
-source516/70 的完整 CTest 与 DPR1 PASS 曾伴随 DPR2 FAIL，未算 Feature PASS；旧文件覆盖
-**确认**与超时没有证明旧文件被写入。最终诊断确认列表未 Ready 时测试输入被晚到的 Qt
-selection 重置；持久测试等真实 FolderListModel Ready/count/render，且检查最新 URL 和旧文件
-字节。另修复 modal fallback 聚焦按钮 Return 无效，用 public click 保留原覆盖确认路径。
-所有失败/diagnostic patch 位于 `.local/pdf-export-feature-2026-10-12/`，后来 PASS 不覆盖。
-六张受控图已通过既有 publisher prepare 的身份/PNG/尺寸/预算校验并 FF 发布，合计 366301 bytes：
-[PDF manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/0d7194fd2ca6119ae858f1e80267ef6b9617c9e8/manifest.json)。
-完整 CLI dry-run NOT RUN；不能将图片生成或第二模型评价视为 Human 验收。
-固定 Reviewer 对 source70 的四图、初审及一次澄清真实完成；增益 PARTIAL，最终 source0d 未再送审。
-上一 source83ae12d 的 Save As 14/14、656 PNG 与49文件为历史结果，不冒充本次 source。
+最新验证应用 source：`8d8a46de715360f569df0be6b43a2f5d46ddb2a1`。
+最新验证记录：`.local/image-feature-2026-10-13/checkpoint/verification.json`。
+2026-10-13：嵌入 PNG API 与真实 Classic UI 重新 configure/full build，HIGH Gate
+**CTest 14/14，524.90s**；Writer **13**、Foundation **15**、formatting **24**、input **11**、
+A11y **8 passed**。Design Lab software/offscreen DPR 1/2 各 **36 passed / 344 PNG / 零 QML warnings**；
+688 PNG、47 ODT + 2 DOCX、5 PDF/export 检查文件和15 image 保存/检查文件已索引。
+Qt 6.11.2、Dev `f48bd21eb74b0791477f054da186b072e103d642` 与匹配 headers/manifest；
+真实 Wayland/IME 使用私有 DBus/KWin virtual/Fcitx/XDG，owned 临时环境清理核验通过。
+PNG-only API 双层校验 epoch/原生 collapsed text/graphic/read-only/context、文件16 MiB/解码64 MiB；
+原官方 Standard/Insert 菜单/palette、真实 picker mouse/Tab/Return/Escape/目录导航与 Accessible 通过。
+实际 native InsertGraphic、dirty、Undo/Redo/save、移走原 PNG 后 ODT reopen、继续中文输入并再次
+保存重开，以及 corrupt PNG/旧 cursor/readonly 拒绝与原字节保留均通过。独立 ODF oracle 检查
+内嵌 pixels、图片1/0/1、原段落和显式继续输入；没有以命令排队或 screenshot 存在冒充修改。
+修复共享 Classic menu 在 modal 创建后归还 anchor 焦点的问题；菜单关闭再 dispatch，toolbar
+仍直接 dispatch。相邻 Save As/PDF/格式/IME/关闭保护全回归通过。
+物理 HiDPI/native GTK/Vulkan、JPEG/管理/替换/anchor/wrap/保护区、image-specific 在途 helper
+crash **NOT RUN**（通用 helper fault tests 已跑），完整 Classic Human 视觉 **HOLD**。
+新 Image 外部 Review **NOT RUN**；前次 PDF 二审不冒充此次二审。
+负面证据含 UI 测试 null-helper crash（不是应用崩溃）、最初菜单焦点/无效延迟 dispatch、
+Qt Save As 初始选择差异；见 `.local/image-feature-2026-10-13/negative-boundaries.json`。
+后来的 PASS 不覆盖失败；自动预选问题 PARKED，下面记录明确恢复条件。
+六张受控精选 PNG 经既有 publisher prepare 校验并正常 FF 发布，合计364774 bytes：
+[Image manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/8d8a46de715360f569df0be6b43a2f5d46ddb2a1/manifest.json)。
+实际代表 PNG 已查看；完整 CLI dry-run NOT RUN，图片不等于 Human 验收。
+此前 source0d 的 PDF HIGH Gate 14/14、674 PNG/49保存文件/5导出检查及固定 Reviewer source70
+四图/一次澄清为历史 checkpoint，见 parity 和 `.local/pdf-export-feature-2026-10-12/`。
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -141,10 +143,34 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Embedded image insertion survives Undo/Redo, save and offline reopen**。
-默认 PDF v1 已形成 **VERIFIED 有界机器 closure candidate**；高级 PDF 选项和 Human 完整视觉
-独立保留，不宣称完整 Writer。最高 READY：嵌入 PNG 的实际应用 API/native context fence，
-再接原官方 Registry/chooser 与 keyboard/Accessible，不能以原生预检替代 Feature。
+当前 Active Milestone：**Table insertion becomes usable through native cells, Undo/Redo and save/reopen**。
+PNG-only 嵌入普通 v1 已形成 **VERIFIED 有界机器 closure candidate**；不代表完整图片功能。
+最高 READY：表格 typed API 的原生上下文/尺寸/epoch/readonly 双层验证与独立 ODF 回归，再连接
+原官方 Table 入口及本地参数 UI。嵌套/保护/管理和 Human 完整视觉独立保留。
+
+### Image Feature Gate 与 Strategic Review — 2026-10-13
+
+新增用户能力是从本地受控 PNG 真正嵌入文档、撤销重做、保存离线重开和继续打字；API435aee6、
+UI8d8a46d 的上方 exact-source HIGH Gate 验证真实 native/文档像素与 ODF 内容。官方原数据只改
+两处已有 Registry 映射，800条来源/顺序/hash不变；PNG预算、禁用 replacement 边界公开。
+普通 PNG v1 的必需工作流已闭合；更多格式、尺寸/anchor/wrap/保护上下文作为 Advanced，不让
+理论完整图片管理无限阻塞更高价值工作。前三产品瓶颈是 **表格真实工作流、图片管理、Classic
+结构/行为**；此次主动切换 Table，不继续 chooser/icon 微调循环。
+
+Table 原生预检 VERIFIED 有界：`.local/table-insertion-preflight-2026-10-13/verification.json`，
+source8d、同 runtime；官方 Writer SDI 定义 Columns/Rows 为 UInt16，JSON type `unsigned short`、
+TableName 为 string。release/Dev 对应处理切片相同，不宣称完整 binary 等价。2×2实际 cell
+输入A1中文/B1、Undo/Redo、七份ODT/重开及只读原字节由独立 oracle 验证。
+**InsertTable 原生 Void result success=false / wasModified=false 仍确实修改文档**，只以
+native ModifiedStatus/ODF作修改证据，不能借 false 清 dirty。官方有选区时会 DelRight；零/缺少
+尺寸会开启原生 dialog，下一 API 必须拒绝。无 native enabled subscription，不伪造状态。
+Table 应用 API/UI **NOT IMPLEMENTED**；原生预检不能代替 Feature。
+
+Save As 自动预选 **PARKED**：REASON：Qt6.11.2 cached fileList 的未过滤index与实际过滤
+Delegate 序列不同；界面seeded filename不证明实际 selected URL。ATTEMPTED：真实模型Ready/
+count/render、实际delegate对照、官方Qt源码、关闭前一popup（无效尝试已撤回）。实际用户显式
+编辑filename再Tab并检查最终URL/旧文件字节的原覆盖回归通过；不宣称自动预选已修复。
+RESUME WHEN：有受支持的Qt修复或可有界实现的public chooser路径，并覆盖混合文件/过滤场景。
 
 ### PDF Feature Gate 与 Strategic Review — 2026-10-13
 
@@ -157,12 +183,12 @@ source9dc → a44 → 510 → 516 → d2b → 70 → 0d 各提交保留范围；
 战略复盘：保存/输出普通 v1 已可验证闭合，退出继续微调 chooser 的循环；前三产品瓶颈为
 **图片嵌入、表格真实工作流、完整 Classic 结构/行为**。不让外部/Human 高级边界阻塞独立产品工作。
 
-Image native preflight：`.local/image-insertion-preflight-2026-10-12/verification.json`，官方
+历史 Image native preflight（实现前）：`.local/image-insertion-preflight-2026-10-12/verification.json`，官方
 25.8.3.2 `InsertGraphicDlg` / `svx.sdi` 核实 FileName:string local URL 与 AsLink:boolean false；
 两个 release/Dev 源码切片相同不代表完整 binary 等价。run5/6 真实 PNG / Undo / Redo / ODT
 保存重开 / readonly 拒绝；run6 原 PNG 被移出原路径后仍重开并渲染，嵌入图逐像素、原文本
 精确，源只读字节不变。run7 观察到无文本选择的 native start/end 为 -1/-1；图片选择为
-GRAPHIC_SELECTION 非 EMPTY，Undo/正文恢复为 EMPTY。**应用 API/UI NOT IMPLEMENTED**。
+GRAPHIC_SELECTION 非 EMPTY，Undo/正文恢复为 EMPTY。**当时应用 API/UI NOT IMPLEMENTED**；当前真实 PNG 工作流见上方 Image Gate。
 首轮探针 teardown crash、Undo false 误判与只读 string true 的错误断言保留；native preflight
 不是 app/helper 崩溃或 Feature 完成证明。下一 READY 先阻止图片选中时误替换和旧 context dispatch。
 

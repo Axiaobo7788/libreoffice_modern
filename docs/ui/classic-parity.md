@@ -515,3 +515,30 @@ not the later source0d; its feedback adds keyboard/offline-image evidence, not a
 Strategic re-plan selects Image embed/context/API/chooser, then Table. Ordinary Save As
 and default PDF v1 are bounded machine closure candidates; full Writer/Classic PARTIAL,
 architecture ACCEPT WITH CONDITIONS. Native Image preflight never makes its fixture usable.
+
+## Embedded PNG v1 and modal focus checkpoint — 2026-10-13
+
+Application source `8d8a46de715360f569df0be6b43a2f5d46ddb2a1` connects the original
+Standard/Insert/palette identity to guarded local PNG insertion. Official source/order/
+visibility/icon identities stay intact; only two existing registry mappings change.
+Actual menu dispatch now waits for menu close/focus restoration before opening a modal;
+ordinary toolbar actions still dispatch directly. Image picker mouse/Tab/Return/Escape,
+directory navigation, cancellation, invalid PNG and readonly are tested, together with
+native canvas pixels, Undo/Redo, ODT save/reopen after moving the original PNG, and actual
+continued Chinese typing. Independent ODF checks retain original paragraphs/exact pixels.
+Full HIGH Gate CTest14/14 (524.90s), Foundation15/formatting24 and DPR1/2 each36passed /
+344PNG /zeroQMLwarnings passed. Generic lifecycle/IME/save/output regressions also passed.
+
+[Six selected controlled images](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/8d8a46de715360f569df0be6b43a2f5d46ddb2a1/manifest.json)
+were inspected and FF published through existing prepare; complete CLI dry-run NOT RUN.
+Raw688PNG/49ODT-DOCX/5export/15image evidence and earlier failures stay ignored in
+`.local/image-feature-2026-10-13/`. Qt6.11.2 automatic Save As preselection is PARKED:
+its cached unfiltered list/index differs from actual filtered delegates. Explicit user
+filename entry plus latest URL/old-byte assertions pass; this does not fix seeded selection.
+No private Qt/global settings workaround. Full Classic Human acceptance stays HOLD;
+new Image external Review, nativeGTK/physicalHiDPI/Vulkan, JPEG/image management/
+replacement/anchor/wrap/protection and image-specific in-flight crash are NOT RUN.
+PNG-only ordinary v1 is a bounded machine closure candidate, not complete image/Writer.
+Strategic re-plan selects Table typed/context API from actual2x2/cell/ODF/readonly native
+preflight; native Void success=false does not imply unchanged. Full architecture remains
+ACCEPT WITH CONDITIONS, full Classic/Writer PARTIAL.

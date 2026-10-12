@@ -216,16 +216,36 @@ Initial standalone teardown crash and later DPR2 stale target/timeout failures r
 indexed; no old-target write/data loss is inferred from an overwrite confirmation.
 The PDF filename prefill and mixed system/toolkit locale remain observed UI gaps.
 
-Image insertion is still a native preflight, not a registered application feature.
-The pinned [Writer handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx)
+Embedded PNG insertion is a bounded application feature (`writer.insertImage`), not an
+image-management feature. The pinned [Writer handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx)
 and [SDI contract](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)
-define FileName:string (encoded local URL) and AsLink:boolean false for embedded PNG.
-Matched-runtime preflight proves Undo/Redo/save/reopen, including absence of the original
-PNG after embedding; original text/pixels and readonly source bytes are independently
-checked. It also observes graphic selection vs EMPTY and collapsed native text selection
-start/end -1/-1. These contexts must be revalidated before an application insert; the
-handler can replace a selected image. No native InsertGraphic state subscription or
-complete protection/graphical replacement/JPEG/UI acceptance is claimed.
+define FileName:string (encoded local URL) and AsLink:boolean false. The local public
+PNG picker dispatches only through DocumentSession.insertImage with its captured epoch.
+GUI and helper independently gate writable/collapsed native paragraph and cursor context,
+known EMPTY graphic selection, no composition, no recovery or concurrent save/export.
+The helper rechecks actual paragraph/caret/read-only before sending UNO; stale context
+cannot replace an existing selected graphic or delete a text range. File limit is16 MiB;
+PNG header/decode budget is64 MiB, without guessing a native command enabled state.
+Pre-dispatch rejection resolves only the matching unchanged intent; async failure keeps
+unknown unsaved changes. A queue acceptance is not a modification receipt. Native result
+and confirmed ModifiedStatus govern success/dirty; save generation/request fences remain.
+Actual official toolbar/menu/palette and keyboard/Accessible tests cover cancellation,
+invalid PNG, native insertion, Undo/Redo, ODT save/reopen without the original PNG and
+continued Chinese input; independent ODF/pixel checks preserve original paragraph text.
+Image replacement, management, JPEG, protected contexts, physical display and Human
+acceptance are NOT RUN. Generic helper crash tests do not prove image-specific in-flight
+failure. Source/evidence identity is in STATE; native preflight alone was not Feature PASS.
+
+Table insertion remains native preflight only. Official [Writer SDI](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi)
+and [handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/basesh.cxx)
+require Columns/Rows SfxUInt16Item (`unsigned short` JSON) and optional TableName:string.
+Typed positive dimensions bypass the native dialog; zero/missing dimensions must be
+rejected locally. Native selected text is deleted before insertion, so a future API needs
+collapsed-context revalidation. Native InsertTable returned Void success=false despite
+actual table creation and ModifiedStatus=true in the matched runtime; this receipt cannot
+prove unchanged or justify clearing dirty. Controlled2x2 A1/B1 input/Undo/Redo/seven ODT
+save/reopen/readonly byte checks are in STATE; application/UI, nested/protected contexts
+and bounds/lifecycle are not implemented or verified by this native experiment.
 
 Native font suggestions use the document's `getCommandValues(.uno:CharFontName)`
 with `SAL_LOK_OPTIONS=unipoll:compact_fonts`. The official
