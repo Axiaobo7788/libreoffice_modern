@@ -1,7 +1,7 @@
 # LibreOffice Modern UI previews
 
-Latest validated source: `c0d871e7471caf542484b6d3d18238c24d76a865` on `main`.
+Latest validated source: `3e62679eb37824baaaa5fbdeb4ead5b3b2e44721` on `main`.
 
-[Manifest](c0d871e7471caf542484b6d3d18238c24d76a865/manifest.json) · [Before](c0d871e7471caf542484b6d3d18238c24d76a865/before.png) · [Strikethrough](c0d871e7471caf542484b6d3d18238c24d76a865/after.png) · [Undo](c0d871e7471caf542484b6d3d18238c24d76a865/undo.png) · [Reopened](c0d871e7471caf542484b6d3d18238c24d76a865/reopened.png) · [Readonly](c0d871e7471caf542484b6d3d18238c24d76a865/readonly.png)
+[Manifest](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/manifest.json) · [Before](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/before.png) · [Superscript](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/superscript.png) · [Subscript](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/subscript.png) · [Reopened](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/reopened.png) · [Read only](3e62679eb37824baaaa5fbdeb4ead5b3b2e44721/readonly.png)
 
-Five selected controlled Writer screenshots. Full two-DPR evidence remains ignored locally. Publication does not trigger automatic external review; complete Classic/Human visual acceptance remains pending.
+Five repository-owned controlled live Writer images selected from the full two-DPR regression. Existing publisher prepare validated reports, identity, PNG dimensions and size budgets; complete CLI dry-run NOT RUN. Complete evidence remains ignored locally. Human visual acceptance is pending; publishing does not trigger automatic review.
