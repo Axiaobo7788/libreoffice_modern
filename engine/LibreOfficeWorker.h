@@ -26,6 +26,8 @@ public:
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void insertImage(const QString &path, const QString &expectedText, int cursor,
+                   quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
@@ -59,6 +61,7 @@ signals:
   void replacementResult(quint64 epoch, QString error);
   void initialized(quint64 epoch);
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
+  void imageInsertionRejected(quint64 epoch, QString reason);
 
 private:
   struct OfficeDelete {
@@ -89,6 +92,7 @@ private:
   bool m_contextRefreshPending = false;
   bool m_composing = false;
   bool m_nonTextContext = false;
+  bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   bool m_textContextKnown = false;
   std::deque<std::function<void()>> m_operations;
 };

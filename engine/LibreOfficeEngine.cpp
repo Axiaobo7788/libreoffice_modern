@@ -224,6 +224,16 @@ void LibreOfficeEngine::command(const QString &uno, const QByteArray &args,
   send(Message::Command,
        {{"uno", uno}, {"args", args}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertImage(const QString &path, const QString &expectedText,
+                                   int cursor, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Image request rejected before mutation: stale document");
+    emit imageInsertionRejected(epoch, "The document changed before image insertion");
+    return;
+  }
+  send(Message::InsertImage, {{"path", path}, {"text", expectedText}, {"cursor", cursor},
+                             {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::key(int t, int c, int k, quint64 intent) {
   send(Message::Key, {{"type", t},
                       {"character", c},
@@ -312,6 +322,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ExportedPdf:
     emit exportedPdf(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::ImageInsertionRejected:
+    emit imageInsertionRejected(epoch, p.value("reason").toString());
     break;
   case Message::Closed:
     emit closed(epoch);

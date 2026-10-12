@@ -193,6 +193,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto content = object.value("content").toString();
             if (object.contains("content") && content != m_contextText)
               invalidate();
+            const bool wasAvailable = imageInsertionAvailable();
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -205,12 +206,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_selectionValid = startOk && endOk && start >= 0 && end >= 0 &&
                                start <= m_contextText.size() &&
                                end <= m_contextText.size() && end == cursor;
+            m_contextNoSelection = startOk && endOk &&
+                ((start == -1 && end == -1) || (start == cursor && end == cursor));
             m_contextAnchor = m_selectionValid ? start : cursor;
             m_contextValid = object.contains("content") && cursor >= 0 &&
                              cursor <= m_contextText.size() &&
                              m_contextAnchor >= 0 &&
                              m_contextAnchor <= m_contextText.size();
             emit textContextChanged();
+            if (wasAvailable != imageInsertionAvailable()) emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::imageInsertionRejected, this,
+          [this](quint64 epoch, const QString &reason) {
+            if (epoch != m_epoch) return;
+            m_error = reason; emit changed(); emit imageInsertionRejected(reason);
           });
   connect(m_engine, &LibreOfficeEngine::replacementResult, this,
           [this](quint64 e, const QString &error) {
@@ -340,7 +349,8 @@ void DocumentSession::resetDocument() {
   m_contextText.clear();
   m_contextCursor = m_contextAnchor = -1;
   m_contextValid = false;
-  m_selectionValid = false;
+  m_selectionValid = m_contextNoSelection = false;
+  m_graphicSelectionKnown = m_graphicSelectionActive = false;
   emit textContextChanged();
   m_error.clear();
   invalidate();
@@ -621,6 +631,26 @@ void DocumentSession::copy(bool cut) {
         m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
   }
 }
+bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_error = reason; emit changed(); emit imageInsertionRejected(reason); return false;
+  };
+  if (expectedEpoch != m_epoch || !imageInsertionAvailable())
+    return reject("Image insertion requires this document's writable text cursor without a selection");
+  const QFileInfo file(url.toLocalFile());
+  if (url.isEmpty() || !url.isLocalFile() || !file.isFile() || !file.isReadable() ||
+      file.size() < 1 || file.size() > 16 * 1024 * 1024 || file.suffix().compare("png", Qt::CaseInsensitive) ||
+      m_contextText.size() > 65536)
+    return reject("Choose a local PNG within the supported image and text-context budgets");
+  const auto text = m_contextText; const int cursor = m_contextCursor;
+  const auto epoch = m_epoch, intent = markEdited();
+  if (epoch != m_epoch) return reject("The document changed before image insertion");
+  m_error.clear();
+  QMetaObject::invokeMethod(m_engine, [this, path=file.absoluteFilePath(), text, cursor, epoch, intent] {
+    m_engine->insertImage(path, text, cursor, epoch, intent);
+  });
+  return true;
+}
 void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   if (exportPending() || savePending()) return;
   const auto reject = [this, target=url](const QString &error) {
@@ -736,6 +766,11 @@ void DocumentSession::requestSelection() {
   QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::selection);
 }
 void DocumentSession::handleCallback(int type, const QByteArray &payload) {
+  if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
+    const bool changedContext = !m_graphicSelectionKnown || m_graphicSelectionActive != (payload.trimmed() != "EMPTY");
+    m_graphicSelectionKnown = true; m_graphicSelectionActive = payload.trimmed() != "EMPTY";
+    if (changedContext) emit changed();
+  }
   switch (type) {
   case LOK_CALLBACK_INVALIDATE_TILES:
     m_visualEditPending = false;

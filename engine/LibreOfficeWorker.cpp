@@ -7,6 +7,7 @@
 #include <QAbstractEventDispatcher>
 #include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -116,6 +117,10 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
+  if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
+    c->engine->m_graphicSelectionKnown = true;
+    c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
+  }
   if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED)
     c->engine->m_nonTextContext = true;
   else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
@@ -317,6 +322,7 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
 void LibreOfficeWorker::close() {
   m_composing = false;
   m_nonTextContext = false;
+  m_graphicSelectionKnown = m_graphicSelectionActive = false;
   m_textContextKnown = false;
   m_document.reset();
 }
@@ -392,6 +398,53 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
+}
+void LibreOfficeWorker::insertImage(const QString &path, const QString &expected,
+                                   int cursor, quint64 epoch, quint64 intent) {
+  auto *d = m_document.get();
+  const auto reject = [&](const QString &reason) {
+    // This is positive proof of rejection before postUnoCommand, not a guess
+    // based on a possibly false native command result after mutation.
+    emit editUnchanged(epoch, intent, "Image request rejected before mutation");
+    emit imageInsertionRejected(epoch, reason);
+  };
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive || expected.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
+    reject("Image insertion requires an available text cursor without an object selection"); return;
+  }
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object().value("success");
+  free(raw);
+  if (state != QJsonValue(false) && state != QJsonValue(QStringLiteral("false"))) {
+    reject("Image insertion requires a verified writable document"); return;
+  }
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object(); free(raw);
+  bool startOk = false, endOk = false;
+  const auto start = context.value("start").toVariant().toInt(&startOk);
+  const auto end = context.value("end").toVariant().toInt(&endOk);
+  const bool collapsed = startOk && endOk &&
+      ((start == -1 && end == -1) || (start == cursor && end == cursor));
+  if (!context.contains("content") || context.value("content").toString() != expected ||
+      cursor < 0 || cursor > expected.size() || d->pClass->getA11yCaretPosition(d) != cursor || !collapsed) {
+    reject("The text cursor changed before image insertion; choose the image again"); return;
+  }
+  const QFileInfo file(path);
+  QImageReader reader(path);
+  const auto size = reader.size();
+  if (!file.isFile() || !file.isReadable() || file.size() < 1 || file.size() > 16 * 1024 * 1024 ||
+      file.suffix().compare("png", Qt::CaseInsensitive) || reader.format() != "png" ||
+      !size.isValid() || qint64(size.width()) * size.height() * 8 > 64 * 1024 * 1024 || reader.read().isNull()) {
+    reject("Choose a readable PNG within the 16 MiB file / 64 MiB decoded image budget"); return;
+  }
+  // Official 25.8.3.2 InsertGraphic SDI and Writer handler; no native picker,
+  // AsLink=false embeds the image. A native result is still not a Save ack.
+  const auto args = QJsonDocument(QJsonObject{
+      {"FileName", QJsonObject{{"type", "string"}, {"value", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded)}}},
+      {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}}).toJson(QJsonDocument::Compact);
+  d->pClass->postUnoCommand(d, ".uno:InsertGraphic", args.constData(), true);
 }
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
   if (auto *d = m_document.get()) {

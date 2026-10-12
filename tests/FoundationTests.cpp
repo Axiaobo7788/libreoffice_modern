@@ -282,6 +282,81 @@ private slots:
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void embeddedImageApiWorkflow() {
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture = dir.filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/image source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/image-api-profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy rejected(&owned,&lm::DocumentSession::imageInsertionRejected);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned,&lm::DocumentSession::saved);
+    const auto bytes=[](const QString &path) { QFile f(path); if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll(); };
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto png=work.path()+"/图像 sample.png";
+    QImage image(240,120,QImage::Format_ARGB32);image.fill(QColor(220,32,48));
+    for(int y=0;y<image.height();++y)for(int x=120;x<image.width();++x)image.setPixelColor(x,y,QColor(32,180,96));
+    QVERIFY(image.save(png,"PNG"));
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
+    const auto epoch=owned.documentEpoch();
+    const auto receipt=[&](const QString &command,int from) {
+      for(int i=from;i<results.size();++i) {
+        const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();
+        if(r.value("commandName").toString()==command)return true;
+      } return false;
+    };
+    for(const auto &url:QList<QUrl>{{},QUrl("https://example.invalid/image.png"),QUrl::fromLocalFile(work.path()+"/missing.png"),QUrl::fromLocalFile(work.path())}) {
+      QVERIFY(!owned.insertImage(url,epoch));QVERIFY(!owned.dirty());QCOMPARE(bytes(source),original);
+    }
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),epoch-1));QVERIFY(!owned.dirty());
+    QFile invalid(work.path()+"/invalid.png");QVERIFY(invalid.open(QIODevice::WriteOnly));invalid.write("Controlled non-PNG bytes");invalid.close();
+    auto n=rejected.size();QVERIFY(owned.insertImage(QUrl::fromLocalFile(invalid.fileName()),epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QTRY_VERIFY(!owned.dirty());QVERIFY(owned.ready());QCOMPARE(bytes(source),original);
+    QFile oversized(work.path()+"/oversized.png");QVERIFY(oversized.open(QIODevice::WriteOnly));QVERIFY(oversized.resize(16*1024*1024+1));oversized.close();
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(oversized.fileName()),epoch));QVERIFY(!owned.dirty());
+    owned.command(".uno:SelectAll");QTRY_VERIFY(owned.textSelectionValid() && owned.anchorPosition()!=owned.cursorPosition());
+    QVERIFY(!owned.imageInsertionAvailable());QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),epoch));QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
+#ifdef Q_OS_UNIX
+    const auto pid=owned.engineProcessId();QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([&]{::kill(pid,SIGCONT);});
+    // The current UI context is still the old caret while the helper is stopped.
+    // Revalidate on the native side after the queued navigation actually executes.
+    owned.command(".uno:GoToEndOfDoc");n=rejected.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));
+    QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QVERIFY(owned.ready());QCOMPARE(bytes(source),original);
+    // Unknown navigation dirty may be conservative; the rejected image never mutates.
+    owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
+#endif
+    int from=results.size();QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic",from),10000);
+    bool inserted=false;for(int i=from;i<results.size();++i) { const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r["commandName"]==QString(".uno:InsertGraphic"))inserted=r["success"]==true; }
+    QVERIFY(inserted);QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());QTRY_VERIFY(!owned.imageInsertionAvailable());
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch())); // Never silently replace the selected graphic.
+    const auto insertedPath=work.path()+"/image inserted.odt",undoPath=work.path()+"/image undo.odt",redoPath=work.path()+"/image redo.odt",reopenedPath=work.path()+"/image reopened.odt";
+    const auto saveTo=[&](const QString &path) { owned.save(QUrl::fromLocalFile(path)); };
+    n=saved.size();saveTo(insertedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(bytes(source),original);
+    from=results.size();owned.command(".uno:Undo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo",from),10000);
+    n=saved.size();saveTo(undoPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    from=results.size();owned.command(".uno:Redo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo",from),10000);
+    n=saved.size();saveTo(redoPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.close();QTRY_VERIFY(!owned.ready());
+    const auto retired=work.path()+"/retired image.png";QVERIFY(QFile::rename(png,retired));QVERIFY(!QFile::exists(png));
+    owned.open(QUrl::fromLocalFile(redoPath));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    n=saved.size();saveTo(reopenedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_image_insertion.py"),fixture,retired,insertedPath,undoPath,redoPath,reopenedPath});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_IMAGE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,retired,insertedPath,undoPath,redoPath,reopenedPath})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile result(evidence+"/odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
+    }
+    const auto readonly=dir.filePath("readonly mixed script.odt");const auto readonlyBytes=bytes(readonly);QVERIFY(!readonlyBytes.isEmpty());
+    owned.open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly() && !owned.imageInsertionAvailable());
+    from=results.size();QVERIFY(!owned.insertImage(QUrl::fromLocalFile(retired),owned.documentEpoch()));QVERIFY(!owned.dirty());QCOMPARE(results.size(),from);QCOMPARE(bytes(readonly),readonlyBytes);
+  }
   void pdfExportTimeoutAndCrash() {
 #ifdef Q_OS_UNIX
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/pdf-timeout-profile";

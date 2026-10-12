@@ -13,6 +13,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(qint64 engineProcessId READ engineProcessId NOTIFY changed)
   Q_PROPERTY(bool ready READ ready NOTIFY changed)
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
+  Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
@@ -119,6 +120,12 @@ public:
   Q_INVOKABLE void save(const QUrl &url = {});
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
+  // true means queued edit intent; actual mutation is observed in native callbacks.
+  Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
+  bool imageInsertionAvailable() const {
+    return m_ready && !m_readOnly && !m_recoveryRequired && !savePending() && !exportPending() &&
+           m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
+  }
   void command(const QString &uno, const QByteArray &args = {});
   void paste(const QString &text);
   void pasteClipboard();
@@ -139,6 +146,7 @@ signals:
   void protectedAction(QString action, QUrl target);
   void textContextChanged();
   void replacementRejected(QString error);
+  void imageInsertionRejected(QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -185,6 +193,8 @@ private:
   int m_contextCursor = -1, m_contextAnchor = -1;
   bool m_contextValid = false;
   bool m_selectionValid = false;
+  bool m_contextNoSelection = false;
+  bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;
