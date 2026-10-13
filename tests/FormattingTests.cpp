@@ -1,6 +1,7 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
 #include "engine/FormattingCatalogue.h"
+#include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QFile>
@@ -69,6 +70,106 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void physicalPageNavigationWorkflow() {
+    open("多页 validation.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->pageNavigationAvailable()); QCOMPARE(session->physicalPageCount(), 8);
+    QSignalSpy finished(session.get(), &lm::DocumentSession::pageNavigationFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto epoch = session->documentEpoch();
+    for (int bad : {-1, 0, 9, 65536}) QVERIFY(!session->goToPage(bad, epoch));
+    QVERIFY(!session->goToPage(1, epoch - 1));
+    session->command(".uno:GotoPage", R"({"Page":{"type":"long","value":8}})");
+    QVERIFY(!session->pageNavigationPending() && !session->dirty());
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    const auto snapshots = work.path()+"/page-navigation"; QVERIFY(QDir().mkpath(snapshots));
+    const auto savePhase = [&](const QString &phase) {
+      const auto count=saved.size(); session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(),count+1,10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QVERIFY(QFile::copy(owned, snapshots+"/"+phase+".odt"));
+      if (!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(owned,evidence+"/"+phase+".odt")); }
+    };
+    const auto navigate = [&](int page) {
+      QTRY_VERIFY(session->pageNavigationAvailable()); const int count=finished.size();
+      QVERIFY(session->goToPage(page,session->documentEpoch()));
+      QVERIFY(!session->goToPage(page,session->documentEpoch())); // one outstanding request
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,12000);
+      QVERIFY2(finished.last()[4].toString().isEmpty(),qPrintable(finished.last()[4].toString()));
+      QCOMPARE(finished.last()[2].toInt(),page); barrier(); QTRY_COMPARE(session->currentPhysicalPage(),page);
+      QVERIFY(session->surroundingText().contains(QString("page %1").arg(page),Qt::CaseInsensitive));
+      const auto caret=finished.last()[3].toRectF(); QVERIFY(caret.height()>0);
+      QVERIFY(caret.y() >= 284+(page-1)*16124 && caret.bottom() <= 16124+(page-1)*16124);
+    };
+    savePhase("baseline");
+    for (int page : {8,4,1,1,8}) { navigate(page); QVERIFY(!session->dirty()); }
+    QVERIFY(!commands->get("edit.undo")->enabled); savePhase("after-navigation");
+    key(1029 | 0x2000); session->key(LOK_KEYEVENT_KEYINPUT,'Z',0); barrier();QTRY_VERIFY(session->dirty());
+    navigate(1); QVERIFY(session->dirty()); navigate(8); QVERIFY(session->dirty());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);QVERIFY(commands->trigger("edit.undo"));barrier();
+    QTRY_COMPARE(states.value(".uno:ModifiedStatus"),QString("false"));
+    // Existing save safety deliberately retains unresolved edit intents even
+    // after native Undo reports clean. Navigation must preserve that protection.
+    QVERIFY(session->dirtyStateUnknown()); savePhase("undo-edit");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);QVERIFY(commands->trigger("edit.redo"));barrier();
+    QTRY_VERIFY(session->dirty());savePhase("redo-edit");
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();
+    navigate(8); QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_page_navigation.py"),snapshots});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0 && oracle.exitStatus()==QProcess::NormalExit,oracle.readAllStandardError().constData());qInfo().noquote()<<oracle.readAllStandardOutput();
+    const auto readonly = work.path()+"/readonly physical pages 中文.odt";
+    QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",owned,readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);
+    session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); barrier();
+    QVERIFY(session->readOnly()); owned=readonly;
+    const auto bytes=[&]{QFile f(owned);if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll();}();QVERIFY(!bytes.isEmpty());
+    navigate(1);navigate(8);QVERIFY(!session->dirty());session->close();
+    QFile f(owned);QVERIFY(f.open(QIODevice::ReadOnly));QCOMPARE(f.readAll(),bytes);
+  }
+  void physicalPageNavigationNativeGuards() {
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/page-native-profile";
+    lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),results(&native,&lm::LibreOfficeEngine::pageNavigationResult),
+      context(&native,&lm::LibreOfficeEngine::textContext),callbacks(&native,&lm::LibreOfficeEngine::callback),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    native.open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("多页 validation.odt"),77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);QTRY_VERIFY(!context.isEmpty());
+    const auto text=QJsonDocument::fromJson(context.last()[1].toByteArray()).object().value("content").toString();
+    const auto cursor=context.last()[2].toInt();QRectF caret;
+    for (const auto &row:callbacks) if(row[1].toInt()==LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR)caret=lm::pageRectangle(row[2].toByteArray(),true);
+    QVERIFY(caret.height()>0);
+    int n=0;
+    for (const auto &request:QList<QPair<int,QString>>{{0,text},{9,text},{8,text+"stale"}}) {
+      native.goToPage(request.first,request.second,cursor,caret,77,++n);
+      QTRY_COMPARE(results.size(),n);QVERIFY(!results.last()[6].toString().isEmpty());
+    }
+    native.goToPage(8,text,cursor,caret,76,++n);QTRY_COMPARE(results.size(),n);QVERIFY(!results.last()[6].toString().isEmpty());
+    native.goToPage(8,text,cursor,caret.translated(1,0),77,++n);QTRY_COMPARE(results.size(),n);QVERIFY(!results.last()[6].toString().isEmpty());
+    native.goToPage(8,text,cursor,caret,77,++n);QTRY_COMPARE_WITH_TIMEOUT(results.size(),n,12000);
+    QVERIFY2(results.last()[6].toString().isEmpty(),qPrintable(results.last()[6].toString()));QCOMPARE(results.last()[2].toInt(),8);
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
+  void physicalPageNavigationLifecycle() {
+    open("多页 validation.odt");QTRY_VERIFY(session->pageNavigationAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+    QSignalSpy finished(session.get(),&lm::DocumentSession::pageNavigationFinished);
+    QVERIFY(session->goToPage(8,session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(!session->pageNavigationPending(),18000);QCOMPARE(finished.size(),1);
+    QVERIFY(finished.last()[4].toString().contains("timed out"));QVERIFY(!session->pageNavigationAvailable() && !session->dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(finished.size(),1);QVERIFY(!session->pageNavigationAvailable());
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QTRY_VERIFY(session->pageNavigationAvailable());
+    QVERIFY(session->goToPage(4,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),2,12000);QVERIFY(finished.last()[4].toString().isEmpty());
+    barrier();QTRY_VERIFY(session->pageNavigationAvailable());const auto oldEpoch=session->documentEpoch();
+    QVERIFY(session->goToPage(8,oldEpoch));session->close(true);session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QCOMPARE(finished.size(),2);QTRY_VERIFY(session->pageNavigationAvailable());
+    const auto second=session->engineProcessId();QVERIFY(second>0 && ::kill(second,SIGSTOP)==0);
+    QVERIFY(session->goToPage(8,session->documentEpoch()));QVERIFY(::kill(second,SIGKILL)==0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->pageNavigationPending(),10000);QCOMPARE(finished.size(),3);
+    QVERIFY(!session->dirty() && !session->recoveryRequired() && session->physicalPageCount()==0);
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QTRY_VERIFY(session->pageNavigationAvailable());
+    QVERIFY(session->goToPage(8,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),4,12000);QVERIFY(finished.last()[4].toString().isEmpty());
+#endif
+  }
   void literalFindWorkflow() {
     open("search validation.odt"); key(1028|0x2000); QTRY_VERIFY(session->findAvailable());
     const auto source = owned;

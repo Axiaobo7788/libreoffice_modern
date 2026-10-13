@@ -105,6 +105,13 @@ int main(int argc, char **argv) {
         [&](quint64 e, quint64 intent, QString reason) {
           send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::physicalPageCountChanged, &app,
+        [&](quint64 e, int count, int current) { send(lm::Message::PhysicalPageCount, e, {{"count", count}, {"current", current}}); });
+    QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
+        [&](quint64 e, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error) {
+          send(lm::Message::PageNavigationResult, e, {{"ticket", QVariant::fromValue(ticket)},
+               {"page", page}, {"count", count}, {"caret", caret}, {"extent", extent}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::literalSearchResult, &app,
         [&](quint64 e, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error) {
           send(lm::Message::LiteralSearchResult, e, {{"ticket", QVariant::fromValue(ticket)},
@@ -214,6 +221,10 @@ int main(int argc, char **argv) {
                                 data.value("intent").toULongLong(),
                                 data.value("validatedPageBreak").toBool(),
                                 data.value("text").toString(), data.value("cursor", -1).toInt());
+                break;
+              case Message::GoToPage:
+                worker->goToPage(data.value("page").toInt(), data.value("text").toString(),
+                    data.value("cursor", -1).toInt(), data.value("caret").toRectF(), e, data.value("ticket").toULongLong());
                 break;
               case Message::LiteralSearch:
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),

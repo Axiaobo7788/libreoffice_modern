@@ -234,6 +234,14 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::goToPage(int page, const QString &text, int cursor, QRectF caret,
+                                 quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit pageNavigationResult(epoch, ticket, page, 0, {}, {}, "The document changed before navigation"); return;
+  }
+  send(Message::GoToPage, {{"page", page}, {"text", text}, {"cursor", cursor}, {"caret", caret},
+                          {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
   if (epoch != m_epoch) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "The document changed before Find"); return;
@@ -370,6 +378,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::GraphicContext:
     emit graphicContext(epoch, p.value("generation").toULongLong(), p.value("id").toString());
     break;
+  case Message::PhysicalPageCount:
+    emit physicalPageCountChanged(epoch, p.value("count").toInt(), p.value("current").toInt()); break;
+  case Message::PageNavigationResult:
+    emit pageNavigationResult(epoch, p.value("ticket").toULongLong(), p.value("page").toInt(),
+         p.value("count").toInt(), p.value("caret").toRectF(), p.value("extent").toRectF(), p.value("error").toString()); break;
   case Message::LiteralSearchResult:
     emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
          p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());

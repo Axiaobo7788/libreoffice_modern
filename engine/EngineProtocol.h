@@ -47,7 +47,10 @@ enum class Message : quint16 {
   ImageWrapRejected,
   LiteralSearch,
   LiteralSearchResult,
-  NavigationKeyHandled
+  NavigationKeyHandled,
+  GoToPage,
+  PageNavigationResult,
+  PhysicalPageCount
 };
 class EngineChannel : public QObject {
   Q_OBJECT

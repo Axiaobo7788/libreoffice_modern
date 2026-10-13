@@ -31,6 +31,7 @@ public:
                bool validatedPageBreak = false, const QString &text = {}, int cursor = -1);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
@@ -78,9 +79,17 @@ signals:
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void physicalPageCountChanged(quint64 epoch, int count, int current);
+  void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
 
 private:
+  void finishPageNavigation(const QString &error = {});
+  quint64 m_pageTicket = 0;
+  int m_targetPage = 0, m_physicalPages = 0, m_currentPage = 0;
+  QRectF m_nativeCaret, m_targetExtent;
+  bool m_pageBlocked = false;
+  QTimer *m_pageDeadline = nullptr;
   void finishLiteralSearch(const QString &error = {});
   quint64 m_searchTicket = 0;
   QString m_searchText;

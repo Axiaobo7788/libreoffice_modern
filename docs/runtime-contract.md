@@ -544,6 +544,21 @@ part-number hypothesis, overly literal plain-Z oracle and a rejected corrupted O
 API or UI feature. Page bounds, stale epoch, helper failure and actual Go To Page UI remain NOT RUN/NOT IMPLEMENTED;
 `.uno:GotoPage` is a VCL dialog with no verified typed page argument and must not be guessed.
 
+The subsequent application API Task uses `goToPage(physicalPage, expectedEpoch)` with a single monotonic
+ticket, current text/cursor/native rectangle snapshot, fresh native bounds (1–65535) and actual page/caret
+geometry confirmation. Both GUI and helper reject stale documents; the helper rechecks collapsed text context,
+composition/object selection and geometry before dispatch. Readonly navigation is allowed. Counts and current
+physical page come from `getParts()` plus `getPartPageRectangles()`/native caret, never a part index or fixture.
+Metadata parsing is bounded to 1 MiB. Reflow is checked again before completion. Raw `.uno:GotoPage` is rejected
+at both boundaries because it opens a VCL dialog. One owned worker deadline (10s) and client deadline (15s)
+stop on finish/reset/failure; timeout blocks retries until reopen and late tickets cannot complete a new request.
+Navigation does not create edit intents or clear dirty/history. Existing conservative Undo clean-state protection
+remains; save confirms it. Actual API tests cover bounds, stale snapshots, first/middle/last/same page, readonly
+file, five saved ODFs, Undo/Redo/reopen, malformed/late results and helper kill/restart.
+Evidence `.local/go-to-page-feature-2026-10-13/api-3/`: Logic5/Formatting9; earlier failed test assumptions and
+invalid overlapping build are retained. This is a bounded ordinary collapsed text-cursor Task; UI and shared HIGH
+Feature Gate are still pending. Tables/object contexts, protection/RTL and full Classic parity are not claimed.
+
 
 Navigation key completion is an IPC execution receipt, not a fabricated native cursor rectangle or
 mutation acknowledgment. Only normal/Shift/Ctrl navigation key inputs request a nonzero ticket;

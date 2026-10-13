@@ -1,4 +1,5 @@
 #include "DocumentSession.h"
+#include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
 #include "engine/ImageActions.h"
@@ -18,6 +19,16 @@
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
+  m_pageDeadline = new QTimer(this);
+  m_pageDeadline->setSingleShot(true);
+  connect(m_pageDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pageTicket) return;
+    const auto epoch = m_epoch, ticket = m_pageTicket; const auto page = m_requestedPage;
+    const QString error = "Page navigation timed out; reopen before retrying";
+    m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
+    emit changed();
+    if (epoch == m_epoch) emit pageNavigationFinished(epoch, ticket, page, {}, error);
+  });
   m_findDeadline = new QTimer(this);
   m_findDeadline->setSingleShot(true);
   connect(m_findDeadline, &QTimer::timeout, this, [this] {
@@ -45,13 +56,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     }
   });
   connect(m_engine, &LibreOfficeEngine::opened, this,
-          [this](quint64 epoch, QSize size, int, double ms,
+          [this](quint64 epoch, QSize size, int pages, double ms,
                  const QString &version, bool readOnly, const QStringList &fonts,
                  const QString &fontError, const QStringList &styles,
                  const QString &styleError) {
             if (epoch != m_epoch)
               return;
-            m_ready = true;
+            m_ready = true; m_physicalPageCount = pages >= 1 && pages <= 65535 ? pages : 0;
             m_fontFamilies = fonts;
             m_fontCatalogueError = fontError;
             m_paragraphStyles = styles;
@@ -72,6 +83,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               return;
             m_error = error;
             m_ready = false;
+            const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
+            m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
+            m_physicalPageCount = m_currentPhysicalPage = 0;
             m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = true; m_findError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
@@ -95,6 +109,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             // Observers can reopen during a receipt. Finish failure state
             // before notifying them and keep the old target immutable.
+            if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
             if (exporting) emit exportedPdf(false, exportTarget);
             if (pending)
               emit saved(false);
@@ -139,6 +154,29 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             pumpTiles();
           });
+  connect(m_engine, &LibreOfficeEngine::physicalPageCountChanged, this, [this](quint64 epoch, int count, int current) {
+    if (epoch != m_epoch || !m_ready) return;
+    const int pages = count >= 1 && count <= 65535 ? count : 0;
+    const int page = current >= 1 && current <= pages ? current : 0;
+    if (pages != m_physicalPageCount || page != m_currentPhysicalPage) {
+      m_physicalPageCount = pages; m_currentPhysicalPage = page; emit changed();
+    }
+  });
+  connect(m_engine, &LibreOfficeEngine::pageNavigationResult, this,
+      [this](quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, const QString &error) {
+    if (epoch != m_epoch || !ticket || ticket != m_pageTicket || m_pageBlocked || !m_ready) return;
+    const bool valid = page == m_requestedPage && count >= page && count <= 65535 &&
+        caretInsidePage(caret, extent) && extent.x() >= 0 && extent.y() >= 0 &&
+        std::isfinite(extent.width()) && std::isfinite(extent.height()) &&
+        extent.right() <= m_size.width() && extent.bottom() <= m_size.height();
+    const QString problem = error.size() > 4096 || (error.isEmpty() && !valid)
+        ? QString("Malformed page navigation result") : error;
+    m_pageDeadline->stop(); m_pageTicket = 0; m_pageError = problem;
+    m_pageBlocked = problem.startsWith("Malformed") || problem.contains("timed out");
+    if (problem.isEmpty()) m_physicalPageCount = count;
+    emit changed();
+    if (epoch == m_epoch) emit pageNavigationFinished(epoch, ticket, page, problem.isEmpty() ? caret : QRectF(), problem);
+  });
   connect(m_engine, &LibreOfficeEngine::literalSearchResult, this,
           [this](quint64 epoch, quint64 ticket, bool found, const QString &selected, const QRectF &rectangle, const QString &error) {
             if (epoch != m_epoch || !ticket || ticket != m_findTicket || m_findBlocked) return;
@@ -238,6 +276,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               invalidate();
             const bool wasAvailable = imageInsertionAvailable();
             const bool wasFindAvailable = findAvailable();
+            const bool wasPageAvailable = pageNavigationAvailable();
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -259,7 +298,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              m_contextAnchor <= m_contextText.size();
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable() ||
-                wasFindAvailable != findAvailable()) emit changed();
+                wasFindAvailable != findAvailable() ||
+                wasPageAvailable != pageNavigationAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {
@@ -417,6 +457,8 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+  m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
+  m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
@@ -649,6 +691,10 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
   }
+  if (uno == ".uno:GotoPage") {
+    m_pageError = "Use the typed physical page API; the native UNO command opens a dialog";
+    emit changed(); return;
+  }
   if (uno == ".uno:InsertPagebreak") {
     if (args.isEmpty()) insertPageBreak(m_epoch);
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
@@ -823,6 +869,21 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
     // A late native result may still arrive. Do not retry or clear dirty on a
     // timeout: keep this action fenced until acknowledgement/close/recovery.
     emit changed(); emit tableStructureRejected(m_error);
+  });
+  return true;
+}
+bool DocumentSession::goToPage(int page, quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !pageNavigationAvailable() || page < 1 || page > physicalPageCount()) {
+    m_pageError = "Choose a physical page in the current available text document"; emit changed(); return false;
+  }
+  const auto epoch = m_epoch, ticket = ++m_nextPageTicket;
+  const auto text = m_contextText; const auto cursor = m_contextCursor; const auto caret = m_caret;
+  m_pageTicket = ticket; m_requestedPage = page; m_pageError.clear();
+  emit changed();
+  if (epoch != m_epoch || m_pageTicket != ticket || !m_ready) return false;
+  m_pageDeadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, page, text, cursor, caret, epoch, ticket] {
+    m_engine->goToPage(page, text, cursor, caret, epoch, ticket);
   });
   return true;
 }
@@ -1057,9 +1118,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
                   .toUtf8();
     const auto p = bytes.split(',');
     if (p.size() >= 4) {
+      const bool wasPageAvailable = pageNavigationAvailable();
       m_caret = QRectF(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(),
                        p[3].toDouble());
       emit caretChanged();
+      if (wasPageAvailable != pageNavigationAvailable()) emit changed();
     }
     break;
   }

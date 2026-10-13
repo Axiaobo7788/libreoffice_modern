@@ -14,6 +14,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(qint64 engineProcessId READ engineProcessId NOTIFY changed)
   Q_PROPERTY(bool ready READ ready NOTIFY changed)
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
+  Q_PROPERTY(int currentPhysicalPage READ currentPhysicalPage NOTIFY changed)
+  Q_PROPERTY(int physicalPageCount READ physicalPageCount NOTIFY changed)
+  Q_PROPERTY(bool pageNavigationAvailable READ pageNavigationAvailable NOTIFY changed)
+  Q_PROPERTY(bool pageNavigationPending READ pageNavigationPending NOTIFY changed)
+  Q_PROPERTY(QString pageNavigationError READ pageNavigationError NOTIFY changed)
   Q_PROPERTY(bool findAvailable READ findAvailable NOTIFY changed)
   Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
@@ -69,10 +74,18 @@ public:
   qint64 engineProcessId() const { return m_processId; }
   bool ready() const { return m_ready; }
   bool readOnly() const { return m_readOnly; }
+  int currentPhysicalPage() const { return m_ready ? m_currentPhysicalPage : 0; }
+  int physicalPageCount() const { return m_ready ? m_physicalPageCount : 0; }
+  bool pageNavigationPending() const { return m_pageTicket != 0; }
+  QString pageNavigationError() const { return m_pageError; }
+  bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
+      !pageNavigationPending() && !findPending() && !savePending() && !exportPending() &&
+      textContextValid() && m_contextNoSelection && !m_graphicSelectionActive &&
+      physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
   quint64 findTicket() const { return m_findTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
+      !findPending() && !pageNavigationPending() && !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
@@ -137,6 +150,7 @@ public:
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
@@ -175,12 +189,18 @@ signals:
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
   void imageWrapRejected(QString error);
+  void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
 private:
   friend class ::LogicHardeningTests;
+  quint64 m_nextPageTicket = 0, m_pageTicket = 0;
+  int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
+  bool m_pageBlocked = false;
+  QString m_pageError;
+  QTimer *m_pageDeadline = nullptr;
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   bool m_findBlocked = false;
   QString m_findError;

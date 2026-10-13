@@ -3,6 +3,7 @@
 #include "engine/TileInvalidation.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
+#include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QJsonDocument>
@@ -38,6 +39,35 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void physicalPageGeometryBounds() {
+    const QByteArray raw="284,284,12240,15840;284,16408,12240,15840";
+    QCOMPARE(lm::physicalPageRectangle(raw,2,2),QRectF(284,16408,12240,15840));
+    for (int page:{-1,0,3,65536})QVERIFY(lm::physicalPageRectangle(raw,page,2).isEmpty());
+    for (auto bad:{QByteArray("0,0,NaN,4;0,0,4,4"),QByteArray("0,0,-1,4;0,0,4,4"),QByteArray(1024*1024+1,'x')})
+      QVERIFY(lm::physicalPageRectangle(bad,1,2).isEmpty());
+    QVERIFY(lm::physicalPageRectangle(raw,1,1).isEmpty());
+    const auto caret=lm::pageRectangle("1418,17542,0,276",true);
+    QVERIFY(lm::caretInsidePage(caret,lm::physicalPageRectangle(raw,2,2)));
+    QVERIFY(!lm::caretInsidePage(caret,lm::physicalPageRectangle(raw,1,2)));
+    QCOMPARE(lm::physicalPageForCaret(raw,2,caret),2);
+    QCOMPARE(lm::physicalPageForCaret(raw,2,QRectF(0,0,0,4)),0);
+  }
+  void physicalPageMalformedReceipt() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));barrier();QTRY_VERIFY(session->pageNavigationAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+    const auto epoch=session->documentEpoch();QSignalSpy results(session.get(),&lm::DocumentSession::pageNavigationFinished);
+    QVERIFY(session->goToPage(8,epoch));const auto ticket=session->m_pageTicket;
+    emit session->m_engine->pageNavigationResult(epoch-1,ticket,8,8,QRectF(1418,114286,0,276),QRectF(284,113152,12240,15840),{});
+    emit session->m_engine->pageNavigationResult(epoch,ticket+1,8,8,QRectF(1418,114286,0,276),QRectF(284,113152,12240,15840),{});
+    QTest::qWait(30);QVERIFY(results.isEmpty() && session->pageNavigationPending());
+    emit session->m_engine->pageNavigationResult(epoch,ticket,7,8,{},QRectF(284,113152,12240,15840),{});
+    QTRY_COMPARE(results.size(),1);QVERIFY(results.last()[4].toString().contains("Malformed"));
+    QVERIFY(!session->pageNavigationAvailable() && !session->pageNavigationPending() && !session->dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
+#endif
+  }
   void literalSearchContractBounds() {
     QVERIFY(lm::validLiteralSearch("中文 alpha")); QVERIFY(lm::validLiteralSearch(" "));
     for (const auto &text : {QString(), QString(1025, 'x'), QString("a\nb"), QString("a\rb"), QString(QChar(0)), QString(QChar(0xd800))})

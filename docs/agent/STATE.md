@@ -24,7 +24,14 @@ CMake已为300秒，实际没有缩短，失败日志与本地复现留
 `.local/ci-planner-maintenance-2026-10-13/`。有界修复读取实际超时、断言变更确实发生，
 保留相等/增加允许、缩短拒绝，并拒绝registration/serial/environment/fixture变更与增时组合。
 planner10、recovery36、icons4、tracked links/assets及Mermaid实际解析通过；应用GUI/CTest本轮NOT RUN。
-远端修复的exact HEAD CI须实际SUCCESS后才闭合；维护完成立即恢复物理页导航READY。
+修复source `751aaa36b277f4b3a357bf8647a488a7662af422` 已FF推送，exact HEAD hosted
+Static quality run38357275804实际 **SUCCESS**，原失败日志保留；维护已闭合并返回产品自治。
+物理页导航typed API Task专项 **VERIFIED**：真实当前页/页数、单pending/epoch/context/bounds、
+readonly、几何确认、dirty/history/save/reopen、旧/畸形结果、超时晚回执及helper kill/restart。
+`.local/go-to-page-feature-2026-10-13/api-3/` 为base751+准确patch身份，Logic5/Formatting9；
+故意损坏ODF被新oracle拒绝。两次新测试错误的dirty假设已按现有安全契约纠正，负例保留。
+API仅普通collapsed text cursor切片，UI/完整共享HIGH Gate尚NOT RUN，不宣称Feature完成。
+下一READY立即连接原Go To Page入口；受控官方页dialog tag与本机runtime XML字节匹配。
 旧SaveAs矛盾仍独立PARKED/HUMAN，不阻塞该导航工作或本次明确授权的维护推送。
 完整恢复审计仍报告相对648的应用变化；不削弱该历史qualification检查。
 当前应用Task候选 `938832d36dd289315bf6f818c0de9e5f3f27f870`，已在远端main；

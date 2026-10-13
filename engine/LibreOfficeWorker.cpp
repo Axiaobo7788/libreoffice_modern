@@ -1,4 +1,5 @@
 #include "LibreOfficeWorker.h"
+#include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
 #include "TableActions.h"
@@ -43,6 +44,12 @@ void LibreOfficeWorker::DocumentDelete::operator()(
 LibreOfficeWorker::LibreOfficeWorker(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {
+  m_pageDeadline = new QTimer(this);
+  m_pageDeadline->setSingleShot(true);
+  connect(m_pageDeadline, &QTimer::timeout, this, [this] {
+    m_pageBlocked = true;
+    finishPageNavigation("Page navigation timed out; reopen before retrying");
+  });
   m_searchDeadline = new QTimer(this);
   m_searchDeadline->setSingleShot(true);
   connect(m_searchDeadline, &QTimer::timeout, this, [this] {
@@ -193,6 +200,15 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     if (type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)
       c->engine->m_tableFocusObserved = true;
   }
+  if (type == LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR) {
+    c->engine->m_nativeCaret = pageRectangle(QByteArray(payload ? payload : ""), true);
+    if (c->engine->m_pageTicket)
+      QMetaObject::invokeMethod(c->engine, [worker = c->engine, epoch = c->epoch, ticket = c->engine->m_pageTicket] {
+        worker->enqueue([worker, epoch, ticket] {
+          if (worker->m_epoch == epoch && worker->m_pageTicket == ticket) worker->finishPageNavigation();
+        });
+      });
+  }
   emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
   if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
       // Writer uses this callback instead of FOCUS_CHANGED when moving
@@ -201,6 +217,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED ||
       type == LOK_CALLBACK_A11Y_CARET_CHANGED ||
       type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
+      type == LOK_CALLBACK_DOCUMENT_SIZE_CHANGED ||
       type == LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR ||
       type == LOK_CALLBACK_A11Y_SELECTION_CHANGED) {
     auto *worker = c->engine;
@@ -324,6 +341,14 @@ void LibreOfficeWorker::refreshTextContext() {
   if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
     return;
+  const int count = d->pClass->getParts(d);
+  char *pagesRaw = d->pClass->getPartPageRectangles(d);
+  const int current = physicalPageForCaret(QByteArray(pagesRaw ? pagesRaw : ""), count, m_nativeCaret);
+  free(pagesRaw);
+  if (count != m_physicalPages || current != m_currentPage) {
+    m_physicalPages = count >= 1 && count <= 65535 ? count : 0; m_currentPage = current;
+    emit physicalPageCountChanged(m_epoch, m_physicalPages, m_currentPage);
+  }
   if (m_nonTextContext || m_contextNeedsParagraph) {
     emit textContext(m_epoch, {}, -1);
     return;
@@ -406,6 +431,8 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
         twips.x(), twips.y());
 }
 void LibreOfficeWorker::close() {
+  m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
+  m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
   m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
   m_searchReceipt = m_searchNotFound = m_searchBlocked = false;
@@ -483,6 +510,9 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak, const QString &text, int cursor) {
+  if (uno == ".uno:GotoPage") {
+    emit editUnchanged(m_epoch, intent, "Page navigation requires the typed physical page API"); return;
+  }
   if (uno == ".uno:ExecuteSearch") {
     emit editUnchanged(m_epoch, intent, "Raw search/replace arguments require a separately verified API"); return;
   }
@@ -518,9 +548,67 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
 }
+void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
+                                 QRectF caret, quint64 epoch, quint64 ticket) {
+  auto *d = m_document.get();
+  const auto reject = [&](const QString &error) {
+    emit pageNavigationResult(epoch, ticket, page, 0, {}, {}, error);
+  };
+  if (!d || epoch != m_epoch || !ticket || m_pageTicket || m_pageBlocked || m_searchTicket ||
+      m_composing || m_nonTextContext || m_contextNeedsParagraph ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive || text.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getPartPageRectangles) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
+    reject("Page navigation requires a current native text cursor"); return;
+  }
+  char *raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto paragraph = QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object(); free(raw);
+  bool startOk = false, endOk = false;
+  const int start = paragraph.value("start").toVariant().toInt(&startOk);
+  const int end = paragraph.value("end").toVariant().toInt(&endOk);
+  const bool collapsed = startOk && endOk && ((start == -1 && end == -1) || (start == cursor && end == cursor));
+  if (!paragraph.contains("content") || paragraph.value("content").toString() != text ||
+      cursor < 0 || cursor > text.size() || d->pClass->getA11yCaretPosition(d) != cursor ||
+      !collapsed || caret != m_nativeCaret || m_nativeCaret.height() <= 0) {
+    reject("The native cursor changed before page navigation"); return;
+  }
+  const int count = d->pClass->getParts(d);
+  raw = d->pClass->getPartPageRectangles(d);
+  const auto extent = physicalPageRectangle(QByteArray(raw ? raw : ""), page, count); free(raw);
+  if (extent.isEmpty()) { reject("Choose a physical page within the current document bounds"); return; }
+  m_pageTicket = ticket; m_targetPage = page; m_targetExtent = extent;
+  m_physicalPages = count;
+  m_pageDeadline->start(10000);
+  invalidateGraphicContext(); invalidateTableTextContext();
+  // Pinned Writer implementation calls GotoPage(page + 1, true); no UNO dialog or guessed args.
+  d->pClass->setPart(d, page - 1);
+  QMetaObject::invokeMethod(this, [this, epoch, ticket] { enqueue([this, epoch, ticket] {
+    if (m_epoch == epoch && m_pageTicket == ticket) finishPageNavigation();
+  }); });
+}
+void LibreOfficeWorker::finishPageNavigation(const QString &error) {
+  if (!m_pageTicket) return;
+  if (error.isEmpty() && m_document) {
+    // Pagination can change between dispatch and callback delivery. Verify
+    // against the current native extent, rather than an obsolete cached page.
+    auto *d = m_document.get();
+    m_physicalPages = d->pClass->getParts(d);
+    char *raw = d->pClass->getPartPageRectangles(d);
+    m_targetExtent = physicalPageRectangle(QByteArray(raw ? raw : ""), m_targetPage, m_physicalPages);
+    free(raw);
+  }
+  if (error.isEmpty() && (!m_document || !caretInsidePage(m_nativeCaret, m_targetExtent))) return;
+  const auto ticket = m_pageTicket; const auto page = m_targetPage;
+  const auto caret = m_nativeCaret, extent = m_targetExtent;
+  m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = 0; m_targetExtent = {};
+  refreshTextContext();
+  emit pageNavigationResult(m_epoch, ticket, page, m_physicalPages,
+                            error.isEmpty() ? caret : QRectF(), error.isEmpty() ? extent : QRectF(), error);
+}
 void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
   if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
-      m_searchTicket || m_searchBlocked || m_composing || m_nonTextContext) {
+      m_searchTicket || m_searchBlocked || m_pageTicket || m_composing || m_nonTextContext) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
   }
   m_searchTicket = ticket; m_searchText = text; m_searchSelected.clear(); m_searchPayload.clear();
