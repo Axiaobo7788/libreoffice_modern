@@ -18,6 +18,13 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
+当前 Find 应用候选 `6c5518d`，只在本地 main；最新完整接受身份仍为上方648。
+`3594cb8` 新 configure/full build通过，但完整CTest **15/17，863.71s**：Design61/62
+在DPR1重现Save As selectedFile=profile.odt；Formatting32/33在新增Find流程Undo尚不可用时失败。
+428张本次DPR1 PNG、全部日志/保存文件hash留 `literal-find-feature-2026-10-13/checkpoint-1/verification.json`。
+后续 `bacc0d9` 修复只读text context的Find QML通知，`51f830c` 等待原生Undo/Redo enabled，
+`6c5518d` 修复pending期间大小写改变后旧结果误标当前选项。专项与完整相关suite见当前Milestone；
+当前候选完整HIGH重新验证 **DOING**，不得继承3594的部分通过或648旧PASS。push/publisher/CI HOLD/NOT RUN。
 2026-10-13 新应用候选 source `7daaf16b2946aeb2bd44d65ad1c0ce2386ae6dae`：
 两笔本地产品提交 `41b285f → 7daaf16`；原Standard/Insert第一项及Ctrl+Return连接无参数分页。
 双层epoch/native text/availability/readonly fence，raw/参数绕过拒绝；15秒无ack仍保护dirty。
@@ -142,7 +149,7 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 当前 Active Milestone：**Find becomes usable without modifying document contents or history**。
 前一手动分页普通body API/UI与全CTest通过，但Feature HIGH checkpoint **PARKED / PARTIAL**：
-REASON: 两次当前source完整DPR2均失败于既有Qt6.11 Save As预选契约。
+REASON: source7da两次完整DPR2及source3594完整DPR1均失败于既有Qt6.11 Save As预选契约。
 ATTEMPTED: fresh XDG/两完整矩阵、实际截图/URL、与648的SaveAs生产及测试完整函数diff；
 不改断言、没有计作PASS。公共Qt FileDialog生命周期替代实验8个实际reuse/cold均通过，未复现应用负例；
 不能据此推测修复。结果`.local/picker-lifecycle-preflight-2026-10-13/verification.json`为PARTIAL。
@@ -165,9 +172,17 @@ Tab/ShiftTab/Accessible focused、CtrlF重新揭示已聚焦且横向滚出视�
 真实第8页匹配/手动回顶后重复同一矩形揭示、原字节/dirty不变，两软件DPR各10专项passed。
 DPR2早抓的未完成tiles图仍保留为visual PARTIAL，等待实际pending收敛后新图已查看完整正文；
 不把早期截图算完成证据。索引`focus-task-review.json`，当前API/UI只为有界Task VERIFIED。
-最高READY：Find完整相关/共享HIGH checkpoint与代表证据；近期完整接受source仍648，
-不继承7da或API专项为当前全量PASS。官方Find图标/完整视觉、FindAll/Replace等仍有差距。
-当前push/新publisher/CI NOT RUN，SaveAs旧DPR2门禁仍独立HOLD；不自动开放Replace/FindAll/Regex。
+`bacc0d9` 新真实readonly文档/QML binding回归已先失败再通过：text context失效与恢复时
+图片插入一直false，原changed未通知Find；现在只补availability转变通知，旧epoch仍不能启用。
+回调转变显式注入且owned helper暂停；恢复后的中文搜索、dirty和源文件字节由真实runtime验证。
+`51f830c` 只修测试同步，等待真正native Undo/Redo enabled；原trigger/五ODT/历史断言保留。
+完整Formatting33/33、Logic18/18通过，五Find保存ODT再次独立检查，证据`history-1/`。
+`6c5518d` 实测pending期间切换MatchCase两方向旧label错误；记录已发送case选项，拒绝旧反馈。
+真实readonly query编辑/case on/off及后续当前选项再次搜索，两软件DPR各10专项通过；
+长文档/窄屏焦点/相邻鼠标格式仍通过，截图已查看，负面`ui-10`与正面`ui-12/13`分别保留。
+最高READY/DOING：当前完整相关/共享HIGH checkpoint；近期完整接受source仍648，
+不继承专项为全量PASS。官方Find图标/完整视觉、FindAll/Replace等仍有差距。
+当前push/新publisher/CI HOLD/NOT RUN，SaveAs DPR1/2门禁独立HOLD；不自动开放Replace/FindAll/Regex。
 原生预检已实际VERIFIED有界：`.local/search-preflight-2026-10-13/verification.json`。
 匹配Devf48下九case的实际选区/光标/矩形、casefold/精确大小写、前后/循环/中文/not-found，
 原生clean/unsaved/readonly、用户编辑的Undo/Redo历史与五ODT正文通过；搜索前后content.xml
@@ -180,7 +195,7 @@ hash完全相同。官方typed参数/JSON转换类型均有pinned25.8.3.2来源�
 新增本地候选能力是原入口手动分页、继续输入、Undo/Redo/保存重开和可见native caret；
 全量Gate暴露旧预选失效，未掩盖。前三瓶颈为**Save As可靠初始化、Find/导航、复杂表格/样式**。
 分页机器专项通过不等于其HIGH Feature Done；独立Find原生语义已获得新证据，优先于polish。
-下一会话必须恢复当前候选/两次DPR2负面证据后继续READY；外部Reviewer不是测试执行器，
+下一会话必须恢复当前候选及DPR1/2负面证据后继续READY；外部Reviewer不是测试执行器，
 Human完整视觉与Image anchor PARKED不阻塞这些工作。源/候选push仍受各自Gate约束。
 
 STATUS: PARKED — 普通图片锚定的当前状态/availability契约。
@@ -216,6 +231,9 @@ REASON: sourcebd3 fresh XDG DPR2再现profile.odt；最新诊断PASS不能解释
 ATTEMPTED: 官方public/impl/platform源码、当前目录/文件顺序与实际filter/ListView日志；
 原始断言全部保留。拒绝延迟/持续写回用户文件名、私有API与全局环境绕行。
 RESUME WHEN: 官方修复或public初始化契约，可由确定性实际Qt负/正例证明；没有未经确认的保存。
+最新`picker-filter-preflight-2026-10-13/verification.json`：八行public冷/复用、包含/不含过滤扩展名、
+显式Popup.Item与默认模式仍全部正确，不能解释整应用负例，状态PARTIAL。未过滤cached index
+是官方源码风险线索，尚不足以宣称完整已证明根因；当前Qt dev文件SHA与6.11.2一致，未发现可用fix。
 
 ### Table row/column Feature checkpoint 与 Strategic Review — 2026-10-13
 

@@ -693,7 +693,13 @@ revealing an already-focused horizontally scrolled entry, Escape, exact source b
 state pass at DPR1/2 (each10 targeted passes). Transient unfinished DPR2 tiles are retained as
 negative visual evidence; current representative captures wait for actual pending convergence.
 Find's own row scrolls on focus, without changing document selection or other toolbars.
-Current complete HIGH gate remains READY; old complete SaveAs
-DPR2 failure still HOLD, no new push/CI/publisher. Evidence: `.local/literal-find-feature-2026-10-13/`.
+Current source3594 complete CTest is15/17 (863.71s): DPR1 Save As preselection fails and new
+Find workflow raced native Undo availability. Negative61/62 Design428PNG and32/33 Formatting
+are retained. bacc0d9 fixes actual readonly QML availability notification;51f830c waits native
+Undo/Redo without changing original history/ODF assertions (Formatting33/33, Logic18/18 pass).
+6c5518d stores dispatched case options so a delayed old request cannot label changed Match Case;
+real readonly query/case changes while the owned helper is paused, then current-options searches,
+long/focus and adjacent mouse formatting pass (DPR1/2 each10 targeted passes), exact source bytes preserved.
+Full current HIGH checkpoint is DOING; Save As qualification and push/CI/publisher remain HOLD/NOT RUN. Evidence: `.local/literal-find-feature-2026-10-13/`.
 Replace/FindAll/Regex remain NOT IMPLEMENTED. Whole Writer/Classic
 remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.

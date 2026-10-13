@@ -518,3 +518,9 @@ reveals actual matched geometry and restores document focus on Escape. F3/ShiftF
 per official FindTextFieldControl; Writer global accelerator identities remain untouched.
 Targeted native/UI evidence is VERIFIED; current full HIGH gate, physical DPI and complete official
 visual parity remain NOT RUN/PARTIAL. Replace/FindAll/Regex/diacritics controls remain unavailable.
+
+Find availability通知有界修复（bacc0d9）：只读文档的text context失效/恢复也更新changed，
+不能依赖一直为false的imageInsertionAvailable。真实QQml binding和旧epoch注入、恢复后native
+中文搜索/原文件字节保持已验证。Find Bar（6c5518d）同时检查发送query与MatchCase快照，
+pending期间用户改变选项后，旧结果不标记新选项；新选项再次搜索仍走相同typed native API。
+这两个Task不清除dirty、不改变原参数/Registry；当前完整共享HIGH/SaveAs门禁仍PARTIAL。
