@@ -153,9 +153,11 @@ public:
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
+  bool footnoteAvailable() const { return m_footnoteEnabled && !m_footnotePending && imageInsertionAvailable(); }
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
@@ -236,6 +238,8 @@ private:
   QSet<QString> m_imageWrapEnabled;
   bool m_pageBreakEnabled = false, m_pageBreakPending = false;
   quint64 m_pendingPageBreakIntent = 0;
+  bool m_footnoteEnabled = false, m_footnotePending = false;
+  quint64 m_pendingFootnoteIntent = 0;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

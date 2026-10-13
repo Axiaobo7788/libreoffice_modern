@@ -269,6 +269,15 @@ void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
        {"validatedPageBreak", true}, {"text", text}, {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertFootnote(const QString &text, int cursor, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Footnote rejected before mutation: stale document");
+    return;
+  }
+  send(Message::Command, {{"uno", ".uno:InsertFootnote"}, {"args", QByteArray()},
+       {"validatedFootnote", true}, {"text", text}, {"cursor", cursor},
+       {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {

@@ -178,6 +178,29 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_footnoteIntent) {
+    const auto result = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertFootnote") {
+      const auto intent = c->engine->m_footnoteIntent;
+      const bool explicitFailure = result.value("success") == QJsonValue(false);
+      const bool unchanged = explicitFailure && c->engine->m_footnoteUndoBefore >= 0 &&
+          c->engine->historyCount(false) == c->engine->m_footnoteUndoBefore &&
+          c->engine->paragraphSnapshot() == c->engine->m_footnoteParagraphBefore &&
+          c->engine->m_document &&
+          c->engine->m_document->pClass->getA11yCaretPosition(c->engine->m_document.get()) ==
+              c->engine->m_footnoteCursorBefore &&
+          LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(), getSelectionType) &&
+          c->engine->m_document->pClass->getSelectionType(c->engine->m_document.get()) ==
+              c->engine->m_footnoteSelectionBefore;
+      c->engine->m_footnoteIntent = 0;
+      c->engine->m_footnoteUndoBefore = c->engine->m_footnoteCursorBefore = -1;
+      c->engine->m_footnoteSelectionBefore = -1;
+      c->engine->m_footnoteParagraphBefore.clear();
+      if (unchanged)
+        emit c->engine->editUnchanged(c->epoch, intent,
+                                     "LibreOffice rejected a footnote in this context without changing the document");
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -186,6 +209,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
     if (split > 0 && uno == ".uno:InsertPagebreak")
       c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertFootnote")
+      c->engine->m_footnoteEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -535,7 +560,11 @@ void LibreOfficeWorker::close() {
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
-  m_imageViewWritable = m_pageBreakEnabled = false;
+  m_imageViewWritable = m_pageBreakEnabled = m_footnoteEnabled = false;
+  m_footnoteIntent = 0;
+  m_footnoteUndoBefore = m_footnoteCursorBefore = -1;
+  m_footnoteSelectionBefore = -1;
+  m_footnoteParagraphBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -603,7 +632,8 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
   return snapshot;
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
-                                quint64 intent, bool validatedPageBreak, const QString &text, int cursor) {
+                                quint64 intent, bool validatedPageBreak,
+                                bool validatedFootnote, const QString &text, int cursor) {
   if (uno == ".uno:GotoPage") {
     emit editUnchanged(m_epoch, intent, "Page navigation requires the typed physical page API"); return;
   }
@@ -620,6 +650,20 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
         ? QString("Page break requires its validated writable native text context")
         : insertionContextError(text, cursor, m_epoch);
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
+    invalidateTableTextContext();
+  }
+  if (uno == ".uno:InsertFootnote") {
+    auto error = (!validatedFootnote || !args.isEmpty() || !m_footnoteEnabled ||
+                  !m_imageViewWritable || m_footnoteIntent)
+        ? QString("Footnote requires its validated writable native text context")
+        : insertionContextError(text, cursor, m_epoch);
+    if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
+    m_footnoteIntent = intent;
+    m_footnoteUndoBefore = historyCount(false);
+    m_footnoteParagraphBefore = paragraphSnapshot();
+    m_footnoteCursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+    m_footnoteSelectionBefore = LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+        ? m_document->pClass->getSelectionType(m_document.get()) : -1;
     invalidateTableTextContext();
   }
   if (isImageWrapCommand(uno)) {

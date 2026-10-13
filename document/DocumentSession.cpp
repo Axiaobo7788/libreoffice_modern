@@ -105,6 +105,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+            m_footnoteEnabled = m_footnotePending = false; m_pendingFootnoteIntent = 0;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
@@ -234,6 +235,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
               return;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
+            if (intent == m_pendingFootnoteIntent) { m_footnotePending = false; m_pendingFootnoteIntent = 0; m_error = reason; }
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -517,6 +519,7 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+  m_footnoteEnabled = m_footnotePending = false; m_pendingFootnoteIntent = 0;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -763,6 +766,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertPagebreak") {
     if (args.isEmpty()) insertPageBreak(m_epoch);
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertFootnote") {
+    if (args.isEmpty()) insertFootnote(m_epoch);
+    else { m_error = "Footnote does not accept unverified arguments"; emit changed(); }
     return;
   }
   if (isTableSelectionCommand(uno)) {
@@ -1027,6 +1035,27 @@ bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
   });
   return true;
 }
+bool DocumentSession::insertFootnote(quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !footnoteAvailable()) {
+    m_error = "Footnote requires an available writable text cursor; choose the action again";
+    emit changed(); return false;
+  }
+  const auto text = m_contextText; const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  m_footnotePending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || !m_footnotePending || !m_ready || m_readOnly) return false;
+  m_pendingFootnoteIntent = intent; m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, text, cursor, epoch, intent] {
+    m_engine->insertFootnote(text, cursor, epoch, intent);
+  });
+  QTimer::singleShot(15000, this, [this, epoch, intent] {
+    if (epoch != m_epoch || intent != m_pendingFootnoteIntent) return;
+    m_error = "Footnote has no native acknowledgement; unsaved state remains protected";
+    emit changed();
+  });
+  return true;
+}
 bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_error = reason; emit changed(); emit tableInsertionRejected(reason); return false;
@@ -1233,6 +1262,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);
@@ -1295,6 +1325,12 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
       m_error = result.value("success") == QJsonValue(true) ? QString()
           : "Page break completion was not confirmed; unsaved state remains protected";
+      emit changed();
+    }
+    if (m_footnotePending && result.value("commandName").toString() == ".uno:InsertFootnote") {
+      m_footnotePending = false; m_pendingFootnoteIntent = 0;
+      m_error = result.value("success") == QJsonValue(true) ? QString()
+          : "Footnote completion was not confirmed; unsaved state remains protected";
       emit changed();
     }
     if (!m_pendingTableCommand.isEmpty() &&

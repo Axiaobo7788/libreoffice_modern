@@ -1686,6 +1686,88 @@ private slots:
     QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!findItem("classicFindBar")->isVisible() && document->hasActiveFocus());
     QVERIFY(!session->dirty());QFile unchanged(source);QVERIFY(unchanged.open(QIODevice::ReadOnly));QCOMPARE(unchanged.readAll(),original);
   }
+  void classicFootnoteWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;
+    QTest::newRow("insert-menu-return") << QString("menu") << 1;
+  }
+  void classicFootnoteWorkflow() {
+    QFETCH(QString,mode); QFETCH(int,activation);
+    configure(0,activation,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI footnote "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    const auto receipt=[&](int from){for(int i=from;i<results.size();++i){const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r.value("commandName")==".uno:InsertFootnote")return r;}return QJsonObject();};
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("footnote-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    auto *action=commands->get("writer.insertFootnote");QVERIFY(action && !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->footnoteAvailable());
+    auto *button=findItem("tool-writer.insertFootnote");QVERIFY(button && button->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Footnote"));QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else {pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    const auto openFootnotes=[&]{
+      openInsert();QQuickItem *submenu=nullptr;QTRY_VERIFY((submenu=findItem("classic-menu-entry-.uno:InsertFootnotesMenu")) && submenu->isVisible());
+      auto *chrome=findItem("classicChrome");QVERIFY(chrome);
+      const auto item=scriptVariant(submenu->property("modelData"));
+      QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,item)));
+    };
+    const auto count=results.size(),triggerCount=triggered.size();
+    if(activation==0){
+      auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
+      for(int i=0;i<40 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
+        const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
+        const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
+        QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+        QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+      }
+      QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+      capture("classic-footnote-control-"+mode);pressRenderedButton(button);
+    }else{
+      openFootnotes();QQuickItem *list=nullptr;QTRY_VERIFY((list=findItem("classicMenuEntries")) && list->isVisible());list->forceActiveFocus();list->setProperty("currentIndex",0);
+      QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.insertFootnote"));
+      auto *entry=list->property("currentItem").value<QQuickItem *>();auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+      capture("classic-footnote-control-"+mode);QTest::keyClick(window,Qt::Key_Return);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!receipt(count).isEmpty(),10000);QCOMPARE(receipt(count).value("success"),QJsonValue(true));
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertFootnote"));
+    QTRY_VERIFY(document->hasActiveFocus());QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTest::keyClick(window,Qt::Key_N);QTRY_COMPARE(session->surroundingText(),QString("n"));
+    QTRY_COMPARE(session->pendingTileCount(),0);capture("classic-footnote-applied-"+mode);
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    if(activation==1){
+      // QML popup dispatch captures the originating document epoch.
+      document->forceActiveFocus();openFootnotes();auto *chrome=findItem("classicChrome");QVERIFY(chrome);
+      const auto old=triggered.size();QVariantMap item{{"registryId",action->id},{"uno",action->uno}};
+      QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,QVariant(item))));
+      session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      QTest::qWait(50);QCOMPARE(triggered.size(),old);QVERIFY(!session->dirty());QCOMPARE(bytes(source),original);
+    }
+    const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+      {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+    QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
+    openFootnotes();QQuickItem *list=nullptr;QTRY_VERIFY((list=findItem("classicMenuEntries")) && list->isVisible());list->setProperty("currentIndex",0);
+    QQuickItem *entry=nullptr;QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>()) && entry->objectName()=="classic-menu-entry-writer.insertFootnote" && entry->isVisible());
+    QVERIFY(!entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && entryAccessible->state().disabled);
+    QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QCOMPARE(bytes(readonly),readonlyBytes);QVERIFY(!session->dirty());
+    capture("classic-footnote-readonly-"+mode);QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;
