@@ -234,7 +234,7 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::selectTable(const QString &expectedText, int cursor,
+void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
                                     quint64 ticket) {
@@ -244,7 +244,7 @@ void LibreOfficeEngine::selectTable(const QString &expectedText, int cursor,
     return;
   }
   send(Message::SelectTable,
-       {{"text", expectedText}, {"cursor", cursor}, {"row", row},
+       {{"uno", uno}, {"text", expectedText}, {"cursor", cursor}, {"row", row},
         {"column", column}, {"rows", rows}, {"columns", columns},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});

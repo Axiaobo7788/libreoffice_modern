@@ -1169,11 +1169,13 @@ private slots:
     QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSelectTable")) && entry->isVisible() && entry->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
-    // Cell/row/column remain honest official fixtures until their own typed
-    // contracts are implemented; Select Table is the only live entry here.
-    for(const auto &id:{".uno:EntireCell",".uno:EntireRow",".uno:EntireColumn"}) {
-      auto *fixtureEntry=findItem("classic-menu-entry-"+QString::fromLatin1(id));
-      QVERIFY(fixtureEntry && !fixtureEntry->isEnabled());
+    for(const auto &id:{"writer.tableSelectCell","writer.tableSelectRow","writer.tableSelectColumn"}) {
+      auto *selectionAction=commands->get(id);QVERIFY(selectionAction && selectionAction->enabled);
+      auto *selectionEntry=findItem("classic-menu-entry-"+QString::fromLatin1(id));
+      QVERIFY(selectionEntry && selectionEntry->isEnabled());
+      auto *selectionAccessible=QAccessible::queryAccessibleInterface(selectionEntry);QVERIFY(selectionAccessible);
+      QCOMPARE(selectionAccessible->text(QAccessible::Name),selectionAction->label);
+      QVERIFY(!selectionAccessible->state().disabled && !selectionAccessible->state().checkable);
     }
     checkLabels(window->contentItem());capture("classic-table-select-menu-"+QString::fromLatin1(QTest::currentDataTag()));
     n=selected.size();
@@ -1204,6 +1206,71 @@ private slots:
       openMenu();QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSelectTable")) && entry->isEnabled());n=selected.size();pressRenderedButton(entry);
       QTRY_COMPARE_WITH_TIMEOUT(selected.size(),n+1,10000);QVERIFY(selected.last()[2].toBool() && !session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
       capture("classic-table-select-readonly");
+    }
+  }
+  void classicPartialTableSelectionWorkflow_data() {
+    QTest::addColumn<QString>("id");QTest::addColumn<int>("activation");QTest::addColumn<int>("menuIndex");
+    QTest::newRow("cell-mouse") << QString("writer.tableSelectCell") << 0 << 0;
+    QTest::newRow("row-return") << QString("writer.tableSelectRow") << 1 << 1;
+    QTest::newRow("column-space") << QString("writer.tableSelectColumn") << 2 << 2;
+  }
+  void classicPartialTableSelectionWorkflow() {
+    QFETCH(QString,id);QFETCH(int,activation);QFETCH(int,menuIndex);
+    configure(0,0,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI partial table select "+QString::fromLatin1(QTest::currentDataTag());
+    const auto source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),
+        selected(session.get(),&lm::DocumentSession::tableSelectionFinished);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("partial-table-selection-failure-"+QString::fromLatin1(QTest::currentDataTag()));
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") &&
+                session->cursorPosition()==session->surroundingText().size());
+    pressRenderedButton(findItem("tool-writer.insertTable"));auto *dialog=window->findChild<QObject *>("tableInsertionDialog");
+    QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());auto n=results.size();
+    pressRenderedButton(findItem("tableInsertionAccept"));QTRY_VERIFY(receipt(".uno:InsertTable",n));
+    QGuiApplication::clipboard()->setText("A1 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTest::keyClick(window,Qt::Key_Tab);QGuiApplication::clipboard()->setText("B1 value");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    session->save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    session->open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
+    auto *action=commands->get(id);QTRY_VERIFY(action && action->enabled && session->tableSelectionAvailable());
+    const auto openMenu=[&]() {
+      pressRenderedButton(findItem("classic-menu-6"));QQuickItem *submenu=nullptr;
+      QTRY_VERIFY((submenu=findItem("classic-menu-entry-.uno:TableSelectMenu")) && submenu->isVisible());pressRenderedButton(submenu);
+    };
+    openMenu();QQuickItem *entry=nullptr;QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled);
+    capture("classic-partial-table-select-menu-"+QString::fromLatin1(QTest::currentDataTag()));
+    n=selected.size();
+    if(activation==0)pressRenderedButton(entry);
+    else if(activation==1) {
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",menuIndex);list->forceActiveFocus();
+      QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"classic-menu-entry-"+id);
+      QTest::keyClick(window,Qt::Key_Return);
+    } else {entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),n+1,10000);QVERIFY(selected.last()[2].toBool());
+    QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty() && !action->enabled);
+    capture("classic-partial-table-select-applied-"+QString::fromLatin1(QTest::currentDataTag()));
+    if(activation==0) {
+      const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+      readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+      QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());
+      session->open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));QTRY_VERIFY(action->enabled);
+      openMenu();QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id)) && entry->isEnabled());n=selected.size();pressRenderedButton(entry);
+      QTRY_COMPARE_WITH_TIMEOUT(selected.size(),n+1,10000);QVERIFY(selected.last()[2].toBool() && !session->dirty());
+      capture("classic-partial-table-select-readonly");
     }
   }
   void classicTableDeleteWorkflow_data() {

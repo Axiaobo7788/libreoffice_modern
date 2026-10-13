@@ -278,7 +278,7 @@ int main(int argc, char **argv) {
                                        data.value("cursor").toInt(), e, data.value("intent").toULongLong());
                 break;
               case Message::SelectTable:
-                worker->selectTable(data.value("text").toString(), data.value("cursor").toInt(),
+                worker->selectTable(data.value("uno").toString(), data.value("text").toString(), data.value("cursor").toInt(),
                                     data.value("row").toInt(), data.value("column").toInt(),
                                     data.value("rows").toInt(), data.value("columns").toInt(),
                                     data.value("generation").toULongLong(), e,

@@ -168,8 +168,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_tableSelectionTicket) {
     const auto result = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
-    if (result.value("commandName") == ".uno:SelectTable") {
-      if (!result.value("success").isBool() || !result.value("success").toBool())
+    if (result.value("commandName") == c->engine->m_tableSelectionCommand) {
+      const bool cell = c->engine->m_tableSelectionCommand == ".uno:EntireCell";
+      if (!result.value("success").isBool() || (!cell && !result.value("success").toBool()))
         c->engine->finishTableSelection("LibreOffice did not confirm table selection");
       else {
         c->engine->m_tableSelectionReceipt = true;
@@ -451,6 +452,7 @@ void LibreOfficeWorker::finishTableSelection(const QString &error) {
   const auto ticket = m_tableSelectionTicket;
   m_tableSelectionDeadline->stop();
   m_tableSelectionTicket = 0; m_tableSelectionReceipt = false;
+  m_tableSelectionCommand.clear();
   emit tableSelectionResult(m_epoch, ticket, error.isEmpty(), error);
   refreshTextContext();
 }
@@ -525,6 +527,7 @@ void LibreOfficeWorker::close() {
   m_searchReceipt = m_searchNotFound = m_searchBlocked = false;
   m_tableSelectionDeadline->stop();
   m_tableSelectionTicket = 0; m_tableSelectionReceipt = false;
+  m_tableSelectionCommand.clear();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -607,7 +610,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:ExecuteSearch") {
     emit editUnchanged(m_epoch, intent, "Raw search/replace arguments require a separately verified API"); return;
   }
-  if (uno == ".uno:SelectTable") {
+  if (isTableSelectionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Table selection requires the typed cell-context API");
     return;
@@ -786,7 +789,7 @@ void LibreOfficeWorker::tableStructure(const QString &uno, const QString &expect
   m_document->pClass->postUnoCommand(m_document.get(), uno.toUtf8().constData(), nullptr, true);
   // Void/result false never proves unchanged; native modified/save owns dirty.
 }
-void LibreOfficeWorker::selectTable(const QString &expected, int cursor,
+void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
                                     quint64 ticket) {
@@ -794,7 +797,7 @@ void LibreOfficeWorker::selectTable(const QString &expected, int cursor,
     emit tableSelectionResult(epoch, ticket, false, reason);
   };
   auto *d = m_document.get();
-  if (!d || epoch != m_epoch || !ticket || m_tableSelectionTicket ||
+  if (!isTableSelectionCommand(uno) || !d || epoch != m_epoch || !ticket || m_tableSelectionTicket ||
       m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive ||
       !contextGeneration || contextGeneration != m_tableContextGeneration ||
@@ -824,9 +827,10 @@ void LibreOfficeWorker::selectTable(const QString &expected, int cursor,
     reject("The table cell changed before selection; choose the action again");
     return;
   }
-  m_tableSelectionTicket = ticket; m_tableSelectionReceipt = false;
+  m_tableSelectionTicket = ticket; m_tableSelectionCommand = uno;
+  m_tableSelectionReceipt = false;
   m_tableSelectionDeadline->start(10000);
-  d->pClass->postUnoCommand(d, ".uno:SelectTable", nullptr, true);
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
 }
 void LibreOfficeWorker::insertTable(int rows, int columns, const QString &expected,
                                    int cursor, quint64 epoch, quint64 intent) {

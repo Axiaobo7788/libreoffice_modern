@@ -35,7 +35,7 @@ public:
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
-  void selectTable(const QString &expectedText, int cursor, int row, int column,
+  void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,

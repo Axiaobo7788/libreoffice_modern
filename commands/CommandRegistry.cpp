@@ -56,6 +56,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.tableDeleteRows", "Delete Rows", "table", ".uno:DeleteRows", "", "Table"},
       {"writer.tableDeleteColumns", "Delete Columns", "table", ".uno:DeleteColumns", "", "Table"},
       {"writer.tableDeleteTable", "Delete Table", "table", ".uno:DeleteTable", "", "Table"},
+      {"writer.tableSelectCell", "Select Cell", "table", ".uno:EntireCell", "", "Table"},
+      {"writer.tableSelectRow", "Select Row", "table", ".uno:EntireRow", "", "Table"},
+      {"writer.tableSelectColumn", "Select Column", "table", ".uno:EntireColumn", "", "Table"},
       {"writer.tableSelectTable", "Select Table", "table", ".uno:SelectTable", "", "Table"},
       {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"file.exportPdf", "Export Directly as PDF", "pdf", ".uno:ExportDirectToPDF", "", "File"},
@@ -211,10 +214,13 @@ void CommandRegistry::refreshValueAvailability() {
     const bool enabled = m_session->imageInsertionAvailable();
     if (image->enabled != enabled) { image->enabled = enabled; emit image->stateChanged(); }
   }
-  if (auto *selectTable = get("writer.tableSelectTable")) {
-    const bool enabled = m_session->tableSelectionAvailable();
-    if (selectTable->enabled != enabled) {
-      selectTable->enabled = enabled; emit selectTable->stateChanged();
+  for (const auto &id : {"writer.tableSelectCell", "writer.tableSelectRow",
+                         "writer.tableSelectColumn", "writer.tableSelectTable"}) {
+    if (auto *selection = get(id)) {
+      const bool enabled = m_session->tableSelectionAvailable();
+      if (selection->enabled != enabled) {
+        selection->enabled = enabled; emit selection->stateChanged();
+      }
     }
   }
   // These local APIs are independent of Core's native dialog commands.
@@ -243,7 +249,7 @@ void CommandRegistry::refreshValueAvailability() {
   const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
                            (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
   for (auto *c : m_commands) {
-    if (c->id == "writer.tableSelectTable") continue;
+    if (c->id.startsWith("writer.tableSelect")) continue;
     if (c->id.startsWith("writer.imageWrap")) {
       const bool enabled = c->stateObserved && c->value == "enabled" && m_session->imageWrapAvailable(c->uno);
       if (!m_session->ready()) { c->stateObserved = false; c->value.clear(); }
@@ -290,8 +296,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertTableRequested();
   else if (id.startsWith("writer.imageWrap"))
     m_session->imageWrap(c->uno, m_session->documentEpoch());
-  else if (id == "writer.tableSelectTable")
-    m_session->selectTable(m_session->documentEpoch());
+  else if (id.startsWith("writer.tableSelect"))
+    m_session->selectTableSelection(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.table"))
     m_session->tableStructure(c->uno, m_session->documentEpoch());
   else if (id == "writer.insertImage")

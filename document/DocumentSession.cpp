@@ -44,7 +44,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
     if (!m_tableSelectionTicket) return;
     const auto epoch = m_epoch, ticket = m_tableSelectionTicket;
-    m_tableSelectionTicket = 0; m_tableSelectionBlocked = true;
+    m_tableSelectionTicket = 0; m_tableSelectionCommand.clear(); m_tableSelectionBlocked = true;
     m_tableSelectionError = "Table selection timed out; reopen before retrying";
     emit changed();
     if (epoch == m_epoch)
@@ -100,6 +100,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = true; m_findError = error;
             const auto tableSelectionTicket = m_tableSelectionTicket;
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+            m_tableSelectionCommand.clear();
             m_tableSelectionBlocked = true; m_tableSelectionError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
@@ -219,6 +220,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ((selected && error.isEmpty()) || (!selected && !error.isEmpty()));
             const QString problem = valid ? error : QString("Malformed table selection result");
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+            m_tableSelectionCommand.clear();
             m_tableSelectionError = problem;
             m_tableSelectionBlocked = problem.startsWith("Malformed") ||
                                       problem.contains("timed out");
@@ -518,7 +520,7 @@ void DocumentSession::resetDocument() {
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
-  m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+  m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
@@ -763,8 +765,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:SelectTable") {
-    if (args.isEmpty()) selectTable(m_epoch);
+  if (isTableSelectionCommand(uno)) {
+    if (args.isEmpty()) selectTableSelection(uno, m_epoch);
     else { m_error = "Table selection does not accept unverified arguments"; emit changed(); }
     return;
   }
@@ -946,26 +948,29 @@ bool DocumentSession::tableSelectionAvailable() const {
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
 }
-bool DocumentSession::selectTable(quint64 expectedEpoch) {
+bool DocumentSession::selectTableSelection(const QString &uno, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_tableSelectionError = reason; emit changed(); return false;
   };
+  if (!isTableSelectionCommand(uno))
+    return reject("Unsupported table selection action");
   if (expectedEpoch != m_epoch)
-    return reject("The document changed; choose Select Table again");
+    return reject("The document changed; choose the table selection again");
   if (!tableSelectionAvailable() || m_contextText.size() > 65536)
-    return reject("Select Table requires the current single-level table cell");
+    return reject("Table selection requires the current single-level table cell");
   const auto epoch = m_epoch, ticket = ++m_nextTableSelectionTicket;
   const auto text = m_contextText; const int cursor = m_contextCursor;
   const int row = m_tableRow, column = m_tableColumn;
   const int rows = m_tableRows, columns = m_tableColumns;
   const auto generation = m_tableContextGeneration;
-  m_tableSelectionTicket = ticket; m_tableSelectionError.clear();
+  m_tableSelectionTicket = ticket; m_tableSelectionCommand = uno;
+  m_tableSelectionError.clear();
   emit changed();
   if (epoch != m_epoch || m_tableSelectionTicket != ticket || !m_ready) return false;
   m_tableSelectionDeadline->start(15000);
   QMetaObject::invokeMethod(m_engine,
-      [this, text, cursor, row, column, rows, columns, generation, epoch, ticket] {
-        m_engine->selectTable(text, cursor, row, column, rows, columns,
+      [this, uno, text, cursor, row, column, rows, columns, generation, epoch, ticket] {
+        m_engine->selectTable(uno, text, cursor, row, column, rows, columns,
                               generation, epoch, ticket);
       });
   return true;

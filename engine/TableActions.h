@@ -9,4 +9,11 @@ inline bool isTableStructureCommand(const QString &uno) {
          uno == ".uno:DeleteRows" || uno == ".uno:DeleteColumns" ||
          uno == ".uno:DeleteTable";
 }
+// Writer 25.8 _tabsh.sdi defines these direct selection operations without
+// arguments. Availability comes from the guarded cell context, because all
+// four slots use NoState and expose no reliable command-values getter.
+inline bool isTableSelectionCommand(const QString &uno) {
+  return uno == ".uno:EntireCell" || uno == ".uno:EntireRow" ||
+         uno == ".uno:EntireColumn" || uno == ".uno:SelectTable";
+}
 }

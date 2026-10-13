@@ -251,6 +251,82 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,10000);
     QVERIFY(selected.last()[2].toBool() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void selectCellRowColumnWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("uno");
+    QTest::addColumn<QString>("normalText");
+    QTest::addColumn<QString>("readonlyText");
+    QTest::newRow("cell") << QString("cell") << QString(".uno:EntireCell")
+        << QString("B1 value\n") << QString("A1 中文\n");
+    QTest::newRow("row") << QString("row") << QString(".uno:EntireRow")
+        << QString("A1 中文\tB1 value\n") << QString("A1 中文\tB1 value\n");
+    QTest::newRow("column") << QString("column") << QString(".uno:EntireColumn")
+        << QString("B1 value\nB2 lower\n") << QString("A1 中文\nA2 lower\n");
+  }
+  void selectCellRowColumnWorkflow() {
+    QFETCH(QString,mode);QFETCH(QString,uno);QFETCH(QString,normalText);QFETCH(QString,readonlyText);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=work.path()+"/select "+mode,source=prefix+" source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    auto config=lm::RuntimeConfig::discover();config.profile=prefix+" profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved),
+        selected(&owned,&lm::DocumentSession::tableSelectionFinished),selection(&owned,&lm::DocumentSession::selectionReady),
+        states(&owned,&lm::DocumentSession::commandState);
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    const auto state=[&](const QString &name){QString value;for(const auto &item:states)if(item[0].toString()==name)value=item[1].toString();return value;};
+    const auto key=[&](int code){owned.key(LOK_KEYEVENT_KEYINPUT,0,code);owned.key(LOK_KEYEVENT_KEYUP,0,code);};
+    const auto enterTable=[&] {
+      const auto from=results.size();owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableSelectionAvailable(),10000);
+    };
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    auto from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));
+    QTRY_VERIFY(owned.tableInsertionAvailable());
+    from=results.size();QVERIFY(owned.insertTable(2,2,owned.documentEpoch()));QTRY_VERIFY(receipt(".uno:InsertTable",from));
+    owned.paste("A1 中文");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A1 中文"));
+    key(1282);owned.paste("B1 value");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B1 value"));
+    key(1282);owned.paste("A2 lower");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A2 lower"));
+    key(1282);owned.paste("B2 lower");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B2 lower"));
+    const auto baseline=prefix+" baseline.odt",control=prefix+" control.odt",applied=prefix+" applied.odt";
+    owned.save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    // Unsupported identities and parameterized raw commands fail closed while
+    // preserving the still-current cell context.
+    QVERIFY(!owned.selectTableSelection(".uno:SelectRows",owned.documentEpoch()));
+    owned.command(uno,"{}");QVERIFY(!owned.dirty() && owned.tableSelectionAvailable());
+    owned.save(QUrl::fromLocalFile(control));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),2,10000);QVERIFY(saved.last()[0].toBool());
+    key(1282);QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B1 value"));
+    QVERIFY(!owned.selectTableSelection(uno,owned.documentEpoch()-1));
+    const auto selectedFrom=selected.size();QVERIFY(owned.selectTableSelection(uno,owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectedFrom+1,10000);
+    QVERIFY(selected.last()[2].toBool() && selected.last()[3].toString().isEmpty());
+    QVERIFY(!owned.tableSelectionAvailable() && !owned.dirty());
+    const auto selectionFrom=selection.size();owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selection.size(),selectionFrom+1,10000);QCOMPARE(selection.last()[0].toString(),normalText);
+    QTRY_COMPARE(state(".uno:Undo"),QStringLiteral("disabled"));
+    QTRY_COMPARE(state(".uno:Redo"),QStringLiteral("disabled"));
+    const auto saveFrom=saved.size();owned.save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveFrom+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_selection_preservation.py"),control,applied});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    QCOMPARE(bytes(source),original);
+    const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes=bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(),20000);enterTable();
+    const auto readonlyFrom=selected.size();QVERIFY(owned.selectTableSelection(uno,owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),readonlyFrom+1,10000);QVERIFY(selected.last()[2].toBool());
+    const auto readonlySelection=selection.size();owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selection.size(),readonlySelection+1,10000);QCOMPARE(selection.last()[0].toString(),readonlyText);
+    QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
+  }
   void tableDeleteWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("uno");
     QTest::addColumn<bool>("nonInitialCell");

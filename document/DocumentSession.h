@@ -159,7 +159,10 @@ public:
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
-  Q_INVOKABLE bool selectTable(quint64 expectedEpoch);
+  Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
+  bool selectTable(quint64 expectedEpoch) {
+    return selectTableSelection(".uno:SelectTable", expectedEpoch);
+  }
   bool tableSelectionAvailable() const;
   bool tableSelectionPending() const { return m_tableSelectionTicket != 0; }
   QString tableSelectionError() const { return m_tableSelectionError; }
@@ -215,6 +218,7 @@ private:
   QString m_findError;
   QTimer *m_findDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
+  QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;
   QString m_tableSelectionError;
   QTimer *m_tableSelectionDeadline = nullptr;

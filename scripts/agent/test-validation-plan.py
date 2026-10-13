@@ -122,6 +122,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-delete'], 'table-tests')
         self.assertEqual(registered['table-select'], 'table-tests')
         self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])
+        self.assertIn('selectCellRowColumnWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectTableWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableStructureWorkflow', targets['table-tests']['functions'])
         self.assertEqual(registered['foundation-input'], 'input-tests')
