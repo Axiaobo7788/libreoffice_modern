@@ -104,11 +104,21 @@ LmApplicationWindow {
     }
     Connections {
         target: commandRegistry
+        function onFindRequested() { root.requestFind() }
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onInsertImageRequested() { root.requestImageInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
         function onExportPdfRequested() { root.requestPdfExport() }
     }
+    function requestFind() {
+        const command = commandRegistry.get("edit.find")
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        findBar.visible = true
+        const epoch = documentSession.documentEpoch
+        findBar.focusQuery(epoch)
+        Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
+    }
+    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready; onActivated: commandRegistry.trigger("edit.find") }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -125,6 +135,7 @@ LmApplicationWindow {
                 : LmTheme.tr("PDF exported.", "PDF 已导出。")) : ""
         }
         function onChanged() {
+            if (!documentSession.ready || findBar.requestEpoch !== documentSession.documentEpoch) findBar.visible = false
             if (root.tableInsertionOpen && (!documentSession.ready || tableDialog.requestEpoch !== documentSession.documentEpoch)) tableDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
             if (root.imageInsertionOpen && (!documentSession.ready ||
@@ -217,6 +228,10 @@ LmApplicationWindow {
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
         DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
+        LmFindBar {
+            id: findBar; Layout.fillWidth: true; visible: false
+            onCloseRequested: { visible = false; if (documentSession.ready && !root.designMode && !root.scaleMode) document.forceActiveFocus() }
+        }
         LmStatusBar {
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : LmTheme.tr("Foundation validation", "基础验证")

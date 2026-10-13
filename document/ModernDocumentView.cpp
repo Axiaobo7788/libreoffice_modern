@@ -126,6 +126,19 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     disconnect(m_session, nullptr, this, nullptr);
   m_session = s;
   if (s) {
+    connect(s, &DocumentSession::findFinished, this,
+            [this](quint64 epoch, quint64, bool found, const QString &, const QRectF &rectangle, const QString &error) {
+              if (!found || !error.isEmpty() || epoch != m_session->documentEpoch() || !isVisible()) return;
+              // Native Find keeps focus in its text field; explicit results
+              // reveal the match without enabling generic toolbar caret-follow.
+              const qreal margin=16;
+              auto r=documentRectToItem(rectangle);
+              if (r.top()<margin || r.height()>height()-2*margin) setScrollY(m_scrollY+r.top()-margin);
+              else if (r.bottom()>height()-margin) setScrollY(m_scrollY+r.bottom()-height()+margin);
+              r=documentRectToItem(rectangle);
+              if (r.left()<margin || r.width()>width()-2*margin) setScrollX(m_scrollX+r.left()-margin);
+              else if (r.right()>width()-margin) setScrollX(m_scrollX+r.right()-width()+margin);
+            });
     connect(s, &DocumentSession::invalidated, this,
             &ModernDocumentView::scheduleRefresh);
     connect(s, &DocumentSession::tilesChanged, this,

@@ -16,6 +16,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
   Q_PROPERTY(bool findAvailable READ findAvailable NOTIFY changed)
   Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
+  Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
@@ -69,6 +70,7 @@ public:
   bool ready() const { return m_ready; }
   bool readOnly() const { return m_readOnly; }
   bool findPending() const { return m_findTicket != 0; }
+  quint64 findTicket() const { return m_findTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
       !findPending() && !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }

@@ -68,6 +68,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Ctrl+J", "Paragraph", true},
       {"writer.heading1", "Heading 1", "style", ".uno:StyleApply", "Ctrl+1",
        "Styles"},
+      {"edit.find", "Find...", "search", "vnd.sun.star.findbar:FocusToFindbar", "Ctrl+F", "Edit"},
       {"edit.selectAll", "Select all", "select-all", ".uno:SelectAll", "Ctrl+A",
        "Edit"},
       {"edit.copy", "Copy", "copy", ".uno:Copy", "Ctrl+C", "Edit"},
@@ -113,7 +114,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak") continue;
@@ -211,6 +212,10 @@ void CommandRegistry::refreshValueAvailability() {
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() && !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
+  if (auto *find=get("edit.find")) {
+    const bool enabled=ioAvailable && m_session->textContextValid();
+    if (find->enabled != enabled) { find->enabled=enabled; emit find->stateChanged(); }
+  }
   for (const auto &id : {"file.saveAs", "file.exportPdf"}) {
     auto *action=get(id);
     if (action->enabled != ioAvailable) { action->enabled=ioAvailable; emit action->stateChanged(); }
@@ -262,6 +267,8 @@ void CommandRegistry::execute(Command *c) {
     m_session->save();
   else if (id == "file.saveAs")
     emit saveAsRequested();
+  else if (id == "edit.find")
+    emit findRequested();
   else if (id == "writer.pageBreak")
     m_session->insertPageBreak(m_session->documentEpoch());
   else if (id == "writer.insertTable")

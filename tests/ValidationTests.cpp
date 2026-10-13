@@ -974,7 +974,7 @@ private slots:
     const auto originalCommands = commands->rowCount();
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
-    QCOMPARE(commands->shortcutCount(), 3019); // Existing 17 + page break Ctrl+Return and official Redo Ctrl+Y.
+    QCOMPARE(commands->shortcutCount(), 3020); // Existing 17 + page break, Redo Ctrl+Y and Find Ctrl+F.
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));

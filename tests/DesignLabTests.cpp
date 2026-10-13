@@ -1212,6 +1212,66 @@ private slots:
     QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-delete-readonly-"+mode);
   }
+  void classicFindWorkflow_data() {
+    QTest::addColumn<int>("skin"); QTest::addColumn<int>("density"); QTest::addColumn<int>("width"); QTest::addColumn<bool>("readonly");
+    QTest::newRow("classic-desktop") << 0 << 0 << 1440 << false;
+    QTest::newRow("md3-tablet") << 1 << 2 << 800 << false;
+    QTest::newRow("readonly-phone") << 1 << 1 << 390 << true;
+  }
+  void classicFindWorkflow() {
+    QFETCH(int,skin);QFETCH(int,density);QFETCH(int,width);QFETCH(bool,readonly);
+    const auto name=QString::fromLatin1(QTest::currentDataTag());
+    configure(skin,density,skin==1,readonly,readonly?"zh":"en");window->resize(width,width<800?760:900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Find UI "+name+" 中文.odt";
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(readonly?"readonly search.odt":"search validation.odt");
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &p){QFile f(p);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    auto cleanup=qScopeGuard([&]{if(QTest::currentTestFailed())capture("find-failure-"+name);session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);});
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);document->forceActiveFocus();
+    QTRY_VERIFY(session->findAvailable() && commands->get("edit.find")->enabled);QCOMPARE(session->readOnly(),readonly);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    auto *bar=findItem("classicFindBar");QVERIFY(bar && !bar->isVisible());
+    if(width==1440) {
+      pressRenderedButton(findItem("classic-menu-1"));
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();list->setProperty("currentIndex",0);
+      for(int i=0;i<32;++i){auto *entry=list->property("currentItem").value<QQuickItem *>();if(entry && entry->objectName()=="classic-menu-entry-edit.find")break;QTest::keyClick(window,Qt::Key_Down);}
+      QTRY_VERIFY(list->property("currentItem").value<QQuickItem *>() && list->property("currentItem").value<QQuickItem *>()->objectName()=="classic-menu-entry-edit.find");
+      QTest::keyClick(window,Qt::Key_Return);
+    }
+    else QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+    QTRY_VERIFY(bar->isVisible());auto *query=findItem("find-query");QVERIFY(query);QTRY_VERIFY(query->hasActiveFocus());
+    QCOMPARE(triggered.size(),1);QVERIFY(!findItem("find-next")->isEnabled());
+    for(const auto &slot:{"find-all-reference","find-diacritics-reference","find-replace-reference"})QVERIFY(findItem(slot) && !findItem(slot)->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(query);QVERIFY(accessible);QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+    const auto type=[&](const QString &text){query->forceActiveFocus();QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(query->property("text").toString(),text);};
+    auto *initialCase=findItem("find-match-case");if(initialCase->property("checked").toBool()) { initialCase->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!initialCase->property("checked").toBool()); }
+    type("alpha");capture("classic-find-initial-"+name);
+    int count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);
+    QCOMPARE(found.last()[3].toString(),QString("Alpha"));QVERIFY(found.last()[5].toString().isEmpty() && query->hasActiveFocus() && !session->dirty());
+    const auto rect=found.last()[4].toRectF();QTRY_VERIFY(document->documentRectToItem(rect).intersects(QRectF(0,0,document->width(),document->height())));
+    count=found.size();QTest::keyClick(window,Qt::Key_F3);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("alpha"));
+    count=found.size();QTest::keyClick(window,Qt::Key_Return,Qt::ShiftModifier);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("Alpha"));
+    if(width>=800) {
+      count=found.size();pressRenderedButton(findItem("find-next"));QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("alpha"));
+      auto *previous=findItem("find-previous");previous->forceActiveFocus();count=found.size();QTest::keyClick(window,Qt::Key_Space);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("Alpha"));QTRY_VERIFY(query->hasActiveFocus());
+      auto *match=findItem("find-match-case");match->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(match->property("checked").toBool());
+      type("alpha");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("alpha"));
+    }
+    type("中文查找");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("中文查找"));capture("classic-find-chinese-"+name);
+    type("NO_MATCH_UI_BA72");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(!found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    QTRY_VERIFY(!bar->property("resultText").toString().isEmpty());capture("classic-find-not-found-"+name);QVERIFY(!session->dirty());
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_COMPARE(query->property("selectedText").toString(),QString("NO_MATCH_UI_BA72"));
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!bar->isVisible() && document->hasActiveFocus());
+    // Find must not capture the official document-level F3/Shift+F3 bindings.
+    count=found.size();QTest::keyClick(window,Qt::Key_F3);QTest::keyClick(window,Qt::Key_F3,Qt::ShiftModifier);QCoreApplication::processEvents();QCOMPARE(found.size(),count);QVERIFY(!bar->isVisible());
+    QCOMPARE(bytes(source),original);QVERIFY(!session->dirty());
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_VERIFY(bar->isVisible());
+    session->close(true);QTRY_VERIFY(!bar->isVisible());QVERIFY(!commands->get("edit.find")->enabled);
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;
