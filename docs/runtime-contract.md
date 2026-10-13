@@ -507,5 +507,14 @@ SearchFormatted:boolean false, UseAttrItemList:boolean false. Parser maps short/
 ExecuteSearch can also Replace: do not classify its unrestricted raw arguments as ReadOnly. Native
 SEARCH_RESULT_SELECTION has searchString and rectangle entries; part/highlightAll are serialized
 strings. SEARCH_NOT_FOUND and actual selection/caret, not just receipt, prove the result. Native
-search preserves controlled content.xml and user Undo/Redo/dirty/readonly. This is private preflight,
-not an application API/UI; epoch/ticket/single-pending/timeout/close integration remains READY.
+search preserves controlled content.xml and user Undo/Redo/dirty/readonly. Application candidate
+`eb8307e` exposes only validated literal FIND, never raw ExecuteSearch (including replacement).
+Session/helper have epoch/ticket/single-pending and cancellable child deadlines. Callback geometry,
+selection, identity and native receipt are required; malformed/timeouts fence Find until reopen,
+late epoch/ticket results are ignored and helper exit completes pending state. Search adds no edit
+intent and never clears prior dirty. Actual five-save oracle checks complete content.xml equality.
+Local UI candidate `45a48a2` dispatches the vendor Findbar identity locally, retains query focus,
+reveals actual matched geometry and restores document focus on Escape. F3/ShiftF3 are field-local
+per official FindTextFieldControl; Writer global accelerator identities remain untouched.
+Targeted native/UI evidence is VERIFIED; current full HIGH gate, physical DPI and complete official
+visual parity remain NOT RUN/PARTIAL. Replace/FindAll/Regex/diacritics controls remain unavailable.

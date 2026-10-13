@@ -677,5 +677,23 @@ benefit PARTIAL. It did not execute tests/read the oracle file; Human/full Class
 Independent literal Find preflight now has actual native casefold/exact-case, forward/backward/wrap,
 CJK/not-found, selection/caret/rectangles, clean/unsaved/readonly, edit history and five ODT checks.
 Baseline/after-search content.xml is byte-identical. Only official Command=FIND0 is researched;
-Replace/FindAll/Regex and application Find API/UI are NOT IMPLEMENTED/NOT RUN. Whole Writer/Classic
+Follow-up local API `eb8307e` and UI `45a48a2` now implement bounded literal Find, with actual
+clean/dirty/history/readonly/failure and five-save content.xml oracle. Desktop original Edit menu,
+CtrlF, field-local F3/ShiftReturn, mouse/Space, case/CJK/not-found/Escape and Accessible/focus pass
+at software DPR1/2 (each9 passed /28 new PNG including adjacent page-break/mouse-formatting).
+Source of structure: official findbar.xml, WriterWindowState bottom DockingArea1(0,1), and
+FindTextFieldControl. Search text field250 logical px; default bar hidden. Disabled unsupported
+FindAll/diacritics/replace entries remain. Text buttons are visual PARTIAL, no official icon parity
+claim. First desktop test selected the wrong ListView currentItem; corrected to actual keyboard
+navigation, negative retained. Actual official accelerators disprove global F3 Find: Writer F3 is
+ExpandGlossary and ShiftF3 ChangeCaseRotateCase; only the focused query consumes them.
+Follow-up `605ac5a` verifies page8 navigation and repeated-result reveal after manual scroll,
+and fixes real clipped keyboard focus at390px. Tab/ShiftTab/Accessible focused, explicit CtrlF
+revealing an already-focused horizontally scrolled entry, Escape, exact source bytes and clean
+state pass at DPR1/2 (each10 targeted passes). Transient unfinished DPR2 tiles are retained as
+negative visual evidence; current representative captures wait for actual pending convergence.
+Find's own row scrolls on focus, without changing document selection or other toolbars.
+Current complete HIGH gate remains READY; old complete SaveAs
+DPR2 failure still HOLD, no new push/CI/publisher. Evidence: `.local/literal-find-feature-2026-10-13/`.
+Replace/FindAll/Regex remain NOT IMPLEMENTED. Whole Writer/Classic
 remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.

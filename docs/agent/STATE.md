@@ -149,14 +149,31 @@ ATTEMPTED: fresh XDG/两完整矩阵、实际截图/URL、与648的SaveAs生产�
 RESUME WHEN: 受支持的初始化修复与对应强验证，或Human明确接受精确已有边界；当前push HOLD。
 只阻塞相应完整Gate/push/Feature Done，不阻塞独立的受控native Find产品研究。
 
-最高READY：typed literal Find的epoch/ticket/单pending、readonly/no-edit语义与native结果适配，
-随后原Edit > Find/CtrlF/Find Bar最小真实UI；不自动开放Replace/FindAll/Regex。
+当前Find本地Task候选：`eb8307e` typed literal API → `45a48a2` 原Edit > Find/CtrlF/Find Bar。
+API单pending/epoch/ticket、只读、raw ExecuteSearch拒绝、畸形结果、15秒SIGSTOP晚结果及SIGKILL
+实际验证；两个child单次QTimer在完成/reset/fail时取消，不累积后台timer。五保存ODT由独立oracle
+核对content.xml完整不变及用户Z的Undo/Redo/reopen；错误正文/属性两fault被拒绝。
+Task专项Logic5/Formatting8 passed（含init/cleanup及相邻三位置分页），不是最新全量Gate。
+UI Task软件DPR1/2各9 passed、各28张新图：桌面真实菜单键盘、Tablet鼠标/Space、只读Phone、
+英文/中文/前后/大小写/not-found、Accessible/焦点/Escape、原文档字节及dirty不变；真实矩形揭示。
+官方findbar.xml顺序与WriterWindowState底部位置；F3/ShiftF3仅输入框捕获，不覆盖Writer全局
+ExpandGlossary/ChangeCase身份。UI首轮错误菜单currentItem与原型全局F3边界证据均保留。
+查找按钮仍文本，完整图标/视觉PARTIAL；FindAll/diacritics/Replace disabled，不宣称功能。
+证据`.local/literal-find-feature-2026-10-13/api-3/`、`ui-task-review.json`及官方scope来源。
+`605ac5a` 随后修复实测390宽度Tab进入被裁剪Previous：只滚动Find自身获得焦点的控件，
+Tab/ShiftTab/Accessible focused、CtrlF重新揭示已聚焦且横向滚出视口的query、Escape均通过。
+真实第8页匹配/手动回顶后重复同一矩形揭示、原字节/dirty不变，两软件DPR各10专项passed。
+DPR2早抓的未完成tiles图仍保留为visual PARTIAL，等待实际pending收敛后新图已查看完整正文；
+不把早期截图算完成证据。索引`focus-task-review.json`，当前API/UI只为有界Task VERIFIED。
+最高READY：Find完整相关/共享HIGH checkpoint与代表证据；近期完整接受source仍648，
+不继承7da或API专项为当前全量PASS。官方Find图标/完整视觉、FindAll/Replace等仍有差距。
+当前push/新publisher/CI NOT RUN，SaveAs旧DPR2门禁仍独立HOLD；不自动开放Replace/FindAll/Regex。
 原生预检已实际VERIFIED有界：`.local/search-preflight-2026-10-13/verification.json`。
 匹配Devf48下九case的实际选区/光标/矩形、casefold/精确大小写、前后/循环/中文/not-found，
 原生clean/unsaved/readonly、用户编辑的Undo/Redo历史与五ODT正文通过；搜索前后content.xml
 hash完全相同。官方typed参数/JSON转换类型均有pinned25.8.3.2来源，Command=0仅Find。
 同一ExecuteSearch的Replace会修改文档，不能统一标ReadOnly；callback中part/highlightAll为字符串，
-有真实矩形数据而不是仅凭command receipt。应用Find API/UI仍NOT IMPLEMENTED，预检不是Feature完成。
+有真实矩形数据而不是仅凭command receipt。该原生预检之后已有上述本地API/UI Task；Find Feature/Milestone仍PARTIAL，预检和专项不是强Gate。
 
 ### Page break/Find重新调度与 Strategic Review — 2026-10-13
 
