@@ -100,6 +100,15 @@ private slots:
       QVERIFY(caret.y() >= 284+(page-1)*16124 && caret.bottom() <= 16124+(page-1)*16124);
     };
     savePhase("baseline");
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("Architecture validation",false,false,epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);QVERIFY(found.last()[2].toBool());
+    QTRY_VERIFY(session->textSelectionValid() && session->anchorPosition()!=session->cursorPosition());
+    navigate(8); QVERIFY(!session->dirty());
+    // Native backward within-paragraph selection, not a fabricated QML value.
+    key(1028 | 0x2000);key(1029);key(1028 | 0x1000);
+    QTRY_VERIFY(session->textSelectionValid() && session->anchorPosition()>session->cursorPosition());
+    navigate(4); QVERIFY(!session->dirty());
     for (int page : {8,4,1,1,8}) { navigate(page); QVERIFY(!session->dirty()); }
     QVERIFY(!commands->get("edit.undo")->enabled); savePhase("after-navigation");
     key(1029 | 0x2000); session->key(LOK_KEYEVENT_KEYINPUT,'Z',0); barrier();QTRY_VERIFY(session->dirty());

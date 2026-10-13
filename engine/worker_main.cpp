@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
                 break;
               case Message::GoToPage:
                 worker->goToPage(data.value("page").toInt(), data.value("text").toString(),
-                    data.value("cursor", -1).toInt(), data.value("caret").toRectF(), e, data.value("ticket").toULongLong());
+                    data.value("cursor", -1).toInt(), data.value("caret").toRectF(), e, data.value("ticket").toULongLong(), data.value("anchor", -1).toInt());
                 break;
               case Message::LiteralSearch:
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),

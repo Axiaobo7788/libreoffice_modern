@@ -31,7 +31,7 @@ public:
                bool validatedPageBreak = false, const QString &text = {}, int cursor = -1);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
-  void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket);
+  void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);

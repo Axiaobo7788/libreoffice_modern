@@ -549,7 +549,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                               true);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
-                                 QRectF caret, quint64 epoch, quint64 ticket) {
+                                 QRectF caret, quint64 epoch, quint64 ticket, int anchor) {
   auto *d = m_document.get();
   const auto reject = [&](const QString &error) {
     emit pageNavigationResult(epoch, ticket, page, 0, {}, {}, error);
@@ -567,10 +567,13 @@ void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
   bool startOk = false, endOk = false;
   const int start = paragraph.value("start").toVariant().toInt(&startOk);
   const int end = paragraph.value("end").toVariant().toInt(&endOk);
-  const bool collapsed = startOk && endOk && ((start == -1 && end == -1) || (start == cursor && end == cursor));
+  const bool collapsed = startOk && endOk && (anchor == -1 || anchor == cursor) &&
+      ((start == -1 && end == -1) || (start == cursor && end == cursor));
+  const bool selection = startOk && endOk && anchor >= 0 && anchor <= text.size() &&
+      start == anchor && end == cursor;
   if (!paragraph.contains("content") || paragraph.value("content").toString() != text ||
       cursor < 0 || cursor > text.size() || d->pClass->getA11yCaretPosition(d) != cursor ||
-      !collapsed || caret != m_nativeCaret || m_nativeCaret.height() <= 0) {
+      (!collapsed && !selection) || caret != m_nativeCaret || m_nativeCaret.height() <= 0) {
     reject("The native cursor changed before page navigation"); return;
   }
   const int count = d->pClass->getParts(d);

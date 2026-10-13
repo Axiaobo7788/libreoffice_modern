@@ -877,13 +877,13 @@ bool DocumentSession::goToPage(int page, quint64 expectedEpoch) {
     m_pageError = "Choose a physical page in the current available text document"; emit changed(); return false;
   }
   const auto epoch = m_epoch, ticket = ++m_nextPageTicket;
-  const auto text = m_contextText; const auto cursor = m_contextCursor; const auto caret = m_caret;
+  const auto text = m_contextText; const auto cursor = m_contextCursor, anchor = m_contextAnchor; const auto caret = m_caret;
   m_pageTicket = ticket; m_requestedPage = page; m_pageError.clear();
   emit changed();
   if (epoch != m_epoch || m_pageTicket != ticket || !m_ready) return false;
   m_pageDeadline->start(15000);
-  QMetaObject::invokeMethod(m_engine, [this, page, text, cursor, caret, epoch, ticket] {
-    m_engine->goToPage(page, text, cursor, caret, epoch, ticket);
+  QMetaObject::invokeMethod(m_engine, [this, page, text, cursor, caret, epoch, ticket, anchor] {
+    m_engine->goToPage(page, text, cursor, caret, epoch, ticket, anchor);
   });
   return true;
 }

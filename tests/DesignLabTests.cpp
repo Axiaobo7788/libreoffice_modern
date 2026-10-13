@@ -1233,6 +1233,11 @@ private slots:
     auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);document->forceActiveFocus();
     auto *action=commands->get("edit.gotoPage");QVERIFY(action);QTRY_VERIFY(action->enabled && session->pageNavigationAvailable());
     QCOMPARE(session->currentPhysicalPage(),1);QCOMPARE(session->physicalPageCount(),8);QCOMPARE(session->readOnly(),readonly);
+    QSignalSpy selectedFind(session.get(),&lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("Architecture validation",false,false,session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selectedFind.size(),1,10000);QVERIFY(selectedFind.last()[2].toBool());
+    QTRY_VERIFY(session->textSelectionValid() && session->anchorPosition()!=session->cursorPosition());
+    QTRY_VERIFY(session->pageNavigationAvailable() && action->enabled);QVERIFY(!session->dirty());
     QSignalSpy navigated(session.get(),&lm::DocumentSession::pageNavigationFinished),triggered(commands.get(),&lm::CommandRegistry::triggered);
     auto *dialog=window->findChild<QObject *>("goToPageDialog");QVERIFY(dialog && !dialog->property("visible").toBool());
     if(width>=1280) {

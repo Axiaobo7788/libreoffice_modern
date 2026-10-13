@@ -80,7 +80,7 @@ public:
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
       !pageNavigationPending() && !findPending() && !savePending() && !exportPending() &&
-      textContextValid() && m_contextNoSelection && !m_graphicSelectionActive &&
+      textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
   quint64 findTicket() const { return m_findTicket; }

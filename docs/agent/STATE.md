@@ -34,7 +34,10 @@ API仅普通collapsed text cursor切片，UI/完整共享HIGH Gate尚NOT RUN，�
 原Go To Page入口UI Task已专项VERIFIED：DPR1/2各14/14，四真实新场景与原Find/重复导航/鼠标格式；
 菜单/快捷键/invalid draft/Tab/ShiftTab/Escape/Accessible与只读文件字节通过，ui-4/5新截图已查看。
 原QML未暴露方法调用的warning及新测试零宽矩形问题负例留存，现由C++正确epoch回执揭示光标。
-下一READY为冻结当前API/UI执行共享HIGH Gate，再做Find选区后的物理页导航契约预检。
+重新调度已完成Find选区后的原生预检及实现Task：单段forward Find/backward选区、真实anchor/endpoints
+与错误/缺失anchor拒绝；五保存oracle及API4 Logic6/Formatting9、UI6/7两DPR各14/14通过。
+不放开对象/未知context；证据 selection-preflight/ 与api-4/，普通选区不再被当作collapsed-only排除。
+下一READY为冻结当前组合候选执行完整共享HIGH Gate；通过后立即进行Feature/战略复盘并重新调度。
 受控官方页dialog tag与本机runtime XML字节匹配；完整Feature/Milestone仍PARTIAL。
 旧SaveAs矛盾仍独立PARKED/HUMAN，不阻塞该导航工作或本次明确授权的维护推送。
 完整恢复审计仍报告相对648的应用变化；不削弱该历史qualification检查。

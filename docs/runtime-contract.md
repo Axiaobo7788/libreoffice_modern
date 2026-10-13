@@ -569,3 +569,13 @@ its unchanged cached native cursor after actual key execution; genuine cursor ch
 existing follow path. Dirty, edit generations, native context guards and bounded transport queues
 are unchanged. Source938 Task evidence is bounded; source65 shared HIGH execution now passes17/17 and both DPR71/71.
 The prior Quick Save As post-Ready selection mismatch remains PARKED, not fixed by this navigation patch.
+
+The following selected-text Task closes ordinary Find → Go to Page. A new native preflight on source18
+observes real `start=0/end=23/cursor=23` and caret/page geometry after Find, then proves exact navigation
+`content.xml` and the same five-file history oracle. The client now captures its observed anchor; the worker
+requires both actual native selection endpoints as well as paragraph, cursor, rectangle and epoch. Missing or
+wrong anchors cannot authorize a selected-context request; collapsed requests retain their existing contract.
+Actual forward Find and backward within-paragraph selection are verified; objects/composition/unknown
+contexts keep the existing guards. API4 Logic6/Formatting9 and UI6/7 DPR1/2 each14 pass; shared HIGH pending.
+Evidence `.local/go-to-page-feature-2026-10-13/selection-preflight/` preserves the native observations and
+ODF oracle. Cross-paragraph/protected/RTL/table contexts remain outside this bounded verified slice.

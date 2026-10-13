@@ -235,11 +235,11 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::goToPage(int page, const QString &text, int cursor, QRectF caret,
-                                 quint64 epoch, quint64 ticket) {
+                                 quint64 epoch, quint64 ticket, int anchor) {
   if (epoch != m_epoch) {
     emit pageNavigationResult(epoch, ticket, page, 0, {}, {}, "The document changed before navigation"); return;
   }
-  send(Message::GoToPage, {{"page", page}, {"text", text}, {"cursor", cursor}, {"caret", caret},
+  send(Message::GoToPage, {{"page", page}, {"text", text}, {"cursor", cursor}, {"caret", caret}, {"anchor", anchor},
                           {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {

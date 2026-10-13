@@ -39,6 +39,29 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void physicalPageNavigationSelectedGuards() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));QTRY_VERIFY(session->findAvailable());
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("Architecture validation",false,false,session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(session->anchorPosition()!=session->cursorPosition());
+    const auto epoch=session->documentEpoch();const auto text=session->surroundingText();
+    const auto caret=session->caret();const int cursor=session->cursorPosition(), anchor=session->anchorPosition();
+    QSignalSpy result(session->m_engine,&lm::LibreOfficeEngine::pageNavigationResult);
+    // Marshal onto the real engine thread. These bypass only the GUI API to
+    // exercise the native context fence with actual selection state.
+    for(int expected : {-1,cursor}) {
+      const int n=result.size();
+      QMetaObject::invokeMethod(session->m_engine,[this,text,cursor,caret,epoch,expected] {
+        session->m_engine->goToPage(8,text,cursor,caret,epoch,1000+expected,expected);
+      });
+      QTRY_COMPARE_WITH_TIMEOUT(result.size(),n+1,10000);QVERIFY(!result.last()[6].toString().isEmpty());
+      QCOMPARE(session->anchorPosition(),anchor);QVERIFY(!session->dirty());
+    }
+    QSignalSpy finish(session.get(),&lm::DocumentSession::pageNavigationFinished);
+    QVERIFY(session->goToPage(8,epoch));QTRY_COMPARE_WITH_TIMEOUT(finish.size(),1,12000);
+    QVERIFY(finish.last()[4].toString().isEmpty());QVERIFY(!session->dirty());
+  }
   void physicalPageGeometryBounds() {
     const QByteArray raw="284,284,12240,15840;284,16408,12240,15840";
     QCOMPARE(lm::physicalPageRectangle(raw,2,2),QRectF(284,16408,12240,15840));
