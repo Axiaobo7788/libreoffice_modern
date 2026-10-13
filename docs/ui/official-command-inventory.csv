@@ -480,7 +480,7 @@ menu,/.uno:TableMenu,2,menu,.uno:TableDeleteMenu,Delete,True,,structural-referen
 menu,/.uno:TableMenu/.uno:TableSelectMenu,0,menuitem,.uno:EntireCell,Select Cell,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EntireCell""}"
 menu,/.uno:TableMenu/.uno:TableSelectMenu,1,menuitem,.uno:EntireRow,Select Row,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EntireRow""}"
 menu,/.uno:TableMenu/.uno:TableSelectMenu,2,menuitem,.uno:EntireColumn,Select Column,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EntireColumn""}"
-menu,/.uno:TableMenu/.uno:TableSelectMenu,3,menuitem,.uno:SelectTable,Select Table,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SelectTable""}"
+menu,/.uno:TableMenu/.uno:TableSelectMenu,3,menuitem,.uno:SelectTable,Select Table,True,writer.tableSelectTable,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SelectTable""}"
 menu,/.uno:TableMenu,3,menu,.uno:TableSelectMenu,Select,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableSelectMenu""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,0,menuitem,.uno:SetRowHeight,Row Height...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetRowHeight""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,1,menuitem,.uno:SetMinimalRowHeight,Minimal Row Height,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetMinimalRowHeight""}"

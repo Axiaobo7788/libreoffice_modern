@@ -68,12 +68,11 @@ private slots:
     const auto epoch = session->documentEpoch();
     const auto caret = session->caret();
     from = results.size();
-    // This setup command has no production UI mapping yet. Bypass only its
-    // speculative frontend edit intent; the native selection and fences are real.
-    QMetaObject::invokeMethod(session->m_engine, [this] {
-      session->m_engine->command(".uno:SelectTable", {}, 0);
-    });
-    QTRY_VERIFY(receipt(".uno:SelectTable", from));
+    QSignalSpy tableSelected(session.get(), &lm::DocumentSession::tableSelectionFinished);
+    QTRY_VERIFY(session->tableSelectionAvailable());
+    QVERIFY(session->selectTable(epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(tableSelected.size(), 1, 10000);
+    QVERIFY(tableSelected.last()[2].toBool() && tableSelected.last()[3].toString().isEmpty());
     QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
     session->requestSelection(); QTRY_COMPARE(selection.size(), 1);
     QVERIFY(selection.last()[0].toString().contains("A1 中文") && selection.last()[0].toString().contains("B1 value"));

@@ -39,6 +39,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     if (epoch == m_epoch) emit findFinished(epoch, ticket, false, {}, {}, error);
   });
+  m_tableSelectionDeadline = new QTimer(this);
+  m_tableSelectionDeadline->setSingleShot(true);
+  connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_tableSelectionTicket) return;
+    const auto epoch = m_epoch, ticket = m_tableSelectionTicket;
+    m_tableSelectionTicket = 0; m_tableSelectionBlocked = true;
+    m_tableSelectionError = "Table selection timed out; reopen before retrying";
+    emit changed();
+    if (epoch == m_epoch)
+      emit tableSelectionFinished(epoch, ticket, false, m_tableSelectionError);
+  });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
@@ -87,6 +98,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
             m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = true; m_findError = error;
+            const auto tableSelectionTicket = m_tableSelectionTicket;
+            m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+            m_tableSelectionBlocked = true; m_tableSelectionError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -110,6 +124,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // Observers can reopen during a receipt. Finish failure state
             // before notifying them and keep the old target immutable.
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
+            if (tableSelectionTicket)
+              emit tableSelectionFinished(epoch, tableSelectionTicket, false, error);
             if (exporting) emit exportedPdf(false, exportTarget);
             if (pending)
               emit saved(false);
@@ -194,6 +210,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch == m_epoch) emit findFinished(epoch, ticket, problem.isEmpty() && found,
                  problem.isEmpty() ? selected : QString(), problem.isEmpty() ? rectangle : QRectF(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::tableSelectionResult, this,
+          [this](quint64 epoch, quint64 ticket, bool selected,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket || ticket != m_tableSelectionTicket)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((selected && error.isEmpty()) || (!selected && !error.isEmpty()));
+            const QString problem = valid ? error : QString("Malformed table selection result");
+            m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+            m_tableSelectionError = problem;
+            m_tableSelectionBlocked = problem.startsWith("Malformed") ||
+                                      problem.contains("timed out");
+            emit changed();
+            if (epoch == m_epoch)
+              emit tableSelectionFinished(epoch, ticket,
+                                          problem.isEmpty() && selected, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -277,6 +310,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasAvailable = imageInsertionAvailable();
             const bool wasFindAvailable = findAvailable();
             const bool wasPageAvailable = pageNavigationAvailable();
+            const bool wasTableSelectionAvailable = tableSelectionAvailable();
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -300,10 +334,30 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              cursor <= m_contextText.size() &&
                              m_contextAnchor >= 0 &&
                              m_contextAnchor <= m_contextText.size();
+            bool generationOk = false, rowOk = false, columnOk = false;
+            bool rowsOk = false, columnsOk = false;
+            const auto generation = object.value("tableContextGeneration")
+                                        .toVariant().toULongLong(&generationOk);
+            const int tableRow = object.value("tableRow").toVariant().toInt(&rowOk);
+            const int tableColumn = object.value("tableColumn").toVariant().toInt(&columnOk);
+            const int tableRows = object.value("tableRowCount").toVariant().toInt(&rowsOk);
+            const int tableColumns = object.value("tableColumnCount").toVariant().toInt(&columnsOk);
+            m_tableContextValid = m_contextValid && generationOk && generation &&
+                rowOk && columnOk && rowsOk && columnsOk &&
+                tableRows >= 1 && tableRows <= 65535 &&
+                tableColumns >= 1 && tableColumns <= 65535 &&
+                tableRow >= 0 && tableRow < tableRows &&
+                tableColumn >= 0 && tableColumn < tableColumns;
+            m_tableContextGeneration = m_tableContextValid ? generation : 0;
+            m_tableRow = m_tableContextValid ? tableRow : -1;
+            m_tableColumn = m_tableContextValid ? tableColumn : -1;
+            m_tableRows = m_tableContextValid ? tableRows : 0;
+            m_tableColumns = m_tableContextValid ? tableColumns : 0;
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable() ||
                 wasFindAvailable != findAvailable() ||
-                wasPageAvailable != pageNavigationAvailable()) emit changed();
+                wasPageAvailable != pageNavigationAvailable() ||
+                wasTableSelectionAvailable != tableSelectionAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {
@@ -464,6 +518,8 @@ void DocumentSession::resetDocument() {
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
+  m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
+  m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -475,6 +531,9 @@ void DocumentSession::resetDocument() {
   m_contextCursor = m_contextAnchor = -1;
   m_contextValid = false;
   m_selectionValid = m_contextNoSelection = false;
+  m_tableContextValid = false;
+  m_tableRow = m_tableColumn = -1; m_tableRows = m_tableColumns = 0;
+  m_tableContextGeneration = 0;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   emit textContextChanged();
   m_error.clear();
@@ -704,6 +763,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
     return;
   }
+  if (uno == ".uno:SelectTable") {
+    if (args.isEmpty()) selectTable(m_epoch);
+    else { m_error = "Table selection does not accept unverified arguments"; emit changed(); }
+    return;
+  }
   if (isImageWrapCommand(uno)) {
     if (args.isEmpty()) imageWrap(uno, m_epoch);
     else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
@@ -874,6 +938,36 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
     // timeout: keep this action fenced until acknowledgement/close/recovery.
     emit changed(); emit tableStructureRejected(m_error);
   });
+  return true;
+}
+bool DocumentSession::tableSelectionAvailable() const {
+  return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
+         !findPending() && !pageNavigationPending() && !tableSelectionPending() &&
+         !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
+         textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
+}
+bool DocumentSession::selectTable(quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_tableSelectionError = reason; emit changed(); return false;
+  };
+  if (expectedEpoch != m_epoch)
+    return reject("The document changed; choose Select Table again");
+  if (!tableSelectionAvailable() || m_contextText.size() > 65536)
+    return reject("Select Table requires the current single-level table cell");
+  const auto epoch = m_epoch, ticket = ++m_nextTableSelectionTicket;
+  const auto text = m_contextText; const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto generation = m_tableContextGeneration;
+  m_tableSelectionTicket = ticket; m_tableSelectionError.clear();
+  emit changed();
+  if (epoch != m_epoch || m_tableSelectionTicket != ticket || !m_ready) return false;
+  m_tableSelectionDeadline->start(15000);
+  QMetaObject::invokeMethod(m_engine,
+      [this, text, cursor, row, column, rows, columns, generation, epoch, ticket] {
+        m_engine->selectTable(text, cursor, row, column, rows, columns,
+                              generation, epoch, ticket);
+      });
   return true;
 }
 bool DocumentSession::goToPage(int page, quint64 expectedEpoch) {

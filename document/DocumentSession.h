@@ -24,6 +24,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
+  Q_PROPERTY(QString tableSelectionError READ tableSelectionError NOTIFY changed)
   Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
@@ -156,6 +159,10 @@ public:
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
+  Q_INVOKABLE bool selectTable(quint64 expectedEpoch);
+  bool tableSelectionAvailable() const;
+  bool tableSelectionPending() const { return m_tableSelectionTicket != 0; }
+  QString tableSelectionError() const { return m_tableSelectionError; }
   bool tableInsertionAvailable() const { return imageInsertionAvailable(); }
   Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
@@ -188,6 +195,8 @@ signals:
   void imageInsertionRejected(QString error);
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
+  void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
+                              QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -205,6 +214,10 @@ private:
   bool m_findBlocked = false;
   QString m_findError;
   QTimer *m_findDeadline = nullptr;
+  quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
+  bool m_tableSelectionBlocked = false;
+  QString m_tableSelectionError;
+  QTimer *m_tableSelectionDeadline = nullptr;
   void handleCallback(int type, const QByteArray &payload);
   void invalidate(const QByteArray &payload = {});
   void cancelRendering();
@@ -257,6 +270,10 @@ private:
   bool m_contextValid = false;
   bool m_selectionValid = false;
   bool m_contextNoSelection = false;
+  bool m_tableContextValid = false;
+  int m_tableRow = -1, m_tableColumn = -1;
+  int m_tableRows = 0, m_tableColumns = 0;
+  quint64 m_tableContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
   QString m_unconfirmedWrapNotice;

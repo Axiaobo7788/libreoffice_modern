@@ -50,7 +50,9 @@ enum class Message : quint16 {
   NavigationKeyHandled,
   GoToPage,
   PageNavigationResult,
-  PhysicalPageCount
+  PhysicalPageCount,
+  SelectTable,
+  TableSelectionResult
 };
 class EngineChannel : public QObject {
   Q_OBJECT

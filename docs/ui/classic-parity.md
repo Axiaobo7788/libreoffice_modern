@@ -756,3 +756,23 @@ remain in ignored evidence. Source73 complete related gate passes: Writer14/Form
 current DPR2 relevant13; globalCTest16/17 preserves the known SaveAs picker failure. Feature safety PASS
 and Repository DEGRADED are separate. No SelectTable/Merge UI is opened by this fix; single-level native
 readonly/outside/history preflight is verified, the next typed selection slice remains READY. See STATE.
+
+### Whole-table selection v1 — 2026-10-14
+
+原官方 Table > Select 顺序和 `.uno:SelectTable` 身份保持不变；只有 Select Table 映射到
+`writer.tableSelectTable`，Cell/Row/Column 继续作为 disabled official fixtures。应用没有从
+toolbar 状态或可见文字猜测表格：worker 解析真实 `LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED`
+的单层 `inList`、row/column 与尺寸，维护单调 generation，并在 dispatch 前再次核对原生段落、
+caret、selection kind、graphic context、epoch 和完整 cell identity。命令无参数；raw/带参数入口拒绝。
+
+受控 2x2 Writer 表格证明正常选择、排队 cell move 的 stale generation 拒绝、重复请求、前端/worker
+deadline、late result、helper kill/restart、readonly 选择及 reopen 恢复。选择不创建 edit intent，
+Undo/Redo 历史和 dirty 保持不变；同一 baseline 的独立 control-save 与 selected-save 做 exact
+`content.xml` 对照，避免把 LibreOffice 首次重开保存的等宽列规范化误判为选择修改。原 source
+文件及 readonly 文件字节保持不变。
+
+实际 Classic 菜单的 mouse/Return/Space、Command Palette、focus restore、Accessible.name 和
+disabled fixture 边界在软件 DPR1/2 通过；截图显示全表原生高亮，readonly 路径同样可选。
+Feature HIGH gate 的 TableSelect、TableStructure/Delete、render/protocol、logic、WriterFormatting、
+input/a11y 均通过；完整 CTest 仅保留已调查的 Qt Quick Save As picker unrelated failure，详见 STATE。
+Nested table、protected table 及 Select Cell/Row/Column 不在 v1 声明内，完整 Table/Classic 继续 PARTIAL。

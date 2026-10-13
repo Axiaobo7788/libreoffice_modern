@@ -35,6 +35,9 @@ public:
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void selectTable(const QString &expectedText, int cursor, int row, int column,
+                   int rows, int columns, quint64 contextGeneration,
+                   quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
@@ -77,6 +80,8 @@ signals:
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
+  void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
+                            QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

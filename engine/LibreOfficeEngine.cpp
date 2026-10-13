@@ -234,6 +234,21 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::selectTable(const QString &expectedText, int cursor,
+                                    int row, int column, int rows, int columns,
+                                    quint64 contextGeneration, quint64 epoch,
+                                    quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit tableSelectionResult(epoch, ticket, false,
+                              "The document changed before table selection");
+    return;
+  }
+  send(Message::SelectTable,
+       {{"text", expectedText}, {"cursor", cursor}, {"row", row},
+        {"column", column}, {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::goToPage(int page, const QString &text, int cursor, QRectF caret,
                                  quint64 epoch, quint64 ticket, int anchor) {
   if (epoch != m_epoch) {
@@ -395,6 +410,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
+    break;
+  case Message::TableSelectionResult:
+    emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),
+                              p.value("selected").toBool(),
+                              p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

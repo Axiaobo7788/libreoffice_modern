@@ -140,6 +140,117 @@ private slots:
     }
 #endif
   }
+  void selectTableWorkflow() {
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=work.path()+"/select table",source=prefix+" source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    auto config=lm::RuntimeConfig::discover();config.profile=prefix+" profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved),
+        selected(&owned,&lm::DocumentSession::tableSelectionFinished),states(&owned,&lm::DocumentSession::commandState);
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    const auto state=[&](const QString &uno){QString value;for(const auto &item:states)if(item[0].toString()==uno)value=item[1].toString();return value;};
+    const auto key=[&](int code){owned.key(LOK_KEYEVENT_KEYINPUT,0,code);owned.key(LOK_KEYEVENT_KEYUP,0,code);};
+    const auto enterTable=[&] {
+      auto from=results.size();owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableSelectionAvailable(),10000);
+    };
+    QVERIFY(!owned.selectTable(owned.documentEpoch()));QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    auto from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));
+    QTRY_VERIFY(owned.tableInsertionAvailable());
+    from=results.size();QVERIFY(owned.insertTable(2,2,owned.documentEpoch()));QTRY_VERIFY(receipt(".uno:InsertTable",from));
+    owned.paste("A1 中文");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("A1 中文"));
+    key(1282);owned.paste("B1 value");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("B1 value"));
+    const auto baseline=prefix+" baseline.odt",controlSave=prefix+" control.odt",
+        selectedSave=prefix+" selected.odt";
+    owned.save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.close();QTRY_VERIFY(!owned.ready());
+    // LibreOffice may normalize generated equal-width table columns the first
+    // time a saved document is reopened and saved again. Compare the selected
+    // document with an independent no-selection document that has undergone
+    // the same load/save cycle, so an exact content.xml mismatch remains a
+    // selection-side data-integrity failure rather than a format-normalization
+    // false positive.
+    auto controlConfig=config;controlConfig.profile=prefix+" control profile";
+    lm::DocumentSession control(controlConfig);QSignalSpy controlSaved(&control,&lm::DocumentSession::saved);
+    control.open(QUrl::fromLocalFile(baseline));QTRY_VERIFY_WITH_TIMEOUT(control.ready(),20000);
+    control.save(QUrl::fromLocalFile(controlSave));QTRY_COMPARE_WITH_TIMEOUT(controlSaved.size(),1,10000);
+    QVERIFY(controlSaved.last()[0].toBool() && !control.dirty());control.close();QTRY_VERIFY(!control.ready());
+    owned.open(QUrl::fromLocalFile(baseline));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    QTRY_COMPARE(state(".uno:Undo"),QStringLiteral("disabled"));
+    QTRY_COMPARE(state(".uno:Redo"),QStringLiteral("disabled"));
+    QVERIFY(!owned.selectTable(owned.documentEpoch()-1));QVERIFY(!owned.dirty());
+#ifdef Q_OS_UNIX
+    // A cell move queued ahead of the typed request changes the native context
+    // generation. The helper must reject the old identity, even while the GUI
+    // still exposes the preceding A1 snapshot.
+    auto pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([&]{::kill(pid,SIGCONT);});
+    key(1282);const auto staleResult=selected.size();QVERIFY(owned.selectTable(owned.documentEpoch()));
+    QVERIFY(owned.tableSelectionPending() && !owned.selectTable(owned.documentEpoch()));
+    QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),staleResult+1,10000);
+    QVERIFY(!selected.last()[2].toBool() && !owned.dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableSelectionAvailable(),10000);
+#endif
+    auto selectionResult=selected.size();QVERIFY(owned.selectTable(owned.documentEpoch()));
+    QVERIFY(owned.tableSelectionPending() && !owned.tableSelectionAvailable());
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,10000);
+    QVERIFY(selected.last()[2].toBool() && selected.last()[3].toString().isEmpty());
+    QVERIFY(!owned.tableSelectionPending() && !owned.tableSelectionAvailable() && !owned.dirty());
+    from=results.size();owned.command(".uno:Undo");QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(),10000);QVERIFY(!receipt(".uno:Undo",from));
+    from=results.size();owned.command(".uno:Redo");QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(),10000);QVERIFY(!receipt(".uno:Redo",from));
+    auto saveFrom=saved.size();owned.save(QUrl::fromLocalFile(selectedSave));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveFrom+1,10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      QVERIFY(QFile::copy(baseline,evidence+"/select-baseline.odt"));
+      QVERIFY(QFile::copy(controlSave,evidence+"/select-control.odt"));
+      QVERIFY(QFile::copy(selectedSave,evidence+"/select-applied.odt"));
+    }
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_selection_preservation.py"),controlSave,selectedSave});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    QCOMPARE(bytes(source),original);
+#ifdef Q_OS_UNIX
+    // A caller deadline owns the UI ticket. A later native completion is
+    // ignored and the operation remains blocked until an explicit reopen.
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeLate=qScopeGuard([&]{::kill(pid,SIGCONT);});selectionResult=selected.size();
+    QVERIFY(owned.selectTable(owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,17000);
+    QVERIFY(!selected.last()[2].toBool() && owned.tableSelectionError().contains("timed out"));
+    QVERIFY(!owned.tableSelectionPending() && !owned.tableSelectionAvailable() && !owned.dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);resumeLate.dismiss();QTest::qWait(1000);
+    QCOMPARE(selected.size(),selectionResult+1);QVERIFY(!owned.dirty());
+    // A helper crash while pending also clears the ticket without dirtying the
+    // read-only operation; a normal reopen/restart restores fresh availability.
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeFault=qScopeGuard([&]{::kill(pid,SIGCONT);});selectionResult=selected.size();
+    QVERIFY(owned.selectTable(owned.documentEpoch()));QVERIFY(::kill(pid,SIGKILL)==0);resumeFault.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && !owned.tableSelectionPending(),10000);
+    QVERIFY(!owned.dirty() && !owned.recoveryRequired());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),30000);enterTable();
+    selectionResult=selected.size();QVERIFY(owned.selectTable(owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,10000);QVERIFY(selected.last()[2].toBool());
+#endif
+    const auto readonly=prefix+" readonly.odt";
+    QProcess readonlyCopy;readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes=bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(),20000);enterTable();
+    selectionResult=selected.size();QVERIFY(owned.selectTable(owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(selected.size(),selectionResult+1,10000);
+    QVERIFY(selected.last()[2].toBool() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
+  }
   void tableDeleteWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("uno");
     QTest::addColumn<bool>("nonInitialCell");

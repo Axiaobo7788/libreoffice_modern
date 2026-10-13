@@ -74,6 +74,24 @@ private slots:
     QCOMPARE(errors.size(), 1);
     QCOMPARE(wire.size(), 0);
   }
+  void newestProtocolMessageRoundTrips() {
+    QBuffer wire;
+    QVERIFY(wire.open(QIODevice::ReadWrite));
+    lm::EngineChannel channel(&wire);
+    QSignalSpy received(&channel, &lm::EngineChannel::received);
+    QSignalSpy errors(&channel, &lm::EngineChannel::protocolError);
+    const QVariantMap payload{{"epoch", qulonglong(7)},
+                              {"ticket", qulonglong(11)},
+                              {"selected", true}};
+    QVERIFY(channel.send(lm::Message::TableSelectionResult, payload));
+    QVERIFY(wire.seek(0));
+    QVERIFY(QMetaObject::invokeMethod(&wire, "readyRead", Qt::DirectConnection));
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(received.size(), 1);
+    QCOMPARE(received.first()[0].value<lm::Message>(),
+             lm::Message::TableSelectionResult);
+    QCOMPARE(received.first()[1].toMap(), payload);
+  }
   void viewportMatrix() {
     QJsonArray metrics;
     for (const QSize viewport :

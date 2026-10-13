@@ -35,6 +35,9 @@ public:
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void selectTable(const QString &expectedText, int cursor, int row, int column,
+                   int rows, int columns, quint64 contextGeneration,
+                   quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
@@ -77,6 +80,8 @@ signals:
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
+  void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
+                            QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -97,6 +102,14 @@ private:
   QByteArray m_searchPayload;
   bool m_searchReceipt = false, m_searchNotFound = false, m_searchBlocked = false;
   QTimer *m_searchDeadline = nullptr;
+  void updateTableContext(const QByteArray &payload);
+  void finishTableSelection(const QString &error = {});
+  quint64 m_tableSelectionTicket = 0;
+  bool m_tableSelectionReceipt = false;
+  QTimer *m_tableSelectionDeadline = nullptr;
+  QList<QSize> m_tableStack;
+  int m_tableRow = -1, m_tableColumn = -1;
+  quint64 m_tableContextGeneration = 0;
   void invalidateGraphicContext();
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;

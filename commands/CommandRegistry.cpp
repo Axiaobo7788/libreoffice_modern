@@ -56,6 +56,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.tableDeleteRows", "Delete Rows", "table", ".uno:DeleteRows", "", "Table"},
       {"writer.tableDeleteColumns", "Delete Columns", "table", ".uno:DeleteColumns", "", "Table"},
       {"writer.tableDeleteTable", "Delete Table", "table", ".uno:DeleteTable", "", "Table"},
+      {"writer.tableSelectTable", "Select Table", "table", ".uno:SelectTable", "", "Table"},
       {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"file.exportPdf", "Export Directly as PDF", "pdf", ".uno:ExportDirectToPDF", "", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
@@ -210,6 +211,12 @@ void CommandRegistry::refreshValueAvailability() {
     const bool enabled = m_session->imageInsertionAvailable();
     if (image->enabled != enabled) { image->enabled = enabled; emit image->stateChanged(); }
   }
+  if (auto *selectTable = get("writer.tableSelectTable")) {
+    const bool enabled = m_session->tableSelectionAvailable();
+    if (selectTable->enabled != enabled) {
+      selectTable->enabled = enabled; emit selectTable->stateChanged();
+    }
+  }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() && !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
@@ -236,6 +243,7 @@ void CommandRegistry::refreshValueAvailability() {
   const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
                            (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
   for (auto *c : m_commands) {
+    if (c->id == "writer.tableSelectTable") continue;
     if (c->id.startsWith("writer.imageWrap")) {
       const bool enabled = c->stateObserved && c->value == "enabled" && m_session->imageWrapAvailable(c->uno);
       if (!m_session->ready()) { c->stateObserved = false; c->value.clear(); }
@@ -282,6 +290,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertTableRequested();
   else if (id.startsWith("writer.imageWrap"))
     m_session->imageWrap(c->uno, m_session->documentEpoch());
+  else if (id == "writer.tableSelectTable")
+    m_session->selectTable(m_session->documentEpoch());
   else if (id.startsWith("writer.table"))
     m_session->tableStructure(c->uno, m_session->documentEpoch());
   else if (id == "writer.insertImage")
