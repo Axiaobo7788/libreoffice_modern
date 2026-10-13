@@ -524,3 +524,22 @@ Find availability通知有界修复（bacc0d9）：只读文档的text context�
 中文搜索/原文件字节保持已验证。Find Bar（6c5518d）同时检查发送query与MatchCase快照，
 pending期间用户改变选项后，旧结果不标记新选项；新选项再次搜索仍走相同typed native API。
 这两个Task不清除dirty、不改变原参数/Registry；当前完整共享HIGH/SaveAs门禁仍PARTIAL。
+
+
+### Physical page navigation preflight — 2026-10-13
+
+The pinned [Writer implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uno/unotxdoc.cxx)
+implements `setPart(n)` as `GotoPage(n + 1, true)` and `getParts()` as page count.
+The [public wrapper](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
+and this Writer file are byte-identical at the local Dev f48 revision; this does not prove whole-release binary equality.
+The [SDK](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/include/LibreOfficeKit/LibreOfficeKit.hxx)
+explicitly distinguishes Writer page rectangles from parts. Actual `getPart()` remains zero after jumping to page8;
+never use it as the physical page number.
+
+The owned eight-page native preflight verifies target-page caret geometry and focused text for first/middle/last,
+readonly navigation and unsaved edit/history/save/reopen. Pure navigation preserves exact `content.xml`; Undo
+preserves exact body and styles; Redo/reopen contain only the expected Z plus its native rsid span. The first wrong
+part-number hypothesis, overly literal plain-Z oracle and a rejected corrupted ODF remain in ignored
+`.local/page-navigation-preflight-2026-10-13/verification.json`. This is a contract preflight, not an application
+API or UI feature. Page bounds, stale epoch, helper failure and actual Go To Page UI remain NOT RUN/NOT IMPLEMENTED;
+`.uno:GotoPage` is a VCL dialog with no verified typed page argument and must not be guessed.

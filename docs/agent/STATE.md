@@ -24,7 +24,12 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 428张本次DPR1 PNG、全部日志/保存文件hash留 `literal-find-feature-2026-10-13/checkpoint-1/verification.json`。
 后续 `bacc0d9` 修复只读text context的Find QML通知，`51f830c` 等待原生Undo/Redo enabled，
 `6c5518d` 修复pending期间大小写改变后旧结果误标当前选项。专项与完整相关suite见当前Milestone；
-当前候选完整HIGH重新验证 **DOING**，不得继承3594的部分通过或648旧PASS。push/publisher/CI HOLD/NOT RUN。
+`9efbf24` 本次重新configure/full build通过；隔离Wayland/Fcitx CTest **17/17，885.22s**，
+Formatting33、Logic18及其余完整suite通过；DPR1 **65/65、444新PNG**。完整软件DPR2
+**64/65、434新PNG、259.08s**，再次仅Save As预选失败，零捕获QML binding warning。
+索引 `literal-find-feature-2026-10-13/checkpoint-2/verification.json` 为PARTIAL，1307本地证据hash；
+`ff7db7b` 仅补失败诊断，原断言保持：完整诊断DPR2同样64/65，真实model Ready/count138后
+公开selectedFile仍profile.odt、编辑框仍源名，不能把等待Ready作为修复。当前push/publisher/CI HOLD/NOT RUN。
 2026-10-13 新应用候选 source `7daaf16b2946aeb2bd44d65ad1c0ce2386ae6dae`：
 两笔本地产品提交 `41b285f → 7daaf16`；原Standard/Insert第一项及Ctrl+Return连接无参数分页。
 双层epoch/native text/availability/readonly fence，raw/参数绕过拒绝；15秒无ack仍保护dirty。
@@ -180,8 +185,9 @@ DPR2早抓的未完成tiles图仍保留为visual PARTIAL，等待实际pending�
 `6c5518d` 实测pending期间切换MatchCase两方向旧label错误；记录已发送case选项，拒绝旧反馈。
 真实readonly query编辑/case on/off及后续当前选项再次搜索，两软件DPR各10专项通过；
 长文档/窄屏焦点/相邻鼠标格式仍通过，截图已查看，负面`ui-10`与正面`ui-12/13`分别保留。
-最高READY/DOING：当前完整相关/共享HIGH checkpoint；近期完整接受source仍648，
-不继承专项为全量PASS。官方Find图标/完整视觉、FindAll/Replace等仍有差距。
+当前HIGH checkpoint已实际执行、PARTIAL（上方17/17与DPR2失败）。近期完整接受source仍648，
+不继承专项为全量PASS。下一READY为真实键盘跨页导航/重复Home-End的视口行为；Find图标、
+FindAll/Replace仍有差距，优先真实导航而非polish。
 当前push/新publisher/CI HOLD/NOT RUN，SaveAs DPR1/2门禁独立HOLD；不自动开放Replace/FindAll/Regex。
 原生预检已实际VERIFIED有界：`.local/search-preflight-2026-10-13/verification.json`。
 匹配Devf48下九case的实际选区/光标/矩形、casefold/精确大小写、前后/循环/中文/not-found，
@@ -231,9 +237,24 @@ REASON: sourcebd3 fresh XDG DPR2再现profile.odt；最新诊断PASS不能解释
 ATTEMPTED: 官方public/impl/platform源码、当前目录/文件顺序与实际filter/ListView日志；
 原始断言全部保留。拒绝延迟/持续写回用户文件名、私有API与全局环境绕行。
 RESUME WHEN: 官方修复或public初始化契约，可由确定性实际Qt负/正例证明；没有未经确认的保存。
-最新`picker-filter-preflight-2026-10-13/verification.json`：八行public冷/复用、包含/不含过滤扩展名、
+最新`picker-filter-preflight-2026-10-13/verification.json`：十二行public冷/复用、包含/不含过滤扩展名、
 显式Popup.Item与默认模式仍全部正确，不能解释整应用负例，状态PARTIAL。未过滤cached index
 是官方源码风险线索，尚不足以宣称完整已证明根因；当前Qt dev文件SHA与6.11.2一致，未发现可用fix。
+最新 `save-picker-ready-preflight-2026-10-13/verification.json`：原断言保持，短序列11/11，
+完整软件DPR2 64/65；actual Ready后仍profile.odt/正确editor，排除“仅等待模型”解释。
+日志显示cached index32在未过滤count149时应用，随后index0 moveReason1切到profile；
+filtered Ready count138。只证明该run事件链，不能用猜测的初始化顺序/文件名写回伪修复。
+独立timing8行和135文件large8行仍正确，保留反证。没有修改production Qt或全局设置。
+
+STATUS: READY — 真实长文档键盘导航/重复Home-End的视口契约。
+REASON: 当前Find/手动分页已有真实跨页状态；view目前仅在native caret坐标变化时跟随，
+需要实际验证用户手动滚离后同一导航是否揭示光标，不能先根据源码猜有bug。
+原生页导航独立预检 `page-navigation-preflight-2026-10-13/verification.json` 为VERIFIED有界：
+Dev/release的init/unotxdoc两文件SHA相同；first/middle/last、readonly、unsaved/history与5 ODT通过。
+`getPart()`仍0，不是Writer物理页号；首轮错误假设deadline保留，修正使用actual caret/page rectangles。
+纯导航content.xml完全不变、Undo完整body、Redo/reopen仅Z及rsid，损坏导航ODF被拒绝。
+这是private native预检，typed应用API/Go To Page UI、bounds/stale epoch/crash仍NOT IMPLEMENTED/NOT RUN。
+
 
 ### Table row/column Feature checkpoint 与 Strategic Review — 2026-10-13
 
