@@ -233,6 +233,29 @@ private slots:
     screenshot("document-phone");
     window->resize(1280, 820);
   }
+  void caretFollowSafety() {
+    activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTRY_VERIFY(view->boundingRect().contains(view->caretItemRectangle().center()));
+    const auto top=session->caret().top();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->caret().top()>top+10000);
+    QTRY_VERIFY(view->scrollY()>0 && view->boundingRect().contains(view->caretItemRectangle().center()));
+    const auto bottom=session->caret().top();
+    view->setScrollY(0);
+    // A duplicate native rectangle notification must not undo manual scrolling.
+    emit session->caretChanged();QCOMPARE(view->scrollY(),qreal(0));
+    auto *other=window->findChild<QQuickItem *>("commandMenuButton");QVERIFY(other);other->forceActiveFocus();
+    QTRY_VERIFY(other->hasActiveFocus());
+    session->key(0,0,1028|0x2000);QTRY_VERIFY(session->caret().top()<bottom-10000);
+    session->key(0,0,1029|0x2000);QTRY_VERIFY(session->caret().top()==bottom);
+    QCOMPARE(view->scrollY(),qreal(0));QVERIFY(other->hasActiveFocus());
+    view->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QTRY_VERIFY(session->caret().top()<bottom-10000);
+    QTRY_VERIFY(view->boundingRect().contains(view->caretItemRectangle().center()));
+    QTRY_VERIFY(!session->dirty());
+    metrics["caretFollowSafety"]="Actual multi-page navigation/focus plus deterministic duplicate rectangle; manual scrolling preserved";
+  }
   void keyboardAndIme() {
     activateForInput();
     QTRY_COMPARE_WITH_TIMEOUT(QGuiApplication::focusWindow(), window, 10000);
@@ -951,7 +974,7 @@ private slots:
     const auto originalCommands = commands->rowCount();
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
-    QCOMPARE(commands->shortcutCount(), 3017); // Existing 14 + Ctrl+J, Ctrl+M and Save As Ctrl+Shift+S.
+    QCOMPARE(commands->shortcutCount(), 3019); // Existing 17 + page break Ctrl+Return and official Redo Ctrl+Y.
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));

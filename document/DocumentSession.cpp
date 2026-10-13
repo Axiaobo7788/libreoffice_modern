@@ -62,7 +62,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_ready = false;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
-  m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+            m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;

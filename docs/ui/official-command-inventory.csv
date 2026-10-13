@@ -183,7 +183,7 @@ menu,/.uno:ViewMenu/.uno:ZoomMenu,9,menuseparator,,,True,,structural-reference,s
 menu,/.uno:ViewMenu/.uno:ZoomMenu,10,menuitem,.uno:Zoom,Zoom...,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom""}"
 menu,/.uno:ViewMenu,32,menu,.uno:ZoomMenu,Zoom,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomMenu""}"
 menu,,2,menu,.uno:ViewMenu,View,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewMenu""}"
-menu,/.uno:InsertMenu,0,menuitem,.uno:InsertPagebreak,Page Break,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertPagebreak""}"
+menu,/.uno:InsertMenu,0,menuitem,.uno:InsertPagebreak,Page Break,True,writer.pageBreak,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertPagebreak""}"
 menu,/.uno:InsertMenu/.uno:BreaksMenu,0,menuitem,.uno:InsertLinebreak,Insert Manual Row Break,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertLinebreak""}"
 menu,/.uno:InsertMenu/.uno:BreaksMenu,1,menuitem,.uno:InsertColumnBreak,Insert Column Break,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertColumnBreak""}"
 menu,/.uno:InsertMenu/.uno:BreaksMenu,2,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
@@ -699,7 +699,7 @@ standard,,37,toolbaritem,.uno:InsertObjectStarMath,Formula Object...,False,,not-
 standard,,38,toolbaritem,.uno:DrawText,Text Box,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:DrawText""}"
 standard,,39,toolbaritem,.uno:VerticalText,Vertical Text,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:VerticalText"", ""visible"": ""false""}"
 standard,,40,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
-standard,,41,toolbaritem,.uno:InsertPagebreak,Page Break,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertPagebreak""}"
+standard,,41,toolbaritem,.uno:InsertPagebreak,Page Break,True,writer.pageBreak,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertPagebreak""}"
 standard,,42,toolbaritem,.uno:InsertFieldCtrl,Field,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertFieldCtrl""}"
 standard,,43,toolbaritem,.uno:CharmapControl,Symbol,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:CharmapControl""}"
 standard,,44,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}

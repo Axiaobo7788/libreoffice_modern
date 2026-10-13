@@ -102,6 +102,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_ids.insert(c->id, c);
     addShortcut(c->id, c->shortcut);
   }
+  // Writer25.8.3.2 Accelerators.xcu defines both shortcuts for Redo.
+  // Keep the existing primary shortcut and add its official Ctrl+Y alias.
+  addShortcut("edit.redo", "Ctrl+Y");
   connect(session, &DocumentSession::changed, this, [this] {
     refreshValueAvailability();
     if (m_lastReady == m_session->ready() &&

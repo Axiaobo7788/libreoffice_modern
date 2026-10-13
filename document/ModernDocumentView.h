@@ -113,6 +113,8 @@ private:
   QList<VisibleTile> m_tiles;
   QList<QRectF> m_selections;
   QRectF m_caret;
+  QRectF m_lastNativeCaret;
+  QSize m_lastDocumentSize;
   QRectF m_selectionStart, m_selectionEnd;
   bool m_touchSelection = false;
   QColor m_selectionColor{45, 110, 200, 65}, m_caretColor{"#204d80"};

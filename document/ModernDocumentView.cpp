@@ -132,6 +132,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
             &ModernDocumentView::scheduleRefresh);
     connect(s, &DocumentSession::changed, this, [this] {
       if (!m_session->ready()) {
+        m_lastNativeCaret = {}; m_lastDocumentSize = {};
         m_selections.clear();
         m_selectionStart = m_selectionEnd = {};
         m_touchSelection = false;
@@ -151,12 +152,26 @@ void ModernDocumentView::setSession(DocumentSession *s) {
       setScrollY(m_scrollY);
       setScrollX(m_scrollX);
       updateCaret();
+      const auto size = m_session->documentSize();
+      if (size != m_lastDocumentSize) {
+        m_lastDocumentSize = size;
+        // Layout and visible-cursor callbacks may arrive in either order.
+        // Reapply the cursor reveal against the actual new document bounds.
+        if (hasActiveFocus()) revealCaret();
+      }
       updateInputMethod(Qt::ImEnabled | Qt::ImQueryInput);
       emit viewportChanged();
       scheduleRefresh();
     });
-    connect(s, &DocumentSession::caretChanged, this,
-            &ModernDocumentView::updateCaret);
+    connect(s, &DocumentSession::caretChanged, this, [this] {
+      const auto caret = m_session->caret();
+      const bool moved = caret != m_lastNativeCaret;
+      m_lastNativeCaret = caret;
+      updateCaret();
+      // Do not snap manual scrolling back on repeated native invalidations,
+      // or steal the view while a toolbar/popup has the keyboard focus.
+      if (moved && hasActiveFocus()) revealCaret();
+    });
     connect(s, &DocumentSession::textContextChanged, this,
             [this] { updateInputMethod(Qt::ImQueryInput); });
     connect(s, &DocumentSession::replacementRejected, this,
