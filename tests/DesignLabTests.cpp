@@ -1877,6 +1877,22 @@ private slots:
         QJsonObject state{{"ready",session->ready()},{"dirty",session->dirty()},
                          {"savedSignals",saved.size()},{"pickerVisible",dialog && dialog->property("visible").toBool()}};
         if (dialog) state["selectedFileName"]=QFileInfo(dialog->property("selectedFile").toUrl().toLocalFile()).fileName();
+        // Observe the original failed value and the first fully rendered,
+        // Ready folder model separately. This never rewrites a filename or
+        // retries the original assertion: the failure remains a failure.
+        if (dialog && dialog->property("visible").toBool()) {
+          if (auto *filename=visibleFileNameField()) {
+            state["afterModelReadySelectedFileName"] = QFileInfo(dialog->property("selectedFile").toUrl().toLocalFile()).fileName();
+            state["afterModelReadyEditorText"] = filename->property("text").toString();
+            for (auto *item:filename->window()->findChildren<QQuickItem *>("fileDialogListView"))
+              if (item->isVisible()) {
+                state["afterModelReadyViewCount"] = item->property("count").toInt();
+                if (auto *model=item->property("model").value<QObject *>())
+                  state["afterModelReadyStatus"] = model->property("status").toInt();
+                break;
+              }
+          }
+        }
         QFile file(evidence+"/save-as-failure-state.json");
         if (file.open(QIODevice::WriteOnly)) file.write(QJsonDocument(state).toJson());
         for (auto *win:QGuiApplication::allWindows())
