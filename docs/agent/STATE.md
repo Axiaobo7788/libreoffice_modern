@@ -16,11 +16,25 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新完整共享资格 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
-最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
-最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
-最新 Feature 验证应用 source：`2663fbd3a3c3ce92c2846ed56a1d882a168f8f66`。
-最新 Feature 验证记录：`.local/table-select-feature-2026-10-14/verification.json`。
+最新完整共享资格 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
+最新验证应用 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
+最新验证记录：`.local/table-partial-selection-feature-2026-10-14/exact-f7b32be/verification.json`。
+最新 Feature 验证应用 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
+最新 Feature 验证记录：同上。
+2026-10-14 Select Cell/Row/Column v1 **FEATURE GATE: PASS**：官方 Writer25.8.3.2
+`EntireCell/EntireRow/EntireColumn` 无参数槽和实际2x2 native preflight均已核对；普通B1、readonly A1、
+outside table共九场景证明精确选区、零dirty/history与相同content.xml。EntireCell实际正确选中时返回
+`success=false`，实现只对该已证实假阴性仍要求matching receipt加真实TEXT selection；Row/Column/
+Table保留正向receipt。原Classic四入口、mouse/Return/Space/palette、focus/Accessible、readonly、
+epoch/generation、stale/late/helper restart与raw参数拒绝均由共用typed path验证。精确source定向
+Table **5/5 data rows + shared SelectTable**、软件DPR1/2各11/11和116张图、零QML warning；
+Shared Core Smoke VERIFIED 23.31s。隔离KWin/private DBus/Fcitx完整 CTest **18/18，963.12s**，
+Design Lab DPR1 **82/82、478张当前source图**。完整DPR2实际 **81/82、468张**，唯一
+失败继续是PARKED的Qt Quick Save As预选回退到`profile.odt`；保留原始失败后，明确排除该
+PARKED用例的其余完整DPR2清单 **81/81、467张**通过。双DPR共945张图、尺寸、hash、
+零QML warning与负面记录已由recovery索引复核；没有把Save As计为PASS或已修复。初次相对
+runtime路径与QtTest logger参数造成的两份执行器失败也保留，不计产品失败。当前
+checkpoint hosted exact CI在推送前 **NOT RUN**。
 2026-10-14 Select Table v1 **FEATURE GATE: PASS**：原 Table > Select > Select Table 和 palette
 已连接 guarded typed API；单层真实 A11y cell context、epoch/generation、native selection kind、
 UNO receipt、双 deadline/ticket、readonly、stale/late、helper kill/restart、dirty/history 和 exact ODF
@@ -32,7 +46,7 @@ Delete9、Select3、Render11、Logic22、Formatting36、Foundation18、Input11�
 Lab **78/79、470张图**。唯一失败仍是 Qt Quick Save As fallback picker 生命周期，这次在已有目标的
 post-edit overwrite affirmative button；相关生产路径未改、其余78 UI及保存/Writer suite通过，归为
 **KNOWN UNRELATED FAILURE / PARKED**，未skip、未降断言、未retry-until-green。
-source266 的 hosted exact CI 在最终checkpoint推送前 **NOT RUN**；不能继承旧Actions结果。
+source266 的历史checkpoint已由后续main CI验证；其结果不代替上方sourcef7的exact CI。
 
 以下 2026-10-13 source73 是上一轮共享选区安全 checkpoint，不覆盖上方最新事实。
 2026-10-13 最新执行 source：`73b23096c7056c50ad424f2bc1fd42be21d64485`（已正常FF到远端main）。
@@ -61,10 +75,9 @@ tracked links/assets/Mermaid通过。exact source73 hosted [Static quality run38
 实际 **SUCCESS**。后续仅文档HEAD的CI仍按实际Actions核对，不继承此SUCCESS。
 
 Active Milestone继续**Table selection and management become safely usable**，完整Table/Classic/Writer
-PARTIAL、架构ACCEPT WITH CONDITIONS。Select Table 普通单层v1现已闭合；Cell/Row/Column仍是
-disabled official fixtures。最高READY：先对 `.uno:EntireCell` / `.uno:EntireRow` /
-`.uno:EntireColumn` 做受控native state/history/readonly/context preflight；只有契约明确才复用现有
-typed selection infrastructure连接原入口，不猜参数或selection范围。
+PARTIAL、架构ACCEPT WITH CONDITIONS。原Table > Select四项的普通单层v1现已闭合；nested/protected/
+complex selection为DEFERRED，不再用低价值边缘项阻塞退出。完成本Feature checkpoint和exact CI后
+执行Strategic Review并选择下一项高价值READY；不会继续把已完成的Cell/Row/Column当作READY。
 新原生context3已实际确认inList2x2、outCount1/row-col=-1、物理页1正文真实caret、
 outside SelectTable无选区、只读选择、零Undo/Redo与四content.xml精确相同；NoState/null查询
 不能假冒native enabled。证据 `table-selection-preflight-2026-10-13/context-3/oracle.json`。
@@ -77,8 +90,9 @@ polish为P2 DEFERRED，REVISIT WHEN导航主路径受影响或正式Classic定�
 完整恢复审计仍准确报告相对上方648共享视觉qualification的应用变化，静态恢复通过；该旧字段
 不是当前Feature gate或全局停止判断。实机HiDPI/Vulkan/nativeGTK/Human视觉仍NOT RUN/HOLD。
 
-Remainder Audit：授权方向仍有高价值machine-actionable work，最高READY为三种局部表格选择的
-native preflight；不是自治完成。Select Table v1已按普通用户出口停止深挖，nested/protected为DEFERRED。
+Remainder Audit：授权方向仍有高价值machine-actionable work；表格四种选择v1已按普通用户出口停止
+深挖，nested/protected为DEFERRED，Merge因实际Undo格式丢失继续PARKED。checkpoint/CI后必须跨
+workstream重新调度下一项产品READY，不把Feature Done当自治完成。
 本会话到达context/resource恢复边界时保存此checkpoint，下一会话直接继续产品，不重做迁移、
 治理、图标、旧CI修复或无变化的完整矩阵。没有退出后后台Agent/服务。
 
@@ -249,8 +263,9 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
 当前 Active Milestone：**Table selection and management become safely usable**（只在已确认的普通表格切片扩展）。
-最新调度以文件顶部2026-10-14 checkpoint为准：Select Table单层v1已完成，下一READY为
-Select Cell/Row/Column native preflight；Merge和Save As仅阻塞各自claim。
+最新调度以文件顶部2026-10-14 checkpoint为准：Select Cell/Row/Column/Table单层v1与HIGH gate
+均已完成；nested/protected/complex selection已DEFERRED，Merge和Save As仅阻塞各自claim。
+完成远端checkpoint后立即Strategic Review并跨workstream选择下一项高价值READY。
 Find/navigation普通v1机器工作流已通过当前真实API/UI/CTest；共享HIGH SaveAs仍独立PARKED，
 不宣称完整Find/Classic验收。以下保留其历史实施与门禁，当前READY/CI以顶部为准。
 前一手动分页普通body API/UI与全CTest通过，但Feature HIGH checkpoint **PARKED / PARTIAL**：

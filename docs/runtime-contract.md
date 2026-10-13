@@ -570,28 +570,35 @@ existing follow path. Dirty, edit generations, native context guards and bounded
 are unchanged. Source938 Task evidence is bounded; source65 shared HIGH execution now passes17/17 and both DPR71/71.
 The prior Quick Save As post-Ready selection mismatch remains PARKED, not fixed by this navigation patch.
 
-### Guarded whole-table selection
+### Guarded table selection
 
-`selectTable(expectedEpoch)` is a typed read-only selection operation, independent of the generic edit
-dispatcher. The frontend exposes it only for a fresh single-level table-cell snapshot with native selection
-type `NONE` and known-empty graphic selection. Its request captures document epoch, a monotonic table-context
-generation, row/column, table dimensions, focused paragraph and caret. The helper re-reads and compares all of
-those values before posting the parameterless `.uno:SelectTable`; generic raw or parameterized dispatch is
-refused. Readonly documents are intentionally allowed.
+`selectTableSelection(uno, expectedEpoch)` is a typed read-only selection operation, independent of the
+generic edit dispatcher. Its allowlist is the parameterless Writer 25.8.3.2 slots `.uno:EntireCell`,
+`.uno:EntireRow`, `.uno:EntireColumn` and `.uno:SelectTable`; all other identities and every parameterized raw
+dispatch fail closed. The frontend exposes the four actions only for a fresh single-level table-cell snapshot
+with native selection type `NONE` and known-empty graphic selection. A request captures the command identity,
+document epoch, a monotonic table-context generation, row/column, table dimensions, focused paragraph and
+caret. The helper re-reads and compares all values before posting that exact allowlisted command. Readonly
+documents are intentionally allowed.
 
 The cell identity comes from bounded parsing of `LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED`. `inList` enters at
 most eight levels, `outCount` leaves only known levels, dimensions are 1–65535, and row/column must be in range.
 Only exactly one table level is exported to the client. Malformed, outside-table and nested contexts clear the
-v1 availability rather than guessing. A successful completion requires both a positive UNO receipt and actual
-native text-selection kind. Session and worker have independent bounded deadlines; epoch/ticket matching ignores
-late results, and helper failure clears the pending client ticket. Timeout/malformed transport blocks retries
-until reopen; an ordinary stale cell rejection can recover after a fresh callback.
+v1 availability rather than guessing. A successful completion requires the matching UNO receipt and actual
+native text-selection kind. The verified 25.8.3.2 `.uno:EntireCell` path reports `success=false` even when its
+cell range is observably correct, so that command alone treats the matching boolean receipt as an execution
+receipt and still requires actual `LOK_SELTYPE_TEXT`; Row, Column and Table require `success=true`. Session and
+worker have independent bounded deadlines; epoch/ticket matching ignores late results, and helper failure clears
+the pending client ticket. Timeout/malformed transport blocks retries until reopen; an ordinary stale cell
+rejection can recover after a fresh callback.
 
-Selection creates no edit intent and never clears existing dirty state or adds Undo/Redo history. Actual tests
-cover valid selection, queued stale cell movement, duplicate requests, late result, helper disconnect/restart,
-readonly, source-byte preservation and exact `content.xml` equality against an independent same-cycle no-selection
-save. The original Classic menu and palette call this API. Cell/row/column selection, nested tables and protected
-contexts remain outside this bounded contract.
+Selection creates no edit intent and never clears existing dirty state or adds Undo/Redo history. A controlled
+2x2 preflight proves the exact Cell, Row and Column selected text at B1, the corresponding readonly A1 ranges,
+outside-table rejection, zero history/dirty and identical `content.xml` across nine native scenarios. Product
+tests add all four Classic entries, stale epoch, raw-argument refusal, exact saved ODF, readonly, mouse/Return/
+Space, focus and Accessible state. The shared typed path also covers queued stale cell movement, duplicate
+requests, late result and helper disconnect/restart. Nested/protected/complex table contexts remain DEFERRED;
+the bounded v1 never extrapolates their selection semantics.
 
 The following selected-text Task closes ordinary Find → Go to Page. A new native preflight on source18
 observes real `start=0/end=23/cursor=23` and caret/page geometry after Find, then proves exact navigation

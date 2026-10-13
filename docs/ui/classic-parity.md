@@ -757,22 +757,26 @@ current DPR2 relevant13; globalCTest16/17 preserves the known SaveAs picker fail
 and Repository DEGRADED are separate. No SelectTable/Merge UI is opened by this fix; single-level native
 readonly/outside/history preflight is verified, the next typed selection slice remains READY. See STATE.
 
-### Whole-table selection v1 — 2026-10-14
+### Table selection v1 — 2026-10-14
 
-原官方 Table > Select 顺序和 `.uno:SelectTable` 身份保持不变；只有 Select Table 映射到
-`writer.tableSelectTable`，Cell/Row/Column 继续作为 disabled official fixtures。应用没有从
-toolbar 状态或可见文字猜测表格：worker 解析真实 `LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED`
-的单层 `inList`、row/column 与尺寸，维护单调 generation，并在 dispatch 前再次核对原生段落、
-caret、selection kind、graphic context、epoch 和完整 cell identity。命令无参数；raw/带参数入口拒绝。
+原官方 Table > Select 顺序和四个身份保持不变：`.uno:EntireCell`、`.uno:EntireRow`、
+`.uno:EntireColumn`、`.uno:SelectTable` 分别连接 `writer.tableSelectCell`、
+`writer.tableSelectRow`、`writer.tableSelectColumn`、`writer.tableSelectTable`。应用没有从 toolbar
+状态或可见文字猜测表格：worker 解析真实 `LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED` 的单层
+`inList`、row/column 与尺寸，维护单调 generation，并在 dispatch 前再次核对原生段落、caret、
+selection kind、graphic context、epoch 和完整 cell identity。四命令均无参数；raw/带参数入口拒绝。
 
-受控 2x2 Writer 表格证明正常选择、排队 cell move 的 stale generation 拒绝、重复请求、前端/worker
-deadline、late result、helper kill/restart、readonly 选择及 reopen 恢复。选择不创建 edit intent，
-Undo/Redo 历史和 dirty 保持不变；同一 baseline 的独立 control-save 与 selected-save 做 exact
-`content.xml` 对照，避免把 LibreOffice 首次重开保存的等宽列规范化误判为选择修改。原 source
-文件及 readonly 文件字节保持不变。
+受控 2x2 Writer 表格证明 Cell/Row/Column 在 B1 的精确选择范围、readonly A1 范围、outside-table
+无选区、零 dirty/history 和九份 exact `content.xml`。其中 EntireCell 的原生 result 明确出现
+`success=false` 假阴性；实现只对该已证实命令结合 matching receipt 与实际 native TEXT selection
+完成，Row/Column/Table 仍要求正向 result。共用路径继续覆盖排队 cell move 的 stale generation、
+重复请求、双 deadline、late result、helper kill/restart 与 reopen。选择不创建 edit intent；同一
+baseline 的 control-save 与 selected-save 做 exact `content.xml` 对照，原 source/readonly 字节不变。
 
-实际 Classic 菜单的 mouse/Return/Space、Command Palette、focus restore、Accessible.name 和
-disabled fixture 边界在软件 DPR1/2 通过；截图显示全表原生高亮，readonly 路径同样可选。
-Feature HIGH gate 的 TableSelect、TableStructure/Delete、render/protocol、logic、WriterFormatting、
-input/a11y 均通过；完整 CTest 仅保留已调查的 Qt Quick Save As picker unrelated failure，详见 STATE。
-Nested table、protected table 及 Select Cell/Row/Column 不在 v1 声明内，完整 Table/Classic 继续 PARTIAL。
+实际 Classic 菜单的 Cell mouse、Row Return、Column Space，以及原 Select Table 的 mouse/Return/Space/
+palette、focus restore、Accessible.name 和 readonly 均在软件 DPR1/2 通过；截图直接显示单格、整行、
+整列和整表原生高亮。Feature HIGH gate 的 18 个注册 CTest 全部通过，完整 Design Lab DPR1
+82/82、478图；DPR2完整执行81/82仅复现已PARKED的Save As预选失效，明确排除该用例的其余
+81/81、467图通过。定向两 DPR 各11/11、116图；受核对的945张图均零 QML warning，详见
+STATE。Nested/protected/complex
+table 仍 DEFERRED，Merge 的真实 Undo 格式负例继续 PARKED；完整 Table/Classic/Writer 继续 PARTIAL。
