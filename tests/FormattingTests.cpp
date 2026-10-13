@@ -114,7 +114,11 @@ private slots:
     const auto count=found.size();QTRY_VERIFY(session->findAvailable());QVERIFY(session->findLiteral("中文查找",false,false,session->documentEpoch()));
     QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    // Search selection/receipt and Core's Undo availability are separate
+    // callbacks; a successful Find must not stand in for an enabled command.
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
     QVERIFY(commands->trigger("edit.undo"));barrier();savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));barrier();savePhase("redo");
     session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();
     QTRY_VERIFY(session->findAvailable());QVERIFY(!session->dirty());savePhase("reopened");
