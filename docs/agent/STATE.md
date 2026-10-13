@@ -20,7 +20,13 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
 当前应用Task候选 `938832d36dd289315bf6f818c0de9e5f3f27f870`，只在本地main；
 最新完整接受身份仍为上方648。旧Find候选6c的完整执行身份9ef见下方，不能冒充938的强Gate。
-938真实重复Home/End视口修复Task已验证；当前完整强Gate DOING。
+938真实重复Home/End视口修复Task已验证；执行source `65f4fbbb3afc11eefccc80e02053eb9e9633c1b7`
+configure/full build通过，隔离Wayland/Fcitx完整CTest **17/17，885.10s**；Formatting33、Logic18、
+Input11、A11y8与保存/图片/表格完整suite通过。DPR1与软件DPR2均 **71/71、各454新PNG**，
+DPR2 281.32s；1334证据hash在 `keyboard-navigation-feature-2026-10-13/checkpoint-1/verification.json`。
+本次完整执行VERIFIED；旧Qt6.11 SaveAs post-Ready矛盾仍PARKED，未通过重跑宣称修复或清除qualification gate。
+捕获QML binding warnings为零，实际DPR2 cleanup DelegateModel::cancel9/7与runtime libcurl warnings保留。
+最新执行source65不等于最新完整接受source648；当前push/新发布/CI仍HOLD/NOT RUN，待已有可靠性门禁闭合。
 `3594cb8` 新 configure/full build通过，但完整CTest **15/17，863.71s**：Design61/62
 在DPR1重现Save As selectedFile=profile.odt；Formatting32/33在新增Find流程Undo尚不可用时失败。
 428张本次DPR1 PNG、全部日志/保存文件hash留 `literal-find-feature-2026-10-13/checkpoint-1/verification.json`。
@@ -248,20 +254,43 @@ RESUME WHEN: 官方修复或public初始化契约，可由确定性实际Qt负/�
 filtered Ready count138。只证明该run事件链，不能用猜测的初始化顺序/文件名写回伪修复。
 独立timing8行和135文件large8行仍正确，保留反证。没有修改production Qt或全局设置。
 
-STATUS: VERIFY — 重复Home/End真实视口契约，source938当前强Gate。
+STATUS: DONE（有界Task）— 重复Home/End真实视口契约，source938；执行source65当前全量通过。
 四个真实writable/readonly场景先失败（Core0个新caret回调、scroll停留手动位置），修复增加
 epoch/ticket native key handled receipt；normal/Shift/Ctrl导航一次revealing，不清dirty或伪造context。
 晚到receipt的旧epoch/ticket、focus切换及真实wheel取消在owned SIGSTOP/SIGCONT下通过；
 相邻Find/分页/鼠标格式保留。最终source与ui-final-5 diff hash严格匹配，软件DPR2 **19/19、30.08s**；
 DPR1 final-4 **19/19、26.53s**（最终取消后续快捷键前一行）；相邻Input11/Logic18/Render10为早期范围。
 索引 `keyboard-navigation-feature-2026-10-13/self-review.json`；当前完整configure/build/CTest/DPR
-必须重新执行，不继承9ef/早期专项。无新timer、无修改UNO映射/官方fixture/保存保护。
+已在source65新执行通过，见顶部；不继承9ef/早期专项。无新timer、无修改UNO映射/官方fixture/保存保护。
 下一产品READY是已经获得native证据的物理页导航typed API/原Go To Page入口，不重复polish。
 原生页导航独立预检 `page-navigation-preflight-2026-10-13/verification.json` 为VERIFIED有界：
 Dev/release的init/unotxdoc两文件SHA相同；first/middle/last、readonly、unsaved/history与5 ODT通过。
 `getPart()`仍0，不是Writer物理页号；首轮错误假设deadline保留，修正使用actual caret/page rectangles。
 纯导航content.xml完全不变、Undo完整body、Redo/reopen仅Z及rsid，损坏导航ODF被拒绝。
 这是private native预检，typed应用API/Go To Page UI、bounds/stale epoch/crash仍NOT IMPLEMENTED/NOT RUN。
+
+STATUS: HUMAN / PARKED — Save As替代选择器的production集成选择。
+REASON: QtQuick fallback整应用post-Ready错误仍无受支持public修复；切换Widgets/QApplication
+涉及依赖、不同GUI测试表面、overwrite/epoch/identity/IME契约，不能仅凭standalone成功接入。
+ATTEMPTED: 同Qt6.11.2实际public Widgets fallback预检8/8，cold/reuse、5/150文件目录、
+真实directoryLoaded、Unicode editor/selectedFiles一致，实际图已查看；没有接受或保存任何文档。
+证据 `.local/widget-picker-preflight-2026-10-13/verification.json`；截图含system sidebar身份，仅本地不发布。
+RESUME WHEN: 支持的Quick upstream/public fix，或Human明确接受可审查的Widgets adapter范围后做真实全workflow验证。
+nativeGTK/portal仅plugin存在，真实接入/保存/覆盖确认/应用集成NOT RUN；不是SaveAs修复。
+
+### 当前恢复边界与 Remainder Audit — 2026-10-13
+
+Active Milestone仍为Find/navigation，完整Feature/Milestone PARTIAL；AUTONOMOUS_DEVELOPMENT继续ENABLED。
+本次真实增加literal Find/跨页与焦点能力、pending选项身份修复、readonly通知及重复原生键盘导航，
+不是连续icon/docs polish。source65强执行全绿但既有SaveAs可靠性qualification仍PARKED。
+整个授权方向仍有machine-actionable work：最高READY为物理页导航typed API与原Go To Page入口，
+已有native2/五ODF/官方来源，可继续验证bounds、旧epoch、helper失败与实际UI。随后考虑复杂表格/样式。
+前三产品瓶颈：SaveAs可靠选择/恢复、页导航与Classic结构/行为、复杂表格/样式管理。
+FindAll/Replace/完整图标/视觉、Image anchor state与继承font state仍有各自Advanced/PARKED，
+Human视觉/物理HiDPI/Vulkan/nativeGTK未验收，不阻断上述独立READY。
+本次交接原因是会话/上下文恢复边界，不是Task/Feature完成或自治授权结束；没有后台Agent。
+新会话核对Git与本次source65证据后直接继续最高READY，不重做迁移/治理/图标或无变化的全量测试。
+
 
 
 ### Table row/column Feature checkpoint 与 Strategic Review — 2026-10-13

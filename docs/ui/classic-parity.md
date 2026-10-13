@@ -714,5 +714,5 @@ now reveals once for the initiating focused view; changed scroll/zoom/focus/sess
 Old epoch/ticket and delayed-helper focus/wheel cases pass, with dirty and source bytes unchanged.
 DPR2 final task19/19 and actual page1/page8 caret images are in ignored
 `.local/keyboard-navigation-feature-2026-10-13/self-review.json`. This bounded Task is not full
-navigation/Classic acceptance; current-source shared HIGH gate is VERIFY, existing Save As mismatch
+navigation/Classic acceptance; source65 shared HIGH execution is17/17 plus both DPR71/71/454 PNG; existing Save As mismatch
 remains PARKED. Typed physical page navigation and status mapping remain NOT IMPLEMENTED.

@@ -552,4 +552,5 @@ the session drops stale/unready receipts, and the view consumes only its current
 Scroll/zoom/focus/session/subsequent key changes cancel pending reveal. A boundary no-op can reveal
 its unchanged cached native cursor after actual key execution; genuine cursor changes retain the
 existing follow path. Dirty, edit generations, native context guards and bounded transport queues
-are unchanged. Source938 Task evidence is bounded; shared source HIGH regression remains pending.
+are unchanged. Source938 Task evidence is bounded; source65 shared HIGH execution now passes17/17 and both DPR71/71.
+The prior Quick Save As post-Ready selection mismatch remains PARKED, not fixed by this navigation patch.
