@@ -972,9 +972,13 @@ private slots:
     QTest::qWait(100);
     screenshot("scale-models");
     const auto originalCommands = commands->rowCount();
+    const auto originalShortcuts = commands->shortcutCount();
+    // Existing 20, plus the verified Classic Go to Page Ctrl+G entry.
+    QCOMPARE(originalShortcuts, 21);
+    QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
-    QCOMPARE(commands->shortcutCount(), 3020); // Existing 17 + page break, Redo Ctrl+Y and Find Ctrl+F.
+    QCOMPARE(commands->shortcutCount(), originalShortcuts + 3000);
     QSignalSpy conflicts(commands.get(),
                          &lm::CommandRegistry::shortcutConflict);
     QVERIFY(!commands->addShortcut("stress.conflict", "Ctrl+B"));
