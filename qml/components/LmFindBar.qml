@@ -7,6 +7,7 @@ Rectangle {
     property double requestEpoch: -1
     property double pendingTicket: 0
     property string dispatchedQuery: ""
+    property bool dispatchedMatchCase: false
     property string resultText: ""
     signal closeRequested()
     implicitHeight: LmTheme.controlHeight + 8
@@ -39,8 +40,9 @@ Rectangle {
     function run(backward) {
         if (requestEpoch !== documentSession.documentEpoch || !documentSession.findAvailable || !query.text.length) return
         const text = query.text
-        if (documentSession.findLiteral(text, backward, matchCase.checked, requestEpoch)) {
-            pendingTicket = documentSession.findTicket; dispatchedQuery = text; resultText = ""
+        const caseSensitive = matchCase.checked
+        if (documentSession.findLiteral(text, backward, caseSensitive, requestEpoch)) {
+            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; resultText = ""
         }
         if (root.visible) query.forceActiveFocus()
     }
@@ -50,7 +52,7 @@ Rectangle {
         function onFindFinished(epoch, ticket, found, selected, rectangle, error) {
             if (!root.visible || epoch !== root.requestEpoch || ticket !== root.pendingTicket) return
             root.pendingTicket = 0
-            if (query.text !== root.dispatchedQuery) return
+            if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
             root.resultText = error || (found ? LmTheme.tr("Match selected", "已选中匹配内容") : LmTheme.tr("Search key not found", "未找到查找内容"))
         }
     }

@@ -1272,6 +1272,66 @@ private slots:
     session->close(true);QTRY_VERIFY(!bar->isVisible());QVERIFY(!commands->get("edit.find")->enabled);
     QCOMPARE(bytes(source),original);
   }
+  void classicFindChangedOptionsWhilePending_data() {
+    QTest::addColumn<QString>("change");
+    QTest::addColumn<bool>("initialMatchCase");
+    QTest::newRow("query-edited") << QString("query") << false;
+    QTest::newRow("case-on") << QString("case") << false;
+    QTest::newRow("case-off") << QString("case") << true;
+  }
+  void classicFindChangedOptionsWhilePending() {
+    QFETCH(QString, change); QFETCH(bool, initialMatchCase);
+    configure(0,1,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Find pending options "+QTest::currentDataTag()+" 中文.odt";
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly search.odt"),source));
+    QFile file(source); QVERIFY(file.open(QIODevice::ReadOnly)); const auto original=file.readAll(); file.close();
+    auto cleanup=qScopeGuard([&] { session->close(true); configure(0,0,false,false,"en"); window->resize(1440,900); });
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QVERIFY(session->readOnly()); QTRY_VERIFY(session->findAvailable());
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+    auto *query=findItem("find-query"), *matchCase=findItem("find-match-case"), *bar=findItem("classicFindBar");
+    QTRY_VERIFY(query && matchCase && bar && query->hasActiveFocus());
+    matchCase->setProperty("checked",initialMatchCase);
+    QGuiApplication::clipboard()->setText("alpha"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(query->property("text").toString(),QString("alpha"));
+#ifdef Q_OS_UNIX
+    const auto pid=pid_t(session->engineProcessId()); QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    bool paused=true;
+    auto resume=qScopeGuard([&] { if(paused && session->engineProcessId()==pid) ::kill(pid,SIGCONT); });
+#endif
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished);
+    QTest::keyClick(window,Qt::Key_Return); QVERIFY(session->findPending());
+    if(change=="query") {
+      QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); QGuiApplication::clipboard()->setText("omega");
+      QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier); QCOMPARE(query->property("text").toString(),QString("omega"));
+    } else {
+      matchCase->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
+      QCOMPARE(matchCase->property("checked").toBool(),!initialMatchCase);
+    }
+#ifdef Q_OS_UNIX
+    QVERIFY(::kill(pid,SIGCONT)==0); paused=false;
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
+    QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    QCOMPARE(found.last()[3].toString(),initialMatchCase?QString("alpha"):QString("Alpha"));
+    QTRY_VERIFY(!session->findPending() && session->pendingTileCount()==0);
+    capture(QString("classic-find-pending-")+QTest::currentDataTag());
+    // An old request must not relabel the query/options the user changed.
+    QCOMPARE(bar->property("resultText").toString(),QString());
+    QCOMPARE(findItem("find-result-label")->property("text").toString(),QString());
+    QTRY_VERIFY(session->findAvailable()); query->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),2,10000);
+    QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    QCOMPARE(found.last()[3].toString(),change=="query"?QString("omega"):
+             initialMatchCase?QString("Alpha"):QString("alpha"));
+    QCOMPARE(bar->property("resultText").toString(),QString("Match selected"));
+    QTRY_COMPARE(session->pendingTileCount(),0);
+    capture(QString("classic-find-pending-")+QTest::currentDataTag()+"-current");
+    QVERIFY(!session->dirty()); session->close(true);
+    QVERIFY(file.open(QIODevice::ReadOnly)); QCOMPARE(file.readAll(),original);
+  }
   void classicFindLongDocumentAndFocus() {
     configure(0,1,false,false,"en");window->resize(390,760);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
