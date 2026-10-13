@@ -16,11 +16,23 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 回退与归档/证据引用漂移继续失败；此规则不代替 fetch 或用户授权。这里的 main SHA
 是 PR #1 合并时的 checkpoint，正常后续提交不能通过写入自身 SHA 来表示实时状态。
 
-最新完整共享资格 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
-最新验证应用 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
-最新验证记录：`.local/table-partial-selection-feature-2026-10-14/exact-f7b32be/verification.json`。
-最新 Feature 验证应用 source：`f7b32be059444136b613cd17df4ab1814d96772e`。
+最新完整共享资格 source：`dac4838472483c9d420bd99de3fbd61f7b3ec4f0`。
+最新验证应用 source：`dac4838472483c9d420bd99de3fbd61f7b3ec4f0`。
+最新验证记录：`.local/footnote-feature-2026-10-14/exact-dac4838/verification.json`。
+最新 Feature 验证应用 source：`dac4838472483c9d420bd99de3fbd61f7b3ec4f0`。
 最新 Feature 验证记录：同上。
+2026-10-14 Automatic Footnote v1 **FEATURE GATE: PASS**：Writer 25.8.3.2
+`FN_INSERT_FOOTNOTE` 的无参数自动编号契约及 handler 已按固定源码核对；原 Standard 图标和
+Insert > Footnote and Endnote > Footnote 均连接 guarded typed API。前端和 helper 复核 epoch、
+真实 text/caret/selection、native enabled、readonly 和单 pending；raw 参数入口拒绝，helper
+disconnect/restart 后恢复。真实脚注正文含中文、两级 Undo/Redo、dirty、保存重开及独立 ODF
+oracle通过；只读原文件字节不变。Core 在脚注内保留 stale enabled callback，第二次真实 dispatch
+返回 false；worker 仅在 Undo count、段落、caret、selection 全部未变时撤销对应 intent，已有
+首个修改仍受保护。重新 configure 后精确 source 完整 CTest **18/18，977.88s**，完整 DPR1
+**84/84、484图**；脚注 mouse toolbar / menu Return 在软件 DPR1/2 各 **4/4、6图**，零 QML
+warning。完整 DPR2 的唯一失败仍是已有 Qt Quick Save As 预选 `profile.odt`，未计作 PASS；
+负例、错误 runtime 调用和 source-identity 修复前记录均保留。手动 anchor/font、Endnote、Special
+dialog、保护/复杂上下文与 Human 视觉仍 NOT RUN/DEFERRED。当前 docs/CI checkpoint 待提交推送。
 2026-10-14 Select Cell/Row/Column v1 **FEATURE GATE: PASS**：官方 Writer25.8.3.2
 `EntireCell/EntireRow/EntireColumn` 无参数槽和实际2x2 native preflight均已核对；普通B1、readonly A1、
 outside table共九场景证明精确选区、零dirty/history与相同content.xml。EntireCell实际正确选中时返回
@@ -34,7 +46,8 @@ Design Lab DPR1 **82/82、478张当前source图**。完整DPR2实际 **81/82、4
 PARKED用例的其余完整DPR2清单 **81/81、467张**通过。双DPR共945张图、尺寸、hash、
 零QML warning与负面记录已由recovery索引复核；没有把Save As计为PASS或已修复。初次相对
 runtime路径与QtTest logger参数造成的两份执行器失败也保留，不计产品失败。当前
-checkpoint hosted exact CI在推送前 **NOT RUN**。
+checkpoint `af2b4184d3b804295f772efb1d6bb81acd0f51c4` hosted Static quality
+[run 38471399288](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38471399288) **SUCCESS**。
 2026-10-14 Select Table v1 **FEATURE GATE: PASS**：原 Table > Select > Select Table 和 palette
 已连接 guarded typed API；单层真实 A11y cell context、epoch/generation、native selection kind、
 UNO receipt、双 deadline/ticket、readonly、stale/late、helper kill/restart、dirty/history 和 exact ODF
@@ -74,10 +87,12 @@ full f5基线939.08s保留，当前907.71s非同一全部通过覆盖，不宣�
 tracked links/assets/Mermaid通过。exact source73 hosted [Static quality run38394641754](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38394641754)
 实际 **SUCCESS**。后续仅文档HEAD的CI仍按实际Actions核对，不继承此SUCCESS。
 
-Active Milestone继续**Table selection and management become safely usable**，完整Table/Classic/Writer
-PARTIAL、架构ACCEPT WITH CONDITIONS。原Table > Select四项的普通单层v1现已闭合；nested/protected/
-complex selection为DEFERRED，不再用低价值边缘项阻塞退出。完成本Feature checkpoint和exact CI后
-执行Strategic Review并选择下一项高价值READY；不会继续把已完成的Cell/Row/Column当作READY。
+Active Milestone切换为 **Footnotes and document references become genuinely usable**，完整
+Classic/Writer PARTIAL、架构ACCEPT WITH CONDITIONS。原Table > Select四项普通单层v1已经退出；
+nested/protected/complex selection为DEFERRED，Merge继续PARKED。Automatic Footnote普通v1已闭合，
+下一最高 READY 是同一官方 handler 的 `.uno:InsertEndnote`：先做独立 native/readonly/no-op 预检，
+再决定是否最小泛化 note typed path；不机械复制、不猜参数。其后重新比较 Bookmark、Hyperlink 与
+Cross-reference 的可靠契约和用户价值。
 新原生context3已实际确认inList2x2、outCount1/row-col=-1、物理页1正文真实caret、
 outside SelectTable无选区、只读选择、零Undo/Redo与四content.xml精确相同；NoState/null查询
 不能假冒native enabled。证据 `table-selection-preflight-2026-10-13/context-3/oracle.json`。
@@ -85,7 +100,7 @@ Merge仍PARKED：空格P3/Table Contents字体18pt在Undo变Standard且无availa
 RESUME WHEN可靠选择/状态契约与格式保留history。Save As仍PARKED/HUMAN：受支持Quick fix或
 Human授权可审查adapter，不能切Widgets生产；其门禁不阻塞独立产品任务。页8首行下沿等视觉
 polish为P2 DEFERRED，REVISIT WHEN导航主路径受影响或正式Classic定位验收；不继续无限深挖。
-当前前三瓶颈：Cell/Row/Column及Merge等表格管理、Save As可靠初始化、Classic结构/行为。
+当前前三瓶颈：Endnote/Bookmark/Reference 等文档引用能力、Save As可靠初始化、Classic结构/行为。
 外部本轮review NOT RUN；确定性Feature不依赖Reviewer。
 完整恢复审计仍准确报告相对上方648共享视觉qualification的应用变化，静态恢复通过；该旧字段
 不是当前Feature gate或全局停止判断。实机HiDPI/Vulkan/nativeGTK/Human视觉仍NOT RUN/HOLD。
@@ -262,10 +277,12 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Table selection and management become safely usable**（只在已确认的普通表格切片扩展）。
+当前 Active Milestone：**Footnotes and document references become genuinely usable**。
 最新调度以文件顶部2026-10-14 checkpoint为准：Select Cell/Row/Column/Table单层v1与HIGH gate
-均已完成；nested/protected/complex selection已DEFERRED，Merge和Save As仅阻塞各自claim。
-完成远端checkpoint后立即Strategic Review并跨workstream选择下一项高价值READY。
+已经完成并退出；Automatic Footnote v1 的 native/API/Classic/保存重开/故障边界及HIGH gate均
+已完成。下一最高 READY 为 `.uno:InsertEndnote` 的独立 native contract preflight；证据足够后才
+复用/泛化当前 note typed path。nested/protected table selection已DEFERRED，Merge和Save As只阻塞
+各自 claim，不阻塞该文档引用 Milestone。
 Find/navigation普通v1机器工作流已通过当前真实API/UI/CTest；共享HIGH SaveAs仍独立PARKED，
 不宣称完整Find/Classic验收。以下保留其历史实施与门禁，当前READY/CI以顶部为准。
 前一手动分页普通body API/UI与全CTest通过，但Feature HIGH checkpoint **PARKED / PARTIAL**：

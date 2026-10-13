@@ -621,3 +621,25 @@ optimistically. The controlled pre-fix typed1x1 insert erased A1/B1 text; the sa
 exact-content oracle remain in `.local/table-selection-preflight-2026-10-13/`. No Merge/SelectTable UI is
 opened by this safety fix. Targeted native table preservation and existing selected Go/Find guards pass;
 full shared-state regression is required before the remote checkpoint.
+
+### Guarded automatic footnote insertion
+
+`insertFootnote(expectedEpoch)` is the only application path for Writer's parameterless
+`.uno:InsertFootnote` slice. The pinned 25.8.3.2 `swriter.sdi` declaration is a
+`SfxVoidItem`; the handler also accepts optional manual anchor and font arguments, but v1
+does not guess or expose them. Generic raw dispatch rejects every argument. The session
+requires an observed native enabled state, writable verified text context, current epoch
+and no pending note. The helper independently rechecks native writable state, paragraph,
+caret and selection before posting the command.
+
+The edit intent is created before asynchronous dispatch, so a missing or late receipt
+cannot silently clear an unsaved change. Core can return `success=false` for a second
+footnote while the caret is already inside a footnote and can leave the earlier enabled
+payload stale. That result is classified as a proven no-op only when native Undo count,
+paragraph snapshot, caret and selection type all remain unchanged; otherwise dirty stays
+protected. A helper disconnect clears native in-flight state while the session enters its
+existing recovery-required path. Actual tests cover automatic reference/body insertion,
+Unicode body text, two-step Undo/Redo, save/reopen ODF semantics, readonly bytes, stale
+epoch/context, duplicate requests and helper restart. Contextual disabling inside an
+existing footnote, Endnote, the Special dialog, manual anchor/font and protected/complex
+contexts remain outside this bounded contract.

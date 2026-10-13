@@ -780,3 +780,19 @@ palette、focus restore、Accessible.name 和 readonly 均在软件 DPR1/2 通�
 81/81、467图通过。定向两 DPR 各11/11、116图；受核对的945张图均零 QML warning，详见
 STATE。Nested/protected/complex
 table 仍 DEFERRED，Merge 的真实 Undo 格式负例继续 PARKED；完整 Table/Classic/Writer 继续 PARTIAL。
+
+### Automatic Footnote v1 — 2026-10-14
+
+官方 Standard 顺序 46 的 `.uno:InsertFootnote` 和 Insert > Footnote and Endnote > Footnote 保持
+Writer 25.8.3.2 原位置、标签和 Colibre `insertfootnote` 资源，现连接
+`writer.insertFootnote`。固定 `swriter.sdi` 证明该槽是可无参数调用的 `SfxVoidItem`；本切片只做
+自动编号，不发送未验证的 `NoteAnchorText` 或 `FontName`。前端和 helper 复用真实 paragraph、
+caret、selection、epoch、readonly 与单 pending guard；generic raw 参数入口拒绝。
+
+真实 Writer 流程证明脚注引用、中文脚注正文、两级 Undo/Redo、dirty、保存和重开。只读入口在
+toolbar/menu/Accessible 都禁用且文件字节不变；helper kill 后 recovery guard 保留未确认修改并可
+在 fresh copy 重启。Core 25.8 在脚注内未更新 EnabledPayload，第二次 dispatch 返回 false；实现只在
+Undo count、段落、caret 与 selection 都未变时移除该 no-op intent，不把已有脚注清成 clean。
+精确 source `dac4838` 完整 CTest 18/18、完整 DPR1 84/84；脚注两入口定向 DPR1/2 各4/4、各6图，
+零 QML warning。完整 DPR2 仅复现独立 PARKED 的 Save As picker 失败。Endnote、Special dialog、
+手动 anchor/font、保护/复杂上下文与 Human 视觉尚未验收；完整 Classic/Writer 继续 PARTIAL。
