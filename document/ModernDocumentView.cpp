@@ -127,6 +127,11 @@ void ModernDocumentView::setSession(DocumentSession *s) {
   m_session = s;
   m_navigationRevealTicket = 0;
   if (s) {
+    connect(s, &DocumentSession::pageNavigationFinished, this,
+            [this](quint64 epoch, quint64, int, const QRectF &, const QString &error) {
+              if (error.isEmpty() && epoch == m_session->documentEpoch() &&
+                  m_session->ready() && isVisible()) revealCaret();
+            });
     connect(s, &DocumentSession::navigationKeyHandled, this,
             [this](quint64 epoch, quint64 ticket) {
               if (epoch != m_session->documentEpoch() || !ticket || ticket != m_navigationRevealTicket) return;

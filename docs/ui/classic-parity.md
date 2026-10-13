@@ -716,3 +716,25 @@ DPR2 final task19/19 and actual page1/page8 caret images are in ignored
 `.local/keyboard-navigation-feature-2026-10-13/self-review.json`. This bounded Task is not full
 navigation/Classic acceptance; source65 shared HIGH execution is17/17 plus both DPR71/71/454 PNG; existing Save As mismatch
 remains PARKED. Typed physical page navigation and status mapping remain NOT IMPLEMENTED.
+
+### Physical Go to Page slice — 2026-10-13
+
+原官方Edit菜单order15 `.uno:GotoPage` 仅更新Registry映射为 `edit.gotoPage`；原顺序、来源与
+可见性不变。该UNO是VCL对话框，应用使用已经验证的typed物理页API，不猜JSON参数。
+[官方dialog XML](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/gotopagedialog.ui)
+与本机Dev runtime字节一致；[官方controller](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/dialog/gotodlg.cxx)
+提供当前物理页、1至实际总页数、Page/of与OK/Cancel。Qt语义slice复用原Shell/组件，
+Ctrl+G（unxwnt）与Ctrl+Shift+F5来自既有pinned Accelerators。实际页号来自页矩形/光标，
+不使用Writer part0或fixture状态。readonly开放，未加载/非正文/未知状态关闭。
+
+API Task source023已专项验证。UI Task base023+准确patch，软件DPR1/2各14/14，
+包含四个新场景（1440/1280/800/390，两皮肤、三密度、明暗、中文/高对比度/只读）及
+原Find/重复导航/鼠标格式邻近回归。实际菜单点击、Return/Space、Tab/ShiftTab/Escape、
+Accessible.name、非法输入、重开dialog真实当前页与清洁文件字节通过；原光标揭示方法未
+暴露给QML的warning/不可见负例保留，现由C++接收正确epoch的成功receipt揭示真实绘制光标。
+新测试的零宽native矩形判断已改为更强的完整绘制光标包含断言；不削弱旧测试。
+证据 `.local/go-to-page-feature-2026-10-13/ui-4/`、`ui-5/`，真实截图已查看。
+共享HIGH/Feature Gate尚NOT RUN，普通collapsed正文光标切片之外的选区/表格/保护/RTL
+仍不宣称支持；下一机器工作为完整Gate与Find选区后的native导航预检。
+原生/VCL像素一致性与Human完整Classic视觉仍HOLD；GoToPage暂采用现有caret揭示策略，
+实际到第8页时其首行可位于viewport下沿，官方viewport定位仍需额外依据，未擅自polish。

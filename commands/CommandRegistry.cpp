@@ -68,6 +68,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Ctrl+J", "Paragraph", true},
       {"writer.heading1", "Heading 1", "style", ".uno:StyleApply", "Ctrl+1",
        "Styles"},
+      {"edit.gotoPage", "Go to Page...", "page", ".uno:GotoPage", "Ctrl+G", "Edit"},
       {"edit.find", "Find...", "search", "vnd.sun.star.findbar:FocusToFindbar", "Ctrl+F", "Edit"},
       {"edit.selectAll", "Select all", "select-all", ".uno:SelectAll", "Ctrl+A",
        "Edit"},
@@ -114,7 +115,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak") continue;
@@ -212,6 +213,10 @@ void CommandRegistry::refreshValueAvailability() {
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() && !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
+  if (auto *page=get("edit.gotoPage")) {
+    const bool enabled=m_session->pageNavigationAvailable();
+    if (page->enabled != enabled) { page->enabled=enabled; emit page->stateChanged(); }
+  }
   if (auto *find=get("edit.find")) {
     const bool enabled=ioAvailable && m_session->textContextValid();
     if (find->enabled != enabled) { find->enabled=enabled; emit find->stateChanged(); }
@@ -267,6 +272,8 @@ void CommandRegistry::execute(Command *c) {
     m_session->save();
   else if (id == "file.saveAs")
     emit saveAsRequested();
+  else if (id == "edit.gotoPage")
+    emit goToPageRequested();
   else if (id == "edit.find")
     emit findRequested();
   else if (id == "writer.pageBreak")
@@ -299,7 +306,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak") {

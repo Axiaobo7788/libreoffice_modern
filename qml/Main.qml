@@ -31,6 +31,8 @@ LmApplicationWindow {
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
     property QtObject imageInsertionDialog: null
     readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
+    readonly property bool goToPageOpen: pageDialog.visible
+    property alias goToPageDialog: pageDialog
     property alias tableInsertionDialog: tableDialog
     readonly property bool tableInsertionOpen: tableDialog.visible
     property string exportNotice: ""
@@ -48,14 +50,14 @@ LmApplicationWindow {
     }
     function requestTableInsertion() {
         const command = commandRegistry.get("writer.insertTable")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
         tableDialog.requestEpoch = documentSession.documentEpoch
         tableColumns.value = 2; tableRows.value = 2
         tableDialog.open()
     }
     function requestImageInsertion() {
         const command = commandRegistry.get("writer.insertImage")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
         const picker = imageInsertionComponent.createObject(root, {requestEpoch: documentSession.documentEpoch})
         if (!picker) return
         root.imageInsertionDialog = picker
@@ -65,21 +67,21 @@ LmApplicationWindow {
     }
     function requestSaveAs() {
         const command = commandRegistry.get("file.saveAs")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible) return
         openSaveAsPicker(documentSession.documentUrl,
                          documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
                          documentSession.documentEpoch)
     }
     function requestPdfExport() {
         const command = commandRegistry.get("file.exportPdf")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
         const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.exportNotice = ""
         openFilePicker(target, "pdf", documentSession.documentEpoch, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
     function openFilePicker(target, format, epoch, pdf) {
-        if (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
+        if (root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
@@ -96,7 +98,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.goToPageOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -104,15 +106,25 @@ LmApplicationWindow {
     }
     Connections {
         target: commandRegistry
+        function onGoToPageRequested() { root.requestGoToPage() }
         function onFindRequested() { root.requestFind() }
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onInsertImageRequested() { root.requestImageInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
         function onExportPdfRequested() { root.requestPdfExport() }
     }
+    function requestGoToPage() {
+        const command = commandRegistry.get("edit.gotoPage")
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
+        pageDialog.requestEpoch = documentSession.documentEpoch
+        pageDialog.waiting = false; pageDialog.problem = ""
+        pageNumber.value = documentSession.currentPhysicalPage
+        pageDialog.open()
+    }
+    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
         const command = commandRegistry.get("edit.find")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
         findBar.visible = true
         const epoch = documentSession.documentEpoch
         findBar.focusQuery(epoch)
@@ -134,7 +146,13 @@ LmApplicationWindow {
                 ? LmTheme.tr("PDF exported. Unsaved edits remain in the editable document.", "PDF 已导出。可编辑文档仍有未保存修改。")
                 : LmTheme.tr("PDF exported.", "PDF 已导出。")) : ""
         }
+        function onPageNavigationFinished(epoch, ticket, page, caret, error) {
+            if (!pageDialog.visible || !pageDialog.waiting || epoch !== pageDialog.requestEpoch) return
+            pageDialog.waiting = false; pageDialog.problem = error
+            if (error === "") pageDialog.close()
+        }
         function onChanged() {
+            if (root.goToPageOpen && (!documentSession.ready || pageDialog.requestEpoch !== documentSession.documentEpoch)) pageDialog.close()
             if (!documentSession.ready || findBar.requestEpoch !== documentSession.documentEpoch) findBar.visible = false
             if (root.tableInsertionOpen && (!documentSession.ready || tableDialog.requestEpoch !== documentSession.documentEpoch)) tableDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
@@ -158,13 +176,13 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.goToPageOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -257,6 +275,58 @@ LmApplicationWindow {
         onActivated: root.activeFocusItem.click()
     }
     FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    LmDialog {
+        id: pageDialog; objectName: "goToPageDialog"; anchors.centerIn: parent
+        property double requestEpoch: -1
+        property bool waiting: false
+        property string problem: ""
+        title: LmTheme.tr("Go to Page", "转到页")
+        width: Math.min(360, root.width - 32); standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: { pageNumber.contentItem.forceActiveFocus(); pageNumber.contentItem.selectAll() }
+        onClosed: root.restoreSaveAsFocus()
+        function submit() {
+            if (!pageAccept.enabled) return
+            problem = ""
+            waiting = documentSession.goToPage(pageNumber.value, requestEpoch)
+            if (!waiting) problem = documentSession.pageNavigationError
+        }
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: pageDialog.visible && pageAccept.enabled && root.activeFocusItem === pageNumber.contentItem
+            onActivated: pageDialog.submit()
+        }
+        ColumnLayout {
+            width: parent.width; spacing: LmTheme.spacing
+            RowLayout {
+                Layout.fillWidth: true; spacing: LmTheme.spacing
+                Text { text: LmTheme.tr("Page:", "页码："); color: LmTheme.text }
+                SpinBox {
+                    id: pageNumber; objectName: "goToPageNumber"
+                    from: 1; to: Math.max(1, documentSession.physicalPageCount)
+                    editable: true; live: true; enabled: !pageDialog.waiting
+                    Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
+                    palette.text: LmTheme.text; palette.buttonText: LmTheme.text
+                    palette.base: LmTheme.surface; palette.button: LmTheme.elevated
+                    palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
+                    palette.mid: LmTheme.border
+                    Accessible.name: LmTheme.tr("Page number", "页码")
+                    Accessible.description: LmTheme.tr("Physical page in this document", "文档的物理页码")
+                }
+                Text { objectName: "goToPageCount"; text: LmTheme.tr("of ", "共 ") + documentSession.physicalPageCount; color: LmTheme.text }
+            }
+            Text { Layout.fillWidth: true; visible: pageDialog.problem !== ""; text: pageDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
+                LmButton {
+                    id: pageAccept; objectName: "goToPageAccept"; text: LmTheme.tr("OK", "确定")
+                    enabled: !pageDialog.waiting && pageDialog.requestEpoch === documentSession.documentEpoch && documentSession.pageNavigationAvailable && pageNumber.contentItem.acceptableInput && !pageNumber.inputMethodComposing
+                    onClicked: pageDialog.submit()
+                }
+                LmButton { objectName: "goToPageCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !pageDialog.waiting; onClicked: pageDialog.close() }
+            }
+        }
+    }
     LmDialog {
         id: tableDialog; objectName: "tableInsertionDialog"; anchors.centerIn: parent
         property double requestEpoch: -1
@@ -421,7 +491,7 @@ LmApplicationWindow {
         }
     }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
-    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !foreignFormat.visible) document.forceActiveFocus() }
+    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.goToPageOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
         ColumnLayout {

@@ -1212,6 +1212,62 @@ private slots:
     QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-delete-readonly-"+mode);
   }
+  void classicPhysicalPageNavigation_data() {
+    QTest::addColumn<int>("skin");QTest::addColumn<int>("density");QTest::addColumn<int>("width");QTest::addColumn<bool>("readonly");
+    QTest::newRow("classic-compact-desktop")<<0<<0<<1440<<false;
+    QTest::newRow("classic-standard-desktop")<<0<<1<<1280<<false;
+    QTest::newRow("md3-touch-tablet")<<1<<2<<800<<false;
+    QTest::newRow("readonly-phone")<<1<<1<<390<<true;
+  }
+  void classicPhysicalPageNavigation() {
+    QFETCH(int,skin);QFETCH(int,density);QFETCH(int,width);QFETCH(bool,readonly);
+    const auto name=QString::fromLatin1(QTest::currentDataTag());
+    configure(skin,density,skin==1,readonly,readonly?"zh":"en");window->resize(width,width<800?760:900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Go to page UI "+name+" 中文.odt";
+    const auto fixture=qEnvironmentVariable("LM_TEST_DOCUMENT");
+    QVERIFY(QFile::copy(readonly ? QFileInfo(fixture).dir().filePath("readonly multi-page.odt") : fixture,source));
+    QFile file(source);QVERIFY(file.open(QIODevice::ReadOnly));const auto original=file.readAll();file.close();
+    auto cleanup=qScopeGuard([&]{if(QTest::currentTestFailed())capture("go-to-page-failure-"+name);session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);});
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);document->forceActiveFocus();
+    auto *action=commands->get("edit.gotoPage");QVERIFY(action);QTRY_VERIFY(action->enabled && session->pageNavigationAvailable());
+    QCOMPARE(session->currentPhysicalPage(),1);QCOMPARE(session->physicalPageCount(),8);QCOMPARE(session->readOnly(),readonly);
+    QSignalSpy navigated(session.get(),&lm::DocumentSession::pageNavigationFinished),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    auto *dialog=window->findChild<QObject *>("goToPageDialog");QVERIFY(dialog && !dialog->property("visible").toBool());
+    if(width>=1280) {
+      pressRenderedButton(findItem("classic-menu-1"));auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();list->setProperty("currentIndex",0);
+      for(int n=0;n<40;++n){auto *entry=list->property("currentItem").value<QQuickItem *>();if(entry && entry->objectName()=="classic-menu-entry-edit.gotoPage")break;QTest::keyClick(window,Qt::Key_Down);}
+      auto *entry=list->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->objectName()=="classic-menu-entry-edit.gotoPage");
+      if(width==1440)pressRenderedButton(entry);else QTest::keyClick(window,Qt::Key_Return);
+    } else if(readonly)QTest::keyClick(window,Qt::Key_F5,Qt::ControlModifier|Qt::ShiftModifier);
+    else QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);
+    QTRY_VERIFY(dialog->property("visible").toBool());QCOMPARE(triggered.size(),1);
+    auto *number=findItem("goToPageNumber"),*accept=findItem("goToPageAccept"),*cancel=findItem("goToPageCancel");QVERIFY(number && accept && cancel);
+    auto *field=number->property("contentItem").value<QQuickItem *>();QVERIFY(field);QTRY_VERIFY(field->hasActiveFocus());
+    QCOMPARE(number->property("value").toInt(),1);QCOMPARE(number->property("to").toInt(),8);
+    auto *accessible=QAccessible::queryAccessibleInterface(number);QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    const auto type=[&](const QString &text){field->forceActiveFocus();QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);};
+    type("9");QVERIFY(!field->property("acceptableInput").toBool());QVERIFY(!accept->isEnabled());
+    QTest::keyClick(window,Qt::Key_Return);QVERIFY(navigated.isEmpty() && dialog->property("visible").toBool());
+    type("8");QTRY_COMPARE(number->property("value").toInt(),8);QVERIFY(accept->isEnabled());checkLabels(dialog->property("contentItem").value<QQuickItem *>());capture("classic-go-to-page-open-"+name);
+    if(width>=1280)QTest::keyClick(window,Qt::Key_Return);
+    else if(readonly){accept->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);}
+    else pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY2(navigated.last()[4].toString().isEmpty(),qPrintable(navigated.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());QTRY_COMPARE(session->currentPhysicalPage(),8);
+    // LOK reports a zero-width caret, so QRectF::intersects is always false.
+    // Verify the actual painted caret is fully inside the document viewport.
+    QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle()));
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000);QVERIFY(!session->dirty());capture("classic-go-to-page-last-"+name);
+    QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);QTRY_VERIFY(dialog->property("visible").toBool());QCOMPARE(number->property("value").toInt(),8);QTRY_VERIFY(field->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(cancel->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());QCOMPARE(navigated.size(),1);
+    QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),original);file.close();QVERIFY(!session->dirty());
+    QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);QTRY_VERIFY(dialog->property("visible").toBool());session->close();QTRY_VERIFY(!dialog->property("visible").toBool());QVERIFY(!action->enabled);
+  }
   void classicFindWorkflow_data() {
     QTest::addColumn<int>("skin"); QTest::addColumn<int>("density"); QTest::addColumn<int>("width"); QTest::addColumn<bool>("readonly");
     QTest::newRow("classic-desktop") << 0 << 0 << 1440 << false;

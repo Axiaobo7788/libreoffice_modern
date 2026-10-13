@@ -31,6 +31,13 @@ with ZipFile(args.output/'blank validation.odt', 'w', ZIP_DEFLATED) as z:
 # Writer's own LoadReadonly document setting, rather than Unix permissions
 # (which the headless loader need not treat as IsLoadReadonly).
 settings = '''<?xml version="1.0"?><office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.3"><office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="LoadReadonly" config:type="boolean">true</config:config-item></config:config-item-set></office:settings></office:document-settings>'''
+# Same controlled eight-page body, with actual native LoadReadonly configuration.
+with ZipFile(args.output/'readonly multi-page.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', content)
+    z.writestr('settings.xml', settings)
+    z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
+
 with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
     z.writestr('content.xml', content)
