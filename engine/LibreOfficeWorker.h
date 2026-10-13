@@ -28,7 +28,7 @@ public:
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0,
-               bool validatedPageBreak = false, bool validatedFootnote = false,
+               bool validatedPageBreak = false, bool validatedNote = false,
                const QString &text = {}, int cursor = -1);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
@@ -117,11 +117,12 @@ private:
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
-  bool m_footnoteEnabled = false;
-  quint64 m_footnoteIntent = 0;
-  int m_footnoteUndoBefore = -1, m_footnoteCursorBefore = -1;
-  int m_footnoteSelectionBefore = -1;
-  QByteArray m_footnoteParagraphBefore;
+  QSet<QString> m_noteCommandsEnabled;
+  QString m_pendingNoteCommand;
+  quint64 m_noteIntent = 0;
+  int m_noteUndoBefore = -1, m_noteCursorBefore = -1;
+  int m_noteSelectionBefore = -1;
+  QByteArray m_noteParagraphBefore;
   struct OfficeDelete {
     void operator()(_LibreOfficeKit *) const;
   };

@@ -54,12 +54,12 @@ Rectangle {
             const command = commandRegistry.get(entry.registryId)
             const id = entry.registryId
             returnToDocument = command && command.enabled
-                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table" || command.category === "Image" || command.id === "writer.pageBreak" || command.id === "writer.insertFootnote")
+                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table" || command.category === "Image" || command.id === "writer.pageBreak" || command.id === "writer.insertFootnote" || command.id === "writer.insertEndnote")
             // Page break dispatch is deferred until popup focus is restored.
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
             afterMenuClose = function() {
-                if ((id !== "writer.pageBreak" && id !== "writer.insertFootnote") || documentSession.documentEpoch === epoch)
+                if ((id !== "writer.pageBreak" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }

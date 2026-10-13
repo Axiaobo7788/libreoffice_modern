@@ -269,13 +269,18 @@ void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
        {"validatedPageBreak", true}, {"text", text}, {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::insertFootnote(const QString &text, int cursor, quint64 epoch, quint64 intent) {
-  if (epoch != m_epoch) {
-    emit editUnchanged(epoch, intent, "Footnote rejected before mutation: stale document");
+void LibreOfficeEngine::insertNote(const QString &uno, const QString &text, int cursor,
+                                   quint64 epoch, quint64 intent) {
+  if (uno != ".uno:InsertFootnote" && uno != ".uno:InsertEndnote") {
+    emit editUnchanged(epoch, intent, "Note insertion rejected before mutation: unsupported command");
     return;
   }
-  send(Message::Command, {{"uno", ".uno:InsertFootnote"}, {"args", QByteArray()},
-       {"validatedFootnote", true}, {"text", text}, {"cursor", cursor},
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Note insertion rejected before mutation: stale document");
+    return;
+  }
+  send(Message::Command, {{"uno", uno}, {"args", QByteArray()},
+       {"validatedNote", true}, {"text", text}, {"cursor", cursor},
        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,

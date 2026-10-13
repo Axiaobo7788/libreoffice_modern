@@ -226,7 +226,7 @@ int main(int argc, char **argv) {
                                 data.value("args").toByteArray(),
                                 data.value("intent").toULongLong(),
                                 data.value("validatedPageBreak").toBool(),
-                                data.value("validatedFootnote").toBool(),
+                                data.value("validatedNote").toBool(),
                                 data.value("text").toString(), data.value("cursor", -1).toInt());
                 break;
               case Message::GoToPage:

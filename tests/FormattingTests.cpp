@@ -68,6 +68,131 @@ class FormattingTests : public QObject {
              errors.constData());
     qInfo().noquote() << checker.readAllStandardOutput();
   }
+  void verifyAutomaticNoteWorkflow(const QString &commandId, const QString &uno,
+                                   const QString &noteClass, const QString &citation,
+                                   const QString &body, const QString &prefix) {
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto available = [&] {
+      return uno == ".uno:InsertFootnote" ? session->footnoteAvailable()
+                                           : session->endnoteAvailable();
+    };
+    const auto insert = [&] {
+      return uno == ".uno:InsertFootnote"
+          ? session->insertFootnote(session->documentEpoch())
+          : session->insertEndnote(session->documentEpoch());
+    };
+    const auto sourceBytes = bytes(source); QVERIFY(!sourceBytes.isEmpty());
+    auto *action = commands->get(commandId);
+    QVERIFY(action && !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(uno), QString("enabled"));
+    QTRY_VERIFY(action->enabled && available());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/" + prefix + " workflow 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt", session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000); QVERIFY(saved.last()[0].toBool());
+    owned = target; QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/" + prefix + "-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE"); !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+    const auto staleEpoch = session->documentEpoch() - 1;
+    QVERIFY(uno == ".uno:InsertFootnote" ? !session->insertFootnote(staleEpoch)
+                                         : !session->insertEndnote(staleEpoch));
+    session->command(uno, R"({"NoteAnchorText":{"type":"string","value":"1"}})");
+    QVERIFY(!session->dirty()); QCOMPARE(results.size(), 0);
+    const auto first = results.size();
+    QVERIFY(insert()); QVERIFY(!insert());
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > first, 10000);
+    auto receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(uno));
+    QCOMPARE(receipt.value("success"), QJsonValue(true));
+    barrier(); QTRY_COMPARE(session->surroundingText(), QString());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    // Core 25.8 keeps the previous EnabledPayload inside a note. The second
+    // real dispatch must prove a native no-op without clearing the first edit.
+    const auto nested = results.size(); QVERIFY(insert());
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > nested, 10000);
+    receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("success"), QJsonValue(false));
+    QTRY_VERIFY(session->error().contains("without changing"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    barrier(); QCOMPARE(session->surroundingText(), QString());
+
+    session->paste(body); barrier(); QTRY_COMPARE(session->surroundingText(), body);
+    savePhase("applied");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE(session->surroundingText(), QString());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(session->surroundingText().startsWith("Alpha")); savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(session->surroundingText(), body); savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess oracle; QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_note.py"),
+      noteClass, citation, body}; args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args); QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/" + prefix + " readonly 中文.odt";
+    QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"), "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly()); QTRY_COMPARE(states.value(uno), QString("disabled"));
+    emit session->commandState(uno, "enabled");
+    QVERIFY(!action->enabled && !available()); QVERIFY(!insert());
+    session->command(uno); barrier();
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), sourceBytes);
+  }
+  void verifyNoteCrashRecovery(const QString &uno) {
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->footnoteAvailable() && session->endnoteAvailable());
+#ifdef Q_OS_UNIX
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly)); const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId(); QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto insert = [&] { return uno == ".uno:InsertFootnote"
+        ? session->insertFootnote(session->documentEpoch())
+        : session->insertEndnote(session->documentEpoch()); };
+    QVERIFY(insert()); QVERIFY(!insert());
+    QVERIFY(!(uno == ".uno:InsertFootnote" ? session->insertEndnote(session->documentEpoch())
+                                             : session->insertFootnote(session->documentEpoch())));
+    QVERIFY(session->dirty() && ::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(), 10000);
+    QVERIFY(!session->footnoteAvailable() && !session->endnoteAvailable());
+    QSignalSpy protectedClose(session.get(), &lm::DocumentSession::protectedAction);
+    session->close(); QCOMPARE(protectedClose.size(), 1);
+    const auto kind = uno == ".uno:InsertFootnote" ? QString("footnote") : QString("endnote");
+    const auto recovered = work.path() + "/fresh " + kind + " recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->footnoteAvailable() && session->endnoteAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly)); QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true); QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 5000);
+#else
+    Q_UNUSED(uno);
+#endif
+  }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
   void physicalPageNavigationWorkflow() {
@@ -283,92 +408,17 @@ private slots:
 #endif
   }
   void footnoteWorkflow() {
-    open("mixed script formatting.odt"); key(1028 | 0x2000);
-    const auto source = owned;
-    const auto bytes = [](const QString &path) {
-      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-    };
-    const auto sourceBytes = bytes(source); QVERIFY(!sourceBytes.isEmpty());
-    auto *action = commands->get("writer.insertFootnote");
-    QVERIFY(action && !action->checkable && !action->requiresValue);
-    QTRY_COMPARE(states.value(".uno:InsertFootnote"), QString("enabled"));
-    QTRY_VERIFY(action->enabled && session->footnoteAvailable());
-    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
-    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
-    const auto target = work.path() + "/footnote workflow 中文.odt";
-    session->saveAs(QUrl::fromLocalFile(target), "odt", session->documentEpoch());
-    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000); QVERIFY(saved.last()[0].toBool());
-    owned = target; QStringList snapshots;
-    const auto savePhase = [&](const QString &phase) {
-      const auto count = saved.size(); session->save();
-      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
-      QVERIFY(saved.last()[0].toBool() && !session->dirty());
-      const auto path = work.path() + "/footnote-" + phase + ".odt";
-      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
-      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE"); !evidence.isEmpty()) {
-        QVERIFY(QDir().mkpath(evidence));
-        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
-      }
-    };
-    savePhase("baseline");
-    QVERIFY(!session->insertFootnote(session->documentEpoch() - 1));
-    session->command(".uno:InsertFootnote", R"({"NoteAnchorText":{"type":"string","value":"1"}})");
-    QVERIFY(!session->dirty()); QCOMPARE(results.size(), 0);
-    const auto first = results.size();
-    QVERIFY(session->insertFootnote(session->documentEpoch()));
-    QVERIFY(!session->insertFootnote(session->documentEpoch()));
-    QTRY_VERIFY_WITH_TIMEOUT(results.size() > first, 10000);
-    auto receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
-    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertFootnote"));
-    QCOMPARE(receipt.value("success"), QJsonValue(true));
-    barrier(); QTRY_COMPARE(session->surroundingText(), QString());
-    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
-
-    // Core 25.8 keeps the previous EnabledPayload in a footnote. Exercise the
-    // real second dispatch: it must prove a native no-op and remove only that
-    // intent, without hiding the already-confirmed first insertion.
-    const auto nested = results.size();
-    QVERIFY(session->insertFootnote(session->documentEpoch()));
-    QTRY_VERIFY_WITH_TIMEOUT(results.size() > nested, 10000);
-    receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
-    QCOMPARE(receipt.value("success"), QJsonValue(false));
-    QTRY_VERIFY(session->error().contains("without changing"));
-    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
-    barrier(); QCOMPARE(session->surroundingText(), QString());
-
-    session->paste(QStringLiteral("Footnote 中文.")); barrier();
-    QTRY_COMPARE(session->surroundingText(), QStringLiteral("Footnote 中文."));
-    savePhase("applied");
-    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
-    QTRY_COMPARE(session->surroundingText(), QString());
-    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
-    QTRY_VERIFY(session->surroundingText().startsWith("Alpha")); savePhase("undo");
-    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
-    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
-    QTRY_COMPARE(session->surroundingText(), QStringLiteral("Footnote 中文.")); savePhase("redo");
-    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
-    QVERIFY(!session->dirty()); savePhase("reopened");
-    QProcess oracle; QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_footnote.py")}; args.append(snapshots);
-    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args); QVERIFY(oracle.waitForFinished(10000));
-    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
-             oracle.readAllStandardError().constData());
-
-    const auto readonly = work.path() + "/footnote readonly 中文.odt";
-    QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
-        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"), "--readonly-copy", snapshots.first(), readonly});
-    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
-    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
-    session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
-    QVERIFY(session->readOnly()); QTRY_COMPARE(states.value(".uno:InsertFootnote"), QString("disabled"));
-    emit session->commandState(".uno:InsertFootnote", "enabled");
-    QVERIFY(!action->enabled && !session->footnoteAvailable());
-    QVERIFY(!session->insertFootnote(session->documentEpoch()));
-    session->command(".uno:InsertFootnote"); barrier();
-    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
-    session->close(true); QCOMPARE(bytes(source), sourceBytes);
+    verifyAutomaticNoteWorkflow("writer.insertFootnote", ".uno:InsertFootnote",
+                                "footnote", "1", QStringLiteral("Footnote 中文."),
+                                "footnote");
   }
-  void footnoteNativeGuards() {
-    auto config = lm::RuntimeConfig::discover(); config.profile = work.path() + "/footnote-native-profile";
+  void endnoteWorkflow() {
+    verifyAutomaticNoteWorkflow("writer.insertEndnote", ".uno:InsertEndnote",
+                                "endnote", "i", QStringLiteral("Endnote 中文."),
+                                "endnote");
+  }
+  void noteNativeGuards() {
+    auto config = lm::RuntimeConfig::discover(); config.profile = work.path() + "/note-native-profile";
     lm::LibreOfficeEngine native(config, std::make_shared<std::atomic<quint64>>(0));
     QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
         context(&native, &lm::LibreOfficeEngine::textContext),
@@ -376,23 +426,32 @@ private slots:
         unchanged(&native, &lm::LibreOfficeEngine::editUnchanged),
         shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
-    const auto source = work.path() + "/footnote native source.odt"; QVERIFY(QFile::copy(fixture, source));
+    const auto source = work.path() + "/note native source.odt"; QVERIFY(QFile::copy(fixture, source));
     native.open(source, 77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000); QTRY_VERIFY(!context.isEmpty());
-    const auto enabled = [&] { for (const auto &row : callbacks)
-      if (row[1].toInt() == LOK_CALLBACK_STATE_CHANGED && row[2].toByteArray() == ".uno:InsertFootnote=enabled") return true;
+    const auto enabled = [&](const QByteArray &uno) { for (const auto &row : callbacks)
+      if (row[1].toInt() == LOK_CALLBACK_STATE_CHANGED && row[2].toByteArray() == uno + "=enabled") return true;
       return false; };
-    QTRY_VERIFY(enabled());
+    QTRY_VERIFY(enabled(".uno:InsertFootnote"));
+    QTRY_VERIFY(enabled(".uno:InsertEndnote"));
     const auto current = [&] { const auto row = context.last(); return qMakePair(
       QJsonDocument::fromJson(row[1].toByteArray()).object().value("content").toString(), row[2].toInt()); };
     auto value = current();
     native.command(".uno:InsertFootnote", {}, 991); QTRY_COMPARE(unchanged.size(), 1);
-    native.command(".uno:InsertFootnote", R"({"NoteAnchorText":{"type":"string","value":"1"}})", 992);
-    QTRY_COMPARE(unchanged.size(), 2);
-    native.insertFootnote(value.first, value.second, 76, 993); QTRY_COMPARE(unchanged.size(), 3);
-    native.insertFootnote(value.first + "stale", value.second, 77, 994); QTRY_COMPARE(unchanged.size(), 4);
-    native.insertFootnote(value.first, value.second + 1, 77, 995); QTRY_COMPARE(unchanged.size(), 5);
-    const QList<quint64> expectedEpochs{77, 77, 76, 77, 77};
-    const QList<quint64> expectedIntents{991, 992, 993, 994, 995};
+    native.command(".uno:InsertEndnote", {}, 992); QTRY_COMPARE(unchanged.size(), 2);
+    native.command(".uno:InsertFootnote", R"({"NoteAnchorText":{"type":"string","value":"1"}})", 993);
+    QTRY_COMPARE(unchanged.size(), 3);
+    native.command(".uno:InsertEndnote", R"({"FootnoteAnchorText":{"type":"string","value":"i"}})", 994);
+    QTRY_COMPARE(unchanged.size(), 4);
+    native.insertNote(".uno:UnsupportedNote", value.first, value.second, 77, 995);
+    QTRY_COMPARE(unchanged.size(), 5);
+    native.insertNote(".uno:InsertEndnote", value.first, value.second, 76, 996);
+    QTRY_COMPARE(unchanged.size(), 6);
+    native.insertNote(".uno:InsertFootnote", value.first + "stale", value.second, 77, 997);
+    QTRY_COMPARE(unchanged.size(), 7);
+    native.insertNote(".uno:InsertEndnote", value.first, value.second + 1, 77, 998);
+    QTRY_COMPARE(unchanged.size(), 8);
+    const QList<quint64> expectedEpochs{77, 77, 77, 77, 77, 76, 77, 77};
+    const QList<quint64> expectedIntents{991, 992, 993, 994, 995, 996, 997, 998};
     for (int i = 0; i < unchanged.size(); ++i) {
       QCOMPARE(unchanged[i][0].toULongLong(), expectedEpochs[i]);
       QCOMPARE(unchanged[i][1].toULongLong(), expectedIntents[i]);
@@ -401,28 +460,15 @@ private slots:
     const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly mixed script.odt");
     QVERIFY(QFileInfo::exists(readonly));
     context.clear(); native.open(readonly, 90); QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 2, 20000); QTRY_VERIFY(!context.isEmpty());
-    value = current(); native.insertFootnote(value.first, value.second, 90, 996); QTRY_COMPARE(unchanged.size(), 6);
-    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(996));
+    value = current();
+    native.insertNote(".uno:InsertFootnote", value.first, value.second, 90, 999); QTRY_COMPARE(unchanged.size(), 9);
+    native.insertNote(".uno:InsertEndnote", value.first, value.second, 90, 1000); QTRY_COMPARE(unchanged.size(), 10);
+    QCOMPARE(unchanged[8][1].toULongLong(), quint64(999));
+    QCOMPARE(unchanged[9][1].toULongLong(), quint64(1000));
     native.shutdown(); QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000); QVERIFY(shutdown.last()[0].toBool());
   }
-  void footnoteCrashRecovery() {
-    open("mixed script formatting.odt"); key(1028 | 0x2000); QTRY_VERIFY(session->footnoteAvailable());
-#ifdef Q_OS_UNIX
-    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly)); const auto sourceBytes = source.readAll(); source.close();
-    const auto firstPid = session->engineProcessId(); QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
-    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
-    QVERIFY(session->insertFootnote(session->documentEpoch())); QVERIFY(!session->insertFootnote(session->documentEpoch()));
-    QVERIFY(session->dirty() && ::kill(firstPid, SIGKILL) == 0);
-    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(), 10000);
-    QVERIFY(!session->footnoteAvailable()); QSignalSpy protectedClose(session.get(), &lm::DocumentSession::protectedAction);
-    session->close(); QCOMPARE(protectedClose.size(), 1);
-    const auto recovered = work.path() + "/fresh footnote recovery.odt"; QVERIFY(QFile::copy(owned, recovered));
-    session->open(QUrl::fromLocalFile(recovered), true); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
-    QTRY_VERIFY(session->footnoteAvailable()); QVERIFY(!session->dirty() && !session->recoveryRequired());
-    QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != firstPid);
-    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly)); QCOMPARE(after.readAll(), sourceBytes);
-#endif
-  }
+  void footnoteCrashRecovery() { verifyNoteCrashRecovery(".uno:InsertFootnote"); }
+  void endnoteCrashRecovery() { verifyNoteCrashRecovery(".uno:InsertEndnote"); }
   void pageBreakWorkflow_data() {
     QTest::addColumn<QString>("position");
     for (const auto &p : {"end", "start", "middle"}) QTest::newRow(p) << QString(p);

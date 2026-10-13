@@ -29,7 +29,8 @@ public:
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
-  void insertFootnote(const QString &text, int cursor, quint64 epoch, quint64 intent);
+  void insertNote(const QString &uno, const QString &text, int cursor,
+                  quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
