@@ -31,6 +31,15 @@ hash复核通过（out二进制以仓库为基准）。checkpoint2的旧3020/实
 新增Go shortcut检查与原3000命令stress，不降低断言。最新完整接受身份仍为上方648；完整恢复
 检查准确报告新应用差异，静态恢复通过，不能以这次执行PARTIAL覆盖旧qualification为PASS。
 
+P0插队已复现并有界修复：整表选中但focused paragraph仍collapsed，原typed1x1插表
+通过fence，保存后A1/B1正文丢失（app-negative-2）。现在native selection type独立校验插入/
+replacement，并不暴露无法由真实段落endpoints解释的选区；普通单段Go/Find选区保持。
+原失败ODF由新严格oracle拒绝；修复专项Logic6/6，frontend禁用、旧快照native拒绝及
+两保存content.xml完全不变。证据 `.local/table-selection-preflight-2026-10-13/app-fixed-1/`。
+这是数据安全Task，当前需要完整相关HIGH/Writer回归；不是Table管理Feature完成。
+新Human bounded吞吐维护同时在进行：旧红CI已闭合，不重做；Feature/Health分离、既有smoke组合
+与真实RUN_SERIAL资源审计，完成后返回此产品batch，不开发新框架。
+
 当前最高READY转为**表格选择的原生身份/availability与只读边界预检**，不重复页导航实现或
 无变化的Save As全矩阵。`.local/table-selection-preflight-2026-10-13/verification.json` 为PARTIAL：
 真实2x2 SelectTable未改content.xml；Merge保留内容，但Undo把空格P3（Table Contents/Liberation

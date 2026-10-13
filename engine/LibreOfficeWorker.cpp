@@ -356,6 +356,21 @@ void LibreOfficeWorker::refreshTextContext() {
   char *paragraph = d->pClass->getA11yFocusedParagraph(d);
   const QByteArray payload(paragraph ? paragraph : "");
   const auto object = QJsonDocument::fromJson(payload).object();
+  // A selected table can retain a collapsed focused-paragraph snapshot.
+  // Do not expose that stale paragraph as a safe insertion/replacement cursor.
+  // Ordinary within-paragraph selections retain their actual anchor/endpoints.
+  bool startOk = false, endOk = false;
+  const int start = object.value("start").toVariant().toInt(&startOk);
+  const int end = object.value("end").toVariant().toInt(&endOk);
+  const bool paragraphSelection = startOk && endOk && start >= 0 && end >= 0 &&
+      start != end && start <= object.value("content").toString().size() &&
+      end <= object.value("content").toString().size() && end == d->pClass->getA11yCaretPosition(d);
+  const int selectionType = LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+      ? d->pClass->getSelectionType(d) : LOK_SELTYPE_COMPLEX;
+  if (selectionType != LOK_SELTYPE_NONE &&
+      (selectionType != LOK_SELTYPE_TEXT || !paragraphSelection)) {
+    free(paragraph); emit textContext(m_epoch, {}, -1); return;
+  }
   // The listener's construction defaults (empty content, position 0) do not
   // prove an empty document paragraph. Until real focus/caret or nonempty
   // native context is observed, expose context as unavailable.
@@ -397,7 +412,9 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
     const auto text = paragraph.value("content").toString();
     const int position = d->pClass->getA11yCaretPosition(d);
     const qint64 start = qint64(cursor) + from, end = start + length;
-    if (text != expected || position != cursor || m_composing ||
+    if (!LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+        d->pClass->getSelectionType(d) != LOK_SELTYPE_NONE ||
+        text != expected || position != cursor || m_composing ||
         paragraph.value("start").toVariant().toInt() !=
             paragraph.value("end").toVariant().toInt())
       error = "Document context changed before replacement; request rejected";
@@ -645,6 +662,8 @@ QString LibreOfficeWorker::insertionContextError(const QString &expected, int cu
   auto *d = m_document.get();
   if (!d || epoch != m_epoch || m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive || expected.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      d->pClass->getSelectionType(d) != LOK_SELTYPE_NONE ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
     return "Insertion requires an available text cursor without an object selection";

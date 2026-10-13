@@ -579,3 +579,14 @@ Actual forward Find and backward within-paragraph selection are verified; object
 contexts keep the existing guards. API4 Logic6/Formatting9 and UI6/7 DPR1/2 each14 pass; shared HIGH pending.
 Evidence `.local/go-to-page-feature-2026-10-13/selection-preflight/` preserves the native observations and
 ODF oracle. Cross-paragraph/protected/RTL/table contexts remain outside this bounded verified slice.
+
+### Native selection must agree with paragraph context
+
+Selected Writer table cells can retain a collapsed focused-paragraph snapshot in Dev25.8.3.2.
+The real native selection type therefore independently fences insertion and cursor-adjacent replacement.
+An unrepresented table/complex selection exposes unavailable text context; ordinary observed within-paragraph
+text selections remain usable. This rejects stale queued requests before mutation without clearing dirty
+optimistically. The controlled pre-fix typed1x1 insert erased A1/B1 text; the saved negative ODF and strict
+exact-content oracle remain in `.local/table-selection-preflight-2026-10-13/`. No Merge/SelectTable UI is
+opened by this safety fix. Targeted native table preservation and existing selected Go/Find guards pass;
+full shared-state regression is required before the remote checkpoint.

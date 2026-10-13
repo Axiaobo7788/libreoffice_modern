@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -39,6 +40,76 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void tableSelectionCannotMasqueradeAsCollapsedCursor() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt"));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy rejected(session.get(), &lm::DocumentSession::tableInsertionRejected);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"] == uno) return true;
+      return false;
+    };
+    auto from = results.size(); session->command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from)); QTRY_VERIFY(session->tableInsertionAvailable());
+    from = results.size(); QVERIFY(session->insertTable(2, 2, session->documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertTable", from));
+    session->paste("A1 中文"); QTRY_COMPARE(session->surroundingText(), QStringLiteral("A1 中文"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1282); session->key(LOK_KEYEVENT_KEYUP, 0, 1282);
+    session->paste("B1 value"); QTRY_COMPARE(session->surroundingText(), QStringLiteral("B1 value"));
+    from = results.size(); session->command(".uno:JumpToPrevCell");
+    QTRY_VERIFY(receipt(".uno:JumpToPrevCell", from));
+    QTRY_COMPARE(session->surroundingText(), QStringLiteral("A1 中文"));
+    const auto baseline = work.path() + "/selected-table baseline.odt";
+    const auto after = work.path() + "/selected-table after.odt";
+    session->save(QUrl::fromLocalFile(baseline)); QTRY_COMPARE(saved.size(), 1);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto text = session->surroundingText(); const int cursor = session->cursorPosition();
+    const auto epoch = session->documentEpoch();
+    from = results.size();
+    // This setup command has no production UI mapping yet. Bypass only its
+    // speculative frontend edit intent; the native selection and fences are real.
+    QMetaObject::invokeMethod(session->m_engine, [this] {
+      session->m_engine->command(".uno:SelectTable", {}, 0);
+    });
+    QTRY_VERIFY(receipt(".uno:SelectTable", from));
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection(); QTRY_COMPARE(selection.size(), 1);
+    QVERIFY(selection.last()[0].toString().contains("A1 中文") && selection.last()[0].toString().contains("B1 value"));
+    // Core's focused paragraph still claims a collapsed A1 cursor although
+    // the actual selection covers all cells. Exercise the real native fence.
+    QTRY_VERIFY(!session->textContextValid());
+    QVERIFY(!session->tableInsertionAvailable());
+    QVERIFY(!session->dirty());
+    from = results.size(); QVERIFY(!session->insertTable(1, 1, epoch));
+    QCOMPARE(rejected.size(), 1); QVERIFY(!session->dirty());
+    // Simulate a request queued using the earlier valid A1 snapshot. The
+    // helper must reject independently of the newly disabled frontend.
+    QMetaObject::invokeMethod(session->m_engine, [this, text, cursor, epoch] {
+      session->m_engine->insertTable(1, 1, text, cursor, epoch, 0);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(), 2, 10000);
+    QSignalSpy replacement(session.get(), &lm::DocumentSession::replacementRejected);
+    QMetaObject::invokeMethod(session->m_engine, [this, text, cursor] {
+      session->m_engine->replaceTextContext(text, cursor, 0, 0, "NOT INSERTED", 0);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(replacement.size(), 1, 10000);
+    session->save(QUrl::fromLocalFile(after)); QTRY_COMPARE(saved.size(), 2);
+    QVERIFY(saved.last()[0].toBool());
+    if (const auto output = qEnvironmentVariable("LM_FORMATTING_EVIDENCE"); !output.isEmpty()) {
+      QVERIFY(QDir().mkpath(output));
+      QVERIFY(QFile::copy(baseline, output + "/selected-table baseline.odt"));
+      QVERIFY(QFile::copy(after, output + "/selected-table after.odt"));
+    }
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), {QStringLiteral(LM_TEST_SCRIPTS) +
+        "/verify_selection_preservation.py", baseline, after});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    QVERIFY(!session->dirty());
+    QCOMPARE(rejected.size(), 2);
+    QVERIFY(!receipt(".uno:InsertTable", from));
+  }
   void physicalPageNavigationSelectedGuards() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));QTRY_VERIFY(session->findAvailable());
     QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
