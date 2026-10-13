@@ -745,3 +745,14 @@ API4 Logic6/Formatting9、UI6/7各14/14，新增原生五保存oracle通过。�
 f5 exact hosted Static quality SUCCESS，索引见STATE。没有把DPR2失败算PASS或把机器slice当Human视觉验收。
 上方collapsed-only是最初Task边界，最新有界能力已包括实际验证的单段选区；
 跨段/表格/保护/RTL仍不计已验收，完整Classic/Writer PARTIAL、ACCEPT WITH CONDITIONS。
+
+### Selected-table insertion safety — 2026-10-13
+
+Actual native SelectTable can leave focused-paragraph endpoints collapsed while selecting all cells.
+The pre-fix typed1x1 insertion erased both controlled A1/B1 texts. Native selection kind now independently
+fences insertion/replacement/navigation; the frontend keeps formatting snapshots but does not treat the
+opaque table range as a collapsed cursor. Original corrupted ODF, failed broad-context UI fix and timeout
+remain in ignored evidence. Source73 complete related gate passes: Writer14/Formatting36/Logic22,
+current DPR2 relevant13; globalCTest16/17 preserves the known SaveAs picker failure. Feature safety PASS
+and Repository DEGRADED are separate. No SelectTable/Merge UI is opened by this fix; single-level native
+readonly/outside/history preflight is verified, the next typed selection slice remains READY. See STATE.

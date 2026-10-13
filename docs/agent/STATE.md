@@ -18,57 +18,48 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
-2026-10-13 当前恢复点：本地/远端 `main` 已为 `f5de36f6d41aae5d595c4a391f4e8d4b41c867f1`；
-exact HEAD [Static quality run38386741216](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38386741216)
-实际 **SUCCESS**。应用生产源码与 `9f31243` 相同（f5只改shortcut stress测试），工作区干净。
-本次完整执行 identity 为 f5：configure/full build、隔离Wayland/Fcitx CTest **17/17，939.08s**；
-真实Writer14、Formatting36、Logic21及原有保存/渲染/输入/A11y/表格suite通过。
-Design Lab DPR1 **75/75、462新PNG**；软件DPR2 **74/75、452新PNG**，两DPR零捕获QML warning。
-唯一失败是既有Save As post-Ready selectedFile=profile.odt；原断言和失败截图保留。
-所有Go To Page/Find用例通过；共享HIGH整体 **PARTIAL**，不宣称完整Feature/Milestone Done。
-精确索引 `.local/go-to-page-feature-2026-10-13/checkpoint-3/verification.json`，1343项实际artifact
-hash复核通过（out二进制以仓库为基准）。checkpoint2的旧3020/实际3021失败保留；f5保留精确
-新增Go shortcut检查与原3000命令stress，不降低断言。最新完整接受身份仍为上方648；完整恢复
-检查准确报告新应用差异，静态恢复通过，不能以这次执行PARTIAL覆盖旧qualification为PASS。
+2026-10-13 最新执行 source：`73b23096c7056c50ad424f2bc1fd42be21d64485`（已正常FF到远端main）。
+**FEATURE GATE: PASS** — 有界native selection安全修复及相关用户工作流；
+**REPOSITORY HEALTH: DEGRADED — KNOWN UNRELATED FAILURE**，不能称全仓绿。
+当前完整configure/build、隔离Wayland/Fcitx CTest **16/17，907.71s**；Writer14、Formatting36、
+Logic22、Foundation18、TableStructure10/Delete9、Image10、Render10、Input11、A11y8通过。
+Design Lab DPR1 **74/75、452新PNG**，唯一失败是原Save As选中文件profile.odt。
+正确editor/Ready状态、无保存信号与clean状态已保存；picker/测试/Registry/URL保存路径未改，
+selection-kind不参与filename，按实际依赖调查归为KNOWN_UNRELATED；失败率/时序因果未估计。
+当前相关DPR2 **13/13，43.25s**，含字体/样式/列表/行距/切文档/四Go场景，零QML warning；
+完整当前DPR2 **NOT RUN**（无生产QML/视觉资源变更），未继承旧75/74结果。
+精确索引 `.local/test-throughput-2026-10-13/high2/verification.json` 与 `ui-fixed-dpr2/`。
+原source9b过宽context禁用导致字体失败及300秒超时为NEW_RELEVANT_FAILURE，负例和383部分
+新图留 `high/`；未弱化断言、未skip、未retry-until-green。73将真实kind与段落状态分开，
+frontend collapsed资格、native insertion/replacement/Go各自核对；两保存content.xml精确保留。
+原typed1x1在整表选区丢A1/B1的真实负例留 `table-selection-preflight-2026-10-13/app-negative-2/`。
 
-P0插队已复现并有界修复：整表选中但focused paragraph仍collapsed，原typed1x1插表
-通过fence，保存后A1/B1正文丢失（app-negative-2）。现在native selection type独立校验插入/
-replacement，并不暴露无法由真实段落endpoints解释的选区；普通单段Go/Find选区保持。
-原失败ODF由新严格oracle拒绝；修复专项Logic6/6，frontend禁用、旧快照native拒绝及
-两保存content.xml完全不变。证据 `.local/table-selection-preflight-2026-10-13/app-fixed-1/`。
-这是数据安全Task，当前需要完整相关HIGH/Writer回归；不是Table管理Feature完成。
-新Human bounded吞吐维护同时在进行：旧红CI已闭合，不重做；Feature/Health分离、既有smoke组合
-与真实RUN_SERIAL资源审计，完成后返回此产品batch，不开发新框架。
+bounded吞吐维护已有实际成果：Shared Core Smoke25.33s（Foundation5/Writer3/Design3，source8854），
+相关函数也全部在当前full gate执行通过；普通Feature组合smoke不代替HIGH。独立DPR1/2
+Go/Find/mouse并发各10/10/18PNG，路径/hash/实际DPR/owned PID/cleanup通过，完整矩阵并行
+NOT RUN/不启用。Python -j1/-j2两suite均2/2、0.53/0.52s无实质收益，不改RUN_SERIAL；
+full f5基线939.08s保留，当前907.71s非同一全部通过覆盖，不宣称性能改善。历史ff7零生产diff
+的SaveAs/Find归因、P0-P3/DEFERRED/v1退出与产品batch规则已验证，planner10/recovery36/icons4/
+tracked links/assets/Mermaid通过。exact source73 hosted [Static quality run38394641754](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38394641754)
+实际 **SUCCESS**。后续仅文档HEAD的CI仍按实际Actions核对，不继承此SUCCESS。
 
-后续HIGH source9b实际出现NEW_RELEVANT_FAILURE：过宽的paragraph context禁用伤及
-字体控件，Design原300秒超时，architecture通过；已按实际PID/cwd停止该owned CTest，
-完整回归NOT COMPLETED，private DBus/KWin/Fcitx/mount cleanup验证通过。负例与归因在
-`test-throughput-2026-10-13/high/`。不能据此推送或改称unrelated。修正将nativeSelectionType
-独立附加到应用text-context JSON；保留段落状态供格式控件使用，frontend collapsed插入资格与
-helper insertion/replacement/Go fresh fence分别核对实际kind。修正后的Logic6/6、相关UI13/13
-（37.79s，含字体/样式/列表/行距/切文档/四Go场景）通过；原数据丢失负例与oracle保持。
-完整修正候选Gate仍待执行，不把专项冒充全量。
+Active Milestone继续**Table selection and management become safely usable**，完整Table/Classic/Writer
+PARTIAL、架构ACCEPT WITH CONDITIONS。最高READY：用已采证单层A11y cell上下文实现有界
+Select Table typed API/原入口，先验证generation/epoch/context/readonly/history与失效/断开。
+新原生context3已实际确认inList2x2、outCount1/row-col=-1、物理页1正文真实caret、
+outside SelectTable无选区、只读选择、零Undo/Redo与四content.xml精确相同；NoState/null查询
+不能假冒native enabled。证据 `table-selection-preflight-2026-10-13/context-3/oracle.json`。
+Merge仍PARKED：空格P3/Table Contents字体18pt在Undo变Standard且无availability；
+RESUME WHEN可靠选择/状态契约与格式保留history。Save As仍PARKED/HUMAN：受支持Quick fix或
+Human授权可审查adapter，不能切Widgets生产；其门禁不阻塞独立产品任务。页8首行下沿等视觉
+polish为P2 DEFERRED，REVISIT WHEN导航主路径受影响或正式Classic定位验收；不继续无限深挖。
+当前前三瓶颈：表格选择/管理、Save As可靠初始化、Classic结构/行为。外部本轮review NOT RUN。
+完整恢复审计仍准确报告相对上方648共享视觉qualification的应用变化，静态恢复通过；该旧字段
+不是当前Feature gate或全局停止判断。实机HiDPI/Vulkan/nativeGTK/Human视觉仍NOT RUN/HOLD。
 
-bounded吞吐维护已实测：Shared Core Smoke25.33s（Foundation5/Writer3/Design3），
-独立DPR Go/Find/mouse并发各10/10/18PNG、不同owned Fcitx/无跨目录/实际DPR/hash/cleanup通过；
-完整DPR矩阵并行NOT RUN/不启用，完整GUI suite仍串行。两个独立Python CTest -j1/-j2各2/2，
-0.53/0.52s无实质收益，不改RUN_SERIAL。完整f5 baseline939.08s与各suite耗时已保留。
-历史ff7生产零diff/断言保持且相同SaveAs fingerprint，明确Find限定Feature PASS、Repository
-DEGRADED—KNOWN_UNRELATED；不把新共享diff未知问题归为unrelated。协议新增最小归因、
-DEFERRED/P0-P3/v1退出与产品batch规则；10planner/36recovery/静态链接/Mermaid通过。
-证据 `.local/test-throughput-2026-10-13/`。维护候选仍需push/exact CI SUCCESS；之后继续产品。
-
-当前最高READY转为**表格选择的原生身份/availability与只读边界预检**，不重复页导航实现或
-无变化的Save As全矩阵。`.local/table-selection-preflight-2026-10-13/verification.json` 为PARTIAL：
-真实2x2 SelectTable未改content.xml；Merge保留内容，但Undo把空格P3（Table Contents/Liberation
-Sans18pt）变成Standard；严格oracle失败保留。MergeCells没有观察到availability callback，
-TEXT selection和focused paragraph collapsed均不能证明表格range，应用Merge入口继续disabled。
-STATUS: PARKED — Merge typed API/UI；REASON: selection/availability未知且Undo格式不完整；
-ATTEMPTED: pinned官方handler/SDI与五次真实保存/严格ODF；RESUME WHEN:可靠native selection
-契约和格式保留的安全history切片。独立SelectTable研究仍READY，SaveAs仍PARKED/HUMAN。
-此次重新排序理由：普通Find/物理导航已真实可用；优先高aging表格管理，不无限追加视觉polish。
-当前前三瓶颈：表格选择/管理、Save As可靠初始化、Classic完整结构/行为。外部本轮review NOT RUN；
-架构ACCEPT WITH CONDITIONS、Writer/Classic PARTIAL、实机HiDPI/Vulkan/Human视觉NOT RUN/HOLD。
+Remainder Audit：授权方向仍有高价值machine-actionable work，最高READY如上；不是自治完成。
+本会话到达context/resource恢复边界时保存此checkpoint，下一会话直接继续产品，不重做迁移、
+治理、图标、旧CI修复或无变化的完整矩阵。没有退出后后台Agent/服务。
 
 以下为此前同日Task与历史checkpoint记录；其“下一READY/未push”以以上当前事实为准。
 2026-10-13 恢复：远端main已正常包含 `8f3ea1b`，应用与完整执行source65无差异。
