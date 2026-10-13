@@ -1272,6 +1272,45 @@ private slots:
     session->close(true);QTRY_VERIFY(!bar->isVisible());QVERIFY(!commands->get("edit.find")->enabled);
     QCOMPARE(bytes(source),original);
   }
+  void classicFindLongDocumentAndFocus() {
+    configure(0,1,false,false,"en");window->resize(390,760);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Find long owned 中文.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"),source));
+    QFile originalFile(source);QVERIFY(originalFile.open(QIODevice::ReadOnly));const auto original=originalFile.readAll();originalFile.close();
+    auto cleanup=qScopeGuard([&]{if(QTest::currentTestFailed())capture("find-long-focus-failure");session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);});
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(session->findAvailable());
+    document->setScrollY(0);QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+    auto *query=findItem("find-query");QTRY_VERIFY(query && query->hasActiveFocus());
+    const QString text="Page 8, line 18.";QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(query->property("text").toString(),text);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished);
+    QTRY_VERIFY(document->visibleTileCount()>0 && session->pendingTileCount()==0);
+    capture("classic-find-long-before");QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
+    QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());QCOMPARE(found.last()[3].toString(),text);
+    const auto rect=found.last()[4].toRectF();QVERIFY(rect.y()>4*document->height());
+    QTRY_VERIFY(document->documentRectToItem(rect).intersects(QRectF(0,0,document->width(),document->height())));
+    QTRY_VERIFY(document->scrollY()>document->height() && query->hasActiveFocus());QTRY_COMPARE(session->pendingTileCount(),0);capture("classic-find-long-visible");
+    // Repeating the same rectangle explicitly must reveal it again after manual scroll.
+    document->setScrollY(0);QTest::keyClick(window,Qt::Key_F3,Qt::ShiftModifier);QTRY_COMPARE_WITH_TIMEOUT(found.size(),2,10000);
+    QCOMPARE(found.last()[3].toString(),text);QTRY_VERIFY(document->scrollY()>document->height());
+    QTest::keyClick(window,Qt::Key_Tab);auto *previous=findItem("find-previous");QTRY_VERIFY(previous->hasActiveFocus());
+    for(const auto &name:{"find-previous","find-next","find-match-case"}) {
+      auto *control=findItem(name);QTRY_VERIFY(control->hasActiveFocus());
+      const auto rendered=QRectF(control->mapToScene(QPointF()),QSizeF(control->width(),control->height()));
+      QVERIFY2(rendered.left()>=0 && rendered.right()<=window->width(),qPrintable(QString("Focused Find control outside clipped viewport: ")+name));
+      auto *accessible=QAccessible::queryAccessibleInterface(control);QVERIFY(accessible && accessible->state().focused);
+      if(QString(name)!="find-match-case")QTest::keyClick(window,Qt::Key_Tab);
+    }
+    QTRY_COMPARE(session->pendingTileCount(),0);capture("classic-find-long-keyboard-focus");QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(findItem("find-next")->hasActiveFocus());
+    // CtrlF brings the entry back even when it already owns focus after a swipe.
+    query->forceActiveFocus();auto *viewport=findItem("findViewport");QVERIFY(viewport && viewport->property("contentX").isValid());
+    viewport->setProperty("contentX",viewport->property("contentWidth").toDouble()-viewport->width());QVERIFY(query->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_COMPARE(query->property("selectedText").toString(),text);
+    QTRY_VERIFY(query->mapToScene(QPointF()).x()>=0 && query->mapToScene(QPointF(query->width(),0)).x()<=window->width());
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!findItem("classicFindBar")->isVisible() && document->hasActiveFocus());
+    QVERIFY(!session->dirty());QFile unchanged(source);QVERIFY(unchanged.open(QIODevice::ReadOnly));QCOMPARE(unchanged.readAll(),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

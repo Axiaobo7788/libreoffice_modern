@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 Rectangle {
     id: root
@@ -11,10 +12,29 @@ Rectangle {
     implicitHeight: LmTheme.controlHeight + 8
     color: LmTheme.surface
     Accessible.name: LmTheme.tr("Find Bar", "查找栏")
+    function revealFocusedControl() {
+        if (!visible || !root.Window.window) return
+        const item = root.Window.window.activeFocusItem
+        if (!item) return
+        let ancestor = item
+        while (ancestor && ancestor !== row) ancestor = ancestor.parent
+        if (ancestor !== row) return
+        const left = item.mapToItem(row, 0, 0).x
+        let position = viewport.contentX
+        if (left < position || item.width > viewport.width) position = left
+        else if (left + item.width > position + viewport.width) position = left + item.width - viewport.width
+        viewport.contentX = Math.max(0, Math.min(position, Math.max(0, viewport.contentWidth - viewport.width)))
+    }
+    onWidthChanged: Qt.callLater(revealFocusedControl)
+    Connections {
+        target: root.Window.window
+        function onActiveFocusItemChanged() { root.revealFocusedControl() }
+    }
     function focusQuery(epoch) {
         if (requestEpoch !== epoch) { query.text = ""; resultText = ""; pendingTicket = 0 }
         requestEpoch = epoch
         query.forceActiveFocus(); query.selectAll()
+        revealFocusedControl()
     }
     function run(backward) {
         if (requestEpoch !== documentSession.documentEpoch || !documentSession.findAvailable || !query.text.length) return
@@ -37,6 +57,8 @@ Rectangle {
     // Official findbar.xml order. FindAll/diacritics/replace remain explicit
     // disabled reference entries; this slice has no guessed replacement API.
     Flickable {
+        id: viewport
+        objectName: "findViewport"
         anchors.fill: parent; clip: true
         contentWidth: row.width; contentHeight: height
         boundsBehavior: Flickable.StopAtBounds
