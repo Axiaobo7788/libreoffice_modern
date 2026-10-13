@@ -793,6 +793,8 @@ caret、selection、epoch、readonly 与单 pending guard；generic raw 参数�
 toolbar/menu/Accessible 都禁用且文件字节不变；helper kill 后 recovery guard 保留未确认修改并可
 在 fresh copy 重启。Core 25.8 在脚注内未更新 EnabledPayload，第二次 dispatch 返回 false；实现只在
 Undo count、段落、caret 与 selection 都未变时移除该 no-op intent，不把已有脚注清成 clean。
-精确 source `dac4838` 完整 CTest 18/18、完整 DPR1 84/84；脚注两入口定向 DPR1/2 各4/4、各6图，
-零 QML warning。完整 DPR2 仅复现独立 PARKED 的 Save As picker 失败。Endnote、Special dialog、
-手动 anchor/font、保护/复杂上下文与 Human 视觉尚未验收；完整 Classic/Writer 继续 PARTIAL。
+精确 source `dac4838` 完整 CTest 18/18，其内 DPR1 84/84；脚注两入口定向 DPR1/2 各4/4、各6图，
+零 QML warning。独立 recovery DPR1/DPR2 各83/84，都只复现 PARKED 的 Save As picker；明确排除
+该函数后各83/83、473图，946图由 recovery 核对。一次 DPR1 PASS 不覆盖这些负例。Endnote、
+Special dialog、手动 anchor/font、保护/复杂上下文与 Human 视觉尚未验收；完整 Classic/Writer
+继续 PARTIAL。

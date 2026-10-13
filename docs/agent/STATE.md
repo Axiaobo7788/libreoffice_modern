@@ -30,9 +30,11 @@ oracle通过；只读原文件字节不变。Core 在脚注内保留 stale enabl
 返回 false；worker 仅在 Undo count、段落、caret、selection 全部未变时撤销对应 intent，已有
 首个修改仍受保护。重新 configure 后精确 source 完整 CTest **18/18，977.88s**，完整 DPR1
 **84/84、484图**；脚注 mouse toolbar / menu Return 在软件 DPR1/2 各 **4/4、6图**，零 QML
-warning。完整 DPR2 的唯一失败仍是已有 Qt Quick Save As 预选 `profile.odt`，未计作 PASS；
-负例、错误 runtime 调用和 source-identity 修复前记录均保留。手动 anchor/font、Endnote、Special
-dialog、保护/复杂上下文与 Human 视觉仍 NOT RUN/DEFERRED。当前 docs/CI checkpoint 待提交推送。
+warning。独立 recovery 全矩阵的 DPR1 与 DPR2 各 **83/84**，均只复现已有 Qt Quick Save As
+picker 生命周期失败；明确排除该 PARKED 函数后，各 **83/83、473图**通过。CTest 内 DPR1 的一次
+84/84 不抹掉这两次负例。两 DPR 共946图的路径/hash/尺寸、错误 runtime 调用和source-identity
+修复前记录均由 recovery 复核。手动 anchor/font、Endnote、Special dialog、保护/复杂上下文与
+Human 视觉仍 NOT RUN/DEFERRED。当前 docs/CI checkpoint 待提交推送。
 2026-10-14 Select Cell/Row/Column v1 **FEATURE GATE: PASS**：官方 Writer25.8.3.2
 `EntireCell/EntireRow/EntireColumn` 无参数槽和实际2x2 native preflight均已核对；普通B1、readonly A1、
 outside table共九场景证明精确选区、零dirty/history与相同content.xml。EntireCell实际正确选中时返回
