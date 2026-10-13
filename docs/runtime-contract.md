@@ -489,3 +489,23 @@ Six native modes, Undo/Redo, readonly, stale queued input, duplicate requests an
 have bounded application tests. Original Format menu order and disabled unsupported entries remain.
 Reopened writing-mode/background materialization is explicitly PARTIAL; arbitrary style fidelity is
 not claimed. Anchor/Page/Frame and other management do not become supported through this allowlist.
+
+## Guarded manual page-break candidate and literal-search contract (2026-10-13)
+
+InsertPagebreak is an argument-free non-toggle SfxVoidItem. Session and helper independently fence
+native collapsed text/cursor/availability/epoch/readonly. Pending is reserved before edit-intent
+signals; raw commands/unverified arguments/stale epoch are rejected before mutation. Failure/15s
+no-receipt retain unknown dirty and close protection; late receipt recovers. False is not proof of
+unchanged state. Original save request/epoch/edit-generation fences remain. Normal body ODF/history
+and actual new-page typing pass; high complete DPR2 gate is PARTIAL due unchanged Save As preselection.
+Parameterized InsertBreak/header/table/protected/RTL/custom-page-style support is not established.
+
+Native Find preflight verifies the official Find Bar parameter sequence: SearchString:string,
+CellType:short VALUE1, Backward:boolean, SearchFlags:long0, TransliterateFlags:long (documented case/
+diacritics flags), Command:short FIND0, AlgorithmType:short ABSOLUTE0, AlgorithmType2:short ABSOLUTE1,
+SearchFormatted:boolean false, UseAttrItemList:boolean false. Parser maps short/long explicitly.
+ExecuteSearch can also Replace: do not classify its unrestricted raw arguments as ReadOnly. Native
+SEARCH_RESULT_SELECTION has searchString and rectangle entries; part/highlightAll are serialized
+strings. SEARCH_NOT_FOUND and actual selection/caret, not just receipt, prove the result. Native
+search preserves controlled content.xml and user Undo/Redo/dirty/readonly. This is private preflight,
+not an application API/UI; epoch/ticket/single-pending/timeout/close integration remains READY.

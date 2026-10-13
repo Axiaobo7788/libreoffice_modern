@@ -648,3 +648,34 @@ physical HiDPI/native GTK/Vulkan and Human full visual acceptance remain unverif
 External wrapping review NOT RUN; historical table review is separate. Ordinary selected PNG wrap v1
 has bounded machine exit; full Image/Classic/Writer PARTIAL, ACCEPT WITH CONDITIONS.
 Next READY is three ordinary anchor commands' native state/history/readonly contract, before any UI.
+
+## Manual page-break candidate and literal Find preflight — 2026-10-13
+
+Application source `7daaf16b2946aeb2bd44d65ad1c0ce2386ae6dae`, local commits41b285f/7daaf16,
+connects original Standard order41/Insert first child and Ctrl+Return to native argument-free
+InsertPagebreak. Original800 entries/source/order/visibility/icons are unchanged; only two Registry
+mappings change. Parameterized InsertBreak remains disabled. Native epoch/text/availability/readonly
+and single-pending fencing preserve edit/save protection. A real15s stopped helper retains dirty;
+late receipt recovers. Start/middle/end five saved phases resolve inherited page-break properties,
+exact removal/restoration, body/link/declared styles; missing/extra-break fault files are rejected.
+Implicit defaults/reopened opacity materialization are PARTIAL, not arbitrary layout/style fidelity.
+
+Actual earlier failures exposed an invisible new-page caret and missing official Ctrl+Y Redo alias;
+both are fixed. Repeated native rects do not undo manual scroll, toolbar focus does not steal viewport.
+Real mouse/Insert Return/CtrlReturn, immediate continued typing, Accessible/focus, readonly390 Chinese
+MD3 Touch HC and old-menu document switch pass. High configure/full build and CTest17/17 (860.73s),
+Writer14/Formatting30/Foundation18 pass. Fresh DPR1 Design58/426 zero QML warnings. Both current-source
+full fresh-XDG DPR2 executions are57/58/416 zero QML warnings: unchanged Save As preselection reports
+profile.odt while the visible filename is the controlled source. No assertions/skips were changed.
+HIGH Gate PARTIAL, qualified push/new publisher/CI NOT RUN, Feature checkpoint HOLD. All1258 current
+captures and both failures are preserved in `.local/page-break-verification-2026-10-13.json`.
+
+Fixed Reviewer really read four images and described new-page text/caret; a request to clarify saved
+pagination was withdrawn after one existing-assertion explanation. No new blocking bug, incremental
+benefit PARTIAL. It did not execute tests/read the oracle file; Human/full Classic visual HOLD.
+
+Independent literal Find preflight now has actual native casefold/exact-case, forward/backward/wrap,
+CJK/not-found, selection/caret/rectangles, clean/unsaved/readonly, edit history and five ODT checks.
+Baseline/after-search content.xml is byte-identical. Only official Command=FIND0 is researched;
+Replace/FindAll/Regex and application Find API/UI are NOT IMPLEMENTED/NOT RUN. Whole Writer/Classic
+remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.

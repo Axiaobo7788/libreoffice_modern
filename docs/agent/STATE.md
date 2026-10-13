@@ -18,25 +18,27 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
-2026-10-13：图片环绕已从native预检连接为真实有界工作流：六个原Format > Wrap入口，
-前后端epoch/graphic ID/generation/availability与独立readonly fence；无猜测参数或checked值。
-完整隔离Wayland/private DBus/Fcitx CTest17/17，795.76s；Writer13、Foundation18、ImageWrap10、
-TableStructure10、TableDelete9、formatting24、logic15、input11、A11y8 passed。
-全target重新configure/build PASS；当前source的software offscreen DPR1/2均55/408PNG/零QMLwarning，
-两次都是新执行，共816PNG，没有借用旧Table render identity。索引同时核验
-47 ODT/2 DOCX、5 exports、116 image、182 table文件及binary hashes。
-六种native history/dirty/save/reopen、ack前立即Save、readonly/stale/duplicate/kill与实际
-mouse/Return/Space/palette/focus/Accessible/390 Touch HC通过。Void success=false仍可能修改，
-显示可见警告而非清dirty；timeout/真正错误仍error。重开writing-mode/background默认物化
-等价仍PARTIAL；原严格ODF失败保留，不声称任意graphic/style/RTL fidelity。
-ui-1错误点击长菜单屏幕外delegate、ui-2 palette首项其实是disabled Strikethrough的失败保留；
-以实际导航/target identity/viewport同步修正测试，原效果断言保留。brief owned Ninja重叠亦保留，
-已串行重建。前次source264超时、sourcebd3 Save As初选失效不因新PASS抹除。
-本次环绕外部Reviewer NOT RUN；先前Table二审不能冒充本Feature验收。Human完整视觉HOLD。
-普通selected PNG wrap v1有界机器出口成立，完整Image/Table/Classic/Writer PARTIAL；
-物理HiDPI/nativeGTK/Vulkan NOT RUN；架构ACCEPT WITH CONDITIONS。
-精选环绕图使用既有publisher prepare/报告/PNG核验；完整CLI dry-run NOT RUN。
-[环绕切片 manifest](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/648290acb6a70def9abbbc40ca3c189b6f119644/manifest.json)。
+2026-10-13 新应用候选 source `7daaf16b2946aeb2bd44d65ad1c0ce2386ae6dae`：
+两笔本地产品提交 `41b285f → 7daaf16`；原Standard/Insert第一项及Ctrl+Return连接无参数分页。
+双层epoch/native text/availability/readonly fence，raw/参数绕过拒绝；15秒无ack仍保护dirty。
+实际新页光标不可见和官方Ctrl+Y缺失已修复，caret replay不打断手动滚动、不抢菜单focus。
+重新configure/full build及隔离Wayland/private DBus/Fcitx CTest **17/17，860.73s**；
+Formatting30、Writer14、Foundation18、ImageWrap10、TableStructure10、TableDelete9、
+logic15、input11、A11y8通过；真实start/middle/end、history/dirty/save/reopen与继承ODF分页语义。
+DPR1完整58/426新PNG/零QMLwarning；两次fresh-XDG软件DPR2均**57 passed/1 failed/416PNG**。
+失败均为Qt6.11 fallback Save As预选源文件却selectedFile=profile.odt，截图中文件名仍是源名。
+SaveAs生产代码与整个测试函数同source648；没有新因果证据，没有弱化断言/skip/强写文件名。
+**HIGH Gate PARTIAL，普通分页Feature checkpoint HOLD，NOT PUSHED；不把重跑当作修复。**
+最新完整接受的source仍为上方648；候选证据`.local/page-break-verification-2026-10-13.json`
+为PARTIAL，核验1258本次截图hash、79 ODT/2 DOCX、5 exports、116 image及182 table文件。
+原错误Qt key小写、caret不可见、CtrlY、native readonly设置/锁干扰及owned Ninja重叠均保留。
+missing/extra-break两个损坏ODF都被拒绝；implicit source defaults/reopen opacity等价PARTIAL。
+固定Reviewer四图/两次发送/完整回复 VERIFIED，准确识别新页字符与光标；已有ODF断言澄清后
+撤回持久化REVISE，没有新增阻断bug，增益PARTIAL；未执行测试。私聊留ignored本地，Human视觉HOLD。
+当前源码publisher/新精选发布/远端CI **NOT RUN**（资格Gate未满足）；旧环绕发布是历史证据。
+恢复审计会报告当前app与最新完整验证source不同，这是精确门禁，不能通过改脚本/旧PASS绕过。
+架构ACCEPT WITH CONDITIONS、完整Writer/Classic PARTIAL，物理HiDPI/nativeGTK/Vulkan NOT RUN。
+
 main 已包含该 source、Chrome 图片审查记录 `4073a96` 与按原顺序重放的三笔最终
 治理提交：`7f6ed6e → 65301b3`、`3ce13cf → fd9b2d9`、`06f28b2 → 48e1032`。
 每笔均保留原身份的 cherry-pick -x 记录并验证 patch 等价；未制造额外 merge commit。
@@ -138,10 +140,31 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Manual page breaks become usable through Classic controls and saved document layout**。
-最高READY：原Standard/Insert菜单的 InsertPagebreak 无参数槽；先核对官方文本处理、
-native availability、实际分页/Undo/Redo/dirty/save/reopen和readonly，再连接现有Registry/入口。
-它能增加真实文档布局能力，避免反复图标/间距polish；不会猜通用InsertBreak对话框参数。
+当前 Active Milestone：**Find becomes usable without modifying document contents or history**。
+前一手动分页普通body API/UI与全CTest通过，但Feature HIGH checkpoint **PARKED / PARTIAL**：
+REASON: 两次当前source完整DPR2均失败于既有Qt6.11 Save As预选契约。
+ATTEMPTED: fresh XDG/两完整矩阵、实际截图/URL、与648的SaveAs生产及测试完整函数diff；
+不改断言、没有计作PASS。公共Qt FileDialog生命周期替代实验8个实际reuse/cold均通过，未复现应用负例；
+不能据此推测修复。结果`.local/picker-lifecycle-preflight-2026-10-13/verification.json`为PARTIAL。
+RESUME WHEN: 受支持的初始化修复与对应强验证，或Human明确接受精确已有边界；当前push HOLD。
+只阻塞相应完整Gate/push/Feature Done，不阻塞独立的受控native Find产品研究。
+
+最高READY：typed literal Find的epoch/ticket/单pending、readonly/no-edit语义与native结果适配，
+随后原Edit > Find/CtrlF/Find Bar最小真实UI；不自动开放Replace/FindAll/Regex。
+原生预检已实际VERIFIED有界：`.local/search-preflight-2026-10-13/verification.json`。
+匹配Devf48下九case的实际选区/光标/矩形、casefold/精确大小写、前后/循环/中文/not-found，
+原生clean/unsaved/readonly、用户编辑的Undo/Redo历史与五ODT正文通过；搜索前后content.xml
+hash完全相同。官方typed参数/JSON转换类型均有pinned25.8.3.2来源，Command=0仅Find。
+同一ExecuteSearch的Replace会修改文档，不能统一标ReadOnly；callback中part/highlightAll为字符串，
+有真实矩形数据而不是仅凭command receipt。应用Find API/UI仍NOT IMPLEMENTED，预检不是Feature完成。
+
+### Page break/Find重新调度与 Strategic Review — 2026-10-13
+
+新增本地候选能力是原入口手动分页、继续输入、Undo/Redo/保存重开和可见native caret；
+全量Gate暴露旧预选失效，未掩盖。前三瓶颈为**Save As可靠初始化、Find/导航、复杂表格/样式**。
+分页机器专项通过不等于其HIGH Feature Done；独立Find原生语义已获得新证据，优先于polish。
+下一会话必须恢复当前候选/两次DPR2负面证据后继续READY；外部Reviewer不是测试执行器，
+Human完整视觉与Image anchor PARKED不阻塞这些工作。源/候选push仍受各自Gate约束。
 
 STATUS: PARKED — 普通图片锚定的当前状态/availability契约。
 REASON: 三个实际无参数槽可修改anchor，但145 native回调没有anchor状态；六个官方
