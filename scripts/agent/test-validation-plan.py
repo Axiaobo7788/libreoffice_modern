@@ -2,6 +2,7 @@
 """Planner regressions + committed-history replay; no Core/GUI execution."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -73,10 +74,37 @@ class PlannerTests(unittest.TestCase):
 
     def test_timeout_cannot_relax_registration_or_shorten_deadline(self):
         text = (ROOT/'CMakeLists.txt').read_text()
-        self.assertTrue(planner.formatting_timeout_only(text, text.replace('writer-formatting PROPERTIES TIMEOUT 240', 'writer-formatting PROPERTIES TIMEOUT 250')))
-        self.assertFalse(planner.formatting_timeout_only(text, text.replace('writer-formatting PROPERTIES TIMEOUT 240', 'writer-formatting PROPERTIES TIMEOUT 100')))
-        self.assertFalse(planner.formatting_timeout_only(text, text.replace('design-lab PROPERTIES TIMEOUT 240', 'design-lab PROPERTIES TIMEOUT 250')))
-        self.assertFalse(planner.formatting_timeout_only(text, text.replace('RUN_SERIAL TRUE', 'RUN_SERIAL FALSE')))
+        match = re.search(r'writer-formatting PROPERTIES TIMEOUT (\d+)', text)
+        self.assertIsNotNone(match)
+        deadline = int(match[1])
+        self.assertGreater(deadline, 1)
+        self.assertTrue(planner.formatting_timeout_only(text, text))
+        for value, accepted in ((deadline + 10, True), (deadline - 1, False)):
+            with self.subTest(deadline=value):
+                changed = text[:match.start(1)] + str(value) + text[match.end(1):]
+                self.assertNotEqual(changed, text)
+                self.assertEqual(planner.formatting_timeout_only(text, changed), accepted)
+
+        design = re.search(r'design-lab PROPERTIES TIMEOUT (\d+)', text)
+        self.assertIsNotNone(design)
+        changed = text[:design.start(1)] + str(int(design[1]) + 10) + text[design.end(1):]
+        self.assertNotEqual(changed, text)
+        self.assertFalse(planner.formatting_timeout_only(text, changed))
+        for before, after in (
+            ('RUN_SERIAL TRUE', 'RUN_SERIAL FALSE'),
+            ('QT_QUICK_BACKEND=software', 'QT_QUICK_BACKEND=other'),
+            ('add_test(NAME writer-formatting COMMAND formatting-tests',
+             'add_test(NAME writer-formatting COMMAND other-tests'),
+            ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other-documents'),
+        ):
+            with self.subTest(semantic=before):
+                changed = text.replace(before, after, 1)
+                self.assertNotEqual(changed, text)
+                self.assertFalse(planner.formatting_timeout_only(text, changed))
+                increased = changed.replace(match[0],
+                    'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
+                self.assertNotEqual(increased, changed)
+                self.assertFalse(planner.formatting_timeout_only(text, increased))
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())

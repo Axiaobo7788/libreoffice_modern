@@ -18,7 +18,16 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
-当前应用Task候选 `938832d36dd289315bf6f818c0de9e5f3f27f870`，只在本地main；
+2026-10-13 恢复：远端main已正常包含 `8f3ea1b`，应用与完整执行source65无差异。
+该HEAD hosted Static quality run38355237369失败：planner回归仍替换不存在的240秒字串；
+CMake已为300秒，实际没有缩短，失败日志与本地复现留
+`.local/ci-planner-maintenance-2026-10-13/`。有界修复读取实际超时、断言变更确实发生，
+保留相等/增加允许、缩短拒绝，并拒绝registration/serial/environment/fixture变更与增时组合。
+planner10、recovery36、icons4、tracked links/assets及Mermaid实际解析通过；应用GUI/CTest本轮NOT RUN。
+远端修复的exact HEAD CI须实际SUCCESS后才闭合；维护完成立即恢复物理页导航READY。
+旧SaveAs矛盾仍独立PARKED/HUMAN，不阻塞该导航工作或本次明确授权的维护推送。
+完整恢复审计仍报告相对648的应用变化；不削弱该历史qualification检查。
+当前应用Task候选 `938832d36dd289315bf6f818c0de9e5f3f27f870`，已在远端main；
 最新完整接受身份仍为上方648。旧Find候选6c的完整执行身份9ef见下方，不能冒充938的强Gate。
 938真实重复Home/End视口修复Task已验证；执行source `65f4fbbb3afc11eefccc80e02053eb9e9633c1b7`
 configure/full build通过，隔离Wayland/Fcitx完整CTest **17/17，885.10s**；Formatting33、Logic18、
