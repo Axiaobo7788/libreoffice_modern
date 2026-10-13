@@ -2,6 +2,7 @@
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
 #include "engine/ImageActions.h"
+#include "engine/LiteralSearch.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFile>
@@ -13,9 +14,20 @@
 #include <QSet>
 #include <QTimer>
 #include <filesystem>
+#include <cmath>
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
+  m_findDeadline = new QTimer(this);
+  m_findDeadline->setSingleShot(true);
+  connect(m_findDeadline, &QTimer::timeout, this, [this] {
+    if (!m_findTicket) return;
+    const auto epoch = m_epoch, ticket = m_findTicket;
+    const QString error = "Find timed out; reopen the document before retrying";
+    m_findTicket = 0; m_findBlocked = true; m_findError = error;
+    emit changed();
+    if (epoch == m_epoch) emit findFinished(epoch, ticket, false, {}, {}, error);
+  });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
@@ -60,6 +72,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               return;
             m_error = error;
             m_ready = false;
+            m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = true; m_findError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -125,6 +138,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit tilesChanged();
             }
             pumpTiles();
+          });
+  connect(m_engine, &LibreOfficeEngine::literalSearchResult, this,
+          [this](quint64 epoch, quint64 ticket, bool found, const QString &selected, const QRectF &rectangle, const QString &error) {
+            if (epoch != m_epoch || !ticket || ticket != m_findTicket || m_findBlocked) return;
+            m_findDeadline->stop();
+            const bool geometryValid = std::isfinite(rectangle.x()) && std::isfinite(rectangle.y()) &&
+                std::isfinite(rectangle.width()) && std::isfinite(rectangle.height()) &&
+                rectangle.x() >= 0 && rectangle.y() >= 0 && rectangle.width() > 0 && rectangle.height() > 0 &&
+                rectangle.right() <= m_size.width() && rectangle.bottom() <= m_size.height();
+            const bool resultValid = found ? geometryValid && !selected.isEmpty() && selected.size() <= 8192
+                                           : rectangle.isEmpty() && selected.isEmpty();
+            const QString problem = error.size() > 4096 || !resultValid ? QString("Malformed Find result") : error;
+            m_findTicket = 0; m_findError = problem; m_findBlocked = !problem.isEmpty();
+            emit changed();
+            // A changed observer may close/reopen; keep the result's identity.
+            if (epoch == m_epoch) emit findFinished(epoch, ticket, problem.isEmpty() && found,
+                 problem.isEmpty() ? selected : QString(), problem.isEmpty() ? rectangle : QRectF(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -381,6 +411,7 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+  m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -608,6 +639,10 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (uno == ".uno:ExecuteSearch") {
+    m_findError = "Use the literal Find API; replacement arguments are not implemented";
+    emit changed(); return;
+  }
   if (uno == ".uno:InsertPagebreak") {
     if (args.isEmpty()) insertPageBreak(m_epoch);
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
@@ -780,6 +815,21 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
     // A late native result may still arrive. Do not retry or clear dirty on a
     // timeout: keep this action fenced until acknowledgement/close/recovery.
     emit changed(); emit tableStructureRejected(m_error);
+  });
+  return true;
+}
+bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text)) {
+    m_findError = "Find requires a current text document and a bounded nonempty literal query";
+    emit changed(); return false;
+  }
+  const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
+  m_findTicket = ticket; m_findError.clear();
+  emit changed();
+  if (epoch != m_epoch || m_findTicket != ticket || !m_ready) return false;
+  m_findDeadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, text, backward, matchCase, epoch, ticket] {
+    m_engine->findLiteral(text, backward, matchCase, epoch, ticket);
   });
   return true;
 }

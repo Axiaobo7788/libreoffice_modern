@@ -7,12 +7,16 @@
 #include <QThread>
 #include <QUrl>
 class LogicHardeningTests;
+class QTimer;
 namespace lm {
 class DocumentSession : public QObject {
   Q_OBJECT
   Q_PROPERTY(qint64 engineProcessId READ engineProcessId NOTIFY changed)
   Q_PROPERTY(bool ready READ ready NOTIFY changed)
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
+  Q_PROPERTY(bool findAvailable READ findAvailable NOTIFY changed)
+  Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
+  Q_PROPERTY(QString findError READ findError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -64,6 +68,10 @@ public:
   qint64 engineProcessId() const { return m_processId; }
   bool ready() const { return m_ready; }
   bool readOnly() const { return m_readOnly; }
+  bool findPending() const { return m_findTicket != 0; }
+  bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
+      !findPending() && !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
+  QString findError() const { return m_findError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -127,6 +135,7 @@ public:
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
@@ -163,11 +172,16 @@ signals:
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
   void imageWrapRejected(QString error);
+  void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
 private:
   friend class ::LogicHardeningTests;
+  quint64 m_nextFindTicket = 0, m_findTicket = 0;
+  bool m_findBlocked = false;
+  QString m_findError;
+  QTimer *m_findDeadline = nullptr;
   void handleCallback(int type, const QByteArray &payload);
   void invalidate(const QByteArray &payload = {});
   void cancelRendering();

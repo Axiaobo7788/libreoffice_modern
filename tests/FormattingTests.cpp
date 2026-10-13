@@ -69,6 +69,105 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void literalFindWorkflow() {
+    open("search validation.odt"); key(1028|0x2000); QTRY_VERIFY(session->findAvailable());
+    const auto source = owned;
+    const auto target = work.path()+"/literal search 中文.odt";
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved), found(session.get(), &lm::DocumentSession::findFinished);
+    session->saveAs(QUrl::fromLocalFile(target), "odt", session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000); QVERIFY(saved.last()[0].toBool()); owned=target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count=saved.size(); session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(),count+1,10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path=work.path()+"/find-"+phase+".odt"; QVERIFY(QFile::copy(owned,path)); snapshots.append(path);
+      const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if(!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName())); }
+    };
+    savePhase("baseline");
+    for (const auto &bad : {QString(),QString(1025,'x'),QString("a\nb")}) QVERIFY(!session->findLiteral(bad,false,false,session->documentEpoch()));
+    QVERIFY(!session->findLiteral("alpha",false,false,session->documentEpoch()-1));
+    session->command(".uno:ExecuteSearch",R"({"SearchItem.Command":{"type":"short","value":3}})");
+    QVERIFY(!session->dirty() && !session->findPending());
+    struct Case {QString text, selected;bool backward=false,matchCase=false;int cursor=0;};
+    const QList<Case> cases{{"alpha","Alpha",false,false,5},{"alpha","alpha",false,false,11},
+      {"alpha","Alpha",false,false,22},{"alpha","Alpha",false,false,5},
+      {"alpha","Alpha",true,false,17},{"alpha","alpha",true,true,6},
+      {"中文查找","中文查找",false,false,16},{"中文查找","中文查找",false,false,33},
+      {"NO_MATCH_37B9","",false,false,33}};
+    QList<QRectF> rectangles;
+    for (const auto &row:cases) {
+      QTRY_VERIFY(session->findAvailable());const auto count=found.size();
+      QVERIFY(session->findLiteral(row.text,row.backward,row.matchCase,session->documentEpoch()));
+      QVERIFY(session->findPending()); QVERIFY(!session->findLiteral(row.text,row.backward,row.matchCase,session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);
+      const auto receipt=found.last(); QCOMPARE(receipt[0].toULongLong(),session->documentEpoch());
+      QVERIFY(receipt[1].toULongLong()>0); QVERIFY2(receipt[5].toString().isEmpty(),qPrintable(receipt[5].toString()));
+      QCOMPARE(receipt[2].toBool(),!row.selected.isEmpty()); QCOMPARE(receipt[3].toString(),row.selected);
+      const auto rectangle=receipt[4].toRectF(); QCOMPARE(rectangle.isEmpty(),row.selected.isEmpty());rectangles.append(rectangle);
+      barrier();QTRY_COMPARE(session->cursorPosition(),row.cursor); QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QVERIFY(!session->findPending());
+    }
+    QVERIFY(rectangles[0]!=rectangles[1] && rectangles[1]!=rectangles[2]); QCOMPARE(rectangles[0],rectangles[3]);
+    QVERIFY(rectangles[6]!=rectangles[7]);savePhase("searched");
+    key(1029|0x2000); session->key(LOK_KEYEVENT_KEYINPUT,'Z',0);barrier();QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    const auto count=found.size();QTRY_VERIFY(session->findAvailable());QVERIFY(session->findLiteral("中文查找",false,false,session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(commands->trigger("edit.undo"));barrier();savePhase("undo");
+    QVERIFY(commands->trigger("edit.redo"));barrier();savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();
+    QTRY_VERIFY(session->findAvailable());QVERIFY(!session->dirty());savePhase("reopened");
+    QProcess oracle;QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_literal_search.py")};args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),args);QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode()==0 && oracle.exitStatus()==QProcess::NormalExit,oracle.readAllStandardError().constData());qInfo().noquote()<<oracle.readAllStandardOutput();
+    const auto readonly=work.path()+"/literal readonly 中文.odt";
+    QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",owned,readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);
+    QFile f(readonly);QVERIFY(f.open(QIODevice::ReadOnly));const auto original=f.readAll();f.close();
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QVERIFY(session->readOnly());QTRY_VERIFY(session->findAvailable());
+    const auto roCount=found.size();QVERIFY(session->findLiteral("中文查找",false,false,session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(),roCount+1,10000);QCOMPARE(found.last()[3].toString(),QString("中文查找"));
+    QVERIFY(found.last()[5].toString().isEmpty() && !session->dirty());session->close();QVERIFY(!session->ready() && !session->findPending());
+    QVERIFY(f.open(QIODevice::ReadOnly));QCOMPARE(f.readAll(),original);
+    QVERIFY(QFile::exists(source));
+  }
+  void literalFindNativeGuards() {
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/find-native-profile";
+    lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),results(&native,&lm::LibreOfficeEngine::literalSearchResult),
+      unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    native.open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("search validation.odt"),77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
+    native.findLiteral("alpha",false,false,76,10);QTRY_COMPARE(results.size(),1);QVERIFY(!results.last()[5].toString().isEmpty());
+    native.findLiteral(QString(1025,'x'),false,false,77,11);QTRY_COMPARE(results.size(),2);QVERIFY(!results.last()[5].toString().isEmpty());
+    native.command(".uno:ExecuteSearch",R"({"SearchItem.Command":{"type":"short","value":3}})",995);
+    QTRY_COMPARE(unchanged.size(),1);QCOMPARE(unchanged.last()[1].toULongLong(),quint64(995));
+    native.findLiteral("alpha",false,false,77,12);QTRY_COMPARE_WITH_TIMEOUT(results.size(),3,10000);
+    QCOMPARE(results.last()[1].toULongLong(),quint64(12));QVERIFY(results.last()[2].toBool() && results.last()[5].toString().isEmpty());
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
+  void literalFindLifecycle() {
+    open("search validation.odt");QTRY_VERIFY(session->findAvailable());
+#ifdef Q_OS_UNIX
+    const auto epoch=session->documentEpoch();const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+    QSignalSpy finished(session.get(),&lm::DocumentSession::findFinished),raw(session.get(),&lm::DocumentSession::commandResult);
+    QVERIFY(session->findLiteral("alpha",false,false,epoch));QVERIFY(!session->dirty() && session->findPending());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->findPending(),18000);QVERIFY(!session->findAvailable() && !session->dirty());
+    QCOMPARE(finished.size(),1);QVERIFY(finished.last()[5].toString().contains("timed out"));
+    QVERIFY(::kill(pid,SIGCONT)==0);QTRY_VERIFY_WITH_TIMEOUT(!raw.isEmpty(),10000);barrier();
+    QCOMPARE(finished.size(),1);QVERIFY(!session->findAvailable() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QTRY_VERIFY(session->findAvailable());
+    QVERIFY(session->findLiteral("中文查找",false,false,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),2,10000);QVERIFY(finished.last()[5].toString().isEmpty());
+    // Close advances epoch; a queued result cannot complete a reopened document.
+    const auto count=finished.size();QVERIFY(session->findLiteral("alpha",false,false,session->documentEpoch()));session->close(true);
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QCOMPARE(finished.size(),count);QTRY_VERIFY(session->findAvailable());
+    const auto secondPid=session->engineProcessId();QVERIFY(secondPid>0 && ::kill(secondPid,SIGSTOP)==0);
+    QVERIFY(session->findLiteral("alpha",false,false,session->documentEpoch()));QVERIFY(::kill(secondPid,SIGKILL)==0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->findPending(),10000);QVERIFY(!session->dirty() && !session->recoveryRequired() && !session->findAvailable());
+#endif
+  }
   void pageBreakWorkflow_data() {
     QTest::addColumn<QString>("position");
     for (const auto &p : {"end", "start", "middle"}) QTest::newRow(p) << QString(p);

@@ -14,6 +14,7 @@
 #include <vector>
 struct _LibreOfficeKit;
 struct _LibreOfficeKitDocument;
+class QTimer;
 namespace lm {
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
@@ -30,6 +31,7 @@ public:
                bool validatedPageBreak = false, const QString &text = {}, int cursor = -1);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
@@ -74,8 +76,16 @@ signals:
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
 
 private:
+  void finishLiteralSearch(const QString &error = {});
+  quint64 m_searchTicket = 0;
+  QString m_searchText;
+  QString m_searchSelected;
+  QByteArray m_searchPayload;
+  bool m_searchReceipt = false, m_searchNotFound = false, m_searchBlocked = false;
+  QTimer *m_searchDeadline = nullptr;
   void invalidateGraphicContext();
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;

@@ -29,6 +29,7 @@ public:
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
+  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
@@ -75,6 +76,7 @@ signals:
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
 
 private:
   void start();

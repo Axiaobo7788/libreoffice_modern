@@ -44,7 +44,9 @@ enum class Message : quint16 {
   TableStructureRejected,
   GraphicContext,
   ImageWrap,
-  ImageWrapRejected
+  ImageWrapRejected,
+  LiteralSearch,
+  LiteralSearchResult
 };
 class EngineChannel : public QObject {
   Q_OBJECT

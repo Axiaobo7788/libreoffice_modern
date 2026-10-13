@@ -2,12 +2,18 @@
 #include "document/DocumentSession.h"
 #include "engine/TileInvalidation.h"
 #include "engine/ImageActions.h"
+#include "engine/LiteralSearch.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#ifdef Q_OS_UNIX
+#include <signal.h>
+#endif
 #include <QtTest>
 class LogicHardeningTests : public QObject {
   Q_OBJECT
@@ -29,6 +35,41 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void literalSearchContractBounds() {
+    QVERIFY(lm::validLiteralSearch("中文 alpha")); QVERIFY(lm::validLiteralSearch(" "));
+    for (const auto &text : {QString(), QString(1025, 'x'), QString("a\nb"), QString("a\rb"), QString(QChar(0)), QString(QChar(0xd800))})
+      QVERIFY(!lm::validLiteralSearch(text));
+    const auto args = QJsonDocument::fromJson(lm::literalSearchArguments("中文 alpha", true, true)).object();
+    QCOMPARE(args.value("SearchItem.Command").toObject(), (QJsonObject{{"type","short"},{"value",0}}));
+    QCOMPARE(args.value("SearchItem.AlgorithmType2").toObject(), (QJsonObject{{"type","short"},{"value",1}}));
+    QCOMPARE(args.value("SearchItem.TransliterateFlags").toObject().value("value").toInt(), 0x40000000);
+    QCOMPARE(args.value("SearchItem.Backward").toObject().value("value"), QJsonValue(true));
+    const QByteArray payload = R"({"searchString":"alpha","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"1418, 1418, 586, 280;1418,1698,200,280"}]})";
+    QCOMPARE(lm::literalSearchRectangle(payload,"alpha"),QRectF(1418,1418,586,560));
+    for (const auto &bad : QList<QByteArray>{"{}",QByteArray(payload).replace("alpha","different"),
+        QByteArray(payload).replace("\"false\"","\"true\""),QByteArray(payload).replace("\"0\"","\"1\""),
+        QByteArray(payload).replace("586","-1"),QByteArray(payload).replace("586","9999999999999"),QByteArray(65537,'x')})
+      QVERIFY(lm::literalSearchRectangle(bad,"alpha").isEmpty());
+  }
+  void literalSearchMalformedReceipt() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("search validation.odt"));barrier();
+    QTRY_VERIFY(session->findAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+    QSignalSpy results(session.get(),&lm::DocumentSession::findFinished);
+    const auto epoch=session->documentEpoch();QVERIFY(session->findLiteral("alpha",false,false,epoch));
+    const auto ticket=session->m_findTicket;
+    // Deterministic transport fault, explicitly not an observed native callback.
+    emit session->m_engine->literalSearchResult(epoch-1,ticket,true,"Alpha",QRectF(1,1,20,20),{});
+    emit session->m_engine->literalSearchResult(epoch,ticket+1,true,"Alpha",QRectF(1,1,20,20),{});
+    QTest::qWait(30);QVERIFY(session->findPending() && results.isEmpty());
+    emit session->m_engine->literalSearchResult(epoch,ticket,true,"Alpha",{},{});
+    QTRY_COMPARE(results.size(),1);QVERIFY(results.last()[5].toString().contains("Malformed"));
+    QVERIFY(!session->findAvailable() && !session->findPending() && !session->dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
+#endif
+  }
   void initTestCase() {
     auto config = lm::RuntimeConfig::discover();
     config.profile = work.path() + "/profile";

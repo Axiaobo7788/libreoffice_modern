@@ -234,6 +234,13 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit literalSearchResult(epoch, ticket, false, {}, {}, "The document changed before Find"); return;
+  }
+  send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase},
+                               {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) { emit editUnchanged(epoch, intent, "Page break rejected before mutation: stale document"); return; }
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
@@ -359,6 +366,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::GraphicContext:
     emit graphicContext(epoch, p.value("generation").toULongLong(), p.value("id").toString());
+    break;
+  case Message::LiteralSearchResult:
+    emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
+         p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());
     break;
   case Message::ImageWrapRejected:
     emit imageWrapRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());

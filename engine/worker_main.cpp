@@ -105,6 +105,11 @@ int main(int argc, char **argv) {
         [&](quint64 e, quint64 intent, QString reason) {
           send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::literalSearchResult, &app,
+        [&](quint64 e, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error) {
+          send(lm::Message::LiteralSearchResult, e, {{"ticket", QVariant::fromValue(ticket)},
+               {"found", found}, {"selected", selected}, {"rectangle", rectangle}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableStructureRejected, &app,
         [&](quint64 e, quint64 intent, const QString &reason) {
           send(lm::Message::TableStructureRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
@@ -205,6 +210,10 @@ int main(int argc, char **argv) {
                                 data.value("intent").toULongLong(),
                                 data.value("validatedPageBreak").toBool(),
                                 data.value("text").toString(), data.value("cursor", -1).toInt());
+                break;
+              case Message::LiteralSearch:
+                worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
+                                    data.value("matchCase").toBool(), e, data.value("ticket").toULongLong());
                 break;
               case Message::Key:
                 worker->key(data.value("type").toInt(),

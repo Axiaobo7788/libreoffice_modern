@@ -3,6 +3,7 @@
 #include "FormattingCatalogue.h"
 #include "TableActions.h"
 #include "ImageActions.h"
+#include "LiteralSearch.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -41,7 +42,13 @@ void LibreOfficeWorker::DocumentDelete::operator()(
 }
 LibreOfficeWorker::LibreOfficeWorker(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
-    : m_config(std::move(c)), m_latest(std::move(latest)) {}
+    : m_config(std::move(c)), m_latest(std::move(latest)) {
+  m_searchDeadline = new QTimer(this);
+  m_searchDeadline->setSingleShot(true);
+  connect(m_searchDeadline, &QTimer::timeout, this, [this] {
+    finishLiteralSearch("Find timed out; reopen the document before retrying");
+  });
+}
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
   m_operations.clear();
@@ -119,6 +126,33 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
+  auto *search = c->engine;
+  if (search->m_searchTicket) {
+    const QByteArray bytes(payload ? payload : "");
+    if (type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
+      if (QString::fromUtf8(bytes) != search->m_searchText) search->finishLiteralSearch("Unexpected Find result identity");
+      else search->m_searchNotFound = true;
+    } else if (type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
+      if (literalSearchRectangle(bytes, search->m_searchText).isEmpty()) search->finishLiteralSearch("Unsupported Find result geometry");
+      else {
+        search->m_searchPayload = bytes;
+        char *mime = nullptr;
+        char *selected = search->m_document->pClass->getTextSelection(search->m_document.get(), "text/plain;charset=utf-8", &mime);
+        int length = 0;
+        if (selected) while (length <= 8192 && selected[length]) ++length;
+        search->m_searchSelected = selected && length <= 8192 ? QString::fromUtf8(selected, length) : QString();
+        free(selected); free(mime);
+      }
+    } else if (type == LOK_CALLBACK_UNO_COMMAND_RESULT) {
+      const auto result = QJsonDocument::fromJson(bytes).object();
+      if (result.value("commandName") == ".uno:ExecuteSearch") {
+        if (!result.value("success").isBool()) search->finishLiteralSearch("Malformed Find receipt");
+        else search->m_searchReceipt = true;
+      }
+    }
+    if (search->m_searchTicket && search->m_searchReceipt &&
+        (search->m_searchNotFound || !search->m_searchPayload.isEmpty())) search->finishLiteralSearch();
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -372,6 +406,9 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
         twips.x(), twips.y());
 }
 void LibreOfficeWorker::close() {
+  m_searchDeadline->stop();
+  m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchReceipt = m_searchNotFound = m_searchBlocked = false;
   m_composing = false;
   m_nonTextContext = false;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
@@ -446,6 +483,9 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak, const QString &text, int cursor) {
+  if (uno == ".uno:ExecuteSearch") {
+    emit editUnchanged(m_epoch, intent, "Raw search/replace arguments require a separately verified API"); return;
+  }
   if (uno == ".uno:InsertPagebreak") {
     auto error = (!validatedPageBreak || !args.isEmpty() || !m_pageBreakEnabled || !m_imageViewWritable)
         ? QString("Page break requires its validated writable native text context")
@@ -477,6 +517,38 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
+}
+void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
+  if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
+      m_searchTicket || m_searchBlocked || m_composing || m_nonTextContext) {
+    emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
+  }
+  m_searchTicket = ticket; m_searchText = text; m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchReceipt = m_searchNotFound = false;
+  // Bare LOK callbacks have no request id. One outstanding operation is
+  // allowed; after a timeout, reopening is required before accepting another.
+  m_searchDeadline->start(10000);
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  const auto arguments = literalSearchArguments(text, backward, matchCase);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
+}
+void LibreOfficeWorker::finishLiteralSearch(const QString &error) {
+  if (!m_searchTicket) return;
+  const auto ticket = m_searchTicket;
+  const auto rectangle = literalSearchRectangle(m_searchPayload, m_searchText);
+  const bool found = !m_searchNotFound && !rectangle.isEmpty();
+  const auto reason = !error.isEmpty() ? error :
+      (m_searchNotFound && !m_searchPayload.isEmpty()) || (found && m_searchSelected.isEmpty())
+        ? QString("Inconsistent Find selection evidence") : QString();
+  const auto selected = m_searchSelected;
+  m_searchDeadline->stop();
+  m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchReceipt = m_searchNotFound = false;
+  if (!reason.isEmpty()) m_searchBlocked = true;
+  emit literalSearchResult(m_epoch, ticket, reason.isEmpty() && found,
+                          reason.isEmpty() && found ? selected : QString(),
+                          reason.isEmpty() && found ? rectangle : QRectF(), reason);
 }
 QString LibreOfficeWorker::insertionContextError(const QString &expected, int cursor, quint64 epoch) const {
   auto *d = m_document.get();
