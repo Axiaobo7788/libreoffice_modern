@@ -18,6 +18,32 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
+2026-10-13 当前恢复点：本地/远端 `main` 已为 `f5de36f6d41aae5d595c4a391f4e8d4b41c867f1`；
+exact HEAD [Static quality run38386741216](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/38386741216)
+实际 **SUCCESS**。应用生产源码与 `9f31243` 相同（f5只改shortcut stress测试），工作区干净。
+本次完整执行 identity 为 f5：configure/full build、隔离Wayland/Fcitx CTest **17/17，939.08s**；
+真实Writer14、Formatting36、Logic21及原有保存/渲染/输入/A11y/表格suite通过。
+Design Lab DPR1 **75/75、462新PNG**；软件DPR2 **74/75、452新PNG**，两DPR零捕获QML warning。
+唯一失败是既有Save As post-Ready selectedFile=profile.odt；原断言和失败截图保留。
+所有Go To Page/Find用例通过；共享HIGH整体 **PARTIAL**，不宣称完整Feature/Milestone Done。
+精确索引 `.local/go-to-page-feature-2026-10-13/checkpoint-3/verification.json`，1343项实际artifact
+hash复核通过（out二进制以仓库为基准）。checkpoint2的旧3020/实际3021失败保留；f5保留精确
+新增Go shortcut检查与原3000命令stress，不降低断言。最新完整接受身份仍为上方648；完整恢复
+检查准确报告新应用差异，静态恢复通过，不能以这次执行PARTIAL覆盖旧qualification为PASS。
+
+当前最高READY转为**表格选择的原生身份/availability与只读边界预检**，不重复页导航实现或
+无变化的Save As全矩阵。`.local/table-selection-preflight-2026-10-13/verification.json` 为PARTIAL：
+真实2x2 SelectTable未改content.xml；Merge保留内容，但Undo把空格P3（Table Contents/Liberation
+Sans18pt）变成Standard；严格oracle失败保留。MergeCells没有观察到availability callback，
+TEXT selection和focused paragraph collapsed均不能证明表格range，应用Merge入口继续disabled。
+STATUS: PARKED — Merge typed API/UI；REASON: selection/availability未知且Undo格式不完整；
+ATTEMPTED: pinned官方handler/SDI与五次真实保存/严格ODF；RESUME WHEN:可靠native selection
+契约和格式保留的安全history切片。独立SelectTable研究仍READY，SaveAs仍PARKED/HUMAN。
+此次重新排序理由：普通Find/物理导航已真实可用；优先高aging表格管理，不无限追加视觉polish。
+当前前三瓶颈：表格选择/管理、Save As可靠初始化、Classic完整结构/行为。外部本轮review NOT RUN；
+架构ACCEPT WITH CONDITIONS、Writer/Classic PARTIAL、实机HiDPI/Vulkan/Human视觉NOT RUN/HOLD。
+
+以下为此前同日Task与历史checkpoint记录；其“下一READY/未push”以以上当前事实为准。
 2026-10-13 恢复：远端main已正常包含 `8f3ea1b`，应用与完整执行source65无差异。
 该HEAD hosted Static quality run38355237369失败：planner回归仍替换不存在的240秒字串；
 CMake已为300秒，实际没有缩短，失败日志与本地复现留
@@ -37,7 +63,7 @@ API仅普通collapsed text cursor切片，UI/完整共享HIGH Gate尚NOT RUN，�
 重新调度已完成Find选区后的原生预检及实现Task：单段forward Find/backward选区、真实anchor/endpoints
 与错误/缺失anchor拒绝；五保存oracle及API4 Logic6/Formatting9、UI6/7两DPR各14/14通过。
 不放开对象/未知context；证据 selection-preflight/ 与api-4/，普通选区不再被当作collapsed-only排除。
-下一READY为冻结当前组合候选执行完整共享HIGH Gate；通过后立即进行Feature/战略复盘并重新调度。
+当时下一READY为冻结组合候选执行完整共享HIGH Gate；最新执行与重新调度见上方。
 受控官方页dialog tag与本机runtime XML字节匹配；完整Feature/Milestone仍PARTIAL。
 旧SaveAs矛盾仍独立PARKED/HUMAN，不阻塞该导航工作或本次明确授权的维护推送。
 完整恢复审计仍报告相对648的应用变化；不削弱该历史qualification检查。
@@ -183,7 +209,9 @@ diff identity、敏感检查和 diff --check；精确输出与 main CI/清理结
 
 **AUTONOMOUS_DEVELOPMENT: ENABLED**
 
-当前 Active Milestone：**Find becomes usable without modifying document contents or history**。
+当前 Active Milestone：**Table selection and management become safely usable**（只在已确认的普通表格切片扩展）。
+Find/navigation普通v1机器工作流已通过当前真实API/UI/CTest；共享HIGH SaveAs仍独立PARKED，
+不宣称完整Find/Classic验收。以下保留其历史实施与门禁，当前READY/CI以顶部为准。
 前一手动分页普通body API/UI与全CTest通过，但Feature HIGH checkpoint **PARKED / PARTIAL**：
 REASON: source7da两次完整DPR2及source3594完整DPR1均失败于既有Qt6.11 Save As预选契约。
 ATTEMPTED: fresh XDG/两完整矩阵、实际截图/URL、与648的SaveAs生产及测试完整函数diff；

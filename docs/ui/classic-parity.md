@@ -715,7 +715,7 @@ Old epoch/ticket and delayed-helper focus/wheel cases pass, with dirty and sourc
 DPR2 final task19/19 and actual page1/page8 caret images are in ignored
 `.local/keyboard-navigation-feature-2026-10-13/self-review.json`. This bounded Task is not full
 navigation/Classic acceptance; source65 shared HIGH execution is17/17 plus both DPR71/71/454 PNG; existing Save As mismatch
-remains PARKED. Typed physical page navigation and status mapping remain NOT IMPLEMENTED.
+remains PARKED. This historical keyboard Task preceded the physical page navigation slice below.
 
 ### Physical Go to Page slice — 2026-10-13
 
@@ -734,13 +734,14 @@ Accessible.name、非法输入、重开dialog真实当前页与清洁文件字�
 暴露给QML的warning/不可见负例保留，现由C++接收正确epoch的成功receipt揭示真实绘制光标。
 新测试的零宽native矩形判断已改为更强的完整绘制光标包含断言；不削弱旧测试。
 证据 `.local/go-to-page-feature-2026-10-13/ui-4/`、`ui-5/`，真实截图已查看。
-共享HIGH/Feature Gate尚NOT RUN，普通collapsed正文光标切片之外的选区/表格/保护/RTL
-仍不宣称支持；下一机器工作为完整Gate与Find选区后的native导航预检。
+当时共享HIGH/选区预检尚NOT RUN；同轮后续结果见下方。表格/保护/RTL仍不宣称支持。
 原生/VCL像素一致性与Human完整Classic视觉仍HOLD；GoToPage暂采用现有caret揭示策略，
 实际到第8页时其首行可位于viewport下沿，官方viewport定位仍需额外依据，未擅自polish。
 
 同轮重新调度补齐已预检的普通 Find → Go to Page：实际forward/backward单段选区可用，
 native anchor/endpoints再次核对，错/缺anchor拒绝，不释放未知/对象/IME guard。
-API4 Logic6/Formatting9、UI6/7各14/14，新增原生五保存oracle通过；shared HIGH仍pending。
+API4 Logic6/Formatting9、UI6/7各14/14，新增原生五保存oracle通过。最终f5执行完整CTest17/17（939.08s），DPR1 75/75、软件DPR2 74/75；
+唯一失败是已有PARKED SaveAs预选，Go/Find及邻近场景通过，零捕获QML warning。整体HIGH PARTIAL；
+f5 exact hosted Static quality SUCCESS，索引见STATE。没有把DPR2失败算PASS或把机器slice当Human视觉验收。
 上方collapsed-only是最初Task边界，最新有界能力已包括实际验证的单段选区；
 跨段/表格/保护/RTL仍不计已验收，完整Classic/Writer PARTIAL、ACCEPT WITH CONDITIONS。
