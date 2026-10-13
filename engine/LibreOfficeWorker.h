@@ -26,7 +26,8 @@ public:
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
-  void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void command(const QString &uno, const QByteArray &args, quint64 intent = 0,
+               bool validatedPageBreak = false, const QString &text = {}, int cursor = -1);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
@@ -79,7 +80,7 @@ private:
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
-  bool m_imageViewWritable = false;
+  bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   struct OfficeDelete {
     void operator()(_LibreOfficeKit *) const;
   };

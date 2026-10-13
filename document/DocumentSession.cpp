@@ -62,6 +62,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_ready = false;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+  m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
@@ -129,6 +130,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
               return;
+            if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -378,6 +380,7 @@ void DocumentSession::resetDocument() {
   m_unconfirmedEdits.clear();
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+  m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -605,6 +608,11 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (uno == ".uno:InsertPagebreak") {
+    if (args.isEmpty()) insertPageBreak(m_epoch);
+    else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
+    return;
+  }
   if (isImageWrapCommand(uno)) {
     if (args.isEmpty()) imageWrap(uno, m_epoch);
     else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
@@ -772,6 +780,28 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
     // A late native result may still arrive. Do not retry or clear dirty on a
     // timeout: keep this action fenced until acknowledgement/close/recovery.
     emit changed(); emit tableStructureRejected(m_error);
+  });
+  return true;
+}
+bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !pageBreakAvailable()) {
+    m_error = "Page break requires an available writable text cursor; choose the action again";
+    emit changed(); return false;
+  }
+  const auto text = m_contextText; const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  // Reserve before markEdited emits signals: reentrant dispatch cannot queue a second insertion.
+  m_pageBreakPending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || !m_pageBreakPending || !m_ready || m_readOnly) return false;
+  m_pendingPageBreakIntent = intent; m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, text, cursor, epoch, intent] {
+    m_engine->insertPageBreak(text, cursor, epoch, intent);
+  });
+  QTimer::singleShot(15000, this, [this, epoch, intent] {
+    if (epoch != m_epoch || intent != m_pendingPageBreakIntent) return;
+    m_error = "Page break has no native acknowledgement; unsaved state remains protected";
+    emit changed(); // Keep the pending fence and dirty protection for late receipt/recovery.
   });
   return true;
 }
@@ -978,6 +1008,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   case LOK_CALLBACK_STATE_CHANGED: {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
+    if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);
@@ -1034,6 +1065,12 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       m_unconfirmedWrapNotice = result.value("success") == QJsonValue(true) ? QString()
           : "Image wrap completion was not confirmed. Check the result before saving; unsaved changes remain protected.";
       m_error = m_unconfirmedWrapNotice;
+      emit changed();
+    }
+    if (m_pageBreakPending && result.value("commandName").toString() == ".uno:InsertPagebreak") {
+      m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
+      m_error = result.value("success") == QJsonValue(true) ? QString()
+          : "Page break completion was not confirmed; unsaved state remains protected";
       emit changed();
     }
     if (!m_pendingTableCommand.isEmpty() &&

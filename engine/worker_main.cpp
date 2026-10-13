@@ -202,7 +202,9 @@ int main(int argc, char **argv) {
               case Message::Command:
                 worker->command(data.value("uno").toString(),
                                 data.value("args").toByteArray(),
-                                data.value("intent").toULongLong());
+                                data.value("intent").toULongLong(),
+                                data.value("validatedPageBreak").toBool(),
+                                data.value("text").toString(), data.value("cursor", -1).toInt());
                 break;
               case Message::Key:
                 worker->key(data.value("type").toInt(),

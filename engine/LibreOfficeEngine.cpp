@@ -234,6 +234,11 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) { emit editUnchanged(epoch, intent, "Page break rejected before mutation: stale document"); return; }
+  send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
+       {"validatedPageBreak", true}, {"text", text}, {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {

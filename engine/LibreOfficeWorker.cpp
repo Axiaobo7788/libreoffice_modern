@@ -125,6 +125,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     const auto uno = QString::fromUtf8(bytes.left(split));
     if (split > 0 && uno == ".uno:EditDoc")
       c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
+    if (split > 0 && uno == ".uno:InsertPagebreak")
+      c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -375,7 +377,7 @@ void LibreOfficeWorker::close() {
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
-  m_imageViewWritable = false;
+  m_imageViewWritable = m_pageBreakEnabled = false;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -443,7 +445,14 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
   return snapshot;
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
-                                quint64 intent) {
+                                quint64 intent, bool validatedPageBreak, const QString &text, int cursor) {
+  if (uno == ".uno:InsertPagebreak") {
+    auto error = (!validatedPageBreak || !args.isEmpty() || !m_pageBreakEnabled || !m_imageViewWritable)
+        ? QString("Page break requires its validated writable native text context")
+        : insertionContextError(text, cursor, m_epoch);
+    if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
+    invalidateTableTextContext();
+  }
   if (isImageWrapCommand(uno)) {
     emit editUnchanged(m_epoch, intent, "Image wrapping requires its validated object token");
     emit imageWrapRejected(m_epoch, intent, "Use the validated image wrap API");

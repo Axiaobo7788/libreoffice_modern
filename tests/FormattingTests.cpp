@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QSignalSpy>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QtTest>
 #ifdef Q_OS_UNIX
@@ -68,6 +69,135 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void pageBreakWorkflow_data() {
+    QTest::addColumn<QString>("position");
+    for (const auto &p : {"end", "start", "middle"}) QTest::newRow(p) << QString(p);
+  }
+  void pageBreakWorkflow() {
+    QFETCH(QString, position); open("mixed script formatting.odt");
+    const auto source = owned;
+    const auto bytes = [](const QString &path) { QFile f(path); if (!f.open(QIODevice::ReadOnly)) return QByteArray(); return f.readAll(); };
+    const auto sourceBytes = bytes(source); QVERIFY(!sourceBytes.isEmpty());
+    auto *action = commands->get("writer.pageBreak");
+    QVERIFY(action && !action->checkable && !action->requiresValue);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved), results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path()+"/pagebreak-"+position+" 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000); QVERIFY(saved.last()[0].toBool());
+    owned = target; key(position=="end"?1029|0x2000:1028|0x2000);
+    if (position=="middle") for(int i=0;i<4;++i)key(1027);
+    QTRY_VERIFY(action->enabled && session->pageBreakAvailable());
+    if (position=="middle") QCOMPARE(session->cursorPosition(),4);
+    const auto height = session->documentSize().height(); QVERIFY(height>0);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto n=saved.size(); session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto snapshot=work.path()+"/pagebreak-"+position+"-"+phase+".odt";
+      QVERIFY(QFile::copy(owned,snapshot)); snapshots.append(snapshot);
+      const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if(!evidence.isEmpty()) { QVERIFY(QDir().mkpath(evidence)); QVERIFY(QFile::copy(snapshot,evidence+"/"+QFileInfo(snapshot).fileName())); }
+    };
+    savePhase("baseline");
+    // Frontend rejects unsupported arguments/old epoch before creating an edit intent.
+    session->command(action->uno,R"({"Kind":{"type":"short","value":1}})");
+    QVERIFY(!session->dirty()); QVERIFY(!session->insertPageBreak(session->documentEpoch()-1)); QVERIFY(!session->dirty());
+    const auto epoch=session->documentEpoch(); const auto n=results.size();
+    QVERIFY(session->insertPageBreak(epoch)); QVERIFY(!session->insertPageBreak(epoch));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size()>n,10000);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentSize().height()>height*1.5,10000); savePhase("applied");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->documentSize().height(),height,10000); savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentSize().height()>height*1.5,10000); savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned)); QVERIFY(!action->stateObserved && !action->enabled);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentSize().height()>height*1.5,10000); QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess checker; QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_page_break.py"),position,source}; args.append(snapshots);
+    checker.start(QStringLiteral(LM_PYTHON_EXECUTABLE),args); QVERIFY(checker.waitForFinished(10000));
+    const auto errors=checker.readAllStandardError(); QVERIFY2(checker.exitCode()==0 && checker.exitStatus()==QProcess::NormalExit,errors.constData()); qInfo().noquote()<<checker.readAllStandardOutput();
+    QCOMPARE(bytes(source),sourceBytes);
+    // Native availability must not be trusted when Core sends malformed state.
+    emit session->commandState(action->uno,"invalid"); QVERIFY(!action->stateObserved && !action->enabled && !commands->trigger(action->id));
+    if(position=="end") {
+      // Raw helper bypass paths are exercised by pageBreakNativeGuard,
+      // using the existing public engine harness, not the session's thread-owned engine.
+      const auto readonly=work.path()+"/readonly pagebreak.odt";
+      QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",owned,readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0); const auto roBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); barrier(); QVERIFY(session->readOnly());
+      emit session->commandState(action->uno,"enabled"); QVERIFY(!action->enabled && !commands->trigger(action->id));
+      QVERIFY(!session->insertPageBreak(session->documentEpoch())); QVERIFY(!session->dirty());
+      QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly),roBytes);
+      session->close(true); QCOMPARE(bytes(source),sourceBytes);
+    }
+  }
+  void pageBreakCrashGuard() {
+    // A fault must not leave a source lock that is reused by another data row.
+    open("mixed script formatting.odt"); QTRY_VERIFY(session->pageBreakAvailable());
+#ifdef Q_OS_UNIX
+      const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+      auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+      QVERIFY(session->insertPageBreak(session->documentEpoch()));QVERIFY(session->dirty());QVERIFY(::kill(pid,SIGKILL)==0);
+      QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),10000);
+      QVERIFY(!session->pageBreakAvailable() && session->dirty());QSignalSpy protectedClose(session.get(),&lm::DocumentSession::protectedAction);session->close();QCOMPARE(protectedClose.size(),1);
+#endif
+    session->stop(true);
+  }
+  void pageBreakLateReceipt() {
+    open("mixed script formatting.odt");key(1029|0x2000);QTRY_VERIFY(session->pageBreakAvailable());
+#ifdef Q_OS_UNIX
+    const auto height=session->documentSize().height();const auto epoch=session->documentEpoch();
+    const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),protectedClose(session.get(),&lm::DocumentSession::protectedAction),saved(session.get(),&lm::DocumentSession::saved);
+    QVERIFY(session->insertPageBreak(epoch));QVERIFY(!session->insertPageBreak(epoch));
+    QTRY_VERIFY_WITH_TIMEOUT(session->error().contains("no native acknowledgement"),18000);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown() && !session->pageBreakAvailable());
+    session->close();QCOMPARE(protectedClose.size(),1);QVERIFY(session->ready());
+    QVERIFY(::kill(pid,SIGCONT)==0);QTRY_VERIFY_WITH_TIMEOUT(!results.isEmpty(),10000);
+    QTRY_VERIFY(!session->dirtyStateUnknown() && session->dirty() && session->error().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentSize().height()>height*1.5,10000);
+    session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+#endif
+  }
+  void pageBreakNativeGuard() {
+    auto config = lm::RuntimeConfig::discover(); config.profile = work.path()+"/pagebreak-native-profile";
+    lm::LibreOfficeEngine native(config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened), callbacks(&native,&lm::LibreOfficeEngine::callback),
+        context(&native,&lm::LibreOfficeEngine::textContext), unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),
+        saved(&native,&lm::LibreOfficeEngine::saved), shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    const auto source=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    native.open(source,77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000); QTRY_VERIFY(!context.isEmpty());
+    const auto enabled=[&] { for(const auto &c:callbacks) if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray()==".uno:InsertPagebreak=enabled") return true; return false; };
+    QTRY_VERIFY(enabled());
+    const auto receipt=[&] { for(const auto &c:callbacks) if(c[1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT &&
+        QJsonDocument::fromJson(c[2].toByteArray()).object().value("commandName")==".uno:InsertPagebreak") return true; return false; };
+    native.command(".uno:InsertPagebreak",{},991); QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(),1,10000);
+    QCOMPARE(unchanged.last()[1].toULongLong(),quint64(991)); QVERIFY(!receipt());
+    native.insertPageBreak("stale text",0,77,992); QTRY_COMPARE(unchanged.size(),2);QVERIFY(unchanged.last()[2].toString().contains("cursor changed"));
+    native.insertPageBreak("",0,76,993); QTRY_COMPARE(unchanged.size(),3);
+    const auto after=work.path()+"/pagebreak native rejected.odt";
+    native.save(after,700);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[2].toBool());
+    QProcess oracle; oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_page_break.py"),"readonly",source,after,after,after,after,after});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    const auto readonly=work.path()+"/pagebreak native readonly.odt";
+    QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",after,readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);
+    native.open(readonly,90);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),2,20000);context.clear();
+    native.key(LOK_KEYEVENT_KEYINPUT,0,1029|0x2000); QTRY_VERIFY(!context.isEmpty());
+    auto c=context.last(); const auto text=QJsonDocument::fromJson(c[1].toByteArray()).object().value("content").toString();
+    native.insertPageBreak(text,c[2].toInt(),90,994); QTRY_COMPARE(unchanged.size(),4);
+    QCOMPARE(unchanged.last()[1].toULongLong(),quint64(994)); QVERIFY(!receipt());
+    const auto roAfter=work.path()+"/pagebreak readonly after.odt";
+    native.save(roAfter,701);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),2,10000);QVERIFY(saved.last()[2].toBool());
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_page_break.py"),"readonly",source,roAfter,roAfter,roAfter,roAfter,roAfter});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");!evidence.isEmpty())
+      for(const auto &path:{after,roAfter})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+    native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
+  }
   void fontCatalogueBounds() {
     QString error;
     const auto valid = R"({"commandName":".uno:CharFontName","FontNames":["Font.With.Dots","中文字体","Font.With.Dots"]})";
