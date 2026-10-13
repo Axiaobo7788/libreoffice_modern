@@ -1332,6 +1332,103 @@ private slots:
     QVERIFY(!session->dirty()); session->close(true);
     QVERIFY(file.open(QIODevice::ReadOnly)); QCOMPARE(file.readAll(),original);
   }
+  void classicRepeatedDocumentNavigation_data() {
+    QTest::addColumn<bool>("atEnd");
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("end-writable") << true << false;
+    QTest::newRow("home-writable") << false << false;
+    QTest::newRow("end-readonly") << true << true;
+    QTest::newRow("home-readonly") << false << true;
+  }
+  void classicRepeatedDocumentNavigation() {
+    QFETCH(bool,atEnd); QFETCH(bool,readonly);
+    configure(0,1,false,false,"en");window->resize(readonly ? 390 : 1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Repeated navigation owned 中文.odt";
+    QFile::remove(source);QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"),source));
+    QFile file(source);QVERIFY(file.open(QIODevice::ReadOnly));const auto original=file.readAll();file.close();
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture(QString("navigation-repeat-failure-%1").arg(QTest::currentDataTag()));
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source),readonly);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);
+    document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    const auto barrier=[&] {
+      QSignalSpy selected(session.get(),&lm::DocumentSession::selectionReady);
+      session->requestSelection();QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(),10000);
+    };
+    // Official Writer HOME_MOD1 / END_MOD1. Exercise the real view's key
+    // mapping and Core, not direct session commands or a simulated caret.
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);barrier();
+    QTRY_VERIFY(session->surroundingText().contains("Page 8, line 18."));
+    if(!atEnd) {QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);barrier();QTRY_VERIFY(session->surroundingText().contains("page 1"));}
+    QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle().center()));
+    const auto nativeCaret=session->caret();
+    // A controlled viewport displacement represents manual scrolling;
+    // the caret must stay unchanged until the explicit repeat navigation.
+    document->setScrollY(atEnd ? 0 : document->contentHeight());
+    QTRY_VERIFY(!QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle().center()));
+    QCOMPARE(session->caret(),nativeCaret);QTRY_COMPARE(session->pendingTileCount(),0);
+    capture(QString("classic-navigation-repeat-before-%1").arg(QTest::currentDataTag()));
+    QSignalSpy cursorCallbacks(session.get(),&lm::DocumentSession::caretChanged);
+    QTest::keyClick(window,atEnd ? Qt::Key_End : Qt::Key_Home,Qt::ControlModifier);barrier();
+    qInfo()<<"repeat navigation actual caret callbacks"<<cursorCallbacks.size()<<"native caret"<<session->caret()<<"scrollY"<<document->scrollY();
+    QCOMPARE(session->caret(),nativeCaret);
+    QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle().center()));
+    QVERIFY(document->hasActiveFocus());QVERIFY(!session->dirty());
+    QTRY_COMPARE(session->pendingTileCount(),0);capture(QString("classic-navigation-repeat-after-%1").arg(QTest::currentDataTag()));
+    QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),original);
+  }
+#ifdef Q_OS_UNIX
+  void classicNavigationRevealCancellation_data() {
+    QTest::addColumn<bool>("changeFocus");
+    QTest::newRow("focus-cancel") << true;
+    QTest::newRow("scroll-cancel") << false;
+  }
+  void classicNavigationRevealCancellation() {
+    QFETCH(bool,changeFocus);
+    configure(0,1,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Navigation cancellation owned 中文.odt";
+    QFile::remove(source);QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"),source));
+    QFile file(source);QVERIFY(file.open(QIODevice::ReadOnly));const auto original=file.readAll();file.close();
+    const auto cleanup=qScopeGuard([&]{session->close(true);configure(0,0,false,false,"en");});
+    session->open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);
+    document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QSignalSpy handled(session.get(),&lm::DocumentSession::navigationKeyHandled);
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);QTRY_COMPARE_WITH_TIMEOUT(handled.size(),1,10000);
+    QTRY_VERIFY(session->surroundingText().contains("Page 8, line 18."));
+    QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle().center()));
+    const auto epoch=session->documentEpoch(),oldTicket=handled.last()[1].toULongLong();
+    document->setScrollY(0);QTRY_COMPARE(session->pendingTileCount(),0);
+    const auto pid=pid_t(session->engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    bool paused=true;const auto resume=qScopeGuard([&]{if(paused && session->engineProcessId()==pid)::kill(pid,SIGCONT);});
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    // Explicit fault injection: neither an earlier ticket nor a different
+    // document may reveal the pending navigation's cursor.
+    QVERIFY(QMetaObject::invokeMethod(session.get(),"navigationKeyHandled",Qt::DirectConnection,Q_ARG(quint64,epoch),Q_ARG(quint64,oldTicket)));
+    QVERIFY(QMetaObject::invokeMethod(session.get(),"navigationKeyHandled",Qt::DirectConnection,Q_ARG(quint64,epoch-1),Q_ARG(quint64,oldTicket+1)));
+    QCOMPARE(document->scrollY(),qreal(0));
+    auto *menu=findItem("classic-menu-0");QVERIFY(menu);
+    if(changeFocus) {menu->forceActiveFocus();QTRY_VERIFY(menu->hasActiveFocus());}
+    else {
+      const auto center=document->mapToScene(QPointF(100,100));
+      QWheelEvent wheel(center,window->mapToGlobal(center.toPoint()),{},QPoint(0,-120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QGuiApplication::sendEvent(window,&wheel);QVERIFY(document->scrollY()>0);
+    }
+    const auto manualScroll=document->scrollY();const auto previousSignals=handled.size();
+    QVERIFY(::kill(pid,SIGCONT)==0);paused=false;
+    QTRY_COMPARE_WITH_TIMEOUT(handled.size(),previousSignals+1,10000);
+    QCOMPARE(document->scrollY(),manualScroll);if(changeFocus)QVERIFY(menu->hasActiveFocus());
+    QTRY_COMPARE(session->pendingTileCount(),0);capture(QString("classic-navigation-cancel-%1").arg(QTest::currentDataTag()));
+    document->forceActiveFocus();QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(handled.size(),previousSignals+2,10000);
+    QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle().center()));
+    QVERIFY(document->hasActiveFocus() && !session->dirty());QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),original);
+  }
+#endif
   void classicFindLongDocumentAndFocus() {
     configure(0,1,false,false,"en");window->resize(390,760);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);

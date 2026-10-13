@@ -126,7 +126,7 @@ public:
   quint64 cacheHits() const { return m_cacheHits; }
   quint64 cacheMisses() const { return m_cacheMisses; }
   void setViewport(QRect area, QSize pixels, QSize twips);
-  void key(int type, int character, int code);
+  void key(int type, int character, int code, quint64 navigationTicket = 0);
   void mouse(int type, QPoint twips, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
   Q_INVOKABLE void open(const QUrl &url, bool discardChanges = false);
@@ -163,6 +163,7 @@ signals:
   void commandState(QString uno, QString state);
   void commandResult(QByteArray payload);
   void selectionReady(QString text);
+  void navigationKeyHandled(quint64 epoch, quint64 ticket);
   void saved(bool success);
   void exportedPdf(bool success, QUrl target);
   void contextMenuRequested();

@@ -671,7 +671,10 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
   // callback flush then supplies the next selection; never query clipboard/SVG.
   d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
 }
-void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
+void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
+                            quint64 navigationTicket, quint64 expectedEpoch) {
+  if (navigationTicket && (expectedEpoch != m_epoch ||
+      type != LOK_KEYEVENT_KEYINPUT || character || (code & 0x0fff) < 1024 || (code & 0x0fff) > 1031 || (code & 0xc000))) return;
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     // Writer's delete/backspace accelerators otherwise enqueue a second UNO
@@ -697,6 +700,10 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent) {
     } else {
       d->pClass->postKeyEvent(d, type, character, code);
     }
+    // A no-op navigation at a document boundary need not invalidate the
+    // native cursor. Confirm actual key execution, without an edit intent,
+    // so the initiating view can reveal its existing cursor exactly once.
+    if (navigationTicket) emit navigationKeyHandled(m_epoch, navigationTicket);
   }
 }
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,

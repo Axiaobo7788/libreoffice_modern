@@ -107,6 +107,7 @@ private:
   CommandRegistry *m_commands = nullptr;
   qreal m_zoom = 1, m_scrollY = 0, m_scrollX = 0;
   bool m_refreshScheduled = false;
+  quint64 m_nextNavigationTicket = 0, m_navigationRevealTicket = 0;
   QString m_preedit;
   int m_preeditCursor = 0;
   bool m_preeditCursorVisible = true;

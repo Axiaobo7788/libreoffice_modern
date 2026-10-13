@@ -38,7 +38,8 @@ public:
                    quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
                  quint64 epoch, quint64 intent);
-  void key(int type, int character, int code, quint64 intent = 0);
+  void key(int type, int character, int code, quint64 intent = 0,
+           quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime);
@@ -62,6 +63,7 @@ signals:
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
              lm::TileBatch batch, double milliseconds);
   void selectionReady(quint64 epoch, QString text);
+  void navigationKeyHandled(quint64 epoch, quint64 ticket);
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
   void saved(quint64 epoch, quint64 request, bool success);
   void exportedPdf(quint64 epoch, quint64 request, bool success);

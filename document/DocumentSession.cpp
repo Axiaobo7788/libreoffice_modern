@@ -177,6 +177,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (e == m_epoch)
               emit selectionReady(text);
           });
+  connect(m_engine, &LibreOfficeEngine::navigationKeyHandled, this,
+          [this](quint64 epoch, quint64 ticket) {
+            if (m_ready && epoch == m_epoch && ticket) emit navigationKeyHandled(epoch, ticket);
+          });
   connect(m_engine, &LibreOfficeEngine::clipboardReady, this,
           [this](quint64 e, const QByteArray &plain, const QByteArray &html) {
             if (e != m_epoch)
@@ -681,11 +685,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_engine->command(uno, args, intent);
   });
 }
-void DocumentSession::key(int type, int character, int code) {
+void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
   if (!m_ready)
     return;
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
+  if (navigationTicket && (type != LOK_KEYEVENT_KEYINPUT || character || base < 1024 || base > 1031 || (code & 0xc000))) return;
   if (m_readOnly && (character || base == 1280 || base == 1283 || base == 1286))
     return;
   const quint64 intent =
@@ -693,8 +698,9 @@ void DocumentSession::key(int type, int character, int code) {
               (character || base == 1280 || base == 1283 || base == 1286)
           ? markEdited()
           : 0;
-  QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent] {
-    m_engine->key(type, character, code, intent);
+  const auto epoch = m_epoch;
+  QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent, navigationTicket, epoch] {
+    m_engine->key(type, character, code, intent, navigationTicket, epoch);
   });
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,

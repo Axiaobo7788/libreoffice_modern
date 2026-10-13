@@ -125,7 +125,14 @@ void ModernDocumentView::setSession(DocumentSession *s) {
   if (m_session)
     disconnect(m_session, nullptr, this, nullptr);
   m_session = s;
+  m_navigationRevealTicket = 0;
   if (s) {
+    connect(s, &DocumentSession::navigationKeyHandled, this,
+            [this](quint64 epoch, quint64 ticket) {
+              if (epoch != m_session->documentEpoch() || !ticket || ticket != m_navigationRevealTicket) return;
+              m_navigationRevealTicket = 0;
+              if (hasActiveFocus() && isVisible()) revealCaret();
+            });
     connect(s, &DocumentSession::findFinished, this,
             [this](quint64 epoch, quint64, bool found, const QString &, const QRectF &rectangle, const QString &error) {
               if (!found || !error.isEmpty() || epoch != m_session->documentEpoch() || !isVisible()) return;
@@ -145,6 +152,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
             &ModernDocumentView::scheduleRefresh);
     connect(s, &DocumentSession::changed, this, [this] {
       if (!m_session->ready()) {
+        m_navigationRevealTicket = 0;
         m_lastNativeCaret = {}; m_lastDocumentSize = {};
         m_selections.clear();
         m_selectionStart = m_selectionEnd = {};
@@ -308,6 +316,7 @@ void ModernDocumentView::setZoom(qreal z) {
   z = qBound(0.25, z, 3.0);
   if (qFuzzyCompare(z, m_zoom))
     return;
+  m_navigationRevealTicket = 0;
   m_scrollY = (m_scrollY + height() / 2) * z / m_zoom - height() / 2;
   m_zoom = z;
   m_scrollY = qBound(0.0, m_scrollY, qMax(0.0, contentHeight() - height()));
@@ -332,6 +341,7 @@ void ModernDocumentView::setScrollY(qreal y) {
   y = qBound(0.0, y, qMax(0.0, contentHeight() - height()));
   if (qFuzzyCompare(y, m_scrollY))
     return;
+  m_navigationRevealTicket = 0;
   m_scrollY = y;
   emit viewportChanged();
   scheduleRefresh();
@@ -346,6 +356,7 @@ void ModernDocumentView::setScrollX(qreal x) {
   x = qBound(0.0, x, qMax(0.0, w + 32 - width()));
   if (qFuzzyCompare(x, m_scrollX))
     return;
+  m_navigationRevealTicket = 0;
   m_scrollX = x;
   emit viewportChanged();
   scheduleRefresh();
@@ -488,11 +499,22 @@ void ModernDocumentView::postKey(QKeyEvent *e, int type) {
     return;
   }
   auto codes = e->text().toUcs4();
+  quint64 navigationTicket = 0;
+  if (type == LOK_KEYEVENT_KEYINPUT) {
+    m_navigationRevealTicket = 0;
+    const int base = keycode(e->key());
+    if (codes.isEmpty() && base >= 1024 && base <= 1031 &&
+        !e->modifiers().testFlag(Qt::AltModifier) && !e->modifiers().testFlag(Qt::MetaModifier)) {
+      if (!++m_nextNavigationTicket) ++m_nextNavigationTicket;
+      navigationTicket = m_navigationRevealTicket = m_nextNavigationTicket;
+    }
+  }
   m_session->key(type, codes.isEmpty() ? 0 : int(codes[0]),
-                 keycode(e->key()) | modifiers(e->modifiers()));
+                 keycode(e->key()) | modifiers(e->modifiers()), navigationTicket);
   e->accept();
 }
 void ModernDocumentView::keyPressEvent(QKeyEvent *e) {
+  m_navigationRevealTicket = 0;
   if (e->key() == Qt::Key_Menu ||
       (e->key() == Qt::Key_F10 && e->modifiers() == Qt::ShiftModifier)) {
     emit contextMenuRequested(m_caret.bottomLeft());
@@ -740,6 +762,7 @@ void ModernDocumentView::updateCaret() {
   update();
 }
 void ModernDocumentView::focusOutEvent(QFocusEvent *e) {
+  m_navigationRevealTicket = 0;
   m_input.cancel();
   if (!m_preedit.isEmpty() && m_session) {
     m_session->composition(LOK_EXT_TEXTINPUT, {});

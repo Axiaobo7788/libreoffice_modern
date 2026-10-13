@@ -110,6 +110,10 @@ int main(int argc, char **argv) {
           send(lm::Message::LiteralSearchResult, e, {{"ticket", QVariant::fromValue(ticket)},
                {"found", found}, {"selected", selected}, {"rectangle", rectangle}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::navigationKeyHandled, &app,
+        [&](quint64 e, quint64 ticket) {
+          send(lm::Message::NavigationKeyHandled, e, {{"ticket", QVariant::fromValue(ticket)}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableStructureRejected, &app,
         [&](quint64 e, quint64 intent, const QString &reason) {
           send(lm::Message::TableStructureRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
@@ -219,7 +223,8 @@ int main(int argc, char **argv) {
                 worker->key(data.value("type").toInt(),
                             data.value("character").toInt(),
                             data.value("code").toInt(),
-                            data.value("intent").toULongLong());
+                            data.value("intent").toULongLong(),
+                            data.value("navigationTicket").toULongLong(), e);
                 break;
               case Message::Mouse:
                 worker->mouse(data.value("type").toInt(),

@@ -275,11 +275,14 @@ void LibreOfficeEngine::imageWrap(const QString &uno, const QString &id, quint64
   send(Message::ImageWrap, {{"uno", uno}, {"id", id}, {"generation", QVariant::fromValue(generation)},
                           {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::key(int t, int c, int k, quint64 intent) {
+void LibreOfficeEngine::key(int t, int c, int k, quint64 intent,
+                            quint64 navigationTicket, quint64 expectedEpoch) {
+  if (navigationTicket && expectedEpoch != m_epoch) return;
   send(Message::Key, {{"type", t},
                       {"character", c},
                       {"code", k},
-                      {"intent", QVariant::fromValue(intent)}});
+                      {"intent", QVariant::fromValue(intent)},
+                      {"navigationTicket", QVariant::fromValue(navigationTicket)}});
 }
 void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m) {
   send(Message::Mouse, {{"type", t},
@@ -370,6 +373,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::LiteralSearchResult:
     emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
          p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());
+    break;
+  case Message::NavigationKeyHandled:
+    emit navigationKeyHandled(epoch, p.value("ticket").toULongLong());
     break;
   case Message::ImageWrapRejected:
     emit imageWrapRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
