@@ -69,9 +69,9 @@ if(BUILD_TESTING)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
- # Four additional native image-wrap UI/history/readonly workflows retain all
- # original cases; allow their measured runtime without changing fault deadlines.
- set_tests_properties(design-lab PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+ # Previous complete UI suite measured 232.52s. Three literal-Find UI rows plus
+ # a cross-page/focus workflow add native work; individual fault deadlines stay.
+ set_tests_properties(design-lab PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
@@ -97,7 +97,9 @@ if(BUILD_TESTING)
  set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
  # Full native formatting workflows now include nine additional saved escapement phases.
- set_tests_properties(writer-formatting PROPERTIES TIMEOUT 240 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ # Previous suite measured 230.32s; the added real Find/history/native-guard/
+ # disconnect flows include an unchanged 15s request timeout, not a larger one.
+ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
