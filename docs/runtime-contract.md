@@ -543,3 +543,13 @@ part-number hypothesis, overly literal plain-Z oracle and a rejected corrupted O
 `.local/page-navigation-preflight-2026-10-13/verification.json`. This is a contract preflight, not an application
 API or UI feature. Page bounds, stale epoch, helper failure and actual Go To Page UI remain NOT RUN/NOT IMPLEMENTED;
 `.uno:GotoPage` is a VCL dialog with no verified typed page argument and must not be guessed.
+
+
+Navigation key completion is an IPC execution receipt, not a fabricated native cursor rectangle or
+mutation acknowledgment. Only normal/Shift/Ctrl navigation key inputs request a nonzero ticket;
+Alt/Meta preserve their previous ordinary dispatch. The client and worker fence document epoch,
+the session drops stale/unready receipts, and the view consumes only its current monotonic ticket.
+Scroll/zoom/focus/session/subsequent key changes cancel pending reveal. A boundary no-op can reveal
+its unchanged cached native cursor after actual key execution; genuine cursor changes retain the
+existing follow path. Dirty, edit generations, native context guards and bounded transport queues
+are unchanged. Source938 Task evidence is bounded; shared source HIGH regression remains pending.

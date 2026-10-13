@@ -18,7 +18,9 @@ checkout 已包含的历史；恢复审计会明确报告 checkpoint 和 actual�
 
 最新验证应用 source：`648290acb6a70def9abbbc40ca3c189b6f119644`。
 最新验证记录：`.local/image-wrap-verification-2026-10-13.json`。
-当前 Find 应用候选 `6c5518d`，只在本地 main；最新完整接受身份仍为上方648。
+当前应用Task候选 `938832d36dd289315bf6f818c0de9e5f3f27f870`，只在本地main；
+最新完整接受身份仍为上方648。旧Find候选6c的完整执行身份9ef见下方，不能冒充938的强Gate。
+938真实重复Home/End视口修复Task已验证；当前完整强Gate DOING。
 `3594cb8` 新 configure/full build通过，但完整CTest **15/17，863.71s**：Design61/62
 在DPR1重现Save As selectedFile=profile.odt；Formatting32/33在新增Find流程Undo尚不可用时失败。
 428张本次DPR1 PNG、全部日志/保存文件hash留 `literal-find-feature-2026-10-13/checkpoint-1/verification.json`。
@@ -186,7 +188,7 @@ DPR2早抓的未完成tiles图仍保留为visual PARTIAL，等待实际pending�
 真实readonly query编辑/case on/off及后续当前选项再次搜索，两软件DPR各10专项通过；
 长文档/窄屏焦点/相邻鼠标格式仍通过，截图已查看，负面`ui-10`与正面`ui-12/13`分别保留。
 当前HIGH checkpoint已实际执行、PARTIAL（上方17/17与DPR2失败）。近期完整接受source仍648，
-不继承专项为全量PASS。下一READY为真实键盘跨页导航/重复Home-End的视口行为；Find图标、
+不继承专项为全量PASS。下一READY为当前导航候选的完整强Gate与已预检物理页导航的typed API；Find图标、
 FindAll/Replace仍有差距，优先真实导航而非polish。
 当前push/新publisher/CI HOLD/NOT RUN，SaveAs DPR1/2门禁独立HOLD；不自动开放Replace/FindAll/Regex。
 原生预检已实际VERIFIED有界：`.local/search-preflight-2026-10-13/verification.json`。
@@ -246,9 +248,15 @@ RESUME WHEN: 官方修复或public初始化契约，可由确定性实际Qt负/�
 filtered Ready count138。只证明该run事件链，不能用猜测的初始化顺序/文件名写回伪修复。
 独立timing8行和135文件large8行仍正确，保留反证。没有修改production Qt或全局设置。
 
-STATUS: READY — 真实长文档键盘导航/重复Home-End的视口契约。
-REASON: 当前Find/手动分页已有真实跨页状态；view目前仅在native caret坐标变化时跟随，
-需要实际验证用户手动滚离后同一导航是否揭示光标，不能先根据源码猜有bug。
+STATUS: VERIFY — 重复Home/End真实视口契约，source938当前强Gate。
+四个真实writable/readonly场景先失败（Core0个新caret回调、scroll停留手动位置），修复增加
+epoch/ticket native key handled receipt；normal/Shift/Ctrl导航一次revealing，不清dirty或伪造context。
+晚到receipt的旧epoch/ticket、focus切换及真实wheel取消在owned SIGSTOP/SIGCONT下通过；
+相邻Find/分页/鼠标格式保留。最终source与ui-final-5 diff hash严格匹配，软件DPR2 **19/19、30.08s**；
+DPR1 final-4 **19/19、26.53s**（最终取消后续快捷键前一行）；相邻Input11/Logic18/Render10为早期范围。
+索引 `keyboard-navigation-feature-2026-10-13/self-review.json`；当前完整configure/build/CTest/DPR
+必须重新执行，不继承9ef/早期专项。无新timer、无修改UNO映射/官方fixture/保存保护。
+下一产品READY是已经获得native证据的物理页导航typed API/原Go To Page入口，不重复polish。
 原生页导航独立预检 `page-navigation-preflight-2026-10-13/verification.json` 为VERIFIED有界：
 Dev/release的init/unotxdoc两文件SHA相同；first/middle/last、readonly、unsaved/history与5 ODT通过。
 `getPart()`仍0，不是Writer物理页号；首轮错误假设deadline保留，修正使用actual caret/page rectangles。

@@ -703,3 +703,16 @@ long/focus and adjacent mouse formatting pass (DPR1/2 each10 targeted passes), e
 Full current HIGH checkpoint is DOING; Save As qualification and push/CI/publisher remain HOLD/NOT RUN. Evidence: `.local/literal-find-feature-2026-10-13/`.
 Replace/FindAll/Regex remain NOT IMPLEMENTED. Whole Writer/Classic
 remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.
+
+
+### Native keyboard navigation repeat — source938 / 2026-10-13
+
+Official Writer `HOME_MOD1` / `END_MOD1` map to start/end of document in the pinned25.8.3.2
+Accelerators. Four real editable/readonly cases failed after scrolling away from an unchanged cursor:
+Core emits no new cursor callback for repeat boundary navigation. An epoch/ticket native key receipt
+now reveals once for the initiating focused view; changed scroll/zoom/focus/session/key cancels it.
+Old epoch/ticket and delayed-helper focus/wheel cases pass, with dirty and source bytes unchanged.
+DPR2 final task19/19 and actual page1/page8 caret images are in ignored
+`.local/keyboard-navigation-feature-2026-10-13/self-review.json`. This bounded Task is not full
+navigation/Classic acceptance; current-source shared HIGH gate is VERIFY, existing Save As mismatch
+remains PARKED. Typed physical page navigation and status mapping remain NOT IMPLEMENTED.
