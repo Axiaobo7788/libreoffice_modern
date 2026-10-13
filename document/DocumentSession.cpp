@@ -233,6 +233,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (object.contains("content") && content != m_contextText)
               invalidate();
             const bool wasAvailable = imageInsertionAvailable();
+            const bool wasFindAvailable = findAvailable();
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -253,7 +254,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              m_contextAnchor >= 0 &&
                              m_contextAnchor <= m_contextText.size();
             emit textContextChanged();
-            if (wasAvailable != imageInsertionAvailable()) emit changed();
+            if (wasAvailable != imageInsertionAvailable() ||
+                wasFindAvailable != findAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {

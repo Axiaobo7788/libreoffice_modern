@@ -7,6 +7,9 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QStandardPaths>
@@ -69,6 +72,71 @@ private slots:
     QVERIFY(!session->findAvailable() && !session->findPending() && !session->dirty());
     QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
 #endif
+  }
+  void literalSearchAvailabilityBinding() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly search.odt"));
+    barrier();
+    QVERIFY(session->readOnly());
+    QTRY_VERIFY(session->findAvailable());
+    QFile source(session->documentUrl().toLocalFile());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto original = source.readAll();
+    source.close();
+#ifdef Q_OS_UNIX
+    const auto text = session->surroundingText();
+    const auto cursor = session->cursorPosition();
+    const auto epoch = session->documentEpoch();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QQmlEngine qml;
+    qml.rootContext()->setContextProperty("documentSession", session.get());
+    QQmlComponent component(&qml);
+    component.setData("import QtQml\nQtObject { property bool available: documentSession.findAvailable }", QUrl());
+    std::unique_ptr<QObject> first(component.create());
+    QVERIFY2(first, qPrintable(component.errorString()));
+    QVERIFY(first->property("available").toBool());
+    auto *engine = session->m_engine;
+    // Explicitly injected callback transitions on a real readonly document.
+    // Pausing the owned helper makes notification failures deterministic.
+    QMetaObject::invokeMethod(engine, [engine, epoch] {
+      emit engine->textContext(epoch, {}, -1);
+    }, Qt::BlockingQueuedConnection);
+    QTRY_VERIFY(!session->textContextValid());
+    QVERIFY(!session->findAvailable());
+    QVERIFY(!first->property("available").toBool());
+    std::unique_ptr<QObject> second(component.create());
+    QVERIFY2(second, qPrintable(component.errorString()));
+    QVERIFY(!second->property("available").toBool());
+    const auto restored = QJsonDocument(QJsonObject{{"content", text}, {"start", "-1"}, {"end", "-1"}})
+                              .toJson(QJsonDocument::Compact);
+    QSignalSpy contexts(session.get(), &lm::DocumentSession::textContextChanged);
+    QMetaObject::invokeMethod(engine, [engine, epoch, restored, cursor] {
+      emit engine->textContext(epoch - 1, restored, cursor);
+    }, Qt::BlockingQueuedConnection);
+    QTest::qWait(30);
+    QVERIFY(contexts.isEmpty() && !session->findAvailable());
+    QVERIFY(!first->property("available").toBool() && !second->property("available").toBool());
+    QMetaObject::invokeMethod(engine, [engine, epoch, restored, cursor] {
+      emit engine->textContext(epoch, restored, cursor);
+    }, Qt::BlockingQueuedConnection);
+    QTRY_VERIFY(session->textContextValid());
+    QVERIFY(session->findAvailable());
+    QVERIFY(first->property("available").toBool() && second->property("available").toBool());
+    QVERIFY(!session->dirty());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    barrier();
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("中文查找", false, false, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    QVERIFY(!session->dirty());
+#endif
+    session->close(true);
+    QVERIFY(!session->ready() && !session->findPending());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), original);
   }
   void initTestCase() {
     auto config = lm::RuntimeConfig::discover();
