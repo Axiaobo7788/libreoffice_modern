@@ -117,6 +117,9 @@ def theme_labels_only(old, new):
 
 
 def formatting_timeout_only(old, new):
+    # This exception classifies a real diff, not an unchanged CMake input.
+    if old == new:
+        return False
     def strip(text):
         text = re.sub(r'^\s*#.*\n', '', text, flags=re.M)
         return re.sub(r'(set_tests_properties\(writer-formatting PROPERTIES TIMEOUT) \d+',
@@ -179,7 +182,7 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             continue
         if path in ('scripts/agent/validation-plan.py', 'scripts/agent/test-validation-plan.py',
                     'scripts/agent/check-handoff.py', 'scripts/agent/test-handoff.py',
-                    'scripts/agent/check-mermaid.mjs'):
+                    'scripts/agent/check-mermaid.mjs', 'scripts/agent/run-core-smoke.py'):
             reasons.append('Validation/recovery tooling: its own tests + static handoff')
             continue
         if path == '.github/workflows/static-quality.yml':
@@ -276,6 +279,9 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     else:
         for target, functions in sorted(required.items()):
             commands.append([f'{build_dir}/{target}', *(functions or [])])
+        if gate == 1 and required:
+            commands.append(['python3', 'scripts/agent/run-core-smoke.py', '--build-dir', build_dir,
+                             '--output', '<new-owned-smoke-run>'])
     fingerprint = hashlib.sha256()
     for path in sorted(paths):
         fingerprint.update(path.encode()); fingerprint.update(b'\0')
@@ -304,7 +310,8 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
         'notRequired': ([] if gate == 2 else ['full CTest', 'full Design Lab DPR matrix', 'all PNG hash inventory', 'ui-previews publishing'])
                        + (['per-task push/CI/STATE history'] if gate == 0 else []),
         'reason': reasons or ['No changes'],
-        'escalationConditions': ['Actual failure, unknown dependency or shared helper impact overrides this advice',
+        'escalationConditions': ['Relevant/unknown failure, unknown dependency or shared helper impact overrides this advice',
+                                 'Known unrelated failure needs fingerprint/dependency evidence; preserve it in Repository Health',
                                  'Only escalate known risk; --gate cannot downgrade automatic HIGH',
                                  'High-risk: full registered CTest + relevant DPR/Writer/fault evidence; reviewer if applicable',
                                  'Source/binary/runtime identity and negative logs required; no historical PASS promotion'],

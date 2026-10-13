@@ -129,6 +129,37 @@ Evidence 分级：Task 保留复现、必要日志、精确 targeted 结果和�
 代表图/保存文件；Milestone 才默认完整 hashes/manifest/精选发布与更广复核。失败日志不可覆盖。
 不删除/弱化断言、不增加无理由 skip、不隐藏 warning，也不因本地证据尚未发布而重复跑全矩阵。
 
+## Feature acceptance 与仓库健康分开判断
+
+Feature v1 Gate 使用自身工作流/依赖、紧邻失败路径与 [Shared Core Smoke](../validation-development.md#shared-core-smoke-与资源隔离)。
+Repository Health 单独报告 HEALTHY、DEGRADED（known unrelated / infra）、BLOCKED（related / unknown）
+或 HEALTHY WITH PARKED QUALIFICATION。不以 Feature PASS 推导仓库全绿，也不以无关旧红灯否定 Feature。
+所有失败仍执行/保留，不 skip、不改断言、不 retry-until-green。归因必须记录 fingerprint、首次证据、
+当前依赖 diff、targeted Gate、是否加剧与精确 evidence identity：
+
+| Failure attribution | 对当前 Feature 的处理 |
+| --- | --- |
+| NEW_RELEVANT_FAILURE | 新发现/引入且影响当前工作流，阻塞并修复 |
+| KNOWN_RELATED_FAILURE | 当前修改相关路径或共享依赖，默认阻塞并调查 |
+| KNOWN_UNRELATED_FAILURE | 只有历史 fingerprint、当前相关依赖未改、表现一致、targeted通过且无加剧证据全部成立时，保留为 DEGRADED，不自动阻塞 v1 |
+| INFRA_FAILURE | 以真实环境/所有权证据区分；修复或 PARKED 明确恢复条件，不冒充产品失败 |
+| UNKNOWN | 保守阻塞；不能为了吞吐改称 unrelated |
+
+运行过全矩阵后按以上规则归因；没有运行的矩阵明确 NOT RUN。共享状态/保存/IPC等 HIGH 风险仍强验证，
+不能用 smoke 降级。同源旧失败不因后来 PASS 被清除，源码未改也不是依赖未改的完整证明。
+
+## 产品节奏与延期
+
+可复现不自动等于当前优先级。P0 数据损坏/安全/原文件覆盖/严重 crash 必须插队；P1 常见主路径、
+核心功能或明显操作错误在当前 Feature 闭合。P2 边缘上下文/低频且有 workaround、P3 polish/极端
+视觉/理论完整性默认允许 DEFERRED。记录 STATUS、SEVERITY、REASON、USER IMPACT、REVISIT WHEN；
+它表示机会成本判断，区别于值得做但缺 Human/upstream/device/contract 的 PARKED，不频繁重入 READY。
+普通 v1 主路径、keyboard/mouse、readonly、必要history/save/reopen、stale与1–2主要失败路径闭合后，
+新非P0/P1边缘项先延期；比较再投入一小时完善旧能力与新增用户能力的实际收益。
+在已授权方向按2–4项用户能力组织短 Product Batch，不为每个小 Task 重排全部 backlog；P0/P1与依赖
+阻碍仍可插队。Strategic Review 关注最近 wall-clock 新增能力、边际收益、P0/P1、无关失败绑架、
+治理成本和下一batch，而不是无限追加工程边界。完成 bounded maintenance 自动返回当前产品batch。
+
 ## 独立审查与返工
 
 外部 ChatGPT 是可选的长期第二 Reviewer，不是测试执行器、产品授权者或事实来源。

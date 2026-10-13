@@ -40,6 +40,15 @@ replacement，并不暴露无法由真实段落endpoints解释的选区；普通
 新Human bounded吞吐维护同时在进行：旧红CI已闭合，不重做；Feature/Health分离、既有smoke组合
 与真实RUN_SERIAL资源审计，完成后返回此产品batch，不开发新框架。
 
+bounded吞吐维护已实测：Shared Core Smoke25.33s（Foundation5/Writer3/Design3），
+独立DPR Go/Find/mouse并发各10/10/18PNG、不同owned Fcitx/无跨目录/实际DPR/hash/cleanup通过；
+完整DPR矩阵并行NOT RUN/不启用，完整GUI suite仍串行。两个独立Python CTest -j1/-j2各2/2，
+0.53/0.52s无实质收益，不改RUN_SERIAL。完整f5 baseline939.08s与各suite耗时已保留。
+历史ff7生产零diff/断言保持且相同SaveAs fingerprint，明确Find限定Feature PASS、Repository
+DEGRADED—KNOWN_UNRELATED；不把新共享diff未知问题归为unrelated。协议新增最小归因、
+DEFERRED/P0-P3/v1退出与产品batch规则；10planner/36recovery/静态链接/Mermaid通过。
+证据 `.local/test-throughput-2026-10-13/`。维护候选仍需push/exact CI SUCCESS；之后继续产品。
+
 当前最高READY转为**表格选择的原生身份/availability与只读边界预检**，不重复页导航实现或
 无变化的Save As全矩阵。`.local/table-selection-preflight-2026-10-13/verification.json` 为PARTIAL：
 真实2x2 SelectTable未改content.xml；Merge保留内容，但Undo把空格P3（Table Contents/Liberation

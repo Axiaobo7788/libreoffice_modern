@@ -117,6 +117,48 @@ full build，完整 CTest 14/14/443.77s + DPR2 33 passed/126.49s，共 634 PNG�
 通过现有 prepare 发布，完整 CLI dry-run NOT RUN。各 Gate 覆盖不同，不以耗时比声称等效。
 当前 full source、runtime、PNG/ODT hash 和负面结果见 STATE；后续仅文档提交不重跑应用。
 
+## Shared Core Smoke 与资源隔离
+
+普通 Feature checkpoint 使用自己的完整相关 suite、代表交互与已有共享不变量 smoke；
+Milestone/HIGH 风险仍按强 Gate。复用原 Qt functions，不拆 executable、不另造 harness：
+
+```sh
+# 先进入受控 private GUI/DBus session；该脚本不创建桌面或操作个人 clipboard。
+# 提供匹配 LM_LO_RUNTIME、LM_RUNTIME_REQUIRE_MANIFEST=1，build 已存在。
+LM_SMOKE_GUI_ISOLATED=1 python3 scripts/agent/run-core-smoke.py \
+  --build-dir out/migration-verification --output .local/new-owned-smoke
+```
+
+脚本拒绝已有 evidence 目录/越界/符号链接，生成受控 fixtures，记录实际 HEAD、patch、binary hash、
+真实 Qt totals 与 wall-clock；失败不重试。依次复用 Foundation 保存/close保护、readonly identity、
+stop/restart，Writer commands/clipboard/Undo/Redo/save/reopen 与 Classic 鼠标格式后真实正文焦点。
+它只证明这些不变量，不判 Feature 完成或 Repository 全绿。`LM_SMOKE_GUI_ISOLATED` 是调用者声明，
+必须随 evidence 核对 private bus、compositor/Fcitx PID、owned profile/cleanup，不能当隔离自动证明。
+2026-10-13 source8854 smoke 实测 **25.33s**：Foundation5、Writer3、Design3 Qt totals全部通过；
+当前完整 baseline sourcef5 CTest **939.08s**。这两者覆盖不同，仅说明普通 checkpoint 可避免无关全量成本。
+
+本轮实际读取 CTest registration/源码并检查资源：
+
+| 范围 | 分类与执行边界 |
+| --- | --- |
+| 同一 GUI/DBus/Fcitx 会话的 architecture/input/A11y/compiled app | MUST_SERIAL：焦点、clipboard、input method/session共享；当前 RUN_SERIAL不放宽，architecture虽未标serial仍按共享桌面串行执行 |
+| 两个 Python publisher/manifest safety | CAN_PARALLEL：各用TemporaryDirectory，无GUI/profile；实际CTest -j1与-j2均2/2，但0.53s→0.52s无实质收益，不为此改CMake |
+| offscreen logic/formatting/render/design-safety完整suite | UNKNOWN整套并行资格：部分有默认固定evidence路径，继承DBus/IME，尚无全suite并发证据；保留RUN_SERIAL，不凭单case放开 |
+| DPR1/2同一现有session/evidence root | MUST_SERIAL：会共享Fcitx/activation与可能相同保存路径；相同binary不是隔离证明 |
+| DPR1/2分别private DBus/KWin/Fcitx/XDG/evidence | 实测两独立private会话并发Go/Find/mouse各10/10、各18新PNG，实际DPR1/2、不同Fcitx PID、图像hash/尺寸/cleanup通过；仅这些functions允许，完整矩阵并行NOT RUN/不启用 |
+
+共享 visual matrix 仅在 shared QML/layout/skin/density/toolbar/focus依赖变化时全跑；Feature matrix
+只覆盖自身 desktop/narrow/readonly/keyboard/必要DPR，未改视觉依赖不重做所有历史功能图。
+真实历史归因示例：source9ef及ff7 failure-only diagnostics的完整软件DPR2均64/65，
+相同SaveAs profile.odt/Ready/count138 fingerprint；ff7生产依赖零变化、原断言保留，Find自身
+相关用例通过。因此限定Find/diagnostic gate PASS，与 Repository DEGRADED（KNOWN_UNRELATED_FAILURE）
+并存。不能把此结论自动推广给修改了共享backend/QML的新diff；这些仍先RELATED/UNKNOWN调查。
+完整哈希与Git diff证明在 `historical-failure-attribution.json`，原失败继续保留。
+
+最新suite wall-clock/对比/失败归因在 `.local/test-throughput-2026-10-13/`；保留完整f5基线。
+同一suite无相应功能增长却增长超过20%只提示调查，不能按环境波动自动 FAIL/放宽 deadline。
+函数级选择已可隔离Feature，当前Formatting283.36s未超过5分钟，不做无实测收益的大型拆suite。
+
 ## 所有权、线程和退出
 
 | 所在位置 | 责任及对象 |

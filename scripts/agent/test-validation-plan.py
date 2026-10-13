@@ -49,6 +49,8 @@ class PlannerTests(unittest.TestCase):
         for row in replay():
             with self.subTest(change=row['historicalChange']):
                 self.assertEqual(row['judgement'], 'PASS', row['plan'])
+                smoke = any('scripts/agent/run-core-smoke.py' in command for command in row['plan']['commands'])
+                self.assertEqual(smoke, row['expectedGate'] == 'FEATURE')
 
     def test_registry_shared_change_cannot_be_local(self):
         text = (ROOT/'commands/CommandRegistry.cpp').read_text()
@@ -78,7 +80,11 @@ class PlannerTests(unittest.TestCase):
         self.assertIsNotNone(match)
         deadline = int(match[1])
         self.assertGreater(deadline, 1)
-        self.assertTrue(planner.formatting_timeout_only(text, text))
+        self.assertFalse(planner.formatting_timeout_only(text, text))
+        # Keeping the deadline is allowed for a real comment-only diff, but
+        # an ineffective replacement must never claim a timeout increase.
+        self.assertFalse(planner.formatting_timeout_only(text, text.replace(match[0], match[0])))
+        self.assertTrue(planner.formatting_timeout_only(text, text + '\n# Keep the actual deadline.\n'))
         for value, accepted in ((deadline + 10, True), (deadline - 1, False)):
             with self.subTest(deadline=value):
                 changed = text[:match.start(1)] + str(value) + text[match.end(1):]
