@@ -584,8 +584,9 @@ ODF oracle. Cross-paragraph/protected/RTL/table contexts remain outside this bou
 
 Selected Writer table cells can retain a collapsed focused-paragraph snapshot in Dev25.8.3.2.
 The real native selection type therefore independently fences insertion and cursor-adjacent replacement.
-An unrepresented table/complex selection exposes unavailable text context; ordinary observed within-paragraph
-text selections remain usable. This rejects stale queued requests before mutation without clearing dirty
+The worker carries nativeSelectionType separately from focused-paragraph content; the frontend never
+treats an unrepresented table/complex selection as a collapsed insertion cursor. Formatting state remains
+usable for ordinary selections; the independent fresh native guard still rejects insertion/replacement. This rejects stale queued requests before mutation without clearing dirty
 optimistically. The controlled pre-fix typed1x1 insert erased A1/B1 text; the saved negative ODF and strict
 exact-content oracle remain in `.local/table-selection-preflight-2026-10-13/`. No Merge/SelectTable UI is
 opened by this safety fix. Targeted native table preservation and existing selected Go/Find guards pass;

@@ -40,6 +40,15 @@ replacement，并不暴露无法由真实段落endpoints解释的选区；普通
 新Human bounded吞吐维护同时在进行：旧红CI已闭合，不重做；Feature/Health分离、既有smoke组合
 与真实RUN_SERIAL资源审计，完成后返回此产品batch，不开发新框架。
 
+后续HIGH source9b实际出现NEW_RELEVANT_FAILURE：过宽的paragraph context禁用伤及
+字体控件，Design原300秒超时，architecture通过；已按实际PID/cwd停止该owned CTest，
+完整回归NOT COMPLETED，private DBus/KWin/Fcitx/mount cleanup验证通过。负例与归因在
+`test-throughput-2026-10-13/high/`。不能据此推送或改称unrelated。修正将nativeSelectionType
+独立附加到应用text-context JSON；保留段落状态供格式控件使用，frontend collapsed插入资格与
+helper insertion/replacement/Go fresh fence分别核对实际kind。修正后的Logic6/6、相关UI13/13
+（37.79s，含字体/样式/列表/行距/切文档/四Go场景）通过；原数据丢失负例与oracle保持。
+完整修正候选Gate仍待执行，不把专项冒充全量。
+
 bounded吞吐维护已实测：Shared Core Smoke25.33s（Foundation5/Writer3/Design3），
 独立DPR Go/Find/mouse并发各10/10/18PNG、不同owned Fcitx/无跨目录/实际DPR/hash/cleanup通过；
 完整DPR矩阵并行NOT RUN/不启用，完整GUI suite仍串行。两个独立Python CTest -j1/-j2各2/2，

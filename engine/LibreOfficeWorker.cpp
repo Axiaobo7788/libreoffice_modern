@@ -355,27 +355,18 @@ void LibreOfficeWorker::refreshTextContext() {
   }
   char *paragraph = d->pClass->getA11yFocusedParagraph(d);
   const QByteArray payload(paragraph ? paragraph : "");
-  const auto object = QJsonDocument::fromJson(payload).object();
+  auto object = QJsonDocument::fromJson(payload).object();
   // A selected table can retain a collapsed focused-paragraph snapshot.
-  // Do not expose that stale paragraph as a safe insertion/replacement cursor.
-  // Ordinary within-paragraph selections retain their actual anchor/endpoints.
-  bool startOk = false, endOk = false;
-  const int start = object.value("start").toVariant().toInt(&startOk);
-  const int end = object.value("end").toVariant().toInt(&endOk);
-  const bool paragraphSelection = startOk && endOk && start >= 0 && end >= 0 &&
-      start != end && start <= object.value("content").toString().size() &&
-      end <= object.value("content").toString().size() && end == d->pClass->getA11yCaretPosition(d);
+  // Carry the actual kind separately: formatting remains usable on selected
+  // text, but a stale collapsed snapshot cannot prove safe insertion.
   const int selectionType = LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
       ? d->pClass->getSelectionType(d) : LOK_SELTYPE_COMPLEX;
-  if (selectionType != LOK_SELTYPE_NONE &&
-      (selectionType != LOK_SELTYPE_TEXT || !paragraphSelection)) {
-    free(paragraph); emit textContext(m_epoch, {}, -1); return;
-  }
+  object.insert("nativeSelectionType", selectionType);
   // The listener's construction defaults (empty content, position 0) do not
   // prove an empty document paragraph. Until real focus/caret or nonempty
   // native context is observed, expose context as unavailable.
   m_textContextKnown |= !object.value("content").toString().isEmpty();
-  emit textContext(m_epoch, m_textContextKnown ? payload : QByteArray(),
+  emit textContext(m_epoch, m_textContextKnown ? QJsonDocument(object).toJson(QJsonDocument::Compact) : QByteArray(),
                    m_textContextKnown ? d->pClass->getA11yCaretPosition(d)
                                       : -1);
   free(paragraph);
@@ -584,9 +575,11 @@ void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
   bool startOk = false, endOk = false;
   const int start = paragraph.value("start").toVariant().toInt(&startOk);
   const int end = paragraph.value("end").toVariant().toInt(&endOk);
-  const bool collapsed = startOk && endOk && (anchor == -1 || anchor == cursor) &&
+  const int selectionType = LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+      ? d->pClass->getSelectionType(d) : LOK_SELTYPE_COMPLEX;
+  const bool collapsed = selectionType == LOK_SELTYPE_NONE && startOk && endOk && (anchor == -1 || anchor == cursor) &&
       ((start == -1 && end == -1) || (start == cursor && end == cursor));
-  const bool selection = startOk && endOk && anchor >= 0 && anchor <= text.size() &&
+  const bool selection = selectionType == LOK_SELTYPE_TEXT && startOk && endOk && anchor != cursor && anchor >= 0 && anchor <= text.size() &&
       start == anchor && end == cursor;
   if (!paragraph.contains("content") || paragraph.value("content").toString() != text ||
       cursor < 0 || cursor > text.size() || d->pClass->getA11yCaretPosition(d) != cursor ||

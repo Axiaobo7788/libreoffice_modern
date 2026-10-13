@@ -283,13 +283,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto start =
                 object.value("start").toVariant().toInt(&startOk);
             const auto end = object.value("end").toVariant().toInt(&endOk);
+            bool selectionKindOk = false;
+            const int selectionKind = object.value("nativeSelectionType").toVariant().toInt(&selectionKindOk);
             // boost property_tree serializes numeric values as JSON strings.
             // start carries the anchor and end the caret, including backwards
             // selection.
             m_selectionValid = startOk && endOk && start >= 0 && end >= 0 &&
                                start <= m_contextText.size() &&
-                               end <= m_contextText.size() && end == cursor;
-            m_contextNoSelection = startOk && endOk &&
+                               end <= m_contextText.size() && end == cursor && selectionKindOk &&
+                               (selectionKind == LOK_SELTYPE_NONE ||
+                                (selectionKind == LOK_SELTYPE_TEXT && start != end));
+            m_contextNoSelection = selectionKindOk && selectionKind == LOK_SELTYPE_NONE && startOk && endOk &&
                 ((start == -1 && end == -1) || (start == cursor && end == cursor));
             m_contextAnchor = m_selectionValid ? start : cursor;
             m_contextValid = object.contains("content") && cursor >= 0 &&

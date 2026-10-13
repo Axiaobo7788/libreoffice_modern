@@ -66,6 +66,7 @@ private slots:
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
     const auto text = session->surroundingText(); const int cursor = session->cursorPosition();
     const auto epoch = session->documentEpoch();
+    const auto caret = session->caret();
     from = results.size();
     // This setup command has no production UI mapping yet. Bypass only its
     // speculative frontend edit intent; the native selection and fences are real.
@@ -78,7 +79,8 @@ private slots:
     QVERIFY(selection.last()[0].toString().contains("A1 中文") && selection.last()[0].toString().contains("B1 value"));
     // Core's focused paragraph still claims a collapsed A1 cursor although
     // the actual selection covers all cells. Exercise the real native fence.
-    QTRY_VERIFY(!session->textContextValid());
+    QTRY_VERIFY(session->textContextValid());
+    QVERIFY(!session->textSelectionValid());
     QVERIFY(!session->tableInsertionAvailable());
     QVERIFY(!session->dirty());
     from = results.size(); QVERIFY(!session->insertTable(1, 1, epoch));
@@ -94,6 +96,12 @@ private slots:
       session->m_engine->replaceTextContext(text, cursor, 0, 0, "NOT INSERTED", 0);
     });
     QTRY_COMPARE_WITH_TIMEOUT(replacement.size(), 1, 10000);
+    QSignalSpy navigation(session->m_engine, &lm::LibreOfficeEngine::pageNavigationResult);
+    QMetaObject::invokeMethod(session->m_engine, [this, text, cursor, epoch, caret] {
+      session->m_engine->goToPage(1, text, cursor, caret, epoch, 997, cursor);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(navigation.size(), 1, 10000);
+    QVERIFY(!navigation.last()[6].toString().isEmpty());
     session->save(QUrl::fromLocalFile(after)); QTRY_COMPARE(saved.size(), 2);
     QVERIFY(saved.last()[0].toBool());
     if (const auto output = qEnvironmentVariable("LM_FORMATTING_EVIDENCE"); !output.isEmpty()) {
