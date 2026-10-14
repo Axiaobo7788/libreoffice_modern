@@ -1946,6 +1946,84 @@ private slots:
     QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QCOMPARE(bytes(readonly),readonlyBytes);QVERIFY(!session->dirty());
     capture("classic-page-count-field-readonly");
   }
+  void classicFixedDateFieldWorkflow() {
+    configure(0,1,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI fixed date field",source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    const auto receipt=[&](int from){for(int i=from;i<results.size();++i){const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r.value("commandName")==".uno:InsertDateField")return r;}return QJsonObject();};
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("fixed-date-field-failure");
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    auto *action=commands->get("writer.insertFixedDateField");
+    QVERIFY(action && action->uno==".uno:InsertDateField" && !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->fixedDateFieldAvailable());
+    const auto baselineParagraph=session->surroundingText();const auto baselineCursor=session->cursorPosition();QVERIFY(!baselineParagraph.isEmpty());QVERIFY(baselineCursor>=0 && baselineCursor<=baselineParagraph.size());
+    auto *fieldTool=findItem("classic-reference-.uno:InsertFieldCtrl");QVERIFY(fieldTool && fieldTool->isEnabled());
+    auto *fieldAccessible=QAccessible::queryAccessibleInterface(fieldTool);QVERIFY(fieldAccessible);
+    QCOMPARE(fieldAccessible->text(QAccessible::Name),QString("Field"));QVERIFY(!fieldAccessible->state().disabled);
+    const auto pageEntry=[&](QQuickItem *&entry){
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();list->setProperty("currentIndex",3);
+      entry=nullptr;QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>()) && entry->objectName()=="classic-menu-entry-writer.insertFixedDateField");
+    };
+    capture("classic-fixed-date-field-toolbar");pressRenderedButton(fieldTool);
+    QQuickItem *entry=nullptr;pageEntry(entry);auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    auto *menuList=findItem("classicMenuEntries");QVERIFY(menuList && menuList->hasActiveFocus());
+    QCOMPARE(entryAccessible->text(QAccessible::Name),QString("Date (fixed)"));
+    const auto count=results.size(),triggerCount=triggered.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(!receipt(count).isEmpty(),10000);QCOMPARE(receipt(count).value("success"),QJsonValue(true));
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertFixedDateField"));
+    QTRY_VERIFY(document->hasActiveFocus());QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QString appliedParagraph;QTRY_VERIFY((appliedParagraph=session->surroundingText()).size()>baselineParagraph.size());const auto insertedLength=appliedParagraph.size()-baselineParagraph.size();QCOMPARE(appliedParagraph.left(baselineCursor),baselineParagraph.left(baselineCursor));QCOMPARE(appliedParagraph.mid(baselineCursor+insertedLength),baselineParagraph.mid(baselineCursor));const auto fieldText=appliedParagraph.mid(baselineCursor,insertedLength);QVERIFY(!fieldText.isEmpty());QCOMPARE(session->cursorPosition(),baselineCursor+insertedLength);capture("classic-fixed-date-field-applied");
+    QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),baselineParagraph);QTRY_VERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else {pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    openInsert();auto *insertList=findItem("classicMenuEntries");QVERIFY(insertList);QQuickItem *fieldMenu=nullptr;
+    for(int i=0;i<insertList->property("count").toInt() && !fieldMenu;++i){
+      insertList->setProperty("currentIndex",i);QCoreApplication::processEvents();
+      auto *candidate=insertList->property("currentItem").value<QQuickItem *>();
+      if(candidate && candidate->objectName()=="classic-menu-entry-.uno:InsertFieldCtrl")fieldMenu=candidate;
+    }
+    QVERIFY(fieldMenu);
+    fieldAccessible=QAccessible::queryAccessibleInterface(fieldMenu);QVERIFY(fieldAccessible && !fieldAccessible->state().disabled);
+    insertList->forceActiveFocus();QTRY_VERIFY(insertList->hasActiveFocus());QTest::keyClick(window,Qt::Key_Return);
+    pageEntry(entry);entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    const auto second=results.size();capture("classic-fixed-date-field-menu");pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(!receipt(second).isEmpty(),10000);QCOMPARE(receipt(second).value("success"),QJsonValue(true));
+    QTRY_COMPARE(session->surroundingText(),appliedParagraph);
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(!session->dirty());
+
+    // Deferred popup dispatch belongs to the document epoch that opened it.
+    document->forceActiveFocus();pressRenderedButton(fieldTool);pageEntry(entry);auto *chrome=findItem("classicChrome");QVERIFY(chrome);
+    const auto beforeStale=triggered.size();const auto item=scriptVariant(entry->property("modelData"));
+    QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,item)));
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTest::qWait(50);
+    QCOMPARE(triggered.size(),beforeStale);QVERIFY(!session->dirty());QCOMPARE(bytes(source),original);
+
+    const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+      {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+    QTRY_VERIFY(!action->enabled && !session->fixedDateFieldAvailable());
+    pressRenderedButton(fieldTool);pageEntry(entry);QVERIFY(!entry->isEnabled());entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && entryAccessible->state().disabled);
+    QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QCOMPARE(bytes(readonly),readonlyBytes);QVERIFY(!session->dirty());
+    capture("classic-fixed-date-field-readonly");
+  }
   void classicBookmarkWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;

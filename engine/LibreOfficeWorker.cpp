@@ -466,6 +466,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && (uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
+                      uno == ".uno:InsertDateField" ||
                       uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_noteCommandsEnabled.insert(uno);
       else c->engine->m_noteCommandsEnabled.remove(uno);
@@ -1042,7 +1043,8 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     invalidateTableTextContext();
   }
   if (uno == ".uno:InsertPageNumberField" ||
-      uno == ".uno:InsertPageCountField" || uno == ".uno:InsertFootnote" ||
+      uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
+      uno == ".uno:InsertFootnote" ||
       uno == ".uno:InsertEndnote") {
     auto error = (!validatedAutomaticContent || !args.isEmpty() ||
                   !m_noteCommandsEnabled.contains(uno) ||
