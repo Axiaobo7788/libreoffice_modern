@@ -917,3 +917,31 @@ comment UI **4/4**、七张截图。首轮 applied screenshot 在新的 tile bat
 保留为 negative evidence，不计 PASS。当前 v1 只闭合插入；批注列表/气泡、导航、编辑、删除、resolve、
 thread、profile identity、复杂/保护上下文和 Track Changes 尚未实现。下一 READY 是利用真实
 COMMENT callback/catalogue 证据建立可见列表与导航契约；完整 Comments、Classic、Writer 继续 PARTIAL。
+
+### Comment catalogue and navigation v1 — 2026-10-14
+
+Writer 25.8.3.2 的 `.uno:ViewAnnotations` / `getPostIts` 提供当前文档的原生批注集合；应用将其作为
+catalogue 事实来源，并在 `LOK_CALLBACK_COMMENT` 后重新查询，而不是从插入历史、文件名或当前
+selection 推导列表。parser 采用 4 MiB、4096 comments、字段长度与 geometry 数量预算，任一损坏条目
+都会原子拒绝整批；批注 HTML 只转换成 inert plain text，不作为 QML rich text 执行。
+
+`DocumentSession::goToComment(id, catalogueGeneration, epoch)` 是内部 typed API，不伪装成
+Command Registry 或猜测 `.uno` 导航参数。comment id 只在当前 epoch catalogue 内有效；session/helper
+共同校验 epoch、catalogue generation、ticket 和重新查询后的 exact id。worker 使用第一个原生 text
+range，缺失时使用 anchor rectangle，并通过文档内部 mouse action 定位；返回后还验证 Undo/Redo 数量
+没有改变。stale/late result、catalogue invalidation、helper disconnect/restart 和同步 reentrancy 都会清理
+in-flight 状态。只读文档允许导航，但 dirty 与历史保持不变。
+
+Classic Sidebar 的 Comments deck 现在显示实际作者、日期、resolved 标记和正文，支持 mouse 与 Space
+激活、焦点返回文档、Tooltip 和 `Accessible.name`；没有批注时显示明确空状态。exact source
+`5febd9236541dfce366b8d3367c7469275e4fe20` 的 parser/workflow/crash **6/6**、完整
+writer-formatting **57/57**、Shared Core Smoke **4/4**；软件 DPR1 完整 **96/96**、531 captures，
+DPR2 完整运行 **95/96** 只复现 PARKED Save As picker，显式排除该函数后 **95/95**、520 captures；
+两档 report source identity 一致且零 QML warning。exact-source 完整注册 CTest **17/18**，唯一失败
+仍是该 picker；更早 candidate 发现的陈旧 Fcitx 断言已修正，当前 architecture-runtime PASS，独立
+**14/14** 证据仍保留。
+
+本 v1 只闭合 catalogue/list/navigation。原生气泡视觉、编辑、删除、reply、resolve、thread/profile
+identity、保护/复杂选区与 Track Changes 仍为 DEFERRED / NOT IMPLEMENTED；完整 Comments、Classic、
+Writer 继续 **PARTIAL**。下一 READY 是 Comment delete native contract preflight，必须先证明 target 参数、
+Remove callback 与 catalogue/Undo/save identity，不能以列表行号或 guessed UNO 参数删除。

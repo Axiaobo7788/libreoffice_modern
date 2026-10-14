@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 审计引用 | HEAD |
 | --- | --- |
-| origin/main | `ba16bfa4be34b66fc498fcb7b72adfd960aa5a35` |
+| origin/main | `db211c5a8e94dedeeb1998ff37f8e3479faa8bf4` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,16 +21,22 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`3d897e9221e0121290ffb55699ac1896a086a984`。
-最新验证记录：`.local/comment-feature-2026-10-14/verification.json`（SHA256
-`03e3f96aaf1e0ae4bba8a357827c0db4940d16314dc983e89bf40264ae4213b9`）。
+最新验证应用 source：`5febd9236541dfce366b8d3367c7469275e4fe20`。
+最新验证记录：`.local/comment-navigation-feature-2026-10-14/verification.json`（SHA256
+`3d7532401a4219e941349dc4b1f4c7857f094e0b2f5a9626ef659c96923b8df0`）。
 
-- Comment checkpoint hosted Static quality：**SUCCESS**，exact HEAD `ba16bfa4`，run `38535793116`。
-- 最新精确应用 source 完整注册 CTest：**18/18**（1097.64s）；软件 DPR1 Design Lab **96/96**、527 captures；DPR2 完整运行 **95/96** 仅复现 PARKED Save As picker，
-  排除该用例后 **95/95**、516 captures；两档均零 QML warning。首次错误替换 live Wayland runtime 目录导致九个 GUI
-  binary 启动失败，修正调用后对应 10/10 通过；负例仍保留。
-- 当前 Comment insertion v1：**FEATURE GATE PASS**。Qt Quick Save As picker 的历史
-  **PARKED / HUMAN** 失败未被本功能修改，也未用本次 PASS 改写。
+- 上一 Comment insertion checkpoint hosted Static quality：**SUCCESS**，exact HEAD `db211c5a`；当前
+  comment catalogue/navigation checkpoint 尚待 FF push 与 exact HEAD hosted CI。
+- 当前 exact-source comment parser/workflow/crash **6/6**，Classic toolbar/sidebar mouse 与
+  Insert menu Return 在软件 DPR1/DPR2 各 **4/4**、各 11 captures，report source 均为 `5febd923`，
+  QML warnings 为零；Shared Core Smoke **4/4**（205.83s）。
+- 完整 writer-formatting **57/57**（365.70s）。当前 exact-source 完整注册 CTest **17/18**
+  （1076.90s），唯一失败是未改动且已 PARKED 的 Save As picker；软件 DPR1 完整 **96/96**、
+  531 captures，DPR2 完整运行 **95/96** 只复现该 picker，显式排除后 **95/95**、520 captures，
+  两档 report source 均为 `5febd923` 且零 QML warning。更早 candidate 暴露的陈旧 Fcitx 断言已修正，
+  当前 `architecture-runtime` PASS，独立 **14/14** 与 Shared Core Smoke 都保留。
+- 当前 Comment catalogue/navigation v1：**FEATURE GATE PASS**；Repository Health 为
+  **DEGRADED / KNOWN UNRELATED FAILURE**。没有把 Save As 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
 
@@ -62,32 +68,35 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 **Current Product Batch：comment visibility and management。**
 
-**刚完成 Feature：bounded Comment insertion v1 DONE。** 原 Standard/Insert 入口、typed text/author、
-折叠光标/同段选区、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart、ODF identity、
-mouse/keyboard/focus/Accessible 已闭合。该结论不代表注释气泡、列表、导航、编辑/删除或 Track Changes
+**刚完成 Feature：bounded Comment catalogue/list/navigation v1 DONE。** 打开既有批注文档时从
+`getPostIts` 获得有界原生 catalogue，COMMENT callback 后重取权威列表；Qt Classic Comments sidebar
+显示 inert plain text、作者、日期与 resolved 标记。导航使用 epoch-local id、catalogue generation、ticket、
+原生 comment geometry 和内部 mouse action，覆盖 stale/late、只读、helper disconnect/restart、dirty/history
+不变以及 mouse/Space/focus/Accessible。该结论不代表气泡视觉、编辑/删除/reply/resolve 或 Track Changes
 已经完成。
 
-**Highest READY：可见 Comment list / navigation native contract preflight。** 先复用已验证的
-`LOK_CALLBACK_COMMENT` Add/Remove payload，核对打开含既有批注文档时的初始 catalogue、定位 identity、
-显示/隐藏与选择行为，确定 Qt Classic 能否提供可信的可见批注列表和跳转；没有可靠初始枚举或定位
-契约时 PARKED，不以文件名、当前 selection 或插入时临时缓存伪造。编辑/删除和 Track Changes 分开调度。
+**Highest READY：Comment delete native contract preflight。** 先用固定 Writer 25.8.3.2 源码、真实
+COMMENT Remove callback 与当前 catalogue identity 核实原命令、目标参数和成功证据；没有可靠 target
+identity 或删除回执时 PARKED，不以当前 selection、列表行号或猜测的 UNO 参数删除。resolve/reply/edit
+和 Track Changes 分开调度。
 
 ## 最新 Feature 验证摘要
 
-Comment insertion product commit `a7db00d`，evidence-sync test commit `3d897e9`：
+Comment catalogue/navigation product commit `5febd92`：
 
-- 固定源码与 runtime 证明 `.uno:InsertAnnotation` 的有界参数为 `Text:string`、`Author:string`；该 Core
-  即使真实插入也返回 `success=false`，实现只接受 matching `LOK_CALLBACK_COMMENT action=Add` 作为
-  成功确认，不把假阴性规则推广到其它 UNO。
-- collapsed / backward selected-text 两条真实流程覆盖 stale epoch/generation、raw dispatch rejection、
-  Unicode/emoji、Undo/Redo、dirty、五阶段 ODF、readonly bytes 和 helper kill/restart；selected ODF 含
-  唯一 `office:annotation-end`，collapsed 不含。
-- targeted formatting **5/5**；exact-source QML comment toolbar mouse 与 Insert menu Return **4/4**，
-  七张受控截图、焦点与 Accessible 通过。首次 applied 截图早于 tile 刷新，测试现等待新的 completed
-  tile batch；重跑两条画布都显示正文。report identity 为 `3d897e9`（产品 source `a7db00d` + tile-settle test）。
-- 精确 source 完整注册 CTest **18/18**（1097.64s）；软件 DPR1 Design Lab **96/96**、527 captures；DPR2 完整运行 **95/96** 仅复现 PARKED Save As picker，
-  排除该用例后 **95/95**、516 captures；两档均零 QML warning。缺 runtime、literal `$PWD`、一次编译类型推导及
-  错误 Wayland runtime 调用都作为 negative evidence 保留，不计入 PASS。
+- parser 对 `.uno:ViewAnnotations` / `getPostIts` 执行 4 MiB、4096 comments、字段与几何预算；任一坏条目
+  原子拒绝整批。真实 HTML 经 `QTextDocumentFragment` 转成 inert plain text，不把批注正文当 QML rich text。
+- document/session/helper 共用 epoch、catalogue generation、comment id 与 navigation ticket；worker 在跳转前
+  重取 catalogue，使用第一 text range 或 anchor rect，导航后验证 Undo/Redo 数未变。late result、Undo/Redo
+  期间早到 COMMENT callback 和 helper 断连均有显式收敛。
+- targeted parser/workflow/crash **6/6**；完整 writer-formatting **57/57**；Shared Core Smoke **4/4**。
+  软件 DPR1 完整 **96/96**、531 captures；DPR2 显式排除唯一 PARKED picker 后 **95/95**、520 captures；
+  两档 report source 均为 `5febd923` 且零 QML warning。实际列表、mouse/Space、focus restore、Tooltip、
+  Accessible.name 与 readonly 通过。
+- exact-source 完整注册 CTest **17/18**，唯一 Save As 负例继续 PARKED；陈旧 Fcitx 断言修正后当前
+  architecture-runtime PASS。原始失败、parser
+  partial-output、真实 HTML parse、same-caret timeout、stale catalogue、瞬态 history 等负证据都保留在
+  verification，不用后来 PASS 覆盖。
 - runtime 为受 manifest 约束的 LibreOffice 25.8.3.2，revision
   `f48bd21f0489d28f4f451a509acef89aa58e9c24`。
 
@@ -103,7 +112,8 @@ Comment insertion product commit `a7db00d`，evidence-sync test commit `3d897e9`
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
-| DEFERRED | Comment profile author identity、气泡样式、编辑/删除/resolve/线程、跨段/保护/复杂选区 | bounded insertion v1 已闭合；先完成可见列表与定位契约，再按用户价值拆分管理能力 |
+| READY | Comment delete native contract | 固定源码、真实 Remove callback、target identity 和历史/保存边界可机器验证；不猜 UNO 参数 |
+| DEFERRED | Comment profile author identity、气泡样式、编辑/resolve/reply/线程、跨段/保护/复杂选区 | catalogue/navigation v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
@@ -131,9 +141,8 @@ smoke 和相关 DPR2，同时可避免每个相邻 Feature 重复 full CTest/全
 
 ## Remainder Audit
 
-战略复盘：Comment insertion 已把 comments 从完全缺失推进到可保存、可撤销的真实 mutation，但当前
-画布没有可见批注列表/气泡，用户无法可靠重访或管理已有批注，因此 Milestone 仍远未完成。当前三个
-产品瓶颈是 comments 的可见性/管理、Track Changes 完全缺失、page/header/footer 文档结构入口缺失；
-完整 Classic Human 视觉验收是独立门禁。当前仍有 machine-actionable READY：Comment catalogue 与
-navigation contract preflight。Reviewer、Human 视觉、Save As 和 Merge 的 PARKED 边界均不阻塞该工作；
-push 或 CI SUCCESS 不是自治完成。
+战略复盘：Comments 已从只会插入推进到可保存、可撤销、可从真实 catalogue 重访和导航；用户仍不能
+删除、编辑、resolve 或回复，Track Changes 也完全缺失，因此 Milestone 仍未完成。当前三个产品瓶颈是
+comment management、Track Changes、page/header/footer 文档结构入口；完整 Classic Human 视觉验收是
+独立门禁。当前仍有 machine-actionable READY：Comment delete native contract preflight。Reviewer、
+Human 视觉、Save As 和 Merge 的 PARKED 边界均不阻塞该工作；push 或 CI SUCCESS 不是自治完成。
