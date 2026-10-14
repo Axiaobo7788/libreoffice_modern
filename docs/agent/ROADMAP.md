@@ -27,7 +27,7 @@ flowchart TD
     Find["IN PROGRESS: literal Find / 跨页焦点 / 重复Home-End已修复 / GoToPage真实页API/UI与f5 CTest通过 / DPR2旧SaveAs PARKED"]
     TableManagement["IN PROGRESS: Cell-Row-Column-Table单层选择v1已验证 / Merge历史负例PARKED"]
     Notes["DONE: Notes/Bookmark/Hyperlink/页码Reference普通v1机器闭环"]
-    Review["IN PROGRESS: Comment insertion + catalogue/navigation v1 DONE / 删除READY / Track Changes仍PLANNED"]
+    Review["IN PROGRESS: Comment insertion + catalogue/navigation + 单条删除 v1 DONE / resolve READY / Track Changes仍PLANNED"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
