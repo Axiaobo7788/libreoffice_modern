@@ -1035,7 +1035,7 @@ Redo 与 clean-state boundary。ignored 摘要位于
 固定 Writer 25.8.3.2 的 `sw/uiconfig/swriter/popupmenu/insertfield.xml` 将
 `.uno:InsertPageNumberField` 放在 Field popup 第一项；`WriterCommands.xcu` 给出 `Page Number Field`
 标签，同版本 SDI/handler 证明命令无参数。Qt 现在在原 Standard `Field` dropdown 和
-`Insert > Field` 子菜单中连接唯一 registry command；Page Count、Date/Time、Title、Author、Subject 与
+`Insert > Field` 子菜单中连接唯一 registry command；Date/Time、Title、Author、Subject 与
 More Fields 保持可见 disabled fixture，没有从相邻命令猜测契约。
 
 typed API 同时校验 document epoch、原生 enabled 状态、writable exact paragraph/caret context 和单一
@@ -1053,5 +1053,27 @@ QTRY 级联失败保留为 negative evidence；修正后受影响函数 7/7 与�
 
 ignored evidence 位于 `.local/page-number-field-feature-2026-10-15/verification.json`（SHA256
 `314da90a9bee43dfeaf5b736e9afdb65a0473c4ae25413f7d65e889ab142a587`）。该 Feature 不代表 Page Number
-Wizard、Header/Footer、Page Count、其它动态 fields 或完整 Page Structure 已完成；下一 READY 是
-`.uno:InsertPageCountField` 的独立 native contract preflight。
+Wizard、Header/Footer、其它动态 fields 或完整 Page Structure 已完成。
+
+### Automatic Page Count Field v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 的 `insertfield.xml` 将 `.uno:InsertPageCountField` 放在 Field popup 第二项；
+`WriterCommands.xcu` 给出 `Page ~Count` 标签，同版本 SDI/handler 证明命令无参数并使用文档统计页数字段。
+Qt 现在在原 Standard `Field` dropdown 和 `Insert > Field` 子菜单中连接唯一 registry command；Page Count
+In Range 与其余未验证条目保持可见 disabled fixture，没有从 Page Number 的相邻位置继承命令契约。
+
+typed API 校验 document epoch、原生 enabled 状态、writable exact paragraph/caret context，并与其它自动内容
+插入共享单一 pending intent；generic raw dispatch 只接受空参数并重定向 typed path，JSON 参数全部拒绝。
+helper disconnect/restart、stale document 与 readonly 均不会产生 mutation、dirty 或 history 污染。
+
+真实 ODT oracle 证明 baseline/Undo 没有页数字段，applied/Redo/reopened 恰有一个
+`<text:page-count>`；Undo/Redo 对应的 `content.xml` 哈希一致，readonly bytes 不变。Classic 实际路径覆盖
+toolbar mouse、菜单 keyboard/mouse、focus restore、Accessible name/disabled 与 document-switch stale action。
+产品提交 `1c3e0f3` 的 targeted native **5/5**、Classic DPR1/2 各 **3/3**；完整 CTest **17/18**，唯一失败
+仍为已独立 PARKED 的 Qt Quick Save As picker。排除该单函数后的软件 DPR1/2 各 **99/99**、535 captures，
+两档零 QML warning。
+
+ignored evidence 位于 `.local/page-count-field-feature-2026-10-15/verification.json`（SHA256
+`ee2f3bc4c8cd1cafb761943b77e93723f55b97c116d862002172a775185eeb76`）。该 Feature 不代表 Page Count In
+Range、其它动态 fields、Header/Footer 或完整 Page Structure 已完成；下一 READY 是
+`.uno:InsertPageCountInRangeField` 的独立 native contract preflight。
