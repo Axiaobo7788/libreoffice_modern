@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `36ee595a45b0bcca99c2b154c85a299645ca45a5`（最新验证应用 source；后续仅文档提交可为正常后代） |
+| origin/main | `36ee595a45b0bcca99c2b154c85a299645ca45a5` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -23,10 +23,10 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 最新验证应用 source：`36ee595a45b0bcca99c2b154c85a299645ca45a5`。
 最新验证记录：`.local/track-changes-feature-2026-10-15/verification.json`（SHA256
-`3ee533762fa470c0fe09a3d9412696f1eb07c4a0427e0c5fb4733d478cb98bb3`）。
+`3ebf375a534f9bf2e962fa9d53dd9b5028e439e27719b79aa9a0a2dce37bd16f`）。
 
-- Track Changes 产品提交 `36ee595` 已通过本地 Feature Gate，尚待本 checkpoint 的文档提交、FF push 与
-  exact-head hosted CI。真实 typed catalogue/navigation/Accept/Reject、Undo/Redo、dirty、save/reopen、readonly、
+- Track Changes 产品提交 `36ee595` 与 checkpoint 文档 `88d2020` 已 FF push；exact-head hosted Static
+  quality run `38609779899` **SUCCESS**。真实 typed catalogue/navigation/Accept/Reject、Undo/Redo、dirty、save/reopen、readonly、
   stale/helper crash/restart、原 Classic 菜单与 Sidebar 均已验证；完整 Review/Writer 继续 PARTIAL。
 - exact-source targeted native **6/6**、Classic UI **6/6**；完整 CTest **18/18**（779.99s）；软件 DPR1
   **98/98**、538 captures；DPR2 排除同一 PARKED Save As picker 后 **97/97**、527 captures。两档 report
@@ -35,6 +35,9 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
   suites 并行，共享 Wayland/DBus/Fcitx 组以 `lm_wayland_session` + `PROCESSORS 4` 独占执行。正确的
   private DBus/KWin/Fcitx exact-source CTest **18/18**（778.93s），相对 1076.90s 基线降低 27.7%。
   首个跨组并发候选的 Fcitx/focus 失败和共享桌面焦点负例均保留，未重试成 PASS。
+- recovery audit 现同时 fail-closed 验证历史 schema 1 与当前 `strongGate` schema 2；schema 2 不需要伪造
+  顶层 `ctest`，仍核对 CTest suite/总数、targeted/官方来源哈希、两档 report、1065 张 PNG 哈希/尺寸、
+  QML warnings、DPR exclusion 覆盖与 source identity。故障注入 **43/43**、full recovery VERIFIED。
 - exact-source 软件 DPR1 **96/96**、531 captures、零 unexpected warning；DPR2 排除同一 PARKED picker
   后 **95/95**、520 captures，但 `DelegateModel::cancel` warning 在并发与串行 fallback 都出现。
   因此完整 DPR1/2 并行 **PARKED**，强门禁仍按约 606.77s 串行预算。Save As 本次 CTest/DPR1 PASS

@@ -199,6 +199,11 @@ def latest_evidence(root, state, source, errors, required):
         return path
 
     def read_record(base, record):
+        if (not isinstance(record, dict) or
+                not isinstance(record.get('file'), str) or
+                not re.fullmatch(r'[a-f0-9]{64}', str(record.get('sha256', '')))):
+            errors.append('Malformed current evidence file record')
+            return None
         path = path_for(base, record['file'])
         return path if verify_file(root, path, record['sha256'], errors, missing, required) else None
 
@@ -209,15 +214,64 @@ def latest_evidence(root, state, source, errors, required):
             errors.append('Required current evidence index missing')
     else:
         data = json.loads(index.read_text())
+        schema_two = data.get('schema') == 2
         known_failures = data.get('knownUnrelatedFailures', [])
-        degraded = (data.get('testResult') == 'PASS_WITH_KNOWN_UNRELATED_FAILURE' and
-                    data.get('repositoryHealth') == 'DEGRADED' and
-                    isinstance(known_failures, list) and known_failures)
-        if (data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or
-                (data.get('testResult') != 'PASS' and not degraded)):
-            errors.append('Current evidence schema/source/result mismatch')
-        if degraded:
-            repository_health = 'DEGRADED'
+        degraded = False
+        if schema_two:
+            strong_gate = data.get('strongGate', {})
+            ctest_record = strong_gate.get('ctest', {})
+            runs = []
+            for name, dpr in (('dpr1', 1), ('dpr2', 2)):
+                record = strong_gate.get(name, {})
+                runs.append({
+                    'dpr': dpr,
+                    'passed': record.get('passed'),
+                    'captures': record.get('captures'),
+                    'log': record.get('log', {}),
+                    'report': {'file': record.get('file'),
+                               'sha256': record.get('sha256')},
+                })
+                if record.get('failed') != 0 or record.get('qmlWarnings') != 0:
+                    errors.append(f'Current schema-2 {name} declares a failure or QML warning')
+            screenshots = data.get('screenshots', [])
+            evidence_base = root
+            feature_status = data.get('featureStatus', '')
+            health = data.get('repositoryHealth')
+            if (data.get('sourceCommit') != source or
+                    not isinstance(feature_status, str) or
+                    not feature_status.startswith('VERIFIED') or
+                    health not in ('HEALTHY', 'DEGRADED / KNOWN QUALIFICATIONS')):
+                errors.append('Current schema-2 evidence source/result/health mismatch')
+            if health.startswith('DEGRADED'):
+                repository_health = 'DEGRADED'
+            if (ctest_record.get('failed') != 0 or
+                    not isinstance(ctest_record.get('passed'), int)):
+                errors.append('Current schema-2 CTest result is missing or failed')
+            dpr1, dpr2 = strong_gate.get('dpr1', {}), strong_gate.get('dpr2', {})
+            exclusion = dpr2.get('excludedKnownParked')
+            if exclusion and dpr1.get('passed') != dpr2.get('passed', -1) + 1:
+                errors.append('Current schema-2 DPR exclusion is not covered by DPR1')
+            for record in data.get('officialEvidence', {}).values():
+                read_record(root, record)
+            for record in data.get('targeted', {}).values():
+                if (record.get('failed') != 0 or
+                        not isinstance(record.get('passed'), int) or
+                        record.get('passed') < 1):
+                    errors.append('Current schema-2 targeted result is missing or failed')
+                read_record(root, record)
+        else:
+            degraded = (data.get('testResult') == 'PASS_WITH_KNOWN_UNRELATED_FAILURE' and
+                        data.get('repositoryHealth') == 'DEGRADED' and
+                        isinstance(known_failures, list) and known_failures)
+            if (data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or
+                    (data.get('testResult') != 'PASS' and not degraded)):
+                errors.append('Current evidence schema/source/result mismatch')
+            if degraded:
+                repository_health = 'DEGRADED'
+            ctest_record = data.get('ctest', {})
+            runs = data.get('designLabRuns', [])
+            screenshots = data.get('screenshots', [])
+            evidence_base = index.parent
         # A nonvisual test addition needs new behavior evidence, but does not
         # turn the earlier, unchanged rendered pixels into new-source captures.
         visual_source = data.get('visualBaselineSource', source)
@@ -239,16 +293,16 @@ def latest_evidence(root, state, source, errors, required):
                                      ', '.join(sorted(affected)))
             except (OSError, ValueError, subprocess.CalledProcessError) as exc:
                 errors.append(str(exc))
-        log = read_record(index.parent, data['ctest'])
+        log = read_record(evidence_base, ctest_record)
         if log:
             text = log.read_text()
-            expected = data['ctest'].get('passed', 13)  # Original schema-1 index.
+            expected = ctest_record.get('passed', 13)  # Original schema-1 index.
             passed = re.findall(r'\d+/\d+ Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed\b', text)
             if degraded:
                 total = re.search(r'(\d+)% tests passed, (\d+) tests failed out of (\d+)', text)
                 failed = re.findall(r'^\s+\d+ - (\S+) \(Failed\)$', text, re.M)
-                expected_failed = data['ctest'].get('failed')
-                expected_total = data['ctest'].get('total')
+                expected_failed = ctest_record.get('failed')
+                expected_total = ctest_record.get('total')
                 known_suites = {item.get('suite') for item in known_failures if isinstance(item, dict)}
                 if (not isinstance(expected, int) or not isinstance(expected_failed, int) or
                         not isinstance(expected_total, int) or not total or
@@ -271,14 +325,13 @@ def latest_evidence(root, state, source, errors, required):
                         not total or int(total[1]) != expected or len(passed) != expected or
                         not BASE_CTEST.issubset(passed)):
                     errors.append('Current CTest total/passed suite inventory mismatch')
-        runs = data['designLabRuns']
         if {run['dpr'] for run in runs} != {1, 2} or len(runs) != 2:
             errors.append('Current Design Lab evidence must include DPR 1 and 2')
         expected_images = set()
         reports_checked = 0
         for run in runs:
-            report_path = read_record(index.parent, run['report'])
-            run_log = read_record(index.parent, run['log'])
+            report_path = read_record(evidence_base, run['report'])
+            run_log = read_record(evidence_base, run['log'])
             expected_passed, expected_captures = run.get('passed'), run.get('captures')
             if (not isinstance(expected_passed, int) or expected_passed < len(BASE_DESIGN) or
                     not isinstance(expected_captures, int) or expected_captures < 230):
@@ -299,14 +352,14 @@ def latest_evidence(root, state, source, errors, required):
                     errors.append('Current Design Lab capture identity/count/warnings mismatch')
                 expected_images.update(path_for(report_path.parent, image['file'])
                                        for image in report.get('images', []))
-        if not data['screenshots']:
+        if not screenshots:
             errors.append('Current evidence lacks screenshots')
-        indexed_images = {path_for(index.parent, entry['file']) for entry in data['screenshots']}
+        indexed_images = {path_for(evidence_base, entry['file']) for entry in screenshots}
         if reports_checked == len(runs) and (indexed_images != expected_images or
-                                           len(indexed_images) != len(data['screenshots'])):
+                                           len(indexed_images) != len(screenshots)):
             errors.append('Current PNG inventory does not match all report captures')
-        for entry in data['screenshots']:
-            image = read_record(index.parent, entry)
+        for entry in screenshots:
+            image = read_record(evidence_base, entry)
             if image:
                 checked += 1
                 raw = image.read_bytes()

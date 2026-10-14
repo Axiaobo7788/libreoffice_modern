@@ -64,6 +64,53 @@ class EvidenceTests(unittest.TestCase):
     def test_growing_suite_and_capture_inventory(self):
         self.assertEqual(self.check(expected='VERIFIED')['checkedScreenshotHashes'], 462)
 
+    def schema_two(self):
+        legacy = copy.deepcopy(self.data)
+        runs = {run['dpr']: run for run in legacy.pop('designLabRuns')}
+        ctest = legacy.pop('ctest')
+        return {
+            'schema': 2,
+            'sourceCommit': self.source,
+            'featureStatus': 'VERIFIED bounded feature',
+            'repositoryHealth': 'DEGRADED / KNOWN QUALIFICATIONS',
+            'targeted': {},
+            'officialEvidence': {},
+            'strongGate': {
+                'ctest': dict(ctest, passed=13, failed=0),
+                'dpr1': dict(runs[1]['report'], passed=runs[1]['passed'],
+                             failed=0, captures=runs[1]['captures'],
+                             qmlWarnings=0, log=runs[1]['log']),
+                'dpr2': dict(runs[2]['report'], passed=runs[2]['passed'],
+                             failed=0, captures=runs[2]['captures'],
+                             qmlWarnings=0, log=runs[2]['log']),
+            },
+            'screenshots': legacy['screenshots'],
+        }
+
+    def test_strong_gate_schema_two_without_legacy_ctest_key(self):
+        result = self.check(self.schema_two(), expected='VERIFIED')
+        self.assertEqual(result['checkedScreenshotHashes'], 462)
+
+    def test_strong_gate_schema_two_rejects_failed_ctest(self):
+        data = self.schema_two()
+        data['strongGate']['ctest']['failed'] = 1
+        self.check(data)
+
+    def test_strong_gate_schema_two_rejects_missing_ctest(self):
+        data = self.schema_two()
+        del data['strongGate']['ctest']
+        self.check(data)
+
+    def test_strong_gate_schema_two_rejects_uncovered_dpr_exclusion(self):
+        data = self.schema_two()
+        data['strongGate']['dpr2']['excludedKnownParked'] = 'known picker'
+        self.check(data)
+
+    def test_strong_gate_schema_two_rejects_declared_qml_warning(self):
+        data = self.schema_two()
+        data['strongGate']['dpr2']['qmlWarnings'] = 1
+        self.check(data)
+
     def test_known_unrelated_failure_is_visible_without_blocking_feature_evidence(self):
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
