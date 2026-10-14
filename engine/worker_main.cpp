@@ -117,6 +117,17 @@ int main(int argc, char **argv) {
           send(lm::Message::LiteralSearchResult, e, {{"ticket", QVariant::fromValue(ticket)},
                {"found", found}, {"selected", selected}, {"rectangle", rectangle}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::literalReplaceResult,
+        &app, [&](quint64 e, quint64 intent, quint64 matchTicket,
+                  bool replaced, bool foundNext, QString selected,
+                  QRectF rectangle, QString error) {
+          send(lm::Message::LiteralReplaceResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"matchTicket", QVariant::fromValue(matchTicket)},
+                {"replaced", replaced}, {"foundNext", foundNext},
+                {"selected", selected}, {"rectangle", rectangle},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::navigationKeyHandled, &app,
         [&](quint64 e, quint64 ticket) {
           send(lm::Message::NavigationKeyHandled, e, {{"ticket", QVariant::fromValue(ticket)}});
@@ -320,6 +331,18 @@ int main(int argc, char **argv) {
               case Message::LiteralSearch:
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong());
+                break;
+              case Message::LiteralReplace:
+                worker->replaceCurrentLiteral(
+                    data.value("text").toString(),
+                    data.value("replacement").toString(),
+                    data.value("backward").toBool(),
+                    data.value("matchCase").toBool(),
+                    data.value("expectedText").toString(),
+                    data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("expectedSelection").toString(), e,
+                    data.value("intent").toULongLong(),
+                    data.value("matchTicket").toULongLong());
                 break;
               case Message::Key:
                 worker->key(data.value("type").toInt(),

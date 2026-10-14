@@ -23,6 +23,7 @@
 #include <QTimer>
 #include <filesystem>
 #include <cmath>
+#include <limits>
 namespace lm {
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
@@ -42,9 +43,30 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (!m_findTicket) return;
     const auto epoch = m_epoch, ticket = m_findTicket;
     const QString error = "Find timed out; reopen the document before retrying";
-    m_findTicket = 0; m_findBlocked = true; m_findError = error;
+    m_findTicket = 0; m_pendingFindText.clear();
+    m_findBlocked = true; m_findError = error;
     emit changed();
     if (epoch == m_epoch) emit findFinished(epoch, ticket, false, {}, {}, error);
+  });
+  m_literalReplaceDeadline = new QTimer(this);
+  m_literalReplaceDeadline->setSingleShot(true);
+  connect(m_literalReplaceDeadline, &QTimer::timeout, this, [this] {
+    if (!m_literalReplaceIntent) return;
+    const auto epoch = m_epoch;
+    const auto matchTicket = m_literalReplaceSourceMatchTicket;
+    m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
+    m_literalReplaceSearch.clear(); m_literalReplacement.clear();
+    m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+    m_literalReplaceBlocked = true;
+    m_literalReplaceError =
+        "Literal replacement timed out; unsaved state remains protected";
+    m_findMatchTicket = m_findMatchContextGeneration = 0;
+    m_findMatchText.clear(); m_findMatchSelected.clear();
+    m_findMatchAwaitingContext = false;
+    emit changed();
+    if (epoch == m_epoch)
+      emit literalReplaceFinished(epoch, matchTicket, false, false, {}, {},
+                                  m_literalReplaceError);
   });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
@@ -138,7 +160,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
-            m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = true; m_findError = error;
+            m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+            m_findBlocked = true; m_findError = error;
+            const auto literalReplaceMatchTicket =
+                m_literalReplaceSourceMatchTicket;
+            m_literalReplaceDeadline->stop();
+            m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
+            m_literalReplaceSearch.clear(); m_literalReplacement.clear();
+            m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+            m_literalReplaceBlocked = true; m_literalReplaceError = error;
+            m_findMatchTicket = m_findMatchContextGeneration = 0;
+            m_findMatchText.clear(); m_findMatchSelected.clear();
+            m_findMatchAwaitingContext = false;
             const auto tableSelectionTicket = m_tableSelectionTicket;
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
             m_tableSelectionCommand.clear();
@@ -243,6 +276,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // Observers can reopen during a receipt. Finish failure state
             // before notifying them and keep the old target immutable.
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
+            if (literalReplaceMatchTicket)
+              emit literalReplaceFinished(epoch, literalReplaceMatchTicket,
+                                           false, false, {}, {}, error);
             if (tableSelectionTicket)
               emit tableSelectionFinished(epoch, tableSelectionTicket, false, error);
             if (commentNavigationTicket)
@@ -346,14 +382,104 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 std::isfinite(rectangle.width()) && std::isfinite(rectangle.height()) &&
                 rectangle.x() >= 0 && rectangle.y() >= 0 && rectangle.width() > 0 && rectangle.height() > 0 &&
                 rectangle.right() <= m_size.width() && rectangle.bottom() <= m_size.height();
-            const bool resultValid = found ? geometryValid && !selected.isEmpty() && selected.size() <= 8192
+            const bool selectionMatchesQuery = m_pendingFindCase
+                ? selected == m_pendingFindText
+                : selected.compare(m_pendingFindText,
+                                   Qt::CaseInsensitive) == 0;
+            const bool resultValid = found ? geometryValid && !selected.isEmpty() &&
+                                                  selected.size() <= 8192 &&
+                                                  selectionMatchesQuery
                                            : rectangle.isEmpty() && selected.isEmpty();
             const QString problem = error.size() > 4096 || !resultValid ? QString("Malformed Find result") : error;
-            m_findTicket = 0; m_findError = problem; m_findBlocked = !problem.isEmpty();
+            const auto query = m_pendingFindText;
+            const bool backward = m_pendingFindBackward;
+            const bool matchCase = m_pendingFindCase;
+            m_findTicket = 0; m_pendingFindText.clear();
+            m_findError = problem; m_findBlocked = !problem.isEmpty();
+            m_findMatchTicket = problem.isEmpty() && found ? ticket : 0;
+            m_findMatchText = m_findMatchTicket ? query : QString();
+            m_findMatchSelected = m_findMatchTicket ? selected : QString();
+            m_findMatchBackward = backward;
+            m_findMatchCase = matchCase;
+            m_findMatchContextGeneration =
+                m_findMatchTicket && currentTextSelection() == selected
+                    ? m_textContextGeneration
+                    : 0;
+            m_findMatchAwaitingContext =
+                m_findMatchTicket && !m_findMatchContextGeneration;
             emit changed();
             // A changed observer may close/reopen; keep the result's identity.
             if (epoch == m_epoch) emit findFinished(epoch, ticket, problem.isEmpty() && found,
                  problem.isEmpty() ? selected : QString(), problem.isEmpty() ? rectangle : QRectF(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::literalReplaceResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 matchTicket,
+                 bool replaced, bool foundNext, const QString &selected,
+                 const QRectF &rectangle, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_literalReplaceIntent || !matchTicket ||
+                matchTicket != m_literalReplaceSourceMatchTicket)
+              return;
+            const bool geometryValid =
+                std::isfinite(rectangle.x()) &&
+                std::isfinite(rectangle.y()) &&
+                std::isfinite(rectangle.width()) &&
+                std::isfinite(rectangle.height()) && rectangle.x() >= 0 &&
+                rectangle.y() >= 0 && rectangle.width() > 0 &&
+                rectangle.height() > 0 && rectangle.right() <= m_size.width() &&
+                rectangle.bottom() <= m_size.height();
+            const bool selectionMatchesQuery = m_literalReplaceMatchCase
+                ? selected == m_literalReplaceSearch
+                : selected.compare(m_literalReplaceSearch,
+                                   Qt::CaseInsensitive) == 0;
+            const bool continuationValid = foundNext
+                ? geometryValid && !selected.isEmpty() &&
+                      selected.size() <= 8192 && selectionMatchesQuery
+                : rectangle.isEmpty() && selected.isEmpty();
+            const bool shapeValid = error.size() <= 4096 && continuationValid &&
+                ((replaced && error.isEmpty()) ||
+                 (!replaced && !error.isEmpty()));
+            const QString problem = shapeValid
+                ? error
+                : QStringLiteral("Malformed literal replacement result");
+            const auto query = m_literalReplaceSearch;
+            const bool backward = m_literalReplaceBackward;
+            const bool matchCase = m_literalReplaceMatchCase;
+            m_literalReplaceDeadline->stop();
+            m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
+            m_literalReplaceSearch.clear(); m_literalReplacement.clear();
+            m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+            m_literalReplaceError = problem;
+            m_literalReplaceBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (replaced && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            m_findMatchTicket = replaced && problem.isEmpty() && foundNext
+                ? ++m_nextFindTicket : 0;
+            m_findMatchText = m_findMatchTicket ? query : QString();
+            m_findMatchSelected = m_findMatchTicket ? selected : QString();
+            m_findMatchBackward = backward;
+            m_findMatchCase = matchCase;
+            m_findMatchContextGeneration =
+                m_findMatchTicket && currentTextSelection() == selected
+                    ? m_textContextGeneration
+                    : 0;
+            m_findMatchAwaitingContext =
+                m_findMatchTicket && !m_findMatchContextGeneration;
+            m_error = problem;
+            emit changed();
+            if (epoch == m_epoch)
+              emit literalReplaceFinished(
+                  epoch, matchTicket, replaced && problem.isEmpty(),
+                  replaced && problem.isEmpty() && foundNext,
+                  replaced && problem.isEmpty() && foundNext ? selected
+                                                             : QString(),
+                  replaced && problem.isEmpty() && foundNext ? rectangle
+                                                             : QRectF(),
+                  problem);
           });
   connect(m_engine, &LibreOfficeEngine::tableSelectionResult, this,
           [this](quint64 epoch, quint64 ticket, bool selected,
@@ -691,6 +817,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_commentDeletionError = m_error = reason;
             if (intent == m_pendingRedlineDecisionIntent)
               m_redlineDecisionError = m_error = reason;
+            if (intent == m_literalReplaceIntent)
+              m_literalReplaceError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -770,6 +898,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasAvailable = imageInsertionAvailable();
             const bool wasFindAvailable = findAvailable();
             const bool wasPageAvailable = pageNavigationAvailable();
+            const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
             const bool wasTableSelectionAvailable = tableSelectionAvailable();
             const auto previousText = m_contextText;
             const int previousCursor = m_contextCursor;
@@ -826,10 +955,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 previousCollapsed != m_contextNoSelection ||
                 previousTableGeneration != m_tableContextGeneration)
               ++m_textContextGeneration;
+            if (m_findMatchTicket) {
+              if (m_findMatchAwaitingContext &&
+                  currentTextSelection() == m_findMatchSelected) {
+                m_findMatchContextGeneration = m_textContextGeneration;
+                m_findMatchAwaitingContext = false;
+              } else if (!m_findMatchAwaitingContext &&
+                         m_findMatchContextGeneration !=
+                             m_textContextGeneration) {
+                m_findMatchTicket = m_findMatchContextGeneration = 0;
+                m_findMatchText.clear(); m_findMatchSelected.clear();
+              }
+            }
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable() ||
                 wasFindAvailable != findAvailable() ||
                 wasPageAvailable != pageNavigationAvailable() ||
+                wasLiteralReplaceAvailable != literalReplaceAvailable() ||
                 wasTableSelectionAvailable != tableSelectionAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
@@ -1037,7 +1179,16 @@ void DocumentSession::resetDocument() {
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
-  m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
+  m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+  m_findBlocked = false; m_findError.clear();
+  m_findMatchTicket = m_findMatchContextGeneration = 0;
+  m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchAwaitingContext = false;
+  m_literalReplaceDeadline->stop();
+  m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
+  m_literalReplaceSearch.clear(); m_literalReplacement.clear();
+  m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+  m_literalReplaceError.clear(); m_literalReplaceBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1115,6 +1266,7 @@ bool DocumentSession::replaceTextContext(const QString &expectedText,
   return true;
 }
 void DocumentSession::setSelectionHandle(bool start, QPoint twips) {
+  invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready)
     QMetaObject::invokeMethod(
@@ -1281,6 +1433,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
   }
+  invalidateFindMatch();
   if (uno == ".uno:GotoPage") {
     m_pageError = "Use the typed physical page API; the native UNO command opens a dialog";
     emit changed(); return;
@@ -1413,8 +1566,9 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
-  if (!m_ready || reviewMutationPending())
+  if (!m_ready || reviewMutationPending() || literalReplacePending())
     return;
+  invalidateFindMatch();
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
   if (navigationTicket && (type != LOK_KEYEVENT_KEYINPUT || character || base < 1024 || base > 1031 || (code & 0xc000))) return;
@@ -1432,8 +1586,9 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
-  if (reviewMutationPending())
+  if (reviewMutationPending() || literalReplacePending())
     return;
+  invalidateFindMatch();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
   if (m_ready)
@@ -1442,8 +1597,9 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (reviewMutationPending())
+  if (reviewMutationPending() || literalReplacePending())
     return;
+  invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
     if (!text.isEmpty())
@@ -1453,8 +1609,9 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
-  if (reviewMutationPending())
+  if (reviewMutationPending() || literalReplacePending())
     return;
+  invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
     markEdited();
@@ -1464,8 +1621,9 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
-  if (reviewMutationPending())
+  if (reviewMutationPending() || literalReplacePending())
     return;
+  invalidateFindMatch();
   invalidateGraphicContext();
   const auto *data = QGuiApplication::clipboard()->mimeData();
   if (!data || !m_ready || m_readOnly)
@@ -1481,8 +1639,9 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (reviewMutationPending())
+  if (reviewMutationPending() || literalReplacePending())
     return;
+  if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
   if (m_ready && (!cut || !m_readOnly)) {
     const auto intent = cut ? markEdited() : 0;
@@ -1565,7 +1724,8 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
 }
 bool DocumentSession::tableSelectionAvailable() const {
   return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
-         !findPending() && !pageNavigationPending() && !tableSelectionPending() &&
+         !findPending() && !literalReplacePending() &&
+         !pageNavigationPending() && !tableSelectionPending() &&
          !reviewMutationPending() &&
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
@@ -1612,19 +1772,112 @@ bool DocumentSession::goToPage(int page, quint64 expectedEpoch) {
   });
   return true;
 }
+QString DocumentSession::currentTextSelection() const {
+  if (!textSelectionValid()) return {};
+  const int begin = qMin(m_contextAnchor, m_contextCursor);
+  const int end = qMax(m_contextAnchor, m_contextCursor);
+  return begin >= 0 && end <= m_contextText.size() && begin < end
+      ? m_contextText.mid(begin, end - begin)
+      : QString();
+}
+void DocumentSession::invalidateFindMatch() {
+  if (!m_findMatchTicket && !m_findMatchContextGeneration &&
+      m_findMatchText.isEmpty() && m_findMatchSelected.isEmpty())
+    return;
+  m_findMatchTicket = m_findMatchContextGeneration = 0;
+  m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchAwaitingContext = false;
+  emit changed();
+}
+bool DocumentSession::literalReplaceAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      !m_literalReplaceBlocked && !literalReplacePending() && !findPending() &&
+      !pageNavigationPending() && !reviewMutationPending() && !savePending() &&
+      !exportPending() && !m_graphicSelectionActive && m_findMatchTicket &&
+      m_findMatchContextGeneration == m_textContextGeneration &&
+      currentTextSelection() == m_findMatchSelected;
+}
 bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text)) {
     m_findError = "Find requires a current text document and a bounded nonempty literal query";
     emit changed(); return false;
   }
   const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
-  m_findTicket = ticket; m_findError.clear();
+  m_findTicket = ticket; m_pendingFindText = text;
+  m_pendingFindBackward = backward; m_pendingFindCase = matchCase;
+  m_findMatchTicket = m_findMatchContextGeneration = 0;
+  m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchAwaitingContext = false;
+  if (!m_literalReplaceBlocked) m_literalReplaceError.clear();
+  m_findError.clear();
   emit changed();
   if (epoch != m_epoch || m_findTicket != ticket || !m_ready) return false;
   m_findDeadline->start(15000);
   QMetaObject::invokeMethod(m_engine, [this, text, backward, matchCase, epoch, ticket] {
     m_engine->findLiteral(text, backward, matchCase, epoch, ticket);
   });
+  return true;
+}
+bool DocumentSession::replaceCurrentLiteral(
+    const QString &text, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+    quint64 expectedContextGeneration) {
+  if (expectedEpoch != m_epoch ||
+      expectedFindMatchTicket != m_findMatchTicket ||
+      expectedContextGeneration != m_textContextGeneration ||
+      text != m_findMatchText || matchCase != m_findMatchCase ||
+      !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
+      replacement == m_findMatchSelected || !literalReplaceAvailable()) {
+    m_literalReplaceError =
+        "Replace requires the current completed Find selection and a bounded replacement";
+    emit changed();
+    return false;
+  }
+  const auto epoch = m_epoch;
+  const auto matchTicket = m_findMatchTicket;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto selected = m_findMatchSelected;
+  const bool backward = m_findMatchBackward;
+  m_literalReplaceSourceMatchTicket = matchTicket;
+  m_literalReplaceSearch = text;
+  m_literalReplacement = replacement;
+  m_literalReplaceBackward = backward;
+  m_literalReplaceMatchCase = matchCase;
+  m_literalReplaceError.clear();
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_literalReplaceIntent = reservation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_literalReplaceIntent != reservation)
+    return false;
+  m_literalReplaceIntent = intent;
+  emit changed();
+  if (epoch != m_epoch || intent != m_literalReplaceIntent ||
+      matchTicket != m_findMatchTicket || generation != m_textContextGeneration ||
+      !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_literalReplaceIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
+      m_literalReplaceSearch.clear(); m_literalReplacement.clear();
+      m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+      m_literalReplaceError =
+          "The document context changed before replacement was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_literalReplaceDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, text, replacement, backward, matchCase, context, cursor, anchor,
+       selected, epoch, intent, matchTicket] {
+        m_engine->replaceCurrentLiteral(
+            text, replacement, backward, matchCase, context, cursor, anchor,
+            selected, epoch, intent, matchTicket);
+      });
   return true;
 }
 bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
@@ -1874,7 +2127,8 @@ bool DocumentSession::goToComment(const QString &id,
   };
   if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
       savePending() || exportPending() || pageNavigationPending() ||
-      findPending() || tableSelectionPending() || commentNavigationPending() ||
+      findPending() || literalReplacePending() || tableSelectionPending() ||
+      commentNavigationPending() ||
       reviewMutationPending() ||
       m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
@@ -1914,6 +2168,7 @@ bool DocumentSession::commentDeletionContextAvailable() const {
   if (!m_ready || !m_nativeEditStateKnown || m_readOnly ||
       m_recoveryRequired || savePending() ||
       exportPending() || pageNavigationPending() || findPending() ||
+      literalReplacePending() ||
       tableSelectionPending() || commentNavigationPending() ||
       reviewMutationPending() || m_commentPending ||
       m_commentDeletionBlocked || !m_commentCatalogueError.isEmpty() ||
@@ -1941,7 +2196,8 @@ bool DocumentSession::deleteComment(const QString &id,
   if (expectedEpoch != m_epoch || !m_ready || !m_nativeEditStateKnown ||
       m_readOnly ||
       m_recoveryRequired || savePending() || exportPending() ||
-      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      pageNavigationPending() || findPending() || literalReplacePending() ||
+      tableSelectionPending() ||
       commentNavigationPending() || reviewMutationPending() ||
       m_commentPending || m_commentDeletionBlocked ||
       !m_commentCatalogueError.isEmpty() || !expectedCatalogueGeneration ||
@@ -1999,7 +2255,8 @@ bool DocumentSession::goToRedline(const QString &id,
   };
   if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
       savePending() || exportPending() || pageNavigationPending() ||
-      findPending() || tableSelectionPending() || commentNavigationPending() ||
+      findPending() || literalReplacePending() || tableSelectionPending() ||
+      commentNavigationPending() ||
       reviewMutationPending() || redlineNavigationPending() ||
       m_redlineNavigationBlocked || !m_redlineCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
@@ -2038,7 +2295,8 @@ bool DocumentSession::goToRedline(const QString &id,
 bool DocumentSession::redlineDecisionAvailable() const {
   if (!m_ready || !m_nativeEditStateKnown || m_readOnly ||
       m_recoveryRequired || savePending() || exportPending() ||
-      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      pageNavigationPending() || findPending() || literalReplacePending() ||
+      tableSelectionPending() ||
       commentNavigationPending() || reviewMutationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
@@ -2060,7 +2318,8 @@ bool DocumentSession::decideRedline(const QString &id, bool accept,
   };
   if (expectedEpoch != m_epoch || !m_ready || !m_nativeEditStateKnown ||
       m_readOnly || m_recoveryRequired || savePending() || exportPending() ||
-      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      pageNavigationPending() || findPending() || literalReplacePending() ||
+      tableSelectionPending() ||
       commentNavigationPending() || reviewMutationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
@@ -2182,7 +2441,7 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   const auto reject = [this, target=url](const QString &error) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
-  if (exportPending() || savePending()) return;
+  if (exportPending() || savePending() || literalReplacePending()) return;
   if (reviewMutationPending()) {
     reject("Wait for comment deletion to finish before PDF export"); return;
   }
@@ -2216,7 +2475,8 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   });
 }
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
-  if (savePending() || exportPending()) return; // Do not interrupt another request's confirmation.
+  if (savePending() || exportPending() || literalReplacePending())
+    return; // Do not interrupt another request's confirmation.
   if (reviewMutationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
@@ -2240,7 +2500,7 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 }
 void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
-  if (savePending() || exportPending())
+  if (savePending() || exportPending() || literalReplacePending())
     return;
   if (reviewMutationPending()) {
     m_error = "Wait for comment deletion to finish before saving";

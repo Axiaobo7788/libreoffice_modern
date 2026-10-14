@@ -704,6 +704,26 @@ Full current HIGH checkpoint is DOING; Save As qualification and push/CI/publish
 Replace/FindAll/Regex remain NOT IMPLEMENTED. Whole Writer/Classic
 remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.
 
+## Bounded literal Replace v1 — 2026-10-15
+
+当前 candidate 将官方 findbar 的 Find and Replace 入口连接到有界 typed API，只实现“替换当前已完成
+Find 的匹配项”。应用发送固定源码核对过的 `.uno:ExecuteSearch` `Command=2` SearchItem 参数；raw UNO、
+Replace All、正则和变音符号选项继续禁用。替换前必须同时满足当前 epoch、已完成 Find ticket、精确
+native text selection、A11y paragraph/caret、native writable view 和可读 Undo/Redo history，不能用 Qt
+字段文本或 catalogue 猜测当前选区。
+
+真实 Writer 25.8.3.2 暴露了两个不能由回执名称推断的行为：有下一匹配时通过普通
+`LOK_CALLBACK_TEXT_SELECTION` 返回下一项，而不是稳定依赖 search-result callback；替换最后一项时
+Core 会在替换已经发生后返回 `success=false` 并发送 `SEARCH_NOT_FOUND`。实现只在正文确实变化、Undo
+精确增加一项、Redo 清零且 continuation/terminal 证据匹配时确认成功；timeout、stale/late、selection
+invalidation 或 helper 断开均保持 dirty unknown 的保护边界。
+
+当前 targeted native workflow 已覆盖首项与末项替换、下一匹配、Undo/Redo、dirty、保存重开、ODF
+oracle、readonly、stale ticket/epoch、Select All 失效、helper crash/restart 和 raw UNO 拒绝。实际 Classic
+dialog 已覆盖 desktop light、MD3 touch dark 中文、readonly phone、mouse/keyboard/focus/Accessible，以及
+pending 期间修改输入不错误标记旧结果。HIGH-RISK strong gate 与 exact-head CI 在 STATE 记录最终身份；
+完整 Search/Replace、Classic/Writer 继续 PARTIAL。
+
 
 ### Native keyboard navigation repeat — source938 / 2026-10-13
 

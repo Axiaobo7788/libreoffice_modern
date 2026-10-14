@@ -12,6 +12,11 @@ inline bool validLiteralSearch(const QString &text) {
          !text.contains('\n') && !text.contains('\r') &&
          QString::fromUtf8(text.toUtf8()) == text;
 }
+inline bool validLiteralReplacement(const QString &text) {
+  return text.size() <= 1024 && !text.contains(QChar(0)) &&
+         !text.contains('\n') && !text.contains('\r') &&
+         QString::fromUtf8(text.toUtf8()) == text;
+}
 inline QByteArray literalSearchArguments(const QString &text, bool backward, bool matchCase) {
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
@@ -23,6 +28,30 @@ inline QByteArray literalSearchArguments(const QString &text, bool backward, boo
   property("SearchItem.SearchFlags", "long", 0);
   property("SearchItem.TransliterateFlags", "long", (matchCase ? 0 : 0x100) | 0x40000000);
   property("SearchItem.Command", "short", 0);
+  property("SearchItem.AlgorithmType", "short", 0);
+  property("SearchItem.AlgorithmType2", "short", 1);
+  property("SearchItem.SearchFormatted", "boolean", false);
+  property("UseAttrItemList", "boolean", false);
+  return QJsonDocument(args).toJson(QJsonDocument::Compact);
+}
+inline QByteArray literalReplaceArguments(const QString &text,
+                                          const QString &replacement,
+                                          bool backward, bool matchCase) {
+  if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
+    return {};
+  QJsonObject args;
+  const auto property = [&](const char *name, const char *type,
+                            QJsonValue value) {
+    args[name] = QJsonObject{{"type", type}, {"value", value}};
+  };
+  property("SearchItem.SearchString", "string", text);
+  property("SearchItem.ReplaceString", "string", replacement);
+  property("SearchItem.CellType", "short", 1);
+  property("SearchItem.Backward", "boolean", backward);
+  property("SearchItem.SearchFlags", "long", 0);
+  property("SearchItem.TransliterateFlags", "long",
+           (matchCase ? 0 : 0x100) | 0x40000000);
+  property("SearchItem.Command", "short", 2);
   property("SearchItem.AlgorithmType", "short", 0);
   property("SearchItem.AlgorithmType2", "short", 1);
   property("SearchItem.SearchFormatted", "boolean", false);

@@ -53,6 +53,12 @@ public:
                      bool accept, quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
+  void replaceCurrentLiteral(const QString &text, const QString &replacement,
+                             bool backward, bool matchCase,
+                             const QString &expectedText, int cursor,
+                             int anchor, const QString &expectedSelection,
+                             quint64 epoch, quint64 intent,
+                             quint64 matchTicket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
@@ -135,6 +141,9 @@ signals:
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+  void literalReplaceResult(quint64 epoch, quint64 intent,
+                            quint64 matchTicket, bool replaced, bool foundNext,
+                            QString selected, QRectF rectangle, QString error);
 
 private:
   void start();

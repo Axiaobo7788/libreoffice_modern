@@ -47,6 +47,8 @@ enum class Message : quint16 {
   ImageWrapRejected,
   LiteralSearch,
   LiteralSearchResult,
+  LiteralReplace,
+  LiteralReplaceResult,
   NavigationKeyHandled,
   GoToPage,
   PageNavigationResult,

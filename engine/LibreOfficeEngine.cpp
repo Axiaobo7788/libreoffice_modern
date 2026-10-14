@@ -264,6 +264,26 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool mat
   send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase},
                                {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::replaceCurrentLiteral(
+    const QString &text, const QString &replacement, bool backward,
+    bool matchCase, const QString &expectedText, int cursor, int anchor,
+    const QString &expectedSelection, quint64 epoch, quint64 intent,
+    quint64 matchTicket) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Literal replacement rejected before mutation: stale document");
+    emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {},
+                              "The document changed before literal replacement");
+    return;
+  }
+  send(Message::LiteralReplace,
+       {{"text", text}, {"replacement", replacement},
+        {"backward", backward}, {"matchCase", matchCase},
+        {"expectedText", expectedText}, {"cursor", cursor},
+        {"anchor", anchor}, {"expectedSelection", expectedSelection},
+        {"intent", QVariant::fromValue(intent)},
+        {"matchTicket", QVariant::fromValue(matchTicket)}});
+}
 void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) { emit editUnchanged(epoch, intent, "Page break rejected before mutation: stale document"); return; }
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
@@ -547,6 +567,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::LiteralSearchResult:
     emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
          p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());
+    break;
+  case Message::LiteralReplaceResult:
+    emit literalReplaceResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("matchTicket").toULongLong(),
+        p.value("replaced").toBool(), p.value("foundNext").toBool(),
+        p.value("selected").toString(), p.value("rectangle").toRectF(),
+        p.value("error").toString());
     break;
   case Message::NavigationKeyHandled:
     emit navigationKeyHandled(epoch, p.value("ticket").toULongLong());

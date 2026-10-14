@@ -1469,7 +1469,8 @@ private slots:
     else QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
     QTRY_VERIFY(bar->isVisible());auto *query=findItem("find-query");QVERIFY(query);QTRY_VERIFY(query->hasActiveFocus());
     QCOMPARE(triggered.size(),1);QVERIFY(!findItem("find-next")->isEnabled());
-    for(const auto &slot:{"find-all-reference","find-diacritics-reference","find-replace-reference"})QVERIFY(findItem(slot) && !findItem(slot)->isEnabled());
+    for(const auto &slot:{"find-all-reference","find-diacritics-reference"})QVERIFY(findItem(slot) && !findItem(slot)->isEnabled());
+    QVERIFY(findItem("find-replace") && findItem("find-replace")->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(query);QVERIFY(accessible);QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     const auto type=[&](const QString &text){query->forceActiveFocus();QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(query->property("text").toString(),text);};
     auto *initialCase=findItem("find-match-case");if(initialCase->property("checked").toBool()) { initialCase->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!initialCase->property("checked").toBool()); }
@@ -1496,6 +1497,117 @@ private slots:
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_VERIFY(bar->isVisible());
     session->close(true);QTRY_VERIFY(!bar->isVisible());QVERIFY(!commands->get("edit.find")->enabled);
     QCOMPARE(bytes(source),original);
+  }
+  void classicLiteralReplaceWorkflow_data() {
+    QTest::addColumn<int>("skin"); QTest::addColumn<int>("density");
+    QTest::addColumn<int>("width"); QTest::addColumn<bool>("dark");
+    QTest::addColumn<bool>("readonly"); QTest::addColumn<QString>("language");
+    QTest::newRow("classic-compact-desktop") << 0 << 0 << 1440 << false << false << QString("en");
+    QTest::newRow("md3-touch-tablet") << 1 << 2 << 800 << true << false << QString("zh");
+    QTest::newRow("readonly-phone") << 0 << 1 << 390 << false << true << QString("zh");
+  }
+  void classicLiteralReplaceWorkflow() {
+    QFETCH(int,skin); QFETCH(int,density); QFETCH(int,width); QFETCH(bool,dark);
+    QFETCH(bool,readonly); QFETCH(QString,language);
+    const auto name=QString::fromLatin1(QTest::currentDataTag());
+    configure(skin,density,dark,readonly,language); window->resize(width,width<800?760:900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Replace UI "+name+" 中文.odt";
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(readonly?"readonly search.odt":"search validation.odt");
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &p){QFile f(p);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source); QVERIFY(!original.isEmpty());
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("literal-replace-failure-"+name);
+      session->close(true); configure(0,0,false,false,"en"); window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView"); QVERIFY(document); document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+    auto *bar=findItem("classicFindBar"),*query=findItem("find-query");
+    QTRY_VERIFY(bar && bar->isVisible() && query && query->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("alpha"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(query->property("text").toString(),QString("alpha"));
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),replaced(session.get(),&lm::DocumentSession::literalReplaceFinished);
+    QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
+    QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+    auto *entry=findItem("find-replace"); QVERIFY(entry && entry->isEnabled());
+    entry->forceActiveFocus(); QTRY_VERIFY(entry->hasActiveFocus());
+    if(width>=1280)pressRenderedButton(entry);else QTest::keyClick(window,Qt::Key_Space);
+    auto *dialog=window->findChild<QObject *>("literalReplaceDialog"); QTRY_VERIFY(dialog && dialog->property("visible").toBool());
+    auto *findText=findItem("replaceFindText"),*replacement=findItem("replaceWithText");
+    auto *findNext=findItem("replaceFindNext"),*replace=findItem("replaceCurrent");
+    auto *replaceAll=findItem("replaceAllReference"),*close=findItem("replaceClose");
+    QVERIFY(findText && replacement && findNext && replace && replaceAll && close);
+    QCOMPARE(findText->property("text").toString(),QString("alpha"));
+    QTRY_VERIFY(replacement->hasActiveFocus()); QVERIFY(findNext->isEnabled());
+    QVERIFY(!replaceAll->isEnabled());
+    for(auto *item:{findText,replacement,findNext,replace,replaceAll,close}) {
+      auto *accessible=QAccessible::queryAccessibleInterface(item); QVERIFY(accessible);
+      QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+    }
+    QGuiApplication::clipboard()->setText("BETA"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(replacement->property("text").toString(),QString("BETA"));
+    if(readonly) {
+      QVERIFY(!session->literalReplaceAvailable() && !replace->isEnabled());
+      capture("classic-literal-replace-readonly-"+name);
+      replace->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
+      QCoreApplication::processEvents(); QVERIFY(replaced.isEmpty() && !session->dirty());
+      QCOMPARE(bytes(source),original); QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!dialog->property("visible").toBool() && query->hasActiveFocus());
+      return;
+    }
+    QTRY_VERIFY(session->literalReplaceAvailable() && replace->isEnabled());
+    capture("classic-literal-replace-open-"+name);
+    replace->forceActiveFocus();
+    if(width>=1280)pressRenderedButton(replace);else QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(),1,15000);
+    QVERIFY2(replaced.last()[2].toBool(),qPrintable(replaced.last()[6].toString()));
+    QVERIFY(replaced.last()[3].toBool()); QTRY_VERIFY(session->dirty());
+    QTRY_VERIFY(findItem("replaceResultLabel")->property("text").toString().contains(language=="zh"?QString("已替换"):QString("replaced"),Qt::CaseInsensitive));
+    capture("classic-literal-replace-result-"+name);
+    QTest::keyClick(window,Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && query->hasActiveFocus());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+    QCOMPARE(bytes(source),original);
+  }
+  void classicLiteralReplaceChangedQueryWhilePending() {
+#ifdef Q_OS_UNIX
+    configure(0,1,false,false,"en"); window->resize(1280,800);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto source=temporary.path()+"/Replace pending query 中文.odt";
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("search validation.odt"),source));
+    auto cleanup=qScopeGuard([&]{session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);});
+    session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+    auto *query=findItem("find-query"); QTRY_VERIFY(query && query->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("alpha"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),replaced(session.get(),&lm::DocumentSession::literalReplaceFinished);
+    QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
+    auto *entry=findItem("find-replace"); QVERIFY(entry); pressRenderedButton(entry);
+    auto *dialog=window->findChild<QObject *>("literalReplaceDialog");
+    auto *findText=findItem("replaceFindText"),*replacement=findItem("replaceWithText"),*replace=findItem("replaceCurrent");
+    QTRY_VERIFY(dialog && dialog->property("visible").toBool() && findText && replacement && replace);
+    QGuiApplication::clipboard()->setText("BETA"); replacement->forceActiveFocus(); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_VERIFY(replace->isEnabled());
+    const auto pid=session->engineProcessId(); QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    bool paused=true; auto resume=qScopeGuard([&]{if(paused && session->engineProcessId()==pid)::kill(pid,SIGCONT);});
+    pressRenderedButton(replace); QVERIFY(session->literalReplacePending());
+    findText->forceActiveFocus(); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QGuiApplication::clipboard()->setText("omega"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QCOMPARE(findText->property("text").toString(),QString("omega"));
+    QVERIFY(::kill(pid,SIGCONT)==0); paused=false;
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(),1,15000); QVERIFY(replaced.last()[2].toBool());
+    QTRY_VERIFY(!session->literalReplacePending());
+    QCOMPARE(findText->property("text").toString(),QString("omega"));
+    QCOMPARE(findItem("replaceResultLabel")->property("text").toString(),QString());
+    QVERIFY(!replace->isEnabled() && session->dirty());
+    QTest::keyClick(window,Qt::Key_Escape); QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+#endif
   }
   void classicFindChangedOptionsWhilePending_data() {
     QTest::addColumn<QString>("change");

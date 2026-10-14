@@ -8,8 +8,11 @@ Rectangle {
     property double pendingTicket: 0
     property string dispatchedQuery: ""
     property bool dispatchedMatchCase: false
+    property string matchedText: ""
     property string resultText: ""
     signal closeRequested()
+    signal replaceRequested(string query, bool matchCase, string selected,
+                            double epoch)
     implicitHeight: LmTheme.controlHeight + 8
     color: LmTheme.surface
     Accessible.name: LmTheme.tr("Find Bar", "查找栏")
@@ -32,7 +35,7 @@ Rectangle {
         function onActiveFocusItemChanged() { root.revealFocusedControl() }
     }
     function focusQuery(epoch) {
-        if (requestEpoch !== epoch) { query.text = ""; resultText = ""; pendingTicket = 0 }
+        if (requestEpoch !== epoch) { query.text = ""; resultText = ""; matchedText = ""; pendingTicket = 0 }
         requestEpoch = epoch
         query.forceActiveFocus(); query.selectAll()
         revealFocusedControl()
@@ -42,7 +45,7 @@ Rectangle {
         const text = query.text
         const caseSensitive = matchCase.checked
         if (documentSession.findLiteral(text, backward, caseSensitive, requestEpoch)) {
-            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; resultText = ""
+            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; matchedText = ""; resultText = ""
         }
         if (root.visible) query.forceActiveFocus()
     }
@@ -53,7 +56,18 @@ Rectangle {
             if (!root.visible || epoch !== root.requestEpoch || ticket !== root.pendingTicket) return
             root.pendingTicket = 0
             if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
+            root.matchedText = found && !error ? selected : ""
             root.resultText = error || (found ? LmTheme.tr("Match selected", "已选中匹配内容") : LmTheme.tr("Search key not found", "未找到查找内容"))
+        }
+        function onLiteralReplaceFinished(epoch, matchTicket, replaced,
+                                           foundNext, selected, rectangle, error) {
+            if (!root.visible || epoch !== root.requestEpoch) return
+            root.matchedText = replaced && foundNext ? selected : ""
+            root.resultText = error || (foundNext
+                ? LmTheme.tr("Match replaced; next match selected",
+                             "已替换当前匹配；已选中下一处")
+                : LmTheme.tr("Match replaced; no further match",
+                             "已替换当前匹配；没有更多结果"))
         }
     }
     // Official findbar.xml order. FindAll/diacritics/replace remain explicit
@@ -72,7 +86,7 @@ Rectangle {
             LmSearchField {
                 id: query; objectName: "find-query"; width: 250; maximumLength: 1024
                 placeholderText: LmTheme.tr("Find", "查找")
-                onTextEdited: root.resultText = ""
+                onTextEdited: { root.resultText = ""; root.matchedText = "" }
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.run((event.modifiers & Qt.ShiftModifier) !== 0) }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.run((event.modifiers & Qt.ShiftModifier) !== 0) }
                 Keys.onEscapePressed: root.closeRequested()
@@ -87,10 +101,10 @@ Rectangle {
             LmButton { objectName: "find-previous"; text: LmTheme.tr("Find Previous", "查找上一项"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(true) }
             LmButton { objectName: "find-next"; text: LmTheme.tr("Find Next", "查找下一项"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(false) }
             LmButton { objectName: "find-all-reference"; text: LmTheme.tr("Find All", "查找全部"); enabled: false; Accessible.description: LmTheme.tr("Not implemented", "尚未实现") }
-            CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: LmTheme.tr("Match Case", "匹配大小写"); Accessible.name: text; onToggled: root.resultText = "" }
+            CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: LmTheme.tr("Match Case", "匹配大小写"); Accessible.name: text; onToggled: { root.resultText = ""; root.matchedText = "" } }
             CheckBox { objectName: "find-diacritics-reference"; height: LmTheme.controlHeight; text: LmTheme.tr("Match Diacritics", "匹配变音符号"); enabled: false; Accessible.name: text; Accessible.description: LmTheme.tr("Not implemented", "尚未实现") }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
-            LmButton { objectName: "find-replace-reference"; text: LmTheme.tr("Find and Replace", "查找与替换"); enabled: false; Accessible.description: LmTheme.tr("Not implemented", "尚未实现") }
+            LmButton { objectName: "find-replace"; text: LmTheme.tr("Find and Replace", "查找与替换"); enabled: documentSession.findAvailable; onClicked: root.replaceRequested(query.text, matchCase.checked, root.matchedText, root.requestEpoch) }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
             Text { objectName: "find-result-label"; text: documentSession.findError || root.resultText; color: documentSession.findError ? LmTheme.error : LmTheme.text; height: LmTheme.controlHeight; verticalAlignment: Text.AlignVCenter; Accessible.name: text }
         }

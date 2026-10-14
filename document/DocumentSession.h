@@ -22,7 +22,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool findAvailable READ findAvailable NOTIFY changed)
   Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
+  Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
+  Q_PROPERTY(bool literalReplaceAvailable READ literalReplaceAvailable NOTIFY changed)
+  Q_PROPERTY(bool literalReplacePending READ literalReplacePending NOTIFY changed)
+  Q_PROPERTY(QString literalReplaceError READ literalReplaceError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
@@ -116,16 +120,20 @@ public:
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
-      !pageNavigationPending() && !findPending() && !reviewMutationPending() &&
+      !pageNavigationPending() && !findPending() && !literalReplacePending() && !reviewMutationPending() &&
       !savePending() && !exportPending() &&
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
   quint64 findTicket() const { return m_findTicket; }
+  quint64 findMatchTicket() const { return m_findMatchTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !pageNavigationPending() && !reviewMutationPending() &&
+      !findPending() && !literalReplacePending() && !pageNavigationPending() && !reviewMutationPending() &&
       !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
+  bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
+  bool literalReplaceAvailable() const;
+  QString literalReplaceError() const { return m_literalReplaceError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -218,6 +226,10 @@ public:
                                  quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
+  Q_INVOKABLE bool replaceCurrentLiteral(
+      const QString &text, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+      quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -280,6 +292,7 @@ public:
   bool redlineNavigationAvailable() const {
     return m_ready && !m_recoveryRequired && !savePending() &&
         !exportPending() && !pageNavigationPending() && !findPending() &&
+        !literalReplacePending() &&
         !tableSelectionPending() && !commentNavigationPending() &&
         !reviewMutationPending() && !redlineNavigationPending() &&
         !m_redlineNavigationBlocked && m_redlineCatalogueError.isEmpty() &&
@@ -315,7 +328,8 @@ public:
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
-    return m_ready && !m_readOnly && !m_recoveryRequired && !reviewMutationPending() &&
+    return m_ready && !m_readOnly && !m_recoveryRequired &&
+           !literalReplacePending() && !reviewMutationPending() &&
            !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
   }
@@ -367,6 +381,10 @@ signals:
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+  void literalReplaceFinished(quint64 epoch, quint64 matchTicket,
+                              bool replaced, bool foundNext,
+                              QString selected, QRectF rectangle,
+                              QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -378,9 +396,21 @@ private:
   QString m_pageError;
   QTimer *m_pageDeadline = nullptr;
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
+  QString m_pendingFindText;
+  bool m_pendingFindBackward = false, m_pendingFindCase = false;
+  quint64 m_findMatchTicket = 0;
+  quint64 m_findMatchContextGeneration = 0;
+  QString m_findMatchText, m_findMatchSelected;
+  bool m_findMatchBackward = false, m_findMatchCase = false;
+  bool m_findMatchAwaitingContext = false;
   bool m_findBlocked = false;
   QString m_findError;
   QTimer *m_findDeadline = nullptr;
+  quint64 m_literalReplaceIntent = 0, m_literalReplaceSourceMatchTicket = 0;
+  QString m_literalReplaceSearch, m_literalReplacement, m_literalReplaceError;
+  bool m_literalReplaceBackward = false, m_literalReplaceMatchCase = false;
+  bool m_literalReplaceBlocked = false;
+  QTimer *m_literalReplaceDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;
@@ -421,6 +451,8 @@ private:
   void pumpTiles();
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
+  QString currentTextSelection() const;
+  void invalidateFindMatch();
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;

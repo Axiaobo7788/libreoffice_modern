@@ -55,6 +55,12 @@ public:
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
+  void replaceCurrentLiteral(const QString &text, const QString &replacement,
+                             bool backward, bool matchCase,
+                             const QString &expectedText, int cursor,
+                             int anchor, const QString &expectedSelection,
+                             quint64 epoch, quint64 intent,
+                             quint64 matchTicket);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
@@ -135,6 +141,9 @@ signals:
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+  void literalReplaceResult(quint64 epoch, quint64 intent,
+                            quint64 matchTicket, bool replaced, bool foundNext,
+                            QString selected, QRectF rectangle, QString error);
 
 private:
   void finishPageNavigation(const QString &error = {});
@@ -150,6 +159,21 @@ private:
   QByteArray m_searchPayload;
   bool m_searchReceipt = false, m_searchNotFound = false, m_searchBlocked = false;
   QTimer *m_searchDeadline = nullptr;
+  void finishLiteralReplace(const QString &error = {});
+  QString literalReplaceContextError(const QString &expected, int cursor,
+                                     int anchor,
+                                     const QString &expectedSelection,
+                                     quint64 epoch) const;
+  quint64 m_literalReplaceIntent = 0, m_literalReplaceMatchTicket = 0;
+  QString m_literalReplaceText;
+  QString m_literalReplaceSelected, m_literalReplaceExpectedSelection;
+  QByteArray m_literalReplaceParagraphBefore;
+  QRectF m_literalReplaceRectangle;
+  int m_literalReplaceUndoBefore = -1, m_literalReplaceRedoBefore = -1;
+  bool m_literalReplaceReceipt = false, m_literalReplaceReceiptSuccess = false;
+  bool m_literalReplaceNotFound = false, m_literalReplaceMatchCase = false;
+  bool m_literalReplaceBlocked = false;
+  QTimer *m_literalReplaceDeadline = nullptr;
   void finishBookmarkInsertion();
   bool m_bookmarkEnabled = false, m_bookmarkReceiptPending = false;
   QString m_pendingBookmarkName;

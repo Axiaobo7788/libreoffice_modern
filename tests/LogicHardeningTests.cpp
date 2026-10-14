@@ -178,6 +178,26 @@ private slots:
     QCOMPARE(args.value("SearchItem.AlgorithmType2").toObject(), (QJsonObject{{"type","short"},{"value",1}}));
     QCOMPARE(args.value("SearchItem.TransliterateFlags").toObject().value("value").toInt(), 0x40000000);
     QCOMPARE(args.value("SearchItem.Backward").toObject().value("value"), QJsonValue(true));
+    QVERIFY(lm::validLiteralReplacement(QString()));
+    QVERIFY(lm::validLiteralReplacement(QStringLiteral("替换 Beta")));
+    for (const auto &text : {QString(1025, 'x'), QString("a\nb"),
+                             QString("a\rb"), QString(QChar(0)),
+                             QString(QChar(0xd800))})
+      QVERIFY(!lm::validLiteralReplacement(text));
+    const auto replaceArgs = QJsonDocument::fromJson(
+        lm::literalReplaceArguments("中文 alpha", "替换 Beta", true, true))
+                                 .object();
+    QCOMPARE(replaceArgs.value("SearchItem.Command").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 2}}));
+    QCOMPARE(replaceArgs.value("SearchItem.ReplaceString").toObject(),
+             (QJsonObject{{"type", "string"}, {"value", "替换 Beta"}}));
+    QCOMPARE(replaceArgs.value("SearchItem.Backward").toObject().value("value"),
+             QJsonValue(true));
+    QVERIFY(lm::literalReplaceArguments({}, "replacement", false, false)
+                .isEmpty());
+    QVERIFY(lm::literalReplaceArguments("query", QString(1025, 'x'),
+                                        false, false)
+                .isEmpty());
     const QByteArray payload = R"({"searchString":"alpha","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"1418, 1418, 586, 280;1418,1698,200,280"}]})";
     QCOMPARE(lm::literalSearchRectangle(payload,"alpha"),QRectF(1418,1418,586,560));
     for (const auto &bad : QList<QByteArray>{"{}",QByteArray(payload).replace("alpha","different"),
@@ -203,6 +223,48 @@ private slots:
     QVERIFY(!session->findAvailable() && !session->findPending() && !session->dirty());
     QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
 #endif
+  }
+  void literalReplaceMalformedReceipt() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("search validation.odt"));
+    barrier();
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("alpha", false, false,
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto matchTicket = session->findMatchTicket();
+    const auto intent = session->markEdited();
+    session->m_literalReplaceIntent = intent;
+    session->m_literalReplaceSourceMatchTicket = matchTicket;
+    session->m_literalReplaceSearch = "alpha";
+    session->m_literalReplaceMatchCase = false;
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::literalReplaceFinished);
+    emit session->m_engine->literalReplaceResult(
+        epoch - 1, intent, matchTicket, true, true, "alpha",
+        QRectF(1, 1, 20, 20), {});
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent + 1, matchTicket, true, true, "alpha",
+        QRectF(1, 1, 20, 20), {});
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent, matchTicket + 1, true, true, "alpha",
+        QRectF(1, 1, 20, 20), {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->literalReplacePending());
+    // A next-match claim without geometry is malformed. Preserve dirty state:
+    // this injected transport result cannot prove that native mutation did not
+    // occur.
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent, matchTicket, true, true, "alpha", {}, {});
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(finished.last()[6].toString().contains("Malformed"));
+    QVERIFY(!session->literalReplacePending());
+    QVERIFY(!session->literalReplaceAvailable());
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    session->close(true);
   }
   void literalSearchAvailabilityBinding() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("readonly search.odt"));
