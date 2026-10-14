@@ -843,3 +843,27 @@ HIGH-RISK 执行完整 CTest 17/18；唯一失败是未改动并已 PARKED 的 Q
 排除该函数后的 DPR1 88/88、492 图以及完整 DPR2 89/89、503 图通过。Feature v1 PASS 与
 Repository DEGRADED 分开记录。duplicate error 同时显示 dialog/banner 为 P3 DEFERRED；bookmark
 管理、保护、cross-reference 与 Human 视觉仍未验收，完整 Classic/Writer 继续 PARTIAL。
+
+### Web Hyperlink v1 — 2026-10-14
+
+官方 Standard 顺序 45 和 Insert 菜单顺序 18 的 `.uno:HyperlinkDialog` 保持 Writer 25.8.3.2
+原位置、`Hyperlink...` 标签、Ctrl+K 与 Colibre `hyperlinkdialog` 图标，现连接
+`writer.insertHyperlink`。固定源码与真实 runtime 证明该命令只提供 enabled 状态和官方 dialog
+身份；实际有界修改使用 `.uno:SetHyperlink` 的 `Hyperlink.Text:string`、
+`Hyperlink.URL:string`。应用只允许完整 http/https 地址，拒绝 generic raw dialog/mutation dispatch，
+不猜 mail、file、文档内 target 或其他参数。
+
+折叠光标会插入用户提供的显示文字，普通同段选区会保持当前文字并只添加链接。session 与 helper
+分别复核 epoch、text-context generation、paragraph、caret、anchor、native selection、readonly 和单
+pending intent；late result、timeout 与 helper disconnect 不能清除未确认 dirty。真实 Core 对有效
+`.uno:SetHyperlink` 返回 `success=false`，实现依据新增 Undo 历史确认这一已证实 mutation，不把假阴性
+推广到其他命令。
+
+产品 source `bd44aca` 的 targeted 6/6、完整 writer-formatting PASS、Shared Core Smoke PASS，
+Classic toolbar mouse、Insert menu Return、Ctrl+K selected-text 在软件 DPR1/2 各 5/5，manifest
+无 QML warning；独立 ODF oracle 核对 baseline/applied/Undo/Redo/reopen。完整注册 CTest 的新增
+Ctrl+K 陈旧断言已修复并以 architecture-runtime 14/14 重跑；最终 exact-source CTest 18/18，
+排除 PARKED picker 的完整软件 DPR1/DPR2 各 91/91、502 图且零 warning。Qt Quick Save As picker
+在同一 batch 早期和历史 source 的间歇性失败仍保留，不能由后来 PASS 抹掉。mail/file/document
+targets、编辑/移除链接、跨段/保护/复杂选区与 Human 视觉继续 NOT IMPLEMENTED / NOT RUN；完整
+References、Classic 和 Writer 仍 PARTIAL。

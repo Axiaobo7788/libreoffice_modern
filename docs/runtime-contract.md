@@ -669,3 +669,26 @@ recovery-required path and clears in-flight state without declaring the document
 Unicode names, duplicate/invalid names, Undo/Redo, dirty, save/reopen with an independent ODF bookmark oracle,
 readonly source bytes, stale context and helper restart. Bookmark management, protection semantics,
 cross-reference creation and complex selections remain outside this bounded v1.
+
+### Guarded web hyperlink insertion
+
+`insertHyperlink(text, url, expectedEpoch, expectedContextGeneration)` is the sole application
+mutation path for the bounded web-link slice. `.uno:HyperlinkDialog` remains the official UI/state
+identity; Writer 25.8.3.2 source and the real runtime establish the mutation as `.uno:SetHyperlink`
+with exactly `Hyperlink.Text:string` and `Hyperlink.URL:string`. Generic raw dispatch rejects both
+commands. The v1 accepts only complete `http://` or `https://` URLs with a host and bounded text/URL
+payloads; it does not infer mail, file, document targets or dialog-only fields.
+
+The session captures a monotonic text-context generation with the epoch, paragraph, caret and anchor.
+For a native text selection the display text must exactly equal the selected range; a collapsed caret may
+insert new display text. The helper independently re-reads native writable state, focused paragraph,
+caret and selection type before mutation. Only one intent can be pending. Context changes close the UI
+and stale/late results cannot satisfy a newer request.
+
+This Core build reports a boolean `success=false` receipt for a successful `.uno:SetHyperlink`. The
+worker therefore confirms this specific mutation from an increased native Undo count after the matching
+receipt. When history, paragraph, caret and selection all remain unchanged it proves a no-op and removes
+only that intent; ambiguous timeout or transport loss preserves dirty/recovery protection. Tests cover
+collapsed and selected text, raw/stale rejection, duplicate pending, Undo/Redo, save/reopen ODF link
+identity, readonly bytes and helper restart. Editing/removing links, non-web targets, cross-paragraph and
+protected/complex selections remain outside this bounded contract.
