@@ -2129,9 +2129,10 @@ private slots:
     QGuiApplication::clipboard()->setText(body);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(text->property("text").toString(),body);
     QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(author->hasActiveFocus());
     const auto name=QStringLiteral("UI Author 中文");QGuiApplication::clipboard()->setText(name);QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(author->property("text").toString(),name);
-    capture("classic-comment-dialog-"+mode);const auto count=finished.size();pressRenderedButton(findItem("commentInsertionAccept"));
+    capture("classic-comment-dialog-"+mode);const auto count=finished.size();const auto paintedBefore=session->paintedTiles();pressRenderedButton(findItem("commentInsertionAccept"));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,12000);QVERIFY2(finished.last()[4].toBool(),qPrintable(finished.last()[5].toString()));
     QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->paintedTiles()>paintedBefore && session->pendingTileCount()==0,10000);
     capture("classic-comment-applied-"+mode);
     if(activation==0){
       const auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
