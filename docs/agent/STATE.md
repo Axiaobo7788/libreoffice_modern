@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `36ee595a45b0bcca99c2b154c85a299645ca45a5` |
+| origin/main | `256f25dcf9f08a754532f90d991cf90d51eba23a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,28 +21,32 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`36ee595a45b0bcca99c2b154c85a299645ca45a5`。
-最新验证记录：`.local/track-changes-feature-2026-10-15/verification.json`（SHA256
-`3ebf375a534f9bf2e962fa9d53dd9b5028e439e27719b79aa9a0a2dce37bd16f`）。
+最新验证应用 source：`256f25dcf9f08a754532f90d991cf90d51eba23a`；其中产品实现提交为
+`54178cf5160ccf725fb06721b21060a3525bf069`，后继 `256f25d` 只修正 composite toolbar 的真实测试语义。
+最新验证记录：`.local/page-number-field-feature-2026-10-15/verification.json`（SHA256
+`314da90a9bee43dfeaf5b736e9afdb65a0473c4ae25413f7d65e889ab142a587`）。
 
-- Track Changes 产品提交 `36ee595` 与 checkpoint 文档 `88d2020` 已 FF push；exact-head hosted Static
-  quality run `38609779899` **SUCCESS**。真实 typed catalogue/navigation/Accept/Reject、Undo/Redo、dirty、save/reopen、readonly、
-  stale/helper crash/restart、原 Classic 菜单与 Sidebar 均已验证；完整 Review/Writer 继续 PARTIAL。
-- exact-source targeted native **6/6**、Classic UI **6/6**；完整 CTest **18/18**（779.99s）；软件 DPR1
-  **98/98**、538 captures；DPR2 排除同一 PARKED Save As picker 后 **97/97**、527 captures。两档 report
-  source 均为 `36ee595` 且 QML warnings 为零；DPR1 实际执行并通过该 picker，不抹掉历史 flaky 证据。
+- Automatic Page Number Field v1：真实 parameterless typed API、native enabled/writable text context、epoch、
+  single pending、Undo/Redo、dirty、save/reopen、readonly、helper crash/restart、原 Standard Field dropdown 与
+  `Insert > Field` 均已验证；ODF oracle 精确找到 `text:page-number select-page="current"`。
+- exact-source targeted native **5/5**、Classic UI DPR1/2 各 **3/3**；完整 CTest **18/18**（806.01s）；
+  软件 DPR1 **99/99**、542 captures；DPR2 排除同一 PARKED Save As picker 后 **98/98**、531 captures。
+  两档 report source 均为 `256f25d` 且 QML warnings 为零；DPR1 实际执行并通过该 picker。
+- 首轮完整 gate 为 **17/18**：动态 Field composite 合法 enabled，但旧结构断言只接受 registry-backed
+  控件；该失败使同一 test function 后续 `QTRY_*` 等待级联短路。断言现在验证 submenu 并在官方 metadata
+  比较时仅剔除运行时 `children`；受影响函数 **7/7**、随后完整 gate **18/18**。两轮日志都保留。
 - validation maintenance 保持 18 个 CTest、timeout、fixture、environment 与断言不变；私有 offscreen
   suites 并行，共享 Wayland/DBus/Fcitx 组以 `lm_wayland_session` + `PROCESSORS 4` 独占执行。正确的
   private DBus/KWin/Fcitx exact-source CTest **18/18**（778.93s），相对 1076.90s 基线降低 27.7%。
   首个跨组并发候选的 Fcitx/focus 失败和共享桌面焦点负例均保留，未重试成 PASS。
 - recovery audit 现同时 fail-closed 验证历史 schema 1 与当前 `strongGate` schema 2；schema 2 不需要伪造
-  顶层 `ctest`，仍核对 CTest suite/总数、targeted/官方来源哈希、两档 report、1065 张 PNG 哈希/尺寸、
+  顶层 `ctest`，仍核对 CTest suite/总数、targeted/官方来源哈希、两档 report、1073 张 PNG 哈希/尺寸、
   QML warnings、DPR exclusion 覆盖与 source identity。故障注入 **43/43**、full recovery VERIFIED。
 - exact-source 软件 DPR1 **96/96**、531 captures、零 unexpected warning；DPR2 排除同一 PARKED picker
   后 **95/95**、520 captures，但 `DelegateModel::cancel` warning 在并发与串行 fallback 都出现。
   因此完整 DPR1/2 并行 **PARKED**，强门禁仍按约 606.77s 串行预算。Save As 本次 CTest/DPR1 PASS
   不清除历史 flaky/PARKED 证据。
-- 当前 Comment catalogue/navigation + bounded single-comment deletion v1：**FEATURE GATE PASS / HOSTED CI SUCCESS**；Repository Health 为
+- 当前 Automatic Page Number Field v1：**FEATURE GATE PASS / HOSTED CI PENDING**；Repository Health 为
   **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
@@ -115,26 +119,28 @@ Header/Footer native contract preflight 已完成并进入 **PARKED**。固定 S
 `.local/header-footer-preflight-2026-10-15/verification.json`（SHA256
 `0b5bbebd5527c2e35e915b2c37e67f79d6a55cb66123821d380625a3f679ba2a`）。
 
-**Highest READY：automatic Page Number field native contract preflight。** 原 Classic `Insert > Field >
-Page Number` 已有官方入口，下一步核对固定 SDI/handler 的 parameterless contract、body text context、
-Undo/Redo、dirty、readonly、save/reopen 与 ODF field identity；证据足够才建立 typed API，不把页码字段
-等同于 Page Number Wizard、Header/Footer 或完整 page style。
+**刚完成 Feature：automatic Page Number field v1 DONE。** 原 Classic `Insert > Field > Page Number` 与
+Standard `Field` dropdown 使用同一 registry command；其它 popup 条目保持可见 disabled fixture。功能只在
+native enabled 的 writable exact text context 执行，保存重开仍是动态当前页字段，不等同于 Page Number
+Wizard、Header/Footer 或完整 page style。
+
+**Highest READY：automatic Page Count field native contract preflight。** 继续从同一官方 Field popup 的第二项
+`.uno:InsertPageCountField` 核对固定源码、parameterless handler、正文 context、history、readonly、保存重开与
+精确 ODF identity；证据不足时维持 disabled fixture，不因 Page Number 共用 popup 就假定 contract 相同。
 
 ## 最新 Feature 验证摘要
 
-Track Changes 产品提交 `36ee595`：
+Page Number Field 产品提交 `54178cf`、验证修正 `256f25d`：
 
-- 固定官方 `sw/sdi/swriter.sdi` 证明 Next/Accept/Reject 参数均为同名 `SfxUInt32Item`；应用只接受
-  catalogue 中的规范正 uint32 identity，不以列表行号或当前 UI selection 猜测 target。
-- targeted contract/accept/reject/crash 与实际 Classic Sidebar/menu/mouse/keyboard/focus/A11y 各 **6/6**；
-  Accept/Reject、Undo/Redo clean boundary、dirty、save/reopen、readonly bytes、stale generation、helper kill/restart
-  和独立 ODF oracle 通过。导航还验证 native `CurrentTrackedChangeId`、精确 text selection geometry 与 history 不变。
-- exact-source 完整 CTest **18/18**（779.99s）；软件 DPR1 **98/98**、538 captures；DPR2 排除已由
-  DPR1 覆盖且长期 PARKED 的 picker 后 **97/97**、527 captures；两份 report source identity 一致且零
-  QML warning。targeted 初版 ODF fixture suffix 误断言、旧 lock no-op 与 focus-return 两次失败都保留。
+- 固定官方 `insertfield.xml`、`WriterCommands.xcu`、SDI 与 handler 证明 popup 顺序、标签及
+  `.uno:InsertPageNumberField` 的无参数 contract；应用不发送猜测的页号、样式或 bool 参数。
+- baseline/Undo 没有 field；applied/Redo/reopened 恰有一个 `select-page="current"` 动态字段，且两组
+  `content.xml` SHA 分别相同。即时 Undo 回 clean，Redo/再编辑 dirty，readonly bytes 不变。
+- Standard dropdown mouse/Return 与 Insert menu keyboard/mouse、document focus、Accessible name/disabled、
+  document-switch stale deferred action、helper kill/restart 在 DPR1/2 均通过；其它 Field 条目仍为 fixture。
 - runtime 为 manifest 约束的 LibreOffice 25.8.3.2，revision
-  `f48bd21f0489d28f4f451a509acef89aa58e9c24`。Record initial checked、批量/过滤/多作者/保护复杂
-  revision、Comment resolve/编辑/reply 与 native balloon parity 继续 PARKED / DEFERRED。
+  `f48bd21f0489d28f4f451a509acef89aa58e9c24`。Page Count/Date/Time/Title/Author/Subject/More Fields、
+  Header/Footer 与 Page Number Wizard 均未被本 Feature 宣称完成。
 
 这次 high-risk 强门禁是共享 protocol/session/helper 改动所需，不是普通 Feature 的新默认。
 
@@ -153,7 +159,7 @@ Track Changes 产品提交 `36ee595`：
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
-| READY | Automatic Page Number field native contract preflight | 核对固定源码、parameterless command、body context、Undo/Redo、readonly 与精确 ODF field identity |
+| READY | Automatic Page Count field native contract preflight | 核对固定源码、parameterless command、body context、Undo/Redo、readonly 与精确 ODF field identity；不继承 Page Number 的结论 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -165,7 +171,9 @@ Track Changes 产品提交 `36ee595`：
 Product Batch 后统一做相关强门禁；保存/identity/lifecycle/helper/IPC/shared input/state/render/QML、安全、
 crash/hang 仍立即升级 HIGH-RISK。P2/P3 默认 DEFERRED，不因此重复完整矩阵。
 
-本 batch 已新增 Footnote、Endnote、Bookmark、Hyperlink、bookmark page-number Reference 五项用户能力。Bookmark/Hyperlink/Reference 因共享
+当前 page structure batch 已新增 Automatic Page Number Field v1；共享 session/helper/QML 改动支付一次
+完整 **18/18** CTest 与 DPR1/2 强门禁。此前 notes/references batch 的 Footnote、Endnote、Bookmark、Hyperlink、
+bookmark page-number Reference 五项用户能力保持已验证。Bookmark/Hyperlink/Reference 因共享
 IPC/session/helper 改动支付
 一次强门禁：实现/调试为主要产品工作；targeted + related suite + smoke 约 6 分钟，完整 CTest 与双 DPR
 约 26 分钟。回放 Strikeout + Superscript/Subscript 的普通 formatting batch 表明新策略保留相关 suite、
@@ -188,8 +196,9 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。edit/reply/resolve 和 Track
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
 因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
-native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。当前三个产品瓶颈是常用动态页字段、
+native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number Field 已完成普通 v1，
+下一项 0→70 工作是同一官方入口的 Page Count preflight。当前三个产品瓶颈是其它常用动态页字段、
 header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：automatic Page Number field native contract preflight。
+门禁。当前仍有 machine-actionable READY：automatic Page Count field native contract preflight。
 Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
 CI SUCCESS 不是自治完成。

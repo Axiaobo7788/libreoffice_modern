@@ -1029,3 +1029,29 @@ Redo 与 clean-state boundary。ignored 摘要位于
 `.local/header-footer-preflight-2026-10-15/verification.json`（SHA256
 `0b5bbebd5527c2e35e915b2c37e67f79d6a55cb66123821d380625a3f679ba2a`）；完整 Page Structure、Classic
 和 Writer 继续 **PARTIAL**。
+
+### Automatic Page Number Field v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 的 `sw/uiconfig/swriter/popupmenu/insertfield.xml` 将
+`.uno:InsertPageNumberField` 放在 Field popup 第一项；`WriterCommands.xcu` 给出 `Page Number Field`
+标签，同版本 SDI/handler 证明命令无参数。Qt 现在在原 Standard `Field` dropdown 和
+`Insert > Field` 子菜单中连接唯一 registry command；Page Count、Date/Time、Title、Author、Subject 与
+More Fields 保持可见 disabled fixture，没有从相邻命令猜测契约。
+
+typed API 同时校验 document epoch、原生 enabled 状态、writable exact paragraph/caret context 和单一
+pending intent；generic raw dispatch 只接受空参数并重定向 typed path，任何 JSON 参数都拒绝。成功 receipt
+清除已验证的 edit intent，使紧随其后的 Undo 可以信任 Core `ModifiedStatus=false` 回到 clean；失败、超时、
+stale document 或 helper disconnect 继续保持 dirty/save 保护。
+
+真实 ODT oracle 证明 baseline/Undo 均没有页码字段，applied/Redo/reopened 恰有一个
+`<text:page-number text:select-page="current">`，且 Undo 与 Redo 的 `content.xml` 分别回到精确对应哈希。
+Classic 实际路径覆盖 toolbar mouse、菜单 keyboard/mouse、focus restore、Accessible name/disabled、readonly
+与 document-switch stale deferred action。产品实现为 `54178cf`，验证语义修正为 `256f25d`；完整 CTest
+**18/18**（806.01s），软件 DPR1 **99/99**、542 captures，DPR2 排除已由 DPR1 覆盖的 PARKED Save As
+picker 后 **98/98**、531 captures，两档零 QML warning。首轮 17/18 的 composite-entry 旧断言和后续
+QTRY 级联失败保留为 negative evidence；修正后受影响函数 7/7 与完整 gate 均通过。
+
+ignored evidence 位于 `.local/page-number-field-feature-2026-10-15/verification.json`（SHA256
+`314da90a9bee43dfeaf5b736e9afdb65a0473c4ae25413f7d65e889ab142a587`）。该 Feature 不代表 Page Number
+Wizard、Header/Footer、Page Count、其它动态 fields 或完整 Page Structure 已完成；下一 READY 是
+`.uno:InsertPageCountField` 的独立 native contract preflight。
