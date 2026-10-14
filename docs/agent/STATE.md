@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 审计引用 | HEAD |
 | --- | --- |
-| origin/main | `232c0986a3d0e2b9f956f4519c842ae376be4e23` |
+| origin/main | `ba16bfa4be34b66fc498fcb7b72adfd960aa5a35` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,7 +25,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证记录：`.local/comment-feature-2026-10-14/verification.json`（SHA256
 `03e3f96aaf1e0ae4bba8a357827c0db4940d16314dc983e89bf40264ae4213b9`）。
 
-- exact HEAD hosted Static quality：**PENDING / NOT RUN**，待本 checkpoint FF push 后核对。
+- Comment checkpoint hosted Static quality：**SUCCESS**，exact HEAD `ba16bfa4`，run `38535793116`。
 - 最新精确应用 source 完整注册 CTest：**18/18**（1097.64s）；软件 DPR1 Design Lab **96/96**、527 captures；DPR2 完整运行 **95/96** 仅复现 PARKED Save As picker，
   排除该用例后 **95/95**、516 captures；两档均零 QML warning。首次错误替换 live Wayland runtime 目录导致九个 GUI
   binary 启动失败，修正调用后对应 10/10 通过；负例仍保留。
