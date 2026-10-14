@@ -48,7 +48,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
   后 **95/95**、520 captures，但 `DelegateModel::cancel` warning 在并发与串行 fallback 都出现。
   因此完整 DPR1/2 并行 **PARKED**，强门禁仍按约 606.77s 串行预算。Save As 本次 CTest/DPR1 PASS
   不清除历史 flaky/PARKED 证据。
-- 当前 Automatic Fixed Date Field v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI PENDING**；Repository Health 为
+- 当前 Automatic Fixed Date Field v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI SUCCESS AT `92e02c8`**；Repository Health 为
   **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
@@ -135,6 +135,13 @@ Standard `Field` dropdown 使用同一 registry command；功能只在 native en
 执行，保存重开保留插入时的日期值。显示文本由 LibreOffice/locale 决定，应用不猜日期格式；该 Feature
 不等同于 variable Date、Time 或完整 Field 管理。
 
+Variable Date native contract preflight 已完成并进入 **PARKED**。官方 25.8.3.2 定义无参数
+`.uno:InsertDateFieldVar` 并由同一 handler 使用 Date subtype 1；但 pinned LOK 在有效正文光标不发布 state，
+command values 为空。受控直发 receipt 为 `success=false/wasModified=false`，正文、dirty、Undo/Redo 与保存后
+`content.xml` 全部不变，readonly 同样无修改。证据：
+`.local/variable-date-field-preflight-2026-10-15/verification.json`（SHA256
+`31fa33206107e1877898c5ff93f47eb167c1d26e999940c543cba4742100fcc0`）。
+
 Page Count In Range native contract preflight 已完成并进入 **PARKED**。固定源码证明命令无参数并映射到
 当前 section 的 `DS_PAGE_RANGE`，但 pinned LOK 在有效正文光标不发布该命令 state；直接 dispatch 返回
 `success=false`，正文、dirty、history 与保存后的 `content.xml` 均不变。首个等待 state 的探针 deadline 后
@@ -142,9 +149,9 @@ Page Count In Range native contract preflight 已完成并进入 **PARKED**。�
 `.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
 `33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。
 
-**Highest READY：automatic variable Date field native contract preflight。** 继续官方 Field popup 的第五项
-`.uno:InsertDateFieldVar`，独立核对动态日期语义、正文 context、state、history、readonly、保存重开与精确
-ODF identity；不得从 fixed Date 的相邻位置推断 `text:fixed`、格式、locale 或更新时机。
+**Highest READY：automatic fixed Time field native contract preflight。** 继续官方 Field popup 的第六项
+`.uno:InsertTimeField`，独立核对固定时间语义、正文 context、state、history、readonly、保存重开与精确
+ODF identity；不得从 fixed Date 的相邻实现推断时间格式、locale 或 `text:fixed`。
 
 ## 最新 Feature 验证摘要
 
@@ -178,7 +185,8 @@ Fixed Date Field 产品提交 `7dec8f2`，strong-gate HEAD `fbd6401`：
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
-| READY | Automatic variable Date field native contract preflight | 核对固定源码、动态日期语义、body context、Undo/Redo、readonly、保存重开与精确 ODF field identity；不从 fixed Date 猜 locale/format/update 参数 |
+| PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
+| READY | Automatic fixed Time field native contract preflight | 核对固定源码、固定时间语义、body context、Undo/Redo、readonly、保存重开与精确 ODF field identity；不从 fixed Date 猜 locale/format 参数 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -218,9 +226,9 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
 因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
 native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number、Page Count 与 Fixed Date
-Field 已完成普通 v1；Page Count In Range 因当前 LOK state/dispatch 缺失进入 PARKED。下一项 0→70 工作是
-同一官方入口的 variable Date field preflight。当前三个产品瓶颈是其它常用动态页字段、
+Field 已完成普通 v1；Page Count In Range 与 Variable Date 因当前 LOK state/dispatch 缺失进入 PARKED。
+下一项 0→70 工作是同一官方入口的 fixed Time field preflight。当前三个产品瓶颈是其它常用 fields、
 header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：automatic variable Date field native contract preflight。
+门禁。当前仍有 machine-actionable READY：automatic fixed Time field native contract preflight。
 Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
 CI SUCCESS 不是自治完成。

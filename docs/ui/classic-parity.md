@@ -1120,3 +1120,21 @@ ignored evidence 位于 `.local/fixed-date-field-feature-2026-10-15/verification
 `47f2fca4d2826d85a967a87b682a51250b26b0d6ec8274a99ced467f6f54f3ef`）。该 Feature 不代表 variable Date、
 Time、其它 fields、Header/Footer 或完整 Page Structure 已完成。下一 READY 是
 `.uno:InsertDateFieldVar` 的独立 variable Date native contract preflight。
+
+### Automatic Variable Date native contract preflight — 2026-10-15
+
+固定 25.8.3.2 的 `insertfield.xml` 与 `WriterCommands.xcu` 将 `.uno:InsertDateFieldVar` 定义为 Field popup
+第五项 `Date (variable)`；SDI 明确命令无参数，`textfld.cxx` 与 fixed Date 共用 handler，但选择 Date subtype
+1。该源码证据只证明官方命令身份与意图，不证明当前 LOK 能执行。
+
+真实 writable 正文光标中，pinned LOK 发布 Modified/Undo/Redo state，却没有发布该命令 state，command
+values 也为空。第一个探针在等待 state 时按 deadline 退出且没有修改或崩溃；第二个探针不等待 state、发送
+官方无参数命令，receipt 为 `success=false/wasModified=false`。正文、dirty、Undo/Redo 均不变；保存后的
+`content.xml` 与 baseline SHA256 完全一致，没有 `text:date`；readonly 也保持无修改。
+
+因此 variable Date 继续是可见 disabled fixture 并进入 **PARKED**，没有从 fixed Date 的可用 contract 推断
+动态字段可用性。ignored evidence 位于
+`.local/variable-date-field-preflight-2026-10-15/verification.json`（SHA256
+`31fa33206107e1877898c5ff93f47eb167c1d26e999940c543cba4742100fcc0`）。恢复条件是 pinned/upstream LOK
+提供可观察 state 和成功 dispatch，并具备 history/readonly contract。下一 READY 是
+`.uno:InsertTimeField` 的独立 fixed Time native contract preflight。
