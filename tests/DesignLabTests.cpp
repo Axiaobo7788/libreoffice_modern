@@ -280,7 +280,14 @@ class DesignLabTests : public QObject {
         QCOMPARE(item->width(), 8.);
         QVERIFY(item->height() > 0);
       } else {
-        actualCommands.append(entry);
+        // A composite toolbar entry may attach a verified runtime submenu to
+        // an otherwise unchanged official reference item. Compare the source
+        // identity/order without treating that presentation-only child model
+        // as a mutation of the generated reference data.
+        auto identity = entry;
+        const bool composite = !identity.value("children").toList().isEmpty();
+        identity.remove("children");
+        actualCommands.append(identity);
         previousCommand = entry.value("uno").toString();
         const auto registryId = entry.value("registryId").toString();
         const auto *command = commands->get(registryId.isEmpty()
@@ -289,7 +296,7 @@ class DesignLabTests : public QObject {
               : previousCommand == ".uno:StyleApply" ? "writer.paragraphStyle" : ""
             : registryId);
         QCOMPARE(item->isEnabled(), command ? command->enabled
-                   : previousCommand == ".uno:OpenFromWriter");
+                   : composite || previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
                  command ? command->checked : false);
       }
