@@ -283,6 +283,19 @@ void LibreOfficeEngine::insertNote(const QString &uno, const QString &text, int 
        {"validatedNote", true}, {"text", text}, {"cursor", cursor},
        {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertBookmark(const QString &name, const QString &text,
+                                       int cursor, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Bookmark insertion rejected before mutation: stale document");
+    emit bookmarkInsertionResult(epoch, intent, name, false,
+                                 "The document changed before bookmark insertion");
+    return;
+  }
+  send(Message::InsertBookmark,
+       {{"name", name}, {"text", text}, {"cursor", cursor},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -429,6 +442,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),
                               p.value("selected").toBool(),
                               p.value("error").toString());
+    break;
+  case Message::BookmarkInsertionResult:
+    emit bookmarkInsertionResult(epoch, p.value("intent").toULongLong(),
+                                 p.value("name").toString(),
+                                 p.value("inserted").toBool(),
+                                 p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

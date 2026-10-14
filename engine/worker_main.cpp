@@ -131,6 +131,13 @@ int main(int argc, char **argv) {
                {{"ticket", QVariant::fromValue(ticket)}, {"selected", selected},
                 {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkInsertionResult, &app,
+        [&](quint64 e, quint64 intent, const QString &name, bool inserted,
+            const QString &error) {
+          send(lm::Message::BookmarkInsertionResult, e,
+               {{"intent", QVariant::fromValue(intent)}, {"name", name},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -289,6 +296,12 @@ int main(int argc, char **argv) {
                 worker->insertTable(data.value("rows").toInt(), data.value("columns").toInt(),
                                     data.value("text").toString(), data.value("cursor").toInt(),
                                     e, data.value("intent").toULongLong());
+                break;
+              case Message::InsertBookmark:
+                worker->insertBookmark(data.value("name").toString(),
+                                       data.value("text").toString(),
+                                       data.value("cursor").toInt(), e,
+                                       data.value("intent").toULongLong());
                 break;
               case Message::InsertImage:
                 worker->insertImage(data.value("path").toString(), data.value("text").toString(),

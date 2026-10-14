@@ -52,7 +52,9 @@ enum class Message : quint16 {
   PageNavigationResult,
   PhysicalPageCount,
   SelectTable,
-  TableSelectionResult
+  TableSelectionResult,
+  InsertBookmark,
+  BookmarkInsertionResult
 };
 class EngineChannel : public QObject {
   Q_OBJECT

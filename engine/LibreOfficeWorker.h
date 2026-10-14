@@ -30,6 +30,8 @@ public:
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0,
                bool validatedPageBreak = false, bool validatedNote = false,
                const QString &text = {}, int cursor = -1);
+  void insertBookmark(const QString &name, const QString &expectedText, int cursor,
+                      quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -83,6 +85,8 @@ signals:
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
+  void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
+                               bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -103,6 +107,13 @@ private:
   QByteArray m_searchPayload;
   bool m_searchReceipt = false, m_searchNotFound = false, m_searchBlocked = false;
   QTimer *m_searchDeadline = nullptr;
+  void finishBookmarkInsertion();
+  bool m_bookmarkEnabled = false, m_bookmarkReceiptPending = false;
+  QString m_pendingBookmarkName;
+  quint64 m_bookmarkIntent = 0;
+  int m_bookmarkUndoBefore = -1, m_bookmarkCursorBefore = -1;
+  int m_bookmarkSelectionBefore = -1;
+  QByteArray m_bookmarkParagraphBefore;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

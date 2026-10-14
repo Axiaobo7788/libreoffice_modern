@@ -1,4 +1,5 @@
 #include "DocumentSession.h"
+#include "engine/BookmarkActions.h"
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
@@ -107,6 +108,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
             m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
+            const auto bookmarkIntent = m_pendingBookmarkIntent;
+            const auto bookmarkName = m_pendingBookmarkName;
+            m_bookmarkEnabled = m_bookmarkPending = false;
+            m_bookmarkBlocked = true;
+            m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear();
+            m_bookmarkError = error;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
@@ -129,6 +136,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
             if (tableSelectionTicket)
               emit tableSelectionFinished(epoch, tableSelectionTicket, false, error);
+            if (bookmarkIntent)
+              emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (exporting) emit exportedPdf(false, exportTarget);
             if (pending)
               emit saved(false);
@@ -231,6 +240,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit tableSelectionFinished(epoch, ticket,
                                           problem.isEmpty() && selected, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::bookmarkInsertionResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &name,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingBookmarkIntent ||
+                name != m_pendingBookmarkName)
+              return;
+            m_bookmarkPending = false;
+            m_pendingBookmarkIntent = 0;
+            m_pendingBookmarkName.clear();
+            m_bookmarkError = error;
+            m_bookmarkBlocked = !inserted &&
+                (error.contains("catalogue") || error.contains("did not expose"));
+            m_error = error;
+            emit changed();
+            emit bookmarkInsertionFinished(epoch, name, inserted, error);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -239,6 +264,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (intent == m_pendingNoteIntent) {
               m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear(); m_error = reason;
             }
+            if (intent == m_pendingBookmarkIntent)
+              m_bookmarkError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -524,6 +551,8 @@ void DocumentSession::resetDocument() {
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
   m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
+  m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
+  m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -781,6 +810,10 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     if (args.isEmpty()) insertEndnote(m_epoch);
     else { m_error = "Endnote does not accept unverified arguments"; emit changed(); }
     return;
+  }
+  if (uno == ".uno:InsertBookmark") {
+    m_error = "Use the typed bookmark API; the native command without a name opens a dialog";
+    emit changed(); return;
   }
   if (isTableSelectionCommand(uno)) {
     if (args.isEmpty()) selectTableSelection(uno, m_epoch);
@@ -1050,6 +1083,47 @@ bool DocumentSession::insertFootnote(quint64 expectedEpoch) {
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertNote(".uno:InsertEndnote", expectedEpoch);
 }
+bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_bookmarkError = reason;
+    m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !bookmarkInsertionAvailable())
+    return reject("Bookmark insertion requires an available writable text cursor; choose the action again");
+  if (const auto error = bookmarkNameError(name); !error.isEmpty())
+    return reject(error);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  // Reserve before markEdited emits signals so reentrant UI cannot queue a
+  // second name while Core still owns the first request.
+  m_bookmarkPending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || !m_bookmarkPending || !m_ready || m_readOnly)
+    return false;
+  m_pendingBookmarkIntent = intent;
+  m_pendingBookmarkName = name;
+  m_bookmarkError.clear(); m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine, [this, name, text, cursor, epoch, intent] {
+    m_engine->insertBookmark(name, text, cursor, epoch, intent);
+  });
+  QTimer::singleShot(15000, this, [this, epoch, intent, name] {
+    if (epoch != m_epoch || intent != m_pendingBookmarkIntent ||
+        name != m_pendingBookmarkName)
+      return;
+    m_bookmarkPending = false;
+    m_bookmarkBlocked = true;
+    m_pendingBookmarkIntent = 0;
+    m_pendingBookmarkName.clear();
+    m_bookmarkError = "Bookmark insertion timed out; reopen before retrying";
+    m_error = m_bookmarkError;
+    emit changed();
+    emit bookmarkInsertionFinished(epoch, name, false, m_bookmarkError);
+  });
+  return true;
+}
 bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
@@ -1281,6 +1355,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);

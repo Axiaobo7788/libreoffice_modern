@@ -13,7 +13,7 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network)
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp
  document/DocumentSession.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp)
@@ -103,7 +103,7 @@ if(BUILD_TESTING)
  # separate footnote/endnote save plus crash-recovery lifecycles. The exact source
  # reached the later saveThenFormatAgain case at 300s without an assertion failure;
  # the individual request deadlines remain unchanged.
- set_tests_properties(writer-formatting PROPERTIES TIMEOUT 360 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 420 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
@@ -118,7 +118,7 @@ endif()
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})

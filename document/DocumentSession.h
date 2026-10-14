@@ -28,6 +28,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
   Q_PROPERTY(QString tableSelectionError READ tableSelectionError NOTIFY changed)
   Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
@@ -155,11 +158,18 @@ public:
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool footnoteAvailable() const { return m_footnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool endnoteAvailable() const { return m_endnoteEnabled && !m_notePending && imageInsertionAvailable(); }
+  bool bookmarkInsertionAvailable() const {
+    return m_bookmarkEnabled && !m_bookmarkPending && !m_bookmarkBlocked &&
+           imageInsertionAvailable();
+  }
+  bool bookmarkInsertionPending() const { return m_bookmarkPending; }
+  QString bookmarkInsertionError() const { return m_bookmarkError; }
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
@@ -204,6 +214,8 @@ signals:
   void tableStructureRejected(QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
+  void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
+                                 QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -244,6 +256,9 @@ private:
   bool m_footnoteEnabled = false, m_endnoteEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
   QString m_pendingNoteCommand;
+  bool m_bookmarkEnabled = false, m_bookmarkPending = false, m_bookmarkBlocked = false;
+  quint64 m_pendingBookmarkIntent = 0;
+  QString m_pendingBookmarkName, m_bookmarkError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

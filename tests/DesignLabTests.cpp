@@ -1783,6 +1783,121 @@ private slots:
     QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QCOMPARE(bytes(readonly),readonlyBytes);QVERIFY(!session->dirty());
     capture("classic-note-readonly-"+mode);QCOMPARE(bytes(source),original);
   }
+  void classicBookmarkWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;
+    QTest::newRow("toolbar-space") << QString("toolbar-space") << 1;
+    QTest::newRow("insert-menu-return") << QString("insert-menu-return") << 2;
+  }
+  void classicBookmarkWorkflow() {
+    QFETCH(QString,mode); QFETCH(int,activation);
+    configure(0,activation,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI bookmark "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered),
+        finished(session.get(),&lm::DocumentSession::bookmarkInsertionFinished);
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("bookmark-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      if(auto *dialog=window->findChild<QObject *>("bookmarkInsertionDialog"))QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    auto *action=commands->get("writer.insertBookmark");QVERIFY(action && action->uno==".uno:InsertBookmark" && !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->bookmarkInsertionAvailable());
+    auto *button=findItem("tool-writer.insertBookmark");QVERIFY(button && button->isEnabled());
+    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
+    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
+      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
+      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
+      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Bookmark..."));
+    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else {pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;
+        QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    const auto openBookmarkMenu=[&](QQuickItem *&entry) {
+      openInsert();auto *list=findItem("classicMenuEntries");QVERIFY(list);
+      entry=nullptr;
+      for(int i=0;i<list->property("count").toInt() && !entry;++i){
+        list->setProperty("currentIndex",i);QCoreApplication::processEvents();
+        auto *candidate=list->property("currentItem").value<QQuickItem *>();
+        if(candidate && candidate->objectName()=="classic-menu-entry-writer.insertBookmark")entry=candidate;
+      }
+      QVERIFY(entry);
+    };
+    capture("classic-bookmark-control-"+mode);const auto triggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(button);
+    else if(activation==1){button->forceActiveFocus();QTRY_VERIFY(button->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
+    else {
+      QQuickItem *entry=nullptr;openBookmarkMenu(entry);auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    }
+    auto *dialog=window->findChild<QObject *>("bookmarkInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertBookmark"));
+    auto *nameField=findItem("bookmarkInsertionName");QVERIFY(nameField);QTRY_VERIFY(nameField->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(nameField);QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Bookmark name"));
+    const auto name=QStringLiteral("UI_Bookmark_中文_")+mode;
+    QGuiApplication::clipboard()->setText(name);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(nameField->property("text").toString(),name);capture("classic-bookmark-dialog-"+mode);
+    auto count=finished.size();
+    if(activation==0)pressRenderedButton(findItem("bookmarkInsertionAccept"));else QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,10000);QVERIFY(finished.last()[2].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());capture("classic-bookmark-applied-"+mode);
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    if(activation==2){
+      // The menu action is deferred until popup focus is restored. It must
+      // retain the originating document identity instead of opening a
+      // bookmark dialog against a document opened in between.
+      document->forceActiveFocus();QQuickItem *entry=nullptr;openBookmarkMenu(entry);
+      auto *chrome=findItem("classicChrome");QVERIFY(chrome);
+      const auto old=triggered.size();QVariantMap item{{"registryId",action->id},{"uno",action->uno}};
+      QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,QVariant(item))));
+      session->open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      QTest::qWait(50);QCOMPARE(triggered.size(),old);QVERIFY(!dialog->property("visible").toBool());
+      session->open(QUrl::fromLocalFile(target),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      document->forceActiveFocus();QTRY_VERIFY(action->enabled);
+    }
+
+    // A duplicate stays in the dialog with an actionable error and cannot
+    // dirty the clean saved document even though Core would auto-rename it.
+    QVERIFY(commands->trigger("writer.insertBookmark"));QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(nameField->hasActiveFocus());QGuiApplication::clipboard()->setText(name);
+    QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(nameField->property("text").toString(),name);
+    count=finished.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,10000);QVERIFY(!finished.last()[2].toBool());
+    QTRY_VERIFY(dialog->property("visible").toBool() && dialog->property("problem").toString().contains("already exists"));
+    QVERIFY(!session->dirty() && !session->bookmarkInsertionPending());capture("classic-bookmark-duplicate-"+mode);
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!dialog->property("visible").toBool());
+
+    if(activation==0){
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto readonlyBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
+      QQuickItem *entry=nullptr;openBookmarkMenu(entry);QVERIFY(!entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      auto *list=findItem("classicMenuEntries");list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-bookmark-readonly");
+    }
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

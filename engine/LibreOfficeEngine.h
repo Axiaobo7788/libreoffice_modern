@@ -31,6 +31,8 @@ public:
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
   void insertNote(const QString &uno, const QString &text, int cursor,
                   quint64 epoch, quint64 intent);
+  void insertBookmark(const QString &name, const QString &text, int cursor,
+                      quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -84,6 +86,8 @@ signals:
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
+  void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
+                               bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

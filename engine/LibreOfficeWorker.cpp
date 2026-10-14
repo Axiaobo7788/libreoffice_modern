@@ -1,4 +1,5 @@
 #include "LibreOfficeWorker.h"
+#include "BookmarkActions.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -204,6 +205,20 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                                          .arg(command));
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_bookmarkIntent &&
+      !c->engine->m_bookmarkReceiptPending) {
+    const auto result = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertBookmark") {
+      c->engine->m_bookmarkReceiptPending = true;
+      QMetaObject::invokeMethod(c->engine, [worker = c->engine, epoch = c->epoch,
+                                           intent = c->engine->m_bookmarkIntent] {
+        worker->enqueue([worker, epoch, intent] {
+          if (worker->m_epoch == epoch && worker->m_bookmarkIntent == intent)
+            worker->finishBookmarkInsertion();
+        });
+      });
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -216,6 +231,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_noteCommandsEnabled.insert(uno);
       else c->engine->m_noteCommandsEnabled.remove(uno);
     }
+    if (split > 0 && uno == ".uno:InsertBookmark")
+      c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -570,6 +587,10 @@ void LibreOfficeWorker::close() {
   m_noteUndoBefore = m_noteCursorBefore = -1;
   m_noteSelectionBefore = -1;
   m_noteParagraphBefore.clear();
+  m_bookmarkEnabled = m_bookmarkReceiptPending = false;
+  m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
+  m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
+  m_bookmarkParagraphBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -645,6 +666,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:ExecuteSearch") {
     emit editUnchanged(m_epoch, intent, "Raw search/replace arguments require a separately verified API"); return;
   }
+  if (uno == ".uno:InsertBookmark") {
+    emit editUnchanged(m_epoch, intent,
+                       "Bookmark insertion requires the typed bookmark API");
+    return;
+  }
   if (isTableSelectionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Table selection requires the typed cell-context API");
@@ -696,6 +722,72 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
                               true);
+}
+void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expected,
+                                       int cursor, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "Bookmark insertion rejected before mutation");
+    emit bookmarkInsertionResult(epoch, intent, name, false, reason);
+  };
+  if (const auto error = bookmarkNameError(name); !error.isEmpty()) {
+    reject(error); return;
+  }
+  if (!m_bookmarkEnabled || !m_imageViewWritable || m_bookmarkIntent) {
+    reject("Bookmark insertion is unavailable in the current native context"); return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
+    reject(error); return;
+  }
+  const auto command = bookmarkCatalogueCommand(name);
+  const auto catalogue = parseBookmarkCatalogue(
+      commandCatalogue(m_document.get(), command.constData()));
+  if (!catalogue.error.isEmpty()) {
+    reject(catalogue.error); return;
+  }
+  if (catalogue.names.contains(name)) {
+    reject("A bookmark with this name already exists"); return;
+  }
+  m_pendingBookmarkName = name;
+  m_bookmarkIntent = intent;
+  m_bookmarkReceiptPending = false;
+  m_bookmarkUndoBefore = historyCount(false);
+  m_bookmarkParagraphBefore = paragraphSnapshot();
+  m_bookmarkCursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  m_bookmarkSelectionBefore = LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+      ? m_document->pClass->getSelectionType(m_document.get()) : -1;
+  invalidateTableTextContext();
+  const auto arguments = bookmarkArguments(name);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:InsertBookmark",
+                                     arguments.constData(), true);
+}
+void LibreOfficeWorker::finishBookmarkInsertion() {
+  if (!m_bookmarkIntent || !m_document) return;
+  const auto epoch = m_epoch;
+  const auto intent = m_bookmarkIntent;
+  const auto name = m_pendingBookmarkName;
+  const auto command = bookmarkCatalogueCommand(name);
+  const auto catalogue = parseBookmarkCatalogue(
+      commandCatalogue(m_document.get(), command.constData()));
+  const bool inserted = catalogue.error.isEmpty() && catalogue.names.contains(name);
+  QString error = catalogue.error;
+  if (!inserted && error.isEmpty())
+    error = "LibreOffice did not expose the inserted bookmark; unsaved state remains protected";
+  if (!inserted) {
+    const bool unchanged = m_bookmarkUndoBefore >= 0 &&
+        historyCount(false) == m_bookmarkUndoBefore &&
+        paragraphSnapshot() == m_bookmarkParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) == m_bookmarkCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) == m_bookmarkSelectionBefore;
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice rejected bookmark insertion without changing the document");
+  }
+  m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
+  m_bookmarkReceiptPending = false;
+  m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
+  m_bookmarkParagraphBefore.clear();
+  emit bookmarkInsertionResult(epoch, intent, name, inserted, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

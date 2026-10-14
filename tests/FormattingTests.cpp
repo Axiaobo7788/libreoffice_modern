@@ -1,5 +1,6 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
+#include "engine/BookmarkActions.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -469,6 +470,175 @@ private slots:
   }
   void footnoteCrashRecovery() { verifyNoteCrashRecovery(".uno:InsertFootnote"); }
   void endnoteCrashRecovery() { verifyNoteCrashRecovery(".uno:InsertEndnote"); }
+  void bookmarkActionsValidation() {
+    using namespace lm;
+    QVERIFY(bookmarkNameError(QStringLiteral("LM_Bookmark_中文")).isEmpty());
+    for (const auto &name : {QString(), QStringLiteral("Bad/Name"),
+                             QStringLiteral("Bad\\Name"), QStringLiteral("Bad@Name"),
+                             QStringLiteral("Bad*Name"), QStringLiteral("Bad?Name"),
+                             QStringLiteral("Bad\"Name"), QStringLiteral("Bad,Name"),
+                             QStringLiteral("Bad#Name"), QStringLiteral("Bad;Name"),
+                             QStringLiteral("Bad\nName")})
+      QVERIFY2(!bookmarkNameError(name).isEmpty(), qPrintable(name));
+    QVERIFY(!bookmarkNameError(QString(1025, QLatin1Char('a'))).isEmpty());
+    const auto arguments = QJsonDocument::fromJson(
+        bookmarkArguments(QStringLiteral("LM_Bookmark_中文"))).object();
+    QCOMPARE(arguments.value("Bookmark").toObject().value("type"), QJsonValue("string"));
+    QCOMPARE(arguments.value("Bookmark").toObject().value("value"),
+             QJsonValue(QStringLiteral("LM_Bookmark_中文")));
+    QCOMPARE(bookmarkCatalogueCommand(QStringLiteral("space 中文")),
+             QByteArray(".uno:Bookmarks?namePrefix=space%20%E4%B8%AD%E6%96%87"));
+    auto catalogue = parseBookmarkCatalogue(
+        R"({"bookmarks":[{"name":"LM_Bookmark_中文"},{"name":"other"}]})");
+    QVERIFY(catalogue.error.isEmpty());
+    QCOMPARE(catalogue.names, QStringList({QStringLiteral("LM_Bookmark_中文"), "other"}));
+    for (const auto &payload : {QByteArray(), QByteArray("{}"),
+                                QByteArray(R"({"bookmarks":[{}]})"),
+                                QByteArray(R"({"bookmarks":"wrong"})")})
+      QVERIFY(!parseBookmarkCatalogue(payload).error.isEmpty());
+  }
+  void bookmarkWorkflow() {
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    auto *action = commands->get("writer.insertBookmark");
+    QVERIFY(action && action->uno == ".uno:InsertBookmark" && !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:InsertBookmark"), QString("enabled"));
+    QTRY_VERIFY(action->enabled && session->bookmarkInsertionAvailable());
+    QSignalSpy finished(session.get(), &lm::DocumentSession::bookmarkInsertionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/bookmark workflow owned 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt", session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000); QVERIFY(saved.last()[0].toBool()); owned = target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/bookmark-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE"); !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->insertBookmark(QStringLiteral("LM stale"), epoch - 1));
+    for (const auto &name : {QString(), QStringLiteral("Bad/Name"), QStringLiteral("Bad;Name")})
+      QVERIFY(!session->insertBookmark(name, epoch));
+    session->command(".uno:InsertBookmark");
+    session->command(".uno:InsertBookmark",
+                     R"({"Bookmark":{"type":"string","value":"raw"}})");
+    QVERIFY(!session->dirty() && !session->bookmarkInsertionPending());
+
+    const auto name = QStringLiteral("LM_Bookmark_中文");
+    auto count = finished.size(); const auto receiptCount = results.size();
+    QVERIFY(session->insertBookmark(name, epoch));
+    QVERIFY(session->bookmarkInsertionPending() && !action->enabled);
+    QVERIFY(!session->insertBookmark(QStringLiteral("second"), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 10000);
+    QVERIFY(finished.last()[2].toBool()); QVERIFY(finished.last()[3].toString().isEmpty());
+    // Writer 25.8.3.2 reports success=false even though the bookmark exists.
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertBookmark"));
+    QCOMPARE(receipt.value("success"), QJsonValue(false));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown()); savePhase("applied");
+
+    count = finished.size(); QVERIFY(session->insertBookmark(name, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 10000);
+    QVERIFY(!finished.last()[2].toBool());
+    QVERIFY(finished.last()[3].toString().contains("already exists"));
+    QVERIFY(!session->dirty() && !session->bookmarkInsertionPending());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo")); barrier();
+    savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QVERIFY(commands->trigger("edit.redo")); barrier();
+    savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess oracle; QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_bookmark.py"), name};
+    args.append(snapshots); oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/bookmark readonly 中文.odt";
+    QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"), "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly()); QTRY_COMPARE(states.value(".uno:InsertBookmark"), QString("disabled"));
+    emit session->commandState(".uno:InsertBookmark", "enabled");
+    QVERIFY(!action->enabled && !session->bookmarkInsertionAvailable());
+    QVERIFY(!session->insertBookmark(QStringLiteral("readonly"), session->documentEpoch()));
+    session->command(".uno:InsertBookmark"); barrier();
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
+  void bookmarkNativeGuards() {
+    auto config = lm::RuntimeConfig::discover(); config.profile = work.path() + "/bookmark-native-profile";
+    lm::LibreOfficeEngine native(config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+        context(&native, &lm::LibreOfficeEngine::textContext),
+        callbacks(&native, &lm::LibreOfficeEngine::callback),
+        unchanged(&native, &lm::LibreOfficeEngine::editUnchanged),
+        inserted(&native, &lm::LibreOfficeEngine::bookmarkInsertionResult),
+        shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/bookmark native source.odt"; QVERIFY(QFile::copy(fixture, source));
+    native.open(source, 77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000); QTRY_VERIFY(!context.isEmpty());
+    const auto enabled = [&] { for (const auto &row : callbacks)
+      if (row[1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+          row[2].toByteArray() == ".uno:InsertBookmark=enabled") return true;
+      return false; };
+    QTRY_VERIFY(enabled());
+    const auto row = context.last();
+    const auto text = QJsonDocument::fromJson(row[1].toByteArray()).object().value("content").toString();
+    const int cursor = row[2].toInt();
+    native.command(".uno:InsertBookmark", {}, 991); QTRY_COMPARE(unchanged.size(), 1);
+    native.command(".uno:InsertBookmark", lm::bookmarkArguments("raw"), 992);
+    QTRY_COMPARE(unchanged.size(), 2);
+    native.insertBookmark("stale", text, cursor, 76, 993);
+    QTRY_COMPARE(unchanged.size(), 3); QTRY_COMPARE(inserted.size(), 1);
+    native.insertBookmark("wrong text", text + "stale", cursor, 77, 994);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 4, 10000); QTRY_COMPARE(inserted.size(), 2);
+    native.insertBookmark("wrong cursor", text, cursor + 1, 77, 995);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 5, 10000); QTRY_COMPARE(inserted.size(), 3);
+    for (int i = 0; i < inserted.size(); ++i) QVERIFY(!inserted[i][3].toBool());
+    native.shutdown(); QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000); QVERIFY(shutdown.last()[0].toBool());
+  }
+  void bookmarkCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->bookmarkInsertionAvailable());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly)); const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId(); QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy finished(session.get(), &lm::DocumentSession::bookmarkInsertionFinished);
+    QVERIFY(session->insertBookmark("crash", session->documentEpoch()));
+    QVERIFY(session->bookmarkInsertionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(), 10000);
+    QCOMPARE(finished.size(), 1); QVERIFY(!finished.last()[2].toBool());
+    QVERIFY(!session->bookmarkInsertionPending() && !session->bookmarkInsertionAvailable());
+    const auto recovered = work.path() + "/fresh bookmark recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->bookmarkInsertionAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly)); QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
+  }
   void pageBreakWorkflow_data() {
     QTest::addColumn<QString>("position");
     for (const auto &p : {"end", "start", "middle"}) QTest::newRow(p) << QString(p);
