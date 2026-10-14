@@ -867,3 +867,25 @@ Ctrl+K 陈旧断言已修复并以 architecture-runtime 14/14 重跑；最终 ex
 在同一 batch 早期和历史 source 的间歇性失败仍保留，不能由后来 PASS 抹掉。mail/file/document
 targets、编辑/移除链接、跨段/保护/复杂选区与 Human 视觉继续 NOT IMPLEMENTED / NOT RUN；完整
 References、Classic 和 Writer 仍 PARTIAL。
+
+### Bookmark page-number cross-reference v1 — 2026-10-14
+
+官方 Standard 顺序 49 和 Insert 菜单顺序 20 的 `.uno:InsertReferenceField` 保持 Writer 25.8.3.2
+原位置、`Cross-reference...` 标签与 Colibre `insertreferencefield` 图标，现连接
+`writer.insertReference`。官方源码和固定 runtime 证明该 UNO 只负责 dialog/state 身份；实际有界
+mutation 使用 `.uno:InsertField`，精确参数为 `Type:unsigned short=13`、
+`SubType:unsigned short=2`、`Name:string`、`Content:string` 与 `Format:uint32=0`。该 Core 对错误的
+`unsigned long` Format 会静默忽略，应用不以名称猜类型，也拒绝 generic raw dispatch。
+
+v1 dialog 接收已经存在的 Bookmark 名称并明确显示 `Reference format: page number`。worker 通过
+`.uno:Bookmarks?namePrefix=` 核对 exact target，再执行 epoch/context/ticket、readonly、native caret/text
+和单 pending guard；stale/late、missing target、helper 断开及含糊 receipt 均不能清除保存保护。实际
+Writer 测试覆盖 bookmark 创建后的页码引用、Undo/Redo、dirty、save/reopen、readonly bytes 和 helper
+restart，独立 ODF oracle 核对 field identity。
+
+产品 source `b467eeb` 的 Reference targeted 5/5、protocol 4/4、完整 writer-formatting PASS
+（342.13s）；exact-source DPR1/DPR2 DesignLab 排除 PARKED picker 后各 93/93、各 509 captures；十四张 Reference
+截图、toolbar mouse 与 Insert menu Return 路径通过，两份 report 都是 source `b467eeb` 且零 QML
+warning。完整 CTest 17/18、DesignLab 93/94，唯一失败是未改动且已 PARKED 的 Save As picker，不能
+归因于本功能。错误构建目录/缺 runtime 的配置失败保留为负证据。target browser、reference text/其它格式、
+管理/保护/复杂选区继续 DEFERRED；完整 References、Classic 和 Writer 仍 PARTIAL。

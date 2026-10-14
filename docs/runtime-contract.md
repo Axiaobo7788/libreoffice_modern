@@ -692,3 +692,20 @@ only that intent; ambiguous timeout or transport loss preserves dirty/recovery p
 collapsed and selected text, raw/stale rejection, duplicate pending, Undo/Redo, save/reopen ODF link
 identity, readonly bytes and helper restart. Editing/removing links, non-web targets, cross-paragraph and
 protected/complex selections remain outside this bounded contract.
+
+### Guarded bookmark page-number reference insertion
+
+`insertReference(target, expectedEpoch, expectedContextGeneration)` is the sole application mutation path
+for the bounded cross-reference slice. `.uno:InsertReferenceField` remains the official dialog/state identity.
+Writer 25.8.3.2 source plus the pinned real runtime establish the actual mutation as `.uno:InsertField` with
+exactly `Type:unsigned short=13`, `SubType:unsigned short=2`, `Name:string=<bookmark>`, `Content:string=""`
+and `Format:uint32=0`. The same runtime silently ignores an `unsigned long` Format value, so the application
+uses the observed `uint32` contract and rejects generic raw dispatch of either command.
+
+The worker resolves the requested target through `.uno:Bookmarks?namePrefix=...` and requires exact bookmark
+identity before mutation. Session and worker independently require the current epoch, context generation,
+writable native text/caret context and one pending intent. Late results cannot satisfy a newer request. Native
+Undo count plus paragraph/caret/selection evidence confirms the specific mutation or proves a no-op; ambiguous
+transport loss preserves dirty/recovery protection. Tests cover missing and stale targets, raw-command rejection,
+Undo/Redo, dirty, save/reopen ODF field identity, readonly source bytes and helper restart. This v1 exposes only
+bookmark page-number references. Target browsing, reference text and other formats remain separate work.
