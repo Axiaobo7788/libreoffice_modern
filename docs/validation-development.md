@@ -174,7 +174,7 @@ The 2026-10-14 registration and source audit classifies resources as follows:
 
 | Scope | Classification and execution boundary |
 | --- | --- |
-| architecture, Foundation, image/table, input, accessibility, compiled app on the shared GUI/DBus/Fcitx session | **MUST_SERIAL** through CTest `RESOURCE_LOCK lm_wayland_session`. Focus, clipboard, input method, and session state are shared. The lock serializes this group without globally blocking private offscreen work |
+| architecture, Foundation, image/table, input, accessibility, compiled app on the shared GUI/DBus/Fcitx session | **MUST_SERIAL** through CTest `RESOURCE_LOCK lm_wayland_session` and `PROCESSORS 4`. Focus, clipboard, input method, and session state are shared. Reserving all four slots prevents cross-group overlap with offscreen work |
 | Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
 | design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
 | DPR1/2 using one existing session or evidence root | **MUST_SERIAL** because activation, Fcitx, output names, and cleanup ownership can collide |
@@ -197,6 +197,11 @@ Assertions weakened: NO
 Tests skipped: NO; the excluded DPR2 function remained covered and failing in DPR1
 New flakes: NO
 ```
+
+The first CTest cross-group candidate completed in 397s but was rejected: the real
+architecture suite lost Fcitx preedit, and Design Lab lost document focus then timed out.
+Those failures are preserved in ignored evidence. `PROCESSORS 4` now makes each shared
+Wayland test exclusive while private offscreen suites can still overlap one another.
 
 The DPR experiment used separate processes, Qt temporary profiles, evidence roots, and
 cleanup ownership against the same read-only manifest-bound runtime. It demonstrates a

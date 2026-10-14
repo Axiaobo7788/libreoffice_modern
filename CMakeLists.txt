@@ -122,7 +122,8 @@ if(BUILD_TESTING)
      table-structure table-delete table-select foundation-input
      foundation-accessibility compiled-app-smoke)
  set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
-     RESOURCE_LOCK lm_wayland_session LABELS "MUST_SERIAL;wayland-shared")
+     PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
+     LABELS "MUST_SERIAL;wayland-shared")
  set_tests_properties(design-lab render-hardening logic-hardening
      writer-formatting design-safety compiled-design-lab-smoke PROPERTIES
      LABELS "CAN_PARALLEL;offscreen-private")

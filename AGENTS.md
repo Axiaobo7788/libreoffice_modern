@@ -78,7 +78,7 @@ Task gates SHOULD use affected Qt Test functions and nearby failure paths. Featu
 
 Data correctness, save/dirty/identity, runtime/IPC/helper lifecycle, profile/personal-data safety, IME, document lifecycle, shared command/state, rendering/cache, shared QML/layout/skin/resources, security/privacy, crash, and hang changes MUST NOT be downgraded for speed. Tests MUST NOT be skipped, deleted, weakened, retried until green, or hidden behind warning suppression.
 
-The registered strong gate uses CTest resource isolation: private offscreen suites MAY run in parallel; Wayland/DBus/Fcitx tests MUST share the `lm_wayland_session` resource lock. The same build directory MUST have only one Ninja process. Full DPR1/DPR2 MAY run concurrently only with separate processes, profiles, evidence roots, and cleanup ownership.
+The registered strong gate uses CTest resource isolation: private offscreen suites MAY run in parallel with one another; Wayland/DBus/Fcitx tests MUST share the `lm_wayland_session` resource lock and reserve all four CTest job slots so no offscreen process can steal focus or IME timing. The same build directory MUST have only one Ninja process. Full DPR1/DPR2 MAY run concurrently only with separate processes, profiles, evidence roots, and cleanup ownership.
 
 ```sh
 python3 scripts/agent/check-handoff.py

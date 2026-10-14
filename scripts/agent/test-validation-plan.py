@@ -98,6 +98,7 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(text, changed))
         for before, after in (
             ('RESOURCE_LOCK lm_wayland_session', 'RESOURCE_LOCK other_session'),
+            ('PROCESSORS 4', 'PROCESSORS 3'),
             ('QT_QUICK_BACKEND=software', 'QT_QUICK_BACKEND=other'),
             ('add_test(NAME writer-formatting COMMAND formatting-tests',
              'add_test(NAME writer-formatting COMMAND other-tests'),
