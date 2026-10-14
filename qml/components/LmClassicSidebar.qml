@@ -7,6 +7,8 @@ Rectangle {
     property int deck: 0
     signal commentNavigationRequested(string commentId)
     signal commentDeletionRequested(string commentId)
+    signal redlineNavigationRequested(string redlineId)
+    signal redlineDecisionRequested(string redlineId, bool accept)
     color: LmTheme.surface; border.color: LmTheme.border
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: LmTheme.spacing
@@ -14,7 +16,7 @@ Rectangle {
         Flow {
             Layout.fillWidth: true; spacing: 4
             Repeater {
-                model: [LmTheme.tr("Properties","属性"), LmTheme.tr("Styles","样式"), LmTheme.tr("Gallery","图库"), LmTheme.tr("Navigator","导航器"), LmTheme.tr("Comments","批注")]
+                model: [LmTheme.tr("Properties","属性"), LmTheme.tr("Styles","样式"), LmTheme.tr("Gallery","图库"), LmTheme.tr("Navigator","导航器"), LmTheme.tr("Comments","批注"), LmTheme.tr("Manage Changes","管理修订")]
                 delegate: LmButton { required property int index; required property string modelData; objectName: "classicSidebarDeck-" + index; text: modelData; checked: root.deck === index; onClicked: root.deck = index }
             }
         }
@@ -74,6 +76,60 @@ Rectangle {
                 ScrollBar.vertical: ScrollBar {}
             }
         }
-        Text { id: message; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck !== 3 && root.deck !== 1 && root.deck !== 4; wrapMode: Text.WordWrap; text: LmTheme.tr("Paragraph, style collection and gallery editing await verified command parameters. No unsupported UNO command is sent.", "段落、样式集合与图库编辑等待命令参数验证，尚未实现。"); color: LmTheme.muted; font.pixelSize: LmTheme.bodySize }
+        ColumnLayout {
+            visible: root.deck === 5; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
+            Text { Layout.fillWidth: true; text: LmTheme.tr("Manage Changes", "管理修订"); color: LmTheme.text; font.pixelSize: LmTheme.bodySize; font.bold: true }
+            Text {
+                objectName: "classicRedlinesError"; Layout.fillWidth: true
+                visible: documentSession.redlineCatalogueError !== "" || documentSession.redlineNavigationError !== "" || documentSession.redlineDecisionError !== ""
+                text: documentSession.redlineDecisionError || documentSession.redlineNavigationError || documentSession.redlineCatalogueError
+                color: LmTheme.error; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap
+            }
+            Text {
+                objectName: "classicRedlinesEmpty"; Layout.fillWidth: true
+                visible: documentSession.ready && documentSession.redlineCatalogueError === "" && documentSession.redlines.length === 0
+                text: LmTheme.tr("No tracked changes in this document.", "此文档中没有修订。")
+                color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap
+            }
+            ListView {
+                id: redlineList; objectName: "classicRedlinesList"
+                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                model: documentSession.redlines; reuseItems: true
+                delegate: ColumnLayout {
+                    id: redlineRow
+                    required property var modelData; required property int index
+                    width: ListView.view.width; spacing: 3
+                    LmButton {
+                        objectName: "classicRedline-" + redlineRow.modelData.id
+                        Layout.fillWidth: true
+                        text: (redlineRow.modelData.author || LmTheme.tr("Unknown author", "未知作者")) + " · " + redlineRow.modelData.description
+                        checked: documentSession.selectedRedlineId === redlineRow.modelData.id
+                        enabled: documentSession.redlineNavigationAvailable
+                        Accessible.name: LmTheme.tr("Go to tracked change by ", "转到修订，作者：") + (redlineRow.modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + redlineRow.modelData.description
+                        ToolTip.visible: hovered; ToolTip.text: text
+                        onClicked: root.redlineNavigationRequested(redlineRow.modelData.id)
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        LmButton {
+                            objectName: "classicRedlineAccept-" + redlineRow.modelData.id
+                            Layout.fillWidth: true; text: LmTheme.tr("Accept", "接受")
+                            enabled: documentSession.redlineDecisionAvailable && documentSession.selectedRedlineId === redlineRow.modelData.id
+                            Accessible.name: LmTheme.tr("Accept tracked change", "接受修订") + ": " + redlineRow.modelData.description
+                            onClicked: root.redlineDecisionRequested(redlineRow.modelData.id, true)
+                        }
+                        LmButton {
+                            objectName: "classicRedlineReject-" + redlineRow.modelData.id
+                            Layout.fillWidth: true; text: LmTheme.tr("Reject", "拒绝")
+                            enabled: documentSession.redlineDecisionAvailable && documentSession.selectedRedlineId === redlineRow.modelData.id
+                            Accessible.name: LmTheme.tr("Reject tracked change", "拒绝修订") + ": " + redlineRow.modelData.description
+                            onClicked: root.redlineDecisionRequested(redlineRow.modelData.id, false)
+                        }
+                    }
+                }
+                ScrollBar.vertical: ScrollBar {}
+            }
+        }
+        Text { id: message; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck !== 3 && root.deck !== 1 && root.deck !== 4 && root.deck !== 5; wrapMode: Text.WordWrap; text: LmTheme.tr("Paragraph, style collection and gallery editing await verified command parameters. No unsupported UNO command is sent.", "段落、样式集合与图库编辑等待命令参数验证，尚未实现。"); color: LmTheme.muted; font.pixelSize: LmTheme.bodySize }
     }
 }

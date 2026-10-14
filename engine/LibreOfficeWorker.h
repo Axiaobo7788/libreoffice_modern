@@ -46,6 +46,10 @@ public:
                    quint64 epoch, quint64 ticket);
   void deleteComment(const QString &id, quint64 catalogueGeneration,
                      quint64 epoch, quint64 intent);
+  void goToRedline(const QString &id, quint64 catalogueGeneration,
+                   quint64 epoch, quint64 ticket);
+  void decideRedline(const QString &id, quint64 catalogueGeneration,
+                     bool accept, quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -117,6 +121,14 @@ signals:
                                QString error);
   void commentDeletionResult(quint64 epoch, quint64 intent, QString id,
                              quint64 generation, bool deleted, QString error);
+  void redlineCatalogue(quint64 epoch, quint64 generation,
+                        QVariantList redlines, QString error);
+  void redlineNavigationResult(quint64 epoch, quint64 ticket, QString id,
+                               quint64 generation, QRectF target,
+                               QString error);
+  void redlineDecisionResult(quint64 epoch, quint64 intent, QString id,
+                             quint64 generation, bool accept, bool decided,
+                             QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -192,6 +204,31 @@ private:
   int m_commentDeletionUndoBefore = -1, m_commentDeletionRedoBefore = -1;
   QVariantList m_commentDeletionCatalogueBefore;
   QTimer *m_commentDeletionDeadline = nullptr;
+  void scheduleRedlineCatalogueRefresh();
+  void refreshRedlineCatalogue();
+  void finishRedlineNavigation(const QString &error = {});
+  void finishRedlineDecision(const QString &error = {});
+  QVariantList m_redlineCatalogue;
+  quint64 m_redlineCatalogueGeneration = 0;
+  bool m_redlineCatalogueRefreshPending = false;
+  bool m_redlineCatalogueRefreshAgain = false;
+  quint64 m_redlineNavigationTicket = 0;
+  QString m_redlineNavigationId;
+  quint64 m_redlineNavigationGeneration = 0;
+  QRectF m_redlineNavigationTarget;
+  QRectF m_nativeTextSelection;
+  QString m_currentRedlineId;
+  int m_redlineNavigationUndoBefore = -1, m_redlineNavigationRedoBefore = -1;
+  QTimer *m_redlineNavigationDeadline = nullptr;
+  quint64 m_redlineDecisionIntent = 0;
+  QString m_redlineDecisionId;
+  quint64 m_redlineDecisionGeneration = 0;
+  bool m_redlineDecisionAccept = false;
+  QString m_redlineDecisionCallbackAction, m_redlineDecisionCallbackId;
+  bool m_redlineDecisionReceiptObserved = false;
+  int m_redlineDecisionUndoBefore = -1, m_redlineDecisionRedoBefore = -1;
+  QVariantList m_redlineDecisionCatalogueBefore;
+  QTimer *m_redlineDecisionDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

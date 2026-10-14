@@ -5,6 +5,8 @@
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
 #include "engine/CommentCatalogue.h"
+#include "engine/RedlineActions.h"
+#include "engine/RedlineCatalogue.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -197,6 +199,38 @@ class FormattingTests : public QObject {
 #else
     Q_UNUSED(uno);
 #endif
+  }
+  void prepareTrackedRevision() {
+    open("mixed script formatting.odt");
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto target = work.path() + "/tracked revision " +
+        QString::fromLatin1(QTest::currentTestFunction()) + " 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool()); owned = target;
+
+    key(1028 | 0x2000); // Ctrl+End: controlled insertion at document end.
+    session->command(".uno:TrackChanges");
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:TrackChanges"),
+                              QString("true"), 10000);
+    session->paste("LM_TRACKED_REVISION_7D3C"); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    session->command(".uno:TrackChanges");
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:TrackChanges"),
+                              QString("false"), 10000);
+    const auto saves = saved.size(); session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saves + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    // Reopen resets setup-only history so the decision owns the exact one-step
+    // Undo/Redo transition asserted by the feature tests.
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    QVERIFY(session->redlineCatalogueError().isEmpty() && !session->dirty());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
@@ -632,6 +666,264 @@ private slots:
     rejected(R"({"comments":[{"id":"01","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":"4294967296","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(QByteArray(lm::MaximumCommentCatalogueBytes + 1, 'x'));
+  }
+  void redlineContractValidation() {
+    using namespace lm;
+    for (const auto &id : {QString("1"), QString("4294967295")}) {
+      QVERIFY(redlineIdentityError(id).isEmpty());
+      const auto arguments = QJsonDocument::fromJson(
+          redlineArguments("AcceptTrackedChange", id)).object();
+      QCOMPARE(arguments.value("AcceptTrackedChange").toObject().value("type"),
+               QJsonValue("uint32"));
+      QCOMPARE(arguments.value("AcceptTrackedChange").toObject().value("value")
+                   .toVariant().toULongLong(),
+               id.toULongLong());
+    }
+    for (const auto &id : {QString(), QString("0"), QString("01"),
+                           QString("-1"), QString("4294967296"),
+                           QString("x")}) {
+      QVERIFY(!redlineIdentityError(id).isEmpty());
+      QVERIFY(redlineArguments("RejectTrackedChange", id).isEmpty());
+    }
+    const auto valid = QByteArray(R"({"redlines":[
+      {"index":1,"author":"Author 中文","type":"Insert","comment":"review note","description":"Insert “Z”","dateTime":"2026-10-15T00:42:02","textRange":"10,20,40,30;50,20,20,30"},
+      {"index":2,"author":"Reviewer","type":"Delete","comment":"","description":"Delete “Y”","dateTime":"2026-10-15T00:43:02","textRange":"10,80,0,30"}
+    ]})");
+    const auto catalogue = parseRedlineCatalogue(valid, QSize(1000, 1000));
+    QVERIFY2(catalogue.error.isEmpty(), qPrintable(catalogue.error));
+    QCOMPARE(catalogue.redlines.size(), 2);
+    const auto first = catalogue.redlines.first().toMap();
+    QCOMPARE(first.value("id").toString(), QString("1"));
+    QCOMPARE(first.value("type").toString(), QString("Insert"));
+    QCOMPARE(first.value("ranges").toList().size(), 2);
+    QCOMPARE(redlineNavigationTarget(first), QRectF(10, 20, 40, 30));
+    QString error;
+    QVERIFY(validateRedlineCatalogue(catalogue.redlines,
+                                     QSize(1000, 1000), &error));
+    QVERIFY(error.isEmpty());
+    const auto rejected = [&](const QByteArray &json) {
+      const auto result = parseRedlineCatalogue(json, QSize(1000, 1000));
+      QVERIFY(!result.error.isEmpty());
+      QVERIFY(result.redlines.isEmpty());
+    };
+    rejected({});
+    rejected(R"({"redlines":{}})");
+    rejected(R"({"redlines":[{"index":1,"author":"A","type":"Insert","comment":"","description":"x","dateTime":"d","textRange":"10,20,1,30"},{"index":1,"author":"B","type":"Delete","comment":"","description":"y","dateTime":"d","textRange":"10,20,1,30"}]})");
+    rejected(R"({"redlines":[{"index":0,"author":"A","type":"Insert","comment":"","description":"x","dateTime":"d","textRange":"10,20,1,30"}]})");
+    rejected(R"({"redlines":[{"index":1,"author":"A","type":"","comment":"","description":"x","dateTime":"d","textRange":"10,20,1,30"}]})");
+    rejected(R"({"redlines":[{"index":1,"author":"A","type":"Insert","comment":"","description":"x","dateTime":"d","textRange":"990,20,20,30"}]})");
+    rejected(QByteArray(MaximumRedlineCatalogueBytes + 1, 'x'));
+  }
+  void redlineWorkflow_data() {
+    QTest::addColumn<bool>("accept");
+    QTest::newRow("accept") << true;
+    QTest::newRow("reject") << false;
+  }
+  void redlineWorkflow() {
+    QFETCH(bool, accept);
+    prepareTrackedRevision();
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto trackedSnapshot = work.path() + "/tracked-before-" +
+        (accept ? QStringLiteral("accept") : QStringLiteral("reject")) +
+        ".odt";
+    QVERIFY(QFile::copy(owned, trackedSnapshot));
+    const auto trackedBytes = bytes(trackedSnapshot); QVERIFY(!trackedBytes.isEmpty());
+
+    auto *previous = commands->get("writer.previousTrackedChange");
+    auto *next = commands->get("writer.nextTrackedChange");
+    auto *acceptAction = commands->get("writer.acceptTrackedChange");
+    auto *rejectAction = commands->get("writer.rejectTrackedChange");
+    QVERIFY(previous && previous->uno == ".uno:PreviousTrackedChange" &&
+            !previous->checkable && !previous->requiresValue);
+    QVERIFY(next && next->uno == ".uno:NextTrackedChange" &&
+            !next->checkable && !next->requiresValue);
+    QVERIFY(acceptAction && acceptAction->uno == ".uno:AcceptTrackedChange" &&
+            !acceptAction->checkable && !acceptAction->requiresValue);
+    QVERIFY(rejectAction && rejectAction->uno == ".uno:RejectTrackedChange" &&
+            !rejectAction->checkable && !rejectAction->requiresValue);
+    QTRY_VERIFY(previous->enabled && next->enabled);
+    QVERIFY(!acceptAction->enabled && !rejectAction->enabled);
+
+    const auto first = session->redlines().first().toMap();
+    const auto id = first.value("id").toString(); QVERIFY(!id.isEmpty());
+    const auto generation = session->redlineCatalogueGeneration();
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->goToRedline(id, generation, epoch - 1));
+    QVERIFY(!session->goToRedline(id, generation - 1, epoch));
+    QVERIFY(!session->goToRedline("0", generation, epoch));
+    QVERIFY(!session->dirty());
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(id, generation, epoch));
+    QVERIFY(session->redlineNavigationPending());
+    QVERIFY(!session->goToRedline(id, generation, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QCOMPARE(navigated.last()[0].toULongLong(), epoch);
+    QCOMPARE(navigated.last()[2].toString(), id);
+    QVERIFY2(navigated.last()[4].toString().isEmpty(),
+             qPrintable(navigated.last()[4].toString()));
+    QCOMPARE(navigated.last()[3].toRectF(),
+             lm::redlineNavigationTarget(first));
+    barrier();
+    QCOMPARE(session->selectedRedlineId(), id);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(session->redlineDecisionAvailable() &&
+                acceptAction->enabled && rejectAction->enabled);
+
+    QVERIFY(!session->decideRedline(id, accept, generation, epoch - 1));
+    QVERIFY(!session->decideRedline(id, accept, generation - 1, epoch));
+    QVERIFY(!session->decideRedline("0", accept, generation, epoch));
+    QVERIFY(!session->dirty());
+    QSignalSpy decided(session.get(),
+                       &lm::DocumentSession::redlineDecisionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto actionId = accept ? QStringLiteral("writer.acceptTrackedChange")
+                                 : QStringLiteral("writer.rejectTrackedChange");
+    QVERIFY(commands->trigger(actionId));
+    QVERIFY(session->redlineDecisionPending() && session->dirty());
+    QVERIFY(!commands->trigger(actionId));
+    const auto saveCount = saved.size(); session->save();
+    QCOMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(decided.size(), 1, 12000);
+    QCOMPARE(decided.last()[0].toULongLong(), epoch);
+    QCOMPARE(decided.last()[1].toULongLong(), generation);
+    QCOMPARE(decided.last()[2].toString(), id);
+    QCOMPARE(decided.last()[3].toBool(), accept);
+    QVERIFY2(decided.last()[4].toBool(),
+             qPrintable(decided.last()[5].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 0, 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(session->selectedRedlineId().isEmpty());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    QTRY_VERIFY(!session->dirty());
+    const auto restoredId =
+        session->redlines().first().toMap().value("id").toString();
+    QVERIFY(!restoredId.isEmpty());
+    QCOMPARE(session->selectedRedlineId(), QString());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 0, 10000);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    const auto finalSaveCount = saved.size(); session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), finalSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 0, 10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_redline.py"),
+                  accept ? QStringLiteral("accept") : QStringLiteral("reject"),
+                  owned});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/tracked readonly " +
+        (accept ? QStringLiteral("accept") : QStringLiteral("reject")) +
+        " 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", trackedSnapshot, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    const auto readonlyId =
+        session->redlines().first().toMap().value("id").toString();
+    QSignalSpy readonlyNavigation(
+        session.get(), &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(readonlyId,
+                                 session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(readonlyNavigation.size(), 1, 12000);
+    QVERIFY(readonlyNavigation.last()[4].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->redlineDecisionAvailable());
+    QVERIFY(!session->decideRedline(readonlyId, accept,
+                                    session->redlineCatalogueGeneration(),
+                                    session->documentEpoch()));
+    QVERIFY(!acceptAction->enabled && !rejectAction->enabled);
+    session->close(); QCOMPARE(bytes(readonly), readonlyBytes);
+    QCOMPARE(bytes(trackedSnapshot), trackedBytes);
+  }
+  void redlineCrashRecovery() {
+#ifdef Q_OS_UNIX
+    prepareTrackedRevision();
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto trackedBytes = bytes(owned); QVERIFY(!trackedBytes.isEmpty());
+    auto id = session->redlines().first().toMap().value("id").toString();
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(id, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_VERIFY(session->redlineDecisionAvailable());
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy decided(session.get(),
+                       &lm::DocumentSession::redlineDecisionFinished);
+    QVERIFY(session->decideRedline(id, true,
+                                   session->redlineCatalogueGeneration(),
+                                   session->documentEpoch()));
+    QVERIFY(session->redlineDecisionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(decided.size(), 1);
+    QVERIFY(!decided.last()[4].toBool() &&
+            !decided.last()[5].toString().isEmpty());
+    QVERIFY(!session->redlineDecisionPending() &&
+            !session->redlineDecisionAvailable() &&
+            session->redlines().isEmpty());
+    QSignalSpy protectedClose(session.get(),
+                              &lm::DocumentSession::protectedAction);
+    session->close(); QCOMPARE(protectedClose.size(), 1);
+    QCOMPARE(bytes(owned), trackedBytes);
+
+    const auto recovered = work.path() + "/fresh redline recovery 中文.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    id = session->redlines().first().toMap().value("id").toString();
+    const auto navigationCount = navigated.size();
+    QVERIFY(session->goToRedline(id, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), navigationCount + 1, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_VERIFY(session->redlineDecisionAvailable());
+    const auto decisionCount = decided.size();
+    QVERIFY(session->decideRedline(id, true,
+                                   session->redlineCatalogueGeneration(),
+                                   session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(decided.size(), decisionCount + 1, 12000);
+    QVERIFY2(decided.last()[4].toBool(),
+             qPrintable(decided.last()[5].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 0, 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->close(true); QCOMPARE(bytes(recovered), trackedBytes);
+#endif
   }
   void commentWorkflow_data() {
     QTest::addColumn<bool>("selected");

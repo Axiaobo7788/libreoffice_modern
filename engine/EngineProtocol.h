@@ -66,6 +66,11 @@ enum class Message : quint16 {
   CommentDeletionResult,
   CommentCatalogue,
   CommentNavigationResult,
+  RedlineCatalogue,
+  GoToRedline,
+  RedlineNavigationResult,
+  DecideRedline,
+  RedlineDecisionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

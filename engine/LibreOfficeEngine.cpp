@@ -377,6 +377,38 @@ void LibreOfficeEngine::deleteComment(const QString &id,
         {"generation", QVariant::fromValue(catalogueGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::goToRedline(const QString &id,
+                                    quint64 catalogueGeneration,
+                                    quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit redlineNavigationResult(
+        epoch, ticket, id, catalogueGeneration, {},
+        "The document changed before tracked-change navigation");
+    return;
+  }
+  send(Message::GoToRedline,
+       {{"id", id},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::decideRedline(const QString &id,
+                                      quint64 catalogueGeneration,
+                                      bool accept, quint64 epoch,
+                                      quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Tracked-change decision rejected before mutation: stale document");
+    emit redlineDecisionResult(
+        epoch, intent, id, catalogueGeneration, accept, false,
+        "The document changed before the tracked-change decision");
+    return;
+  }
+  send(Message::DecideRedline,
+       {{"id", id},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"accept", accept},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -570,6 +602,26 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                p.value("id").toString(),
                                p.value("generation").toULongLong(),
                                p.value("deleted").toBool(),
+                               p.value("error").toString());
+    break;
+  case Message::RedlineCatalogue:
+    emit redlineCatalogue(epoch, p.value("generation").toULongLong(),
+                          p.value("redlines").toList(),
+                          p.value("error").toString());
+    break;
+  case Message::RedlineNavigationResult:
+    emit redlineNavigationResult(epoch, p.value("ticket").toULongLong(),
+                                 p.value("id").toString(),
+                                 p.value("generation").toULongLong(),
+                                 p.value("target").toRectF(),
+                                 p.value("error").toString());
+    break;
+  case Message::RedlineDecisionResult:
+    emit redlineDecisionResult(epoch, p.value("intent").toULongLong(),
+                               p.value("id").toString(),
+                               p.value("generation").toULongLong(),
+                               p.value("accept").toBool(),
+                               p.value("decided").toBool(),
                                p.value("error").toString());
     break;
   case Message::TableInsertionRejected:

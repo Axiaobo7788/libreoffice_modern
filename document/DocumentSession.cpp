@@ -4,6 +4,8 @@
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
 #include "engine/CommentCatalogue.h"
+#include "engine/RedlineActions.h"
+#include "engine/RedlineCatalogue.h"
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
@@ -71,6 +73,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (epoch == m_epoch)
       emit commentNavigationFinished(epoch, ticket, id, {},
                                      m_commentNavigationError);
+  });
+  m_redlineNavigationDeadline = new QTimer(this);
+  m_redlineNavigationDeadline->setSingleShot(true);
+  connect(m_redlineNavigationDeadline, &QTimer::timeout, this, [this] {
+    if (!m_redlineNavigationTicket) return;
+    const auto epoch = m_epoch, ticket = m_redlineNavigationTicket;
+    const auto id = m_pendingRedlineNavigationId;
+    m_redlineNavigationTicket = 0;
+    m_pendingRedlineNavigationGeneration = 0;
+    m_pendingRedlineNavigationId.clear();
+    m_redlineNavigationBlocked = true;
+    m_redlineNavigationError =
+        "Tracked-change navigation timed out; reopen before retrying";
+    emit changed();
+    if (epoch == m_epoch)
+      emit redlineNavigationFinished(epoch, ticket, id, {},
+                                     m_redlineNavigationError);
   });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
@@ -144,6 +163,28 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_comments.clear();
             m_commentCatalogueGeneration = 0;
             m_commentCatalogueError = error;
+            const auto redlineNavigationTicket = m_redlineNavigationTicket;
+            const auto redlineNavigationId = m_pendingRedlineNavigationId;
+            m_redlineNavigationDeadline->stop();
+            m_redlineNavigationTicket = 0;
+            m_pendingRedlineNavigationGeneration = 0;
+            m_pendingRedlineNavigationId.clear();
+            m_redlineNavigationBlocked = true;
+            m_redlineNavigationError = error;
+            const auto redlineDecisionIntent = m_pendingRedlineDecisionIntent;
+            const auto redlineDecisionGeneration = m_pendingRedlineDecisionGeneration;
+            const auto redlineDecisionId = m_pendingRedlineDecisionId;
+            const bool redlineDecisionAccept = m_pendingRedlineDecisionAccept;
+            m_pendingRedlineDecisionIntent = 0;
+            m_pendingRedlineDecisionGeneration = 0;
+            m_pendingRedlineDecisionId.clear();
+            m_pendingRedlineDecisionAccept = false;
+            m_redlineDecisionBlocked = true;
+            m_redlineDecisionError = error;
+            m_selectedRedlineId.clear();
+            m_redlines.clear();
+            m_redlineCatalogueGeneration = 0;
+            m_redlineCatalogueError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -209,6 +250,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (commentDeletionIntent)
               emit commentDeletionFinished(epoch, commentDeletionGeneration,
                                             commentDeletionId, false, error);
+            if (redlineNavigationTicket)
+              emit redlineNavigationFinished(epoch, redlineNavigationTicket,
+                                              redlineNavigationId, {}, error);
+            if (redlineDecisionIntent)
+              emit redlineDecisionFinished(epoch, redlineDecisionGeneration,
+                                           redlineDecisionId,
+                                           redlineDecisionAccept, false, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -498,7 +546,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 problem.contains("did not confirm");
             if (deleted && problem.isEmpty()) {
               m_unconfirmedEdits.remove(intent);
-              m_commentDeletionHistoryCleanBoundary = true;
+              m_reviewHistoryCleanBoundary = true;
               if (m_selectedCommentId == id)
                 m_selectedCommentId.clear();
             }
@@ -507,6 +555,120 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch == m_epoch)
               emit commentDeletionFinished(epoch, generation, id,
                                             deleted && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::redlineCatalogue, this,
+          [this](quint64 epoch, quint64 generation,
+                 const QVariantList &redlines, const QString &error) {
+            if (epoch != m_epoch || !generation ||
+                generation <= m_redlineCatalogueGeneration)
+              return;
+            QString validationError;
+            const bool valid = error.size() <= 4096 &&
+                (error.isEmpty()
+                     ? validateRedlineCatalogue(redlines, m_size,
+                                                &validationError)
+                     : redlines.isEmpty());
+            m_redlines = valid && error.isEmpty() ? redlines : QVariantList();
+            m_redlineCatalogueGeneration = generation;
+            m_redlineCatalogueError = valid ? error
+                : QStringLiteral("Malformed tracked-change catalogue");
+            if (!m_redlineCatalogueError.isEmpty()) {
+              m_redlineNavigationBlocked = true;
+              m_redlineDecisionBlocked = true;
+            } else if (!m_redlineNavigationTicket &&
+                       !m_pendingRedlineDecisionIntent) {
+              m_redlineNavigationBlocked = false;
+              m_redlineDecisionBlocked = false;
+            }
+            const bool selectedStillExists = std::any_of(
+                m_redlines.cbegin(), m_redlines.cend(),
+                [this](const QVariant &value) {
+                  return value.toMap().value("id").toString() ==
+                      m_selectedRedlineId;
+                });
+            if (!selectedStillExists) m_selectedRedlineId.clear();
+            if (m_redlineNavigationTicket &&
+                generation != m_pendingRedlineNavigationGeneration) {
+              const auto ticket = m_redlineNavigationTicket;
+              const auto id = m_pendingRedlineNavigationId;
+              m_redlineNavigationDeadline->stop();
+              m_redlineNavigationTicket = 0;
+              m_pendingRedlineNavigationGeneration = 0;
+              m_pendingRedlineNavigationId.clear();
+              m_redlineNavigationError = QStringLiteral(
+                  "The revision list changed; choose the change again");
+              emit redlineNavigationFinished(epoch, ticket, id, {},
+                                               m_redlineNavigationError);
+            }
+            emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::redlineNavigationResult, this,
+          [this](quint64 epoch, quint64 ticket, const QString &id,
+                 quint64 generation, const QRectF &target,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_redlineNavigationTicket ||
+                id != m_pendingRedlineNavigationId)
+              return;
+            const bool geometryValid = std::isfinite(target.x()) &&
+                std::isfinite(target.y()) && std::isfinite(target.width()) &&
+                std::isfinite(target.height()) && target.x() >= 0 &&
+                target.y() >= 0 && target.width() >= 0 &&
+                target.height() > 0 && target.right() <= m_size.width() + 1 &&
+                target.bottom() <= m_size.height() + 1;
+            const bool valid = error.size() <= 4096 &&
+                generation == m_redlineCatalogueGeneration &&
+                generation == m_pendingRedlineNavigationGeneration &&
+                (error.isEmpty() ? geometryValid : target.isEmpty());
+            const auto problem = valid ? error
+                : QStringLiteral("Malformed tracked-change navigation result");
+            m_redlineNavigationDeadline->stop();
+            m_redlineNavigationTicket = 0;
+            m_pendingRedlineNavigationGeneration = 0;
+            m_pendingRedlineNavigationId.clear();
+            m_redlineNavigationError = problem;
+            m_redlineNavigationBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("history unexpectedly");
+            if (problem.isEmpty()) m_selectedRedlineId = id;
+            emit changed();
+            if (epoch == m_epoch)
+              emit redlineNavigationFinished(
+                  epoch, ticket, id, problem.isEmpty() ? target : QRectF(),
+                  problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::redlineDecisionResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &id,
+                 quint64 generation, bool accept, bool decided,
+                 const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingRedlineDecisionIntent ||
+                generation != m_pendingRedlineDecisionGeneration ||
+                id != m_pendingRedlineDecisionId ||
+                accept != m_pendingRedlineDecisionAccept)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((decided && error.isEmpty()) || (!decided && !error.isEmpty()));
+            const auto problem = valid ? error
+                : QStringLiteral("Malformed tracked-change decision result");
+            m_pendingRedlineDecisionIntent = 0;
+            m_pendingRedlineDecisionGeneration = 0;
+            m_pendingRedlineDecisionId.clear();
+            m_pendingRedlineDecisionAccept = false;
+            m_redlineDecisionError = problem;
+            m_redlineDecisionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (decided && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_reviewHistoryCleanBoundary = true;
+              if (m_selectedRedlineId == id) m_selectedRedlineId.clear();
+            }
+            m_error = problem;
+            emit changed();
+            if (epoch == m_epoch)
+              emit redlineDecisionFinished(epoch, generation, id, accept,
+                                           decided && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -526,6 +688,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_commentError = m_error = reason;
             if (intent == m_pendingCommentDeletionIntent)
               m_commentDeletionError = m_error = reason;
+            if (intent == m_pendingRedlineDecisionIntent)
+              m_redlineDecisionError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -567,7 +731,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (m_editGeneration == m_saveGeneration) {
                 m_dirty = m_confirmedDirty = false;
                 m_unconfirmedEdits.clear();
-                m_commentDeletionHistoryCleanBoundary = false;
+                m_reviewHistoryCleanBoundary = false;
                 m_dirtyReason.clear();
               }
             } else {
@@ -852,7 +1016,22 @@ void DocumentSession::resetDocument() {
   m_pendingCommentDeletionId.clear();
   m_commentDeletionBlocked = false;
   m_commentDeletionError.clear();
-  m_commentDeletionHistoryCleanBoundary = false;
+  m_reviewHistoryCleanBoundary = false;
+  m_redlineNavigationDeadline->stop();
+  m_redlines.clear();
+  m_redlineCatalogueGeneration = 0;
+  m_redlineCatalogueError.clear();
+  m_redlineNavigationTicket = 0;
+  m_pendingRedlineNavigationGeneration = 0;
+  m_pendingRedlineNavigationId.clear();
+  m_redlineNavigationBlocked = false;
+  m_redlineNavigationError.clear();
+  m_selectedRedlineId.clear();
+  m_pendingRedlineDecisionIntent = m_pendingRedlineDecisionGeneration = 0;
+  m_pendingRedlineDecisionId.clear();
+  m_pendingRedlineDecisionAccept = false;
+  m_redlineDecisionBlocked = false;
+  m_redlineDecisionError.clear();
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
@@ -902,7 +1081,7 @@ DocumentSession::commandSemantics(const QString &uno) {
 }
 quint64 DocumentSession::markEdited() {
   const auto intent = ++m_editGeneration;
-  m_commentDeletionHistoryCleanBoundary = false;
+  m_reviewHistoryCleanBoundary = false;
   m_unconfirmedEdits.insert(intent);
   m_visualEditPending = true;
   if (m_unconfirmedEdits.size() > 128) {
@@ -1091,8 +1270,8 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
-  if (commentDeletionPending()) {
-    m_error = "Wait for comment deletion to finish before another document action";
+  if (reviewMutationPending()) {
+    m_error = "Wait for the current review decision to finish before another document action";
     emit changed();
     return;
   }
@@ -1141,6 +1320,46 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
         "Use the typed comment API; unverified comment arguments are rejected";
     emit changed(); return;
   }
+  if (uno == ".uno:NextTrackedChange" ||
+      uno == ".uno:PreviousTrackedChange") {
+    if (!args.isEmpty() || m_redlines.isEmpty()) {
+      m_redlineNavigationError =
+          args.isEmpty() ? "No tracked change is available"
+                         : "Tracked-change navigation does not accept unverified arguments";
+      m_error = m_redlineNavigationError;
+      emit changed();
+      return;
+    }
+    int selected = -1;
+    for (int i = 0; i < m_redlines.size(); ++i)
+      if (m_redlines.at(i).toMap().value("id").toString() ==
+          m_selectedRedlineId) {
+        selected = i;
+        break;
+      }
+    const int next = uno == ".uno:NextTrackedChange"
+        ? (selected < 0 ? 0 : (selected + 1) % m_redlines.size())
+        : (selected < 0 ? m_redlines.size() - 1
+                        : (selected + m_redlines.size() - 1) % m_redlines.size());
+    goToRedline(m_redlines.at(next).toMap().value("id").toString(),
+                m_redlineCatalogueGeneration, m_epoch);
+    return;
+  }
+  if (uno == ".uno:AcceptTrackedChange" ||
+      uno == ".uno:RejectTrackedChange") {
+    if (!args.isEmpty() || !redlineDecisionAvailable()) {
+      m_redlineDecisionError = args.isEmpty()
+          ? "Select a current tracked change before accepting or rejecting it"
+          : "Tracked-change decisions do not accept unverified arguments";
+      m_error = m_redlineDecisionError;
+      emit changed();
+      return;
+    }
+    decideRedline(m_selectedRedlineId,
+                  uno == ".uno:AcceptTrackedChange",
+                  m_redlineCatalogueGeneration, m_epoch);
+    return;
+  }
   if (isImageWrapCommand(uno)) {
     if (args.isEmpty()) imageWrap(uno, m_epoch);
     else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
@@ -1168,7 +1387,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   const bool trackedCommentHistory =
       (uno == ".uno:Undo" || uno == ".uno:Redo") &&
-      m_commentDeletionHistoryCleanBoundary && m_unconfirmedEdits.isEmpty();
+      m_reviewHistoryCleanBoundary && m_unconfirmedEdits.isEmpty();
   const quint64 intent =
       semantics == ReadOnly || semantics == Navigation || trackedCommentHistory
           ? 0 : markEdited();
@@ -1177,7 +1396,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
-  if (!m_ready || commentDeletionPending())
+  if (!m_ready || reviewMutationPending())
     return;
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
@@ -1196,7 +1415,7 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
-  if (commentDeletionPending())
+  if (reviewMutationPending())
     return;
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
@@ -1206,7 +1425,7 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (commentDeletionPending())
+  if (reviewMutationPending())
     return;
   invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
@@ -1217,7 +1436,7 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
-  if (commentDeletionPending())
+  if (reviewMutationPending())
     return;
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
@@ -1228,7 +1447,7 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
-  if (commentDeletionPending())
+  if (reviewMutationPending())
     return;
   invalidateGraphicContext();
   const auto *data = QGuiApplication::clipboard()->mimeData();
@@ -1245,7 +1464,7 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (commentDeletionPending())
+  if (reviewMutationPending())
     return;
   if (cut) invalidateGraphicContext();
   if (m_ready && (!cut || !m_readOnly)) {
@@ -1330,7 +1549,7 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
 bool DocumentSession::tableSelectionAvailable() const {
   return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
          !findPending() && !pageNavigationPending() && !tableSelectionPending() &&
-         !commentDeletionPending() &&
+         !reviewMutationPending() &&
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
 }
@@ -1630,7 +1849,7 @@ bool DocumentSession::goToComment(const QString &id,
   if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || tableSelectionPending() || commentNavigationPending() ||
-      commentDeletionPending() ||
+      reviewMutationPending() ||
       m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -1670,7 +1889,7 @@ bool DocumentSession::commentDeletionContextAvailable() const {
       m_recoveryRequired || savePending() ||
       exportPending() || pageNavigationPending() || findPending() ||
       tableSelectionPending() || commentNavigationPending() ||
-      commentDeletionPending() || m_commentPending ||
+      reviewMutationPending() || m_commentPending ||
       m_commentDeletionBlocked || !m_commentCatalogueError.isEmpty() ||
       !m_commentCatalogueGeneration)
     return false;
@@ -1697,7 +1916,7 @@ bool DocumentSession::deleteComment(const QString &id,
       m_readOnly ||
       m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || tableSelectionPending() ||
-      commentNavigationPending() || commentDeletionPending() ||
+      commentNavigationPending() || reviewMutationPending() ||
       m_commentPending || m_commentDeletionBlocked ||
       !m_commentCatalogueError.isEmpty() || !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -1741,6 +1960,130 @@ bool DocumentSession::deleteComment(const QString &id,
     emit changed();
     emit commentDeletionFinished(epoch, generation, id, false,
                                  m_commentDeletionError);
+  });
+  return true;
+}
+bool DocumentSession::goToRedline(const QString &id,
+                                  quint64 expectedCatalogueGeneration,
+                                  quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_redlineNavigationError = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
+      savePending() || exportPending() || pageNavigationPending() ||
+      findPending() || tableSelectionPending() || commentNavigationPending() ||
+      reviewMutationPending() || redlineNavigationPending() ||
+      m_redlineNavigationBlocked || !m_redlineCatalogueError.isEmpty() ||
+      !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_redlineCatalogueGeneration)
+    return reject("Tracked-change navigation requires the current revision list");
+  const auto found = std::find_if(
+      m_redlines.cbegin(), m_redlines.cend(), [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (!redlineIdentityError(id).isEmpty() || found == m_redlines.cend())
+    return reject("The selected tracked change is no longer available");
+  const auto epoch = m_epoch;
+  const auto generation = m_redlineCatalogueGeneration;
+  const auto ticket = ++m_nextRedlineNavigationTicket;
+  m_redlineNavigationTicket = ticket;
+  m_pendingRedlineNavigationGeneration = generation;
+  m_pendingRedlineNavigationId = id;
+  m_redlineNavigationError.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_redlineCatalogueGeneration ||
+      ticket != m_redlineNavigationTicket || !m_ready) {
+    if (ticket == m_redlineNavigationTicket) {
+      m_redlineNavigationTicket = 0;
+      m_pendingRedlineNavigationGeneration = 0;
+      m_pendingRedlineNavigationId.clear();
+    }
+    return reject("The document changed before tracked-change navigation");
+  }
+  m_redlineNavigationDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, id, generation, epoch, ticket] {
+        m_engine->goToRedline(id, generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::redlineDecisionAvailable() const {
+  if (!m_ready || !m_nativeEditStateKnown || m_readOnly ||
+      m_recoveryRequired || savePending() || exportPending() ||
+      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      commentNavigationPending() || reviewMutationPending() ||
+      redlineNavigationPending() || m_commentPending ||
+      m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
+      !m_redlineCatalogueGeneration ||
+      !redlineIdentityError(m_selectedRedlineId).isEmpty())
+    return false;
+  return std::any_of(
+      m_redlines.cbegin(), m_redlines.cend(), [this](const QVariant &value) {
+        return value.toMap().value("id").toString() == m_selectedRedlineId;
+      });
+}
+bool DocumentSession::decideRedline(const QString &id, bool accept,
+                                    quint64 expectedCatalogueGeneration,
+                                    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_redlineDecisionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !m_ready || !m_nativeEditStateKnown ||
+      m_readOnly || m_recoveryRequired || savePending() || exportPending() ||
+      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      commentNavigationPending() || reviewMutationPending() ||
+      redlineNavigationPending() || m_commentPending ||
+      m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
+      !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_redlineCatalogueGeneration)
+    return reject("Tracked-change decision requires the current writable revision list");
+  if (!redlineIdentityError(id).isEmpty())
+    return reject("Tracked-change identity is unavailable or malformed");
+  const auto found = std::find_if(
+      m_redlines.cbegin(), m_redlines.cend(), [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (found == m_redlines.cend())
+    return reject("The selected tracked change is no longer available");
+  const auto epoch = m_epoch;
+  const auto generation = m_redlineCatalogueGeneration;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || generation != m_redlineCatalogueGeneration ||
+      !m_ready || m_readOnly)
+    return false;
+  m_pendingRedlineDecisionIntent = intent;
+  m_pendingRedlineDecisionGeneration = generation;
+  m_pendingRedlineDecisionId = id;
+  m_pendingRedlineDecisionAccept = accept;
+  m_redlineDecisionError.clear();
+  m_error.clear();
+  emit changed();
+  QMetaObject::invokeMethod(
+      m_engine, [this, id, generation, accept, epoch, intent] {
+        m_engine->decideRedline(id, generation, accept, epoch, intent);
+      });
+  QTimer::singleShot(15000, this,
+      [this, epoch, intent, generation, id, accept] {
+    if (epoch != m_epoch || intent != m_pendingRedlineDecisionIntent ||
+        generation != m_pendingRedlineDecisionGeneration ||
+        id != m_pendingRedlineDecisionId ||
+        accept != m_pendingRedlineDecisionAccept)
+      return;
+    m_pendingRedlineDecisionIntent = 0;
+    m_pendingRedlineDecisionGeneration = 0;
+    m_pendingRedlineDecisionId.clear();
+    m_pendingRedlineDecisionAccept = false;
+    m_redlineDecisionBlocked = true;
+    m_redlineDecisionError =
+        "Tracked-change decision timed out; reopen before retrying. Unsaved state remains protected";
+    m_error = m_redlineDecisionError;
+    emit changed();
+    emit redlineDecisionFinished(epoch, generation, id, accept, false,
+                                 m_redlineDecisionError);
   });
   return true;
 }
@@ -1810,7 +2153,7 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending()) return;
-  if (commentDeletionPending()) {
+  if (reviewMutationPending()) {
     reject("Wait for comment deletion to finish before PDF export"); return;
   }
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
@@ -1844,7 +2187,7 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 }
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending()) return; // Do not interrupt another request's confirmation.
-  if (commentDeletionPending()) {
+  if (reviewMutationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
     emit saved(false);
@@ -1869,7 +2212,7 @@ void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending() || exportPending())
     return;
-  if (commentDeletionPending()) {
+  if (reviewMutationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
     emit saved(false);
@@ -2033,7 +2376,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (payload == ".uno:ModifiedStatus=false") {
       m_confirmedDirty = false;
       if (m_dirty && m_unconfirmedEdits.isEmpty() &&
-          m_commentDeletionHistoryCleanBoundary) {
+          m_reviewHistoryCleanBoundary) {
         m_dirty = false;
         m_dirtyReason.clear();
         if (!savePending())

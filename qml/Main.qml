@@ -105,7 +105,7 @@ LmApplicationWindow {
         if (documentSession.goToComment(commentId,
                                         documentSession.commentCatalogueGeneration,
                                         documentSession.documentEpoch)) {
-            document.forceActiveFocus()
+            Qt.callLater(function() { document.forceActiveFocus() })
             if (inspectorDrawer.visible) inspectorDrawer.close()
         }
     }
@@ -113,7 +113,23 @@ LmApplicationWindow {
         if (documentSession.deleteComment(commentId,
                                           documentSession.commentCatalogueGeneration,
                                           documentSession.documentEpoch)) {
-            document.forceActiveFocus()
+            Qt.callLater(function() { document.forceActiveFocus() })
+            if (inspectorDrawer.visible) inspectorDrawer.close()
+        }
+    }
+    function navigateToRedline(redlineId) {
+        if (documentSession.goToRedline(redlineId,
+                                        documentSession.redlineCatalogueGeneration,
+                                        documentSession.documentEpoch)) {
+            Qt.callLater(function() { document.forceActiveFocus() })
+            if (inspectorDrawer.visible) inspectorDrawer.close()
+        }
+    }
+    function decideRedline(redlineId, accept) {
+        if (documentSession.decideRedline(redlineId, accept,
+                                          documentSession.redlineCatalogueGeneration,
+                                          documentSession.documentEpoch)) {
+            Qt.callLater(function() { document.forceActiveFocus() })
             if (inspectorDrawer.visible) inspectorDrawer.close()
         }
     }
@@ -332,7 +348,7 @@ LmApplicationWindow {
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
-            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) } }
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) } }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
         DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
@@ -348,7 +364,7 @@ LmApplicationWindow {
             onFitRequested: document.zoomToFit()
         }
     }
-    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) } } }
+    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) } } }
     // The Qt fallback's file-name field commits on Return, but a focused
     // AbstractButton only activates with Space. Add Return/Enter for its
     // focused button via the public click() method (Qt >= 6.8). The normal

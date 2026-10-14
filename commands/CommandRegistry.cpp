@@ -55,6 +55,10 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertReference", "Cross-reference...", "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
       {"writer.insertComment", "Comment", "insertannotation", ".uno:InsertAnnotation", "", "Insert"},
       {"writer.deleteComment", "Delete Comment", "delete", ".uno:DeleteComment", "", "Edit"},
+      {"writer.previousTrackedChange", "Previous", "previous", ".uno:PreviousTrackedChange", "", "Review"},
+      {"writer.nextTrackedChange", "Next", "next", ".uno:NextTrackedChange", "", "Review"},
+      {"writer.acceptTrackedChange", "Accept", "accept", ".uno:AcceptTrackedChange", "", "Review"},
+      {"writer.rejectTrackedChange", "Reject", "reject", ".uno:RejectTrackedChange", "", "Review"},
       {"writer.insertTable", "Insert Table...", "table", ".uno:InsertTable", "", "Insert"},
       {"writer.tableRowsBefore", "Insert Rows Above", "table", ".uno:InsertRowsBefore", "", "Table"},
       {"writer.tableRowsAfter", "Insert Rows Below", "table", ".uno:InsertRowsAfter", "", "Table"},
@@ -126,7 +130,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -253,6 +257,26 @@ void CommandRegistry::refreshValueAvailability() {
       emit comment->stateChanged();
     }
   }
+  for (const auto &id : {"writer.previousTrackedChange",
+                         "writer.nextTrackedChange"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->redlineNavigationAvailable();
+      if (action->enabled != enabled) {
+        action->enabled = enabled;
+        emit action->stateChanged();
+      }
+    }
+  }
+  for (const auto &id : {"writer.acceptTrackedChange",
+                         "writer.rejectTrackedChange"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->redlineDecisionAvailable();
+      if (action->enabled != enabled) {
+        action->enabled = enabled;
+        emit action->stateChanged();
+      }
+    }
+  }
   for (const auto &id : {"writer.tableSelectCell", "writer.tableSelectRow",
                          "writer.tableSelectColumn", "writer.tableSelectTable"}) {
     if (auto *selection = get(id)) {
@@ -264,7 +288,7 @@ void CommandRegistry::refreshValueAvailability() {
   }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() &&
-                           !m_session->commentDeletionPending() &&
+                           !m_session->reviewMutationPending() &&
                            !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
   if (auto *page=get("edit.gotoPage")) {
@@ -351,6 +375,11 @@ void CommandRegistry::execute(Command *c) {
     m_session->deleteComment(m_session->selectedCommentId(),
                              m_session->commentCatalogueGeneration(),
                              m_session->documentEpoch());
+  else if (id == "writer.previousTrackedChange" ||
+           id == "writer.nextTrackedChange" ||
+           id == "writer.acceptTrackedChange" ||
+           id == "writer.rejectTrackedChange")
+    m_session->command(c->uno);
   else if (id == "writer.insertTable")
     emit insertTableRequested();
   else if (id.startsWith("writer.imageWrap"))
@@ -381,7 +410,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") {

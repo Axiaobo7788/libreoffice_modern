@@ -190,6 +190,31 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"deleted", deleted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::redlineCatalogue, &app,
+        [&](quint64 e, quint64 generation, const QVariantList &redlines,
+            const QString &error) {
+          send(lm::Message::RedlineCatalogue, e,
+               {{"generation", QVariant::fromValue(generation)},
+                {"redlines", redlines}, {"error", error}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::redlineNavigationResult,
+        &app, [&](quint64 e, quint64 ticket, const QString &id,
+                  quint64 generation, const QRectF &target,
+                  const QString &error) {
+          send(lm::Message::RedlineNavigationResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"id", id},
+                {"generation", QVariant::fromValue(generation)},
+                {"target", target}, {"error", error}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::redlineDecisionResult,
+        &app, [&](quint64 e, quint64 intent, const QString &id,
+                  quint64 generation, bool accept, bool decided,
+                  const QString &error) {
+          send(lm::Message::RedlineDecisionResult, e,
+               {{"intent", QVariant::fromValue(intent)}, {"id", id},
+                {"generation", QVariant::fromValue(generation)},
+                {"accept", accept}, {"decided", decided}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -389,6 +414,19 @@ int main(int argc, char **argv) {
                 worker->deleteComment(
                     data.value("id").toString(),
                     data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::GoToRedline:
+                worker->goToRedline(
+                    data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::DecideRedline:
+                worker->decideRedline(
+                    data.value("id").toString(),
+                    data.value("generation").toULongLong(),
+                    data.value("accept").toBool(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertImage:

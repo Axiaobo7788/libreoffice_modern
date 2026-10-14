@@ -50,6 +50,16 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool commentDeletionAvailable READ commentDeletionAvailable NOTIFY changed)
   Q_PROPERTY(bool commentDeletionPending READ commentDeletionPending NOTIFY changed)
   Q_PROPERTY(QString commentDeletionError READ commentDeletionError NOTIFY changed)
+  Q_PROPERTY(QVariantList redlines READ redlines NOTIFY changed)
+  Q_PROPERTY(quint64 redlineCatalogueGeneration READ redlineCatalogueGeneration NOTIFY changed)
+  Q_PROPERTY(QString redlineCatalogueError READ redlineCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool redlineNavigationAvailable READ redlineNavigationAvailable NOTIFY changed)
+  Q_PROPERTY(bool redlineNavigationPending READ redlineNavigationPending NOTIFY changed)
+  Q_PROPERTY(QString redlineNavigationError READ redlineNavigationError NOTIFY changed)
+  Q_PROPERTY(QString selectedRedlineId READ selectedRedlineId NOTIFY changed)
+  Q_PROPERTY(bool redlineDecisionAvailable READ redlineDecisionAvailable NOTIFY changed)
+  Q_PROPERTY(bool redlineDecisionPending READ redlineDecisionPending NOTIFY changed)
+  Q_PROPERTY(QString redlineDecisionError READ redlineDecisionError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -106,14 +116,14 @@ public:
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
-      !pageNavigationPending() && !findPending() && !commentDeletionPending() &&
+      !pageNavigationPending() && !findPending() && !reviewMutationPending() &&
       !savePending() && !exportPending() &&
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
   quint64 findTicket() const { return m_findTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !pageNavigationPending() && !commentDeletionPending() &&
+      !findPending() && !pageNavigationPending() && !reviewMutationPending() &&
       !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
@@ -197,6 +207,12 @@ public:
   Q_INVOKABLE bool deleteComment(const QString &id,
                                  quint64 expectedCatalogueGeneration,
                                  quint64 expectedEpoch);
+  Q_INVOKABLE bool goToRedline(const QString &id,
+                               quint64 expectedCatalogueGeneration,
+                               quint64 expectedEpoch);
+  Q_INVOKABLE bool decideRedline(const QString &id, bool accept,
+                                 quint64 expectedCatalogueGeneration,
+                                 quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -225,7 +241,7 @@ public:
   QString referenceInsertionError() const { return m_referenceError; }
   bool commentInsertionAvailable() const {
     return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
-           !commentDeletionPending() &&
+           !reviewMutationPending() &&
            m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
@@ -247,6 +263,30 @@ public:
   bool commentDeletionAvailable() const;
   bool commentDeletionPending() const { return m_pendingCommentDeletionIntent != 0; }
   QString commentDeletionError() const { return m_commentDeletionError; }
+  QVariantList redlines() const { return m_ready ? m_redlines : QVariantList(); }
+  quint64 redlineCatalogueGeneration() const {
+    return m_ready ? m_redlineCatalogueGeneration : 0;
+  }
+  QString redlineCatalogueError() const {
+    return m_ready ? m_redlineCatalogueError : QString();
+  }
+  bool redlineNavigationPending() const { return m_redlineNavigationTicket != 0; }
+  bool redlineNavigationAvailable() const {
+    return m_ready && !m_recoveryRequired && !savePending() &&
+        !exportPending() && !pageNavigationPending() && !findPending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !reviewMutationPending() && !redlineNavigationPending() &&
+        !m_redlineNavigationBlocked && m_redlineCatalogueError.isEmpty() &&
+        m_redlineCatalogueGeneration && !m_redlines.isEmpty();
+  }
+  QString redlineNavigationError() const { return m_redlineNavigationError; }
+  QString selectedRedlineId() const { return m_ready ? m_selectedRedlineId : QString(); }
+  bool redlineDecisionAvailable() const;
+  bool redlineDecisionPending() const { return m_pendingRedlineDecisionIntent != 0; }
+  QString redlineDecisionError() const { return m_redlineDecisionError; }
+  bool reviewMutationPending() const {
+    return commentDeletionPending() || redlineDecisionPending();
+  }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
         ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
@@ -269,7 +309,7 @@ public:
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
-    return m_ready && !m_readOnly && !m_recoveryRequired && !commentDeletionPending() &&
+    return m_ready && !m_readOnly && !m_recoveryRequired && !reviewMutationPending() &&
            !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
   }
@@ -313,6 +353,11 @@ signals:
                                  QRectF target, QString error);
   void commentDeletionFinished(quint64 epoch, quint64 catalogueGeneration,
                                QString id, bool deleted, QString error);
+  void redlineNavigationFinished(quint64 epoch, quint64 ticket, QString id,
+                                 QRectF target, QString error);
+  void redlineDecisionFinished(quint64 epoch, quint64 catalogueGeneration,
+                               QString id, bool accept, bool decided,
+                               QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -348,7 +393,21 @@ private:
   QString m_pendingCommentDeletionId;
   bool m_commentDeletionBlocked = false;
   QString m_commentDeletionError;
-  bool m_commentDeletionHistoryCleanBoundary = false;
+  bool m_reviewHistoryCleanBoundary = false;
+  quint64 m_nextRedlineNavigationTicket = 0;
+  quint64 m_redlineNavigationTicket = 0;
+  quint64 m_pendingRedlineNavigationGeneration = 0;
+  QString m_pendingRedlineNavigationId;
+  bool m_redlineNavigationBlocked = false;
+  QString m_redlineNavigationError;
+  QTimer *m_redlineNavigationDeadline = nullptr;
+  QString m_selectedRedlineId;
+  quint64 m_pendingRedlineDecisionIntent = 0;
+  quint64 m_pendingRedlineDecisionGeneration = 0;
+  QString m_pendingRedlineDecisionId;
+  bool m_pendingRedlineDecisionAccept = false;
+  bool m_redlineDecisionBlocked = false;
+  QString m_redlineDecisionError;
   bool m_nativeEditStateKnown = false;
   void handleCallback(int type, const QByteArray &payload);
   void invalidate(const QByteArray &payload = {});
@@ -389,6 +448,9 @@ private:
   QVariantList m_comments;
   quint64 m_commentCatalogueGeneration = 0;
   QString m_commentCatalogueError;
+  QVariantList m_redlines;
+  quint64 m_redlineCatalogueGeneration = 0;
+  QString m_redlineCatalogueError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;
