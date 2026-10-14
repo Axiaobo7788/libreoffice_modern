@@ -1,6 +1,7 @@
 #include "DocumentSession.h"
 #include "engine/BookmarkActions.h"
 #include "engine/HyperlinkActions.h"
+#include "engine/ReferenceActions.h"
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
@@ -124,6 +125,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
             m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
             m_hyperlinkError = error;
+            const auto referenceIntent = m_pendingReferenceIntent;
+            const auto referenceGeneration = m_pendingReferenceContextGeneration;
+            const auto referenceTarget = m_pendingReferenceTarget;
+            m_referenceEnabled = m_referencePending = false;
+            m_referenceBlocked = true;
+            m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
+            m_pendingReferenceTarget.clear();
+            m_referenceError = error;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
@@ -152,6 +161,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
                                                false, error);
+            if (referenceIntent)
+              emit referenceInsertionFinished(epoch, referenceGeneration,
+                                               referenceTarget, false, error);
             if (exporting) emit exportedPdf(false, exportTarget);
             if (pending)
               emit saved(false);
@@ -289,6 +301,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit hyperlinkInsertionFinished(epoch, generation, text, url,
                                              inserted, error);
           });
+  connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &target, bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingReferenceIntent ||
+                generation != m_pendingReferenceContextGeneration ||
+                target != m_pendingReferenceTarget)
+              return;
+            m_referencePending = false;
+            m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
+            m_pendingReferenceTarget.clear();
+            m_referenceError = error;
+            m_referenceBlocked = !inserted &&
+                (error.contains("malformed") || error.contains("catalogue") ||
+                 error.contains("timed out"));
+            m_error = error;
+            emit changed();
+            emit referenceInsertionFinished(epoch, generation, target, inserted,
+                                            error);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -301,6 +332,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_bookmarkError = m_error = reason;
             if (intent == m_pendingHyperlinkIntent)
               m_hyperlinkError = m_error = reason;
+            if (intent == m_pendingReferenceIntent)
+              m_referenceError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -605,6 +638,9 @@ void DocumentSession::resetDocument() {
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkError.clear();
+  m_referenceEnabled = m_referencePending = m_referenceBlocked = false;
+  m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
+  m_pendingReferenceTarget.clear(); m_referenceError.clear();
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -870,6 +906,10 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
     m_error = "Use the typed hyperlink API; raw dialog and mutation commands are unavailable";
+    emit changed(); return;
+  }
+  if (uno == ".uno:InsertReferenceField" || uno == ".uno:InsertField") {
+    m_error = "Use the typed cross-reference API; raw dialog and field commands are unavailable";
     emit changed(); return;
   }
   if (isTableSelectionCommand(uno)) {
@@ -1236,6 +1276,56 @@ bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
   });
   return true;
 }
+bool DocumentSession::insertReference(
+    const QString &target, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_referenceError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !referenceInsertionAvailable())
+    return reject("Cross-reference insertion requires the current writable text cursor; choose the action again");
+  if (const auto error = referenceTargetError(target); !error.isEmpty())
+    return reject(error);
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_referencePending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      !m_referencePending || !m_ready || m_readOnly)
+    return false;
+  m_pendingReferenceIntent = intent;
+  m_pendingReferenceContextGeneration = generation;
+  m_pendingReferenceTarget = target;
+  m_referenceError.clear(); m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(m_engine,
+      [this, target, context, cursor, generation, epoch, intent] {
+    m_engine->insertReference(target, context, cursor, generation, epoch, intent);
+  });
+  QTimer::singleShot(15000, this,
+      [this, epoch, intent, generation, target] {
+    if (epoch != m_epoch || intent != m_pendingReferenceIntent ||
+        generation != m_pendingReferenceContextGeneration ||
+        target != m_pendingReferenceTarget)
+      return;
+    m_referencePending = false;
+    m_referenceBlocked = true;
+    m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
+    m_pendingReferenceTarget.clear();
+    m_referenceError =
+        "Cross-reference insertion timed out; reopen before retrying. Unsaved state remains protected";
+    m_error = m_referenceError;
+    emit changed();
+    emit referenceInsertionFinished(epoch, generation, target, false,
+                                    m_referenceError);
+  });
+  return true;
+}
 bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
@@ -1469,6 +1559,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);

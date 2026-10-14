@@ -82,15 +82,15 @@ private slots:
     QSignalSpy errors(&channel, &lm::EngineChannel::protocolError);
     const QVariantMap payload{{"epoch", qulonglong(7)},
                               {"intent", qulonglong(11)},
-                              {"url", QStringLiteral("https://example.com")},
+                              {"target", QStringLiteral("LM_Reference")},
                               {"inserted", true}};
-    QVERIFY(channel.send(lm::Message::HyperlinkInsertionResult, payload));
+    QVERIFY(channel.send(lm::Message::ReferenceInsertionResult, payload));
     QVERIFY(wire.seek(0));
     QVERIFY(QMetaObject::invokeMethod(&wire, "readyRead", Qt::DirectConnection));
     QCOMPARE(errors.size(), 0);
     QCOMPARE(received.size(), 1);
     QCOMPARE(received.first()[0].value<lm::Message>(),
-             lm::Message::HyperlinkInsertionResult);
+             lm::Message::ReferenceInsertionResult);
     QCOMPARE(received.first()[1].toMap(), payload);
   }
   void messageAfterProtocolRangeIsRejected() {

@@ -314,6 +314,23 @@ void LibreOfficeEngine::insertHyperlink(const QString &text, const QString &url,
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertReference(const QString &target,
+                                        const QString &expectedText, int cursor,
+                                        quint64 contextGeneration,
+                                        quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Cross-reference insertion rejected before mutation: stale document");
+    emit referenceInsertionResult(epoch, intent, contextGeneration, target,
+                                  false,
+                                  "The document changed before cross-reference insertion");
+    return;
+  }
+  send(Message::InsertReference,
+       {{"target", target}, {"text", expectedText}, {"cursor", cursor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -472,6 +489,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                   p.value("generation").toULongLong(),
                                   p.value("displayText").toString(),
                                   p.value("url").toString(),
+                                  p.value("inserted").toBool(),
+                                  p.value("error").toString());
+    break;
+  case Message::ReferenceInsertionResult:
+    emit referenceInsertionResult(epoch, p.value("intent").toULongLong(),
+                                  p.value("generation").toULongLong(),
+                                  p.value("target").toString(),
                                   p.value("inserted").toBool(),
                                   p.value("error").toString());
     break;

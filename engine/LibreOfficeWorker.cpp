@@ -1,6 +1,7 @@
 #include "LibreOfficeWorker.h"
 #include "BookmarkActions.h"
 #include "HyperlinkActions.h"
+#include "ReferenceActions.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -251,6 +252,35 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
+      !c->engine->m_referenceReceiptPending) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertField") {
+      if (!result.value("success").isBool()) {
+        const auto epoch = c->epoch;
+        const auto intent = c->engine->m_referenceIntent;
+        const auto generation = c->engine->m_referenceContextGeneration;
+        const auto target = c->engine->m_pendingReferenceTarget;
+        c->engine->m_referenceIntent = 0;
+        c->engine->m_referenceContextGeneration = 0;
+        c->engine->m_pendingReferenceTarget.clear();
+        emit c->engine->referenceInsertionResult(
+            epoch, intent, generation, target, false,
+            "LibreOffice returned a malformed cross-reference receipt; unsaved state remains protected");
+      } else {
+        c->engine->m_referenceReceiptPending = true;
+        QMetaObject::invokeMethod(c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_referenceIntent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch && worker->m_referenceIntent == intent)
+              worker->finishReferenceInsertion();
+          });
+        });
+      }
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -267,6 +297,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:HyperlinkDialog")
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertReferenceField")
+      c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -631,6 +663,12 @@ void LibreOfficeWorker::close() {
   m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
       m_hyperlinkSelectionBefore = -1;
   m_hyperlinkParagraphBefore.clear();
+  m_referenceEnabled = m_referenceReceiptPending = false;
+  m_pendingReferenceTarget.clear();
+  m_referenceIntent = m_referenceContextGeneration = 0;
+  m_referenceUndoBefore = m_referenceCursorBefore =
+      m_referenceSelectionBefore = -1;
+  m_referenceParagraphBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -714,6 +752,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
     emit editUnchanged(m_epoch, intent,
                        "Hyperlink insertion requires the typed hyperlink API");
+    return;
+  }
+  if (uno == ".uno:InsertReferenceField" || uno == ".uno:InsertField") {
+    emit editUnchanged(m_epoch, intent,
+                       "Cross-reference insertion requires the typed reference API");
     return;
   }
   if (isTableSelectionCommand(uno)) {
@@ -949,6 +992,83 @@ void LibreOfficeWorker::finishHyperlinkInsertion() {
   m_hyperlinkParagraphBefore.clear();
   emit hyperlinkInsertionResult(epoch, intent, generation, text, url,
                                 inserted, error);
+}
+void LibreOfficeWorker::insertReference(const QString &target,
+                                        const QString &expectedText, int cursor,
+                                        quint64 contextGeneration,
+                                        quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Cross-reference insertion rejected before mutation");
+    emit referenceInsertionResult(epoch, intent, contextGeneration, target,
+                                  false, reason);
+  };
+  if (const auto error = referenceTargetError(target); !error.isEmpty()) {
+    reject(error); return;
+  }
+  if (!contextGeneration || !m_referenceEnabled || !m_imageViewWritable ||
+      m_referenceIntent) {
+    reject("Cross-reference insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = insertionContextError(expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error); return;
+  }
+  const auto catalogue = parseBookmarkCatalogue(commandCatalogue(
+      m_document.get(), bookmarkCatalogueCommand(target).constData()));
+  if (!catalogue.error.isEmpty()) {
+    reject(catalogue.error); return;
+  }
+  if (!catalogue.names.contains(target)) {
+    reject("The selected bookmark no longer exists"); return;
+  }
+  auto *d = m_document.get();
+  m_pendingReferenceTarget = target;
+  m_referenceContextGeneration = contextGeneration;
+  m_referenceIntent = intent;
+  m_referenceReceiptPending = false;
+  m_referenceUndoBefore = historyCount(false);
+  m_referenceParagraphBefore = paragraphSnapshot();
+  m_referenceCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_referenceSelectionBefore = d->pClass->getSelectionType(d);
+  invalidateTableTextContext();
+  const auto arguments = pageReferenceArguments(target);
+  d->pClass->postUnoCommand(d, ".uno:InsertField", arguments.constData(), true);
+}
+void LibreOfficeWorker::finishReferenceInsertion() {
+  if (!m_referenceIntent || !m_document) return;
+  const auto epoch = m_epoch;
+  const auto intent = m_referenceIntent;
+  const auto generation = m_referenceContextGeneration;
+  const auto target = m_pendingReferenceTarget;
+  const int undoAfter = historyCount(false);
+  const bool inserted = m_referenceUndoBefore >= 0 &&
+                        undoAfter > m_referenceUndoBefore;
+  QString error;
+  if (!inserted) {
+    const bool unchanged = undoAfter == m_referenceUndoBefore &&
+        paragraphSnapshot() == m_referenceParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_referenceCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_referenceSelectionBefore;
+    if (unchanged) {
+      error = "LibreOffice rejected cross-reference insertion without changing the document";
+      emit editUnchanged(epoch, intent, error);
+    } else {
+      error = "LibreOffice did not confirm cross-reference insertion; unsaved state remains protected";
+    }
+  }
+  m_pendingReferenceTarget.clear();
+  m_referenceIntent = m_referenceContextGeneration = 0;
+  m_referenceReceiptPending = false;
+  m_referenceUndoBefore = m_referenceCursorBefore =
+      m_referenceSelectionBefore = -1;
+  m_referenceParagraphBefore.clear();
+  emit referenceInsertionResult(epoch, intent, generation, target, inserted,
+                                error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

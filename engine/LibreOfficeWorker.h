@@ -36,6 +36,9 @@ public:
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
+  void insertReference(const QString &target, const QString &expectedText,
+                       int cursor, quint64 contextGeneration, quint64 epoch,
+                       quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -94,6 +97,9 @@ signals:
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
+  void referenceInsertionResult(quint64 epoch, quint64 intent,
+                                quint64 contextGeneration, QString target,
+                                bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -130,6 +136,13 @@ private:
   int m_hyperlinkUndoBefore = -1, m_hyperlinkCursorBefore = -1;
   int m_hyperlinkSelectionBefore = -1;
   QByteArray m_hyperlinkParagraphBefore;
+  void finishReferenceInsertion();
+  bool m_referenceEnabled = false, m_referenceReceiptPending = false;
+  QString m_pendingReferenceTarget;
+  quint64 m_referenceIntent = 0, m_referenceContextGeneration = 0;
+  int m_referenceUndoBefore = -1, m_referenceCursorBefore = -1;
+  int m_referenceSelectionBefore = -1;
+  QByteArray m_referenceParagraphBefore;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

@@ -232,7 +232,7 @@ menu,/.uno:InsertMenu,16,menuitem,.uno:InsertCaptionDialog,Caption...,True,,not-
 menu,/.uno:InsertMenu,17,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,18,menuitem,.uno:HyperlinkDialog,Hyperlink...,True,writer.insertHyperlink,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HyperlinkDialog""}"
 menu,/.uno:InsertMenu,19,menuitem,.uno:InsertBookmark,Bookmark...,True,writer.insertBookmark,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertBookmark"", ""style"": ""text""}"
-menu,/.uno:InsertMenu,20,menuitem,.uno:InsertReferenceField,Cross-reference...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertReferenceField"", ""style"": ""text""}"
+menu,/.uno:InsertMenu,20,menuitem,.uno:InsertReferenceField,Cross-reference...,True,writer.insertReference,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertReferenceField"", ""style"": ""text""}"
 menu,/.uno:InsertMenu,21,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,22,menuitem,.uno:InsertSymbol,Symbol,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertSymbol""}"
 menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,0,menuitem,.uno:InsertNonBreakingSpace,Insert No-break Space,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNonBreakingSpace""}"
@@ -707,7 +707,7 @@ standard,,45,toolbaritem,.uno:HyperlinkDialog,Hyperlink...,True,writer.insertHyp
 standard,,46,toolbaritem,.uno:InsertFootnote,Footnote,True,writer.insertFootnote,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertFootnote""}"
 standard,,47,toolbaritem,.uno:InsertEndnote,Endnote,True,writer.insertEndnote,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertEndnote""}"
 standard,,48,toolbaritem,.uno:InsertBookmark,Bookmark...,True,writer.insertBookmark,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertBookmark""}"
-standard,,49,toolbaritem,.uno:InsertReferenceField,Cross-reference...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertReferenceField""}"
+standard,,49,toolbaritem,.uno:InsertReferenceField,Cross-reference...,True,writer.insertReference,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertReferenceField""}"
 standard,,50,toolbaritem,.uno:InsertIndexesEntry,Insert Index Entry,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertIndexesEntry"", ""visible"": ""false""}"
 standard,,51,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,52,toolbaritem,.uno:InsertAnnotation,Comment,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertAnnotation""}"

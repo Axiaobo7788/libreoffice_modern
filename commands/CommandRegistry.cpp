@@ -52,6 +52,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertFootnote", "Footnote", "insertfootnote", ".uno:InsertFootnote", "", "Insert"},
       {"writer.insertEndnote", "Endnote", "insertendnote", ".uno:InsertEndnote", "", "Insert"},
       {"writer.insertBookmark", "Bookmark...", "insertbookmark", ".uno:InsertBookmark", "", "Insert"},
+      {"writer.insertReference", "Cross-reference...", "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
       {"writer.insertTable", "Insert Table...", "table", ".uno:InsertTable", "", "Insert"},
       {"writer.tableRowsBefore", "Insert Rows Above", "table", ".uno:InsertRowsBefore", "", "Table"},
       {"writer.tableRowsAfter", "Insert Rows Below", "table", ".uno:InsertRowsAfter", "", "Table"},
@@ -123,7 +124,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -230,6 +231,12 @@ void CommandRegistry::refreshValueAvailability() {
       hyperlink->enabled = enabled; emit hyperlink->stateChanged();
     }
   }
+  if (auto *reference = get("writer.insertReference")) {
+    const bool enabled = m_session->referenceInsertionAvailable();
+    if (reference->enabled != enabled) {
+      reference->enabled = enabled; emit reference->stateChanged();
+    }
+  }
   for (const auto &id : {"writer.tableSelectCell", "writer.tableSelectRow",
                          "writer.tableSelectColumn", "writer.tableSelectTable"}) {
     if (auto *selection = get(id)) {
@@ -318,6 +325,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertBookmarkRequested();
   else if (id == "writer.insertHyperlink")
     emit insertHyperlinkRequested();
+  else if (id == "writer.insertReference")
+    emit insertReferenceRequested();
   else if (id == "writer.insertTable")
     emit insertTableRequested();
   else if (id.startsWith("writer.imageWrap"))
@@ -348,7 +357,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") {

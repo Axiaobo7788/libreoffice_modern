@@ -1988,6 +1988,87 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicReferenceWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;
+    QTest::newRow("insert-menu-return") << QString("insert-menu-return") << 1;
+  }
+  void classicReferenceWorkflow() {
+    QFETCH(QString,mode);QFETCH(int,activation);
+    configure(0,activation,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI reference "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered),
+        bookmark(session.get(),&lm::DocumentSession::bookmarkInsertionFinished),
+        finished(session.get(),&lm::DocumentSession::referenceInsertionFinished);
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("reference-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      if(auto *dialog=window->findChild<QObject *>("referenceInsertionDialog"))QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    const auto name=QStringLiteral("UI_Reference_Target_中文_")+mode;
+    QTRY_VERIFY(session->bookmarkInsertionAvailable());
+    QVERIFY(session->insertBookmark(name,session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(bookmark.size(),1,10000);QVERIFY(bookmark.last()[2].toBool());
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    auto *action=commands->get("writer.insertReference");QVERIFY(action && action->uno==".uno:InsertReferenceField" && !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->referenceInsertionAvailable());
+    auto *button=findItem("tool-writer.insertReference");QVERIFY(button && button->isEnabled());
+    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
+    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
+      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
+      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
+      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Cross-reference..."));
+    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else{pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;
+        QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    capture("classic-reference-control-"+mode);const auto triggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(button);
+    else{
+      openInsert();auto *list=findItem("classicMenuEntries");QVERIFY(list);QQuickItem *entry=nullptr;
+      for(int i=0;i<list->property("count").toInt() && !entry;++i){list->setProperty("currentIndex",i);QCoreApplication::processEvents();auto *candidate=list->property("currentItem").value<QQuickItem *>();if(candidate && candidate->objectName()=="classic-menu-entry-writer.insertReference")entry=candidate;}
+      QVERIFY(entry && entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+      list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    }
+    auto *dialog=window->findChild<QObject *>("referenceInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertReference"));
+    auto *field=findItem("referenceInsertionTarget");QVERIFY(field);QTRY_VERIFY(field->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(field);QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Cross-reference bookmark"));
+    QGuiApplication::clipboard()->setText(name);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(field->property("text").toString(),name);
+    capture("classic-reference-dialog-"+mode);const auto count=finished.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,10000);QVERIFY2(finished.last()[3].toBool(),qPrintable(finished.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());capture("classic-reference-applied-"+mode);
+    if(activation==0){
+      n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto roBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
+      QVERIFY(!commands->trigger("writer.insertReference"));QVERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);
+      capture("classic-reference-readonly");
+    }
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

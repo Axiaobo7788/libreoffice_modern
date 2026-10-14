@@ -57,6 +57,8 @@ enum class Message : quint16 {
   BookmarkInsertionResult,
   InsertHyperlink,
   HyperlinkInsertionResult,
+  InsertReference,
+  ReferenceInsertionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

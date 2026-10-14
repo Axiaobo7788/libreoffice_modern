@@ -34,6 +34,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool hyperlinkInsertionAvailable READ hyperlinkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionPending READ hyperlinkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString hyperlinkInsertionError READ hyperlinkInsertionError NOTIFY changed)
+  Q_PROPERTY(bool referenceInsertionAvailable READ referenceInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool referenceInsertionPending READ referenceInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString referenceInsertionError READ referenceInsertionError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -167,6 +170,9 @@ public:
   Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertReference(const QString &target,
+                                   quint64 expectedEpoch,
+                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -187,6 +193,12 @@ public:
   }
   bool hyperlinkInsertionPending() const { return m_hyperlinkPending; }
   QString hyperlinkInsertionError() const { return m_hyperlinkError; }
+  bool referenceInsertionAvailable() const {
+    return m_referenceEnabled && !m_referencePending && !m_referenceBlocked &&
+           imageInsertionAvailable();
+  }
+  bool referenceInsertionPending() const { return m_referencePending; }
+  QString referenceInsertionError() const { return m_referenceError; }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
         ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
@@ -243,6 +255,8 @@ signals:
   void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString text, QString url, bool inserted,
                                   QString error);
+  void referenceInsertionFinished(quint64 epoch, quint64 contextGeneration,
+                                  QString target, bool inserted, QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -291,6 +305,11 @@ private:
   quint64 m_pendingHyperlinkIntent = 0;
   quint64 m_pendingHyperlinkContextGeneration = 0;
   QString m_pendingHyperlinkText, m_pendingHyperlinkUrl, m_hyperlinkError;
+  bool m_referenceEnabled = false, m_referencePending = false;
+  bool m_referenceBlocked = false;
+  quint64 m_pendingReferenceIntent = 0;
+  quint64 m_pendingReferenceContextGeneration = 0;
+  QString m_pendingReferenceTarget, m_referenceError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

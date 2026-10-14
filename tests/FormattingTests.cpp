@@ -2,6 +2,7 @@
 #include "commands/CommandRegistry.h"
 #include "engine/BookmarkActions.h"
 #include "engine/HyperlinkActions.h"
+#include "engine/ReferenceActions.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -527,6 +528,30 @@ private slots:
     QCOMPARE(arguments.value("Hyperlink.URL").toObject().value("value"),
              QJsonValue("https://example.com/lm?x=1#frag"));
   }
+  void referenceActionsValidation() {
+    using namespace lm;
+    QVERIFY(referenceTargetError(QStringLiteral("LM_Target_中文")).isEmpty());
+    for (const auto &target : {QString(), QStringLiteral("Bad/Target"),
+                               QStringLiteral("Bad;Target")})
+      QVERIFY(!referenceTargetError(target).isEmpty());
+    const auto arguments = QJsonDocument::fromJson(
+        pageReferenceArguments(QStringLiteral("LM_Target_中文"))).object();
+    QCOMPARE(arguments.size(), 5);
+    QCOMPARE(arguments.value("Type").toObject().value("type"),
+             QJsonValue("unsigned short"));
+    QCOMPARE(arguments.value("Type").toObject().value("value"),
+             QJsonValue(BookmarkReferenceFieldType));
+    QCOMPARE(arguments.value("SubType").toObject().value("value"),
+             QJsonValue(BookmarkReferenceSubtype));
+    QCOMPARE(arguments.value("Name").toObject().value("value"),
+             QJsonValue(QStringLiteral("LM_Target_中文")));
+    QCOMPARE(arguments.value("Content").toObject().value("value"),
+             QJsonValue(""));
+    QCOMPARE(arguments.value("Format").toObject().value("type"),
+             QJsonValue("uint32"));
+    QCOMPARE(arguments.value("Format").toObject().value("value"),
+             QJsonValue(PageReferenceFormat));
+  }
   void hyperlinkWorkflow_data() {
     QTest::addColumn<bool>("selected");
     QTest::newRow("collapsed-cursor") << false;
@@ -772,6 +797,166 @@ private slots:
     session->command(".uno:InsertBookmark"); barrier();
     QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
     session->close(true); QCOMPARE(bytes(source), original);
+  }
+  void referenceWorkflow() {
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll()
+                                                               : QByteArray();
+    };
+    const auto source = owned;
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    auto *action = commands->get("writer.insertReference");
+    QVERIFY(action && action->uno == ".uno:InsertReferenceField" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:InsertReferenceField"), QString("enabled"));
+    QTRY_VERIFY(action->enabled && session->referenceInsertionAvailable());
+    QSignalSpy bookmarks(session.get(),
+                         &lm::DocumentSession::bookmarkInsertionFinished);
+    QSignalSpy references(session.get(),
+                          &lm::DocumentSession::referenceInsertionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto ownedTarget = work.path() + "/reference workflow owned 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(ownedTarget), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool()); owned = ownedTarget;
+
+    const auto target = QStringLiteral("LM_Reference_Target_中文");
+    QVERIFY(session->insertBookmark(target, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(bookmarks.size(), 1, 10000);
+    QVERIFY2(bookmarks.last()[2].toBool(),
+             qPrintable(bookmarks.last()[3].toString()));
+    const auto savePhase = [&](const QString &phase, QStringList &snapshots) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/reference-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        const auto destination = evidence + "/" + QFileInfo(path).fileName();
+        QVERIFY(!QFile::exists(destination) || QFile::remove(destination));
+        QVERIFY(QFile::copy(path, destination));
+      }
+    };
+    QStringList snapshots;
+    savePhase("baseline", snapshots);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(generation > 0);
+    QVERIFY(!session->insertReference(target, epoch - 1, generation));
+    QVERIFY(!session->insertReference(target, epoch, generation - 1));
+    session->command(".uno:InsertReferenceField");
+    session->command(".uno:InsertField", lm::pageReferenceArguments(target));
+    QVERIFY(!session->dirty() && !session->referenceInsertionPending());
+
+    auto count = references.size();
+    QVERIFY(session->insertReference(QStringLiteral("missing target"), epoch,
+                                     generation));
+    QTRY_COMPARE_WITH_TIMEOUT(references.size(), count + 1, 10000);
+    QVERIFY(!references.last()[3].toBool());
+    QVERIFY(references.last()[4].toString().contains("no longer exists"));
+    QTRY_VERIFY(!session->dirty() && !session->referenceInsertionPending());
+
+    count = references.size(); const auto receiptCount = results.size();
+    QVERIFY(session->insertReference(target, epoch, generation));
+    QVERIFY(session->referenceInsertionPending() && !action->enabled);
+    QVERIFY(!session->insertReference(target, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(references.size(), count + 1, 10000);
+    QCOMPARE(references.last()[0].toULongLong(), epoch);
+    QCOMPARE(references.last()[1].toULongLong(), generation);
+    QCOMPARE(references.last()[2].toString(), target);
+    QVERIFY2(references.last()[3].toBool(),
+             qPrintable(references.last()[4].toString()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertField"));
+    QCOMPARE(receipt.value("success"), QJsonValue(true));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied", snapshots);
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier(); savePhase("undo", snapshots);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier(); savePhase("redo", snapshots);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened", snapshots);
+
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_reference.py"),
+                     target};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/reference readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(".uno:InsertReferenceField"), QString("disabled"));
+    emit session->commandState(".uno:InsertReferenceField", "enabled");
+    QVERIFY(!action->enabled && !session->referenceInsertionAvailable());
+    QVERIFY(!session->insertReference(target, session->documentEpoch(),
+                                      session->textContextGeneration()));
+    session->command(".uno:InsertField", lm::pageReferenceArguments(target));
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
+  void referenceCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    const auto target = QStringLiteral("LM_Reference_Crash");
+    QSignalSpy bookmark(session.get(),
+                        &lm::DocumentSession::bookmarkInsertionFinished);
+    QTRY_VERIFY(session->bookmarkInsertionAvailable());
+    QVERIFY(session->insertBookmark(target, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(bookmark.size(), 1, 10000);
+    QVERIFY(bookmark.last()[2].toBool());
+    QTRY_VERIFY(session->referenceInsertionAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::referenceInsertionFinished);
+    QVERIFY(session->insertReference(target, session->documentEpoch(),
+                                     session->textContextGeneration()));
+    QVERIFY(session->referenceInsertionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(finished.size(), 1); QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->referenceInsertionPending() &&
+            !session->referenceInsertionAvailable());
+    const auto recovered = work.path() + "/fresh reference recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->referenceInsertionAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
   }
   void bookmarkNativeGuards() {
     auto config = lm::RuntimeConfig::discover(); config.profile = work.path() + "/bookmark-native-profile";
