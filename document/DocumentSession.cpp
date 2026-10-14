@@ -2,6 +2,7 @@
 #include "engine/BookmarkActions.h"
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
+#include "engine/CommentActions.h"
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
@@ -133,6 +134,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
             m_pendingReferenceTarget.clear();
             m_referenceError = error;
+            const auto commentIntent = m_pendingCommentIntent;
+            const auto commentGeneration = m_pendingCommentContextGeneration;
+            const auto commentText = m_pendingCommentText;
+            const auto commentAuthor = m_pendingCommentAuthor;
+            m_commentEnabled = m_commentPending = false;
+            m_commentBlocked = true;
+            m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
+            m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+            m_commentError = error;
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
@@ -164,6 +174,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
+            if (commentIntent)
+              emit commentInsertionFinished(epoch, commentGeneration,
+                                            commentText, commentAuthor, false,
+                                            error);
             if (exporting) emit exportedPdf(false, exportTarget);
             if (pending)
               emit saved(false);
@@ -320,6 +334,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit referenceInsertionFinished(epoch, generation, target, inserted,
                                             error);
           });
+  connect(m_engine, &LibreOfficeEngine::commentInsertionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &text, const QString &author, bool inserted,
+                 const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingCommentIntent ||
+                generation != m_pendingCommentContextGeneration ||
+                text != m_pendingCommentText ||
+                author != m_pendingCommentAuthor)
+              return;
+            m_commentPending = false;
+            m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
+            m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+            m_commentError = error;
+            m_commentBlocked = !inserted &&
+                (error.contains("malformed") || error.contains("timed out") ||
+                 error.contains("did not confirm"));
+            m_error = error;
+            emit changed();
+            emit commentInsertionFinished(epoch, generation, text, author,
+                                          inserted, error);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -334,6 +369,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_hyperlinkError = m_error = reason;
             if (intent == m_pendingReferenceIntent)
               m_referenceError = m_error = reason;
+            if (intent == m_pendingCommentIntent)
+              m_commentError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -641,6 +678,10 @@ void DocumentSession::resetDocument() {
   m_referenceEnabled = m_referencePending = m_referenceBlocked = false;
   m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
   m_pendingReferenceTarget.clear(); m_referenceError.clear();
+  m_commentEnabled = m_commentPending = m_commentBlocked = false;
+  m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
+  m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+  m_commentError.clear();
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -916,6 +957,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     if (args.isEmpty()) selectTableSelection(uno, m_epoch);
     else { m_error = "Table selection does not accept unverified arguments"; emit changed(); }
     return;
+  }
+  if (uno == ".uno:InsertAnnotation") {
+    m_commentError = m_error =
+        "Use the typed comment API; unverified comment arguments are rejected";
+    emit changed(); return;
   }
   if (isImageWrapCommand(uno)) {
     if (args.isEmpty()) imageWrap(uno, m_epoch);
@@ -1326,6 +1372,60 @@ bool DocumentSession::insertReference(
   });
   return true;
 }
+bool DocumentSession::insertComment(
+    const QString &text, const QString &author, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_commentError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !commentInsertionAvailable())
+    return reject("Comment insertion requires the current writable text cursor or selection; choose the action again");
+  if (const auto error = commentInputError(text, author); !error.isEmpty())
+    return reject(error);
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_commentPending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      !m_commentPending || !m_ready || m_readOnly)
+    return false;
+  m_pendingCommentIntent = intent;
+  m_pendingCommentContextGeneration = generation;
+  m_pendingCommentText = text;
+  m_pendingCommentAuthor = author;
+  m_commentError.clear(); m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, text, author, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->insertComment(text, author, context, cursor, anchor,
+                                generation, epoch, intent);
+      });
+  QTimer::singleShot(15000, this,
+      [this, epoch, intent, generation, text, author] {
+    if (epoch != m_epoch || intent != m_pendingCommentIntent ||
+        generation != m_pendingCommentContextGeneration ||
+        text != m_pendingCommentText || author != m_pendingCommentAuthor)
+      return;
+    m_commentPending = false;
+    m_commentBlocked = true;
+    m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
+    m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+    m_commentError =
+        "Comment insertion timed out; reopen before retrying. Unsaved state remains protected";
+    m_error = m_commentError;
+    emit changed();
+    emit commentInsertionFinished(epoch, generation, text, author, false,
+                                  m_commentError);
+  });
+  return true;
+}
 bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
@@ -1560,6 +1660,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);

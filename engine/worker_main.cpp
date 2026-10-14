@@ -156,6 +156,16 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"target", target}, {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::commentInsertionResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  const QString &text, const QString &author, bool inserted,
+                  const QString &error) {
+          send(lm::Message::CommentInsertionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"commentText", text}, {"author", author},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -333,6 +343,15 @@ int main(int argc, char **argv) {
                 worker->insertReference(
                     data.value("target").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertComment:
+                worker->insertComment(
+                    data.value("commentText").toString(),
+                    data.value("author").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

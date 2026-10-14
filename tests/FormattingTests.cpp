@@ -3,6 +3,7 @@
 #include "engine/BookmarkActions.h"
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
+#include "engine/CommentActions.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -551,6 +552,168 @@ private slots:
              QJsonValue("uint32"));
     QCOMPARE(arguments.value("Format").toObject().value("value"),
              QJsonValue(PageReferenceFormat));
+  }
+  void commentActionsValidation() {
+    using namespace lm;
+    QVERIFY(commentInputError(QStringLiteral("Comment 中文 😀"),
+                              QStringLiteral("Author 中文 😀")).isEmpty());
+    for (const auto &pair : QList<QPair<QString, QString>>{
+             {QString(), QStringLiteral("Author")},
+             {QStringLiteral("Comment"), QString()},
+             {QStringLiteral("Bad\x01"), QStringLiteral("Author")},
+             {QString(QChar(0xd800)), QStringLiteral("Author")},
+             {QStringLiteral("Comment"), QString(QChar(0xdc00))},
+             {QStringLiteral("Comment"), QStringLiteral("Bad\nAuthor")}})
+      QVERIFY(!commentInputError(pair.first, pair.second).isEmpty());
+    const auto arguments = QJsonDocument::fromJson(commentArguments(
+        QStringLiteral("Comment 中文"), QStringLiteral("Author 中文"))).object();
+    QCOMPARE(arguments.size(), 2);
+    QCOMPARE(arguments.value("Text").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(arguments.value("Text").toObject().value("value"),
+             QJsonValue(QStringLiteral("Comment 中文")));
+    QCOMPARE(arguments.value("Author").toObject().value("value"),
+             QJsonValue(QStringLiteral("Author 中文")));
+  }
+  void commentWorkflow_data() {
+    QTest::addColumn<bool>("selected");
+    QTest::newRow("collapsed-cursor") << false;
+    QTest::newRow("selected-text") << true;
+  }
+  void commentWorkflow() {
+    QFETCH(bool, selected);
+    open("mixed script formatting.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll()
+                                                               : QByteArray();
+    };
+    const auto source = owned;
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    auto *action = commands->get("writer.insertComment");
+    QVERIFY(action && action->uno == ".uno:InsertAnnotation" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:InsertAnnotation"), QString("enabled"));
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::commentInsertionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/comment-" +
+        (selected ? "selected" : "collapsed") + " owned 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool()); owned = target;
+    key(1028 | 0x2000);
+    if (selected) {
+      key(1029);
+      key(1028 | 0x1000);
+      QTRY_VERIFY(session->textSelectionValid());
+    }
+    QTRY_VERIFY(action->enabled && session->commentInsertionAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto text = selected ? QStringLiteral("Selected comment 中文 😀")
+                               : QStringLiteral("Collapsed comment 中文 😀");
+    const auto author = QStringLiteral("LM Author 中文 😀");
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/comment-" +
+          (selected ? "selected-" : "collapsed-") + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+    };
+    savePhase("baseline");
+    QVERIFY(!session->insertComment(text, author, epoch - 1, generation));
+    QVERIFY(!session->insertComment(text, author, epoch, generation - 1));
+    QVERIFY(!session->insertComment(QString(), author, epoch, generation));
+    session->command(".uno:InsertAnnotation", lm::commentArguments(text, author));
+    QVERIFY(!session->dirty() && !session->commentInsertionPending());
+    const auto count = finished.size(), receiptCount = results.size();
+    QVERIFY(session->insertComment(text, author, epoch, generation));
+    QVERIFY(session->commentInsertionPending() && !action->enabled);
+    QVERIFY(!session->insertComment(text, author, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 12000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toULongLong(), generation);
+    QCOMPARE(finished.last()[2].toString(), text);
+    QCOMPARE(finished.last()[3].toString(), author);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt = QJsonDocument::fromJson(
+        results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertAnnotation"));
+    QCOMPARE(receipt.value("success"), QJsonValue(false));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier(); savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier(); savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_comment.py"),
+                     selected ? "selected" : "collapsed", text, author};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    const auto readonly = work.path() + "/comment readonly 中文.odt";
+    QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(".uno:InsertAnnotation"), QString("disabled"));
+    emit session->commandState(".uno:InsertAnnotation", "enabled");
+    QVERIFY(!action->enabled && !session->commentInsertionAvailable());
+    QVERIFY(!session->insertComment(text, author, session->documentEpoch(),
+                                    session->textContextGeneration()));
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
+  void commentCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->commentInsertionAvailable());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::commentInsertionFinished);
+    QVERIFY(session->insertComment("crash comment", "LM Author",
+                                   session->documentEpoch(),
+                                   session->textContextGeneration()));
+    QVERIFY(session->commentInsertionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(finished.size(), 1); QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(!session->commentInsertionPending() &&
+            !session->commentInsertionAvailable());
+    const auto recovered = work.path() + "/fresh comment recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->commentInsertionAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
   }
   void hyperlinkWorkflow_data() {
     QTest::addColumn<bool>("selected");

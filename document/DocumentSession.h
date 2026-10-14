@@ -37,6 +37,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool referenceInsertionAvailable READ referenceInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool referenceInsertionPending READ referenceInsertionPending NOTIFY changed)
   Q_PROPERTY(QString referenceInsertionError READ referenceInsertionError NOTIFY changed)
+  Q_PROPERTY(bool commentInsertionAvailable READ commentInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool commentInsertionPending READ commentInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString commentInsertionError READ commentInsertionError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -173,6 +176,9 @@ public:
   Q_INVOKABLE bool insertReference(const QString &target,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertComment(const QString &text, const QString &author,
+                                 quint64 expectedEpoch,
+                                 quint64 expectedContextGeneration);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -199,6 +205,15 @@ public:
   }
   bool referenceInsertionPending() const { return m_referencePending; }
   QString referenceInsertionError() const { return m_referenceError; }
+  bool commentInsertionAvailable() const {
+    return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
+           m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
+           !exportPending() && m_graphicSelectionKnown &&
+           !m_graphicSelectionActive && textContextValid() &&
+           (m_contextNoSelection || textSelectionValid());
+  }
+  bool commentInsertionPending() const { return m_commentPending; }
+  QString commentInsertionError() const { return m_commentError; }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
         ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
@@ -257,6 +272,9 @@ signals:
                                   QString error);
   void referenceInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString target, bool inserted, QString error);
+  void commentInsertionFinished(quint64 epoch, quint64 contextGeneration,
+                                QString text, QString author, bool inserted,
+                                QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -310,6 +328,11 @@ private:
   quint64 m_pendingReferenceIntent = 0;
   quint64 m_pendingReferenceContextGeneration = 0;
   QString m_pendingReferenceTarget, m_referenceError;
+  bool m_commentEnabled = false, m_commentPending = false;
+  bool m_commentBlocked = false;
+  quint64 m_pendingCommentIntent = 0;
+  quint64 m_pendingCommentContextGeneration = 0;
+  QString m_pendingCommentText, m_pendingCommentAuthor, m_commentError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

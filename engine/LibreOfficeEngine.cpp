@@ -331,6 +331,23 @@ void LibreOfficeEngine::insertReference(const QString &target,
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertComment(const QString &text, const QString &author,
+                                      const QString &expectedText, int cursor,
+                                      int anchor, quint64 contextGeneration,
+                                      quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Comment insertion rejected before mutation: stale document");
+    emit commentInsertionResult(epoch, intent, contextGeneration, text, author,
+                                false, "The document changed before comment insertion");
+    return;
+  }
+  send(Message::InsertComment,
+       {{"commentText", text}, {"author", author}, {"text", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -498,6 +515,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                   p.value("target").toString(),
                                   p.value("inserted").toBool(),
                                   p.value("error").toString());
+    break;
+  case Message::CommentInsertionResult:
+    emit commentInsertionResult(epoch, p.value("intent").toULongLong(),
+                                p.value("generation").toULongLong(),
+                                p.value("commentText").toString(),
+                                p.value("author").toString(),
+                                p.value("inserted").toBool(),
+                                p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

@@ -2,6 +2,7 @@
 #include "BookmarkActions.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
+#include "CommentActions.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -63,6 +64,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
     finishTableSelection("Table selection timed out; reopen before retrying");
+  });
+  m_commentDeadline = new QTimer(this);
+  m_commentDeadline->setSingleShot(true);
+  connect(m_commentDeadline, &QTimer::timeout, this, [this] {
+    finishCommentInsertion(false,
+        "Comment insertion timed out; reopen before retrying");
   });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
@@ -281,6 +288,26 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
+  if (type == LOK_CALLBACK_COMMENT && c->engine->m_commentIntent) {
+    const auto root = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    const auto comment = root.value("comment").toObject();
+    if (comment.value("action").toString() == "Add" &&
+        comment.value("author").toString() ==
+            c->engine->m_pendingCommentAuthor &&
+        !comment.value("html").toString().isEmpty()) {
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_commentIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_commentIntent == intent)
+                worker->finishCommentInsertion(true);
+            });
+          });
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -299,6 +326,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
       c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertAnnotation")
+      c->engine->m_commentEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -669,6 +698,13 @@ void LibreOfficeWorker::close() {
   m_referenceUndoBefore = m_referenceCursorBefore =
       m_referenceSelectionBefore = -1;
   m_referenceParagraphBefore.clear();
+  m_commentDeadline->stop();
+  m_commentEnabled = false;
+  m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+  m_commentIntent = m_commentContextGeneration = 0;
+  m_commentUndoBefore = m_commentCursorBefore =
+      m_commentSelectionBefore = -1;
+  m_commentParagraphBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -1069,6 +1105,121 @@ void LibreOfficeWorker::finishReferenceInsertion() {
   m_referenceParagraphBefore.clear();
   emit referenceInsertionResult(epoch, intent, generation, target, inserted,
                                 error);
+}
+QString LibreOfficeWorker::commentContextError(const QString &expected,
+                                               int cursor, int anchor,
+                                               quint64 epoch) const {
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || expected.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return "Comment insertion requires a current native text context";
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                         .object().value("success");
+  free(raw);
+  if (state != QJsonValue(false) &&
+      state != QJsonValue(QStringLiteral("false")))
+    return "Comment insertion requires a verified writable document";
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = d->pClass->getSelectionType(d);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      ((start == -1 && end == -1) ||
+       (start == cursor && end == cursor && anchor == cursor));
+  const bool selected = selection == LOK_SELTYPE_TEXT && startOk && endOk &&
+      start == anchor && end == cursor && anchor != cursor;
+  if (!context.contains("content") ||
+      context.value("content").toString() != expected || cursor < 0 ||
+      cursor > expected.size() || anchor < 0 || anchor > expected.size() ||
+      d->pClass->getA11yCaretPosition(d) != cursor ||
+      (!collapsed && !selected))
+    return "The text selection changed before comment insertion; choose the action again";
+  return {};
+}
+void LibreOfficeWorker::insertComment(
+    const QString &text, const QString &author, const QString &expectedText,
+    int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Comment insertion rejected before mutation");
+    emit commentInsertionResult(epoch, intent, contextGeneration, text,
+                                author, false, reason);
+  };
+  if (const auto error = commentInputError(text, author); !error.isEmpty()) {
+    reject(error); return;
+  }
+  if (!contextGeneration || !m_commentEnabled || !m_imageViewWritable ||
+      m_commentIntent) {
+    reject("Comment insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error =
+          commentContextError(expectedText, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error); return;
+  }
+  auto *d = m_document.get();
+  m_pendingCommentText = text;
+  m_pendingCommentAuthor = author;
+  m_commentContextGeneration = contextGeneration;
+  m_commentIntent = intent;
+  m_commentUndoBefore = historyCount(false);
+  m_commentParagraphBefore = paragraphSnapshot();
+  m_commentCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_commentSelectionBefore = d->pClass->getSelectionType(d);
+  invalidateTableTextContext();
+  m_commentDeadline->start(10000);
+  const auto arguments = commentArguments(text, author);
+  // Core 25.8.3.2 reports success=false for this command even when it inserts
+  // the comment. LOK_CALLBACK_COMMENT Add is the authoritative completion.
+  d->pClass->postUnoCommand(d, ".uno:InsertAnnotation",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishCommentInsertion(bool inserted,
+                                                const QString &failure) {
+  if (!m_commentIntent || !m_document) return;
+  m_commentDeadline->stop();
+  const auto epoch = m_epoch;
+  const auto intent = m_commentIntent;
+  const auto generation = m_commentContextGeneration;
+  const auto text = m_pendingCommentText;
+  const auto author = m_pendingCommentAuthor;
+  QString error = failure;
+  if (!inserted) {
+    const int undoAfter = historyCount(false);
+    const bool unchanged = m_commentUndoBefore >= 0 &&
+        undoAfter == m_commentUndoBefore &&
+        paragraphSnapshot() == m_commentParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_commentCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_commentSelectionBefore;
+    if (unchanged) {
+      if (error.isEmpty())
+        error = "LibreOffice rejected comment insertion without changing the document";
+      emit editUnchanged(epoch, intent, error);
+    } else if (error.isEmpty() || error.contains("timed out")) {
+      error = "LibreOffice did not confirm comment insertion; unsaved state remains protected";
+    }
+  }
+  m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
+  m_commentIntent = m_commentContextGeneration = 0;
+  m_commentUndoBefore = m_commentCursorBefore =
+      m_commentSelectionBefore = -1;
+  m_commentParagraphBefore.clear();
+  emit commentInsertionResult(epoch, intent, generation, text, author,
+                              inserted, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

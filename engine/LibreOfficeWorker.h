@@ -39,6 +39,9 @@ public:
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
+  void insertComment(const QString &text, const QString &author,
+                     const QString &expectedText, int cursor, int anchor,
+                     quint64 contextGeneration, quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -100,6 +103,9 @@ signals:
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);
+  void commentInsertionResult(quint64 epoch, quint64 intent,
+                              quint64 contextGeneration, QString text,
+                              QString author, bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -143,6 +149,16 @@ private:
   int m_referenceUndoBefore = -1, m_referenceCursorBefore = -1;
   int m_referenceSelectionBefore = -1;
   QByteArray m_referenceParagraphBefore;
+  void finishCommentInsertion(bool inserted, const QString &error = {});
+  QString commentContextError(const QString &expected, int cursor, int anchor,
+                              quint64 epoch) const;
+  bool m_commentEnabled = false;
+  QString m_pendingCommentText, m_pendingCommentAuthor;
+  quint64 m_commentIntent = 0, m_commentContextGeneration = 0;
+  int m_commentUndoBefore = -1, m_commentCursorBefore = -1;
+  int m_commentSelectionBefore = -1;
+  QByteArray m_commentParagraphBefore;
+  QTimer *m_commentDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

@@ -2069,6 +2069,80 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicCommentWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;
+    QTest::newRow("insert-menu-return") << QString("insert-menu-return") << 1;
+  }
+  void classicCommentWorkflow() {
+    QFETCH(QString,mode);QFETCH(int,activation);
+    configure(0,activation,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI comment "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered),
+        finished(session.get(),&lm::DocumentSession::commentInsertionFinished);
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("comment-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      if(auto *dialog=window->findChild<QObject *>("commentInsertionDialog"))QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    auto *action=commands->get("writer.insertComment");QVERIFY(action && action->uno==".uno:InsertAnnotation" && !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->commentInsertionAvailable());
+    auto *button=findItem("tool-writer.insertComment");QVERIFY(button && button->isEnabled());
+    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
+    for(int i=0;i<64 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
+      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
+      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
+      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Comment"));
+    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else{pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    capture("classic-comment-control-"+mode);const auto triggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(button);
+    else{
+      openInsert();auto *list=findItem("classicMenuEntries");QVERIFY(list);QQuickItem *entry=nullptr;
+      for(int i=0;i<list->property("count").toInt() && !entry;++i){list->setProperty("currentIndex",i);QCoreApplication::processEvents();auto *candidate=list->property("currentItem").value<QQuickItem *>();if(candidate && candidate->objectName()=="classic-menu-entry-writer.insertComment")entry=candidate;}
+      QVERIFY(entry && entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+      list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    }
+    auto *dialog=window->findChild<QObject *>("commentInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertComment"));
+    auto *text=findItem("commentInsertionText"),*author=findItem("commentInsertionAuthor");QVERIFY(text && author);QTRY_VERIFY(text->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(text);QVERIFY(accessible && accessible->state().focused);QCOMPARE(accessible->text(QAccessible::Name),QString("Comment text"));
+    auto *authorAccessible=QAccessible::queryAccessibleInterface(author);QVERIFY(authorAccessible);QCOMPARE(authorAccessible->text(QAccessible::Name),QString("Comment author"));
+    const auto body=QStringLiteral("UI comment 中文 ")+mode;
+    QGuiApplication::clipboard()->setText(body);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(text->property("text").toString(),body);
+    QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(author->hasActiveFocus());
+    const auto name=QStringLiteral("UI Author 中文");QGuiApplication::clipboard()->setText(name);QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(author->property("text").toString(),name);
+    capture("classic-comment-dialog-"+mode);const auto count=finished.size();pressRenderedButton(findItem("commentInsertionAccept"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,12000);QVERIFY2(finished.last()[4].toBool(),qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-comment-applied-"+mode);
+    if(activation==0){
+      const auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto roBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
+      QVERIFY(!commands->trigger("writer.insertComment"));QVERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-comment-readonly");
+    }
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

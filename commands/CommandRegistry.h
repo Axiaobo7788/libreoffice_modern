@@ -58,6 +58,7 @@ signals:
   void insertBookmarkRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();
+  void insertCommentRequested();
   void goToPageRequested();
   void findRequested();
   void shortcutConflict(QString existing, QString rejected);

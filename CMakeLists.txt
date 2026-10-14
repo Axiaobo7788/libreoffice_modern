@@ -13,7 +13,7 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network)
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp
  document/DocumentSession.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp)
@@ -118,7 +118,7 @@ endif()
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})

@@ -223,7 +223,7 @@ menu,/.uno:InsertMenu,9,menuitem,.uno:InsertSection,Section...,True,,not-impleme
 menu,/.uno:InsertMenu,10,menuitem,.uno:InsertDoc,Text from File...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertDoc"", ""style"": ""text""}"
 menu,/.uno:InsertMenu,11,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,12,menuitem,.uno:DrawText,Text Box,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DrawText""}"
-menu,/.uno:InsertMenu,13,menuitem,.uno:InsertAnnotation,Comment,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertAnnotation""}"
+menu,/.uno:InsertMenu,13,menuitem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertAnnotation""}"
 menu,/.uno:InsertMenu/.uno:InsertFrameMenu,0,menuitem,.uno:InsertFrameInteract,Insert Frame Interactively,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFrameInteract""}"
 menu,/.uno:InsertMenu/.uno:InsertFrameMenu,1,menuitem,.uno:InsertFrame,Frame,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFrame""}"
 menu,/.uno:InsertMenu,14,menu,.uno:InsertFrameMenu,Frame,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFrameMenu""}"
@@ -710,7 +710,7 @@ standard,,48,toolbaritem,.uno:InsertBookmark,Bookmark...,True,writer.insertBookm
 standard,,49,toolbaritem,.uno:InsertReferenceField,Cross-reference...,True,writer.insertReference,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertReferenceField""}"
 standard,,50,toolbaritem,.uno:InsertIndexesEntry,Insert Index Entry,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertIndexesEntry"", ""visible"": ""false""}"
 standard,,51,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
-standard,,52,toolbaritem,.uno:InsertAnnotation,Comment,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertAnnotation""}"
+standard,,52,toolbaritem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertAnnotation""}"
 standard,,53,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ShowTrackedChanges"", ""visible"": ""false""}"
 standard,,54,toolbaritem,.uno:TrackChanges,Record,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:TrackChanges"", ""visible"": ""false""}"
 standard,,55,toolbaritem,.uno:TrackChangesBar,Track Changes Functions,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:TrackChangesBar""}"
