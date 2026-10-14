@@ -300,7 +300,11 @@ def latest_evidence(root, state, source, errors, required):
             passed = re.findall(r'\d+/\d+ Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed\b', text)
             if degraded:
                 total = re.search(r'(\d+)% tests passed, (\d+) tests failed out of (\d+)', text)
-                failed = re.findall(r'^\s+\d+ - (\S+) \(Failed\)$', text, re.M)
+                # CTest appends test labels after ``(Failed)`` when label
+                # metadata is present.  Keep matching the exact suite name,
+                # while accepting that diagnostic suffix from the original
+                # unmodified log.
+                failed = re.findall(r'^\s+\d+ - (\S+) \(Failed\)(?:\s+.*)?$', text, re.M)
                 expected_failed = ctest_record.get('failed')
                 expected_total = ctest_record.get('total')
                 known_suites = {item.get('suite') for item in known_failures if isinstance(item, dict)}
