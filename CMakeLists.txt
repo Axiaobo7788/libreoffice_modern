@@ -72,7 +72,7 @@ if(BUILD_TESTING)
  add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
  # Previous complete UI suite measured 232.52s. Three literal-Find UI rows plus
  # a cross-page/focus workflow add native work; individual fault deadlines stay.
- set_tests_properties(design-lab PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+ set_tests_properties(design-lab PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
@@ -83,37 +83,49 @@ if(BUILD_TESTING)
  add_test(NAME architecture-runtime COMMAND validation-tests -o "${LM_TEST_ROOT}/results.txt,txt")
  set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_EVIDENCE=${LM_TEST_ROOT}/evidence;QT_QPA_PLATFORM=wayland;QT_QUICK_CONTROLS_STYLE=Basic")
  add_test(NAME foundation-safety COMMAND foundation-tests -o "${LM_TEST_ROOT}/foundation.txt,txt")
- set_tests_properties(foundation-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
  add_test(NAME image-wrap COMMAND image-tests -o "${LM_TEST_ROOT}/image-wrap.txt,txt")
- set_tests_properties(image-wrap PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(image-wrap PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME table-structure COMMAND table-tests tableStructureWorkflow -o "${LM_TEST_ROOT}/table-structure.txt,txt")
- set_tests_properties(table-structure PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(table-structure PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME table-delete COMMAND table-tests tableDeleteWorkflow -o "${LM_TEST_ROOT}/table-delete.txt,txt")
- set_tests_properties(table-delete PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(table-delete PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME table-select COMMAND table-tests selectTableWorkflow selectCellRowColumnWorkflow -o "${LM_TEST_ROOT}/table-select.txt,txt")
- set_tests_properties(table-select PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(table-select PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
- set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
- set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
  # Full native formatting workflows include persisted formatting, navigation and
  # separate footnote/endnote save plus crash-recovery lifecycles. The exact source
  # reached the later saveThenFormatAgain case at 300s without an assertion failure;
  # the individual request deadlines remain unchanged.
- set_tests_properties(writer-formatting PROPERTIES TIMEOUT 420 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 420 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
- set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
    add_test(NAME foundation-${suite} COMMAND ${suite}-tests -o "${LM_TEST_ROOT}/${suite}.txt,txt")
-   set_tests_properties(foundation-${suite} PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+   set_tests_properties(foundation-${suite} PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  endforeach()
  add_test(NAME compiled-app-smoke COMMAND libreoffice-modern --allow-system-runtime --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
- set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
  add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
- set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40 RUN_SERIAL TRUE ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+ # CTest -j may overlap only processes with independent profiles, outputs and
+ # display state.  Wayland/DBus/Fcitx clients share the host session and remain
+ # mutually exclusive without globally blocking private offscreen suites.
+ set(LM_WAYLAND_SHARED_TESTS architecture-runtime foundation-safety image-wrap
+     table-structure table-delete table-select foundation-input
+     foundation-accessibility compiled-app-smoke)
+ set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
+     RESOURCE_LOCK lm_wayland_session LABELS "MUST_SERIAL;wayland-shared")
+ set_tests_properties(design-lab render-hardening logic-hardening
+     writer-formatting design-safety compiled-design-lab-smoke PROPERTIES
+     LABELS "CAN_PARALLEL;offscreen-private")
 endif()
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)

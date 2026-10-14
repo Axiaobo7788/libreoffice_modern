@@ -299,7 +299,7 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     if build:
         commands.append(['cmake', '--build', build_dir, *([] if 'ALL' in build else ['--target', *sorted(build)]), '-j4'])
     if gate == len(GATES) - 1:
-        commands.append(['ctest', '--test-dir', build_dir, '--output-on-failure', '-j1'])
+        commands.append(['ctest', '--test-dir', build_dir, '--output-on-failure', '-j4'])
         if visual == 'SHARED' or requested == GATES[-1]:
             commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-dpr2-run>',
                              f'{build_dir}/design-lab-tests'])

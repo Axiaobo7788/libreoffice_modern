@@ -97,7 +97,7 @@ class PlannerTests(unittest.TestCase):
         self.assertNotEqual(changed, text)
         self.assertFalse(planner.formatting_timeout_only(text, changed))
         for before, after in (
-            ('RUN_SERIAL TRUE', 'RUN_SERIAL FALSE'),
+            ('RESOURCE_LOCK lm_wayland_session', 'RESOURCE_LOCK other_session'),
             ('QT_QUICK_BACKEND=software', 'QT_QUICK_BACKEND=other'),
             ('add_test(NAME writer-formatting COMMAND formatting-tests',
              'add_test(NAME writer-formatting COMMAND other-tests'),
@@ -185,6 +185,9 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(plan['risk'], 'HIGH')
         self.assertIn('FileIdentityLifecycleOrIPC', plan['impactFamilies'])
         self.assertNotIn('full CTest', plan['notRequired'])
+        ctest = [command for command in plan['commands'] if command and command[0] == 'ctest']
+        self.assertEqual(len(ctest), 1)
+        self.assertIn('-j4', ctest[0])
 
     def test_binary_identity_and_do_not_follow_private_links(self):
         with tempfile.TemporaryDirectory() as folder:
