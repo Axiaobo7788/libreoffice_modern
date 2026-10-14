@@ -965,3 +965,31 @@ mouse/Return、焦点回正文、Tooltip、`Accessible.name`、readonly disabled
 disconnect/restart、Undo 回到 clean、Redo、save/reopen 均有真实路径。高级 thread/author/all-comments
 删除、编辑、reply、resolve、气泡视觉、保护/复杂上下文与 Track Changes 仍为 DEFERRED；完整 Comments、
 Classic、Writer 继续 **PARTIAL**。精确 source 与强门禁结果由 STATE 的本 Feature checkpoint 记录。
+
+### Track Changes navigation and single decision v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 的 `sw/sdi/swriter.sdi` 证明 `.uno:NextTrackedChange`、
+`.uno:AcceptTrackedChange` 与 `.uno:RejectTrackedChange` 分别使用同名 `SfxUInt32Item`；应用只接受
+原生 `AcceptTrackedChanges` catalogue 中的规范正 uint32 identity，不以列表行号、当前 part 或 UI
+selection 猜测 target。catalogue parser 对响应总字节、revision 数量、文本与 geometry 数量设置硬上限，
+任何损坏条目都会原子拒绝整批。
+
+导航 typed API 同时校验 document epoch、catalogue generation、ticket、权威 catalogue 重查与 exact id；
+完成还必须观察 matching `CurrentTrackedChangeId`、实际 text selection geometry，并证明 Undo/Redo history
+不变。Accept/Reject 只在已导航的 writable exact revision 上启用；完成要求目标从重查 catalogue 消失、
+其它 revision 不变、Undo 恰好 `+1`、Redo 清零，并具有 matching `REDLINE Remove` 或 exact command receipt
+作为 trailing boundary。固定 runtime 对成功决定仍可能返回 `success=false`，该布尔值不作为成功或失败结论；
+含糊 mutation 保持 dirty/save 保护，只有 catalogue 与 history 都精确不变才确认 no-op。
+
+原 `Edit > Track Changes` Previous/Next/Accept/Reject 入口和 Classic `Manage Changes` Sidebar 现在连接同一
+Command Registry；mouse、keyboard、focus restore、Tooltip、`Accessible.name` 与 readonly disabled 均由
+生产 QML 验证。产品 source `36ee595` 的 targeted native 与 Classic UI 各 **6/6**；完整 CTest
+**18/18**（779.99s）；软件 DPR1 **98/98**、538 captures，DPR2 排除已由 DPR1 覆盖且长期 PARKED 的
+Save As picker 后 **97/97**、527 captures，两档 report source identity 一致且零 QML warning。Accept 与
+Reject 都覆盖 Undo/Redo、dirty、save/reopen、readonly bytes、stale generation、helper kill/restart 和独立
+ODF oracle。
+
+Track recording 开启后的状态变化可以观察，但打开文档时的初始 checked state 不可可靠取得，因此本 v1
+没有伪造 Record toggle；批量决定、过滤、多作者、保护/复杂 revision、完整 Manage dialog、Comment
+edit/reply/resolve 与 native balloon parity 继续 PARKED / DEFERRED。该 Feature 只说明已有单条修订的
+导航与决定普通工作流闭合，完整 Review、Classic 和 Writer 仍为 **PARTIAL**。

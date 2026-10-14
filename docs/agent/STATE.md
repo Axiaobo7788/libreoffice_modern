@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `a6168d8c9c061803e172323b915cd193b8f10261` |
+| origin/main | `36ee595a45b0bcca99c2b154c85a299645ca45a5`（最新验证应用 source；后续仅文档提交可为正常后代） |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,15 +21,16 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`a6168d8c9c061803e172323b915cd193b8f10261`。
-最新验证记录：`.local/comment-delete-gate-a6168d8/verification.json`（SHA256
-`91d0bd042c2dda1323b9f1bea3cdea95e319235d7fd753400aedddc2bacc7995`）。
+最新验证应用 source：`36ee595a45b0bcca99c2b154c85a299645ca45a5`。
+最新验证记录：`.local/track-changes-feature-2026-10-15/verification.json`（SHA256
+`3ee533762fa470c0fe09a3d9412696f1eb07c4a0427e0c5fb4733d478cb98bb3`）。
 
-- Comment deletion 产品提交 `a6168d8` 已 FF push；hosted Static quality run `38598953288` 已在 exact product HEAD **SUCCESS**。
-- 当前 exact-source Comment identity/catalogue/workflow/crash targeted **7/7**；Classic Sidebar mouse 与
-  原 `Edit > Comment > Delete Comment` Return 路径 **4/4**。完整 CTest **18/18**（769.96s）；软件 DPR1
-  **96/96**、533 captures；DPR2 **95/96**、523 captures，唯一失败为相同 PARKED Save As picker
-  post-Ready 预选指纹；两档 report source 均为 `a6168d8` 且 QML warnings 为零。
+- Track Changes 产品提交 `36ee595` 已通过本地 Feature Gate，尚待本 checkpoint 的文档提交、FF push 与
+  exact-head hosted CI。真实 typed catalogue/navigation/Accept/Reject、Undo/Redo、dirty、save/reopen、readonly、
+  stale/helper crash/restart、原 Classic 菜单与 Sidebar 均已验证；完整 Review/Writer 继续 PARTIAL。
+- exact-source targeted native **6/6**、Classic UI **6/6**；完整 CTest **18/18**（779.99s）；软件 DPR1
+  **98/98**、538 captures；DPR2 排除同一 PARKED Save As picker 后 **97/97**、527 captures。两档 report
+  source 均为 `36ee595` 且 QML warnings 为零；DPR1 实际执行并通过该 picker，不抹掉历史 flaky 证据。
 - validation maintenance 保持 18 个 CTest、timeout、fixture、environment 与断言不变；私有 offscreen
   suites 并行，共享 Wayland/DBus/Fcitx 组以 `lm_wayland_session` + `PROCESSORS 4` 独占执行。正确的
   private DBus/KWin/Fcitx exact-source CTest **18/18**（778.93s），相对 1076.90s 基线降低 27.7%。
@@ -69,41 +70,47 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 **Active Milestone：Comments and revision become genuinely usable。**
 
-**Current Product Batch：comment visibility and management。**
+**Current Product Batch：comment and revision visibility and management。**
 
-**刚完成 Feature：bounded single-comment deletion v1 DONE。** 在既有 catalogue/
-navigation 之上，应用以规范 uint32 comment id、catalogue generation、document epoch 和已知 native
-writable 状态调用 typed delete API。成功必须同时具有 exact receipt 或 matching Remove 完成边界、目标从
-权威 catalogue 消失、Undo `+1`、Redo 清零；Core 的 `success=false` 不单独决定结果。原 Edit 菜单与
-Sidebar row、mouse/Return、focus/Accessible、readonly、stale、Undo/Redo、save/reopen、helper crash/restart
-均已验证。完整 Comments、气泡视觉、编辑/reply/resolve/thread 与 Track Changes 仍未完成。
+**刚完成 Feature：bounded single-redline navigation and decision v1 DONE。** 应用从原生
+`AcceptTrackedChanges` catalogue 获得有界 revision identity/geometry，使用 current epoch、catalogue
+generation 与 ticket 导航；Accept/Reject 只发送官方 `uint32` 参数。成功要求目标从权威 catalogue 消失、
+其它 revision 不变、Undo 精确 `+1` 与 matching Remove 或 exact receipt 边界；假阴性 receipt 不替代这些
+证据。原 `Edit > Track Changes` 与 Sidebar、mouse/keyboard/focus/Accessible、readonly、stale、Undo/Redo、
+dirty、save/reopen、helper crash/restart 均已验证。Record toggle 初始 checked 不可观察，完整 Review 仍未完成。
+
+**前一 Feature：bounded single-comment deletion v1 DONE。** 在既有 catalogue/navigation 之上，typed
+删除以 current identity/generation/epoch 和 native writable 状态为边界；原 Edit 菜单与 Sidebar、
+mouse/Return、focus/Accessible、readonly、stale、Undo/Redo、save/reopen、helper crash/restart 均已验证。
+编辑/reply/resolve/thread 与气泡视觉继续延期。
 
 前一 Feature：bounded Comment catalogue/list/navigation v1 DONE。打开既有批注文档时从
 `getPostIts` 获得有界原生 catalogue，COMMENT callback 后重取权威列表；Qt Classic Comments sidebar
 显示 inert plain text、作者、日期与 resolved 标记。导航使用 epoch-local id、catalogue generation、ticket、
 原生 comment geometry 和内部 mouse action，覆盖 stale/late、只读、helper disconnect/restart、dirty/history
-不变以及 mouse/Space/focus/Accessible。该结论不代表气泡视觉、编辑/删除/reply/resolve 或 Track Changes
-已经完成。
+不变以及 mouse/Space/focus/Accessible。该历史 Feature 本身不代表气泡视觉、编辑/删除/reply/resolve；
+后续 Track Changes v1 的独立边界见上文及 parity。
 
-**Highest READY：Comment resolve native contract preflight。** 先核对固定 Writer 25.8.3.2 的
-`.uno:ResolveComment` target identity、resolved catalogue 状态、Undo/Redo 与保存身份；没有可靠 id 参数、
-状态转移或 no-op 证据时 PARKED。reply/edit/thread 与 Track Changes 分开调度，不复用 Delete 参数猜测。
+**Highest READY：Comment edit/reply native contract preflight。** resolve 已证明依赖原生 annotation
+window context 并进入 PARKED；Track recording 的 initial checked state 也不可观察。下一步先从固定
+Writer 25.8.3.2 源码、真实 catalogue/callback/history 和受控 ODF 确定 edit/reply 是否存在可独立闭合的
+typed target identity 与保存契约；证据不足时继续 PARKED，不复用 Delete 或 Track Changes 参数猜测。
 
 ## 最新 Feature 验证摘要
 
-Comment deletion product commit `a6168d8`：
+Track Changes 产品提交 `36ee595`：
 
-- official `SvxPostItIdItem` / `uint32` contract、raw LOK Remove callback 与集成 helper 缺 callback 的差异均
-  有证据；后者仅以 exact receipt 作为完成边界，仍强制 catalogue disappearance 和精确 history transition。
-- targeted identity/catalogue/workflow/crash **7/7**，实际 collapsed/selection、readonly bytes、Undo/Redo、
-  save/reopen、stale generation、helper kill/restart 通过；未知或含糊结果保持 dirty/recovery 保护。
-- exact-source 完整注册 CTest **18/18**。软件 DPR1 **96/96**、533 captures；DPR2 **95/96**、523 captures，
-  只复现未改动的 PARKED Save As picker；两档 source 均为 `a6168d8`、零 QML warning，十三张 Comment
-  前后/readonly 图覆盖 Sidebar mouse 与原菜单键盘路径。
-- 早期 integrated helper `callback=0, receipt=1, targetGone=1, undo +1`、catalogue refresh、dirty clean-boundary
-  和 stale file lock 失败全部保留；后来 PASS 没有抹掉这些负证据。
-- runtime 为受 manifest 约束的 LibreOffice 25.8.3.2，revision
-  `f48bd21f0489d28f4f451a509acef89aa58e9c24`。
+- 固定官方 `sw/sdi/swriter.sdi` 证明 Next/Accept/Reject 参数均为同名 `SfxUInt32Item`；应用只接受
+  catalogue 中的规范正 uint32 identity，不以列表行号或当前 UI selection 猜测 target。
+- targeted contract/accept/reject/crash 与实际 Classic Sidebar/menu/mouse/keyboard/focus/A11y 各 **6/6**；
+  Accept/Reject、Undo/Redo clean boundary、dirty、save/reopen、readonly bytes、stale generation、helper kill/restart
+  和独立 ODF oracle 通过。导航还验证 native `CurrentTrackedChangeId`、精确 text selection geometry 与 history 不变。
+- exact-source 完整 CTest **18/18**（779.99s）；软件 DPR1 **98/98**、538 captures；DPR2 排除已由
+  DPR1 覆盖且长期 PARKED 的 picker 后 **97/97**、527 captures；两份 report source identity 一致且零
+  QML warning。targeted 初版 ODF fixture suffix 误断言、旧 lock no-op 与 focus-return 两次失败都保留。
+- runtime 为 manifest 约束的 LibreOffice 25.8.3.2，revision
+  `f48bd21f0489d28f4f451a509acef89aa58e9c24`。Record initial checked、批量/过滤/多作者/保护复杂
+  revision、Comment resolve/编辑/reply 与 native balloon parity 继续 PARKED / DEFERRED。
 
 这次 high-risk 强门禁是共享 protocol/session/helper 改动所需，不是普通 Feature 的新默认。
 
@@ -118,7 +125,9 @@ Comment deletion product commit `a6168d8`：
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
-| READY | Comment resolve native contract | 固定源码、catalogue resolved state、exact id 与历史/保存边界可机器验证；不借用 Delete 参数猜测 |
+| PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
+| PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
+| READY | Comment edit/reply native contract preflight | 核对固定源码、target identity、callback/catalogue/history 与 ODF 保存边界；证据不足即 PARKED |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -149,8 +158,10 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 
 ## Remainder Audit
 
-战略复盘：Comments 已从插入推进到可保存、可撤销、从真实 catalogue 重访、导航并删除单条批注；用户仍不能
-编辑、resolve 或回复，Track Changes 也完全缺失，因此 Milestone 仍未完成。当前三个产品瓶颈是
-comment management、Track Changes、page/header/footer 文档结构入口；完整 Classic Human 视觉验收是
-独立门禁。当前仍有 machine-actionable READY：Comment resolve native contract preflight。Reviewer、
-Human 视觉、Save As 和 Merge 的 PARKED 边界均不阻塞该工作；push 或 CI SUCCESS 不是自治完成。
+战略复盘：Comments 已闭合插入、真实 catalogue/list/navigation 与单条删除；Track Changes 已闭合
+现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。用户仍不能编辑/reply/resolve
+批注，也没有可安全显示初始状态的 Track recording toggle，因此 Milestone 继续 PARTIAL。当前三个产品
+瓶颈是 comment management、Track recording/state、page/header/footer 文档结构入口；完整 Classic Human
+视觉验收是独立门禁。当前仍有 machine-actionable READY：Comment edit/reply native contract preflight。
+Reviewer、Human 视觉、Save As、Merge、resolve 与 Track recording 的 PARKED 边界均不阻塞该预检；
+push 或 CI SUCCESS 不是自治完成。
