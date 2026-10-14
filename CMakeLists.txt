@@ -99,10 +99,11 @@ if(BUILD_TESTING)
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
  set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
- # Full native formatting workflows now include nine additional saved escapement phases.
- # Previous suite measured 230.32s; the added real Find/history/native-guard/
- # disconnect flows include an unchanged 15s request timeout, not a larger one.
- set_tests_properties(writer-formatting PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ # Full native formatting workflows include persisted formatting, navigation and
+ # separate footnote/endnote save plus crash-recovery lifecycles. The exact source
+ # reached the later saveThenFormatAgain case at 300s without an assertion failure;
+ # the individual request deadlines remain unchanged.
+ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 360 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents RUN_SERIAL TRUE ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
