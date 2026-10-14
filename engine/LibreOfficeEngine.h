@@ -45,6 +45,8 @@ public:
                      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void goToComment(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
+  void deleteComment(const QString &id, quint64 catalogueGeneration,
+                     quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -114,6 +116,8 @@ signals:
   void commentNavigationResult(quint64 epoch, quint64 ticket, QString id,
                                quint64 generation, QRectF target,
                                QString error);
+  void commentDeletionResult(quint64 epoch, quint64 intent, QString id,
+                             quint64 generation, bool deleted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

@@ -1,6 +1,7 @@
 #include "CommentActions.h"
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <limits>
 namespace lm {
 static bool unsupportedText(const QString &value, bool allowLayoutControls) {
   for (qsizetype i = 0; i < value.size(); ++i) {
@@ -35,6 +36,28 @@ QByteArray commentArguments(const QString &text, const QString &author) {
   return QJsonDocument(QJsonObject{
       {"Text", QJsonObject{{"type", "string"}, {"value", text}}},
       {"Author", QJsonObject{{"type", "string"}, {"value", author}}}})
+      .toJson(QJsonDocument::Compact);
+}
+QString commentIdentityError(const QString &id, bool allowRoot) {
+  if (id.isEmpty() || id.size() > 10)
+    return "Comment identity is unavailable or malformed";
+  if (id.size() > 1 && id.startsWith('0'))
+    return "Comment identity is unavailable or malformed";
+  quint64 value = 0;
+  for (const auto ch : id) {
+    if (!ch.isDigit()) return "Comment identity is unavailable or malformed";
+    value = value * 10 + ch.digitValue();
+    if (value > std::numeric_limits<quint32>::max())
+      return "Comment identity is unavailable or malformed";
+  }
+  if (!allowRoot && value == 0)
+    return "Comment identity is unavailable or malformed";
+  return {};
+}
+QByteArray commentDeletionArguments(const QString &id) {
+  if (!commentIdentityError(id).isEmpty()) return {};
+  return QJsonDocument(QJsonObject{
+      {"Id", QJsonObject{{"type", "string"}, {"value", id}}}})
       .toJson(QJsonDocument::Compact);
 }
 } // namespace lm

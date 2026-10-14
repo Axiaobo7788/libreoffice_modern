@@ -44,6 +44,8 @@ public:
                      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void goToComment(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
+  void deleteComment(const QString &id, quint64 catalogueGeneration,
+                     quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -113,6 +115,8 @@ signals:
   void commentNavigationResult(quint64 epoch, quint64 ticket, QString id,
                                quint64 generation, QRectF target,
                                QString error);
+  void commentDeletionResult(quint64 epoch, quint64 intent, QString id,
+                             quint64 generation, bool deleted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -179,6 +183,15 @@ private:
   QRectF m_commentNavigationTarget;
   int m_commentNavigationUndoBefore = -1, m_commentNavigationRedoBefore = -1;
   QTimer *m_commentNavigationDeadline = nullptr;
+  void finishCommentDeletion(const QString &error = {});
+  quint64 m_commentDeletionIntent = 0;
+  QString m_commentDeletionId;
+  quint64 m_commentDeletionGeneration = 0;
+  QString m_commentDeletionCallbackAction, m_commentDeletionCallbackId;
+  bool m_commentDeletionReceiptObserved = false;
+  int m_commentDeletionUndoBefore = -1, m_commentDeletionRedoBefore = -1;
+  QVariantList m_commentDeletionCatalogueBefore;
+  QTimer *m_commentDeletionDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

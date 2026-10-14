@@ -2154,6 +2154,39 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY2(navigated.last()[4].toString().isEmpty(),qPrintable(navigated.last()[4].toString()));
     QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty());QCOMPARE(commands->get("edit.undo")->enabled,undoBefore);QCOMPARE(commands->get("edit.redo")->enabled,redoBefore);
     capture("classic-comment-navigated-"+mode);
+    auto *deleteAction=commands->get("writer.deleteComment");QVERIFY(deleteAction && deleteAction->uno==".uno:DeleteComment" && !deleteAction->checkable && !deleteAction->requiresValue);
+    QTRY_VERIFY(deleteAction->enabled && session->commentDeletionAvailable() && session->selectedCommentId()==commentId);
+    QQuickItem *deleteButton=nullptr;QTRY_VERIFY((deleteButton=findItem("classicCommentDelete-"+commentId)) && deleteButton->isVisible() && deleteButton->isEnabled());
+    auto *deleteAccessible=QAccessible::queryAccessibleInterface(deleteButton);QVERIFY(deleteAccessible && !deleteAccessible->state().disabled);
+    QVERIFY(deleteAccessible->text(QAccessible::Name).contains(name) && deleteAccessible->text(QAccessible::Name).contains(body));
+    QSignalSpy deleted(session.get(),&lm::DocumentSession::commentDeletionFinished);const auto deleteTriggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(deleteButton);
+    else{
+      pressRenderedButton(findItem("classic-menu-1"));
+      auto *chrome=findItem("classicChrome");auto *popup=window->findChild<QObject *>("classicReferenceMenu");
+      QVERIFY(chrome && popup);QTRY_VERIFY(popup->property("visible").toBool());QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Edit"));
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);int commentsIndex=-1;
+      const auto editItems=scriptVariant(chrome->property("currentItems")).toList();
+      for(int i=0;i<editItems.size();++i)if(editItems[i].toMap().value("uno").toString()==".uno:EditCommentsMenu"){commentsIndex=i;break;}
+      QVERIFY(commentsIndex>=0);list->setProperty("currentIndex",commentsIndex);QQuickItem *commentsMenu=nullptr;
+      QTRY_VERIFY((commentsMenu=list->property("currentItem").value<QQuickItem *>()) && commentsMenu->objectName()=="classic-menu-entry-.uno:EditCommentsMenu");
+      QVERIFY(commentsMenu->isEnabled());list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Comment"));
+      list=findItem("classicMenuEntries");QVERIFY(list);int deleteIndex=-1;
+      const auto commentItems=scriptVariant(chrome->property("currentItems")).toList();
+      for(int i=0;i<commentItems.size();++i)if(commentItems[i].toMap().value("registryId").toString()=="writer.deleteComment"){deleteIndex=i;break;}
+      QVERIFY(deleteIndex>=0);list->setProperty("currentIndex",deleteIndex);QQuickItem *deleteEntry=nullptr;
+      QTRY_VERIFY((deleteEntry=list->property("currentItem").value<QQuickItem *>()) && deleteEntry->objectName()=="classic-menu-entry-writer.deleteComment");
+      QVERIFY(deleteEntry && deleteEntry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(deleteEntry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);QCOMPARE(entryAccessible->text(QAccessible::Name),QString("Delete Comment"));
+      list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(deleted.size(),1,12000);QVERIFY2(deleted.last()[3].toBool(),qPrintable(deleted.last()[4].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),0,10000);QVERIFY(session->dirty() && !session->dirtyStateUnknown());QVERIFY(!deleteAction->enabled);
+    QTRY_VERIFY(document->hasActiveFocus());QCOMPARE(triggered.size(),deleteTriggerCount+(activation==1?1:0));
+    if(activation==1)QCOMPARE(triggered.last()[0].toString(),QString("writer.deleteComment"));
+    capture("classic-comment-deleted-"+mode);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);QTRY_VERIFY(!session->dirty());
     if(activation==0){
       const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
       QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto roBytes=bytes(readonly);
@@ -2161,6 +2194,9 @@ private slots:
       QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);const auto readonlyId=session->comments().first().toMap().value("id").toString();
       QTRY_VERIFY((commentButton=findItem("classicComment-"+readonlyId)) && commentButton->isVisible() && commentButton->isEnabled());
       navigated.clear();pressRenderedButton(commentButton);QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY(navigated.last()[4].toString().isEmpty());QVERIFY(!session->dirty());
+      QTRY_VERIFY((deleteButton=findItem("classicCommentDelete-"+readonlyId)) && deleteButton->isVisible() && !deleteButton->isEnabled());
+      deleteAccessible=QAccessible::queryAccessibleInterface(deleteButton);QVERIFY(deleteAccessible && deleteAccessible->state().disabled);
+      QVERIFY(!commands->get("writer.deleteComment")->enabled && !session->commentDeletionAvailable());
       QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
       QVERIFY(!commands->trigger("writer.insertComment"));QVERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-comment-readonly");
     }

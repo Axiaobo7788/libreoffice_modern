@@ -362,6 +362,21 @@ void LibreOfficeEngine::goToComment(const QString &id,
         {"generation", QVariant::fromValue(catalogueGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::deleteComment(const QString &id,
+                                      quint64 catalogueGeneration,
+                                      quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Comment deletion rejected before mutation: stale document");
+    emit commentDeletionResult(epoch, intent, id, catalogueGeneration, false,
+                               "The document changed before comment deletion");
+    return;
+  }
+  send(Message::DeleteComment,
+       {{"id", id},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -549,6 +564,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                  p.value("generation").toULongLong(),
                                  p.value("target").toRectF(),
                                  p.value("error").toString());
+    break;
+  case Message::CommentDeletionResult:
+    emit commentDeletionResult(epoch, p.value("intent").toULongLong(),
+                               p.value("id").toString(),
+                               p.value("generation").toULongLong(),
+                               p.value("deleted").toBool(),
+                               p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

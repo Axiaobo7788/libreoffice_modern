@@ -88,6 +88,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishCommentNavigation(
         "Comment navigation timed out; reopen before retrying");
   });
+  m_commentDeletionDeadline = new QTimer(this);
+  m_commentDeletionDeadline->setSingleShot(true);
+  connect(m_commentDeletionDeadline, &QTimer::timeout, this, [this] {
+    finishCommentDeletion(
+        "Comment deletion timed out; unsaved state remains protected");
+  });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
@@ -323,6 +329,47 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->finishCommentInsertion(true);
             });
           });
+    }
+  }
+  if (type == LOK_CALLBACK_COMMENT && c->engine->m_commentDeletionIntent) {
+    const auto root = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    const auto comment = root.value("comment").toObject();
+    c->engine->m_commentDeletionCallbackAction =
+        comment.value("action").toString();
+    c->engine->m_commentDeletionCallbackId =
+        comment.value("id").toVariant().toString();
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_commentDeletionIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:DeleteComment") {
+      if (!result.value("success").isBool()) {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_commentDeletionIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_commentDeletionIntent == intent)
+                  worker->finishCommentDeletion(
+                      "LibreOffice returned a malformed comment deletion receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        c->engine->m_commentDeletionReceiptObserved = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_commentDeletionIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_commentDeletionIntent == intent)
+                  worker->finishCommentDeletion();
+              });
+            });
+      }
     }
   }
   if (type == LOK_CALLBACK_COMMENT)
@@ -756,6 +803,14 @@ void LibreOfficeWorker::close() {
   m_commentNavigationId.clear();
   m_commentNavigationTarget = {};
   m_commentNavigationUndoBefore = m_commentNavigationRedoBefore = -1;
+  m_commentDeletionDeadline->stop();
+  m_commentDeletionIntent = m_commentDeletionGeneration = 0;
+  m_commentDeletionId.clear();
+  m_commentDeletionCallbackAction.clear();
+  m_commentDeletionCallbackId.clear();
+  m_commentDeletionReceiptObserved = false;
+  m_commentDeletionUndoBefore = m_commentDeletionRedoBefore = -1;
+  m_commentDeletionCatalogueBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -1210,7 +1265,7 @@ void LibreOfficeWorker::insertComment(
     reject(error); return;
   }
   if (!contextGeneration || !m_commentEnabled || !m_imageViewWritable ||
-      m_commentIntent) {
+      m_commentIntent || m_commentDeletionIntent) {
     reject("Comment insertion is unavailable in the current native context");
     return;
   }
@@ -1308,10 +1363,10 @@ void LibreOfficeWorker::goToComment(const QString &id,
                                  error);
   };
   auto *document = m_document.get();
-  if (!document || epoch != m_epoch || !ticket || id.isEmpty() ||
-      id.size() > 64 || !catalogueGeneration ||
+  if (!document || epoch != m_epoch || !ticket ||
+      !commentIdentityError(id).isEmpty() || !catalogueGeneration ||
       catalogueGeneration != m_commentCatalogueGeneration ||
-      m_commentNavigationTicket || m_pageTicket || m_searchTicket ||
+      m_commentNavigationTicket || m_commentDeletionIntent || m_pageTicket || m_searchTicket ||
       m_tableSelectionTicket) {
     reject("Comment navigation requires the current comment list");
     return;
@@ -1392,6 +1447,147 @@ void LibreOfficeWorker::finishCommentNavigation(const QString &failure) {
   m_commentNavigationUndoBefore = m_commentNavigationRedoBefore = -1;
   emit commentNavigationResult(epoch, ticket, id, generation,
                                error.isEmpty() ? target : QRectF(), error);
+}
+void LibreOfficeWorker::deleteComment(const QString &id,
+                                      quint64 catalogueGeneration,
+                                      quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent,
+                       "Comment deletion rejected before mutation");
+    emit commentDeletionResult(epoch, intent, id, catalogueGeneration, false,
+                               error);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !intent)
+    return reject("Comment deletion requires the current document epoch and intent");
+  if (!m_imageViewWritable)
+    return reject("Comment deletion requires a writable native document");
+  if (m_commentIntent || m_commentNavigationTicket ||
+      m_commentDeletionIntent || m_pageTicket || m_searchTicket ||
+      m_tableSelectionTicket)
+    return reject("Comment deletion conflicts with another native operation");
+  if (!catalogueGeneration ||
+      catalogueGeneration != m_commentCatalogueGeneration)
+    return reject(QString("Comment deletion requires the current comment list (%1 != %2)")
+                      .arg(catalogueGeneration)
+                      .arg(m_commentCatalogueGeneration));
+  if (!commentIdentityError(id).isEmpty())
+    return reject("Comment identity is unavailable or malformed");
+  long width = 0, height = 0;
+  document->pClass->getDocumentSize(document, &width, &height);
+  const auto current = parseCommentCatalogue(
+      commentCatalogueJson(document), QSize(int(width), int(height)));
+  if (!current.error.isEmpty() || current.comments != m_commentCatalogue) {
+    refreshCommentCatalogue();
+    reject("The comment list changed; choose the comment again");
+    return;
+  }
+  const auto found = std::find_if(
+      current.comments.cbegin(), current.comments.cend(),
+      [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (found == current.comments.cend()) {
+    reject("The selected comment is no longer available");
+    return;
+  }
+  const auto arguments = commentDeletionArguments(id);
+  if (arguments.isEmpty()) {
+    reject("Comment identity is unavailable or malformed");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Comment deletion requires observable native edit history");
+    return;
+  }
+  m_commentDeletionIntent = intent;
+  m_commentDeletionId = id;
+  m_commentDeletionGeneration = catalogueGeneration;
+  m_commentDeletionCallbackAction.clear();
+  m_commentDeletionCallbackId.clear();
+  m_commentDeletionReceiptObserved = false;
+  m_commentDeletionUndoBefore = undoBefore;
+  m_commentDeletionRedoBefore = redoBefore;
+  m_commentDeletionCatalogueBefore = current.comments;
+  invalidateTableTextContext();
+  m_commentDeletionDeadline->start(10000);
+  document->pClass->postUnoCommand(document, ".uno:DeleteComment",
+                                   arguments.constData(), true);
+}
+void LibreOfficeWorker::finishCommentDeletion(const QString &failure) {
+  if (!m_commentDeletionIntent) return;
+  m_commentDeletionDeadline->stop();
+  const auto epoch = m_epoch;
+  const auto intent = m_commentDeletionIntent;
+  const auto id = m_commentDeletionId;
+  const auto generation = m_commentDeletionGeneration;
+  QString error = failure;
+  bool deleted = false;
+  int undoAfter = -1, redoAfter = -1;
+  CommentCatalogue current;
+  bool targetGone = false;
+  const bool callbackObserved =
+      m_commentDeletionCallbackAction == "Remove" &&
+      m_commentDeletionCallbackId == id;
+  if (m_document) {
+    long width = 0, height = 0;
+    m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
+    current = parseCommentCatalogue(
+        commentCatalogueJson(m_document.get()), QSize(int(width), int(height)));
+    undoAfter = historyCount(false);
+    redoAfter = historyCount(true);
+    targetGone = current.error.isEmpty() &&
+        std::none_of(current.comments.cbegin(), current.comments.cend(),
+                     [&](const QVariant &value) {
+                       return value.toMap().value("id").toString() == id;
+                     });
+    // The pinned runtime reports success=false even after deleting. Treat the
+    // exact receipt only as a trailing command boundary; authoritative target
+    // disappearance and the expected history transition remain mandatory.
+    deleted = (callbackObserved || m_commentDeletionReceiptObserved) &&
+        targetGone &&
+        m_commentDeletionUndoBefore >= 0 &&
+        undoAfter == m_commentDeletionUndoBefore + 1 &&
+        redoAfter == 0;
+  }
+  if (!deleted) {
+    const bool unchanged = m_document &&
+        current.error.isEmpty() &&
+        current.comments == m_commentDeletionCatalogueBefore &&
+        undoAfter == m_commentDeletionUndoBefore &&
+        redoAfter == m_commentDeletionRedoBefore;
+    if (unchanged) {
+      if (error.isEmpty() || error.contains("timed out"))
+        error = "LibreOffice rejected comment deletion without changing the document";
+      emit editUnchanged(epoch, intent, error);
+    } else if (error.isEmpty() || error.contains("timed out")) {
+      error = QString(
+          "LibreOffice did not confirm comment deletion; unsaved state remains protected "
+          "(callback=%1 receipt=%2 action=%3 callbackId=%4 expectedId=%5 "
+          "targetGone=%6 undo=%7->%8 redo=%9->%10 catalogue=%11)")
+          .arg(callbackObserved)
+          .arg(m_commentDeletionReceiptObserved)
+          .arg(m_commentDeletionCallbackAction)
+          .arg(m_commentDeletionCallbackId)
+          .arg(id).arg(targetGone)
+          .arg(m_commentDeletionUndoBefore).arg(undoAfter)
+          .arg(m_commentDeletionRedoBefore).arg(redoAfter)
+          .arg(current.error.isEmpty() ? QStringLiteral("valid")
+                                       : current.error);
+    }
+  }
+  if (deleted)
+    refreshCommentCatalogue();
+  m_commentDeletionIntent = m_commentDeletionGeneration = 0;
+  m_commentDeletionId.clear();
+  m_commentDeletionCallbackAction.clear();
+  m_commentDeletionCallbackId.clear();
+  m_commentDeletionReceiptObserved = false;
+  m_commentDeletionUndoBefore = m_commentDeletionRedoBefore = -1;
+  m_commentDeletionCatalogueBefore.clear();
+  emit commentDeletionResult(epoch, intent, id, generation, deleted, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

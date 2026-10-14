@@ -132,6 +132,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingCommentNavigationId.clear();
             m_commentNavigationBlocked = true;
             m_commentNavigationError = error;
+            const auto commentDeletionIntent = m_pendingCommentDeletionIntent;
+            const auto commentDeletionGeneration = m_pendingCommentDeletionGeneration;
+            const auto commentDeletionId = m_pendingCommentDeletionId;
+            m_pendingCommentDeletionIntent = 0;
+            m_pendingCommentDeletionGeneration = 0;
+            m_pendingCommentDeletionId.clear();
+            m_commentDeletionBlocked = true;
+            m_commentDeletionError = error;
+            m_selectedCommentId.clear();
             m_comments.clear();
             m_commentCatalogueGeneration = 0;
             m_commentCatalogueError = error;
@@ -197,6 +206,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (commentNavigationTicket)
               emit commentNavigationFinished(epoch, commentNavigationTicket,
                                               commentNavigationId, {}, error);
+            if (commentDeletionIntent)
+              emit commentDeletionFinished(epoch, commentDeletionGeneration,
+                                            commentDeletionId, false, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -408,6 +420,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             } else if (!m_commentNavigationTicket) {
               m_commentNavigationBlocked = false;
             }
+            const bool selectedStillExists = std::any_of(
+                m_comments.cbegin(), m_comments.cend(),
+                [this](const QVariant &value) {
+                  return value.toMap().value("id").toString() ==
+                      m_selectedCommentId;
+                });
+            if (!selectedStillExists) m_selectedCommentId.clear();
             if (m_commentNavigationTicket &&
                 generation != m_pendingCommentNavigationGeneration) {
               const auto ticket = m_commentNavigationTicket;
@@ -451,11 +470,43 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_commentNavigationBlocked = problem.startsWith("Malformed") ||
                 problem.contains("timed out") ||
                 problem.contains("history unexpectedly");
+            if (problem.isEmpty()) m_selectedCommentId = id;
             emit changed();
             if (epoch == m_epoch)
               emit commentNavigationFinished(
                   epoch, ticket, id, problem.isEmpty() ? target : QRectF(),
                   problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::commentDeletionResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &id,
+                 quint64 generation, bool deleted, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingCommentDeletionIntent ||
+                generation != m_pendingCommentDeletionGeneration ||
+                id != m_pendingCommentDeletionId)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((deleted && error.isEmpty()) || (!deleted && !error.isEmpty()));
+            const auto problem = valid ? error
+                : QStringLiteral("Malformed comment deletion result");
+            m_pendingCommentDeletionIntent = 0;
+            m_pendingCommentDeletionGeneration = 0;
+            m_pendingCommentDeletionId.clear();
+            m_commentDeletionError = problem;
+            m_commentDeletionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (deleted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_commentDeletionHistoryCleanBoundary = true;
+              if (m_selectedCommentId == id)
+                m_selectedCommentId.clear();
+            }
+            m_error = problem;
+            emit changed();
+            if (epoch == m_epoch)
+              emit commentDeletionFinished(epoch, generation, id,
+                                            deleted && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -473,6 +524,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_referenceError = m_error = reason;
             if (intent == m_pendingCommentIntent)
               m_commentError = m_error = reason;
+            if (intent == m_pendingCommentDeletionIntent)
+              m_commentDeletionError = m_error = reason;
             m_dirtyReason = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -514,6 +567,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (m_editGeneration == m_saveGeneration) {
                 m_dirty = m_confirmedDirty = false;
                 m_unconfirmedEdits.clear();
+                m_commentDeletionHistoryCleanBoundary = false;
                 m_dirtyReason.clear();
               }
             } else {
@@ -793,6 +847,13 @@ void DocumentSession::resetDocument() {
   m_pendingCommentNavigationId.clear();
   m_commentNavigationBlocked = false;
   m_commentNavigationError.clear();
+  m_selectedCommentId.clear();
+  m_pendingCommentDeletionIntent = m_pendingCommentDeletionGeneration = 0;
+  m_pendingCommentDeletionId.clear();
+  m_commentDeletionBlocked = false;
+  m_commentDeletionError.clear();
+  m_commentDeletionHistoryCleanBoundary = false;
+  m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -841,6 +902,7 @@ DocumentSession::commandSemantics(const QString &uno) {
 }
 quint64 DocumentSession::markEdited() {
   const auto intent = ++m_editGeneration;
+  m_commentDeletionHistoryCleanBoundary = false;
   m_unconfirmedEdits.insert(intent);
   m_visualEditPending = true;
   if (m_unconfirmedEdits.size() > 128) {
@@ -1029,6 +1091,11 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (commentDeletionPending()) {
+    m_error = "Wait for comment deletion to finish before another document action";
+    emit changed();
+    return;
+  }
   if (uno == ".uno:ExecuteSearch") {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
@@ -1099,14 +1166,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   const auto semantics = commandSemantics(uno);
   if (m_readOnly && semantics != ReadOnly && semantics != Navigation)
     return;
+  const bool trackedCommentHistory =
+      (uno == ".uno:Undo" || uno == ".uno:Redo") &&
+      m_commentDeletionHistoryCleanBoundary && m_unconfirmedEdits.isEmpty();
   const quint64 intent =
-      semantics == ReadOnly || semantics == Navigation ? 0 : markEdited();
+      semantics == ReadOnly || semantics == Navigation || trackedCommentHistory
+          ? 0 : markEdited();
   QMetaObject::invokeMethod(m_engine, [this, uno, args, intent] {
     m_engine->command(uno, args, intent);
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
-  if (!m_ready)
+  if (!m_ready || commentDeletionPending())
     return;
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
@@ -1125,6 +1196,8 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
+  if (commentDeletionPending())
+    return;
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
   if (m_ready)
@@ -1133,6 +1206,8 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
+  if (commentDeletionPending())
+    return;
   invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
     if (!text.isEmpty())
@@ -1142,6 +1217,8 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
+  if (commentDeletionPending())
+    return;
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
     markEdited();
@@ -1151,6 +1228,8 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
+  if (commentDeletionPending())
+    return;
   invalidateGraphicContext();
   const auto *data = QGuiApplication::clipboard()->mimeData();
   if (!data || !m_ready || m_readOnly)
@@ -1166,6 +1245,8 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
+  if (commentDeletionPending())
+    return;
   if (cut) invalidateGraphicContext();
   if (m_ready && (!cut || !m_readOnly)) {
     const auto intent = cut ? markEdited() : 0;
@@ -1249,6 +1330,7 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
 bool DocumentSession::tableSelectionAvailable() const {
   return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
          !findPending() && !pageNavigationPending() && !tableSelectionPending() &&
+         !commentDeletionPending() &&
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
 }
@@ -1548,6 +1630,7 @@ bool DocumentSession::goToComment(const QString &id,
   if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || tableSelectionPending() || commentNavigationPending() ||
+      commentDeletionPending() ||
       m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -1556,7 +1639,7 @@ bool DocumentSession::goToComment(const QString &id,
       m_comments.cbegin(), m_comments.cend(), [&](const QVariant &value) {
         return value.toMap().value("id").toString() == id;
       });
-  if (id.isEmpty() || id.size() > 64 || found == m_comments.cend())
+  if (!commentIdentityError(id).isEmpty() || found == m_comments.cend())
     return reject("The selected comment is no longer available");
   const auto epoch = m_epoch;
   const auto generation = m_commentCatalogueGeneration;
@@ -1580,6 +1663,85 @@ bool DocumentSession::goToComment(const QString &id,
       m_engine, [this, id, generation, epoch, ticket] {
         m_engine->goToComment(id, generation, epoch, ticket);
       });
+  return true;
+}
+bool DocumentSession::commentDeletionContextAvailable() const {
+  if (!m_ready || !m_nativeEditStateKnown || m_readOnly ||
+      m_recoveryRequired || savePending() ||
+      exportPending() || pageNavigationPending() || findPending() ||
+      tableSelectionPending() || commentNavigationPending() ||
+      commentDeletionPending() || m_commentPending ||
+      m_commentDeletionBlocked || !m_commentCatalogueError.isEmpty() ||
+      !m_commentCatalogueGeneration)
+    return false;
+  return true;
+}
+bool DocumentSession::commentDeletionAvailable() const {
+  if (!commentDeletionContextAvailable() ||
+      !commentIdentityError(m_selectedCommentId).isEmpty())
+    return false;
+  return std::any_of(
+      m_comments.cbegin(), m_comments.cend(), [this](const QVariant &value) {
+        return value.toMap().value("id").toString() == m_selectedCommentId;
+      });
+}
+bool DocumentSession::deleteComment(const QString &id,
+                                    quint64 expectedCatalogueGeneration,
+                                    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_commentDeletionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !m_ready || !m_nativeEditStateKnown ||
+      m_readOnly ||
+      m_recoveryRequired || savePending() || exportPending() ||
+      pageNavigationPending() || findPending() || tableSelectionPending() ||
+      commentNavigationPending() || commentDeletionPending() ||
+      m_commentPending || m_commentDeletionBlocked ||
+      !m_commentCatalogueError.isEmpty() || !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_commentCatalogueGeneration)
+    return reject("Comment deletion requires the current writable comment list");
+  if (!commentIdentityError(id).isEmpty())
+    return reject("Comment identity is unavailable or malformed");
+  const auto found = std::find_if(
+      m_comments.cbegin(), m_comments.cend(), [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (found == m_comments.cend())
+    return reject("The selected comment is no longer available");
+  const auto epoch = m_epoch;
+  const auto generation = m_commentCatalogueGeneration;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || generation != m_commentCatalogueGeneration ||
+      !m_ready || m_readOnly)
+    return false;
+  m_pendingCommentDeletionIntent = intent;
+  m_pendingCommentDeletionGeneration = generation;
+  m_pendingCommentDeletionId = id;
+  m_commentDeletionError.clear();
+  m_error.clear();
+  emit changed();
+  QMetaObject::invokeMethod(
+      m_engine, [this, id, generation, epoch, intent] {
+        m_engine->deleteComment(id, generation, epoch, intent);
+      });
+  QTimer::singleShot(15000, this, [this, epoch, intent, generation, id] {
+    if (epoch != m_epoch || intent != m_pendingCommentDeletionIntent ||
+        generation != m_pendingCommentDeletionGeneration ||
+        id != m_pendingCommentDeletionId)
+      return;
+    m_pendingCommentDeletionIntent = 0;
+    m_pendingCommentDeletionGeneration = 0;
+    m_pendingCommentDeletionId.clear();
+    m_commentDeletionBlocked = true;
+    m_commentDeletionError =
+        "Comment deletion timed out; reopen before retrying. Unsaved state remains protected";
+    m_error = m_commentDeletionError;
+    emit changed();
+    emit commentDeletionFinished(epoch, generation, id, false,
+                                 m_commentDeletionError);
+  });
   return true;
 }
 bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
@@ -1644,10 +1806,13 @@ bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
   return true;
 }
 void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
-  if (exportPending() || savePending()) return;
   const auto reject = [this, target=url](const QString &error) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
+  if (exportPending() || savePending()) return;
+  if (commentDeletionPending()) {
+    reject("Wait for comment deletion to finish before PDF export"); return;
+  }
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
     reject("The document changed or is unavailable; choose PDF export again"); return;
   }
@@ -1679,6 +1844,12 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 }
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending()) return; // Do not interrupt another request's confirmation.
+  if (commentDeletionPending()) {
+    m_error = "Wait for comment deletion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (expectedEpoch != m_epoch || !m_ready) {
     m_error = "The document changed; choose Save As again";
   } else if (url.isEmpty() || !url.isLocalFile() || url.toLocalFile().isEmpty()) {
@@ -1698,6 +1869,12 @@ void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending() || exportPending())
     return;
+  if (commentDeletionPending()) {
+    m_error = "Wait for comment deletion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   bool sameFile = path == m_path;
   if (m_readOnly && !sameFile) {
     // Save As must not bypass read-only protection through a symlink, hard
@@ -1834,12 +2011,14 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     // covers a medium opened read-only after a stale lock / permission issue.
     // Its false/disabled serialization is conservatively non-editable.
     if (payload == ".uno:EditDoc=false" || payload == ".uno:EditDoc=true") {
+      const bool wasKnown = m_nativeEditStateKnown;
+      m_nativeEditStateKnown = true;
       m_viewReadOnly = payload.endsWith("false");
       const bool readOnly = m_loadReadOnly || m_viewReadOnly;
       if (readOnly != m_readOnly) {
         m_readOnly = readOnly;
         emit changed();
-      }
+      } else if (!wasKnown) emit changed();
     }
     if (payload == ".uno:ModifiedStatus=true") {
       if (!m_dirty)
@@ -1853,8 +2032,15 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     }
     if (payload == ".uno:ModifiedStatus=false") {
       m_confirmedDirty = false;
-      if (m_dirty && m_unconfirmedEdits.isEmpty())
+      if (m_dirty && m_unconfirmedEdits.isEmpty() &&
+          m_commentDeletionHistoryCleanBoundary) {
+        m_dirty = false;
+        m_dirtyReason.clear();
+        if (!savePending())
+          m_lifecycle = DocumentOpen;
+      } else if (m_dirty && m_unconfirmedEdits.isEmpty()) {
         m_unconfirmedEdits.insert(0);
+      }
       if (m_dirty)
         m_dirtyReason = "Core reports clean; unresolved intents still protect "
                         "unsaved state";

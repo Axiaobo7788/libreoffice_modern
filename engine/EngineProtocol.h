@@ -62,6 +62,8 @@ enum class Message : quint16 {
   InsertComment,
   CommentInsertionResult,
   GoToComment,
+  DeleteComment,
+  CommentDeletionResult,
   CommentCatalogue,
   CommentNavigationResult,
   ProtocolMessageCount

@@ -945,3 +945,23 @@ DPR2 完整运行 **95/96** 只复现 PARKED Save As picker，显式排除该函
 identity、保护/复杂选区与 Track Changes 仍为 DEFERRED / NOT IMPLEMENTED；完整 Comments、Classic、
 Writer 继续 **PARTIAL**。下一 READY 是 Comment delete native contract preflight，必须先证明 target 参数、
 Remove callback 与 catalogue/Undo/save identity，不能以列表行号或 guessed UNO 参数删除。
+
+### Comment deletion v1 — 2026-10-15
+
+Writer 25.8.3.2 的 `TextShell::ExecField()` 将 `.uno:DeleteComment` 的 `Id` 读取为
+`SvxPostItIdItem` 字符串并转换为 `uint32`；Qt 侧因此只接受规范十进制 `1..4294967295`，拒绝零、
+前导零、符号、溢出和 catalogue 外 identity。`DocumentSession::deleteComment(id,
+catalogueGeneration, epoch)` 与 helper 分别重验 current epoch、当前 catalogue generation、exact id、
+已知 native writable 状态和单 pending intent，generic raw dispatch 不参与该流程。
+
+真实 25.8.3.2 runtime 的直接 LOK 探针观察到 matching `COMMENT Remove(id)`；集成 helper 的同一操作
+有时没有转发该 callback，且 `.uno:DeleteComment` receipt 固定为 `success=false`，但权威 catalogue 已
+移除目标并新增一条 Undo。实现保留这项负证据：receipt 的布尔值不作为成功判断；只有 matching Remove
+或 exact receipt 提供完成边界，且目标从重查 catalogue 消失、Undo 恰好 `+1`、Redo 为零时才确认成功。
+未变化时必须同时证明 catalogue 与 Undo/Redo 全部不变；其它含糊结果继续保持 dirty/save 保护。
+
+Classic 原 `Edit > Comment > Delete Comment` 入口连接当前已导航批注，Sidebar 每行提供显式删除按钮；
+mouse/Return、焦点回正文、Tooltip、`Accessible.name`、readonly disabled、stale generation、helper
+disconnect/restart、Undo 回到 clean、Redo、save/reopen 均有真实路径。高级 thread/author/all-comments
+删除、编辑、reply、resolve、气泡视觉、保护/复杂上下文与 Track Changes 仍为 DEFERRED；完整 Comments、
+Classic、Writer 继续 **PARTIAL**。精确 source 与强门禁结果由 STATE 的本 Feature checkpoint 记录。

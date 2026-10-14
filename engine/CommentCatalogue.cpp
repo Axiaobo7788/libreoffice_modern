@@ -1,4 +1,5 @@
 #include "CommentCatalogue.h"
+#include "CommentActions.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -8,7 +9,7 @@
 
 namespace lm {
 namespace {
-QString boundedIdentity(const QJsonValue &value, bool *ok) {
+QString boundedIdentity(const QJsonValue &value, bool allowRoot, bool *ok) {
   QString result;
   if (value.isString())
     result = value.toString();
@@ -16,7 +17,7 @@ QString boundedIdentity(const QJsonValue &value, bool *ok) {
            value.toDouble() >= 0 && value.toDouble() <= 9007199254740991.0 &&
            std::floor(value.toDouble()) == value.toDouble())
     result = QString::number(qulonglong(value.toDouble()));
-  *ok = !result.isEmpty() && result.size() <= 64;
+  *ok = commentIdentityError(result, allowRoot).isEmpty();
   return *ok ? result : QString();
 }
 
@@ -105,8 +106,8 @@ CommentCatalogue parseCommentCatalogue(const QByteArray &json,
     if (!value.isObject()) return fail(QStringLiteral("non-object entry"));
     const auto object = value.toObject();
     bool idOk = false, parentOk = false, anchorOk = false, textOk = false;
-    const auto id = boundedIdentity(object.value("id"), &idOk);
-    const auto parentId = boundedIdentity(object.value("parentId"), &parentOk);
+    const auto id = boundedIdentity(object.value("id"), false, &idOk);
+    const auto parentId = boundedIdentity(object.value("parentId"), true, &parentOk);
     const auto author = object.value("author").toString();
     const auto html = object.value("html").toString();
     const auto dateTime = object.value("dateTime").toString();
@@ -186,8 +187,8 @@ bool validateCommentCatalogue(const QVariantList &comments,
     };
     bool layoutOk = false;
     const int layout = comment.value("layoutStatus").toInt(&layoutOk);
-    if (comment.size() != 9 || id.isEmpty() || id.size() > 64 ||
-        parentId.isEmpty() || parentId.size() > 64 || identities.contains(id) ||
+    if (comment.size() != 9 || !commentIdentityError(id).isEmpty() ||
+        !commentIdentityError(parentId, true).isEmpty() || identities.contains(id) ||
         !boundedText(author, 1024) || !boundedText(text, 64 * 1024) ||
         text.isEmpty() || !boundedText(dateTime, 256) || !inside(anchor) ||
         ranges.size() > 128 || !layoutOk || layout < -32768 || layout > 32767 ||

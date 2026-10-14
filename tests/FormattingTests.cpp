@@ -575,6 +575,25 @@ private slots:
              QJsonValue(QStringLiteral("Comment 中文")));
     QCOMPARE(arguments.value("Author").toObject().value("value"),
              QJsonValue(QStringLiteral("Author 中文")));
+    for (const auto &id : {QStringLiteral("1"),
+                           QStringLiteral("4294967295")}) {
+      QVERIFY(commentIdentityError(id).isEmpty());
+      const auto deletion = QJsonDocument::fromJson(
+          commentDeletionArguments(id)).object();
+      QCOMPARE(deletion.size(), 1);
+      QCOMPARE(deletion.value("Id").toObject().value("type"),
+               QJsonValue("string"));
+      QCOMPARE(deletion.value("Id").toObject().value("value"),
+               QJsonValue(id));
+    }
+    for (const auto &id : {QString(), QStringLiteral("0"),
+                           QStringLiteral("01"), QStringLiteral("-1"),
+                           QStringLiteral("4294967296"),
+                           QStringLiteral("not-an-id")}) {
+      QVERIFY(!commentIdentityError(id).isEmpty());
+      QVERIFY(commentDeletionArguments(id).isEmpty());
+    }
+    QVERIFY(commentIdentityError("0", true).isEmpty());
   }
   void commentCatalogueValidation() {
     const auto valid = QByteArray(R"({"comments":[
@@ -609,6 +628,9 @@ private slots:
     rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0},{"id":1,"parentId":0,"author":"B","html":"y","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"990,20,20,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":0,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":"01","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":"4294967296","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(QByteArray(lm::MaximumCommentCatalogueBytes + 1, 'x'));
   }
   void commentWorkflow_data() {
@@ -729,10 +751,71 @@ private slots:
                   !commands->get("edit.redo")->enabled);
     };
     navigate(false);
+    const auto commentSnapshots = snapshots;
+    const auto commentedSnapshot = snapshots.last();
+    const auto commentId = session->selectedCommentId();
+    QVERIFY(!commentId.isEmpty());
+    QVERIFY(session->commentDeletionContextAvailable());
+    auto *deleteAction = commands->get("writer.deleteComment");
+    QVERIFY(deleteAction && deleteAction->uno == ".uno:DeleteComment" &&
+            !deleteAction->checkable && !deleteAction->requiresValue);
+    QTRY_VERIFY(deleteAction->enabled && session->commentDeletionAvailable());
+    const auto deleteEpoch = session->documentEpoch();
+    const auto deleteGeneration = session->commentCatalogueGeneration();
+    QVERIFY(!session->deleteComment(commentId, deleteGeneration,
+                                    deleteEpoch - 1));
+    QVERIFY(!session->deleteComment(commentId, deleteGeneration - 1,
+                                    deleteEpoch));
+    QVERIFY(!session->deleteComment("0", deleteGeneration, deleteEpoch));
+    QVERIFY(!session->dirty() && session->comments().size() == 1);
+    QSignalSpy deleted(session.get(),
+                       &lm::DocumentSession::commentDeletionFinished);
+    const auto deletionReceipts = results.size();
+    QVERIFY(session->deleteComment(commentId, deleteGeneration, deleteEpoch));
+    QVERIFY(session->commentDeletionPending() && !deleteAction->enabled);
+    QVERIFY(!session->deleteComment(commentId, deleteGeneration, deleteEpoch));
+    const auto savesBeforePendingRejection = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), savesBeforePendingRejection + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(deleted.size(), 1, 12000);
+    QCOMPARE(deleted.last()[0].toULongLong(), deleteEpoch);
+    QCOMPARE(deleted.last()[1].toULongLong(), deleteGeneration);
+    QCOMPARE(deleted.last()[2].toString(), commentId);
+    QVERIFY2(deleted.last()[3].toBool(),
+             qPrintable(deleted.last()[4].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 0, 10000);
+    QVERIFY(!session->commentDeletionPending());
+    QVERIFY(session->selectedCommentId().isEmpty());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > deletionReceipts, 10000);
+    bool deletionReceiptObserved = false;
+    for (int i = deletionReceipts; i < results.size(); ++i) {
+      const auto receipt = QJsonDocument::fromJson(
+          results[i][0].toByteArray()).object();
+      if (receipt.value("commandName") == ".uno:DeleteComment") {
+        QCOMPARE(receipt.value("success"), QJsonValue(false));
+        deletionReceiptObserved = true;
+      }
+    }
+    QVERIFY(deletionReceiptObserved);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->dirty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("edit.redo")->enabled, 10000);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 0, 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("deleted");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 0, 10000);
+    QVERIFY(!session->dirty() && !deleteAction->enabled);
     QProcess oracle;
     QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_comment.py"),
                      selected ? "selected" : "collapsed", text, author};
-    args.append(snapshots);
+    args.append(commentSnapshots);
     oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
     QVERIFY(oracle.waitForFinished(10000));
     QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
@@ -741,7 +824,7 @@ private slots:
     const auto readonly = work.path() + "/comment readonly 中文.odt";
     QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
         {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
-         "--readonly-copy", owned, readonly});
+         "--readonly-copy", commentedSnapshot, readonly});
     QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
     const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
     session->open(QUrl::fromLocalFile(readonly));
@@ -751,6 +834,13 @@ private slots:
     QTRY_VERIFY2_WITH_TIMEOUT(session->comments().size() == 1,
         qPrintable(session->commentCatalogueError()), 10000);
     navigate(true);
+    const auto readonlyId = session->selectedCommentId();
+    QVERIFY(!readonlyId.isEmpty());
+    QVERIFY(!deleteAction->enabled && !session->commentDeletionAvailable());
+    QVERIFY(!session->commentDeletionContextAvailable());
+    QVERIFY(!session->deleteComment(readonlyId,
+                                    session->commentCatalogueGeneration(),
+                                    session->documentEpoch()));
     QTRY_COMPARE(states.value(".uno:InsertAnnotation"), QString("disabled"));
     emit session->commandState(".uno:InsertAnnotation", "enabled");
     QVERIFY(!action->enabled && !session->commentInsertionAvailable());
@@ -820,9 +910,11 @@ private slots:
     QVERIFY(!navigated.last()[4].toString().isEmpty());
     QVERIFY(!session->commentNavigationPending() && session->comments().isEmpty());
     QVERIFY(!session->dirty());
-    QFile savedBytes(recovered); QVERIFY(savedBytes.open(QIODevice::ReadOnly));
+    const auto deletionSource = work.path() + "/deletion crash source.odt";
+    QVERIFY(QFile::copy(recovered, deletionSource));
+    QFile savedBytes(deletionSource); QVERIFY(savedBytes.open(QIODevice::ReadOnly));
     const auto beforeRestart = savedBytes.readAll(); savedBytes.close();
-    session->open(QUrl::fromLocalFile(recovered), true);
+    session->open(QUrl::fromLocalFile(deletionSource), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
     QVERIFY(session->engineProcessId() > 0 &&
@@ -833,8 +925,52 @@ private slots:
         session->commentCatalogueGeneration(), session->documentEpoch()));
     QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 2, 12000);
     QVERIFY(navigated.last()[4].toString().isEmpty());
+    const auto deletionId = session->selectedCommentId();
+    QVERIFY(!deletionId.isEmpty());
+    QTRY_VERIFY(session->commentDeletionAvailable());
+    const auto deletionPid = session->engineProcessId();
+    QVERIFY(deletionPid > 0 && ::kill(deletionPid, SIGSTOP) == 0);
+    auto deletionResume = qScopeGuard(
+        [deletionPid] { ::kill(deletionPid, SIGCONT); });
+    QSignalSpy deleted(session.get(),
+                       &lm::DocumentSession::commentDeletionFinished);
+    QVERIFY(session->deleteComment(deletionId,
+                                   session->commentCatalogueGeneration(),
+                                   session->documentEpoch()));
+    QVERIFY(session->commentDeletionPending() && session->dirty());
+    QVERIFY(::kill(deletionPid, SIGKILL) == 0); deletionResume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(deleted.size(), 1);
+    QVERIFY(!deleted.last()[3].toBool() &&
+            !deleted.last()[4].toString().isEmpty());
+    QVERIFY(!session->commentDeletionPending() &&
+            !session->commentDeletionAvailable());
+    const auto freshDeletionRecovery =
+        work.path() + "/fresh deletion recovery.odt";
+    QVERIFY(QFile::copy(recovered, freshDeletionRecovery));
+    session->open(QUrl::fromLocalFile(freshDeletionRecovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    const auto restartedDeletionId =
+        session->comments().first().toMap().value("id").toString();
+    QVERIFY(session->goToComment(restartedDeletionId,
+                                 session->commentCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 3, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_VERIFY(session->commentDeletionAvailable());
+    QVERIFY(session->deleteComment(restartedDeletionId,
+                                   session->commentCatalogueGeneration(),
+                                   session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(deleted.size(), 2, 12000);
+    QVERIFY2(deleted.last()[3].toBool(),
+             qPrintable(deleted.last()[4].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 0, 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
     session->close(true);
-    QFile restarted(recovered); QVERIFY(restarted.open(QIODevice::ReadOnly));
+    QFile restarted(freshDeletionRecovery); QVERIFY(restarted.open(QIODevice::ReadOnly));
     QCOMPARE(restarted.readAll(), beforeRestart);
 #endif
   }

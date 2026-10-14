@@ -45,6 +45,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString commentCatalogueError READ commentCatalogueError NOTIFY changed)
   Q_PROPERTY(bool commentNavigationPending READ commentNavigationPending NOTIFY changed)
   Q_PROPERTY(QString commentNavigationError READ commentNavigationError NOTIFY changed)
+  Q_PROPERTY(QString selectedCommentId READ selectedCommentId NOTIFY changed)
+  Q_PROPERTY(bool commentDeletionContextAvailable READ commentDeletionContextAvailable NOTIFY changed)
+  Q_PROPERTY(bool commentDeletionAvailable READ commentDeletionAvailable NOTIFY changed)
+  Q_PROPERTY(bool commentDeletionPending READ commentDeletionPending NOTIFY changed)
+  Q_PROPERTY(QString commentDeletionError READ commentDeletionError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -101,13 +106,15 @@ public:
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
-      !pageNavigationPending() && !findPending() && !savePending() && !exportPending() &&
+      !pageNavigationPending() && !findPending() && !commentDeletionPending() &&
+      !savePending() && !exportPending() &&
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
   quint64 findTicket() const { return m_findTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !pageNavigationPending() && !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
+      !findPending() && !pageNavigationPending() && !commentDeletionPending() &&
+      !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
@@ -187,6 +194,9 @@ public:
   Q_INVOKABLE bool goToComment(const QString &id,
                                quint64 expectedCatalogueGeneration,
                                quint64 expectedEpoch);
+  Q_INVOKABLE bool deleteComment(const QString &id,
+                                 quint64 expectedCatalogueGeneration,
+                                 quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -215,6 +225,7 @@ public:
   QString referenceInsertionError() const { return m_referenceError; }
   bool commentInsertionAvailable() const {
     return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
+           !commentDeletionPending() &&
            m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
@@ -231,6 +242,11 @@ public:
   }
   bool commentNavigationPending() const { return m_commentNavigationTicket != 0; }
   QString commentNavigationError() const { return m_commentNavigationError; }
+  QString selectedCommentId() const { return m_ready ? m_selectedCommentId : QString(); }
+  bool commentDeletionContextAvailable() const;
+  bool commentDeletionAvailable() const;
+  bool commentDeletionPending() const { return m_pendingCommentDeletionIntent != 0; }
+  QString commentDeletionError() const { return m_commentDeletionError; }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
         ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
@@ -253,7 +269,8 @@ public:
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
-    return m_ready && !m_readOnly && !m_recoveryRequired && !savePending() && !exportPending() &&
+    return m_ready && !m_readOnly && !m_recoveryRequired && !commentDeletionPending() &&
+           !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
   }
   void command(const QString &uno, const QByteArray &args = {});
@@ -294,6 +311,8 @@ signals:
                                 QString error);
   void commentNavigationFinished(quint64 epoch, quint64 ticket, QString id,
                                  QRectF target, QString error);
+  void commentDeletionFinished(quint64 epoch, quint64 catalogueGeneration,
+                               QString id, bool deleted, QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -323,6 +342,14 @@ private:
   bool m_commentNavigationBlocked = false;
   QString m_commentNavigationError;
   QTimer *m_commentNavigationDeadline = nullptr;
+  QString m_selectedCommentId;
+  quint64 m_pendingCommentDeletionIntent = 0;
+  quint64 m_pendingCommentDeletionGeneration = 0;
+  QString m_pendingCommentDeletionId;
+  bool m_commentDeletionBlocked = false;
+  QString m_commentDeletionError;
+  bool m_commentDeletionHistoryCleanBoundary = false;
+  bool m_nativeEditStateKnown = false;
   void handleCallback(int type, const QByteArray &payload);
   void invalidate(const QByteArray &payload = {});
   void cancelRendering();

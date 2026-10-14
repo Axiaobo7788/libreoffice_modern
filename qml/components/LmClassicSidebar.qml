@@ -6,6 +6,7 @@ Rectangle {
     objectName: "classicSidebar"
     property int deck: 0
     signal commentNavigationRequested(string commentId)
+    signal commentDeletionRequested(string commentId)
     color: LmTheme.surface; border.color: LmTheme.border
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: LmTheme.spacing
@@ -31,8 +32,8 @@ Rectangle {
             Text { Layout.fillWidth: true; text: LmTheme.tr("Comments", "批注"); color: LmTheme.text; font.pixelSize: LmTheme.bodySize; font.bold: true }
             Text {
                 objectName: "classicCommentsError"; Layout.fillWidth: true
-                visible: documentSession.commentCatalogueError !== "" || documentSession.commentNavigationError !== ""
-                text: documentSession.commentNavigationError || documentSession.commentCatalogueError
+                visible: documentSession.commentCatalogueError !== "" || documentSession.commentNavigationError !== "" || documentSession.commentDeletionError !== ""
+                text: documentSession.commentDeletionError || documentSession.commentNavigationError || documentSession.commentCatalogueError
                 color: LmTheme.error; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap
             }
             Text {
@@ -45,15 +46,30 @@ Rectangle {
                 id: commentList; objectName: "classicCommentsList"
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                 model: documentSession.comments; reuseItems: true
-                delegate: LmButton {
+                delegate: RowLayout {
+                    id: commentRow
                     required property var modelData; required property int index
-                    objectName: "classicComment-" + modelData.id
                     width: ListView.view.width
-                    text: (modelData.resolved ? "✓ " : "") + (modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + modelData.text
-                    enabled: documentSession.ready && !documentSession.commentNavigationPending
-                    Accessible.name: LmTheme.tr("Go to comment by ", "转到批注，作者：") + (modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + modelData.text
-                    ToolTip.visible: hovered; ToolTip.text: text
-                    onClicked: root.commentNavigationRequested(modelData.id)
+                    spacing: 4
+                    LmButton {
+                        id: commentButton
+                        objectName: "classicComment-" + commentRow.modelData.id
+                        Layout.fillWidth: true
+                        text: (commentRow.modelData.resolved ? "✓ " : "") + (commentRow.modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + commentRow.modelData.text
+                        checked: documentSession.selectedCommentId === commentRow.modelData.id
+                        enabled: documentSession.ready && !documentSession.commentNavigationPending && !documentSession.commentDeletionPending
+                        Accessible.name: LmTheme.tr("Go to comment by ", "转到批注，作者：") + (commentRow.modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + commentRow.modelData.text
+                        ToolTip.visible: hovered; ToolTip.text: text
+                        onClicked: root.commentNavigationRequested(commentRow.modelData.id)
+                    }
+                    LmButton {
+                        objectName: "classicCommentDelete-" + commentRow.modelData.id
+                        text: "×"
+                        enabled: documentSession.commentDeletionContextAvailable
+                        Accessible.name: LmTheme.tr("Delete comment by ", "删除批注，作者：") + (commentRow.modelData.author || LmTheme.tr("Unknown author", "未知作者")) + ": " + commentRow.modelData.text
+                        ToolTip.visible: hovered; ToolTip.text: LmTheme.tr("Delete comment", "删除批注")
+                        onClicked: root.commentDeletionRequested(commentRow.modelData.id)
+                    }
                 }
                 ScrollBar.vertical: ScrollBar {}
             }
