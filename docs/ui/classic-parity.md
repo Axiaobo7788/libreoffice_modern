@@ -1138,3 +1138,21 @@ values 也为空。第一个探针在等待 state 时按 deadline 退出且没�
 `31fa33206107e1877898c5ff93f47eb167c1d26e999940c543cba4742100fcc0`）。恢复条件是 pinned/upstream LOK
 提供可观察 state 和成功 dispatch，并具备 history/readonly contract。下一 READY 是
 `.uno:InsertTimeField` 的独立 fixed Time native contract preflight。
+
+### Automatic Fixed Time native contract preflight — 2026-10-15
+
+固定 25.8.3.2 的 `insertfield.xml` 与 `WriterCommands.xcu` 将 `.uno:InsertTimeField` 定义为 Field popup
+第六项 `Time (fixed)`；SDI 明确命令无参数，Writer date/time handler 选择固定 Time subtype 0。该源码证据
+只证明官方命令身份与语义，不证明当前 LOK 可以执行，也不授权应用猜测显示格式、locale 或 JSON 参数。
+
+真实 writable 正文光标中，pinned LOK 发布 Modified/Undo/Redo state，却没有发布该命令 state，command
+values 为空。state-wait probe 按 deadline 退出且没有修改或崩溃；直接发送官方无参数命令的 receipt 为
+`success=false/wasModified=false`。正文、dirty、Undo/Redo 均不变；保存后的 `content.xml` 与 baseline
+SHA256 完全相同，没有 `text:time` 或 `text:fixed`；native readonly 文档也保持无修改。
+
+因此 fixed Time 保持可见 disabled fixture 并进入 **PARKED**。ignored evidence 位于
+`.local/fixed-time-field-preflight-2026-10-15/verification.json`（SHA256
+`9f4cfdad399c96235a0d54e8973cfecec3e56e4d898f0ba60b11e4e0f42dff46`）。恢复条件是 pinned/upstream LOK
+提供可观察 state 和成功 dispatch，并具备 history/readonly contract。Page Number、Page Count 与 Fixed Date
+三个真实字段已构成 Page Structure 的 bounded entry v1；继续按 popup 顺序探测相邻字段的边际收益低于新的
+0→70 用户能力，下一 Product Batch 转向 bounded literal Replace。

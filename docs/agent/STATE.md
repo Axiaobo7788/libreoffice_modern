@@ -109,9 +109,11 @@ Comment edit/reply native contract preflight 已完成并进入 **PARKED**。固
 证据：`.local/comment-edit-reply-preflight-2026-10-15/verification.json`（SHA256
 `b4e0456c2b8e2f5d37cf8b6d670c14e8cb9c29034913738ef8da6193db90823f`）。
 
-**Active Milestone：Page structure entry becomes genuinely usable。**
+**最近完成的 Milestone：Page structure entry becomes genuinely usable（bounded machine v1）。**
 
-**Current Product Batch：common page fields and structure entry。**
+**已完成 Product Batch：common page fields and structure entry。** Page Number、Page Count 与 Fixed Date
+三个普通字段入口已形成真实用户工作流；完整 Page Structure 仍为 **PARTIAL**，Header/Footer 与其它字段
+只按各自 native contract 继续 PARKED 或后续重新调度。
 
 Header/Footer native contract preflight 已完成并进入 **PARKED**。固定 SDI 和 upstream tiled-rendering
 测试证明 `PageStyle:string` + `On:boolean`，真实 runtime 也可观察 per-style state、dirty、每次 mutation
@@ -142,6 +144,13 @@ command values 为空。受控直发 receipt 为 `success=false/wasModified=fals
 `.local/variable-date-field-preflight-2026-10-15/verification.json`（SHA256
 `31fa33206107e1877898c5ff93f47eb167c1d26e999940c543cba4742100fcc0`）。
 
+Fixed Time native contract preflight 已完成并进入 **PARKED**。官方 popup、label、SDI 与 handler 证明
+`.uno:InsertTimeField` 是无参数的固定时间字段命令；但 pinned LOK 在有效正文光标不发布 state，直接
+dispatch 返回 `success=false/wasModified=false`。正文、dirty、Undo/Redo 均不变，保存后的 `content.xml`
+与 baseline SHA256 完全一致且没有 `text:time`；native readonly 文档也保持无修改。证据：
+`.local/fixed-time-field-preflight-2026-10-15/verification.json`（SHA256
+`9f4cfdad399c96235a0d54e8973cfecec3e56e4d898f0ba60b11e4e0f42dff46`）。
+
 Page Count In Range native contract preflight 已完成并进入 **PARKED**。固定源码证明命令无参数并映射到
 当前 section 的 `DS_PAGE_RANGE`，但 pinned LOK 在有效正文光标不发布该命令 state；直接 dispatch 返回
 `success=false`，正文、dirty、history 与保存后的 `content.xml` 均不变。首个等待 state 的探针 deadline 后
@@ -149,9 +158,15 @@ Page Count In Range native contract preflight 已完成并进入 **PARKED**。�
 `.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
 `33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。
 
-**Highest READY：automatic fixed Time field native contract preflight。** 继续官方 Field popup 的第六项
-`.uno:InsertTimeField`，独立核对固定时间语义、正文 context、state、history、readonly、保存重开与精确
-ODF identity；不得从 fixed Date 的相邻实现推断时间格式、locale 或 `text:fixed`。
+**Active Milestone：Search and replacement become genuinely usable。**
+
+**Current Product Batch：literal search and bounded replacement。** 已验证的 literal Find 保持不变；下一步
+只预检真实 Replace 所需的官方参数、native selection/context、history、readonly 与保存重开，不把 IME
+局部 replacement API 或 raw `.uno:ExecuteSearch` 参数猜测成文档级 Replace。
+
+**Highest READY：bounded literal Replace native contract preflight。** 复用现有 Find 官方源码、受控文档与
+native search evidence，确认单次 Replace / Replace All 的实际契约和失败边界；先做最低层 oracle，不重复
+Find、Page Break 或 Home/End 调查。
 
 ## 最新 Feature 验证摘要
 
@@ -186,7 +201,8 @@ Fixed Date Field 产品提交 `7dec8f2`，strong-gate HEAD `fbd6401`：
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
-| READY | Automatic fixed Time field native contract preflight | 核对固定源码、固定时间语义、body context、Undo/Redo、readonly、保存重开与精确 ODF field identity；不从 fixed Date 猜 locale/format 参数 |
+| PARKED | Automatic fixed Time field native contract | 固定源码定义无参数固定时间字段；pinned LOK 不发布 state，直接 dispatch `success=false` 且正文/history/content.xml 不变；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
+| READY | Bounded literal Replace native contract preflight | 复用已验证 Find 基础设施核对官方参数、真实 selection/context、single/all replacement、history、readonly 与保存重开；不开放 raw UNO |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -198,7 +214,7 @@ Fixed Date Field 产品提交 `7dec8f2`，strong-gate HEAD `fbd6401`：
 Product Batch 后统一做相关强门禁；保存/identity/lifecycle/helper/IPC/shared input/state/render/QML、安全、
 crash/hang 仍立即升级 HIGH-RISK。P2/P3 默认 DEFERRED，不因此重复完整矩阵。
 
-当前 page structure batch 已新增 Automatic Page Number、Page Count 与 Fixed Date Field v1。Fixed Date 的共享
+已完成的 page structure batch 新增 Automatic Page Number、Page Count 与 Fixed Date Field v1。Fixed Date 的共享
 session/helper/QML 改动支付 strong gate：首轮 18-suite 的 16 项通过，两项只因旧 deadline 超时；提高 deadline
 后相关 suite **3/3**，DPR1 **101/101**，DPR2 **100/101** 中唯一失败为已知 PARKED Save As。此前
 notes/references batch 的 Footnote、Endnote、Bookmark、Hyperlink、
@@ -226,9 +242,10 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
 因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
 native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number、Page Count 与 Fixed Date
-Field 已完成普通 v1；Page Count In Range 与 Variable Date 因当前 LOK state/dispatch 缺失进入 PARKED。
-下一项 0→70 工作是同一官方入口的 fixed Time field preflight。当前三个产品瓶颈是其它常用 fields、
+Field 已完成普通 v1；Page Count In Range、Variable Date 与 Fixed Time 均因当前 LOK state/dispatch 缺失进入
+PARKED。三个真实字段已满足 bounded entry v1，继续按 popup 顺序探测 Title/Author/Subject 的 90→95 收益
+低于新用户能力 0→70，因此切换到 Search and Replace。当前三个产品瓶颈是文档级 Replace、
 header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：automatic fixed Time field native contract preflight。
-Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
-CI SUCCESS 不是自治完成。
+门禁。当前仍有 machine-actionable READY：bounded literal Replace native contract preflight。Reviewer、
+Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或 CI SUCCESS
+不是自治完成。
