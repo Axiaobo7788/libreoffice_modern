@@ -54,7 +54,10 @@ enum class Message : quint16 {
   SelectTable,
   TableSelectionResult,
   InsertBookmark,
-  BookmarkInsertionResult
+  BookmarkInsertionResult,
+  InsertHyperlink,
+  HyperlinkInsertionResult,
+  ProtocolMessageCount
 };
 class EngineChannel : public QObject {
   Q_OBJECT

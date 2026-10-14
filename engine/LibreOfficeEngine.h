@@ -33,6 +33,10 @@ public:
                   quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &text, int cursor,
                       quint64 epoch, quint64 intent);
+  void insertHyperlink(const QString &text, const QString &url,
+                       const QString &expectedText, int cursor, int anchor,
+                       quint64 contextGeneration, quint64 epoch,
+                       quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -88,6 +92,9 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
+                                quint64 contextGeneration, QString text,
+                                QString url, bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

@@ -973,9 +973,16 @@ private slots:
     screenshot("scale-models");
     const auto originalCommands = commands->rowCount();
     const auto originalShortcuts = commands->shortcutCount();
-    // Existing 20, plus the verified Classic Go to Page Ctrl+G entry.
-    QCOMPARE(originalShortcuts, 21);
+    // Existing 20, plus the verified Classic Go to Page and Hyperlink entries.
+    QCOMPARE(originalShortcuts, 22);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
+    QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
+             QString("Ctrl+K"));
+    QSignalSpy hyperlinkRequests(commands.get(),
+                                 &lm::CommandRegistry::insertHyperlinkRequested);
+    QKeyEvent hyperlinkKey(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);
+    QVERIFY(commands->dispatchKey(&hyperlinkKey));
+    QCOMPARE(hyperlinkRequests.size(), 1);
     commands->addSyntheticCommands(3000);
     QCOMPARE(commands->rowCount(), originalCommands + 3000);
     QCOMPARE(commands->shortcutCount(), originalShortcuts + 3000);

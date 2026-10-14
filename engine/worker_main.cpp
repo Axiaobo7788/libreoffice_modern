@@ -138,6 +138,16 @@ int main(int argc, char **argv) {
                {{"intent", QVariant::fromValue(intent)}, {"name", name},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::hyperlinkInsertionResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  const QString &text, const QString &url, bool inserted,
+                  const QString &error) {
+          send(lm::Message::HyperlinkInsertionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"displayText", text}, {"url", url},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -302,6 +312,14 @@ int main(int argc, char **argv) {
                                        data.value("text").toString(),
                                        data.value("cursor").toInt(), e,
                                        data.value("intent").toULongLong());
+                break;
+              case Message::InsertHyperlink:
+                worker->insertHyperlink(
+                    data.value("displayText").toString(),
+                    data.value("url").toString(), data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::InsertImage:
                 worker->insertImage(data.value("path").toString(), data.value("text").toString(),

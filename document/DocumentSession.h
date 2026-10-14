@@ -31,6 +31,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
+  Q_PROPERTY(bool hyperlinkInsertionAvailable READ hyperlinkInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool hyperlinkInsertionPending READ hyperlinkInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString hyperlinkInsertionError READ hyperlinkInsertionError NOTIFY changed)
+  Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
+  Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
@@ -159,6 +164,9 @@ public:
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
+  Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
+                                   quint64 expectedEpoch,
+                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -170,6 +178,22 @@ public:
   }
   bool bookmarkInsertionPending() const { return m_bookmarkPending; }
   QString bookmarkInsertionError() const { return m_bookmarkError; }
+  bool hyperlinkInsertionAvailable() const {
+    return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
+           m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
+           !exportPending() && m_graphicSelectionKnown &&
+           !m_graphicSelectionActive && textContextValid() &&
+           (m_contextNoSelection || textSelectionValid());
+  }
+  bool hyperlinkInsertionPending() const { return m_hyperlinkPending; }
+  QString hyperlinkInsertionError() const { return m_hyperlinkError; }
+  QString hyperlinkSelectionText() const {
+    return textSelectionValid()
+        ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
+                            qAbs(m_contextAnchor - m_contextCursor))
+        : QString();
+  }
+  quint64 textContextGeneration() const { return m_textContextGeneration; }
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
@@ -216,6 +240,9 @@ signals:
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
                                  QString error);
+  void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
+                                  QString text, QString url, bool inserted,
+                                  QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -259,6 +286,11 @@ private:
   bool m_bookmarkEnabled = false, m_bookmarkPending = false, m_bookmarkBlocked = false;
   quint64 m_pendingBookmarkIntent = 0;
   QString m_pendingBookmarkName, m_bookmarkError;
+  bool m_hyperlinkEnabled = false, m_hyperlinkPending = false;
+  bool m_hyperlinkBlocked = false;
+  quint64 m_pendingHyperlinkIntent = 0;
+  quint64 m_pendingHyperlinkContextGeneration = 0;
+  QString m_pendingHyperlinkText, m_pendingHyperlinkUrl, m_hyperlinkError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;
@@ -301,6 +333,7 @@ private:
   int m_tableRow = -1, m_tableColumn = -1;
   int m_tableRows = 0, m_tableColumns = 0;
   quint64 m_tableContextGeneration = 0;
+  quint64 m_textContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
   QString m_unconfirmedWrapNotice;

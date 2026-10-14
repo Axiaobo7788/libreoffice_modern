@@ -1,5 +1,6 @@
 #include "LibreOfficeWorker.h"
 #include "BookmarkActions.h"
+#include "HyperlinkActions.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -219,6 +220,37 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       });
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_hyperlinkIntent &&
+      !c->engine->m_hyperlinkReceiptPending) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:SetHyperlink") {
+      if (!result.value("success").isBool()) {
+        const auto epoch = c->epoch;
+        const auto intent = c->engine->m_hyperlinkIntent;
+        const auto generation = c->engine->m_hyperlinkContextGeneration;
+        const auto text = c->engine->m_pendingHyperlinkText;
+        const auto url = c->engine->m_pendingHyperlinkUrl;
+        c->engine->m_hyperlinkIntent = 0;
+        c->engine->m_hyperlinkContextGeneration = 0;
+        c->engine->m_pendingHyperlinkText.clear();
+        c->engine->m_pendingHyperlinkUrl.clear();
+        emit c->engine->hyperlinkInsertionResult(
+            epoch, intent, generation, text, url, false,
+            "LibreOffice returned a malformed hyperlink receipt; unsaved state remains protected");
+      } else {
+        c->engine->m_hyperlinkReceiptPending = true;
+        QMetaObject::invokeMethod(c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_hyperlinkIntent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch && worker->m_hyperlinkIntent == intent)
+              worker->finishHyperlinkInsertion();
+          });
+        });
+      }
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -233,6 +265,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
     if (split > 0 && uno == ".uno:InsertBookmark")
       c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:HyperlinkDialog")
+      c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
@@ -591,6 +625,12 @@ void LibreOfficeWorker::close() {
   m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
+  m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
+  m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
+  m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
+  m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
+      m_hyperlinkSelectionBefore = -1;
+  m_hyperlinkParagraphBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -669,6 +709,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:InsertBookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark insertion requires the typed bookmark API");
+    return;
+  }
+  if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
+    emit editUnchanged(m_epoch, intent,
+                       "Hyperlink insertion requires the typed hyperlink API");
     return;
   }
   if (isTableSelectionCommand(uno)) {
@@ -788,6 +833,122 @@ void LibreOfficeWorker::finishBookmarkInsertion() {
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
   emit bookmarkInsertionResult(epoch, intent, name, inserted, error);
+}
+QString LibreOfficeWorker::hyperlinkContextError(const QString &expected,
+                                                 int cursor, int anchor,
+                                                 quint64 epoch) const {
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || expected.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return "Hyperlink insertion requires a current native text context";
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                         .object().value("success");
+  free(raw);
+  if (state != QJsonValue(false) && state != QJsonValue(QStringLiteral("false")))
+    return "Hyperlink insertion requires a verified writable document";
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = d->pClass->getSelectionType(d);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      ((start == -1 && end == -1) ||
+       (start == cursor && end == cursor && anchor == cursor));
+  const bool selected = selection == LOK_SELTYPE_TEXT && startOk && endOk &&
+      start == anchor && end == cursor && anchor != cursor;
+  if (!context.contains("content") || context.value("content").toString() != expected ||
+      cursor < 0 || cursor > expected.size() || anchor < 0 ||
+      anchor > expected.size() || d->pClass->getA11yCaretPosition(d) != cursor ||
+      (!collapsed && !selected))
+    return "The text selection changed before hyperlink insertion; choose the action again";
+  return {};
+}
+void LibreOfficeWorker::insertHyperlink(const QString &text, const QString &url,
+                                        const QString &expected, int cursor,
+                                        int anchor, quint64 contextGeneration,
+                                        quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Hyperlink insertion rejected before mutation");
+    emit hyperlinkInsertionResult(epoch, intent, contextGeneration, text, url,
+                                  false, reason);
+  };
+  if (const auto error = hyperlinkInputError(text, url); !error.isEmpty()) {
+    reject(error); return;
+  }
+  if (!contextGeneration || !m_hyperlinkEnabled || !m_imageViewWritable ||
+      m_hyperlinkIntent) {
+    reject("Hyperlink insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = hyperlinkContextError(expected, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error); return;
+  }
+  if (anchor != cursor) {
+    const auto first = qMin(anchor, cursor);
+    const auto count = qAbs(anchor - cursor);
+    if (expected.mid(first, count) != text) {
+      reject("Selected-text hyperlink insertion must preserve the current text");
+      return;
+    }
+  }
+  auto *d = m_document.get();
+  m_pendingHyperlinkText = text;
+  m_pendingHyperlinkUrl = url;
+  m_hyperlinkContextGeneration = contextGeneration;
+  m_hyperlinkIntent = intent;
+  m_hyperlinkReceiptPending = false;
+  m_hyperlinkUndoBefore = historyCount(false);
+  m_hyperlinkParagraphBefore = paragraphSnapshot();
+  m_hyperlinkCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_hyperlinkSelectionBefore = d->pClass->getSelectionType(d);
+  invalidateTableTextContext();
+  const auto arguments = hyperlinkArguments(text, url);
+  d->pClass->postUnoCommand(d, ".uno:SetHyperlink", arguments.constData(), true);
+}
+void LibreOfficeWorker::finishHyperlinkInsertion() {
+  if (!m_hyperlinkIntent || !m_document) return;
+  const auto epoch = m_epoch;
+  const auto intent = m_hyperlinkIntent;
+  const auto generation = m_hyperlinkContextGeneration;
+  const auto text = m_pendingHyperlinkText;
+  const auto url = m_pendingHyperlinkUrl;
+  const int undoAfter = historyCount(false);
+  const bool inserted = m_hyperlinkUndoBefore >= 0 &&
+                        undoAfter > m_hyperlinkUndoBefore;
+  QString error;
+  if (!inserted) {
+    const bool unchanged = undoAfter == m_hyperlinkUndoBefore &&
+        paragraphSnapshot() == m_hyperlinkParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_hyperlinkCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_hyperlinkSelectionBefore;
+    if (unchanged) {
+      error = "LibreOffice rejected hyperlink insertion without changing the document";
+      emit editUnchanged(epoch, intent, error);
+    } else {
+      error = "LibreOffice did not confirm hyperlink insertion; unsaved state remains protected";
+    }
+  }
+  m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
+  m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
+  m_hyperlinkReceiptPending = false;
+  m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
+      m_hyperlinkSelectionBefore = -1;
+  m_hyperlinkParagraphBefore.clear();
+  emit hyperlinkInsertionResult(epoch, intent, generation, text, url,
+                                inserted, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

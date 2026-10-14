@@ -56,6 +56,7 @@ signals:
   void insertImageRequested();
   void insertTableRequested();
   void insertBookmarkRequested();
+  void insertHyperlinkRequested();
   void goToPageRequested();
   void findRequested();
   void shortcutConflict(QString existing, QString rejected);

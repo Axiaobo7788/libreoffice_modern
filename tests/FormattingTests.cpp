@@ -1,6 +1,7 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
 #include "engine/BookmarkActions.h"
+#include "engine/HyperlinkActions.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -496,6 +497,196 @@ private slots:
                                 QByteArray(R"({"bookmarks":[{}]})"),
                                 QByteArray(R"({"bookmarks":"wrong"})")})
       QVERIFY(!parseBookmarkCatalogue(payload).error.isEmpty());
+  }
+  void hyperlinkActionsValidation() {
+    using namespace lm;
+    QVERIFY(hyperlinkInputError(QStringLiteral("LM Link 中文"),
+                                "https://example.com/lm?x=1#frag").isEmpty());
+    for (const auto &url : {QString(), QStringLiteral("example.com"),
+                            QStringLiteral("ftp://example.com/file"),
+                            QStringLiteral("https:///missing-host"),
+                            QStringLiteral("https://example.com/\n")})
+      QVERIFY2(!hyperlinkInputError("text", url).isEmpty(), qPrintable(url));
+    QVERIFY(!hyperlinkInputError(QString(), "https://example.com").isEmpty());
+    QVERIFY(!hyperlinkInputError(QString(MaximumHyperlinkTextBytes + 1,
+                                         QLatin1Char('a')),
+                                 "https://example.com").isEmpty());
+    QVERIFY(!hyperlinkInputError("text", "https://" +
+                                 QString(MaximumHyperlinkUrlBytes, QLatin1Char('a')) +
+                                 ".example").isEmpty());
+    const auto arguments = QJsonDocument::fromJson(hyperlinkArguments(
+        QStringLiteral("LM Link 中文"),
+        QStringLiteral("https://example.com/lm?x=1#frag"))).object();
+    QCOMPARE(arguments.size(), 2);
+    QCOMPARE(arguments.value("Hyperlink.Text").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(arguments.value("Hyperlink.Text").toObject().value("value"),
+             QJsonValue(QStringLiteral("LM Link 中文")));
+    QCOMPARE(arguments.value("Hyperlink.URL").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(arguments.value("Hyperlink.URL").toObject().value("value"),
+             QJsonValue("https://example.com/lm?x=1#frag"));
+  }
+  void hyperlinkWorkflow_data() {
+    QTest::addColumn<bool>("selected");
+    QTest::newRow("collapsed-cursor") << false;
+    QTest::newRow("selected-text") << true;
+  }
+  void hyperlinkWorkflow() {
+    QFETCH(bool, selected);
+    open("mixed script formatting.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll()
+                                                               : QByteArray();
+    };
+    const auto source = owned;
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    auto *action = commands->get("writer.insertHyperlink");
+    QVERIFY(action && action->uno == ".uno:HyperlinkDialog" &&
+            action->shortcut == "Ctrl+K" && !action->checkable &&
+            !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:HyperlinkDialog"), QString("enabled"));
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::hyperlinkInsertionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/hyperlink-" +
+        (selected ? "selected" : "collapsed") + " owned 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt", session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool()); owned = target;
+
+    key(1028 | 0x2000); // Last paragraph, start.
+    if (selected) {
+      key(1029);             // End of the last paragraph.
+      key(1028 | 0x1000);    // Shift+Home: real backward text selection.
+      QTRY_VERIFY(session->textSelectionValid());
+    }
+    QTRY_VERIFY(action->enabled && session->hyperlinkInsertionAvailable());
+    const QString display = selected ? session->hyperlinkSelectionText()
+                                     : QStringLiteral("LM Link 中文");
+    QVERIFY(!display.isEmpty());
+    const QString url = selected ? QStringLiteral("https://example.org/selected")
+                                 : QStringLiteral("https://example.com/lm?x=1#frag");
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(generation > 0);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/hyperlink-" +
+          (selected ? "selected-" : "collapsed-") + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        const auto destination = evidence + "/" + QFileInfo(path).fileName();
+        QVERIFY(!QFile::exists(destination) || QFile::remove(destination));
+        QVERIFY(QFile::copy(path, destination));
+      }
+    };
+    savePhase("baseline");
+    QVERIFY(!session->insertHyperlink(display, url, epoch - 1, generation));
+    QVERIFY(!session->insertHyperlink(display, url, epoch, generation - 1));
+    QVERIFY(!session->insertHyperlink(display, "ftp://example.com/file", epoch,
+                                      generation));
+    session->command(".uno:HyperlinkDialog");
+    session->command(".uno:SetHyperlink", lm::hyperlinkArguments(display, url));
+    QVERIFY(!session->dirty() && !session->hyperlinkInsertionPending());
+    if (selected)
+      QVERIFY(!session->insertHyperlink(display + " changed", url, epoch,
+                                        generation));
+
+    const auto count = finished.size();
+    const auto receiptCount = results.size();
+    QVERIFY(session->insertHyperlink(display, url, epoch, generation));
+    QVERIFY(session->hyperlinkInsertionPending() && !action->enabled);
+    QVERIFY(!session->insertHyperlink(display, url, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 10000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toULongLong(), generation);
+    QCOMPARE(finished.last()[2].toString(), display);
+    QCOMPARE(finished.last()[3].toString(), url);
+    QVERIFY2(finished.last()[4].toBool(), qPrintable(finished.last()[5].toString()));
+    QVERIFY(finished.last()[5].toString().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt = QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:SetHyperlink"));
+    QCOMPARE(receipt.value("success"), QJsonValue(false));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier(); savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier(); savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened");
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_hyperlink.py"),
+                     display, url};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/hyperlink readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(".uno:HyperlinkDialog"), QString("disabled"));
+    emit session->commandState(".uno:HyperlinkDialog", "enabled");
+    QVERIFY(!action->enabled && !session->hyperlinkInsertionAvailable());
+    QVERIFY(!session->insertHyperlink("readonly", "https://example.com",
+                                     session->documentEpoch(),
+                                     session->textContextGeneration()));
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
+  void hyperlinkCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->hyperlinkInsertionAvailable());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::hyperlinkInsertionFinished);
+    QVERIFY(session->insertHyperlink("crash", "https://example.com/crash",
+                                    session->documentEpoch(),
+                                    session->textContextGeneration()));
+    QVERIFY(session->hyperlinkInsertionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(finished.size(), 1); QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(!session->hyperlinkInsertionPending() &&
+            !session->hyperlinkInsertionAvailable());
+    const auto recovered = work.path() + "/fresh hyperlink recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->hyperlinkInsertionAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
   }
   void bookmarkWorkflow() {
     open("mixed script formatting.odt"); key(1028 | 0x2000);

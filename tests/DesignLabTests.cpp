@@ -1898,6 +1898,96 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicHyperlinkWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::addColumn<bool>("selected");
+    QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0 << false;
+    QTest::newRow("insert-menu-return") << QString("insert-menu-return") << 1 << false;
+    QTest::newRow("ctrl-k-selected") << QString("ctrl-k-selected") << 2 << true;
+  }
+  void classicHyperlinkWorkflow() {
+    QFETCH(QString,mode);QFETCH(int,activation);QFETCH(bool,selected);
+    configure(0,activation,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI hyperlink "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered),
+        finished(session.get(),&lm::DocumentSession::hyperlinkInsertionFinished);
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("hyperlink-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      if(auto *dialog=window->findChild<QObject *>("hyperlinkInsertionDialog"))QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    if(selected){QTest::keyClick(window,Qt::Key_End);QTest::keyClick(window,Qt::Key_Home,Qt::ShiftModifier);QTRY_VERIFY(session->textSelectionValid());}
+    auto *action=commands->get("writer.insertHyperlink");QVERIFY(action && action->uno==".uno:HyperlinkDialog" && action->shortcut=="Ctrl+K");
+    QTRY_VERIFY(action->enabled && session->hyperlinkInsertionAvailable());
+    auto *button=findItem("tool-writer.insertHyperlink");QVERIFY(button && button->isEnabled());
+    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
+    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
+      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
+      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
+      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Hyperlink..."));
+    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    const auto openInsert=[&]{
+      if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
+      else{pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;
+        QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
+    };
+    const auto openHyperlinkMenu=[&](QQuickItem *&entry){
+      openInsert();auto *list=findItem("classicMenuEntries");QVERIFY(list);entry=nullptr;
+      for(int i=0;i<list->property("count").toInt() && !entry;++i){list->setProperty("currentIndex",i);QCoreApplication::processEvents();auto *candidate=list->property("currentItem").value<QQuickItem *>();if(candidate && candidate->objectName()=="classic-menu-entry-writer.insertHyperlink")entry=candidate;}
+      QVERIFY(entry);
+    };
+    capture("classic-hyperlink-control-"+mode);const auto triggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(button);
+    else if(activation==1){QQuickItem *entry=nullptr;openHyperlinkMenu(entry);auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);auto *list=findItem("classicMenuEntries");list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);}
+    else{document->forceActiveFocus();QTest::keyClick(window,Qt::Key_K,Qt::ControlModifier);}
+    auto *dialog=window->findChild<QObject *>("hyperlinkInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertHyperlink"));
+    auto *textField=findItem("hyperlinkInsertionText"),*urlField=findItem("hyperlinkInsertionUrl");QVERIFY(textField && urlField);
+    accessible=QAccessible::queryAccessibleInterface(textField);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Hyperlink text"));
+    auto *urlAccessible=QAccessible::queryAccessibleInterface(urlField);QVERIFY(urlAccessible);QCOMPARE(urlAccessible->text(QAccessible::Name),QString("Hyperlink URL"));
+    QString display;
+    if(selected){
+      display=session->hyperlinkSelectionText();QVERIFY(!display.isEmpty());QCOMPARE(textField->property("text").toString(),display);QVERIFY(textField->property("readOnly").toBool());QTRY_VERIFY(urlField->hasActiveFocus());
+    }else{
+      display=QStringLiteral("UI Link 中文 ")+mode;QTRY_VERIFY(textField->hasActiveFocus());QGuiApplication::clipboard()->setText(display);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(textField->property("text").toString(),display);
+      QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(urlField->hasActiveFocus());
+    }
+    const auto url=QString("https://example.com/ui/")+mode;
+    QGuiApplication::clipboard()->setText(url);QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(urlField->property("text").toString(),url);capture("classic-hyperlink-dialog-"+mode);
+    const auto count=finished.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(),count+1,10000);QVERIFY2(finished.last()[4].toBool(),qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());capture("classic-hyperlink-applied-"+mode);
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    if(activation==0){
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto readonlyBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
+      QQuickItem *entry=nullptr;openHyperlinkMenu(entry);QVERIFY(!entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      auto *list=findItem("classicMenuEntries");list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-hyperlink-readonly");
+    }
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

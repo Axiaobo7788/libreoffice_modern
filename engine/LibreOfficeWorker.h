@@ -32,6 +32,10 @@ public:
                const QString &text = {}, int cursor = -1);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void insertHyperlink(const QString &text, const QString &url,
+                       const QString &expectedText, int cursor, int anchor,
+                       quint64 contextGeneration, quint64 epoch,
+                       quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -87,6 +91,9 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
+                                quint64 contextGeneration, QString text,
+                                QString url, bool inserted, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -114,6 +121,15 @@ private:
   int m_bookmarkUndoBefore = -1, m_bookmarkCursorBefore = -1;
   int m_bookmarkSelectionBefore = -1;
   QByteArray m_bookmarkParagraphBefore;
+  void finishHyperlinkInsertion();
+  QString hyperlinkContextError(const QString &expected, int cursor, int anchor,
+                                quint64 epoch) const;
+  bool m_hyperlinkEnabled = false, m_hyperlinkReceiptPending = false;
+  QString m_pendingHyperlinkText, m_pendingHyperlinkUrl;
+  quint64 m_hyperlinkIntent = 0, m_hyperlinkContextGeneration = 0;
+  int m_hyperlinkUndoBefore = -1, m_hyperlinkCursorBefore = -1;
+  int m_hyperlinkSelectionBefore = -1;
+  QByteArray m_hyperlinkParagraphBefore;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;
