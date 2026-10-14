@@ -993,3 +993,23 @@ Track recording 开启后的状态变化可以观察，但打开文档时的初�
 没有伪造 Record toggle；批量决定、过滤、多作者、保护/复杂 revision、完整 Manage dialog、Comment
 edit/reply/resolve 与 native balloon parity 继续 PARKED / DEFERRED。该 Feature 只说明已有单条修订的
 导航与决定普通工作流闭合，完整 Review、Classic 和 Writer 仍为 **PARTIAL**。
+
+### Comment edit/reply native contract preflight — 2026-10-15
+
+固定 Writer 25.8.3.2 的 `svx/sdi/svx.sdi` 与 `sw/sdi/swriter.sdi` 分别证明
+`.uno:EditAnnotation` 使用 `Id/Author/Date/Text/Html/PositionX/PositionY`，`.uno:ReplyComment`
+使用 `Id/Text/Html`；两条 handler 都要求按 exact uint32 id 找到已实例化的原生 `SwAnnotationWin`。
+真实 runtime 在 tiled / non-tiled、valid id、正文/锚点点击与 active/no-argument 组合下均不能为 Reply
+建立该 target，因此 Reply 始终 no-op，catalogue、dirty 与 history 不变。
+
+EditAnnotation 可以按 valid id 修改权威 catalogue，设置 dirty、增加一条 Undo history，并在 ODT 保存重开
+后保留内容；但 `.uno:Undo` state 始终 disabled，标准 Undo receipt 与 LOK Ctrl+Z 回退都无法撤销该修改，
+重复相同文本还会继续增加 history。原生 `LoadReadonly=true` fixture 已报告 readonly 时，raw
+EditAnnotation 仍然修改正文、dirty 与 history。应用层 guard 可以拒绝 readonly，却不能安全补造缺失的
+document Undo/Redo，也不能以固定 `success=false` receipt 判断 mutation。
+
+因此本预检没有暴露 Edit 或 Reply UI，两项进入 **PARKED**：只有固定 runtime/upstream 提供稳定 target、
+document Undo/Redo 与 readonly 语义后才恢复。ignored 法证摘要位于
+`.local/comment-edit-reply-preflight-2026-10-15/verification.json`（SHA256
+`b4e0456c2b8e2f5d37cf8b6d670c14e8cb9c29034913738ef8da6193db90823f`）；完整 Review、Classic 和
+Writer 继续 **PARTIAL**。

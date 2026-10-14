@@ -71,7 +71,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 当前 Milestone 的 automatic notes、named bookmark、web hyperlink 与 bookmark page-number reference 已有
 普通 v1 闭环；高级管理/保护/其它引用格式作为独立 Advanced 延期，不继续用 90→95 阻塞新能力。
 
-**Active Milestone：Comments and revision become genuinely usable。**
+**上一 Milestone（PARTIAL / PARKED）：Comments and revision become genuinely usable。**
 
 **Current Product Batch：comment and revision visibility and management。**
 
@@ -94,10 +94,23 @@ mouse/Return、focus/Accessible、readonly、stale、Undo/Redo、save/reopen、h
 不变以及 mouse/Space/focus/Accessible。该历史 Feature 本身不代表气泡视觉、编辑/删除/reply/resolve；
 后续 Track Changes v1 的独立边界见上文及 parity。
 
-**Highest READY：Comment edit/reply native contract preflight。** resolve 已证明依赖原生 annotation
-window context 并进入 PARKED；Track recording 的 initial checked state 也不可观察。下一步先从固定
-Writer 25.8.3.2 源码、真实 catalogue/callback/history 和受控 ODF 确定 edit/reply 是否存在可独立闭合的
-typed target identity 与保存契约；证据不足时继续 PARKED，不复用 Delete 或 Track Changes 参数猜测。
+Comment edit/reply native contract preflight 已完成并进入 **PARKED**。固定源码已确认两条命令的
+`Id/Text/Html` 参数和 annotation-window 依赖；真实 runtime 中 Reply 在 tiled / non-tiled、valid id、
+正文/锚点点击与 active/no-argument 下均无操作。Edit 可按 valid id 修改、置 dirty、增加 `UndoCount`
+并保存重开，但 `.uno:Undo` 与 Ctrl+Z 原生回退均无法撤销，`.uno:Undo` state 仍为 disabled；同文编辑
+还会新增 history。更严重的是原生 `LoadReadonly=true` fixture 报告 readonly 后，raw EditAnnotation 仍
+可修改正文和 history。应用层可以拒绝 readonly，却不能安全补造原生 Undo/Redo，因此不暴露伪完整 UI。
+证据：`.local/comment-edit-reply-preflight-2026-10-15/verification.json`（SHA256
+`b4e0456c2b8e2f5d37cf8b6d670c14e8cb9c29034913738ef8da6193db90823f`）。
+
+**Active Milestone：Page structure entry becomes genuinely usable。**
+
+**Current Product Batch：header and footer structure entry。**
+
+**Highest READY：Writer Header/Footer native state and mutation contract preflight。** 先从固定 Writer
+25.8.3.2 菜单/SDI/handler、真实 state callback 与受控 ODF 确定默认页样式下的 typed command、
+checked/readonly、Undo/Redo、dirty、save/reopen 和样式影响边界；证据不足即 PARKED，不猜 page-style
+参数，也不把已有 Page Break 当成 Header/Footer 完成。
 
 ## 最新 Feature 验证摘要
 
@@ -130,7 +143,8 @@ Track Changes 产品提交 `36ee595`：
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
-| READY | Comment edit/reply native contract preflight | 核对固定源码、target identity、callback/catalogue/history 与 ODF 保存边界；证据不足即 PARKED |
+| PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
+| READY | Writer Header/Footer native contract preflight | 核对固定源码、默认页样式 state、typed mutation、history、readonly 与 ODF 保存边界；证据不足即 PARKED |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -162,9 +176,10 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 ## Remainder Audit
 
 战略复盘：Comments 已闭合插入、真实 catalogue/list/navigation 与单条删除；Track Changes 已闭合
-现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。用户仍不能编辑/reply/resolve
-批注，也没有可安全显示初始状态的 Track recording toggle，因此 Milestone 继续 PARTIAL。当前三个产品
-瓶颈是 comment management、Track recording/state、page/header/footer 文档结构入口；完整 Classic Human
-视觉验收是独立门禁。当前仍有 machine-actionable READY：Comment edit/reply native contract preflight。
-Reviewer、Human 视觉、Save As、Merge、resolve 与 Track recording 的 PARKED 边界均不阻塞该预检；
-push 或 CI SUCCESS 不是自治完成。
+现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。edit/reply/resolve 和 Track
+recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
+因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page/header/footer 文档结构入口。当前三个产品瓶颈是
+header/footer 结构、comment management upstream contract、Track recording state；完整 Classic Human 视觉
+验收是独立门禁。当前仍有 machine-actionable READY：Writer Header/Footer native contract preflight。
+Reviewer、Human 视觉、Save As、Merge 与 Review PARKED 边界均不阻塞该预检；push 或 CI SUCCESS 不是
+自治完成。
