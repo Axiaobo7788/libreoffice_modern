@@ -1,94 +1,94 @@
-# LibreOffice Modern — Agent 入口
+# LibreOffice Modern — Agent entry
 
-当前产品目标：在已有 Qt Quick/QML + C++ + 独立 LibreOfficeKit helper 上，
-忠实复刻 **LibreOffice Writer 25.8.3.2 Classic / Standard Toolbar UI**。
-使用官方资源、真实行为和截图；不凭印象设计、不提前现代化、不从零重写。
-LO Modern/MD3 保留为实验皮肤。未验证命令 disabled，fixture 不计真实功能。
-架构状态 **ACCEPT WITH CONDITIONS**，不是完整 Writer 或可发行版本。
+## Product and architecture contract
 
-## 启动与恢复
+The current product goal is to reproduce **LibreOffice Writer 25.8.3.2 Classic / Standard Toolbar UI** faithfully on the existing Qt Quick/QML + C++ + isolated LibreOfficeKit helper architecture.
 
-1. 读取本文件，执行 `git status --short --branch`、`git rev-parse HEAD`、
-   `git worktree list --porcelain`；先保护未知修改和正在运行的任务。
-2. 读取 [STATE](docs/agent/STATE.md)、[ROADMAP](docs/agent/ROADMAP.md) 和
-   [自治协议](docs/agent/AUTONOMY.md)；运行 `python3 scripts/agent/check-handoff.py`。
-3. 联网任务重新 `git fetch origin` 后再核对引用。STATE 是带日期的快照，
-   实际 Git/源码/证据优先；缺失的本地证据必须报告，不能用聊天摘要补成 PASS。
-4. 按当前任务读取技术文档、复核证据。仓库健康确认后先恢复 STATE 声明的当前 Milestone，
-   再选择最高价值 READY 产品任务；治理/整理不是恢复后的默认工作。`HUMAN_DIRECTED` 完成 Human
-   指定 WHAT 后交付；`AUTONOMOUS_DEVELOPMENT` 中普通 Task 完成后默认重新调度而不是结束。
-   临时 bounded maintenance 只暂时提高该任务优先级，完成后恢复长期自治，除非 Human 明确要求
-   stop/pause/only-this-task，或全局停止条件成立。资源结束时保存可恢复状态，不声称退出后自动运行。
+- Agents MUST use official resources, observed runtime behavior, source evidence, and real screenshots.
+- Agents MUST NOT redesign Classic from memory, modernize it early, replace the architecture, or restart from scratch.
+- LO Modern and MD3 MAY remain experimental skins, but MUST NOT change Classic acceptance.
+- An unverified command MUST remain disabled. A fixture MUST NOT be reported as real Writer functionality.
+- Architecture status remains **ACCEPT WITH CONDITIONS**. Classic and Writer remain **PARTIAL** until their own exit criteria are met.
+- The engineering investigation boundary MAY expand when evidence requires it. The product boundary MUST NOT expand without Human direction.
 
-## 自治收敛摘要
+## Recovery contract
 
-自治模式按 **Task → Feature → Milestone** 三层判断完成度：Task 只闭合一个有限工程问题；
-Feature 必须闭合对应用户工作流及必要失败边界；Milestone 才代表一个阶段性产品目标达到约定
-验收。Task `DONE` 不等于 Feature/Milestone 完成，也不等于自治会话应结束。
+Every new session MUST recover from repository facts before changing the product:
 
-受阻任务进入 `PARKED` 并记录精确 blocker 与恢复条件；Human/device/external gate 只阻塞依赖它的
-claim/action，其他已授权机器工作继续。下一任务按产品价值、依赖解锁、缺口严重度、可验证性、
-等待时间（aging）与风险/成本综合排序，避免连续挑选低风险视觉/治理小项而饿死高价值功能。
-每完成约 4–6 个有效自治 Task 或一个 Feature，执行一次战略复盘并重新排序。
+1. Read this file and run `git status --short --branch`, `git rev-parse HEAD`, and `git worktree list --porcelain`.
+2. Protect unknown changes and running work. The agent MUST NOT use `git clean -fdx` or overwrite an unknown checkout.
+3. Read [STATE](docs/agent/STATE.md), [ROADMAP](docs/agent/ROADMAP.md), and [AUTONOMY](docs/agent/AUTONOMY.md).
+4. Run `python3 scripts/agent/check-handoff.py`.
+5. A network or remote-write task MUST run `git fetch origin` and re-check refs. STATE is a dated snapshot; Git, source, runtime, and evidence take precedence.
+6. Missing ignored evidence MUST be reported as missing or PARTIAL. Chat history MUST NOT be used to manufacture PASS evidence.
+7. After repository health is understood, the agent MUST resume the Active Milestone and highest-value READY product work. Recovery, governance, documentation, and test cleanup MUST NOT become the default Milestone.
 
-准备结束自治批次前，必须盘点整个已授权方向的 machine-actionable remainder，而不只检查当前
-Task。只在没有高价值 READY 工作、剩余工作全部依赖 Human/device/external、出现系统性安全/
-正确性风险、连续迭代没有新增有效证据，或会话/环境资源耗尽时结束。详细规则见
-[自治协议](docs/agent/AUTONOMY.md)。
+In `HUMAN_DIRECTED` mode, complete the Human-specified WHAT and hand it back. In `AUTONOMOUS_DEVELOPMENT`, Task Done MUST trigger re-planning. A bounded maintenance task temporarily changes priority only; after it closes, the agent MUST return to the Active Milestone unless the Human explicitly says stop, pause, only this task, or changes the product direction.
 
-## 源码与事实来源
+## Task, Feature, Product Batch, and Milestone
 
-- `main.cpp`、`qml/Main.qml`：应用及同一 Shell；`qml/components/`：语义组件。
-- `engine/`：runtime、IPC、helper；`document/`：渲染、输入、编辑/保存状态。
-- `commands/CommandRegistry.cpp`、`models/`：唯一真实命令映射及惰性模型。
-- [Classic parity](docs/ui/classic-parity.md)、[官方参考](docs/ui/classic-reference.md)、
-  [命令覆盖](docs/ui/command-coverage.csv)、[布局/皮肤/密度](docs/ui/layout-system.md)。
-- [架构 ADR](docs/decisions/ADR-001-ui-framework.md)、
-  [边界 ADR](docs/decisions/ADR-002-runtime-and-ui-boundaries.md)、
-  [v2 验收](docs/integration-review-v2.md)、[图标试验](docs/ui/classic-iteration-01.md)。
-- [开发验证](docs/validation-development.md)、[runtime 契约](docs/runtime-contract.md)、
-  [helper 生命周期](docs/helper-lifecycle.md)、[截图发布](docs/ui/evidence-publishing.md)。
+- **Task Done** closes one bounded engineering problem. It does not complete a Feature, Product Batch, Milestone, or autonomous session.
+- **Feature Done** requires a real user workflow and its necessary state, input, failure, readonly, history, save/reopen, UI, focus, and accessibility boundaries as applicable.
+- **Product Batch** groups roughly 2–4 related user capabilities for one checkpoint and avoids repeating the strong gate for every Task.
+- **Milestone Done** requires the defined Features to meet their exit criteria, or explicit Human acceptance of exclusions.
+- A blocked item MUST be recorded as `PARKED` with `REASON`, attempted safe paths, and `RESUME WHEN`. `PARKED` MUST NOT stop independent READY work.
+- P0/P1 defects MUST be closed when they affect the current Feature. P2/P3 items MAY be `DEFERRED` when their opportunity cost exceeds a new 0→70 capability.
 
-## 分支与权限
+After roughly 4–6 effective Tasks or one Feature, the agent SHOULD perform a short Strategic Review for user capability gained, workstream starvation, easy-task bias, top product bottlenecks, and Milestone marginal return. The review MUST lead back to execution.
 
-`main` 是 Qt/QML/C++/LibreOfficeKit 正式开发主线；`archive/flutter-prototype` 是
-Flutter 最终归档；`ui-previews` 是独立 orphan 精选视觉证据。日常自治开发默认
-使用 main，只有危险实验、大规模重构或明确 PR 工作才临时隔离，不逐任务建分支/worktree/PR。
-已验证成果在敏感检查、必要回归、重新 fetch 和 FF/竞争核对通过后，可正常推送 main。
-主线最终收敛已完成：远端长期只保留 main、archive/flutter-prototype、ui-previews；
-退休分支已在最终 main CI 成功后按审计清理。该历史授权不推广到未经审查的新分支或资产。
-PR #1 已 MERGED，保留历史，
-不 reopen、删除或创建重复迁移 PR。详情见 [收敛记录](docs/agent/git-governance.md)。
-**禁止 force-push、历史重写、覆盖未知修改、删除 tag/历史提交对象或发布 Release**。
-远端非 FF、未知竞争或权限冲突停止相关写入。资源结束保存交接，不声称后台持续运行。
-后续用户明确授权可以改变任务边界，不能被旧文档静默撤销。
+## Sources of truth
 
-保护旧 Flutter checkout 的 8 tracked + 2 untracked；正式 archive 的 `56e05c2` 已包含
-全部十文件，并与原始哈希/隔离恢复匹配，身份见 STATE；不得把该归档合入 Qt 代码。
-不覆盖旧 checkout，不使用 `git clean -fdx` 清未知资产。已有 baseline worktree
-的 CMake 测量修改也须保留。截图只用受控文档/fixtures；日志、runtime、私聊和
-个人文件留 ignored `.local/`，不得提交凭据或新增通信授权。
+- Application entry: `main.cpp`, `qml/Main.qml`; semantic UI components: `qml/components/`.
+- Runtime, IPC, helper: `engine/`; rendering/input/edit/save state: `document/`.
+- Real command mapping: `commands/CommandRegistry.cpp`; lazy models: `models/`.
+- Product evidence: [Classic parity](docs/ui/classic-parity.md), [official reference](docs/ui/classic-reference.md), [command coverage](docs/ui/command-coverage.csv), [layout/skin/density](docs/ui/layout-system.md).
+- Architecture: [ADR-001](docs/decisions/ADR-001-ui-framework.md), [ADR-002](docs/decisions/ADR-002-runtime-and-ui-boundaries.md), [v2 review](docs/integration-review-v2.md).
+- Validation: [development validation](docs/validation-development.md), [runtime contract](docs/runtime-contract.md), [helper lifecycle](docs/helper-lifecycle.md), [evidence publishing](docs/ui/evidence-publishing.md).
 
-## 常用验证
+Agents MUST update the existing STATE, ROADMAP, parity, and coverage sources. They MUST NOT create a parallel command registry, status ledger, or governance framework.
 
-先按 [四级验证预算](docs/agent/AUTONOMY.md#validation-budgettask--feature--product-batch--high-risk) 选择范围：
-`python3 scripts/agent/validation-plan.py --base <verified-source>`。普通 Task 使用 Qt Test 函数级
-验证和增量 target；普通 Feature 使用相关 suite + Shared Core Smoke；2–4 个能力组成 Product Batch
-后统一做相关强验证、FF push/CI。以下全量命令用于 Milestone/高风险或新目录恢复，不是每个
-Task/Feature 默认流程。
+## Git, evidence, and permission contract
+
+`main` is the Qt/QML/C++/LibreOfficeKit development line. `archive/flutter-prototype` is the final Flutter archive. `ui-previews` is the independent orphan visual-evidence branch. Daily autonomous work MUST use `main`; temporary branches/worktrees are reserved for hazardous experiments, large refactors, or explicit PR work.
+
+Validated work MAY be fast-forward pushed to `main` after relevant validation, sensitive-content review, final diff review, a fresh fetch, and a competition check. Agents MUST NOT force-push, rewrite history, overwrite unknown changes, delete tags or unknown assets, publish a Release, reopen PR #1, or create a duplicate migration PR. A non-fast-forward, unknown competing commit, or permission conflict MUST stop only the affected remote write.
+
+The legacy Flutter checkout has 8 tracked and 2 untracked protected files; archive commit `56e05c2` contains the verified ten-file recovery. Agents MUST NOT overwrite that checkout or merge the archive into Qt. Existing baseline-worktree measurements and ignored `.local/` evidence MUST also be preserved.
+
+Screenshots MUST use controlled documents or fixtures. Credentials, private chats, personal documents, runtime binaries, and forensic logs MUST remain ignored. Negative evidence MUST be preserved; a later PASS does not erase an earlier crash, timeout, race, stall, or contradictory result.
+
+## Commit contract
+
+Commit subjects MUST use English Conventional Commits.
+
+Examples:
+
+- `feat(writer): add comment navigation`
+- `fix(save): preserve document identity`
+- `test(comments): cover stale navigation results`
+- `docs(agent): record validation evidence`
+
+Agents MUST NOT rewrite existing history solely to normalize commit-message language. Human-facing and project-status documentation MAY remain in Chinese.
+
+## Validation contract
+
+The validation budget in [AUTONOMY](docs/agent/AUTONOMY.md#validation-budget) MUST be chosen by blast radius rather than commit count. `python3 scripts/agent/validation-plan.py --base <verified-source>` is advisory; it is not a completion oracle.
+
+Task gates SHOULD use affected Qt Test functions and nearby failure paths. Feature gates MUST use the complete related suite plus Shared Core Smoke and representative evidence. Product Batch checkpoints MUST add related DPR/recovery evidence and exact-head CI. Milestone or HIGH-RISK changes MUST run the strong gate required by their actual impact.
+
+Data correctness, save/dirty/identity, runtime/IPC/helper lifecycle, profile/personal-data safety, IME, document lifecycle, shared command/state, rendering/cache, shared QML/layout/skin/resources, security/privacy, crash, and hang changes MUST NOT be downgraded for speed. Tests MUST NOT be skipped, deleted, weakened, retried until green, or hidden behind warning suppression.
+
+The registered strong gate uses CTest resource isolation: private offscreen suites MAY run in parallel; Wayland/DBus/Fcitx tests MUST share the `lm_wayland_session` resource lock. The same build directory MUST have only one Ninja process. Full DPR1/DPR2 MAY run concurrently only with separate processes, profiles, evidence roots, and cleanup ownership.
 
 ```sh
 python3 scripts/agent/check-handoff.py
 cmake -S . -B out/migration-verification -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build out/migration-verification -j4
-# LM_LO_RUNTIME 必须由本机已验证 runtime 路径提供，不采用系统 26.8。
+# LM_LO_RUNTIME MUST point to the verified manifest-bound runtime, never system 26.8.
 LM_RUNTIME_REQUIRE_MANIFEST=1 QT_QUICK_CONTROLS_STYLE=Basic \
-  ctest --test-dir out/migration-verification --output-on-failure -j1
+  ctest --test-dir out/migration-verification --output-on-failure -j4
 LM_BUILD_DIR=out/migration-verification scripts/run-design-lab.sh --test
 python3 scripts/ui/publish-evidence.py --build-dir out/migration-verification --dry-run
 ```
 
-先按 [开发验证](docs/validation-development.md) 导出 `LM_LO_RUNTIME`，完整截图测试
-包含真实 Writer，也需要该 runtime。GUI 测试串行；同一构建目录只运行一个 Ninja。
-文档治理改动只做相关验证，未运行的应用回归写 NOT RUN，不沿用旧 PASS。
-ROADMAP Mermaid 的独立解析命令见 [治理验收](docs/agent/git-governance.md#治理验证与交接验收)。
+Documentation-only changes MUST report application build/GUI/CTest as NOT RUN. Historical PASS belongs only to its recorded source. Before final handoff, the agent MUST inspect the final diff and inventory all remaining machine-actionable work.

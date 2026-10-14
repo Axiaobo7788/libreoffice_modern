@@ -20,7 +20,7 @@ cmake --build out/validation -j4
 # 使用实际路径替换下面的示例；路径包含中文和空格也可。
 export LM_LO_RUNTIME='/path/to/validated/instdir'
 scripts/run-validation.sh
-ctest --test-dir out/validation --output-on-failure -j1
+ctest --test-dir out/validation --output-on-failure -j4
 
 # 可交互运行。文档和测试截图均为本项目生成，不读取个人文档。
 out/validation/libreoffice-modern --runtime "$LM_LO_RUNTIME" \
@@ -57,10 +57,11 @@ virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用
 不等于物理显示器或共享桌面长期稳定性验收。当前精确源码、日志和隔离 runner 在 STATE
 的 ignored evidence 索引；runner 未进入 CI，也没有声称新 clone 自动具备这套 GUI 环境。
 
-## 验证预算与函数级调用
+## Validation budget and function-level execution
 
-权威预算见 [AUTONOMY](agent/AUTONOMY.md#validation-budgettask--feature--product-batch--high-risk)。
-计划器只建议，不运行、skip 或过滤 CTest 注册，也不替代 evidence 判断：
+The normative budget is defined by [AUTONOMY](agent/AUTONOMY.md#validation-budget).
+The planner MUST remain advisory: it proposes commands but MUST NOT execute, skip, or
+filter registered tests, and MUST NOT replace evidence-based judgement.
 
 ```sh
 python3 scripts/agent/validation-plan.py --base <verified-source>
@@ -70,24 +71,32 @@ python3 scripts/agent/test-validation-plan.py
 python3 scripts/agent/test-validation-plan.py --retrospective-json
 ```
 
-2026-10-12 已用真实 Qt 6.11.2 binary 的 `-functions` 确认以下语法，并实际运行；不拆 executable：
+The following function-selection syntax was executed against the real Qt 6.11.2
+binaries on 2026-10-12. Agents SHOULD use it for Task gates instead of splitting an
+executable without measured benefit:
 
 ```sh
-# 已匹配的 build，未改 CMake 时仅增量构建。
+# Use the matched build; use an incremental build when CMake inputs did not change.
 cmake --build out/migration-verification --target formatting-tests design-lab-tests -j4
-# 首先在本次独立 ignored run-dir 生成 fixtures，并设置 LM_TEST_DOCUMENT 到该目录。
-# LM_LO_RUNTIME / LM_RUNTIME_REQUIRE_MANIFEST=1 使用已验证 runtime；不用系统 26.8。
+# Generate fixtures in a new ignored owned run directory and point LM_TEST_DOCUMENT there.
+# LM_LO_RUNTIME plus LM_RUNTIME_REQUIRE_MANIFEST=1 MUST select the verified runtime,
+# never the incompatible system 26.8 runtime.
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
   out/migration-verification/formatting-tests mixedScriptFontWorkflow registryFontWorkflow readOnlyRejectsFormatting
 LM_BUILD_DIR=out/migration-verification LM_DESIGN_EVIDENCE=<owned-run-dir>/ui \
   scripts/run-design-lab.sh --test classicMixedScriptFontSelectors
 ```
 
-环境、受控 fixtures 与专用 profile 仍必要；直接 binary 不自动运行 CTest fixture setup。
-各运行保存独立日志、不覆盖旧失败；真实 GUI 串行，单 build 目录一个 Ninja。
-函数级运行仍自动执行 init/cleanup；Design Lab 的 cleanup 保留 QML warnings 断言。
-编译时 LM_SOURCE_COMMIT 是配置 checkpoint，不保证等于当前 HEAD；增量运行记录实际
-source/patch/binary/runtime hash。未知或变化的依赖、失配资源或真实失败必须升级。
+Controlled fixtures, a dedicated profile, and the documented environment remain
+mandatory; invoking a test binary directly does not run CTest fixture setup. Every run
+MUST use a new evidence directory and MUST preserve earlier failures. One build directory
+MUST have only one Ninja process. Shared Wayland/DBus/Fcitx tests MUST use the registered
+resource lock; private offscreen tests MAY overlap after the isolation requirements below
+are satisfied. Function selection still runs Qt Test init/cleanup, and Design Lab cleanup
+MUST retain the QML warning assertion. `LM_SOURCE_COMMIT` is a configure checkpoint, not
+proof that the binary matches current HEAD; evidence MUST record the actual source, patch,
+binary, and runtime identities. Unknown dependencies, resource collisions, or new failures
+MUST upgrade or block the gate.
 
 回放的是以下真实 commit 相对 parent；不是重新运行这些历史产品，也不冒充当前 GUI PASS：
 
@@ -138,38 +147,67 @@ DPR1相关余量 **252.19s**、DPR2完整 **317.84s** 量级，避免一次重�
 执行 CTest 17/18，唯一失败为既有 Save As fingerprint；formatting 45/45、DPR1排除该函数88/88、
 DPR2完整89/89。策略改变频率，不降低 IPC/data-safety 门禁，也不清除负证据。
 
-## Shared Core Smoke 与资源隔离
+## Shared Core Smoke and resource isolation
 
-普通 Feature checkpoint 使用自己的完整相关 suite、代表交互与已有共享不变量 smoke；
-Milestone/HIGH 风险仍按强 Gate。复用原 Qt functions，不拆 executable、不另造 harness：
+A normal Feature checkpoint MUST run its complete related suite, representative
+interaction evidence, and the existing shared-invariant smoke. Milestone and HIGH-RISK
+changes MUST still pay the applicable strong gate. The smoke runner reuses existing Qt
+functions; agents MUST NOT create a parallel harness merely to shorten the gate:
 
 ```sh
-# 先进入受控 private GUI/DBus session；该脚本不创建桌面或操作个人 clipboard。
-# 提供匹配 LM_LO_RUNTIME、LM_RUNTIME_REQUIRE_MANIFEST=1，build 已存在。
+# Enter a controlled private GUI/DBus session first. This script does not create a desktop
+# and MUST NOT operate on the user's personal clipboard. Supply the verified manifest-bound
+# LM_LO_RUNTIME and an existing matched build.
 LM_SMOKE_GUI_ISOLATED=1 python3 scripts/agent/run-core-smoke.py \
   --build-dir out/migration-verification --output .local/new-owned-smoke
 ```
 
-脚本拒绝已有 evidence 目录/越界/符号链接，生成受控 fixtures，记录实际 HEAD、patch、binary hash、
-真实 Qt totals 与 wall-clock；失败不重试。依次复用 Foundation 保存/close保护、readonly identity、
-stop/restart，Writer commands/clipboard/Undo/Redo/save/reopen 与 Classic 鼠标格式后真实正文焦点。
-它只证明这些不变量，不判 Feature 完成或 Repository 全绿。`LM_SMOKE_GUI_ISOLATED` 是调用者声明，
-必须随 evidence 核对 private bus、compositor/Fcitx PID、owned profile/cleanup，不能当隔离自动证明。
+The runner MUST reject a pre-existing evidence directory, path escape, or symlink; it
+records actual HEAD, patch, binary hash, Qt totals, and wall-clock and MUST NOT retry a
+failure until green. It proves only the named shared invariants, not Feature completion or
+Repository Health. `LM_SMOKE_GUI_ISOLATED` is a caller assertion, not proof: evidence MUST
+confirm the private bus, compositor/Fcitx PIDs, owned profile, and cleanup.
 2026-10-13 source8854 smoke 实测 **25.33s**：Foundation5、Writer3、Design3 Qt totals全部通过；
 当前完整 baseline sourcef5 CTest **939.08s**。这两者覆盖不同，仅说明普通 checkpoint 可避免无关全量成本。
 
-本轮实际读取 CTest registration/源码并检查资源：
+The 2026-10-14 registration and source audit classifies resources as follows:
 
-| 范围 | 分类与执行边界 |
+| Scope | Classification and execution boundary |
 | --- | --- |
-| 同一 GUI/DBus/Fcitx 会话的 architecture/input/A11y/compiled app | MUST_SERIAL：焦点、clipboard、input method/session共享；当前 RUN_SERIAL不放宽，architecture虽未标serial仍按共享桌面串行执行 |
-| 两个 Python publisher/manifest safety | CAN_PARALLEL：各用TemporaryDirectory，无GUI/profile；实际CTest -j1与-j2均2/2，但0.53s→0.52s无实质收益，不为此改CMake |
-| offscreen logic/formatting/render/design-safety完整suite | UNKNOWN整套并行资格：部分有默认固定evidence路径，继承DBus/IME，尚无全suite并发证据；保留RUN_SERIAL，不凭单case放开 |
-| DPR1/2同一现有session/evidence root | MUST_SERIAL：会共享Fcitx/activation与可能相同保存路径；相同binary不是隔离证明 |
-| DPR1/2分别private DBus/KWin/Fcitx/XDG/evidence | 实测两独立private会话并发Go/Find/mouse各10/10、各18新PNG，实际DPR1/2、不同Fcitx PID、图像hash/尺寸/cleanup通过；仅这些functions允许，完整矩阵并行NOT RUN/不启用 |
+| architecture, Foundation, image/table, input, accessibility, compiled app on the shared GUI/DBus/Fcitx session | **MUST_SERIAL** through CTest `RESOURCE_LOCK lm_wayland_session`. Focus, clipboard, input method, and session state are shared. The lock serializes this group without globally blocking private offscreen work |
+| Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
+| design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
+| DPR1/2 using one existing session or evidence root | **MUST_SERIAL** because activation, Fcitx, output names, and cleanup ownership can collide |
+| full DPR1/2 in separate processes, profiles, and evidence roots | **CAN_PARALLEL** only under the exact isolation contract measured below. A shared root or unknown failure MUST disable the optimization |
 
-共享 visual matrix 仅在 shared QML/layout/skin/density/toolbar/focus依赖变化时全跑；Feature matrix
-只覆盖自身 desktop/narrow/readonly/keyboard/必要DPR，未改视觉依赖不重做所有历史功能图。
+Strong-gate timing evidence for source `5febd923` on 2026-10-14:
+
+```text
+BEFORE:
+CTest wall-clock: 1076.90s, sequential, 17/18; only the known Save As picker failure
+DPR strong gate: 288s DPR1 + 318s DPR2-excluding-picker = 606s sequential
+
+PARALLEL DPR EXPERIMENT:
+wall-clock: 317s
+DPR1: 95/96; the same known Save As picker failure remained visible
+DPR2 excluding that exact PARKED function: 95/95
+screenshots: 521 + 520; QML warnings: 0 + 0
+Coverage changed: NO
+Assertions weakened: NO
+Tests skipped: NO; the excluded DPR2 function remained covered and failing in DPR1
+New flakes: NO
+```
+
+The DPR experiment used separate processes, Qt temporary profiles, evidence roots, and
+cleanup ownership against the same read-only manifest-bound runtime. It demonstrates a
+47.7% wall-clock reduction for that gate. It does not authorize shared output roots or
+hide the Save As failure. The final CTest `RESOURCE_LOCK` after-measurement is recorded
+with the exact verified maintenance source in STATE; a new unknown failure blocks it.
+
+The full shared visual matrix MUST run when shared QML, layout, skin, density, toolbar, or
+focus dependencies change. A Feature-local matrix SHOULD cover its desktop, narrow,
+readonly, keyboard, and required-DPR paths. If visual dependencies did not change, agents
+MUST NOT repeat the entire historical visual Cartesian product merely for volume.
 真实历史归因示例：source9ef及ff7 failure-only diagnostics的完整软件DPR2均64/65，
 相同SaveAs profile.odt/Ready/count138 fingerprint；ff7生产依赖零变化、原断言保留，Find自身
 相关用例通过。因此限定Find/diagnostic gate PASS，与 Repository DEGRADED（KNOWN_UNRELATED_FAILURE）
@@ -260,19 +298,23 @@ QT_SCALE_FACTOR=2 LM_DESIGN_EVIDENCE="$PWD/.local/design-lab-dpr2" scripts/run-d
 Foundation v1 有 10 个 CTest 入口；当前 v2 有 13 个，保留旧 architecture-runtime、编译资源 smoke、fixtures，
 新增 runtime manifest、保存/崩溃/停止安全、真实输入、正文 accessibility 子集，
 Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publisher safety。
-真实 GUI 测试需串行运行，不可并行争抢桌面焦点。
-同一 build 目录也只允许一个 Ninja 进程，避免 archive 生成竞争。
+Tests that share the real GUI/DBus/Fcitx session MUST use the CTest resource lock and
+MUST NOT race for desktop focus. Independent offscreen processes MAY overlap only under
+the isolation contract above. One build directory MUST have only one Ninja process.
 
-## 可移植质量门禁与新目录恢复
+## Portable quality gates and fresh-directory recovery
 
-非视觉测试 checkpoint 的索引可显式记录 `visualBaselineSource`，保留既有两 DPR
-视觉基线的原始 source，而 `sourceCommit` 和完整 CTest 必须属于新的行为验证。
-恢复审计只允许该视觉 source 为当前 source 的真实祖先，且应用、构建、资源、fixture、
-Design Lab 均未改变；目前仅允许 `ValidationTests.cpp` 和 `verify_table_insertion.py`
-这两个非绘制测试消费者，以及原有文档/静态治理路径。未知路径继续拒绝复用。
-原截图 SHA256、实际 DPR、完整覆盖、warning 和失败检查均保留；输出明确标记
-`visualEvidenceReused`，不将旧图或旧 DPR2 执行冒充新源码运行。负向恢复测试覆盖
-生产、构建、Design Lab、fixture 改变、缺失祖先、失败的新 CTest、损坏图和 warning。
+A non-visual checkpoint MAY record `visualBaselineSource`, but baseline reuse MUST remain
+fail closed. The visual source MUST be a real ancestor of the current source, and every
+application-path change between them MUST be in the narrow oracle-only allowlist:
+`tests/ValidationTests.cpp`, `tests/verify_table_insertion.py`, and existing status/static
+governance paths. Production source, CMake, QML, resources, commands, helper code, Design
+Lab, fixtures, or any other test change MUST reject reuse and require related Design
+Lab/DPR evidence. Reuse only avoids copying hundreds of unchanged PNGs; original screenshot
+hashes, actual DPR, coverage, warning, and failure checks remain required, and output MUST
+declare `visualEvidenceReused`. An older run MUST NOT be represented as execution on current
+source. Negative recovery tests MUST cover a missing/non-ancestor source, disallowed
+production/build/resource/test changes, failed current CTest, damaged images, and warnings.
 
 [Static quality 工作流](../.github/workflows/static-quality.yml) 仅检查 tracked 文档、
 固定资源身份、恢复失败路径与实际 Mermaid 语法。无需私人 runtime、桌面或上传资产。
