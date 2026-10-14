@@ -622,24 +622,27 @@ exact-content oracle remain in `.local/table-selection-preflight-2026-10-13/`. N
 opened by this safety fix. Targeted native table preservation and existing selected Go/Find guards pass;
 full shared-state regression is required before the remote checkpoint.
 
-### Guarded automatic footnote insertion
+### Guarded automatic footnote and endnote insertion
 
-`insertFootnote(expectedEpoch)` is the only application path for Writer's parameterless
-`.uno:InsertFootnote` slice. The pinned 25.8.3.2 `swriter.sdi` declaration is a
-`SfxVoidItem`; the handler also accepts optional manual anchor and font arguments, but v1
-does not guess or expose them. Generic raw dispatch rejects every argument. The session
-requires an observed native enabled state, writable verified text context, current epoch
-and no pending note. The helper independently rechecks native writable state, paragraph,
-caret and selection before posting the command.
+`insertFootnote(expectedEpoch)` and `insertEndnote(expectedEpoch)` are the only application
+paths for Writer's parameterless `.uno:InsertFootnote` and `.uno:InsertEndnote` slices.
+The pinned 25.8.3.2 `swriter.sdi` declarations are `SfxVoidItem` slots and the common
+`textsh1.cxx` handler selects the note class from the slot identity. The handler also accepts
+optional manual anchor and font arguments, but v1 does not guess or expose them. Generic raw
+dispatch rejects every argument and the engine allowlists only these two note commands. The
+session requires the matching observed native enabled state, writable verified text context,
+current epoch and no pending note. Footnote and endnote share one pending slot, so they cannot
+race each other. The helper independently rechecks command identity, native writable state,
+paragraph, caret and selection before posting the command.
 
 The edit intent is created before asynchronous dispatch, so a missing or late receipt
 cannot silently clear an unsaved change. Core can return `success=false` for a second
-footnote while the caret is already inside a footnote and can leave the earlier enabled
-payload stale. That result is classified as a proven no-op only when native Undo count,
+note while the caret is already inside a note and can leave the earlier enabled payload
+stale. That result is classified as a proven no-op only when native Undo count,
 paragraph snapshot, caret and selection type all remain unchanged; otherwise dirty stays
 protected. A helper disconnect clears native in-flight state while the session enters its
 existing recovery-required path. Actual tests cover automatic reference/body insertion,
-Unicode body text, two-step Undo/Redo, save/reopen ODF semantics, readonly bytes, stale
-epoch/context, duplicate requests and helper restart. Contextual disabling inside an
-existing footnote, Endnote, the Special dialog, manual anchor/font and protected/complex
-contexts remain outside this bounded contract.
+Unicode body text, two-step Undo/Redo, save/reopen ODF note class/citation/body semantics,
+readonly bytes, stale epoch/context, duplicate and cross-note requests, and separate helper
+restart paths for both note classes. Contextual disabling inside an existing note, the Special
+dialog, manual anchor/font and protected/complex contexts remain outside this bounded contract.

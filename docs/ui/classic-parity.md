@@ -798,3 +798,27 @@ Undo count、段落、caret 与 selection 都未变时移除该 no-op intent，�
 该函数后各83/83、473图，946图由 recovery 核对。一次 DPR1 PASS 不覆盖这些负例。Endnote、
 Special dialog、手动 anchor/font、保护/复杂上下文与 Human 视觉尚未验收；完整 Classic/Writer
 继续 PARTIAL。
+
+### Automatic Endnote v1 — 2026-10-14
+
+官方 Standard 顺序 47 的 `.uno:InsertEndnote` 和 Insert > Footnote and Endnote > Endnote
+保持 Writer 25.8.3.2 原位置、标签与 Colibre `insertendnote` 资源，现连接
+`writer.insertEndnote`。固定 `swriter.sdi` 和 `textsh1.cxx` 证明 Endnote 与 Footnote
+共用处理器，由无参数槽位身份选择 note class；应用不发送未验证的
+anchor/font 参数。两类 note 共用一个 pending guard，前端与 helper 分别复核
+command allowlist、epoch、paragraph、caret、selection、readonly 和 native enabled state。
+
+真实 Writer 流程证明尾注引用 `i`、中文正文、两级 Undo/Redo、dirty、保存和重开；
+独立 ODF oracle 核对 `text:note-class="endnote"`、citation/body 以及 same-session
+Undo/Redo content identity。只读文件字节不变，脚注/尾注交叉 pending 被拒绝，两种
+helper kill/restart 各自恢复。Classic toolbar mouse 和 Insert 子菜单 Return 的 focus/
+Accessible/readonly/epoch guard 在真实 QML 通过。
+
+产品提交 `c56b6a0`，精确验证 HEAD `a2524dc`。writer-formatting **41/41**（
+307.57s）；排除既有 PARKED Save As picker 函数后，软件 DPR1/2 各 **85/85**、
+各 479 图，report QML warnings 为空。完整 CTest **17/18**，唯一失败两次均为
+`classicSaveAsPickerWorkflow` confirmation-button 生命周期；该路径未被本 Feature 修改，原始
+负例保留，因此 Endnote v1 **FEATURE GATE: PASS** 与 Repository Health
+**DEGRADED / KNOWN UNRELATED FAILURE** 分开记录。手动 anchor/font、Special dialog、
+protected/nested/complex contexts 与 Human 视觉继续 DEFERRED；完整 Classic/Writer
+继续 PARTIAL。
