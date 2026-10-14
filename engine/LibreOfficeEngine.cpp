@@ -269,18 +269,22 @@ void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
        {"validatedPageBreak", true}, {"text", text}, {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::insertNote(const QString &uno, const QString &text, int cursor,
-                                   quint64 epoch, quint64 intent) {
-  if (uno != ".uno:InsertFootnote" && uno != ".uno:InsertEndnote") {
-    emit editUnchanged(epoch, intent, "Note insertion rejected before mutation: unsupported command");
+void LibreOfficeEngine::insertAutomaticContent(const QString &uno,
+                                               const QString &text, int cursor,
+                                               quint64 epoch, quint64 intent) {
+  if (uno != ".uno:InsertPageNumberField" && uno != ".uno:InsertFootnote" &&
+      uno != ".uno:InsertEndnote") {
+    emit editUnchanged(epoch, intent,
+                       "Automatic content insertion rejected before mutation: unsupported command");
     return;
   }
   if (epoch != m_epoch) {
-    emit editUnchanged(epoch, intent, "Note insertion rejected before mutation: stale document");
+    emit editUnchanged(epoch, intent,
+                       "Automatic content insertion rejected before mutation: stale document");
     return;
   }
   send(Message::Command, {{"uno", uno}, {"args", QByteArray()},
-       {"validatedNote", true}, {"text", text}, {"cursor", cursor},
+       {"validatedAutomaticContent", true}, {"text", text}, {"cursor", cursor},
        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertBookmark(const QString &name, const QString &text,

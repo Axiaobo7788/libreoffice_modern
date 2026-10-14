@@ -28,7 +28,8 @@ public:
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0,
-               bool validatedPageBreak = false, bool validatedNote = false,
+               bool validatedPageBreak = false,
+               bool validatedAutomaticContent = false,
                const QString &text = {}, int cursor = -1);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);

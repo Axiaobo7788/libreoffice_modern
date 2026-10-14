@@ -188,7 +188,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-            m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
+            m_pageNumberFieldEnabled = m_footnoteEnabled = m_endnoteEnabled =
+                m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
             const auto bookmarkIntent = m_pendingBookmarkIntent;
             const auto bookmarkName = m_pendingBookmarkName;
@@ -546,7 +547,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 problem.contains("did not confirm");
             if (deleted && problem.isEmpty()) {
               m_unconfirmedEdits.remove(intent);
-              m_reviewHistoryCleanBoundary = true;
+              m_validatedHistoryBoundary = true;
               if (m_selectedCommentId == id)
                 m_selectedCommentId.clear();
             }
@@ -661,7 +662,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 problem.contains("did not confirm");
             if (decided && problem.isEmpty()) {
               m_unconfirmedEdits.remove(intent);
-              m_reviewHistoryCleanBoundary = true;
+              m_validatedHistoryBoundary = true;
               if (m_selectedRedlineId == id) m_selectedRedlineId.clear();
             }
             m_error = problem;
@@ -731,7 +732,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (m_editGeneration == m_saveGeneration) {
                 m_dirty = m_confirmedDirty = false;
                 m_unconfirmedEdits.clear();
-                m_reviewHistoryCleanBoundary = false;
+                m_validatedHistoryBoundary = false;
                 m_dirtyReason.clear();
               }
             } else {
@@ -987,7 +988,8 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-  m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
+  m_pageNumberFieldEnabled = m_footnoteEnabled = m_endnoteEnabled =
+      m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
   m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
@@ -1016,7 +1018,7 @@ void DocumentSession::resetDocument() {
   m_pendingCommentDeletionId.clear();
   m_commentDeletionBlocked = false;
   m_commentDeletionError.clear();
-  m_reviewHistoryCleanBoundary = false;
+  m_validatedHistoryBoundary = false;
   m_redlineNavigationDeadline->stop();
   m_redlines.clear();
   m_redlineCatalogueGeneration = 0;
@@ -1081,7 +1083,7 @@ DocumentSession::commandSemantics(const QString &uno) {
 }
 quint64 DocumentSession::markEdited() {
   const auto intent = ++m_editGeneration;
-  m_reviewHistoryCleanBoundary = false;
+  m_validatedHistoryBoundary = false;
   m_unconfirmedEdits.insert(intent);
   m_visualEditPending = true;
   if (m_unconfirmedEdits.size() > 128) {
@@ -1288,6 +1290,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
     return;
   }
+  if (uno == ".uno:InsertPageNumberField") {
+    if (args.isEmpty()) insertPageNumberField(m_epoch);
+    else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
+    return;
+  }
   if (uno == ".uno:InsertFootnote") {
     if (args.isEmpty()) insertFootnote(m_epoch);
     else { m_error = "Footnote does not accept unverified arguments"; emit changed(); }
@@ -1387,7 +1394,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   const bool trackedCommentHistory =
       (uno == ".uno:Undo" || uno == ".uno:Redo") &&
-      m_reviewHistoryCleanBoundary && m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary && m_unconfirmedEdits.isEmpty();
   const quint64 intent =
       semantics == ReadOnly || semantics == Navigation || trackedCommentHistory
           ? 0 : markEdited();
@@ -1633,10 +1640,13 @@ bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
   return true;
 }
 bool DocumentSession::insertFootnote(quint64 expectedEpoch) {
-  return insertNote(".uno:InsertFootnote", expectedEpoch);
+  return insertAutomaticContent(".uno:InsertFootnote", expectedEpoch);
 }
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
-  return insertNote(".uno:InsertEndnote", expectedEpoch);
+  return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
+}
+bool DocumentSession::insertPageNumberField(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertPageNumberField", expectedEpoch);
 }
 bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
@@ -2087,11 +2097,13 @@ bool DocumentSession::decideRedline(const QString &id, bool accept,
   });
   return true;
 }
-bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
-  const bool available = uno == ".uno:InsertFootnote" ? footnoteAvailable()
+bool DocumentSession::insertAutomaticContent(const QString &uno,
+                                             quint64 expectedEpoch) {
+  const bool available = uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
+      : uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
   if (expectedEpoch != m_epoch || !available) {
-    m_error = "Note insertion requires an available writable text cursor; choose the action again";
+    m_error = "Automatic content insertion requires an available writable text cursor; choose the action again";
     emit changed(); return false;
   }
   const auto text = m_contextText; const int cursor = m_contextCursor;
@@ -2101,11 +2113,11 @@ bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {
   if (epoch != m_epoch || !m_notePending || !m_ready || m_readOnly) return false;
   m_pendingNoteIntent = intent; m_pendingNoteCommand = uno; m_error.clear(); emit changed();
   QMetaObject::invokeMethod(m_engine, [this, uno, text, cursor, epoch, intent] {
-    m_engine->insertNote(uno, text, cursor, epoch, intent);
+    m_engine->insertAutomaticContent(uno, text, cursor, epoch, intent);
   });
   QTimer::singleShot(15000, this, [this, epoch, intent, uno] {
     if (epoch != m_epoch || intent != m_pendingNoteIntent || uno != m_pendingNoteCommand) return;
-    m_error = "Note insertion has no native acknowledgement; unsaved state remains protected";
+    m_error = "Automatic content insertion has no native acknowledgement; unsaved state remains protected";
     emit changed();
   });
   return true;
@@ -2331,6 +2343,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
@@ -2376,7 +2389,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (payload == ".uno:ModifiedStatus=false") {
       m_confirmedDirty = false;
       if (m_dirty && m_unconfirmedEdits.isEmpty() &&
-          m_reviewHistoryCleanBoundary) {
+          m_validatedHistoryBoundary) {
         m_dirty = false;
         m_dirtyReason.clear();
         if (!savePending())
@@ -2411,9 +2424,18 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       emit changed();
     }
     if (m_notePending && result.value("commandName").toString() == m_pendingNoteCommand) {
+      const auto intent = m_pendingNoteIntent;
+      const bool confirmed = result.value("success") == QJsonValue(true);
       m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
-      m_error = result.value("success") == QJsonValue(true) ? QString()
-          : "Note insertion completion was not confirmed; unsaved state remains protected";
+      if (confirmed) {
+        // This typed path accepts only commands whose native contract proves a
+        // single history mutation. A following Undo may therefore trust Core's
+        // clean state instead of retaining an unresolved-intent sentinel.
+        m_unconfirmedEdits.remove(intent);
+        m_validatedHistoryBoundary = true;
+      }
+      m_error = confirmed ? QString()
+          : "Automatic content insertion completion was not confirmed; unsaved state remains protected";
       emit changed();
     }
     if (!m_pendingTableCommand.isEmpty() &&

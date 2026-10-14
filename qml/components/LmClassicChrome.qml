@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../ClassicReference.js" as Official
 import "../ClassicIcons.js" as Icons
+import "../ClassicFieldPopup.js" as FieldPopup
 Rectangle {
     id: root
     objectName: "classicChrome"
@@ -26,15 +27,27 @@ Rectangle {
         for (const item of items) {
             if (!item.visible) continue
             if (item.separator && (result.length === 0 || result[result.length - 1].separator)) continue
-            result.push(item)
+            result.push(resolveEntry(item))
         }
         // Work on the display list only; retain the original reference entries.
         if (result.length > 0 && result[result.length - 1].separator) result.pop()
         return result
     }
+    function resolveEntry(entry) {
+        if (entry.uno !== ".uno:InsertFieldCtrl") return entry
+        return {uno: entry.uno, label: entry.label, separator: entry.separator,
+                visible: entry.visible, registryId: entry.registryId,
+                order: entry.order, attributes: entry.attributes,
+                children: FieldPopup.items}
+    }
+    function resolveEntries(items) {
+        const result = []
+        for (const item of items) result.push(resolveEntry(item))
+        return result
+    }
     function openMenu(items, title, anchor) {
         returnToDocument = false
-        currentItems = items; menuTitle = title; ancestors = []; menuAnchor = anchor
+        currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
     function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" }
@@ -44,7 +57,7 @@ Rectangle {
         return marks[entry.uno] || entry.label.replace(/[^A-Za-z]/g, "").slice(0,2)
     }
     function activate(entry) {
-        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = entry.children; menuTitle = entry.label; return }
+        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; return }
         if (!referenceMenu.visible) {
             if (entry.registryId) commandRegistry.trigger(entry.registryId)
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
@@ -54,12 +67,12 @@ Rectangle {
             const command = commandRegistry.get(entry.registryId)
             const id = entry.registryId
             returnToDocument = command && command.enabled
-                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table" || command.category === "Image" || command.category === "Review" || command.id === "writer.pageBreak" || command.id === "writer.insertFootnote" || command.id === "writer.insertEndnote" || command.id === "writer.insertBookmark" || command.id === "writer.insertHyperlink" || command.id === "writer.insertReference" || command.id === "writer.insertComment" || command.id === "writer.deleteComment")
+                && (command.category === "Character" || command.category === "Paragraph" || command.category === "Styles" || command.category === "Table" || command.category === "Image" || command.category === "Review" || command.id === "writer.pageBreak" || command.id === "writer.insertPageNumberField" || command.id === "writer.insertFootnote" || command.id === "writer.insertEndnote" || command.id === "writer.insertBookmark" || command.id === "writer.insertHyperlink" || command.id === "writer.insertReference" || command.id === "writer.insertComment" || command.id === "writer.deleteComment")
             // Page break dispatch is deferred until popup focus is restored.
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
             afterMenuClose = function() {
-                if ((id !== "writer.pageBreak" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertComment" && id !== "writer.deleteComment") || documentSession.documentEpoch === epoch)
+                if ((id !== "writer.pageBreak" && id !== "writer.insertPageNumberField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertComment" && id !== "writer.deleteComment") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }
@@ -139,20 +152,22 @@ Rectangle {
                                     icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
                                     font.pixelSize: 13
-                                    enabled: command ? command.enabled : entry.uno === ".uno:OpenFromWriter"
+                                    enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:OpenFromWriter"
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked
                                     Accessible.description: command && command.id === "writer.insertTable" ? LmTheme.tr("Basic table at a text cursor; up to 32 rows/columns and 256 cells", "在文本光标处插入基本表格；最多 32 行/列和 256 格") : command && command.id === "writer.insertImage" ? LmTheme.tr("Embedded PNG at a text cursor; image replacement is not implemented", "在文本光标处嵌入 PNG；尚未实现图像替换") : listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
                                     // Official ContextLabel/TooltipLabel disambiguate
                                     // these short Label="Increase"/"Decrease" entries.
-                                    Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
+                                    Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) || entry.children ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
                                     ToolTip.visible: hovered
-                                    ToolTip.text: (contextualLabel ? command.label : entry.label) + (listIndent ? LmTheme.tr(" · list levels only; paragraph indent not implemented", " · 仅列表层级；段落缩进尚未实现") : root.supported(entry) ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
+                                    ToolTip.text: (contextualLabel ? command.label : entry.label) + (listIndent ? LmTheme.tr(" · list levels only; paragraph indent not implemented", " · 仅列表层级；段落缩进尚未实现") : root.supported(entry) || entry.children ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
                                     // Official ToolBox::KeyInput activates the focused item on Return.
                                     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                                     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                                    onClicked: root.activate(entry)
+                                    onClicked: entry.children && !referenceMenu.visible
+                                        ? root.openMenu(entry.children, entry.label, this)
+                                        : root.activate(entry)
                                 }
                             }
                         }

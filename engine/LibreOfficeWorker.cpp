@@ -464,7 +464,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
     if (split > 0 && uno == ".uno:InsertPagebreak")
       c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
-    if (split > 0 && (uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
+    if (split > 0 && (uno == ".uno:InsertPageNumberField" ||
+                      uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_noteCommandsEnabled.insert(uno);
       else c->engine->m_noteCommandsEnabled.remove(uno);
     }
@@ -1004,7 +1005,8 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 }
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
-                                bool validatedNote, const QString &text, int cursor) {
+                                bool validatedAutomaticContent,
+                                const QString &text, int cursor) {
   if (uno == ".uno:GotoPage") {
     emit editUnchanged(m_epoch, intent, "Page navigation requires the typed physical page API"); return;
   }
@@ -1038,10 +1040,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
     invalidateTableTextContext();
   }
-  if (uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote") {
-    auto error = (!validatedNote || !args.isEmpty() || !m_noteCommandsEnabled.contains(uno) ||
+  if (uno == ".uno:InsertPageNumberField" || uno == ".uno:InsertFootnote" ||
+      uno == ".uno:InsertEndnote") {
+    auto error = (!validatedAutomaticContent || !args.isEmpty() ||
+                  !m_noteCommandsEnabled.contains(uno) ||
                   !m_imageViewWritable || m_noteIntent)
-        ? QString("Note insertion requires its validated writable native text context")
+        ? QString("Automatic content insertion requires its validated writable native text context")
         : insertionContextError(text, cursor, m_epoch);
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
     m_pendingNoteCommand = uno;

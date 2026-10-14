@@ -29,8 +29,8 @@ public:
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
-  void insertNote(const QString &uno, const QString &text, int cursor,
-                  quint64 epoch, quint64 intent);
+  void insertAutomaticContent(const QString &uno, const QString &text,
+                              int cursor, quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &text, int cursor,
                       quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
