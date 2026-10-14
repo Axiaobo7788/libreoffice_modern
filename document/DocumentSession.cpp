@@ -188,8 +188,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-            m_pageNumberFieldEnabled = m_footnoteEnabled = m_endnoteEnabled =
-                m_notePending = false;
+            m_pageNumberFieldEnabled = m_pageCountFieldEnabled =
+                m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
             const auto bookmarkIntent = m_pendingBookmarkIntent;
             const auto bookmarkName = m_pendingBookmarkName;
@@ -988,8 +988,8 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-  m_pageNumberFieldEnabled = m_footnoteEnabled = m_endnoteEnabled =
-      m_notePending = false;
+  m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_footnoteEnabled =
+      m_endnoteEnabled = m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
   m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
@@ -1293,6 +1293,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertPageNumberField") {
     if (args.isEmpty()) insertPageNumberField(m_epoch);
     else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertPageCountField") {
+    if (args.isEmpty()) insertPageCountField(m_epoch);
+    else { m_error = "Page count field does not accept unverified arguments"; emit changed(); }
     return;
   }
   if (uno == ".uno:InsertFootnote") {
@@ -1647,6 +1652,9 @@ bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
 }
 bool DocumentSession::insertPageNumberField(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertPageNumberField", expectedEpoch);
+}
+bool DocumentSession::insertPageCountField(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertPageCountField", expectedEpoch);
 }
 bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
@@ -2100,6 +2108,7 @@ bool DocumentSession::decideRedline(const QString &id, bool accept,
 bool DocumentSession::insertAutomaticContent(const QString &uno,
                                              quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
+      : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
   if (expectedEpoch != m_epoch || !available) {
@@ -2344,6 +2353,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     const auto uno = QString::fromUtf8(payload.left(i));
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

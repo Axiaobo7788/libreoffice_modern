@@ -9,7 +9,7 @@
 // independently verified.
 var items = [
     {uno: ".uno:InsertPageNumberField", label: "Page Number Field", separator: false, visible: true, registryId: "writer.insertPageNumberField", order: 0},
-    {uno: ".uno:InsertPageCountField", label: "Page Count", separator: false, visible: true, registryId: "", order: 1},
+    {uno: ".uno:InsertPageCountField", label: "Page Count", separator: false, visible: true, registryId: "writer.insertPageCountField", order: 1},
     {uno: ".uno:InsertPageCountInRangeField", label: "Page Count In Range", separator: false, visible: true, registryId: "", order: 2},
     {uno: ".uno:InsertDateField", label: "Date (fixed)", separator: false, visible: true, registryId: "", order: 3},
     {uno: ".uno:InsertDateFieldVar", label: "Date (variable)", separator: false, visible: true, registryId: "", order: 4},

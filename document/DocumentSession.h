@@ -190,6 +190,7 @@ public:
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
@@ -218,6 +219,7 @@ public:
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
+  bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool footnoteAvailable() const { return m_footnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool endnoteAvailable() const { return m_endnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool bookmarkInsertionAvailable() const {
@@ -426,7 +428,8 @@ private:
   QSet<QString> m_imageWrapEnabled;
   bool m_pageBreakEnabled = false, m_pageBreakPending = false;
   quint64 m_pendingPageBreakIntent = 0;
-  bool m_pageNumberFieldEnabled = false, m_footnoteEnabled = false,
+  bool m_pageNumberFieldEnabled = false, m_pageCountFieldEnabled = false,
+       m_footnoteEnabled = false,
        m_endnoteEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
   QString m_pendingNoteCommand;
