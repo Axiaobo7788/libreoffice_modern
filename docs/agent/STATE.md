@@ -10,33 +10,37 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 架构状态 **ACCEPT WITH CONDITIONS**，Classic / Writer 整体仍为 **PARTIAL**。
 活动开发引用：`origin/main`
 
-| 审计引用 | HEAD |
+| 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `db211c5a8e94dedeeb1998ff37f8e3479faa8bf4` |
+| origin/main | `15301cae5ad6bd4d7b6b37daa5c9f46d0532ce99` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
-这里的 main SHA 是最近应用源码 checkpoint。后续仅文档/恢复工具提交可使活动引用正常 FF；
-恢复脚本会核对该 checkpoint 已被 actual main 和当前 checkout 包含。未知竞争或回退仍失败。
+`origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
+下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`5febd9236541dfce366b8d3367c7469275e4fe20`。
-最新验证记录：`.local/comment-navigation-feature-2026-10-14/verification.json`（SHA256
-`3d7532401a4219e941349dc4b1f4c7857f094e0b2f5a9626ef659c96923b8df0`）。
+最新验证应用 source：`a4b2ea4b410e856c609852910a69eb97439fd6a0`（本 checkpoint 只改变
+validation infrastructure / Agent contract，没有修改产品 QML/C++ 行为）。
+最新验证记录：`.local/validation-performance-2026-10-14/exact-a4b2ea4/verification.json`（SHA256
+`e55d9ac2a05bd6ff45b89e33b7a205a34a280ae9867f6deed8c9dfabe769e7fd`）。
 
-- 上一 Comment insertion checkpoint hosted Static quality：**SUCCESS**，exact HEAD `db211c5a`；当前
-  comment catalogue/navigation checkpoint 尚待 FF push 与 exact HEAD hosted CI。
+- Comment catalogue/navigation checkpoint `15301cae` hosted Static quality：**SUCCESS**（run
+  `38568331353`）。当前 validation maintenance 仍待 FF push 与 exact HEAD hosted CI。
 - 当前 exact-source comment parser/workflow/crash **6/6**，Classic toolbar/sidebar mouse 与
   Insert menu Return 在软件 DPR1/DPR2 各 **4/4**、各 11 captures，report source 均为 `5febd923`，
   QML warnings 为零；Shared Core Smoke **4/4**（205.83s）。
-- 完整 writer-formatting **57/57**（365.70s）。当前 exact-source 完整注册 CTest **17/18**
-  （1076.90s），唯一失败是未改动且已 PARKED 的 Save As picker；软件 DPR1 完整 **96/96**、
-  531 captures，DPR2 完整运行 **95/96** 只复现该 picker，显式排除后 **95/95**、520 captures，
-  两档 report source 均为 `5febd923` 且零 QML warning。更早 candidate 暴露的陈旧 Fcitx 断言已修正，
-  当前 `architecture-runtime` PASS，独立 **14/14** 与 Shared Core Smoke 都保留。
+- validation maintenance 保持 18 个 CTest、timeout、fixture、environment 与断言不变；私有 offscreen
+  suites 并行，共享 Wayland/DBus/Fcitx 组以 `lm_wayland_session` + `PROCESSORS 4` 独占执行。正确的
+  private DBus/KWin/Fcitx exact-source CTest **18/18**（778.93s），相对 1076.90s 基线降低 27.7%。
+  首个跨组并发候选的 Fcitx/focus 失败和共享桌面焦点负例均保留，未重试成 PASS。
+- exact-source 软件 DPR1 **96/96**、531 captures、零 unexpected warning；DPR2 排除同一 PARKED picker
+  后 **95/95**、520 captures，但 `DelegateModel::cancel` warning 在并发与串行 fallback 都出现。
+  因此完整 DPR1/2 并行 **PARKED**，强门禁仍按约 606.77s 串行预算。Save As 本次 CTest/DPR1 PASS
+  不清除历史 flaky/PARKED 证据。
 - 当前 Comment catalogue/navigation v1：**FEATURE GATE PASS**；Repository Health 为
-  **DEGRADED / KNOWN UNRELATED FAILURE**。没有把 Save As 负例改写为 PASS。
+  **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
 
@@ -111,6 +115,7 @@ Comment catalogue/navigation product commit `5febd92`：
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权生产 Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
+| PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
 | READY | Comment delete native contract | 固定源码、真实 Remove callback、target identity 和历史/保存边界可机器验证；不猜 UNO 参数 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/resolve/reply/线程、跨段/保护/复杂选区 | catalogue/navigation v1 已闭合；按用户价值拆分后续管理能力 |
@@ -129,7 +134,9 @@ IPC/session/helper 改动支付
 一次强门禁：实现/调试为主要产品工作；targeted + related suite + smoke 约 6 分钟，完整 CTest 与双 DPR
 约 26 分钟。回放 Strikeout + Superscript/Subscript 的普通 formatting batch 表明新策略保留相关 suite、
 smoke 和相关 DPR2，同时可避免每个相邻 Feature 重复 full CTest/全矩阵，预期每少一次重复强门禁节省
-十几至数十分钟。没有把 HIGH-RISK Bookmark 降级。
+十几至数十分钟。没有把 HIGH-RISK Bookmark 降级。最新 strong gate 保持全部 18 项 CTest，并将
+正确隔离环境的 wall-clock 从 1076.90s 降到 778.93s；DPR 并行候选因 warning 被 PARKED，最终
+CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言未放宽、测试未 skip。
 
 ## 恢复与事实来源
 

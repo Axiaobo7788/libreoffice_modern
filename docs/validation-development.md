@@ -178,36 +178,46 @@ The 2026-10-14 registration and source audit classifies resources as follows:
 | Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
 | design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
 | DPR1/2 using one existing session or evidence root | **MUST_SERIAL** because activation, Fcitx, output names, and cleanup ownership can collide |
-| full DPR1/2 in separate processes, profiles, and evidence roots | **CAN_PARALLEL** only under the exact isolation contract measured below. A shared root or unknown failure MUST disable the optimization |
+| full DPR1/2 in separate processes, profiles, and evidence roots | **PARKED**: functional assertions and output isolation passed, but an intermittent `DelegateModel::cancel` warning appeared in complete concurrent runs and also reproduced in a serial fallback. Full-matrix concurrency MUST remain disabled until the warning is understood and clean evidence is repeatable |
 
-Strong-gate timing evidence for source `5febd923` on 2026-10-14:
+Strong-gate timing evidence on 2026-10-14 compares baseline source `5febd923` with
+validated maintenance source `a4b2ea4`:
 
 ```text
 BEFORE:
 CTest wall-clock: 1076.90s, sequential, 17/18; only the known Save As picker failure
-DPR strong gate: 288s DPR1 + 318s DPR2-excluding-picker = 606s sequential
+DPR strong gate: 288s DPR1 + 318s DPR2-excluding-picker = 606.00s sequential
+strong test total: 1682.90s
 
-PARALLEL DPR EXPERIMENT:
-wall-clock: 317s
-DPR1: 95/96; the same known Save As picker failure remained visible
-DPR2 excluding that exact PARKED function: 95/95
-screenshots: 521 + 520; QML warnings: 0 + 0
+AFTER:
+CTest wall-clock: 778.93s in private DBus/KWin/Fcitx, 18/18 PASS
+DPR strong gate: 288.62s DPR1 + 318.15s serial DPR2-excluding-picker = 606.77s
+strong test total: 1385.70s; reduction 297.20s / 17.66%
+configure: 3s; source-identity rebuild: 132s; fresh configure/build: 4s/264s; no-op build: 0s
 Coverage changed: NO
 Assertions weakened: NO
-Tests skipped: NO; the excluded DPR2 function remained covered and failing in DPR1
-New flakes: NO
+Tests skipped: NO; the excluded DPR2 picker remained covered in DPR1
+New flakes attributable to CTest scheduling: NO
 ```
 
 The first CTest cross-group candidate completed in 397s but was rejected: the real
 architecture suite lost Fcitx preedit, and Design Lab lost document focus then timed out.
-Those failures are preserved in ignored evidence. `PROCESSORS 4` now makes each shared
-Wayland test exclusive while private offscreen suites can still overlap one another.
+The raw shared-desktop rerun then lost focus without process overlap, proving that the
+historical private DBus/KWin/Fcitx environment remains mandatory. In that correct
+environment, `PROCESSORS 4` made every shared Wayland test exclusive, private offscreen
+suites overlapped, and all 18 tests passed in 778.93s. Both rejected failures remain in
+ignored evidence.
 
-The DPR experiment used separate processes, Qt temporary profiles, evidence roots, and
-cleanup ownership against the same read-only manifest-bound runtime. It demonstrates a
-47.7% wall-clock reduction for that gate. It does not authorize shared output roots or
-hide the Save As failure. The final CTest `RESOURCE_LOCK` after-measurement is recorded
-with the exact verified maintenance source in STATE; a new unknown failure blocks it.
+The complete DPR concurrency candidate used separate processes, Qt temporary profiles,
+evidence roots, and cleanup ownership against the same read-only manifest-bound runtime.
+Its functional assertions passed, but an intermittent `DelegateModel::cancel` warning was
+observed in complete parallel evidence and reproduced in the affected serial DPR2 fallback.
+The warning predates the scheduling commits, so it is not attributed to the CTest change;
+nevertheless full-matrix DPR concurrency is not enabled. DPR1 was 96/96 with 531 captures
+and zero unexpected warnings; serial fallback DPR2 was 95/95 with 520 captures and the
+single recorded warning. The Save As picker ran and passed in current CTest/DPR1, but its
+older failures remain PARKED and visible. Exact hashes and rejected runs are indexed by
+`.local/validation-performance-2026-10-14/exact-a4b2ea4/verification.json`.
 
 The full shared visual matrix MUST run when shared QML, layout, skin, density, toolbar, or
 focus dependencies change. A Feature-local matrix SHOULD cover its desktop, narrow,
