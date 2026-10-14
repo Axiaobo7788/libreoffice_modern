@@ -1075,5 +1075,20 @@ toolbar mouse、菜单 keyboard/mouse、focus restore、Accessible name/disabled
 
 ignored evidence 位于 `.local/page-count-field-feature-2026-10-15/verification.json`（SHA256
 `ee2f3bc4c8cd1cafb761943b77e93723f55b97c116d862002172a775185eeb76`）。该 Feature 不代表 Page Count In
-Range、其它动态 fields、Header/Footer 或完整 Page Structure 已完成；下一 READY 是
-`.uno:InsertPageCountInRangeField` 的独立 native contract preflight。
+Range、其它动态 fields、Header/Footer 或完整 Page Structure 已完成。
+
+### Page Count In Range native contract preflight — 2026-10-15
+
+固定 25.8.3.2 的 popup、Writer command metadata、SDI 与 handler 均定义无参数
+`.uno:InsertPageCountInRangeField`；`DS_PAGE_RANGE` 的官方定义是当前 section 的页数，而不是文档总页数。
+但 pinned LOK 在有效正文光标没有发布该命令的 `STATE_CHANGED`。第二个受控 probe 不等待 state、直接发送
+官方无参数命令，receipt 为 `success=false`；光标、正文、dirty、Undo/Redo 均不变，保存后的
+`content.xml` 与 baseline 哈希完全一致。readonly 也保持无修改。
+
+第一个 probe 因等待永不出现的 state 达到 deadline，随后 Core 在 document teardown 中崩溃；backtrace
+保留为 teardown 负证据，不能表述成该命令本身造成崩溃。由于应用既不能观察可用性，也不能执行受支持的
+mutation，本条目继续为可见 disabled fixture 并进入 **PARKED**。ignored 摘要位于
+`.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
+`33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。恢复条件是 pinned/upstream LOK
+提供可观察 state 和可执行的无参数 command，并具备 history/readonly contract。下一 READY 是
+`.uno:InsertDateField` 的独立 fixed Date preflight。

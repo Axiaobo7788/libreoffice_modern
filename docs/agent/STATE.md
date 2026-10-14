@@ -127,9 +127,16 @@ Wizard、Header/Footer 或完整 page style。
 Standard `Field` dropdown 使用同一 registry command；功能只在 native enabled 的 writable exact text context
 执行，保存重开仍是动态文档页数，不等同于 Page Count In Range 或其它 fields。
 
-**Highest READY：automatic Page Count In Range field native contract preflight。** 继续从同一官方 Field popup
-的第三项 `.uno:InsertPageCountInRangeField` 独立核对固定源码、parameterless handler、正文 context、history、
-readonly、保存重开与精确 ODF identity；不得从 Page Count 的相邻位置推断 contract 或 ODF identity。
+Page Count In Range native contract preflight 已完成并进入 **PARKED**。固定源码证明命令无参数并映射到
+当前 section 的 `DS_PAGE_RANGE`，但 pinned LOK 在有效正文光标不发布该命令 state；直接 dispatch 返回
+`success=false`，正文、dirty、history 与保存后的 `content.xml` 均不变。首个等待 state 的探针 deadline 后
+在 Core document teardown 崩溃，backtrace 作为独立负证据保留，不能误写成命令执行崩溃。证据：
+`.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
+`33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。
+
+**Highest READY：automatic fixed Date field native contract preflight。** 继续官方 Field popup 的第四项
+`.uno:InsertDateField`，独立核对 fixed/variable 语义、正文 context、state、history、readonly、保存重开与
+精确 ODF identity；不得从其它无参数 field 推断日期格式、locale 或动态更新行为。
 
 ## 最新 Feature 验证摘要
 
@@ -162,7 +169,8 @@ Page Count Field 产品提交 `1c3e0f3`：
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
-| READY | Automatic Page Count In Range field native contract preflight | 核对固定源码、parameterless command、body context、Undo/Redo、readonly 与精确 ODF field identity；不继承 Page Count 的结论 |
+| PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
+| READY | Automatic fixed Date field native contract preflight | 核对固定源码、fixed/variable 语义、body context、Undo/Redo、readonly 与精确 ODF field identity；不猜 locale/format 参数 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -200,9 +208,10 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。edit/reply/resolve 和 Track
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
 因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
-native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number 与 Page Count Field 已完成普通 v1，
-下一项 0→70 工作是同一官方入口的 Page Count In Range preflight。当前三个产品瓶颈是其它常用动态页字段、
+native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number 与 Page Count Field 已完成普通 v1；
+Page Count In Range 因当前 LOK state/dispatch 缺失进入 PARKED。下一项 0→70 工作是同一官方入口的 fixed Date
+field preflight。当前三个产品瓶颈是其它常用动态页字段、
 header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：automatic Page Count In Range field native contract preflight。
+门禁。当前仍有 machine-actionable READY：automatic fixed Date field native contract preflight。
 Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
 CI SUCCESS 不是自治完成。
