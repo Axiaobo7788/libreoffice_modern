@@ -1013,3 +1013,19 @@ document Undo/Redo 与 readonly 语义后才恢复。ignored 法证摘要位于
 `.local/comment-edit-reply-preflight-2026-10-15/verification.json`（SHA256
 `b4e0456c2b8e2f5d37cf8b6d670c14e8cb9c29034913738ef8da6193db90823f`）；完整 Review、Classic 和
 Writer 继续 **PARTIAL**。
+
+### Header/Footer native contract preflight — 2026-10-15
+
+官方 Writer 菜单将 `.uno:InsertPageHeader`、`.uno:InsertPageFooter` 放在 `Insert > Header and Footer`；
+固定 25.8.3.2 SDI 将两者声明为 `PageStyle:string` + `On:boolean`。同版本 upstream tiled-rendering
+测试也以 `Default Page Style` 和 true/false 查询、增删两项。真实固定 runtime 对两项都返回 per-style
+state callback，启用会置 dirty 并增加一条 Undo；native readonly 拒绝 mutation，直接启用的 Header 和
+Footer 可保存重开，独立 ODF oracle 同时找到 `<style:header>` 与 `<style:footer>`。
+
+但两份独立受控 ODT 都证明当前 history 不完整：Undo 能移除刚启用的 Header/Footer，随后却保持
+`RedoCount=0`、`.uno:Redo=disabled`，标准 Redo 无法恢复；首次启用的 Undo 后 dirty 也没有回到 clean。
+因此本预检没有连接原 Classic 入口，Header/Footer 进入 **PARKED**，等待 pinned/upstream LOK 提供可靠
+Redo 与 clean-state boundary。ignored 摘要位于
+`.local/header-footer-preflight-2026-10-15/verification.json`（SHA256
+`0b5bbebd5527c2e35e915b2c37e67f79d6a55cb66123821d380625a3f679ba2a`）；完整 Page Structure、Classic
+和 Writer 继续 **PARTIAL**。

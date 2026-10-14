@@ -105,12 +105,20 @@ Comment edit/reply native contract preflight 已完成并进入 **PARKED**。固
 
 **Active Milestone：Page structure entry becomes genuinely usable。**
 
-**Current Product Batch：header and footer structure entry。**
+**Current Product Batch：common page fields and structure entry。**
 
-**Highest READY：Writer Header/Footer native state and mutation contract preflight。** 先从固定 Writer
-25.8.3.2 菜单/SDI/handler、真实 state callback 与受控 ODF 确定默认页样式下的 typed command、
-checked/readonly、Undo/Redo、dirty、save/reopen 和样式影响边界；证据不足即 PARKED，不猜 page-style
-参数，也不把已有 Page Break 当成 Header/Footer 完成。
+Header/Footer native contract preflight 已完成并进入 **PARKED**。固定 SDI 和 upstream tiled-rendering
+测试证明 `PageStyle:string` + `On:boolean`，真实 runtime 也可观察 per-style state、dirty、每次 mutation
+一条 Undo、native readonly 拒绝，以及 Header/Footer ODF 保存重开；但两份独立受控文档中，Undo 后
+`RedoCount=0`、`.uno:Redo=disabled`，Redo 无法恢复结构，首次启用的 Undo 也不回到 clean。应用层不能
+为 page-style mutation 补造安全 history，因此不暴露伪完整入口。证据：
+`.local/header-footer-preflight-2026-10-15/verification.json`（SHA256
+`0b5bbebd5527c2e35e915b2c37e67f79d6a55cb66123821d380625a3f679ba2a`）。
+
+**Highest READY：automatic Page Number field native contract preflight。** 原 Classic `Insert > Field >
+Page Number` 已有官方入口，下一步核对固定 SDI/handler 的 parameterless contract、body text context、
+Undo/Redo、dirty、readonly、save/reopen 与 ODF field identity；证据足够才建立 typed API，不把页码字段
+等同于 Page Number Wizard、Header/Footer 或完整 page style。
 
 ## 最新 Feature 验证摘要
 
@@ -144,7 +152,8 @@ Track Changes 产品提交 `36ee595`：
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
-| READY | Writer Header/Footer native contract preflight | 核对固定源码、默认页样式 state、typed mutation、history、readonly 与 ODF 保存边界；证据不足即 PARKED |
+| PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
+| READY | Automatic Page Number field native contract preflight | 核对固定源码、parameterless command、body context、Undo/Redo、readonly 与精确 ODF field identity |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -178,8 +187,9 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 战略复盘：Comments 已闭合插入、真实 catalogue/list/navigation 与单条删除；Track Changes 已闭合
 现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。edit/reply/resolve 和 Track
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
-因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page/header/footer 文档结构入口。当前三个产品瓶颈是
-header/footer 结构、comment management upstream contract、Track recording state；完整 Classic Human 视觉
-验收是独立门禁。当前仍有 machine-actionable READY：Writer Header/Footer native contract preflight。
-Reviewer、Human 视觉、Save As、Merge 与 Review PARKED 边界均不阻塞该预检；push 或 CI SUCCESS 不是
-自治完成。
+因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
+native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。当前三个产品瓶颈是常用动态页字段、
+header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
+门禁。当前仍有 machine-actionable READY：automatic Page Number field native contract preflight。
+Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
+CI SUCCESS 不是自治完成。
