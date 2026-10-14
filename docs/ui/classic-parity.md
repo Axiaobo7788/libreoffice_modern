@@ -822,3 +822,24 @@ Accessible/readonly/epoch guard 在真实 QML 通过。
 **DEGRADED / KNOWN UNRELATED FAILURE** 分开记录。手动 anchor/font、Special dialog、
 protected/nested/complex contexts 与 Human 视觉继续 DEFERRED；完整 Classic/Writer
 继续 PARTIAL。
+
+### Bookmark v1 — 2026-10-14
+
+官方 Standard 顺序 48 的 `.uno:InsertBookmark` 和 Insert 菜单原入口保持 Writer 25.8.3.2 的位置、
+标签与 Colibre `insertbookmark` 图标，现连接 `writer.insertBookmark`。应用提供受控 name dialog，
+只发送已由固定源码与真实 runtime 证明的 `Bookmark:string`；缺参会打开 Core dialog，v1 不猜
+`BookmarkText`。空名、重复名、控制字符、`/\\@*?\",#;` 与超过 1024 UTF-8 bytes 的名称均被拒绝。
+入口在只读/无可验证文本上下文中 disabled，mouse、Return、focus restore 与 Accessible.name 使用
+生产 QML 路径。
+
+真实 runtime 表明有效插入可得到 `success=false`，而 bookmark 已实际存在；实现以有界
+`.uno:Bookmarks?namePrefix=` catalogue 的 exact identity 变化确认该特定命令，没有把例外推广到
+其他 UNO。Unicode bookmark、Undo/Redo、dirty、save/reopen、readonly 原文件、stale/late result、
+timeout、helper disconnect/restart 与独立 ODF oracle 均通过。
+
+产品 source `c822a86` 的 targeted 6/6、writer-formatting 45/45、Shared Core Smoke PASS；Bookmark
+专项目标在软件 DPR1/2 各 5/5、各 13 图且无 QML warning。共享 protocol/session/helper 改动按
+HIGH-RISK 执行完整 CTest 17/18；唯一失败是未改动并已 PARKED 的 Qt Quick Save As picker，明确
+排除该函数后的 DPR1 88/88、492 图以及完整 DPR2 89/89、503 图通过。Feature v1 PASS 与
+Repository DEGRADED 分开记录。duplicate error 同时显示 dialog/banner 为 P3 DEFERRED；bookmark
+管理、保护、cross-reference 与 Human 视觉仍未验收，完整 Classic/Writer 继续 PARTIAL。

@@ -646,3 +646,26 @@ Unicode body text, two-step Undo/Redo, save/reopen ODF note class/citation/body 
 readonly bytes, stale epoch/context, duplicate and cross-note requests, and separate helper
 restart paths for both note classes. Contextual disabling inside an existing note, the Special
 dialog, manual anchor/font and protected/complex contexts remain outside this bounded contract.
+
+### Guarded bookmark insertion
+
+`insertBookmark(name, expectedEpoch)` is the sole application mutation path for the bounded
+`.uno:InsertBookmark` slice. Writer 25.8.3.2 source and the real runtime establish the typed argument as
+`Bookmark:string`; omitting it opens LibreOffice's own dialog. This v1 does not send `BookmarkText` or infer
+any additional field. The application rejects empty names, control characters, `/\\@*?\",#;`, and names over
+1024 UTF-8 bytes before dispatch. It queries `.uno:Bookmarks?namePrefix=...` before and after mutation, so a
+duplicate or unavailable catalogue fails closed instead of relying on a visible label.
+
+The exact Core runtime accepts empty/otherwise-invalid values and can auto-rename a duplicate, which differs
+from the official dialog contract; those native negative observations are retained. A valid insertion can also
+return a boolean `success=false` receipt after the bookmark exists. The worker therefore confirms success only
+when the bounded catalogue changes to contain the exact requested identity, while still requiring a matching
+ticket and dispatch receipt. It never generalizes that exception to another command.
+
+The session and worker independently require the current document epoch, writable verified text context,
+fresh paragraph/caret/native selection state and one pending bookmark intent. Stale/late results cannot satisfy
+a newer request. Timeouts or malformed transport preserve the edit intent; helper disconnect enters the normal
+recovery-required path and clears in-flight state without declaring the document clean. Actual Writer tests cover
+Unicode names, duplicate/invalid names, Undo/Redo, dirty, save/reopen with an independent ODF bookmark oracle,
+readonly source bytes, stale context and helper restart. Bookmark management, protection semantics,
+cross-reference creation and complex selections remain outside this bounded v1.

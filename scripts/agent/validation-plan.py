@@ -10,11 +10,32 @@ import re
 import shlex
 import subprocess
 
-GATES = ("TASK", "FEATURE", "MILESTONE_OR_HIGH_RISK")
+GATES = ("TASK", "FEATURE", "PRODUCT_BATCH", "MILESTONE_OR_HIGH_RISK")
 # Budget rules, not a command registry. Only these already-tested, argument-free
 # bool additions can be proved local by removing their new predicates/entries.
 LOCAL_TOGGLES = {"writer.strikeout": ".uno:Strikeout", "writer.superscript": ".uno:SuperScript",
                  "writer.subscript": ".uno:SubScript"}
+
+
+def impact_family(path):
+    """Small, advisory mapping only; unknown/shared paths still fail closed below."""
+    if path.startswith("docs/") or path in ("README.md", "AGENTS.md"):
+        return "Documentation"
+    if "Table" in path or path.startswith("tests/verify_table"):
+        return "Table"
+    if any(token in path for token in ("Search", "Navigation", "Find")):
+        return "FindNavigation"
+    if any(token in path for token in ("Bookmark", "Footnote", "Endnote", "Note")):
+        return "DocumentReferences"
+    if any(token in path for token in ("Formatting", "CommandRegistry", "LmTheme")):
+        return "FormattingCommands"
+    if any(token in path for token in ("Save", "Runtime", "EngineProtocol", "worker_main")):
+        return "FileIdentityLifecycleOrIPC"
+    if path.startswith(("qml/", "engine/", "document/", "commands/")) or path == "main.cpp":
+        return "SharedApplication"
+    if path.startswith(("scripts/agent/", ".github/workflows/")):
+        return "ValidationRecovery"
+    return "Unknown"
 
 
 def git(root, *args):
@@ -250,38 +271,48 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     if any('formatting-tests' == t for t in required):
         require('formatting-tests', [f for f in ('registryFontWorkflow', 'readOnlyRejectsFormatting')
                                     if f in targets['formatting-tests']['functions']])
-    if requested == 'FEATURE' and 'formatting-tests' in required:
+    if requested in ('FEATURE', 'PRODUCT_BATCH') and 'formatting-tests' in required:
         require('formatting-tests')
         reasons.append('Feature checkpoint: complete related native formatting suite, not unrelated visual matrix')
-    if high or requested == GATES[2]:
-        gate = 2
+    if requested == 'PRODUCT_BATCH' and not high:
+        gate = max(gate, 2)
+        for target in tuple(required):
+            if target != 'design-lab-tests':
+                require(target)
+        reasons.append('Product Batch checkpoint: complete related suites + Shared Core Smoke + related DPR2; no unrelated full CTest')
+    if high or requested == GATES[-1]:
+        gate = len(GATES) - 1
         require('logic-hardening-tests')
         require('foundation-tests')
         require('validation-tests')
-        if visual == 'SHARED' or requested == GATES[2]:
+        if visual == 'SHARED' or requested == GATES[-1]:
             require('design-lab-tests')
         build = {'ALL'}
         reasons += high or ['Explicit Milestone/high-risk escalation']
     elif paths and not reasons:
         reasons.append('Documentation only; application build/GUI/CTest NOT RUN')
-    if gate == 1:
+    if gate in (1, 2):
         reasons.append('Fresh fetch, competition/FF check and exact hosted CI at checkpoint')
     commands = []
     if configure:
         commands.append(['cmake', '-S', '.', '-B', build_dir, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=RelWithDebInfo'])
     if build:
         commands.append(['cmake', '--build', build_dir, *([] if 'ALL' in build else ['--target', *sorted(build)]), '-j4'])
-    if gate == 2:
+    if gate == len(GATES) - 1:
         commands.append(['ctest', '--test-dir', build_dir, '--output-on-failure', '-j1'])
-        if visual == 'SHARED' or requested == GATES[2]:
+        if visual == 'SHARED' or requested == GATES[-1]:
             commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-dpr2-run>',
                              f'{build_dir}/design-lab-tests'])
     else:
         for target, functions in sorted(required.items()):
             commands.append([f'{build_dir}/{target}', *(functions or [])])
-        if gate == 1 and required:
+        if gate in (1, 2) and required:
             commands.append(['python3', 'scripts/agent/run-core-smoke.py', '--build-dir', build_dir,
                              '--output', '<new-owned-smoke-run>'])
+        if gate == 2 and 'design-lab-tests' in required:
+            functions = required['design-lab-tests'] or []
+            commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-related-dpr2-run>',
+                             f'{build_dir}/design-lab-tests', *functions])
     fingerprint = hashlib.sha256()
     for path in sorted(paths):
         fingerprint.update(path.encode()); fingerprint.update(b'\0')
@@ -298,16 +329,17 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     if 'docs/agent/ROADMAP.md' in paths or '.github/workflows/static-quality.yml' in paths:
         static.append('node scripts/agent/check-mermaid.mjs <mermaid-node-modules> docs/agent/ROADMAP.md')
     return {
-        'risk': 'HIGH' if gate == 2 else ('MEDIUM' if required else 'LOW'),
+        'risk': 'HIGH' if gate == len(GATES) - 1 else ('MEDIUM' if required else 'LOW'),
         'gate': GATES[gate], 'base': base, 'head': head or git(root, 'rev-parse', 'HEAD').decode().strip(),
         'comparison': 'committed range' if head else 'base to working tree, including nonignored untracked files',
         'changedContentSha256': fingerprint.hexdigest(), 'changedAreas': sorted(paths),
+        'impactFamilies': sorted({impact_family(path) for path in paths}),
         'visualImpact': visual, 'configureRequired': configure, 'buildTargets': sorted(build),
         'requiredTests': [{'target': t, 'functions': f or 'ALL'} for t, f in sorted(required.items())],
         'registeredCTest': registered, 'commands': commands,
         'staticChecks': sorted(set(static)),
         'optionalTests': ['Evidence-driven adjacent interaction/accessibility or extra DPR function'],
-        'notRequired': ([] if gate == 2 else ['full CTest', 'full Design Lab DPR matrix', 'all PNG hash inventory', 'ui-previews publishing'])
+        'notRequired': ([] if gate == len(GATES) - 1 else ['full CTest', 'full Design Lab DPR matrix', 'all PNG hash inventory', 'ui-previews publishing'])
                        + (['per-task push/CI/STATE history'] if gate == 0 else []),
         'reason': reasons or ['No changes'],
         'escalationConditions': ['Relevant/unknown failure, unknown dependency or shared helper impact overrides this advice',
@@ -323,19 +355,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
     parser.add_argument('--head', help='Replay a committed range; default includes working tree')
-    parser.add_argument('--gate', choices=('task', 'feature', 'milestone'), default='task')
+    parser.add_argument('--gate', choices=('task', 'feature', 'batch', 'milestone'), default='task')
     parser.add_argument('--build-dir', default='out/migration-verification')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
     root = Path(git(Path.cwd(), 'rev-parse', '--show-toplevel').decode().strip())
     try:
-        result = plan(root, args.base, args.head, GATES[('task', 'feature', 'milestone').index(args.gate)], args.build_dir)
+        result = plan(root, args.base, args.head,
+                      GATES[('task', 'feature', 'batch', 'milestone').index(args.gate)],
+                      args.build_dir)
     except (subprocess.CalledProcessError, OSError, UnicodeError) as error:
         parser.exit(2, f'Cannot safely plan: {error}\n')
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        for key in ('risk', 'gate', 'changedAreas', 'visualImpact', 'buildTargets', 'requiredTests', 'staticChecks',
+        for key in ('risk', 'gate', 'changedAreas', 'impactFamilies', 'visualImpact', 'buildTargets', 'requiredTests', 'staticChecks',
                     'optionalTests', 'notRequired', 'reason', 'escalationConditions', 'execution'):
             print(f'{re.sub(r"(?<!^)(?=[A-Z])", " ", key).upper()}: {result[key]}')
         print('COMMANDS (advice only):')

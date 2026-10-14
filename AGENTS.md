@@ -71,10 +71,11 @@ PR #1 已 MERGED，保留历史，
 
 ## 常用验证
 
-先按 [三级验证预算](docs/agent/AUTONOMY.md#validation-budgettask--feature--milestone) 选择范围：
+先按 [四级验证预算](docs/agent/AUTONOMY.md#validation-budgettask--feature--product-batch--high-risk) 选择范围：
 `python3 scripts/agent/validation-plan.py --base <verified-source>`。普通 Task 使用 Qt Test 函数级
-验证和增量 target，本地提交后继续；相关 Feature checkpoint 再 FF push/CI。以下全量命令用于
-Milestone/高风险或新目录恢复，不是每个 Task 默认流程。
+验证和增量 target；普通 Feature 使用相关 suite + Shared Core Smoke；2–4 个能力组成 Product Batch
+后统一做相关强验证、FF push/CI。以下全量命令用于 Milestone/高风险或新目录恢复，不是每个
+Task/Feature 默认流程。
 
 ```sh
 python3 scripts/agent/check-handoff.py

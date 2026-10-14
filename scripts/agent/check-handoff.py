@@ -183,6 +183,8 @@ def latest_evidence(root, state, source, errors, required):
     initial_error_count = len(errors)
     missing = []
     checked = 0
+    repository_health = 'HEALTHY'
+    known_failure_ids = []
     match = re.search(r'最新验证记录：`([^`\n]+)`', state)
     if not match:
         if source != ICON_SOURCE:
@@ -207,8 +209,15 @@ def latest_evidence(root, state, source, errors, required):
             errors.append('Required current evidence index missing')
     else:
         data = json.loads(index.read_text())
-        if data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or data.get('testResult') != 'PASS':
+        known_failures = data.get('knownUnrelatedFailures', [])
+        degraded = (data.get('testResult') == 'PASS_WITH_KNOWN_UNRELATED_FAILURE' and
+                    data.get('repositoryHealth') == 'DEGRADED' and
+                    isinstance(known_failures, list) and known_failures)
+        if (data.get('schemaVersion') != 1 or data.get('sourceCommit') != source or
+                (data.get('testResult') != 'PASS' and not degraded)):
             errors.append('Current evidence schema/source/result mismatch')
+        if degraded:
+            repository_health = 'DEGRADED'
         # A nonvisual test addition needs new behavior evidence, but does not
         # turn the earlier, unchanged rendered pixels into new-source captures.
         visual_source = data.get('visualBaselineSource', source)
@@ -234,12 +243,34 @@ def latest_evidence(root, state, source, errors, required):
         if log:
             text = log.read_text()
             expected = data['ctest'].get('passed', 13)  # Original schema-1 index.
-            total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)', text)
             passed = re.findall(r'\d+/\d+ Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed\b', text)
-            if (not isinstance(expected, int) or expected < len(BASE_CTEST) or
-                    not total or int(total[1]) != expected or len(passed) != expected or
-                    not BASE_CTEST.issubset(passed)):
-                errors.append('Current CTest total/passed suite inventory mismatch')
+            if degraded:
+                total = re.search(r'(\d+)% tests passed, (\d+) tests failed out of (\d+)', text)
+                failed = re.findall(r'^\s+\d+ - (\S+) \(Failed\)$', text, re.M)
+                expected_failed = data['ctest'].get('failed')
+                expected_total = data['ctest'].get('total')
+                known_suites = {item.get('suite') for item in known_failures if isinstance(item, dict)}
+                if (not isinstance(expected, int) or not isinstance(expected_failed, int) or
+                        not isinstance(expected_total, int) or not total or
+                        int(total[2]) != expected_failed or int(total[3]) != expected_total or
+                        len(passed) != expected or len(failed) != expected_failed or
+                        set(failed) != known_suites or
+                        not BASE_CTEST.issubset(set(passed) | set(failed))):
+                    errors.append('Degraded CTest inventory does not match declared known failure')
+                for item in known_failures:
+                    if not isinstance(item, dict) or not item.get('id') or not item.get('fingerprint'):
+                        errors.append('Known unrelated failure lacks id/fingerprint')
+                        continue
+                    known_failure_ids.append(item['id'])
+                    failure_log = read_record(index.parent, item['log'])
+                    if failure_log and item['fingerprint'] not in failure_log.read_text():
+                        errors.append('Known unrelated failure fingerprint is absent from its saved log')
+            else:
+                total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)', text)
+                if (not isinstance(expected, int) or expected < len(BASE_CTEST) or
+                        not total or int(total[1]) != expected or len(passed) != expected or
+                        not BASE_CTEST.issubset(passed)):
+                    errors.append('Current CTest total/passed suite inventory mismatch')
         runs = data['designLabRuns']
         if {run['dpr'] for run in runs} != {1, 2} or len(runs) != 2:
             errors.append('Current Design Lab evidence must include DPR 1 and 2')
@@ -287,6 +318,8 @@ def latest_evidence(root, state, source, errors, required):
             'visualBaselineSource': visual_source if index.is_file() else None,
             'visualEvidenceReused': bool(index.is_file() and visual_source != source),
             'visualBaselineChangedPaths': reused_visual_paths if index.is_file() else [],
+            'repositoryHealth': repository_health,
+            'knownUnrelatedFailures': known_failure_ids,
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 
@@ -382,6 +415,7 @@ def main():
         'documentsChecked': len(set(names)), 'localLinksChecked': links,
         'assetHashesChecked': asset_counts, 'historicalEvidence': evidence,
         'currentEvidence': current_evidence,
+        'repositoryHealth': current_evidence.get('repositoryHealth', 'UNKNOWN'),
         'mermaidSyntax': 'NOT RUN by this Python audit; use a real Mermaid parser separately',
         'remoteFreshness': 'NOT RUN by this read-only tool; fetch explicitly before remote decisions',
         'errors': errors,

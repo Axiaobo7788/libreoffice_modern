@@ -91,23 +91,26 @@ dirty/save 与 readonly，只要这些是证明同一已授权 Feature 所必需
 测试报告。ADR 是架构决策来源；[命令覆盖](../ui/command-coverage.csv) 是功能来源。
 提交的 source SHA、截图 manifest source SHA、文档提交 SHA 可以不同，须明确说明。
 
-## Validation budget：Task / Feature / Milestone
+## Validation budget：Task / Feature / Product Batch / High Risk
 
 验证强度与 blast radius 成正比，不与 commit 数量成正比。权限 GREEN/YELLOW/RED 与
-验证 TASK/FEATURE/HIGH-RISK 是不同维度；预算不授予额外产品或远端权限。
+验证 TASK/FEATURE/PRODUCT_BATCH/HIGH-RISK 是不同维度；预算不授予额外产品或远端权限。
 
 | Gate | 必须证明 | 默认预算与提交节奏 |
 | --- | --- | --- |
-| TASK | 有限修改在直接影响范围成立，紧邻失败路径与必要真实 Core 行为成立；不能升为 Feature Done | 受影响 Qt Test function + 邻近函数；有 UI interaction 时少量对应 Design Lab function。本地小提交后 re-plan；不默认 full CTest、全 DPR、数百 PNG、发布、逐 Task push/CI 或完整 STATE 历史 |
-| FEATURE | 2–4 个相关 Task 汇成工作流、Feature DoD 或相关 main checkpoint；state/mixed/input、Undo/Redo、dirty、save/reopen、readonly/failure 与相关 UI/焦点/无障碍 | 完整相关 suite + 少量 initial/applied/mixed/readonly/reopen 图与必要 ODT。更新 STATE/parity/coverage 的新增事实；fresh fetch、竞争核对、正常 FF push 与 exact HEAD CI。不默认无关完整视觉矩阵 |
-| MILESTONE_OR_HIGH_RISK | Milestone closure、release-ish checkpoint，或保存/dirty/identity、runtime/IPC/helper、profile/个人数据、IME、文档生命周期、共享 command/state、render/cache、共享 QML/layout/skin/resource/A11y，或连续失败未收敛 | 必要 configure、full build、完整 CTest/Writer、完整相关 Design Lab/DPR、fault/recovery。完整 manifest 与精选 durable evidence、CI、适用 Reviewer。不得用小 patch 行数降级 |
+| TASK | 有限修改在直接影响范围成立，紧邻失败路径与必要真实 Core 行为成立；不能升为 Feature Done | 受影响 Qt Test function + 邻近函数；有 UI interaction 时少量对应 Design Lab function。软目标约 1–2 分钟。本地小提交后继续；不默认 full CTest、全 DPR、数百 PNG、发布、逐 Task push/CI 或完整 STATE 历史 |
+| FEATURE | 一个普通用户工作流及主要安全边界成立；state/input、适用的 Undo/Redo、dirty、save/reopen、readonly/failure 与真实入口/焦点/无障碍 | 完整相关 feature suite + Shared Core Smoke + 少量必要图/ODT。目标为几分钟级；不因 Feature Done 自动跑 full CTest 或完整 DPR，也不把 P2/P3 当退出前置 |
+| PRODUCT_BATCH | 约 2–4 个相关用户能力形成短期 checkpoint；证明它们共同没有破坏相关 family 与核心不变量 | 一次完整相关 suite、Shared Core Smoke、相关 UI 在 DPR1/2 和必要 recovery/evidence；fresh fetch、FF push、exact HEAD CI。默认仍不跑不相关 full CTest/全 Design Lab |
+| MILESTONE_OR_HIGH_RISK | Milestone closure、release-ish checkpoint，或保存/dirty/identity、runtime/IPC/helper ownership、profile/个人数据、IME、文档生命周期、共享 command/state、render/cache、共享 QML/layout/skin/resource/A11y、安全/隐私、crash/hang，或连续失败未收敛 | 必要 configure、full build、完整 CTest/Writer、完整相关 Design Lab/DPR、fault/recovery。完整 manifest 与精选 durable evidence、CI、适用 Reviewer。不得用小 patch 行数降级 |
 
-同一 Feature 正常累积 Task A/B/C 的独立提交，不 squash 不同目标。数据安全或高 blast radius
-修复可独立 checkpoint/push。Task Gate PASS 仅允许安全继续；Feature Gate 不是 Release Gate。
+同一 Feature 正常累积 Task A/B/C 的独立提交，不 squash 不同目标。普通 Feature 的强验证延迟到
+Product Batch；数据安全或高 blast radius 修复立即走 HIGH-RISK，不等待 Batch。Task Gate PASS 仅允许
+安全继续；Feature/Batch Gate 都不是 Release Gate。升级前必须指出实际受影响 family、Shared Core
+Smoke 未覆盖的不变量和 HIGH-RISK 条件；“更放心”不是升级理由。
 实际失败或未知依赖可随时升级；不得因为计划器输出 MEDIUM 而拒绝已经有证据必要的回归。
 
 只读建议工具：`python3 scripts/agent/validation-plan.py --base <verified-source>`；
-`--head <commit>` 回放历史，`--gate feature|milestone` 仅提升预算，自动 HIGH 不能降级。
+`--head <commit>` 回放历史，`--gate feature|batch|milestone` 仅提升预算，自动 HIGH 不能降级。
 工具读取 working tree（含 staged/非 ignored untracked）、实际 CMake 注册、Qt slots 和必要 diff；
 输出风险、目标、理由、命令建议与升级条件，不执行测试，不证明 PASS，不是 C++/QML 依赖分析器。
 未知生产路径保守 HIGH。当前仅能证明三个已有 native bool 扩展与 literal labels/Registry mapping
@@ -125,8 +128,9 @@ build/GUI/CTest 写 NOT RUN。Feature/fresh directory/build-system checkpoint �
 不建自定义缓存。配置时的 LM_SOURCE_COMMIT 可能落后；记录实际 HEAD/patch、binary/runtime
 身份，不能用旧编译 macro 或旧截图伪造本次 source。发布 baseline 前重新校准 manifest identity。
 
-Evidence 分级：Task 保留复现、必要日志、精确 targeted 结果和必要 before/after；Feature 保留少量
-代表图/保存文件；Milestone 才默认完整 hashes/manifest/精选发布与更广复核。失败日志不可覆盖。
+Evidence 分级：Task 保留复现、必要日志、精确 targeted 结果和必要 before/after；Feature 保留简短
+acceptance summary 与少量代表图/保存文件；Batch/HIGH 才保存 strong bundle，Milestone 才默认完整
+manifest/精选发布与更广复核。失败日志不可覆盖。
 不删除/弱化断言、不增加无理由 skip、不隐藏 warning，也不因本地证据尚未发布而重复跑全矩阵。
 
 ## Feature acceptance 与仓库健康分开判断
@@ -159,6 +163,15 @@ Repository Health 单独报告 HEALTHY、DEGRADED（known unrelated / infra）�
 在已授权方向按2–4项用户能力组织短 Product Batch，不为每个小 Task 重排全部 backlog；P0/P1与依赖
 阻碍仍可插队。Strategic Review 关注最近 wall-clock 新增能力、边际收益、P0/P1、无关失败绑架、
 治理成本和下一batch，而不是无限追加工程边界。完成 bounded maintenance 自动返回当前产品batch。
+Batch 结束时粗记 `USER CAPABILITIES ADDED / IMPLEMENTATION-DEBUG TIME / VALIDATION TIME /
+STRONG GATE TIME / DEFERRED P2-P3 / P0-P1 FOUND`；这只是识别验证是否长期挤占产品工作的趋势，
+不是硬 KPI。新增测试优先 native/logic/oracle，再到 targeted integration、UI workflow、DPR matrix；
+UI 只证明真实入口、主要交互、焦点/无障碍与 production wiring，不承载所有状态边界。
+
+不因 `DesignLabTests.cpp`、`FoundationTests.cpp`、`FormattingTests.cpp` 变大就单独重构。只有 targeted
+选择严重受阻、setup 重复或 unrelated rerun 已有实际证据时才按 feature family 小拆。新 workflow
+自然触碰 `Main.qml` 时可提取小组件；同类 guard/state 在三层以上反复复制时可做行为不变的小职责
+提取。不得以此发动 DocumentSession/Worker/IPC/QML 的全面重写。
 
 ## 独立审查与返工
 

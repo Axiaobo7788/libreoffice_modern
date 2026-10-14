@@ -59,12 +59,13 @@ virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用
 
 ## 验证预算与函数级调用
 
-权威预算见 [AUTONOMY](agent/AUTONOMY.md#validation-budgettask--feature--milestone)。
+权威预算见 [AUTONOMY](agent/AUTONOMY.md#validation-budgettask--feature--product-batch--high-risk)。
 计划器只建议，不运行、skip 或过滤 CTest 注册，也不替代 evidence 判断：
 
 ```sh
 python3 scripts/agent/validation-plan.py --base <verified-source>
 python3 scripts/agent/validation-plan.py --base <base> --head <commit> --gate feature --json
+python3 scripts/agent/validation-plan.py --base <batch-base> --head <batch-head> --gate batch --json
 python3 scripts/agent/test-validation-plan.py
 python3 scripts/agent/test-validation-plan.py --retrospective-json
 ```
@@ -104,6 +105,11 @@ source/patch/binary/runtime hash。未知或变化的依赖、失配资源或真
 没有证明局部的共享 QML/模型/资源变动不走例外。test helper 改动可能需要整个相关 suite。
 不会估计百分比、自动认可 DoD、降低高风险或从文件未改推导所有依赖均安全。
 
+最小 change-impact 提示只用于快速选预算：Table → table targeted/UI/Core Smoke；Find/Navigation →
+对应导航/查找 targeted/UI/Core Smoke；Formatting → formatting targeted/UI/Core Smoke；docs-only →
+static-only。Save/file identity/lifecycle、IPC/helper ownership、shared state/input/render/QML 或未知生产
+依赖仍 fail closed 到 HIGH。它不是新的命令 Registry 或依赖 DSL。
+
 本次函数调用实验（产品/测试 binary 未变）native 三个 function **23.48s**，UI 一个
 function **7.69s / 4 PNG**，增量 build **0.27s**；完整 GUI/Writer/CTest 本轮 NOT RUN。
 历史同源码完整流程为 CTest 429.20s + DPR2 额外运行，634 PNG。比较只说明有限任务预算
@@ -116,6 +122,21 @@ function **7.69s / 4 PNG**，增量 build **0.27s**；完整 GUI/Writer/CTest �
 full build，完整 CTest 14/14/443.77s + DPR2 33 passed/126.49s，共 634 PNG；六张精选图
 通过现有 prepare 发布，完整 CLI dry-run NOT RUN。各 Gate 覆盖不同，不以耗时比声称等效。
 当前 full source、runtime、PNG/ODT hash 和负面结果见 STATE；后续仅文档提交不重跑应用。
+
+### Product Batch retrospective — 2026-10-14
+
+用真实历史 `c0d871e^..7aa1284`（Strikeout + Superscript/Subscript）回放：两个普通 Formatting
+Feature 各自使用相关 formatting/UI + Core Smoke，Batch checkpoint 再统一运行完整 formatting、
+这些相关 Design Lab functions 的 DPR1/2 与 Core Smoke；计划器明确把 full CTest、完整 Design Lab
+matrix 和全 PNG inventory 列为不需要。旧的“每个 Feature 都支付 strong gate”会重复两次无关 CTest/
+全矩阵；新策略只在 Batch 支付一次相关强验证。按当前 Bookmark 实测的 full CTest **1022.62s**、
+DPR1相关余量 **252.19s**、DPR2完整 **317.84s** 量级，避免一次重复 strong bundle 可节省十几到
+二十多分钟 wall-clock；这是成本来源估计，不把跨 source 时间当性能基准。
+
+反例同样由真实 `c822a86` Bookmark range 回放：它修改 EngineProtocol、helper/session 和共享 QML，
+即使显式 `--gate batch` 仍自动升级 `MILESTONE_OR_HIGH_RISK`、保留 full CTest。该 exact source 已实际
+执行 CTest 17/18，唯一失败为既有 Save As fingerprint；formatting 45/45、DPR1排除该函数88/88、
+DPR2完整89/89。策略改变频率，不降低 IPC/data-safety 门禁，也不清除负证据。
 
 ## Shared Core Smoke 与资源隔离
 

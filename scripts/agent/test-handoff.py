@@ -64,6 +64,49 @@ class EvidenceTests(unittest.TestCase):
     def test_growing_suite_and_capture_inventory(self):
         self.assertEqual(self.check(expected='VERIFIED')['checkedScreenshotHashes'], 462)
 
+    def test_known_unrelated_failure_is_visible_without_blocking_feature_evidence(self):
+        names = sorted(audit.BASE_CTEST)
+        passed = [name for name in names if name != 'design-lab']
+        text = '\n'.join(
+            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(passed, 1))
+        text += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+                 'The following tests FAILED:\n\t  1 - design-lab (Failed)\n')
+        self.data['ctest'] = dict(self.record('degraded-ctest.txt', text),
+                                  passed=12, failed=1, total=13)
+        self.data['testResult'] = 'PASS_WITH_KNOWN_UNRELATED_FAILURE'
+        self.data['repositoryHealth'] = 'DEGRADED'
+        self.data['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'design-lab',
+            'fingerprint': 'classicSaveAsPickerWorkflow selectedFile mismatch',
+            'log': self.record('save-as-failure.txt',
+                               'classicSaveAsPickerWorkflow selectedFile mismatch'),
+        }]
+        result = self.check(expected='VERIFIED')
+        self.assertEqual(result['repositoryHealth'], 'DEGRADED')
+        self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
+
+    def test_degraded_evidence_rejects_wrong_failure_fingerprint(self):
+        names = sorted(audit.BASE_CTEST)
+        passed = [name for name in names if name != 'design-lab']
+        text = '\n'.join(
+            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(passed, 1))
+        text += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+                 'The following tests FAILED:\n\t  1 - design-lab (Failed)\n')
+        self.data['ctest'] = dict(self.record('degraded-ctest.txt', text),
+                                  passed=12, failed=1, total=13)
+        self.data['testResult'] = 'PASS_WITH_KNOWN_UNRELATED_FAILURE'
+        self.data['repositoryHealth'] = 'DEGRADED'
+        self.data['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'design-lab',
+            'fingerprint': 'expected fingerprint',
+            'log': self.record('save-as-failure.txt', 'different failure'),
+        }]
+        self.check()
+
     def test_stale_source(self):
         self.data['sourceCommit'] = 'b' * 40
         self.check()

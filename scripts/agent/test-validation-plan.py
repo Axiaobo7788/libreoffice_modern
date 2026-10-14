@@ -33,7 +33,7 @@ def replay():
         missing = plan['gate'] != gate or plan['risk'] != risk
         if ui:
             missing |= ui not in required.get('design-lab-tests', [])
-        over = gate != planner.GATES[2] and 'full Design Lab DPR matrix' not in plan['notRequired']
+        over = gate != planner.GATES[-1] and 'full Design Lab DPR matrix' not in plan['notRequired']
         if risk == 'HIGH':
             missing |= not {'logic-hardening-tests', 'foundation-tests', 'validation-tests'} <= required.keys()
         if title == 'Docs checkpoint':
@@ -163,6 +163,28 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(plan['risk'],'HIGH')
         with self.assertRaises(subprocess.CalledProcessError):
             planner.plan(ROOT,'not-a-real-ref')
+
+    def test_product_batch_delays_full_gate_but_keeps_related_dpr_and_smoke(self):
+        base = planner.git(ROOT, 'rev-parse', 'c0d871e^').decode().strip()
+        head = planner.git(ROOT, 'rev-parse', '7aa1284').decode().strip()
+        plan = planner.plan(ROOT, base, head, requested='PRODUCT_BATCH')
+        self.assertEqual(plan['gate'], 'PRODUCT_BATCH')
+        self.assertEqual(plan['risk'], 'MEDIUM')
+        self.assertIn('FormattingCommands', plan['impactFamilies'])
+        self.assertIn('full CTest', plan['notRequired'])
+        rendered = [' '.join(command) for command in plan['commands']]
+        self.assertTrue(any('run-core-smoke.py' in command for command in rendered))
+        self.assertTrue(any('QT_SCALE_FACTOR=2' in command and 'design-lab-tests' in command
+                            for command in rendered))
+        self.assertFalse(any(command.startswith('ctest ') for command in rendered))
+
+    def test_product_batch_cannot_downgrade_shared_ipc_high_risk(self):
+        head = planner.git(ROOT, 'rev-parse', 'c822a86').decode().strip()
+        plan = planner.plan(ROOT, head + '^', head, requested='PRODUCT_BATCH')
+        self.assertEqual(plan['gate'], 'MILESTONE_OR_HIGH_RISK')
+        self.assertEqual(plan['risk'], 'HIGH')
+        self.assertIn('FileIdentityLifecycleOrIPC', plan['impactFamilies'])
+        self.assertNotIn('full CTest', plan['notRequired'])
 
     def test_binary_identity_and_do_not_follow_private_links(self):
         with tempfile.TemporaryDirectory() as folder:
