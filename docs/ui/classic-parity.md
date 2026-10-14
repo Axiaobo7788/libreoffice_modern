@@ -889,3 +889,31 @@ restart，独立 ODF oracle 核对 field identity。
 warning。完整 CTest 17/18、DesignLab 93/94，唯一失败是未改动且已 PARKED 的 Save As picker，不能
 归因于本功能。错误构建目录/缺 runtime 的配置失败保留为负证据。target browser、reference text/其它格式、
 管理/保护/复杂选区继续 DEFERRED；完整 References、Classic 和 Writer 仍 PARTIAL。
+
+### Comment insertion v1 — 2026-10-14
+
+官方 Standard 顺序 52 和 Insert 菜单顺序 13 的 `.uno:InsertAnnotation` 保持 Writer 25.8.3.2
+原位置、`Comment` 标签与 Colibre `insertannotation` 图标，现连接 `writer.insertComment`。固定源码、
+UITest 与真实 runtime 共同证明本有界 mutation 使用 `Text:string`、`Author:string`；Qt dialog 不发送
+未经验证的 Html/Date 参数，也不猜用户 profile author。generic raw UNO dispatch 被拒绝。
+
+session/helper 分别复核 document epoch、text-context generation、原生 paragraph/caret/selection、
+readonly、native enabled state 与单 pending intent。collapsed cursor 和同段 backward selection 均通过；
+文本与 author 支持中文及合法 emoji，拒绝空值、控制字符、孤立 surrogate 和超过 64 KiB / 1 KiB
+UTF-8 budget 的输入。Core 对真实插入仍给出 `success=false`，因此实现只接受 author 匹配且含 html 的
+`LOK_CALLBACK_COMMENT action=Add` 作为完成证据；timeout/断连保持未确认 dirty，只有 history、段落、
+caret 和 selection 全部未变时才证明 no-op。
+
+真实 Writer 流程覆盖 stale/raw rejection、Undo/Redo、dirty、save/reopen、readonly bytes、helper
+kill/restart 与五阶段 ODF oracle；selected comment 恰有一个 `office:annotation-end`，collapsed comment
+没有。Classic toolbar mouse 与 Insert menu Return 的 dialog、Tab focus、Accessible.name、focus restore
+和 readonly disabled 在生产 QML 通过。产品 source `a7db00d` targeted formatting **5/5**；exact-source
+comment UI **4/4**、七张截图。首轮 applied screenshot 在新的 tile batch 完成前过早截取，测试现显式
+等待 `paintedTiles` 增长及 in-flight 归零，重跑两入口正文均可见；失败证据没有被覆盖。
+
+精确应用 source `3d897e9` 完整注册 CTest **18/18**（1097.64s）；软件 DPR1 **96/96**、
+527 captures；DPR2 完整运行 **95/96** 仅复现 PARKED Save As picker，排除该用例后
+**95/95**、516 captures；两档零 QML warning。缺 runtime、literal `$PWD`、一次编译类型推导和错误 Wayland runtime 调用均
+保留为 negative evidence，不计 PASS。当前 v1 只闭合插入；批注列表/气泡、导航、编辑、删除、resolve、
+thread、profile identity、复杂/保护上下文和 Track Changes 尚未实现。下一 READY 是利用真实
+COMMENT callback/catalogue 证据建立可见列表与导航契约；完整 Comments、Classic、Writer 继续 PARTIAL。
