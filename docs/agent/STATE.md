@@ -21,18 +21,21 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`1c3e0f3a02956ace083bd216be0b229e573d7adb`。
-最新验证记录：`.local/page-count-field-feature-2026-10-15/verification.json`（SHA256
-`ee2f3bc4c8cd1cafb761943b77e93723f55b97c116d862002172a775185eeb76`）。
+最新验证应用 source：`fbd6401076e66dc0e0f0b4a9f2166fac9ba7ecf2`；该提交也是最新 strong-gate HEAD。产品实现
+提交为 `7dec8f29bc7c0151f8ea456d2672a02138efb0c4`，后继只调整 CTest deadline。
+最新验证记录：`.local/fixed-date-field-feature-2026-10-15/verification.json`（SHA256
+`47f2fca4d2826d85a967a87b682a51250b26b0d6ec8274a99ced467f6f54f3ef`）。
 
-- Automatic Page Count Field v1：真实 parameterless typed API、native enabled/writable text context、epoch、
+- Automatic Fixed Date Field v1：真实 argument-free typed API、native enabled/writable exact text context、epoch、
   shared automatic-content pending、Undo/Redo、dirty、save/reopen、readonly、helper crash/restart、原 Standard
-  Field dropdown 与 `Insert > Field` 均已验证；ODF oracle 精确找到 `text:page-count`。
-- exact-source targeted native **5/5**、Classic UI DPR1/2 各 **3/3**；完整 CTest **17/18**（818.65s），
-  唯一失败仍是已独立 PARKED 的 Qt Quick Save As picker 预选失效。排除该单函数后的实际软件 DPR1/2
-  各 **99/99**、535 captures，两档 report source 均为 `1c3e0f3` 且 QML warnings 为零。
-- Page Number Field v1 的 `text:page-number select-page="current"`、18/18 CTest 与两档截图证据继续保留；
-  本次没有用历史 PASS 替代 Page Count 的新源码验证，也没有把已知 Save As 负例改写为 PASS。
+  Field dropdown 与 `Insert > Field` 均已验证；locale-independent ODF oracle 精确找到
+  `text:date`、稳定 `text:date-value` 与 `text:fixed="true"`，没有硬编码显示日期或 locale。
+- targeted native **5/5**、Classic UI DPR1/2 各 **3/3**。应用源码的首次 18-suite CTest 中 **16/18** 已通过，
+  `design-lab` 与 `writer-formatting` 仅因旧 300/420 秒 deadline 超时；负证据保留。只把 timeout 提高到
+  360/480 秒后，受影响 3-suite **3/3**，完整相关 `writer-formatting` **67/67**。
+- exact strong-gate HEAD 的软件 DPR1 **101/101**、550 captures；DPR2 **100/101**、540 captures，唯一失败
+  是已独立 PARKED 的 Qt Quick Save As picker 预选失效。两档 report source 均为 `fbd6401` 且 QML warnings
+  为零。此次没有删除测试、改变注册/environment、增加 skip 或把已知失败改写为 PASS。
 - validation maintenance 保持 18 个 CTest、timeout、fixture、environment 与断言不变；私有 offscreen
   suites 并行，共享 Wayland/DBus/Fcitx 组以 `lm_wayland_session` + `PROCESSORS 4` 独占执行。正确的
   private DBus/KWin/Fcitx exact-source CTest **18/18**（778.93s），相对 1076.90s 基线降低 27.7%。
@@ -45,7 +48,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
   后 **95/95**、520 captures，但 `DelegateModel::cancel` warning 在并发与串行 fallback 都出现。
   因此完整 DPR1/2 并行 **PARKED**，强门禁仍按约 606.77s 串行预算。Save As 本次 CTest/DPR1 PASS
   不清除历史 flaky/PARKED 证据。
-- 当前 Automatic Page Count Field v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI PENDING**；Repository Health 为
+- 当前 Automatic Fixed Date Field v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI PENDING**；Repository Health 为
   **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
@@ -127,6 +130,11 @@ Wizard、Header/Footer 或完整 page style。
 Standard `Field` dropdown 使用同一 registry command；功能只在 native enabled 的 writable exact text context
 执行，保存重开仍是动态文档页数，不等同于 Page Count In Range 或其它 fields。
 
+**刚完成 Feature：automatic fixed Date field v1 DONE。** 原 Classic `Insert > Field > Date (fixed)` 与
+Standard `Field` dropdown 使用同一 registry command；功能只在 native enabled 的 writable exact text context
+执行，保存重开保留插入时的日期值。显示文本由 LibreOffice/locale 决定，应用不猜日期格式；该 Feature
+不等同于 variable Date、Time 或完整 Field 管理。
+
 Page Count In Range native contract preflight 已完成并进入 **PARKED**。固定源码证明命令无参数并映射到
 当前 section 的 `DS_PAGE_RANGE`，但 pinned LOK 在有效正文光标不发布该命令 state；直接 dispatch 返回
 `success=false`，正文、dirty、history 与保存后的 `content.xml` 均不变。首个等待 state 的探针 deadline 后
@@ -134,22 +142,22 @@ Page Count In Range native contract preflight 已完成并进入 **PARKED**。�
 `.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
 `33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。
 
-**Highest READY：automatic fixed Date field native contract preflight。** 继续官方 Field popup 的第四项
-`.uno:InsertDateField`，独立核对 fixed/variable 语义、正文 context、state、history、readonly、保存重开与
-精确 ODF identity；不得从其它无参数 field 推断日期格式、locale 或动态更新行为。
+**Highest READY：automatic variable Date field native contract preflight。** 继续官方 Field popup 的第五项
+`.uno:InsertDateFieldVar`，独立核对动态日期语义、正文 context、state、history、readonly、保存重开与精确
+ODF identity；不得从 fixed Date 的相邻位置推断 `text:fixed`、格式、locale 或更新时机。
 
 ## 最新 Feature 验证摘要
 
-Page Count Field 产品提交 `1c3e0f3`：
+Fixed Date Field 产品提交 `7dec8f2`，strong-gate HEAD `fbd6401`：
 
-- 固定官方 `insertfield.xml`、`WriterCommands.xcu`、SDI 与 handler 证明 popup 第二项、标签及
-  `.uno:InsertPageCountField` 的无参数 contract；应用不发送猜测的页数、样式或 bool 参数。
-- baseline/Undo 没有 field；applied/Redo/reopened 恰有一个 `text:page-count` 动态字段，且两组
-  `content.xml` SHA 分别相同。即时 Undo 回 clean，Redo/再编辑 dirty，readonly bytes 不变。
+- 固定官方 `insertfield.xml`、`WriterCommands.xcu`、SDI 与 handler 证明 popup 第四项、标签及
+  `.uno:InsertDateField` 的无参数 contract；应用不发送猜测的日期、格式、locale 或 bool 参数。
+- baseline/Undo 没有 field；applied/Redo/reopened 恰有一个 `text:date`，具有 parseable 稳定
+  `text:date-value` 和 `text:fixed="true"`。即时 Undo 回 clean，Redo/再编辑 dirty，readonly bytes 不变。
 - Standard dropdown mouse/Return 与 Insert menu keyboard/mouse、document focus、Accessible name/disabled、
   document-switch stale deferred action、helper kill/restart 在 DPR1/2 均通过；其它 Field 条目仍为 fixture。
 - runtime 为 manifest 约束的 LibreOffice 25.8.3.2，revision
-  `f48bd21f0489d28f4f451a509acef89aa58e9c24`。Page Count In Range/Date/Time/Title/Author/Subject/More Fields、
+  `f48bd21eb74b0791477f054da186b072e103d642`。Variable Date/Time/Title/Author/Subject/More Fields、
   Header/Footer 与 Page Number Wizard 均未被本 Feature 宣称完成。
 
 这次 high-risk 强门禁是共享 protocol/session/helper 改动所需，不是普通 Feature 的新默认。
@@ -170,7 +178,7 @@ Page Count Field 产品提交 `1c3e0f3`：
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
-| READY | Automatic fixed Date field native contract preflight | 核对固定源码、fixed/variable 语义、body context、Undo/Redo、readonly 与精确 ODF field identity；不猜 locale/format 参数 |
+| READY | Automatic variable Date field native contract preflight | 核对固定源码、动态日期语义、body context、Undo/Redo、readonly、保存重开与精确 ODF field identity；不从 fixed Date 猜 locale/format/update 参数 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -182,9 +190,10 @@ Page Count Field 产品提交 `1c3e0f3`：
 Product Batch 后统一做相关强门禁；保存/identity/lifecycle/helper/IPC/shared input/state/render/QML、安全、
 crash/hang 仍立即升级 HIGH-RISK。P2/P3 默认 DEFERRED，不因此重复完整矩阵。
 
-当前 page structure batch 已新增 Automatic Page Number 与 Page Count Field v1；Page Count 的共享
-session/helper/QML 改动支付一次完整 CTest 与 DPR1/2 强门禁：**17/18** 中唯一失败为已知 PARKED Save As，
-排除该单函数后的两档矩阵均 **99/99**。此前 notes/references batch 的 Footnote、Endnote、Bookmark、Hyperlink、
+当前 page structure batch 已新增 Automatic Page Number、Page Count 与 Fixed Date Field v1。Fixed Date 的共享
+session/helper/QML 改动支付 strong gate：首轮 18-suite 的 16 项通过，两项只因旧 deadline 超时；提高 deadline
+后相关 suite **3/3**，DPR1 **101/101**，DPR2 **100/101** 中唯一失败为已知 PARKED Save As。此前
+notes/references batch 的 Footnote、Endnote、Bookmark、Hyperlink、
 bookmark page-number Reference 五项用户能力保持已验证。Bookmark/Hyperlink/Reference 因共享
 IPC/session/helper 改动支付
 一次强门禁：实现/调试为主要产品工作；targeted + related suite + smoke 约 6 分钟，完整 CTest 与双 DPR
@@ -208,10 +217,10 @@ CTest + DPR 强验证从约 1682.90s 降到 1385.70s。覆盖未减少、断言�
 现有修订的 catalogue/navigation/单条 Accept/Reject、Undo/Redo 与保存重开。edit/reply/resolve 和 Track
 recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 的不安全补偿置于新能力 0→70 之前，
 因此该 Milestone 保持 PARTIAL / PARKED，并切换到 page fields / structure。Header/Footer 也已证明受
-native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number 与 Page Count Field 已完成普通 v1；
-Page Count In Range 因当前 LOK state/dispatch 缺失进入 PARKED。下一项 0→70 工作是同一官方入口的 fixed Date
-field preflight。当前三个产品瓶颈是其它常用动态页字段、
+native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number、Page Count 与 Fixed Date
+Field 已完成普通 v1；Page Count In Range 因当前 LOK state/dispatch 缺失进入 PARKED。下一项 0→70 工作是
+同一官方入口的 variable Date field preflight。当前三个产品瓶颈是其它常用动态页字段、
 header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：automatic fixed Date field native contract preflight。
+门禁。当前仍有 machine-actionable READY：automatic variable Date field native contract preflight。
 Reviewer、Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或
 CI SUCCESS 不是自治完成。

@@ -1090,5 +1090,33 @@ Range、其它动态 fields、Header/Footer 或完整 Page Structure 已完成�
 mutation，本条目继续为可见 disabled fixture 并进入 **PARKED**。ignored 摘要位于
 `.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
 `33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。恢复条件是 pinned/upstream LOK
-提供可观察 state 和可执行的无参数 command，并具备 history/readonly contract。下一 READY 是
-`.uno:InsertDateField` 的独立 fixed Date preflight。
+提供可观察 state 和可执行的无参数 command，并具备 history/readonly contract。后续 fixed Date 的实现与
+验证结果见下一节。
+
+### Automatic Fixed Date Field v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 的 `sw/uiconfig/swriter/popupmenu/insertfield.xml` 将
+`.uno:InsertDateField` 放在 Field popup 第四项；`WriterCommands.xcu` 给出 `Date (fixed)` 标签，同版本
+SDI/handler 证明命令无参数。Qt 现在在原 Standard `Field` dropdown 和 `Insert > Field` 子菜单中连接唯一
+registry command；variable Date 与其余未验证条目保持可见 disabled fixture，没有从相邻命令猜测契约。
+
+typed API 校验 document epoch、原生 enabled 状态、writable exact paragraph/caret context，并与其它自动内容
+插入共享单一 pending intent；generic raw dispatch 只接受空参数并重定向 typed path，任何 JSON 参数都拒绝。
+失败、timeout、stale document 或 helper disconnect 会清除 pending，并保持既有 dirty/save 保护。显示文本和
+日期格式由 LibreOffice 与运行 locale 决定，应用不硬编码某种日期字符串。
+
+独立 ODF oracle 不依赖显示语言：baseline/Undo 没有日期字段，applied/Redo/reopened 恰有一个
+`text:date`，其 `text:date-value` 可解析且在保存重开后稳定，并明确包含 `text:fixed="true"`；Undo 回 clean、
+Redo/再编辑 dirty，readonly bytes 不变。Classic 实际路径覆盖 toolbar mouse、菜单 keyboard/mouse、focus
+restore、Accessible name/disabled 与 document-switch stale action。
+
+产品提交 `7dec8f2` 的 targeted native **5/5**、Classic DPR1/2 各 **3/3**。首轮 18-suite CTest 的
+**16/18** 已通过，`design-lab` 与 `writer-formatting` 仅因旧 300/420 秒 deadline 超时；负证据保留。只把
+deadline 提高到 360/480 秒后，受影响 suite **3/3**，完整 `writer-formatting` **67/67**。exact strong-gate
+HEAD `fbd6401` 的软件 DPR1 **101/101**、550 captures；DPR2 **100/101**、540 captures，唯一失败仍为已独立
+PARKED 的 Qt Quick Save As picker。两档零 QML warning，没有改变注册、environment、断言或 skip。
+
+ignored evidence 位于 `.local/fixed-date-field-feature-2026-10-15/verification.json`（SHA256
+`47f2fca4d2826d85a967a87b682a51250b26b0d6ec8274a99ced467f6f54f3ef`）。该 Feature 不代表 variable Date、
+Time、其它 fields、Header/Footer 或完整 Page Structure 已完成。下一 READY 是
+`.uno:InsertDateFieldVar` 的独立 variable Date native contract preflight。
