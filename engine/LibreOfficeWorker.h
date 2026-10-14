@@ -42,6 +42,8 @@ public:
   void insertComment(const QString &text, const QString &author,
                      const QString &expectedText, int cursor, int anchor,
                      quint64 contextGeneration, quint64 epoch, quint64 intent);
+  void goToComment(const QString &id, quint64 catalogueGeneration,
+                   quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -106,6 +108,11 @@ signals:
   void commentInsertionResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString text,
                               QString author, bool inserted, QString error);
+  void commentCatalogue(quint64 epoch, quint64 generation,
+                        QVariantList comments, QString error);
+  void commentNavigationResult(quint64 epoch, quint64 ticket, QString id,
+                               quint64 generation, QRectF target,
+                               QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -150,6 +157,9 @@ private:
   int m_referenceSelectionBefore = -1;
   QByteArray m_referenceParagraphBefore;
   void finishCommentInsertion(bool inserted, const QString &error = {});
+  void scheduleCommentCatalogueRefresh();
+  void refreshCommentCatalogue();
+  void finishCommentNavigation(const QString &error = {});
   QString commentContextError(const QString &expected, int cursor, int anchor,
                               quint64 epoch) const;
   bool m_commentEnabled = false;
@@ -159,6 +169,16 @@ private:
   int m_commentSelectionBefore = -1;
   QByteArray m_commentParagraphBefore;
   QTimer *m_commentDeadline = nullptr;
+  QVariantList m_commentCatalogue;
+  quint64 m_commentCatalogueGeneration = 0;
+  bool m_commentCatalogueRefreshPending = false;
+  bool m_commentCatalogueRefreshAgain = false;
+  quint64 m_commentNavigationTicket = 0;
+  QString m_commentNavigationId;
+  quint64 m_commentNavigationGeneration = 0;
+  QRectF m_commentNavigationTarget;
+  int m_commentNavigationUndoBefore = -1, m_commentNavigationRedoBefore = -1;
+  QTimer *m_commentNavigationDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

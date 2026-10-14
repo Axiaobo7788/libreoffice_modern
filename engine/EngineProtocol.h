@@ -61,6 +61,9 @@ enum class Message : quint16 {
   ReferenceInsertionResult,
   InsertComment,
   CommentInsertionResult,
+  GoToComment,
+  CommentCatalogue,
+  CommentNavigationResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

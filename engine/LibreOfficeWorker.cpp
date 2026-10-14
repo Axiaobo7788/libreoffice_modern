@@ -3,6 +3,7 @@
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
+#include "CommentCatalogue.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -31,6 +32,16 @@ static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char 
   if (raw)
     while (size <= MaximumFormattingCatalogueBytes && raw[size]) ++size;
   const auto result = raw && size <= MaximumFormattingCatalogueBytes
+      ? QByteArray(raw, size) : QByteArray();
+  free(raw);
+  return result;
+}
+static QByteArray commentCatalogueJson(LibreOfficeKitDocument *document) {
+  char *raw = document->pClass->getCommandValues(document, ".uno:ViewAnnotations");
+  qsizetype size = 0;
+  if (raw)
+    while (size <= MaximumCommentCatalogueBytes && raw[size]) ++size;
+  const auto result = raw && size <= MaximumCommentCatalogueBytes
       ? QByteArray(raw, size) : QByteArray();
   free(raw);
   return result;
@@ -70,6 +81,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
     finishCommentInsertion(false,
         "Comment insertion timed out; reopen before retrying");
+  });
+  m_commentNavigationDeadline = new QTimer(this);
+  m_commentNavigationDeadline->setSingleShot(true);
+  connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
+    finishCommentNavigation(
+        "Comment navigation timed out; reopen before retrying");
   });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
@@ -308,6 +325,19 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_COMMENT)
+    c->engine->scheduleCommentCatalogueRefresh();
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    const auto command = result.value("commandName").toString();
+    // Core can publish the COMMENT notification before an Undo/Redo has made
+    // its final getPostIts() snapshot observable. The command receipt is the
+    // authoritative trailing boundary; retain a second refresh when an early
+    // callback refresh is already queued instead of coalescing it away.
+    if (command == ".uno:Undo" || command == ".uno:Redo")
+      c->engine->scheduleCommentCatalogueRefresh();
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
@@ -370,6 +400,17 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           if (worker->m_epoch == epoch && worker->m_pageTicket == ticket) worker->finishPageNavigation();
         });
       });
+    if (c->engine->m_commentNavigationTicket)
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           ticket = c->engine->m_commentNavigationTicket] {
+            worker->enqueue([worker, epoch, ticket] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_commentNavigationTicket == ticket)
+                worker->finishCommentNavigation();
+            });
+          });
   }
   emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
   if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
@@ -498,6 +539,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
               fontFamilies, fontError, paragraphStyles, styleError);
   free(version);
+  refreshCommentCatalogue();
   refreshTextContext();
 }
 void LibreOfficeWorker::refreshTextContext() {
@@ -705,6 +747,15 @@ void LibreOfficeWorker::close() {
   m_commentUndoBefore = m_commentCursorBefore =
       m_commentSelectionBefore = -1;
   m_commentParagraphBefore.clear();
+  m_commentNavigationDeadline->stop();
+  m_commentCatalogue.clear();
+  m_commentCatalogueGeneration = 0;
+  m_commentCatalogueRefreshPending = false;
+  m_commentCatalogueRefreshAgain = false;
+  m_commentNavigationTicket = m_commentNavigationGeneration = 0;
+  m_commentNavigationId.clear();
+  m_commentNavigationTarget = {};
+  m_commentNavigationUndoBefore = m_commentNavigationRedoBefore = -1;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -1220,6 +1271,127 @@ void LibreOfficeWorker::finishCommentInsertion(bool inserted,
   m_commentParagraphBefore.clear();
   emit commentInsertionResult(epoch, intent, generation, text, author,
                               inserted, error);
+}
+void LibreOfficeWorker::refreshCommentCatalogue() {
+  if (!m_document) return;
+  long width = 0, height = 0;
+  m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
+  const auto raw = commentCatalogueJson(m_document.get());
+  const auto parsed = parseCommentCatalogue(raw, QSize(int(width), int(height)));
+  m_commentCatalogue = parsed.error.isEmpty() ? parsed.comments : QVariantList();
+  ++m_commentCatalogueGeneration;
+  emit commentCatalogue(m_epoch, m_commentCatalogueGeneration,
+                        m_commentCatalogue, parsed.error);
+}
+void LibreOfficeWorker::scheduleCommentCatalogueRefresh() {
+  if (m_commentCatalogueRefreshPending) {
+    m_commentCatalogueRefreshAgain = true;
+    return;
+  }
+  const auto epoch = m_epoch;
+  m_commentCatalogueRefreshPending = true;
+  QMetaObject::invokeMethod(this, [this, epoch] {
+    enqueue([this, epoch] {
+      m_commentCatalogueRefreshPending = false;
+      if (m_epoch == epoch) refreshCommentCatalogue();
+      if (!m_commentCatalogueRefreshAgain) return;
+      m_commentCatalogueRefreshAgain = false;
+      if (m_epoch == epoch) scheduleCommentCatalogueRefresh();
+    });
+  });
+}
+void LibreOfficeWorker::goToComment(const QString &id,
+                                    quint64 catalogueGeneration,
+                                    quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit commentNavigationResult(epoch, ticket, id, catalogueGeneration, {},
+                                 error);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !ticket || id.isEmpty() ||
+      id.size() > 64 || !catalogueGeneration ||
+      catalogueGeneration != m_commentCatalogueGeneration ||
+      m_commentNavigationTicket || m_pageTicket || m_searchTicket ||
+      m_tableSelectionTicket) {
+    reject("Comment navigation requires the current comment list");
+    return;
+  }
+  long width = 0, height = 0;
+  document->pClass->getDocumentSize(document, &width, &height);
+  const auto current = parseCommentCatalogue(
+      commentCatalogueJson(document), QSize(int(width), int(height)));
+  if (!current.error.isEmpty() || current.comments != m_commentCatalogue) {
+    refreshCommentCatalogue();
+    reject("The comment list changed; choose the comment again");
+    return;
+  }
+  const auto found = std::find_if(
+      current.comments.cbegin(), current.comments.cend(),
+      [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (found == current.comments.cend()) {
+    reject("The selected comment is no longer available");
+    return;
+  }
+  const auto target = commentNavigationTarget(found->toMap());
+  if (target.height() <= 0 || target.x() < 0 || target.y() < 0) {
+    reject("The selected comment has no usable Writer position");
+    return;
+  }
+  m_commentNavigationTicket = ticket;
+  m_commentNavigationId = id;
+  m_commentNavigationGeneration = catalogueGeneration;
+  m_commentNavigationTarget = target;
+  m_commentNavigationUndoBefore = historyCount(false);
+  m_commentNavigationRedoBefore = historyCount(true);
+  m_commentNavigationDeadline->start(10000);
+  const auto point = target.center();
+  const bool alreadyAtTarget =
+      m_nativeCaret.height() > 0 &&
+      target.adjusted(-120, -120, 120, 120).contains(m_nativeCaret.center());
+  document->pClass->postMouseEvent(document, LOK_MOUSEEVENT_MOUSEBUTTONDOWN,
+                                  qRound(point.x()), qRound(point.y()), 1, 1, 0);
+  document->pClass->postMouseEvent(document, LOK_MOUSEEVENT_MOUSEBUTTONUP,
+                                  qRound(point.x()), qRound(point.y()), 1, 1, 0);
+  // Clicking the location that already owns the caret emits no visible-cursor
+  // callback. Finish after returning through the worker queue in that case;
+  // an actual move still completes from the authoritative LOK callback.
+  if (alreadyAtTarget)
+    QMetaObject::invokeMethod(this, [this, epoch, ticket] {
+      enqueue([this, epoch, ticket] {
+        if (m_epoch == epoch && m_commentNavigationTicket == ticket)
+          finishCommentNavigation();
+      });
+    });
+}
+void LibreOfficeWorker::finishCommentNavigation(const QString &failure) {
+  if (!m_commentNavigationTicket) return;
+  m_commentNavigationDeadline->stop();
+  const auto epoch = m_epoch;
+  const auto ticket = m_commentNavigationTicket;
+  const auto id = m_commentNavigationId;
+  const auto generation = m_commentNavigationGeneration;
+  const auto target = m_commentNavigationTarget;
+  QString error = failure;
+  if (error.isEmpty()) {
+    const auto nearTarget = target.adjusted(-120, -120, 120, 120);
+    const auto caretPoint = m_nativeCaret.center();
+    if (!m_document || generation != m_commentCatalogueGeneration ||
+        m_commentNavigationUndoBefore < 0 ||
+        m_commentNavigationRedoBefore < 0 ||
+        historyCount(false) != m_commentNavigationUndoBefore ||
+        historyCount(true) != m_commentNavigationRedoBefore)
+      error = "Comment navigation changed document history unexpectedly";
+    else if (m_nativeCaret.height() <= 0 || !nearTarget.contains(caretPoint))
+      error = "LibreOffice did not move to the selected comment";
+  }
+  m_commentNavigationTicket = m_commentNavigationGeneration = 0;
+  m_commentNavigationId.clear();
+  m_commentNavigationTarget = {};
+  m_commentNavigationUndoBefore = m_commentNavigationRedoBefore = -1;
+  emit commentNavigationResult(epoch, ticket, id, generation,
+                               error.isEmpty() ? target : QRectF(), error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

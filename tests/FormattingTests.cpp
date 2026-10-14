@@ -4,6 +4,7 @@
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
+#include "engine/CommentCatalogue.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -575,6 +576,41 @@ private slots:
     QCOMPARE(arguments.value("Author").toObject().value("value"),
              QJsonValue(QStringLiteral("Author 中文")));
   }
+  void commentCatalogueValidation() {
+    const auto valid = QByteArray(R"({"comments":[
+      {"id":7,"parentId":0,"author":"Author 中文","html":"<p>Hello &amp; <b>world</b><br/>第二行</p>","resolved":"false","dateTime":"2026-10-14T12:00:00","anchorPos":"10,20,0,30","textRange":"10,20,40,30;50,20,20,30","layoutStatus":1},
+      {"id":"8","parentId":"7","author":"Reviewer","html":"Resolved","resolved":"true","dateTime":"2026-10-14T12:01:00","anchorPos":"10,80,0,30","textRange":"","layoutStatus":0}
+    ]})");
+    const auto catalogue = lm::parseCommentCatalogue(valid, QSize(1000, 1000));
+    QVERIFY2(catalogue.error.isEmpty(), qPrintable(catalogue.error));
+    QCOMPARE(catalogue.comments.size(), 2);
+    const auto first = catalogue.comments.first().toMap();
+    QCOMPARE(first.value("id").toString(), QString("7"));
+    QCOMPARE(first.value("parentId").toString(), QString("0"));
+    QCOMPARE(first.value("text").toString(),
+             QStringLiteral("Hello & world\n第二行"));
+    QCOMPARE(first.value("ranges").toList().size(), 2);
+    QCOMPARE(lm::commentNavigationTarget(first), QRectF(10, 20, 40, 30));
+    const auto second = catalogue.comments.last().toMap();
+    QVERIFY(second.value("resolved").toBool());
+    QCOMPARE(lm::commentNavigationTarget(second), QRectF(10, 80, 0, 30));
+    QString error;
+    QVERIFY(lm::validateCommentCatalogue(catalogue.comments,
+                                         QSize(1000, 1000), &error));
+    QVERIFY(error.isEmpty());
+
+    const auto rejected = [&](const QByteArray &json) {
+      const auto result = lm::parseCommentCatalogue(json, QSize(1000, 1000));
+      QVERIFY(!result.error.isEmpty());
+      QVERIFY(result.comments.isEmpty());
+    };
+    rejected({});
+    rejected(R"({"comments":{}})");
+    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0},{"id":1,"parentId":0,"author":"B","html":"y","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"990,20,20,30","textRange":"","layoutStatus":0}]})");
+    rejected(QByteArray(lm::MaximumCommentCatalogueBytes + 1, 'x'));
+  }
   void commentWorkflow_data() {
     QTest::addColumn<bool>("selected");
     QTest::newRow("collapsed-cursor") << false;
@@ -647,14 +683,52 @@ private slots:
     QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertAnnotation"));
     QCOMPARE(receipt.value("success"), QJsonValue(false));
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentCatalogueGeneration() > 0, 10000);
+    QTRY_VERIFY2_WITH_TIMEOUT(session->comments().size() == 1,
+        qPrintable(session->commentCatalogueError()), 10000);
     savePhase("applied");
     QTRY_VERIFY(commands->get("edit.undo")->enabled);
-    QVERIFY(commands->trigger("edit.undo")); barrier(); savePhase("undo");
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 0, 10000);
+    savePhase("undo");
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
-    QVERIFY(commands->trigger("edit.redo")); barrier(); savePhase("redo");
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
+    savePhase("redo");
     session->open(QUrl::fromLocalFile(owned));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QVERIFY(!session->dirty()); savePhase("reopened");
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentCatalogueGeneration() > 0, 10000);
+    QTRY_VERIFY2_WITH_TIMEOUT(session->comments().size() == 1,
+        qPrintable(session->commentCatalogueError()), 10000);
+    QVERIFY(session->commentCatalogueError().isEmpty());
+    const auto navigate = [&](bool expectReadOnly) {
+      const auto comments = session->comments();
+      QCOMPARE(comments.size(), 1);
+      const auto id = comments.first().toMap().value("id").toString();
+      QVERIFY(!id.isEmpty());
+      const auto catalogueGeneration = session->commentCatalogueGeneration();
+      const auto currentEpoch = session->documentEpoch();
+      QVERIFY(!session->goToComment(id, catalogueGeneration, currentEpoch - 1));
+      QVERIFY(!session->goToComment(id, catalogueGeneration - 1, currentEpoch));
+      QSignalSpy navigated(session.get(),
+                           &lm::DocumentSession::commentNavigationFinished);
+      QVERIFY(session->goToComment(id, catalogueGeneration, currentEpoch));
+      QVERIFY(session->commentNavigationPending());
+      QVERIFY(!session->goToComment(id, catalogueGeneration, currentEpoch));
+      QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+      QCOMPARE(navigated.last()[0].toULongLong(), currentEpoch);
+      QCOMPARE(navigated.last()[2].toString(), id);
+      QVERIFY2(navigated.last()[4].toString().isEmpty(),
+               qPrintable(navigated.last()[4].toString()));
+      QVERIFY(navigated.last()[3].toRectF().height() > 0);
+      barrier();
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QCOMPARE(session->readOnly(), expectReadOnly);
+      QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                  !commands->get("edit.redo")->enabled);
+    };
+    navigate(false);
     QProcess oracle;
     QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_comment.py"),
                      selected ? "selected" : "collapsed", text, author};
@@ -667,12 +741,16 @@ private slots:
     const auto readonly = work.path() + "/comment readonly 中文.odt";
     QProcess copy; copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
         {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
-         "--readonly-copy", snapshots.first(), readonly});
+         "--readonly-copy", owned, readonly});
     QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
     const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
     session->open(QUrl::fromLocalFile(readonly));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QVERIFY(session->readOnly());
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentCatalogueGeneration() > 0, 10000);
+    QTRY_VERIFY2_WITH_TIMEOUT(session->comments().size() == 1,
+        qPrintable(session->commentCatalogueError()), 10000);
+    navigate(true);
     QTRY_COMPARE(states.value(".uno:InsertAnnotation"), QString("disabled"));
     emit session->commandState(".uno:InsertAnnotation", "enabled");
     QVERIFY(!action->enabled && !session->commentInsertionAvailable());
@@ -712,7 +790,52 @@ private slots:
             session->engineProcessId() != firstPid);
     QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
     QCOMPARE(after.readAll(), sourceBytes);
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->commentInsertionAvailable());
+    const auto insertedBefore = finished.size();
+    QVERIFY(session->insertComment("navigation crash comment", "LM Author",
+                                   session->documentEpoch(),
+                                   session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), insertedBefore + 1, 12000);
+    QVERIFY(finished.last()[4].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto navigationPid = session->engineProcessId();
+    QVERIFY(navigationPid > 0 && ::kill(navigationPid, SIGSTOP) == 0);
+    auto navigationResume = qScopeGuard(
+        [navigationPid] { ::kill(navigationPid, SIGCONT); });
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::commentNavigationFinished);
+    const auto id = session->comments().first().toMap().value("id").toString();
+    QVERIFY(session->goToComment(id, session->commentCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QVERIFY(session->commentNavigationPending());
+    QVERIFY(::kill(navigationPid, SIGKILL) == 0); navigationResume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(),
+                             10000);
+    QVERIFY(!session->recoveryRequired());
+    QCOMPARE(navigated.size(), 1);
+    QVERIFY(!navigated.last()[4].toString().isEmpty());
+    QVERIFY(!session->commentNavigationPending() && session->comments().isEmpty());
+    QVERIFY(!session->dirty());
+    QFile savedBytes(recovered); QVERIFY(savedBytes.open(QIODevice::ReadOnly));
+    const auto beforeRestart = savedBytes.readAll(); savedBytes.close();
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 1, 10000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != navigationPid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->goToComment(
+        session->comments().first().toMap().value("id").toString(),
+        session->commentCatalogueGeneration(), session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 2, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
     session->close(true);
+    QFile restarted(recovered); QVERIFY(restarted.open(QIODevice::ReadOnly));
+    QCOMPARE(restarted.readAll(), beforeRestart);
 #endif
   }
   void hyperlinkWorkflow_data() {

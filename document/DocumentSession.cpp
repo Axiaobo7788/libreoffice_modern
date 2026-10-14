@@ -3,6 +3,7 @@
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
+#include "engine/CommentCatalogue.h"
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
@@ -53,6 +54,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     if (epoch == m_epoch)
       emit tableSelectionFinished(epoch, ticket, false, m_tableSelectionError);
+  });
+  m_commentNavigationDeadline = new QTimer(this);
+  m_commentNavigationDeadline->setSingleShot(true);
+  connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
+    if (!m_commentNavigationTicket) return;
+    const auto epoch = m_epoch, ticket = m_commentNavigationTicket;
+    const auto id = m_pendingCommentNavigationId;
+    m_commentNavigationTicket = 0;
+    m_pendingCommentNavigationGeneration = 0;
+    m_pendingCommentNavigationId.clear();
+    m_commentNavigationBlocked = true;
+    m_commentNavigationError =
+        "Comment navigation timed out; reopen before retrying";
+    emit changed();
+    if (epoch == m_epoch)
+      emit commentNavigationFinished(epoch, ticket, id, {},
+                                     m_commentNavigationError);
   });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
@@ -106,6 +124,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
             m_tableSelectionCommand.clear();
             m_tableSelectionBlocked = true; m_tableSelectionError = error;
+            const auto commentNavigationTicket = m_commentNavigationTicket;
+            const auto commentNavigationId = m_pendingCommentNavigationId;
+            m_commentNavigationDeadline->stop();
+            m_commentNavigationTicket = 0;
+            m_pendingCommentNavigationGeneration = 0;
+            m_pendingCommentNavigationId.clear();
+            m_commentNavigationBlocked = true;
+            m_commentNavigationError = error;
+            m_comments.clear();
+            m_commentCatalogueGeneration = 0;
+            m_commentCatalogueError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -165,6 +194,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
             if (tableSelectionTicket)
               emit tableSelectionFinished(epoch, tableSelectionTicket, false, error);
+            if (commentNavigationTicket)
+              emit commentNavigationFinished(epoch, commentNavigationTicket,
+                                              commentNavigationId, {}, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -354,6 +386,76 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit commentInsertionFinished(epoch, generation, text, author,
                                           inserted, error);
+          });
+  connect(m_engine, &LibreOfficeEngine::commentCatalogue, this,
+          [this](quint64 epoch, quint64 generation,
+                 const QVariantList &comments, const QString &error) {
+            if (epoch != m_epoch || !generation ||
+                generation <= m_commentCatalogueGeneration)
+              return;
+            QString validationError;
+            const bool valid = error.size() <= 4096 &&
+                (error.isEmpty()
+                     ? validateCommentCatalogue(comments, m_size,
+                                                &validationError)
+                     : comments.isEmpty());
+            m_comments = valid && error.isEmpty() ? comments : QVariantList();
+            m_commentCatalogueGeneration = generation;
+            m_commentCatalogueError = valid ? error
+                : QStringLiteral("Malformed comment catalogue");
+            if (!m_commentCatalogueError.isEmpty()) {
+              m_commentNavigationBlocked = true;
+            } else if (!m_commentNavigationTicket) {
+              m_commentNavigationBlocked = false;
+            }
+            if (m_commentNavigationTicket &&
+                generation != m_pendingCommentNavigationGeneration) {
+              const auto ticket = m_commentNavigationTicket;
+              const auto id = m_pendingCommentNavigationId;
+              m_commentNavigationDeadline->stop();
+              m_commentNavigationTicket = 0;
+              m_pendingCommentNavigationGeneration = 0;
+              m_pendingCommentNavigationId.clear();
+              m_commentNavigationError = QStringLiteral(
+                  "The comment list changed; choose the comment again");
+              emit commentNavigationFinished(epoch, ticket, id, {},
+                                               m_commentNavigationError);
+            }
+            emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::commentNavigationResult, this,
+          [this](quint64 epoch, quint64 ticket, const QString &id,
+                 quint64 generation, const QRectF &target,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_commentNavigationTicket ||
+                id != m_pendingCommentNavigationId)
+              return;
+            const bool geometryValid = std::isfinite(target.x()) &&
+                std::isfinite(target.y()) && std::isfinite(target.width()) &&
+                std::isfinite(target.height()) && target.x() >= 0 &&
+                target.y() >= 0 && target.width() >= 0 &&
+                target.height() > 0 && target.right() <= m_size.width() + 1 &&
+                target.bottom() <= m_size.height() + 1;
+            const bool valid = error.size() <= 4096 &&
+                generation == m_commentCatalogueGeneration &&
+                generation == m_pendingCommentNavigationGeneration &&
+                (error.isEmpty() ? geometryValid : target.isEmpty());
+            const auto problem = valid ? error
+                : QStringLiteral("Malformed comment navigation result");
+            m_commentNavigationDeadline->stop();
+            m_commentNavigationTicket = 0;
+            m_pendingCommentNavigationGeneration = 0;
+            m_pendingCommentNavigationId.clear();
+            m_commentNavigationError = problem;
+            m_commentNavigationBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("history unexpectedly");
+            emit changed();
+            if (epoch == m_epoch)
+              emit commentNavigationFinished(
+                  epoch, ticket, id, problem.isEmpty() ? target : QRectF(),
+                  problem);
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -682,6 +784,15 @@ void DocumentSession::resetDocument() {
   m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
   m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
   m_commentError.clear();
+  m_commentNavigationDeadline->stop();
+  m_comments.clear();
+  m_commentCatalogueGeneration = 0;
+  m_commentCatalogueError.clear();
+  m_commentNavigationTicket = 0;
+  m_pendingCommentNavigationGeneration = 0;
+  m_pendingCommentNavigationId.clear();
+  m_commentNavigationBlocked = false;
+  m_commentNavigationError.clear();
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_findBlocked = false; m_findError.clear();
@@ -1424,6 +1535,51 @@ bool DocumentSession::insertComment(
     emit commentInsertionFinished(epoch, generation, text, author, false,
                                   m_commentError);
   });
+  return true;
+}
+bool DocumentSession::goToComment(const QString &id,
+                                  quint64 expectedCatalogueGeneration,
+                                  quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_commentNavigationError = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
+      savePending() || exportPending() || pageNavigationPending() ||
+      findPending() || tableSelectionPending() || commentNavigationPending() ||
+      m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
+      !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_commentCatalogueGeneration)
+    return reject("Comment navigation requires the current comment list");
+  const auto found = std::find_if(
+      m_comments.cbegin(), m_comments.cend(), [&](const QVariant &value) {
+        return value.toMap().value("id").toString() == id;
+      });
+  if (id.isEmpty() || id.size() > 64 || found == m_comments.cend())
+    return reject("The selected comment is no longer available");
+  const auto epoch = m_epoch;
+  const auto generation = m_commentCatalogueGeneration;
+  const auto ticket = ++m_nextCommentNavigationTicket;
+  m_commentNavigationTicket = ticket;
+  m_pendingCommentNavigationGeneration = generation;
+  m_pendingCommentNavigationId = id;
+  m_commentNavigationError.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_commentCatalogueGeneration ||
+      ticket != m_commentNavigationTicket || !m_ready) {
+    if (ticket == m_commentNavigationTicket) {
+      m_commentNavigationTicket = 0;
+      m_pendingCommentNavigationGeneration = 0;
+      m_pendingCommentNavigationId.clear();
+    }
+    return reject("The document changed before comment navigation");
+  }
+  m_commentNavigationDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, id, generation, epoch, ticket] {
+        m_engine->goToComment(id, generation, epoch, ticket);
+      });
   return true;
 }
 bool DocumentSession::insertNote(const QString &uno, quint64 expectedEpoch) {

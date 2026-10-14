@@ -487,8 +487,14 @@ private slots:
     const auto rejectedBefore=rejected.size();QInputMethodEvent replacement;replacement.setCommitString("BAD",-1,1);QCoreApplication::sendEvent(view,&replacement);
     QVERIFY(!replacement.isAccepted());QCOMPARE(rejected.size(),rejectedBefore+1);QCOMPARE(session->dirty(),dirtyBefore);QCOMPARE(session->dirtyStateUnknown(),unknownBefore);QCOMPARE(session->dirtyStateReason(),reasonBefore);
     // Native Shift+Tab enters the previous cell at its beginning. Explicit
-    // user End selects the append location, without fabricating paragraph data.
-    QTest::keyClick(window,Qt::Key_End);QTRY_VERIFY(!session->textContextValid());
+    // user End selects the append location. Core may either keep the snapshot
+    // unavailable or publish the current cell; it must never expose the stale
+    // B1 snapshot that preceded Shift+Tab.
+    QTest::keyClick(window,Qt::Key_End);
+    QTRY_VERIFY(!session->textContextValid() ||
+                session->surroundingText()==QStringLiteral("A1: "));
+    if(session->textContextValid())
+      QCOMPARE(session->cursorPosition(),QStringLiteral("A1: ").size());
     controller.call("SetCurrentIM","pinyin");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("pinyin"));context->update(Qt::ImQueryAll);
     compose("quxiao");native(0xff1b,Qt::Key_Escape,{});QTRY_VERIFY(view->preedit().isEmpty());
     compose("nihao");screenshot("fcitx-table-a1-composition");commitCandidate(QStringLiteral("你好"));QTRY_VERIFY(view->preedit().isEmpty());
@@ -498,7 +504,14 @@ private slots:
     // Observe Redo availability instead of treating the receipt as its ack.
     QTRY_VERIFY(commands->get("edit.redo")->enabled);from=tableResults.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(tableReceipt(".uno:Redo",from));QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1: 你好"));
     QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(!session->textContextValid());QVERIFY(view->hasActiveFocus());context->update(Qt::ImQueryAll);
-    QTest::keyClick(window,Qt::Key_End);QTRY_VERIFY(!session->textContextValid());
+    // Once End is processed, a fresh B1 snapshot is also safe. Accepting that
+    // authoritative native context avoids treating faster callback delivery as
+    // a failure while still rejecting stale A1 replacement coordinates.
+    QTest::keyClick(window,Qt::Key_End);
+    QTRY_VERIFY(!session->textContextValid() ||
+                session->surroundingText()==QStringLiteral("B1: "));
+    if(session->textContextValid())
+      QCOMPARE(session->cursorPosition(),QStringLiteral("B1: ").size());
     compose("shijie");commitCandidate(QStringLiteral("世界"));QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界"));
     controller.call("SetCurrentIM","keyboard-us");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("keyboard-us"));
     native('X',Qt::Key_X,"X");QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界X"));

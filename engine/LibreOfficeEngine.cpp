@@ -348,6 +348,20 @@ void LibreOfficeEngine::insertComment(const QString &text, const QString &author
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::goToComment(const QString &id,
+                                    quint64 catalogueGeneration,
+                                    quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit commentNavigationResult(
+        epoch, ticket, id, catalogueGeneration, {},
+        "The document changed before comment navigation");
+    return;
+  }
+  send(Message::GoToComment,
+       {{"id", id},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -523,6 +537,18 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                 p.value("author").toString(),
                                 p.value("inserted").toBool(),
                                 p.value("error").toString());
+    break;
+  case Message::CommentCatalogue:
+    emit commentCatalogue(epoch, p.value("generation").toULongLong(),
+                          p.value("comments").toList(),
+                          p.value("error").toString());
+    break;
+  case Message::CommentNavigationResult:
+    emit commentNavigationResult(epoch, p.value("ticket").toULongLong(),
+                                 p.value("id").toString(),
+                                 p.value("generation").toULongLong(),
+                                 p.value("target").toRectF(),
+                                 p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

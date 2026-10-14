@@ -43,6 +43,8 @@ public:
   void insertComment(const QString &text, const QString &author,
                      const QString &expectedText, int cursor, int anchor,
                      quint64 contextGeneration, quint64 epoch, quint64 intent);
+  void goToComment(const QString &id, quint64 catalogueGeneration,
+                   quint64 epoch, quint64 ticket);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -107,6 +109,11 @@ signals:
   void commentInsertionResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString text,
                               QString author, bool inserted, QString error);
+  void commentCatalogue(quint64 epoch, quint64 generation,
+                        QVariantList comments, QString error);
+  void commentNavigationResult(quint64 epoch, quint64 ticket, QString id,
+                               quint64 generation, QRectF target,
+                               QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

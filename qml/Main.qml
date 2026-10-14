@@ -101,6 +101,14 @@ LmApplicationWindow {
         commentAuthor.text = LmTheme.tr("LibreOffice Modern", "LibreOffice Modern")
         commentDialog.open()
     }
+    function navigateToComment(commentId) {
+        if (documentSession.goToComment(commentId,
+                                        documentSession.commentCatalogueGeneration,
+                                        documentSession.documentEpoch)) {
+            document.forceActiveFocus()
+            if (inspectorDrawer.visible) inspectorDrawer.close()
+        }
+    }
     function requestImageInsertion() {
         const command = commandRegistry.get("writer.insertImage")
         if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || foreignFormat.visible || unsaved.visible) return
@@ -316,7 +324,7 @@ LmApplicationWindow {
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
-            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet }
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) } }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
         DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
@@ -332,7 +340,7 @@ LmApplicationWindow {
             onFitRequested: document.zoomToFit()
         }
     }
-    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent } }
+    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) } } }
     // The Qt fallback's file-name field commits on Return, but a focused
     // AbstractButton only activates with Space. Add Return/Enter for its
     // focused button via the public click() method (Qt >= 6.8). The normal

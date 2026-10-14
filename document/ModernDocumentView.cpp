@@ -151,6 +151,26 @@ void ModernDocumentView::setSession(DocumentSession *s) {
               if (r.left()<margin || r.width()>width()-2*margin) setScrollX(m_scrollX+r.left()-margin);
               else if (r.right()>width()-margin) setScrollX(m_scrollX+r.right()-width()+margin);
             });
+    connect(s, &DocumentSession::commentNavigationFinished, this,
+            [this](quint64 epoch, quint64, const QString &,
+                   const QRectF &target, const QString &error) {
+              if (!error.isEmpty() || target.height() <= 0 ||
+                  epoch != m_session->documentEpoch() || !isVisible())
+                return;
+              const qreal margin = 16;
+              auto rectangle = documentRectToItem(target);
+              if (rectangle.top() < margin ||
+                  rectangle.height() > height() - 2 * margin)
+                setScrollY(m_scrollY + rectangle.top() - margin);
+              else if (rectangle.bottom() > height() - margin)
+                setScrollY(m_scrollY + rectangle.bottom() - height() + margin);
+              rectangle = documentRectToItem(target);
+              if (rectangle.left() < margin ||
+                  rectangle.width() > width() - 2 * margin)
+                setScrollX(m_scrollX + rectangle.left() - margin);
+              else if (rectangle.right() > width() - margin)
+                setScrollX(m_scrollX + rectangle.right() - width() + margin);
+            });
     connect(s, &DocumentSession::invalidated, this,
             &ModernDocumentView::scheduleRefresh);
     connect(s, &DocumentSession::tilesChanged, this,

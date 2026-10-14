@@ -2134,11 +2134,33 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());QVERIFY(session->dirty() && !session->dirtyStateUnknown());
     QTRY_VERIFY_WITH_TIMEOUT(session->paintedTiles()>paintedBefore && session->pendingTileCount()==0,10000);
     capture("classic-comment-applied-"+mode);
+    auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);
+    window->setProperty("inspectorOpen",true);QQuickItem *sidebar=nullptr;
+    QTRY_VERIFY((sidebar=findItem("classicSidebar")) && sidebar->isVisible());sidebar->setProperty("deck",4);
+    const auto commentId=session->comments().first().toMap().value("id").toString();QVERIFY(!commentId.isEmpty());
+    QQuickItem *commentButton=nullptr;QTRY_VERIFY((commentButton=findItem("classicComment-"+commentId)) && commentButton->isVisible() && commentButton->isEnabled());
+    accessible=QAccessible::queryAccessibleInterface(commentButton);QVERIFY(accessible && !accessible->state().disabled);
+    QVERIFY(accessible->text(QAccessible::Name).contains(name) && accessible->text(QAccessible::Name).contains(body));
+    capture("classic-comment-list-"+mode);QSignalSpy navigated(session.get(),&lm::DocumentSession::commentNavigationFinished);
+    // Saving preserves the insertion in Writer's Undo history. Wait for the
+    // native state callback before taking the navigation invariant baseline;
+    // otherwise a late enabled callback can be mistaken for navigation work.
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QTRY_VERIFY(!commands->get("edit.redo")->enabled);
+    const bool undoBefore=commands->get("edit.undo")->enabled,redoBefore=commands->get("edit.redo")->enabled;
+    if(activation==0)pressRenderedButton(commentButton);
+    else{commentButton->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);}
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY2(navigated.last()[4].toString().isEmpty(),qPrintable(navigated.last()[4].toString()));
+    QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty());QCOMPARE(commands->get("edit.undo")->enabled,undoBefore);QCOMPARE(commands->get("edit.redo")->enabled,redoBefore);
+    capture("classic-comment-navigated-"+mode);
     if(activation==0){
-      const auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
       const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
       QVERIFY(copy.waitForFinished(10000) && copy.exitCode()==0);const auto roBytes=bytes(readonly);
       session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+      QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);const auto readonlyId=session->comments().first().toMap().value("id").toString();
+      QTRY_VERIFY((commentButton=findItem("classicComment-"+readonlyId)) && commentButton->isVisible() && commentButton->isEnabled());
+      navigated.clear();pressRenderedButton(commentButton);QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY(navigated.last()[4].toString().isEmpty());QVERIFY(!session->dirty());
       QTRY_VERIFY(!action->enabled && !button->isEnabled());accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && accessible->state().disabled);
       QVERIFY(!commands->trigger("writer.insertComment"));QVERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-comment-readonly");
     }

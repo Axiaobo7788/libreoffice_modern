@@ -40,6 +40,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool commentInsertionAvailable READ commentInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool commentInsertionPending READ commentInsertionPending NOTIFY changed)
   Q_PROPERTY(QString commentInsertionError READ commentInsertionError NOTIFY changed)
+  Q_PROPERTY(QVariantList comments READ comments NOTIFY changed)
+  Q_PROPERTY(quint64 commentCatalogueGeneration READ commentCatalogueGeneration NOTIFY changed)
+  Q_PROPERTY(QString commentCatalogueError READ commentCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool commentNavigationPending READ commentNavigationPending NOTIFY changed)
+  Q_PROPERTY(QString commentNavigationError READ commentNavigationError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -179,6 +184,9 @@ public:
   Q_INVOKABLE bool insertComment(const QString &text, const QString &author,
                                  quint64 expectedEpoch,
                                  quint64 expectedContextGeneration);
+  Q_INVOKABLE bool goToComment(const QString &id,
+                               quint64 expectedCatalogueGeneration,
+                               quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
@@ -214,6 +222,15 @@ public:
   }
   bool commentInsertionPending() const { return m_commentPending; }
   QString commentInsertionError() const { return m_commentError; }
+  QVariantList comments() const { return m_ready ? m_comments : QVariantList(); }
+  quint64 commentCatalogueGeneration() const {
+    return m_ready ? m_commentCatalogueGeneration : 0;
+  }
+  QString commentCatalogueError() const {
+    return m_ready ? m_commentCatalogueError : QString();
+  }
+  bool commentNavigationPending() const { return m_commentNavigationTicket != 0; }
+  QString commentNavigationError() const { return m_commentNavigationError; }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
         ? m_contextText.mid(qMin(m_contextAnchor, m_contextCursor),
@@ -275,6 +292,8 @@ signals:
   void commentInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                 QString text, QString author, bool inserted,
                                 QString error);
+  void commentNavigationFinished(quint64 epoch, quint64 ticket, QString id,
+                                 QRectF target, QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -297,6 +316,13 @@ private:
   bool m_tableSelectionBlocked = false;
   QString m_tableSelectionError;
   QTimer *m_tableSelectionDeadline = nullptr;
+  quint64 m_nextCommentNavigationTicket = 0;
+  quint64 m_commentNavigationTicket = 0;
+  quint64 m_pendingCommentNavigationGeneration = 0;
+  QString m_pendingCommentNavigationId;
+  bool m_commentNavigationBlocked = false;
+  QString m_commentNavigationError;
+  QTimer *m_commentNavigationDeadline = nullptr;
   void handleCallback(int type, const QByteArray &payload);
   void invalidate(const QByteArray &payload = {});
   void cancelRendering();
@@ -333,6 +359,9 @@ private:
   quint64 m_pendingCommentIntent = 0;
   quint64 m_pendingCommentContextGeneration = 0;
   QString m_pendingCommentText, m_pendingCommentAuthor, m_commentError;
+  QVariantList m_comments;
+  quint64 m_commentCatalogueGeneration = 0;
+  QString m_commentCatalogueError;
   QThread m_thread;
   LibreOfficeEngine *m_engine;
   std::shared_ptr<std::atomic<quint64>> m_latest;

@@ -166,6 +166,22 @@ int main(int argc, char **argv) {
                 {"commentText", text}, {"author", author},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::commentCatalogue, &app,
+        [&](quint64 e, quint64 generation, const QVariantList &comments,
+            const QString &error) {
+          send(lm::Message::CommentCatalogue, e,
+               {{"generation", QVariant::fromValue(generation)},
+                {"comments", comments}, {"error", error}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::commentNavigationResult,
+        &app, [&](quint64 e, quint64 ticket, const QString &id,
+                  quint64 generation, const QRectF &target,
+                  const QString &error) {
+          send(lm::Message::CommentNavigationResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"id", id},
+                {"generation", QVariant::fromValue(generation)},
+                {"target", target}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -354,6 +370,12 @@ int main(int argc, char **argv) {
                     data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::GoToComment:
+                worker->goToComment(
+                    data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::InsertImage:
                 worker->insertImage(data.value("path").toString(), data.value("text").toString(),
