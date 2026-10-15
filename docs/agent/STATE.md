@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `78f3cb21e74d0c71968f8db9e97e8923436b723b` |
+| origin/main | `750f0e19a9b93779d7d93e9fd6bb2105333fe9c0` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,24 +21,31 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`dfb2b70aed2438a10681bd3cab8561a2e4052415`；它把官方
-`.uno:InsertMultiIndex` 接到有界 default Table of Contents 工作流。最新验证记录：
-`.local/toc-feature-2026-10-16/final/verification.json`（SHA256
-`84a372cfb2ad86124f4bc28e44cf6cda7ee1e1662b31a6bc870f1f01014d304f`）。exact HEAD hosted
+最新验证应用 source：`01ec7e15e9156384bf6ad7359767f70513207a36`；它把官方无参数
+`.uno:InsertObjectStarMath` 接到有界 Formula Object 工作流，并修复 active native Math editor 的
+Close/shutdown 生命周期。最新验证记录：
+`.local/formula-object-preflight-2026-10-16/verification.json`（SHA256
+`4264d9881b54c4fd877c00134d5fe8770e6efac9fd60ea9c1e83db50af2dbf9f`）。exact HEAD hosted
 Static quality 在 push 前 **NOT RUN**。
 
-- 固定 25.8.3.2 源码与实际 JSDialog callback 证明 `.uno:InsertMultiIndex` 无参数并打开 `TocDialog`；
-  helper 只接受精确 dialog/window/OK+Cancel response contract，再发送固定 OK。raw UNO 被拒绝，不猜索引参数。
-- session/helper 双层保护 epoch、context generation、collapsed native cursor、readonly、pending、timeout 与
-  helper restart；只有 dialog close 且 Undo 精确 `+1` 才确认成功。独立 ODF oracle 验证 protected TOC、三条
-  heading entries、Undo 消失、Redo 和保存重开恢复。
-- targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke **11/11**；DPR1/DPR2
-  定向实际 QML 各 **4/4**、7 captures、零 QML warning。exact-source 完整 Design Lab DPR1/DPR2 各
-  **118/118**、584 captures、零 QML warning；两份 report source 都是 `dfb2b70`。完整 CTest **17/18**
-  （961.77s），唯一失败为已登记 PARKED 的 Qt Quick Save As picker；TOC 两行、完整 writer-formatting、
-  runtime、Foundation、input、A11y 和 compiled app 均通过。本次不重跑或重归因该已知 picker 失败。
-- v1 只插入 Writer 默认 heading levels 1–10、protected TOC；高级类型/选项、编辑、更新、删除及复杂/保护
-  插入上下文继续 **DEFERRED / NOT IMPLEMENTED**，不把 bounded 插入冒充完整索引管理。
+- 固定 25.8.3.2 菜单、SDI、handler 与真实 runtime 证明 Formula Object 使用无参数
+  `.uno:InsertObjectStarMath`；`.uno:InsertFormula` 是 table formula。generic raw dispatch 被拒绝，
+  session/helper 双层要求 current epoch、context generation、collapsed native cursor、writable state 与
+  single pending。
+- Core 对真实插入返回 `success=false/wasModified=false`；应用只用匹配请求后 exact Undo history `+1`
+  确认成功。ODF oracle 验证 Formula media type embedded object；Escape 返回 Writer 后 Undo/Redo、dirty、
+  save/reopen、readonly、stale/duplicate 与 helper crash/restart 均已验证。
+- 初版在 native Math editor active 时 Close/Open 可复现 `corrupted double-linked list`，`stop(true)` 也会
+  stall。当前 worker 先发送 Escape，再让 VCL 完成两个 unipoll 回合后销毁文档；Close/Open 与 shutdown
+  专项通过。修复前日志和 raw readonly teardown crash 继续保留为负证据，后者在 dispatch 前已 deadline，
+  不归因于 Formula 命令。
+- targeted Formatting **4/4**，实际 Classic QML **4/4**。完整 CTest **17/18**，软件 DPR1/DPR2 各
+  **120/121**；三者唯一失败均为未改动且已 PARKED 的 Qt Quick Save As picker。Formula 场景通过，
+  两档 broad run 各 590 captures、零 QML warning；排除该单项后的两档绿色矩阵各 **120/120**、589
+  captures、零 QML warning。完整 OLE 管理、复杂/保护 selection 与 Math editor 自身能力继续
+  **DEFERRED / NOT IMPLEMENTED**，不把 bounded insertion 扩大为完整公式功能。固定 Reviewer 已完成
+  Product Batch 文字/源码复核：P1 支持三个 bounded slice 的限定 PASS，未发现 P0/P1；它未运行本地测试、
+  未审计当时尚未推送的 Formula diff，也未收到截图，因此视觉复核 **NOT RUN**。
 
 - Classic File > Close bounded v1 复用 `DocumentSession::close()`、document epoch、helper close 与既有
   Save / Discard / Cancel 保护；无文档时原菜单行禁用，dirty Cancel 保留 epoch/Undo/源字节，Save 确认后
@@ -116,10 +123,11 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Common content insertion becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer document structure navigation becomes genuinely usable（PARTIAL / native
+contract preflight READY）。**
 
-**Current Product Batch：common content insertion（Special Character + default TOC 已 DONE；继续 Formula
-Object native contract preflight）。**
+**Current Product Batch：common content insertion（Special Character + default TOC + Formula Object 已
+DONE；固定 Reviewer Product Batch 有界复核 PASS，视觉 NOT RUN）。**
 
 **刚完成 Product Batch：New and Close document entry points（bounded machine v1）。** New Writer 与原
 File > Close 已闭合普通创建/编辑/保存/放弃/取消/关闭/重开及只读安全边界；完整 Writer/lifecycle 仍
@@ -132,9 +140,15 @@ Character Map 与高级上下文延期。
 
 **刚完成 Feature：default Table of Contents bounded insertion v1 DONE。** 原 Classic 嵌套菜单、typed
 API、native `TocDialog`、真实 headings、Undo/Redo、dirty、save/reopen、readonly、stale/duplicate、helper
-restart 与 DPR1/2 已闭合普通用户路径；高级 index 管理延期。下一最高价值 READY 是 Formula Object 的官方
-`.uno:InsertObjectStarMath` / pinned LOK native contract preflight：它是 common content insertion 的另一项
-0→70 能力，优先于把已完成的 TOC 从 90→95。没有 state、history、readonly 和保存证据前保持入口 disabled。
+restart 与 DPR1/2 已闭合普通用户路径；高级 index 管理延期。
+
+**刚完成 Feature：Formula Object bounded insertion v1 DONE。** 原 Insert > Object 入口、typed API、native
+Math object、Undo/Redo、dirty、save/reopen、readonly、stale/helper 与 active-editor Close/shutdown 安全边界
+已闭合；完整 OLE/Math editor 延期。固定 Reviewer 同意 Formula 假阴性回执只能按该命令已验证的 exact
+history/ODF contract 处理，也将 Escape + 两次 unipoll 限定为 pinned-runtime stabilization，不可泛化到
+其它 OLE editor。下一最高价值 READY 是 Writer heading outline/Navigator 的官方/native contract preflight：
+先证明 live unsaved heading enumeration 与稳定 native navigation，不能用保存后的 ODT 解析或 VCL-only
+Navigator panel 冒充真实工作流。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -457,9 +471,11 @@ uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并�
 视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 已闭合 common text-case Product Batch；Advanced
 text case 的 90→95 低于文档生命周期和内容插入 0→70。New / Close Product Batch 现以 `5f7d1e6` 和
 exact HIGH gate 闭合，固定 Reviewer 有界文字复核 PASS、视觉 NOT RUN。Special Character source
-`7ae835e` 与 default TOC source `dfb2b70` 已分别闭合 bounded v1；继续补完整 Character Map 或高级 index
-管理的 90→95 收益低于 Formula Object 这一 common content insertion 0→70 能力，因此下一 READY 转向
-`.uno:InsertObjectStarMath` 的官方/native contract preflight。当前 batch 只有两个 substantial Features，按
-cadence 尚未把固定 Reviewer 变成逐 Task 审批器；在 Formula 形成结果或 batch 结束时再独立复核。
+`7ae835e`、default TOC source `dfb2b70` 与 Formula Object source `01ec7e1` 已分别闭合 bounded v1；
+Formula 同时修复了 active native editor 的共享 Close/shutdown P1 生命周期缺陷。继续补完整 Character Map、
+高级 index 或完整 OLE 的 90→95 收益低于新能力 0→70。该 Product Batch 已达到三个 substantial Features；
+fixed Reviewer 文字/源码复核支持限定 PASS，未发现 P0/P1，并明确视觉 **NOT RUN**。当前 READY 为 Writer
+heading outline/Navigator native contract preflight；只有 live unsaved heading enumeration 与稳定 native
+navigation 两项 contract 都成立才进入产品实现，否则 PARKED 后切换下一项 0→70。
 Print 因真实 stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续
 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

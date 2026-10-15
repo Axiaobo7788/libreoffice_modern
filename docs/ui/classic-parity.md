@@ -1425,3 +1425,28 @@ targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke
 `84a372cfb2ad86124f4bc28e44cf6cda7ee1e1662b31a6bc870f1f01014d304f`）。当前只插入默认 heading
 levels 1–10 且 protected 的目录；高级类型/选项、编辑、更新、删除及保护/复杂插入上下文继续
 **DEFERRED / NOT IMPLEMENTED**，不宣称完整索引管理或完整 Writer。
+
+### Formula Object — bounded v1（2026-10-16）
+
+产品 source `01ec7e15e9156384bf6ad7359767f70513207a36` 将官方 Insert > Object > Formula Object 的
+`.uno:InsertObjectStarMath` 接到独立 typed API；固定 25.8.3.2 资源和真实 runtime 共同证明它无参数，且
+`.uno:InsertFormula` 是另一条 table formula 命令。原菜单顺序与 disabled/readonly 语义保留，generic raw
+UNO 不可绕过 epoch、context、native caret/selection 与 writable guard。
+
+真实 Writer 插入 ODF Formula embedded object；Core 的 `success=false/wasModified=false` 回执是已保留的
+假阴性，成功只由 exact Undo history `+1` 确认。Escape 退出 native Math editor 后，Undo/Redo、dirty、
+保存重开、readonly、stale/duplicate、helper SIGKILL/restart 与 ODF media/object identity 均通过。实际
+Classic mouse/keyboard/focus/Accessible targeted **4/4**，core workflow/crash recovery **4/4**。完整 CTest
+**17/18**，唯一失败为未改动且已 PARKED 的 Qt Quick Save As picker；软件 DPR1/DPR2 各 **120/121**，
+同样只复现该 picker，Formula 场景通过、各 590 captures 且零 QML warning。排除该已登记单项后的两档
+绿色矩阵各 **120/120**、589 captures、零 QML warning；其余 Design Lab 函数和断言均保留。
+
+本 Feature 同时修复 active Math editor 的共享 teardown：Close/Open 或 helper shutdown 先发送 Escape，
+再等待两个 VCL unipoll 回合才销毁文档。修复前 `corrupted double-linked list` 与 shutdown stall 继续作为
+负证据。完整 OLE 管理、复杂/保护 selection 与 Math 编辑器自身功能仍 **DEFERRED**；本节只声明
+Formula Object bounded insertion v1，不把 native editor 冒充 Qt 实现。
+
+固定 Reviewer 的 Product Batch 文字/源码复核支持三个 content-insertion slice 的限定 PASS，未发现新的
+P0/P1；它将假阴性回执的 history 判据限定于该已验证 Formula contract，并把 Escape + 两次 unipoll 记录为
+pinned-runtime 的 P2 可移植性边界，禁止无证据推广到其它 OLE editor。Reviewer 未运行本地测试、未审计
+当时尚未推送的 Formula diff，且未收到本轮截图，因此视觉复核 **NOT RUN**。

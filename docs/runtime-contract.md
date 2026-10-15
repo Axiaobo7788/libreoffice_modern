@@ -669,6 +669,25 @@ observed enabled state 和单一 pending。原生 dialog 回调先退出再排�
 save/reopen、readonly、stale/duplicate、helper disconnect/restart 及实际 Classic mouse/keyboard/focus/A11y。
 高级索引类型和选项、编辑、更新、删除与复杂/保护上下文不在此 contract 内。
 
+### Guarded Formula Object insertion
+
+`insertFormulaObject(expectedEpoch, expectedContextGeneration)` 是 Writer bounded Formula Object v1 的唯一
+应用 mutation 路径。固定 25.8.3.2 的菜单、SDI、handler 与真实 runtime 共同确认官方命令是无参数
+`.uno:InsertObjectStarMath`；`.uno:InsertFormula` 属于表格公式，不可互换。generic raw dispatch 被拒绝，
+应用不猜 OLE、Math 或公式文本参数。
+
+session 与 worker 分别要求 current epoch、context generation、writable native view、fresh paragraph/caret、
+collapsed native text selection 与单一 pending。该 Core 对真实插入返回 `success=false/wasModified=false`，
+所以只有匹配请求后 Undo history 精确增加一条才确认插入；不变结果清除本次预标记，timeout、传输丢失或
+歧义变化继续保留 dirty/recovery 保护。真实 ODF oracle 确认插入的是 Formula 媒体类型 embedded object，
+不是图片或 UI fixture；Escape 返回 Writer 后 Undo 删除、Redo 恢复，保存重开仍含相同公式对象。
+
+Formula 插入会进入 native Math editor。关闭当前文档或停止 helper 前，worker 必须先发送 Escape，并让 VCL
+完成两个后续 unipoll 回合，再销毁文档。修复前在 active editor 中 Close/Open 可复现
+`corrupted double-linked list`，helper teardown 也无法完成；该负证据保留。当前测试覆盖 active editor 的
+Close/Open 与 `stop(true)`、readonly、stale/duplicate、helper crash/restart、dirty/history 以及原 Classic
+mouse/keyboard/focus/A11y。复杂/保护 selection、完整 OLE 管理与独立公式编辑器功能不在此 bounded contract。
+
 ### Native selection must agree with paragraph context
 
 Selected Writer table cells can retain a collapsed focused-paragraph snapshot in Dev25.8.3.2.
