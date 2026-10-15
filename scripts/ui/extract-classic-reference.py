@@ -27,7 +27,9 @@ CONNECTED.update({
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',
  '.uno:NextTrackedChange':'writer.nextTrackedChange',
  '.uno:AcceptTrackedChange':'writer.acceptTrackedChange',
+ '.uno:AcceptTrackedChangeToNext':'writer.acceptTrackedChangeToNext',
  '.uno:RejectTrackedChange':'writer.rejectTrackedChange',
+ '.uno:RejectTrackedChangeToNext':'writer.rejectTrackedChangeToNext',
  '.uno:AcceptAllTrackedChanges':'writer.acceptAllTrackedChanges',
  '.uno:RejectAllTrackedChanges':'writer.rejectAllTrackedChanges'})
 # Local UI dispatcher, never forwarded as a LOK/UNO command.

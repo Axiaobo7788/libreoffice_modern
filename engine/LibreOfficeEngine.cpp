@@ -437,14 +437,14 @@ void LibreOfficeEngine::goToRedline(const QString &id,
 }
 void LibreOfficeEngine::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, bool bulk, quint64 epoch,
-                                      quint64 intent) {
+                                      bool accept, bool bulk, bool moveToNext,
+                                      quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Tracked-change decision rejected before mutation: stale document");
     emit redlineDecisionResult(
         epoch, intent, id, catalogueGeneration, accept, false,
-        "The document changed before the tracked-change decision");
+        "The document changed before the tracked-change decision", {}, {});
     return;
   }
   send(Message::DecideRedline,
@@ -452,6 +452,7 @@ void LibreOfficeEngine::decideRedline(const QString &id,
         {"generation", QVariant::fromValue(catalogueGeneration)},
         {"accept", accept},
         {"bulk", bulk},
+        {"moveToNext", moveToNext},
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
@@ -675,7 +676,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                p.value("generation").toULongLong(),
                                p.value("accept").toBool(),
                                p.value("decided").toBool(),
-                               p.value("error").toString());
+                               p.value("error").toString(),
+                               p.value("nextId").toString(),
+                               p.value("nextTarget").toRectF());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

@@ -63,6 +63,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString redlineNavigationError READ redlineNavigationError NOTIFY changed)
   Q_PROPERTY(QString selectedRedlineId READ selectedRedlineId NOTIFY changed)
   Q_PROPERTY(bool redlineDecisionAvailable READ redlineDecisionAvailable NOTIFY changed)
+  Q_PROPERTY(bool redlineDecisionToNextAvailable READ redlineDecisionToNextAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineBulkDecisionAvailable READ redlineBulkDecisionAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineDecisionPending READ redlineDecisionPending NOTIFY changed)
   Q_PROPERTY(QString redlineDecisionError READ redlineDecisionError NOTIFY changed)
@@ -231,6 +232,9 @@ public:
   Q_INVOKABLE bool decideRedline(const QString &id, bool accept,
                                  quint64 expectedCatalogueGeneration,
                                  quint64 expectedEpoch);
+  Q_INVOKABLE bool decideRedlineAndMoveToNext(
+      const QString &id, bool accept, quint64 expectedCatalogueGeneration,
+      quint64 expectedEpoch);
   Q_INVOKABLE bool decideAllRedlines(bool accept,
                                      quint64 expectedCatalogueGeneration,
                                      quint64 expectedEpoch);
@@ -314,6 +318,9 @@ public:
   QString redlineNavigationError() const { return m_redlineNavigationError; }
   QString selectedRedlineId() const { return m_ready ? m_selectedRedlineId : QString(); }
   bool redlineDecisionAvailable() const;
+  bool redlineDecisionToNextAvailable() const {
+    return redlineDecisionAvailable();
+  }
   bool redlineBulkDecisionAvailable() const;
   bool redlineDecisionPending() const { return m_pendingRedlineDecisionIntent != 0; }
   QString redlineDecisionError() const { return m_redlineDecisionError; }
@@ -391,7 +398,8 @@ signals:
                                  QRectF target, QString error);
   void redlineDecisionFinished(quint64 epoch, quint64 catalogueGeneration,
                                QString id, bool accept, bool decided,
-                               QString error);
+                               QString error, QString nextId = {},
+                               QRectF nextTarget = {});
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -458,9 +466,11 @@ private:
   QString m_pendingRedlineDecisionId;
   bool m_pendingRedlineDecisionAccept = false;
   bool m_pendingRedlineDecisionBulk = false;
+  bool m_pendingRedlineDecisionMoveToNext = false;
   bool m_redlineDecisionBlocked = false;
   QString m_redlineDecisionError;
   bool startRedlineDecision(const QString &id, bool accept, bool bulk,
+                            bool moveToNext,
                             quint64 expectedCatalogueGeneration,
                             quint64 expectedEpoch);
   bool m_nativeEditStateKnown = false;

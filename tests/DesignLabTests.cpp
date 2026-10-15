@@ -2776,6 +2776,86 @@ private slots:
     }
     QCOMPARE(bytes(source),original);QCOMPARE(bytes(target),trackedBytes);
   }
+  void classicRedlineToNextWorkflow_data() {
+    QTest::addColumn<bool>("accept");
+    QTest::addColumn<bool>("mouseActivation");
+    QTest::newRow("classic-accept-next-mouse") << true << true;
+    QTest::newRow("classic-reject-next-keyboard") << false << false;
+  }
+  void classicRedlineToNextWorkflow() {
+    QFETCH(bool,accept);QFETCH(bool,mouseActivation);
+    const auto mode=accept?QStringLiteral("accept-next"):QStringLiteral("reject-next");
+    configure(0,mouseActivation?0:1,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI redline "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved),states(session.get(),&lm::DocumentSession::commandState),
+        navigated(session.get(),&lm::DocumentSession::redlineNavigationFinished),
+        decided(session.get(),&lm::DocumentSession::redlineDecisionFinished),
+        triggered(commands.get(),&lm::CommandRegistry::triggered);
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("redline-to-next-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);window->setProperty("inspectorOpen",false);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    const auto stateObserved=[&](const QString &uno,const QString &value){for(const auto &row:states)if(row[0].toString()==uno&&row[1].toString()==value)return true;return false;};
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();
+    session->command(".uno:TrackChanges");QTRY_VERIFY_WITH_TIMEOUT(stateObserved(".uno:TrackChanges","true"),10000);
+    QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);session->paste("LM_UI_NEXT_START_6C2A");
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),1,10000);
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);session->paste("LM_UI_NEXT_END_D7B4");
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),2,10000);
+    session->command(".uno:TrackChanges");QTRY_VERIFY_WITH_TIMEOUT(stateObserved(".uno:TrackChanges","false"),10000);
+    auto saves=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saves+1,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());
+    session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),2,10000);
+    const auto trackedBytes=bytes(target);QVERIFY(!trackedBytes.isEmpty());
+    const auto firstId=session->redlines().first().toMap().value("id").toString();
+    const auto nextId=session->redlines().last().toMap().value("id").toString();
+    window->setProperty("inspectorOpen",true);QQuickItem *sidebar=nullptr,*row=nullptr;
+    QTRY_VERIFY((sidebar=findItem("classicSidebar"))&&sidebar->isVisible());sidebar->setProperty("deck",5);
+    QTRY_VERIFY((row=findItem("classicRedline-"+firstId))&&row->isVisible()&&row->isEnabled());
+    if(mouseActivation)pressRenderedButton(row);else{row->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);}
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_COMPARE(session->selectedRedlineId(),firstId);QTRY_VERIFY(session->redlineDecisionToNextAvailable());
+
+    pressRenderedButton(findItem("classic-menu-1"));auto *chrome=findItem("classicChrome");auto *popup=window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome&&popup);QTRY_VERIFY(popup->property("visible").toBool());QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Edit"));
+    auto *list=findItem("classicMenuEntries");QVERIFY(list);int changesIndex=-1;const auto editItems=scriptVariant(chrome->property("currentItems")).toList();
+    for(int i=0;i<editItems.size();++i)if(editItems[i].toMap().value("uno").toString()==".uno:ChangesMenu"){changesIndex=i;break;}
+    QVERIFY(changesIndex>=0);list->setProperty("currentIndex",changesIndex);list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Track Changes"));list=findItem("classicMenuEntries");QVERIFY(list);
+    const auto wanted=accept?QStringLiteral("writer.acceptTrackedChangeToNext"):QStringLiteral("writer.rejectTrackedChangeToNext");int actionIndex=-1;
+    const auto changeItems=scriptVariant(chrome->property("currentItems")).toList();for(int i=0;i<changeItems.size();++i)if(changeItems[i].toMap().value("registryId").toString()==wanted){actionIndex=i;break;}
+    QVERIFY(actionIndex>=0);list->setProperty("currentIndex",actionIndex);QQuickItem *entry=nullptr;
+    QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>())&&entry->objectName()=="classic-menu-entry-"+wanted&&entry->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible&&!accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),accept?QString("Accept and Move to Next"):QString("Reject and Move to Next"));
+    const auto triggerCount=triggered.size();if(mouseActivation)pressRenderedButton(entry);else{list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);}
+    QTRY_COMPARE_WITH_TIMEOUT(decided.size(),1,12000);QVERIFY2(decided.last()[4].toBool(),qPrintable(decided.last()[5].toString()));
+    QCOMPARE(decided.last()[6].toString(),nextId);QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),1,10000);
+    QCOMPARE(session->selectedRedlineId(),nextId);QVERIFY(session->dirty()&&!session->dirtyStateUnknown());QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),wanted);capture("classic-redline-to-next-decided-"+mode);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),2,10000);QTRY_VERIFY(!session->dirty());
+    if(mouseActivation){
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000)&&copy.exitCode()==0);const auto roBytes=bytes(readonly);session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready()&&session->readOnly(),20000);QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(),2,10000);sidebar->setProperty("deck",5);
+      const auto readonlyId=session->redlines().first().toMap().value("id").toString();QTRY_VERIFY((row=findItem("classicRedline-"+readonlyId))&&row->isEnabled());pressRenderedButton(row);
+      QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),2,12000);QTRY_VERIFY(!session->redlineDecisionToNextAvailable());
+      pressRenderedButton(findItem("classic-menu-1"));QTRY_VERIFY(popup->property("visible").toBool());list=findItem("classicMenuEntries");list->setProperty("currentIndex",changesIndex);list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Track Changes"));list=findItem("classicMenuEntries");list->setProperty("currentIndex",actionIndex);
+      QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>())&&entry->objectName()=="classic-menu-entry-"+wanted&&!entry->isEnabled());
+      accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible&&accessible->state().disabled);QCOMPARE(bytes(readonly),roBytes);capture("classic-redline-to-next-readonly");
+    }
+    QCOMPARE(bytes(source),original);QCOMPARE(bytes(target),trackedBytes);
+  }
   void classicRedlineBulkWorkflow_data() {
     QTest::addColumn<bool>("accept");
     QTest::addColumn<bool>("menuDecision");

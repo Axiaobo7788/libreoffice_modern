@@ -50,7 +50,8 @@ public:
   void goToRedline(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
   void decideRedline(const QString &id, quint64 catalogueGeneration,
-                     bool accept, bool bulk, quint64 epoch, quint64 intent);
+                     bool accept, bool bulk, bool moveToNext,
+                     quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -139,7 +140,7 @@ signals:
                                QString error);
   void redlineDecisionResult(quint64 epoch, quint64 intent, QString id,
                              quint64 generation, bool accept, bool decided,
-                             QString error);
+                             QString error, QString nextId, QRectF nextTarget);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -257,6 +258,8 @@ private:
   quint64 m_redlineDecisionGeneration = 0;
   bool m_redlineDecisionAccept = false;
   bool m_redlineDecisionBulk = false;
+  bool m_redlineDecisionMoveToNext = false;
+  QString m_redlineDecisionNextId;
   QString m_redlineDecisionCallbackAction, m_redlineDecisionCallbackId;
   bool m_redlineDecisionReceiptObserved = false;
   bool m_redlineDecisionReceiptSucceeded = false;

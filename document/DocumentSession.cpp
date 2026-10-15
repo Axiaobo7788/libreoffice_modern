@@ -222,6 +222,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingRedlineDecisionId.clear();
             m_pendingRedlineDecisionAccept = false;
             m_pendingRedlineDecisionBulk = false;
+            m_pendingRedlineDecisionMoveToNext = false;
             m_redlineDecisionBlocked = true;
             m_redlineDecisionError = error;
             m_selectedRedlineId.clear();
@@ -796,7 +797,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::redlineDecisionResult, this,
           [this](quint64 epoch, quint64 intent, const QString &id,
                  quint64 generation, bool accept, bool decided,
-                 const QString &error) {
+                 const QString &error, const QString &nextId,
+                 const QRectF &nextTarget) {
             if (epoch != m_epoch || !intent ||
                 intent != m_pendingRedlineDecisionIntent ||
                 generation != m_pendingRedlineDecisionGeneration ||
@@ -804,15 +806,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 id.isEmpty() != m_pendingRedlineDecisionBulk ||
                 accept != m_pendingRedlineDecisionAccept)
               return;
-            const bool valid = error.size() <= 4096 &&
+            const bool targetValid = std::isfinite(nextTarget.x()) &&
+                std::isfinite(nextTarget.y()) &&
+                std::isfinite(nextTarget.width()) &&
+                std::isfinite(nextTarget.height()) && nextTarget.x() >= 0 &&
+                nextTarget.y() >= 0 && nextTarget.width() >= 0 &&
+                nextTarget.height() > 0 &&
+                nextTarget.right() <= m_size.width() + 1 &&
+                nextTarget.bottom() <= m_size.height() + 1;
+            const bool nextExists = std::any_of(
+                m_redlines.cbegin(), m_redlines.cend(),
+                [&](const QVariant &value) {
+                  return value.toMap().value("id").toString() == nextId;
+                });
+            const bool navigationValid = !decided
+                ? nextId.isEmpty() && nextTarget.isEmpty()
+                : m_pendingRedlineDecisionMoveToNext
+                    ? (m_redlines.isEmpty()
+                          ? nextId.isEmpty() && nextTarget.isEmpty()
+                          : !redlineIdentityError(nextId).size() && nextExists &&
+                                targetValid)
+                    : nextId.isEmpty() && nextTarget.isEmpty();
+            const bool valid = error.size() <= 4096 && navigationValid &&
                 ((decided && error.isEmpty()) || (!decided && !error.isEmpty()));
             const auto problem = valid ? error
                 : QStringLiteral("Malformed tracked-change decision result");
+            const bool moveToNext = m_pendingRedlineDecisionMoveToNext;
             m_pendingRedlineDecisionIntent = 0;
             m_pendingRedlineDecisionGeneration = 0;
             m_pendingRedlineDecisionId.clear();
             m_pendingRedlineDecisionAccept = false;
             m_pendingRedlineDecisionBulk = false;
+            m_pendingRedlineDecisionMoveToNext = false;
             m_redlineDecisionError = problem;
             m_redlineDecisionBlocked = problem.startsWith("Malformed") ||
                 problem.contains("timed out") ||
@@ -820,13 +845,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (decided && problem.isEmpty()) {
               m_unconfirmedEdits.remove(intent);
               m_validatedHistoryBoundary = true;
-              if (m_selectedRedlineId == id) m_selectedRedlineId.clear();
+              if (moveToNext)
+                m_selectedRedlineId = nextId;
+              else if (m_selectedRedlineId == id)
+                m_selectedRedlineId.clear();
             }
             m_error = problem;
             emit changed();
             if (epoch == m_epoch)
               emit redlineDecisionFinished(epoch, generation, id, accept,
-                                           decided && problem.isEmpty(), problem);
+                                           decided && problem.isEmpty(), problem,
+                                           nextId, nextTarget);
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -1208,6 +1237,7 @@ void DocumentSession::resetDocument() {
   m_pendingRedlineDecisionId.clear();
   m_pendingRedlineDecisionAccept = false;
   m_pendingRedlineDecisionBulk = false;
+  m_pendingRedlineDecisionMoveToNext = false;
   m_redlineDecisionBlocked = false;
   m_redlineDecisionError.clear();
   m_nativeEditStateKnown = false;
@@ -1563,6 +1593,22 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     decideRedline(m_selectedRedlineId,
                   uno == ".uno:AcceptTrackedChange",
                   m_redlineCatalogueGeneration, m_epoch);
+    return;
+  }
+  if (uno == ".uno:AcceptTrackedChangeToNext" ||
+      uno == ".uno:RejectTrackedChangeToNext") {
+    if (!args.isEmpty() || !redlineDecisionToNextAvailable()) {
+      m_redlineDecisionError = args.isEmpty()
+          ? "Select a current tracked change before deciding it and moving to the next"
+          : "Tracked-change next decisions do not accept unverified arguments";
+      m_error = m_redlineDecisionError;
+      emit changed();
+      return;
+    }
+    decideRedlineAndMoveToNext(
+        m_selectedRedlineId,
+        uno == ".uno:AcceptTrackedChangeToNext",
+        m_redlineCatalogueGeneration, m_epoch);
     return;
   }
   if (uno == ".uno:AcceptAllTrackedChanges" ||
@@ -2425,7 +2471,13 @@ bool DocumentSession::redlineDecisionAvailable() const {
 bool DocumentSession::decideRedline(const QString &id, bool accept,
                                     quint64 expectedCatalogueGeneration,
                                     quint64 expectedEpoch) {
-  return startRedlineDecision(id, accept, false,
+  return startRedlineDecision(id, accept, false, false,
+                              expectedCatalogueGeneration, expectedEpoch);
+}
+bool DocumentSession::decideRedlineAndMoveToNext(
+    const QString &id, bool accept, quint64 expectedCatalogueGeneration,
+    quint64 expectedEpoch) {
+  return startRedlineDecision(id, accept, false, true,
                               expectedCatalogueGeneration, expectedEpoch);
 }
 bool DocumentSession::redlineBulkDecisionAvailable() const {
@@ -2441,11 +2493,11 @@ bool DocumentSession::redlineBulkDecisionAvailable() const {
 bool DocumentSession::decideAllRedlines(
     bool accept, quint64 expectedCatalogueGeneration,
     quint64 expectedEpoch) {
-  return startRedlineDecision({}, accept, true,
+  return startRedlineDecision({}, accept, true, false,
                               expectedCatalogueGeneration, expectedEpoch);
 }
 bool DocumentSession::startRedlineDecision(
-    const QString &id, bool accept, bool bulk,
+    const QString &id, bool accept, bool bulk, bool moveToNext,
     quint64 expectedCatalogueGeneration, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_redlineDecisionError = m_error = reason;
@@ -2464,9 +2516,13 @@ bool DocumentSession::startRedlineDecision(
     return reject("Tracked-change decision requires the current writable revision list");
   if (m_redlines.isEmpty())
     return reject("No tracked changes are available for this decision");
+  if (bulk && moveToNext)
+    return reject("Bulk tracked-change decisions cannot move to one next revision");
   if (!bulk) {
     if (!redlineIdentityError(id).isEmpty())
       return reject("Tracked-change identity is unavailable or malformed");
+    if (moveToNext && id != m_selectedRedlineId)
+      return reject("Select the current tracked change before deciding it");
     const auto found = std::find_if(
         m_redlines.cbegin(), m_redlines.cend(), [&](const QVariant &value) {
           return value.toMap().value("id").toString() == id;
@@ -2485,19 +2541,22 @@ bool DocumentSession::startRedlineDecision(
   m_pendingRedlineDecisionId = id;
   m_pendingRedlineDecisionAccept = accept;
   m_pendingRedlineDecisionBulk = bulk;
+  m_pendingRedlineDecisionMoveToNext = moveToNext;
   m_redlineDecisionError.clear();
   m_error.clear();
   emit changed();
   QMetaObject::invokeMethod(
-      m_engine, [this, id, generation, accept, bulk, epoch, intent] {
-        m_engine->decideRedline(id, generation, accept, bulk, epoch, intent);
+      m_engine, [this, id, generation, accept, bulk, moveToNext, epoch, intent] {
+        m_engine->decideRedline(id, generation, accept, bulk, moveToNext,
+                                epoch, intent);
       });
   QTimer::singleShot(15000, this,
-      [this, epoch, intent, generation, id, accept, bulk] {
+      [this, epoch, intent, generation, id, accept, bulk, moveToNext] {
     if (epoch != m_epoch || intent != m_pendingRedlineDecisionIntent ||
         generation != m_pendingRedlineDecisionGeneration ||
         id != m_pendingRedlineDecisionId ||
         bulk != m_pendingRedlineDecisionBulk ||
+        moveToNext != m_pendingRedlineDecisionMoveToNext ||
         accept != m_pendingRedlineDecisionAccept)
       return;
     m_pendingRedlineDecisionIntent = 0;
@@ -2505,6 +2564,7 @@ bool DocumentSession::startRedlineDecision(
     m_pendingRedlineDecisionId.clear();
     m_pendingRedlineDecisionAccept = false;
     m_pendingRedlineDecisionBulk = false;
+    m_pendingRedlineDecisionMoveToNext = false;
     m_redlineDecisionBlocked = true;
     m_redlineDecisionError =
         "Tracked-change decision timed out; reopen before retrying. Unsaved state remains protected";

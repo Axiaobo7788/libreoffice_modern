@@ -61,7 +61,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.previousTrackedChange", "Previous", "previous", ".uno:PreviousTrackedChange", "", "Review"},
       {"writer.nextTrackedChange", "Next", "next", ".uno:NextTrackedChange", "", "Review"},
       {"writer.acceptTrackedChange", "Accept", "accept", ".uno:AcceptTrackedChange", "", "Review"},
+      {"writer.acceptTrackedChangeToNext", "Accept and Move to Next", "accept", ".uno:AcceptTrackedChangeToNext", "", "Review"},
       {"writer.rejectTrackedChange", "Reject", "reject", ".uno:RejectTrackedChange", "", "Review"},
+      {"writer.rejectTrackedChangeToNext", "Reject and Move to Next", "reject", ".uno:RejectTrackedChangeToNext", "", "Review"},
       {"writer.acceptAllTrackedChanges", "Accept All", "accept", ".uno:AcceptAllTrackedChanges", "", "Review"},
       {"writer.rejectAllTrackedChanges", "Reject All", "reject", ".uno:RejectAllTrackedChanges", "", "Review"},
       {"writer.insertTable", "Insert Table...", "table", ".uno:InsertTable", "", "Insert"},
@@ -273,9 +275,13 @@ void CommandRegistry::refreshValueAvailability() {
     }
   }
   for (const auto &id : {"writer.acceptTrackedChange",
-                         "writer.rejectTrackedChange"}) {
+                         "writer.rejectTrackedChange",
+                         "writer.acceptTrackedChangeToNext",
+                         "writer.rejectTrackedChangeToNext"}) {
     if (auto *action = get(id)) {
-      const bool enabled = m_session->redlineDecisionAvailable();
+      const bool enabled = QString::fromLatin1(id).endsWith("ToNext")
+          ? m_session->redlineDecisionToNextAvailable()
+          : m_session->redlineDecisionAvailable();
       if (action->enabled != enabled) {
         action->enabled = enabled;
         emit action->stateChanged();
@@ -403,6 +409,8 @@ void CommandRegistry::execute(Command *c) {
            id == "writer.nextTrackedChange" ||
            id == "writer.acceptTrackedChange" ||
            id == "writer.rejectTrackedChange" ||
+           id == "writer.acceptTrackedChangeToNext" ||
+           id == "writer.rejectTrackedChangeToNext" ||
            id == "writer.acceptAllTrackedChanges" ||
            id == "writer.rejectAllTrackedChanges")
     m_session->command(c->uno);

@@ -532,9 +532,13 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                        ? (c->engine->m_redlineDecisionAccept
                             ? ".uno:AcceptAllTrackedChanges"
                             : ".uno:RejectAllTrackedChanges")
-                       : (c->engine->m_redlineDecisionAccept
-                            ? ".uno:AcceptTrackedChange"
-                            : ".uno:RejectTrackedChange"))) {
+                       : c->engine->m_redlineDecisionMoveToNext
+                           ? (c->engine->m_redlineDecisionAccept
+                                ? ".uno:AcceptTrackedChangeToNext"
+                                : ".uno:RejectTrackedChangeToNext")
+                           : (c->engine->m_redlineDecisionAccept
+                                ? ".uno:AcceptTrackedChange"
+                                : ".uno:RejectTrackedChange"))) {
       if (!result.value("success").isBool()) {
         QMetaObject::invokeMethod(
             c->engine,
@@ -602,6 +606,19 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   worker->finishRedlineNavigation();
               });
             });
+      if (c->engine->m_redlineDecisionIntent &&
+          c->engine->m_redlineDecisionMoveToNext &&
+          c->engine->m_redlineDecisionReceiptObserved)
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_redlineDecisionIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_redlineDecisionIntent == intent)
+                  worker->finishRedlineDecision();
+              });
+            });
     }
     if (split > 0 && isImageWrapCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
@@ -633,6 +650,19 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               if (worker->m_epoch == epoch &&
                   worker->m_redlineNavigationTicket == ticket)
                 worker->finishRedlineNavigation();
+            });
+          });
+    if (c->engine->m_redlineDecisionIntent &&
+        c->engine->m_redlineDecisionMoveToNext &&
+        c->engine->m_redlineDecisionReceiptObserved)
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_redlineDecisionIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_redlineDecisionIntent == intent)
+                worker->finishRedlineDecision();
             });
           });
   }
@@ -1055,6 +1085,8 @@ void LibreOfficeWorker::close() {
   m_redlineDecisionId.clear();
   m_redlineDecisionAccept = false;
   m_redlineDecisionBulk = false;
+  m_redlineDecisionMoveToNext = false;
+  m_redlineDecisionNextId.clear();
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
@@ -1970,19 +2002,21 @@ void LibreOfficeWorker::finishRedlineNavigation(const QString &failure) {
 }
 void LibreOfficeWorker::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, bool bulk, quint64 epoch,
-                                      quint64 intent) {
+                                      bool accept, bool bulk, bool moveToNext,
+                                      quint64 epoch, quint64 intent) {
   const auto reject = [&](const QString &error) {
     emit editUnchanged(epoch, intent,
                        "Tracked-change decision rejected before mutation");
     emit redlineDecisionResult(epoch, intent, id, catalogueGeneration,
-                               accept, false, error);
+                               accept, false, error, {}, {});
   };
   auto *document = m_document.get();
   if (!document || epoch != m_epoch || !intent)
     return reject("Tracked-change decision requires the current document epoch and intent");
   if (!m_imageViewWritable)
     return reject("Tracked-change decision requires a writable native document");
+  if (bulk && moveToNext)
+    return reject("Bulk tracked-change decisions cannot move to one next revision");
   if (m_redlineNavigationTicket || m_redlineDecisionIntent ||
       m_commentIntent || m_commentNavigationTicket || m_commentDeletionIntent ||
       m_pageTicket || m_searchTicket || m_tableSelectionTicket)
@@ -2005,22 +2039,38 @@ void LibreOfficeWorker::decideRedline(const QString &id,
   }
   if (current.redlines.isEmpty())
     return reject("No tracked changes are available for this decision");
+  auto found = current.redlines.cend();
   if (!bulk) {
-    const auto found = std::find_if(
+    found = std::find_if(
         current.redlines.cbegin(), current.redlines.cend(),
         [&](const QVariant &value) {
           return value.toMap().value("id").toString() == id;
         });
     if (found == current.redlines.cend())
       return reject("The selected tracked change is no longer available");
+    if (moveToNext) {
+      const auto target = redlineNavigationTarget(found->toMap());
+      const auto near = target.adjusted(-1, -1, 1, 1);
+      if (target.height() <= 0 || m_currentRedlineId != id ||
+          m_nativeTextSelection.height() <= 0 ||
+          !near.contains(m_nativeTextSelection.topLeft()) ||
+          !near.contains(m_nativeTextSelection.bottomRight()))
+        return reject("Accept or reject and move requires the current native revision selection");
+    }
   }
-  const auto argumentName = accept ? QStringLiteral("AcceptTrackedChange")
-                                   : QStringLiteral("RejectTrackedChange");
+  const auto argumentName = accept
+      ? (moveToNext ? QStringLiteral("AcceptTrackedChangeToNext")
+                    : QStringLiteral("AcceptTrackedChange"))
+      : (moveToNext ? QStringLiteral("RejectTrackedChangeToNext")
+                    : QStringLiteral("RejectTrackedChange"));
   const auto command = bulk
       ? (accept ? ".uno:AcceptAllTrackedChanges"
                 : ".uno:RejectAllTrackedChanges")
-      : (accept ? ".uno:AcceptTrackedChange"
-                : ".uno:RejectTrackedChange");
+      : (accept
+            ? (moveToNext ? ".uno:AcceptTrackedChangeToNext"
+                          : ".uno:AcceptTrackedChange")
+            : (moveToNext ? ".uno:RejectTrackedChangeToNext"
+                          : ".uno:RejectTrackedChange"));
   const auto arguments = bulk ? QByteArray() : redlineArguments(argumentName, id);
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
@@ -2031,6 +2081,14 @@ void LibreOfficeWorker::decideRedline(const QString &id,
   m_redlineDecisionGeneration = catalogueGeneration;
   m_redlineDecisionAccept = accept;
   m_redlineDecisionBulk = bulk;
+  m_redlineDecisionMoveToNext = moveToNext;
+  m_redlineDecisionNextId.clear();
+  if (moveToNext && current.redlines.size() > 1) {
+    const auto index = std::distance(current.redlines.cbegin(), found);
+    const auto next = (index + 1) % current.redlines.size();
+    m_redlineDecisionNextId =
+        current.redlines.at(next).toMap().value("id").toString();
+  }
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
@@ -2046,18 +2104,22 @@ void LibreOfficeWorker::decideRedline(const QString &id,
 }
 void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   if (!m_redlineDecisionIntent) return;
-  m_redlineDecisionDeadline->stop();
   const auto epoch = m_epoch;
   const auto intent = m_redlineDecisionIntent;
   const auto id = m_redlineDecisionId;
   const auto generation = m_redlineDecisionGeneration;
   const bool accept = m_redlineDecisionAccept;
   const bool bulk = m_redlineDecisionBulk;
+  const bool moveToNext = m_redlineDecisionMoveToNext;
+  const auto expectedNextId = m_redlineDecisionNextId;
   QString error = failure;
   bool decided = false;
+  QString nextId;
+  QRectF nextTarget;
   int undoAfter = -1, redoAfter = -1;
   RedlineCatalogue current;
   bool targetGone = false, otherEntriesUnchanged = false;
+  bool mutationConfirmed = false, navigationConfirmed = !moveToNext;
   const bool callbackObserved =
       m_redlineDecisionCallbackAction == "Remove" &&
       m_redlineDecisionCallbackId == id;
@@ -2078,19 +2140,63 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
                              [&](const QVariant &value) {
                                return value.toMap().value("id").toString() == id;
                              }));
-    otherEntriesUnchanged = current.error.isEmpty() && current.redlines == expected;
+    const auto peersMatch = [&] {
+      if (current.error.size() || current.redlines.size() != expected.size())
+        return false;
+      for (qsizetype i = 0; i < expected.size(); ++i) {
+        auto before = expected.at(i).toMap();
+        auto after = current.redlines.at(i).toMap();
+        // The remaining revisions can move after accepting or rejecting an
+        // earlier edit. Identity and metadata must remain exact; geometry is
+        // verified separately against the post-mutation catalogue.
+        before.remove("textRange");
+        after.remove("textRange");
+        if (before != after) return false;
+      }
+      return true;
+    };
+    otherEntriesUnchanged = peersMatch();
     // The pinned runtime returns success=false for a completed decision. The
     // result callback is only a trailing boundary; native catalogue removal
     // and the exact history transition remain authoritative.
-    const bool completionBoundary = bulk
+    const bool completionBoundary = bulk || moveToNext
         ? m_redlineDecisionReceiptObserved &&
               m_redlineDecisionReceiptSucceeded
         : callbackObserved || m_redlineDecisionReceiptObserved;
-    decided = completionBoundary &&
+    mutationConfirmed = completionBoundary &&
         targetGone && otherEntriesUnchanged &&
         m_redlineDecisionUndoBefore >= 0 &&
         undoAfter == m_redlineDecisionUndoBefore + 1 && redoAfter == 0;
+    if (moveToNext && mutationConfirmed) {
+      if (expectedNextId.isEmpty()) {
+        navigationConfirmed = current.redlines.isEmpty();
+      } else {
+        const auto next = std::find_if(
+            current.redlines.cbegin(), current.redlines.cend(),
+            [&](const QVariant &value) {
+              return value.toMap().value("id").toString() == expectedNextId;
+            });
+        if (next != current.redlines.cend()) {
+          nextId = expectedNextId;
+          nextTarget = redlineNavigationTarget(next->toMap());
+          const auto near = nextTarget.adjusted(-1, -1, 1, 1);
+          navigationConfirmed = nextTarget.height() > 0 &&
+              m_currentRedlineId == expectedNextId &&
+              m_nativeTextSelection.height() > 0 &&
+              near.contains(m_nativeTextSelection.topLeft()) &&
+              near.contains(m_nativeTextSelection.bottomRight());
+        }
+      }
+    }
+    decided = mutationConfirmed && navigationConfirmed;
   }
+  // The ToNext command posts its navigation asynchronously after the edit
+  // receipt. Keep the bounded intent alive until both the changed catalogue
+  // and the real next selection geometry have arrived.
+  if (moveToNext && error.isEmpty() &&
+      (!m_redlineDecisionReceiptObserved ||
+       (m_redlineDecisionReceiptSucceeded && !decided)))
+    return;
   if (!decided) {
     const bool unchanged = m_document && current.error.isEmpty() &&
         current.redlines == m_redlineDecisionCatalogueBefore &&
@@ -2103,23 +2209,28 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
     } else if (error.isEmpty() || error.contains("timed out")) {
       error = QString(
           "LibreOffice did not confirm the tracked-change decision; unsaved state remains protected "
-          "(bulk=%1 callback=%2 receipt=%3 receiptSuccess=%4 action=%5 callbackId=%6 expectedId=%7 "
-          "targetGone=%8 peersUnchanged=%9 undo=%10->%11 redo=%12->%13 catalogue=%14)")
-          .arg(bulk)
+          "(bulk=%1 moveToNext=%2 callback=%3 receipt=%4 receiptSuccess=%5 action=%6 callbackId=%7 "
+          "expectedId=%8 nextId=%9 targetGone=%10 peersUnchanged=%11 navigation=%12 "
+          "undo=%13->%14 redo=%15->%16 catalogue=%17)")
+          .arg(bulk).arg(moveToNext)
           .arg(callbackObserved).arg(m_redlineDecisionReceiptObserved)
           .arg(m_redlineDecisionReceiptSucceeded)
           .arg(m_redlineDecisionCallbackAction).arg(m_redlineDecisionCallbackId)
-          .arg(id).arg(targetGone).arg(otherEntriesUnchanged)
+          .arg(id).arg(expectedNextId).arg(targetGone)
+          .arg(otherEntriesUnchanged).arg(navigationConfirmed)
           .arg(m_redlineDecisionUndoBefore).arg(undoAfter)
           .arg(m_redlineDecisionRedoBefore).arg(redoAfter)
           .arg(current.error.isEmpty() ? QStringLiteral("valid") : current.error);
     }
   }
+  m_redlineDecisionDeadline->stop();
   if (decided) refreshRedlineCatalogue();
   m_redlineDecisionIntent = m_redlineDecisionGeneration = 0;
   m_redlineDecisionId.clear();
   m_redlineDecisionAccept = false;
   m_redlineDecisionBulk = false;
+  m_redlineDecisionMoveToNext = false;
+  m_redlineDecisionNextId.clear();
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
@@ -2127,7 +2238,8 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
   m_redlineDecisionCatalogueBefore.clear();
   emit redlineDecisionResult(epoch, intent, id, generation, accept, decided,
-                             error);
+                             error, decided ? nextId : QString(),
+                             decided ? nextTarget : QRectF());
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

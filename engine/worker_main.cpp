@@ -220,11 +220,13 @@ int main(int argc, char **argv) {
     QObject::connect(worker, &lm::LibreOfficeWorker::redlineDecisionResult,
         &app, [&](quint64 e, quint64 intent, const QString &id,
                   quint64 generation, bool accept, bool decided,
-                  const QString &error) {
+                  const QString &error, const QString &nextId,
+                  const QRectF &nextTarget) {
           send(lm::Message::RedlineDecisionResult, e,
                {{"intent", QVariant::fromValue(intent)}, {"id", id},
                 {"generation", QVariant::fromValue(generation)},
-                {"accept", accept}, {"decided", decided}, {"error", error}});
+                {"accept", accept}, {"decided", decided}, {"error", error},
+                {"nextId", nextId}, {"nextTarget", nextTarget}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
@@ -461,7 +463,8 @@ int main(int argc, char **argv) {
                     data.value("id").toString(),
                     data.value("generation").toULongLong(),
                     data.value("accept").toBool(),
-                    data.value("bulk").toBool(), e,
+                    data.value("bulk").toBool(),
+                    data.value("moveToNext").toBool(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertImage:
