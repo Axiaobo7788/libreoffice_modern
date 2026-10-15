@@ -21,6 +21,7 @@
 #include <QMimeData>
 #include <QSet>
 #include <QTimer>
+#include <algorithm>
 #include <filesystem>
 #include <cmath>
 #include <limits>
@@ -1148,6 +1149,8 @@ void DocumentSession::resetDocument() {
   m_visibleBytes = 0;
   m_size = {};
   m_caret = {};
+  m_pageStatus.clear();
+  m_wordCountStatus.clear();
   m_title.clear();
   m_path.clear();
   m_engineInitialized = false;
@@ -2713,6 +2716,22 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   case LOK_CALLBACK_STATE_CHANGED: {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
+    if (i > 0 && (uno == ".uno:StatePageNumber" ||
+                  uno == ".uno:StateWordCount")) {
+      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const bool valid = !value.isEmpty() && value.size() <= 512 &&
+          std::none_of(value.cbegin(), value.cend(), [](QChar character) {
+            const auto code = character.unicode();
+            return code < 0x20 || (code >= 0x7f && code <= 0x9f);
+          });
+      const auto next = valid ? value : QString();
+      auto &status = uno == ".uno:StatePageNumber" ? m_pageStatus
+                                                   : m_wordCountStatus;
+      if (next != status) {
+        status = next;
+        emit changed();
+      }
+    }
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

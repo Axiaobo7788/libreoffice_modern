@@ -553,6 +553,50 @@ private slots:
     QTest::qWait(25);
     QVERIFY(!window->property("inspectorOpen").toBool());
   }
+  void classicStatusBarUsesNativeDocumentState() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Status count owned.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("mixed script formatting.odt"), source));
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->wordCountStatus().isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->pageStatus().isEmpty(), 10000);
+    auto *page = window->findChild<QQuickItem *>("statusBarPageDetail");
+    auto *detail = window->findChild<QQuickItem *>("statusBarDetail");
+    QVERIFY(page && page->isVisible() && detail && detail->isVisible());
+    QTRY_COMPARE(page->property("text").toString(), session->pageStatus());
+    QTRY_COMPARE(detail->property("text").toString(),
+                 session->wordCountStatus());
+    QVERIFY(!detail->property("text").toString().contains("KiB"));
+    auto *accessible = QAccessible::queryAccessibleInterface(detail);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             session->wordCountStatus());
+    accessible = QAccessible::queryAccessibleInterface(page);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), session->pageStatus());
+
+    auto *document = window->findChild<QQuickItem *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->wordCountStatus().startsWith("Selected:"), 10000);
+    QTRY_COMPARE(detail->property("text").toString(),
+                 session->wordCountStatus());
+    QVERIFY(!session->dirty());
+    capture("classic-status-bar-native-state");
+  }
   void themesSizesAndContrast() {
     window->setProperty("designMode", true);
     window->setProperty("designScenario", 7);

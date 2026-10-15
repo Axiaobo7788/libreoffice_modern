@@ -90,6 +90,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QUrl documentUrl READ documentUrl NOTIFY changed)
   Q_PROPERTY(quint64 documentEpoch READ documentEpoch NOTIFY changed)
   Q_PROPERTY(QString runtimeVersion READ runtimeVersion NOTIFY changed)
+  Q_PROPERTY(QString pageStatus READ pageStatus NOTIFY changed)
+  Q_PROPERTY(QString wordCountStatus READ wordCountStatus NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
   Q_PROPERTY(int cacheKiB READ cacheKiB NOTIFY tilesChanged)
@@ -167,6 +169,8 @@ public:
   QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
   quint64 documentEpoch() const { return m_epoch; }
   QString runtimeVersion() const { return m_version; }
+  QString pageStatus() const { return m_ready ? m_pageStatus : QString(); }
+  QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
   QSize documentSize() const { return m_size; }
   QRectF caret() const { return m_caret; }
   int cacheKiB() const {
@@ -543,6 +547,7 @@ private:
   quint64 m_textContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
+  QString m_pageStatus, m_wordCountStatus;
   QString m_unconfirmedWrapNotice;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;

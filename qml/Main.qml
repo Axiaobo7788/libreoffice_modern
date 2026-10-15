@@ -363,9 +363,11 @@ LmApplicationWindow {
             }
         }
         LmStatusBar {
+            objectName: "statusBar"
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : LmTheme.tr("Foundation validation", "基础验证")
-            detail: documentSession.cacheKiB + " KiB"
+            pageDetail: documentSession.ready ? documentSession.pageStatus : ""
+            detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             onZoomRequested: function(value) { document.zoom = value }
             onFitRequested: document.zoomToFit()
         }

@@ -40,6 +40,44 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void documentStatusStateIsBoundedAndDocumentLocal() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    QTRY_VERIFY_WITH_TIMEOUT(!session->wordCountStatus().isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->pageStatus().isEmpty(), 10000);
+    const auto initial = session->wordCountStatus();
+    QVERIFY(initial.contains("word", Qt::CaseInsensitive));
+    QVERIFY(initial.contains("character", Qt::CaseInsensitive));
+
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StateWordCount=Selected: 1 word, 1 character");
+    QCOMPARE(session->wordCountStatus(),
+             QString("Selected: 1 word, 1 character"));
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            QByteArray(".uno:StateWordCount=") +
+                                QByteArray(513, 'x'));
+    QVERIFY(session->wordCountStatus().isEmpty());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StateWordCount=1 word\n2 characters");
+    QVERIFY(session->wordCountStatus().isEmpty());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StateWordCount=2 words, 3 characters");
+    QCOMPARE(session->wordCountStatus(), QString("2 words, 3 characters"));
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StatePageNumber=Page 2 of 8");
+    QCOMPARE(session->pageStatus(), QString("Page 2 of 8"));
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StatePageNumber=Page 2\tof 8");
+    QVERIFY(session->pageStatus().isEmpty());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:StatePageNumber=Page 2\x7f of 8");
+    QVERIFY(session->pageStatus().isEmpty());
+
+    session->close(true);
+    QVERIFY(session->wordCountStatus().isEmpty());
+    QVERIFY(session->pageStatus().isEmpty());
+    Q_UNUSED(initial);
+  }
   void tableSelectionCannotMasqueradeAsCollapsedCursor() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt"));
     QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
