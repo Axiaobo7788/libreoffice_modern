@@ -52,6 +52,7 @@ public:
   void decideRedline(const QString &id, quint64 catalogueGeneration,
                      bool accept, bool bulk, bool moveToNext,
                      quint64 epoch, quint64 intent);
+  void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
@@ -141,6 +142,8 @@ signals:
   void redlineDecisionResult(quint64 epoch, quint64 intent, QString id,
                              quint64 generation, bool accept, bool decided,
                              QString error, QString nextId, QRectF nextTarget);
+  void trackedChangesVisibilityResult(quint64 epoch, quint64 ticket,
+                                      bool visible, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

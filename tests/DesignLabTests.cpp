@@ -2681,6 +2681,183 @@ private slots:
     QTest::newRow("sidebar-accept-mouse") << true << false;
     QTest::newRow("classic-reject-keyboard") << false << true;
   }
+  void classicTrackedChangesVisibilityWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto prefix = temporary.path() + "/UI tracked visibility";
+    const auto source = prefix + " source 中文.odt";
+    const auto target = prefix + " owned 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+    QVERIFY(!sourceBytes.isEmpty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy states(session.get(), &lm::DocumentSession::commandState);
+    QSignalSpy finished(
+        session.get(),
+        &lm::DocumentSession::trackedChangesVisibilityFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("tracked-visibility-failure");
+      if (auto *menu =
+              window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto stateObserved = [&](const QString &uno, const QString &value) {
+      for (const auto &row : states)
+        if (row[0].toString() == uno && row[1].toString() == value)
+          return true;
+      return false;
+    };
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    session->command(".uno:TrackChanges");
+    QTRY_VERIFY_WITH_TIMEOUT(stateObserved(".uno:TrackChanges", "true"),
+                             10000);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    session->paste("LM_UI_VISIBILITY_45A1");
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    session->command(".uno:TrackChanges");
+    QTRY_VERIFY_WITH_TIMEOUT(stateObserved(".uno:TrackChanges", "false"),
+                             10000);
+    auto saves = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saves + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 1, 10000);
+    const auto trackedBytes = bytes(target);
+    QVERIFY(!trackedBytes.isEmpty());
+    auto *action = commands->get("writer.showTrackedChanges");
+    QVERIFY(action && action->checkable &&
+            action->uno == ".uno:ShowTrackedChanges");
+    QTRY_VERIFY(action->stateObserved && action->enabled &&
+                session->trackedChangesVisibilityAvailable());
+
+    QQuickItem *entry = nullptr;
+    auto openVisibilityEntry = [&] {
+      pressRenderedButton(findItem("classic-menu-1"));
+      auto *chrome = findItem("classicChrome");
+      auto *popup =
+          window->findChild<QObject *>("classicReferenceMenu");
+      QTRY_VERIFY(popup && popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Edit"));
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      int changesIndex = -1;
+      const auto editItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      for (int i = 0; i < editItems.size(); ++i)
+        if (editItems[i].toMap().value("uno").toString() ==
+            ".uno:ChangesMenu") {
+          changesIndex = i;
+          break;
+        }
+      QVERIFY(changesIndex >= 0);
+      list->setProperty("currentIndex", changesIndex);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Track Changes"));
+      list = findItem("classicMenuEntries");
+      int actionIndex = -1;
+      const auto changeItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      for (int i = 0; i < changeItems.size(); ++i)
+        if (changeItems[i].toMap().value("registryId").toString() ==
+            "writer.showTrackedChanges") {
+          actionIndex = i;
+          break;
+        }
+      QVERIFY(actionIndex >= 0);
+      list->setProperty("currentIndex", actionIndex);
+      entry = nullptr;
+      QTRY_VERIFY((entry = list->property("currentItem")
+                               .value<QQuickItem *>()) &&
+                  entry->objectName() ==
+                      "classic-menu-entry-writer.showTrackedChanges");
+    };
+
+    const bool initial = session->trackedChangesVisible();
+    openVisibilityEntry();
+    QVERIFY(entry->isEnabled());
+    QCOMPARE(entry->property("checked").toBool(), initial);
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable);
+    QCOMPARE(accessible->state().checked, initial);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Show Track Changes"));
+    const auto triggerCount = triggered.size();
+    const auto finishCount = finished.size();
+    findItem("classicMenuEntries")->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finishCount + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->trackedChangesVisible(), !initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.showTrackedChanges"));
+    capture("classic-tracked-changes-visibility-toggled");
+
+    openVisibilityEntry();
+    QCOMPARE(entry->property("checked").toBool(), !initial);
+    const auto mouseFinish = finished.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinish + 1, 12000);
+    QTRY_COMPARE(session->trackedChangesVisible(), initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-tracked-changes-visibility-restored");
+    QVERIFY(!session->dirty());
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", target, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(action->enabled &&
+                session->trackedChangesVisibilityAvailable());
+    openVisibilityEntry();
+    QVERIFY(entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable);
+    const auto readonlyFinish = finished.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), readonlyFinish + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-tracked-changes-visibility-readonly");
+    QCOMPARE(bytes(source), sourceBytes);
+    QCOMPARE(bytes(target), trackedBytes);
+  }
   void classicRedlineWorkflow() {
     QFETCH(bool,accept);QFETCH(bool,menuDecision);
     const auto mode=accept?QStringLiteral("accept"):QStringLiteral("reject");

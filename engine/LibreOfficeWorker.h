@@ -52,6 +52,7 @@ public:
   void decideRedline(const QString &id, quint64 catalogueGeneration,
                      bool accept, bool bulk, bool moveToNext,
                      quint64 epoch, quint64 intent);
+  void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -141,6 +142,8 @@ signals:
   void redlineDecisionResult(quint64 epoch, quint64 intent, QString id,
                              quint64 generation, bool accept, bool decided,
                              QString error, QString nextId, QRectF nextTarget);
+  void trackedChangesVisibilityResult(quint64 epoch, quint64 ticket,
+                                      bool visible, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -266,6 +269,15 @@ private:
   int m_redlineDecisionUndoBefore = -1, m_redlineDecisionRedoBefore = -1;
   QVariantList m_redlineDecisionCatalogueBefore;
   QTimer *m_redlineDecisionDeadline = nullptr;
+  void finishTrackedChangesVisibility(const QString &error = {});
+  quint64 m_trackedChangesVisibilityTicket = 0;
+  bool m_trackedChangesVisibilityKnown = false;
+  bool m_trackedChangesVisible = false;
+  bool m_trackedChangesVisibilityTarget = false;
+  int m_trackedChangesVisibilityUndoBefore = -1;
+  int m_trackedChangesVisibilityRedoBefore = -1;
+  QVariantList m_trackedChangesVisibilityCatalogueBefore;
+  QTimer *m_trackedChangesVisibilityDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

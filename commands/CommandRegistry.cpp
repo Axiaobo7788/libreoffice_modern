@@ -58,6 +58,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertReference", "Cross-reference...", "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
       {"writer.insertComment", "Comment", "insertannotation", ".uno:InsertAnnotation", "", "Insert"},
       {"writer.deleteComment", "Delete Comment", "delete", ".uno:DeleteComment", "", "Edit"},
+      {"writer.showTrackedChanges", "Show Track Changes", "showtrackedchanges", ".uno:ShowTrackedChanges", "", "Review", true},
       {"writer.previousTrackedChange", "Previous", "previous", ".uno:PreviousTrackedChange", "", "Review"},
       {"writer.nextTrackedChange", "Next", "next", ".uno:NextTrackedChange", "", "Review"},
       {"writer.acceptTrackedChange", "Accept", "accept", ".uno:AcceptTrackedChange", "", "Review"},
@@ -298,6 +299,22 @@ void CommandRegistry::refreshValueAvailability() {
       }
     }
   }
+  if (auto *action = get("writer.showTrackedChanges")) {
+    const bool observed = m_session->trackedChangesVisibilityKnown();
+    const bool checked = observed && m_session->trackedChangesVisible();
+    const bool enabled = m_session->trackedChangesVisibilityAvailable();
+    const auto value = observed ? (checked ? QStringLiteral("true")
+                                           : QStringLiteral("false"))
+                                : QString();
+    if (action->stateObserved != observed || action->checked != checked ||
+        action->enabled != enabled || action->value != value) {
+      action->stateObserved = observed;
+      action->checked = checked;
+      action->enabled = enabled;
+      action->value = value;
+      emit action->stateChanged();
+    }
+  }
   for (const auto &id : {"writer.tableSelectCell", "writer.tableSelectRow",
                          "writer.tableSelectColumn", "writer.tableSelectTable"}) {
     if (auto *selection = get(id)) {
@@ -309,7 +326,7 @@ void CommandRegistry::refreshValueAvailability() {
   }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() &&
-                           !m_session->reviewMutationPending() &&
+                           !m_session->reviewOperationPending() &&
                            !m_session->savePending() &&
                            !m_session->exportPending() && !m_session->recoveryRequired();
   if (auto *page=get("edit.gotoPage")) {
@@ -405,6 +422,9 @@ void CommandRegistry::execute(Command *c) {
     m_session->deleteComment(m_session->selectedCommentId(),
                              m_session->commentCatalogueGeneration(),
                              m_session->documentEpoch());
+  else if (id == "writer.showTrackedChanges")
+    m_session->setTrackedChangesVisible(
+        !m_session->trackedChangesVisible(), m_session->documentEpoch());
   else if (id == "writer.previousTrackedChange" ||
            id == "writer.nextTrackedChange" ||
            id == "writer.acceptTrackedChange" ||
@@ -444,7 +464,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") {

@@ -455,6 +455,17 @@ void LibreOfficeEngine::decideRedline(const QString &id,
         {"moveToNext", moveToNext},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::setTrackedChangesVisible(bool visible, quint64 epoch,
+                                                 quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit trackedChangesVisibilityResult(
+        epoch, ticket, visible,
+        "The document changed before tracked-change visibility was applied");
+    return;
+  }
+  send(Message::SetTrackedChangesVisibility,
+       {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -679,6 +690,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                p.value("error").toString(),
                                p.value("nextId").toString(),
                                p.value("nextTarget").toRectF());
+    break;
+  case Message::TrackedChangesVisibilityResult:
+    emit trackedChangesVisibilityResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("visible").toBool(), p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

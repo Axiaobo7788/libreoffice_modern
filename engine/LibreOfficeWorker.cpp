@@ -126,6 +126,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishRedlineDecision(
         "Tracked-change decision timed out; unsaved state remains protected");
   });
+  m_trackedChangesVisibilityDeadline = new QTimer(this);
+  m_trackedChangesVisibilityDeadline->setSingleShot(true);
+  connect(m_trackedChangesVisibilityDeadline, &QTimer::timeout, this, [this] {
+    finishTrackedChangesVisibility(
+        "Tracked-change visibility timed out; reopen before retrying");
+  });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
@@ -591,6 +597,25 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertAnnotation")
       c->engine->m_commentEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:ShowTrackedChanges" &&
+        (bytes.mid(split + 1) == "true" ||
+         bytes.mid(split + 1) == "false")) {
+      c->engine->m_trackedChangesVisibilityKnown = true;
+      c->engine->m_trackedChangesVisible = bytes.mid(split + 1) == "true";
+      if (c->engine->m_trackedChangesVisibilityTicket &&
+          c->engine->m_trackedChangesVisible ==
+              c->engine->m_trackedChangesVisibilityTarget)
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             ticket = c->engine->m_trackedChangesVisibilityTicket] {
+              worker->enqueue([worker, epoch, ticket] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_trackedChangesVisibilityTicket == ticket)
+                  worker->finishTrackedChangesVisibility();
+              });
+            });
+    }
     if (split > 0 && uno == ".uno:CurrentTrackedChangeId") {
       c->engine->m_currentRedlineId = QString::fromUtf8(bytes.mid(split + 1));
       if (c->engine->m_redlineNavigationTicket &&
@@ -1093,6 +1118,13 @@ void LibreOfficeWorker::close() {
   m_redlineDecisionReceiptSucceeded = false;
   m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
   m_redlineDecisionCatalogueBefore.clear();
+  m_trackedChangesVisibilityDeadline->stop();
+  m_trackedChangesVisibilityTicket = 0;
+  m_trackedChangesVisibilityKnown = false;
+  m_trackedChangesVisible = m_trackedChangesVisibilityTarget = false;
+  m_trackedChangesVisibilityUndoBefore =
+      m_trackedChangesVisibilityRedoBefore = -1;
+  m_trackedChangesVisibilityCatalogueBefore.clear();
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -2240,6 +2272,80 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   emit redlineDecisionResult(epoch, intent, id, generation, accept, decided,
                              error, decided ? nextId : QString(),
                              decided ? nextTarget : QRectF());
+}
+void LibreOfficeWorker::setTrackedChangesVisible(bool visible, quint64 epoch,
+                                                 quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit trackedChangesVisibilityResult(epoch, ticket, visible, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket ||
+      !m_trackedChangesVisibilityKnown ||
+      m_trackedChangesVisibilityTicket || m_redlineNavigationTicket ||
+      m_redlineDecisionIntent) {
+    reject("Tracked-change visibility requires a current native view state");
+    return;
+  }
+  if (visible == m_trackedChangesVisible) {
+    emit trackedChangesVisibilityResult(epoch, ticket, visible, {});
+    return;
+  }
+  long width = 0, height = 0;
+  m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
+  const auto catalogue = parseRedlineCatalogue(
+      redlineCatalogueJson(m_document.get()), QSize(int(width), int(height)));
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (!catalogue.error.isEmpty() || undoBefore < 0 || redoBefore < 0) {
+    reject("Tracked-change visibility requires observable catalogue and history state");
+    return;
+  }
+  m_trackedChangesVisibilityTicket = ticket;
+  m_trackedChangesVisibilityTarget = visible;
+  m_trackedChangesVisibilityUndoBefore = undoBefore;
+  m_trackedChangesVisibilityRedoBefore = redoBefore;
+  m_trackedChangesVisibilityCatalogueBefore = catalogue.redlines;
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"ShowTrackedChanges",
+       QJsonObject{{"type", "boolean"}, {"value", visible}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_trackedChangesVisibilityDeadline->start(10000);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:ShowTrackedChanges", arguments.constData(),
+      true);
+}
+void LibreOfficeWorker::finishTrackedChangesVisibility(
+    const QString &failure) {
+  if (!m_trackedChangesVisibilityTicket)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_trackedChangesVisibilityTicket;
+  const bool target = m_trackedChangesVisibilityTarget;
+  QString error = failure;
+  if (error.isEmpty()) {
+    long width = 0, height = 0;
+    m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
+    const auto catalogue = parseRedlineCatalogue(
+        redlineCatalogueJson(m_document.get()), QSize(int(width), int(height)));
+    if (!m_trackedChangesVisibilityKnown ||
+        m_trackedChangesVisible != target)
+      error = "LibreOffice did not confirm tracked-change visibility state";
+    else if (!catalogue.error.isEmpty() ||
+             catalogue.redlines !=
+                 m_trackedChangesVisibilityCatalogueBefore)
+      error = "Tracked-change visibility unexpectedly changed the revision catalogue";
+    else if (historyCount(false) !=
+                 m_trackedChangesVisibilityUndoBefore ||
+             historyCount(true) !=
+                 m_trackedChangesVisibilityRedoBefore)
+      error = "Tracked-change visibility unexpectedly changed document history";
+  }
+  m_trackedChangesVisibilityDeadline->stop();
+  m_trackedChangesVisibilityTicket = 0;
+  m_trackedChangesVisibilityTarget = false;
+  m_trackedChangesVisibilityUndoBefore =
+      m_trackedChangesVisibilityRedoBefore = -1;
+  m_trackedChangesVisibilityCatalogueBefore.clear();
+  emit trackedChangesVisibilityResult(epoch, ticket, target, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

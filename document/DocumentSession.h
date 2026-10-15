@@ -67,6 +67,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool redlineBulkDecisionAvailable READ redlineBulkDecisionAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineDecisionPending READ redlineDecisionPending NOTIFY changed)
   Q_PROPERTY(QString redlineDecisionError READ redlineDecisionError NOTIFY changed)
+  Q_PROPERTY(bool trackedChangesVisibilityKnown READ trackedChangesVisibilityKnown NOTIFY changed)
+  Q_PROPERTY(bool trackedChangesVisible READ trackedChangesVisible NOTIFY changed)
+  Q_PROPERTY(bool trackedChangesVisibilityAvailable READ trackedChangesVisibilityAvailable NOTIFY changed)
+  Q_PROPERTY(bool trackedChangesVisibilityPending READ trackedChangesVisibilityPending NOTIFY changed)
+  Q_PROPERTY(QString trackedChangesVisibilityError READ trackedChangesVisibilityError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -125,7 +130,7 @@ public:
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
-      !pageNavigationPending() && !findPending() && !literalReplacePending() && !reviewMutationPending() &&
+      !pageNavigationPending() && !findPending() && !literalReplacePending() && !reviewOperationPending() &&
       !savePending() && !exportPending() &&
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
@@ -133,7 +138,7 @@ public:
   quint64 findTicket() const { return m_findTicket; }
   quint64 findMatchTicket() const { return m_findMatchTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !literalReplacePending() && !pageNavigationPending() && !reviewMutationPending() &&
+      !findPending() && !literalReplacePending() && !pageNavigationPending() && !reviewOperationPending() &&
       !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
   bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
@@ -238,6 +243,8 @@ public:
   Q_INVOKABLE bool decideAllRedlines(bool accept,
                                      quint64 expectedCatalogueGeneration,
                                      quint64 expectedEpoch);
+  Q_INVOKABLE bool setTrackedChangesVisible(bool visible,
+                                            quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   Q_INVOKABLE bool replaceCurrentLiteral(
@@ -276,7 +283,7 @@ public:
   QString referenceInsertionError() const { return m_referenceError; }
   bool commentInsertionAvailable() const {
     return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
-           !reviewMutationPending() &&
+           !reviewOperationPending() &&
            m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
@@ -311,7 +318,7 @@ public:
         !exportPending() && !pageNavigationPending() && !findPending() &&
         !literalReplacePending() &&
         !tableSelectionPending() && !commentNavigationPending() &&
-        !reviewMutationPending() && !redlineNavigationPending() &&
+        !reviewOperationPending() && !redlineNavigationPending() &&
         !m_redlineNavigationBlocked && m_redlineCatalogueError.isEmpty() &&
         m_redlineCatalogueGeneration && !m_redlines.isEmpty();
   }
@@ -324,8 +331,31 @@ public:
   bool redlineBulkDecisionAvailable() const;
   bool redlineDecisionPending() const { return m_pendingRedlineDecisionIntent != 0; }
   QString redlineDecisionError() const { return m_redlineDecisionError; }
-  bool reviewMutationPending() const {
-    return commentDeletionPending() || redlineDecisionPending();
+  bool trackedChangesVisibilityKnown() const {
+    return m_ready && m_trackedChangesVisibilityKnown;
+  }
+  bool trackedChangesVisible() const {
+    return trackedChangesVisibilityKnown() && m_trackedChangesVisible;
+  }
+  bool trackedChangesVisibilityPending() const {
+    return m_trackedChangesVisibilityTicket != 0;
+  }
+  bool trackedChangesVisibilityAvailable() const {
+    return m_ready && !m_recoveryRequired &&
+        m_trackedChangesVisibilityKnown &&
+        !m_trackedChangesVisibilityBlocked &&
+        !trackedChangesVisibilityPending() && !savePending() &&
+        !exportPending() && !pageNavigationPending() && !findPending() &&
+        !literalReplacePending() && !tableSelectionPending() &&
+        !commentNavigationPending() && !redlineNavigationPending() &&
+        !reviewOperationPending();
+  }
+  QString trackedChangesVisibilityError() const {
+    return m_trackedChangesVisibilityError;
+  }
+  bool reviewOperationPending() const {
+    return commentDeletionPending() || redlineDecisionPending() ||
+        trackedChangesVisibilityPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -350,7 +380,7 @@ public:
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired &&
-           !literalReplacePending() && !reviewMutationPending() &&
+           !literalReplacePending() && !reviewOperationPending() &&
            !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
   }
@@ -400,6 +430,8 @@ signals:
                                QString id, bool accept, bool decided,
                                QString error, QString nextId = {},
                                QRectF nextTarget = {});
+  void trackedChangesVisibilityFinished(quint64 epoch, quint64 ticket,
+                                        bool visible, QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -469,6 +501,14 @@ private:
   bool m_pendingRedlineDecisionMoveToNext = false;
   bool m_redlineDecisionBlocked = false;
   QString m_redlineDecisionError;
+  quint64 m_nextTrackedChangesVisibilityTicket = 0;
+  quint64 m_trackedChangesVisibilityTicket = 0;
+  bool m_trackedChangesVisibilityKnown = false;
+  bool m_trackedChangesVisible = false;
+  bool m_trackedChangesVisibilityTarget = false;
+  bool m_trackedChangesVisibilityBlocked = false;
+  QString m_trackedChangesVisibilityError;
+  QTimer *m_trackedChangesVisibilityDeadline = nullptr;
   bool startRedlineDecision(const QString &id, bool accept, bool bulk,
                             bool moveToNext,
                             quint64 expectedCatalogueGeneration,

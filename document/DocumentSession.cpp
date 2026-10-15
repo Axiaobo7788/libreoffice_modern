@@ -120,6 +120,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       emit redlineNavigationFinished(epoch, ticket, id, {},
                                      m_redlineNavigationError);
   });
+  m_trackedChangesVisibilityDeadline = new QTimer(this);
+  m_trackedChangesVisibilityDeadline->setSingleShot(true);
+  connect(m_trackedChangesVisibilityDeadline, &QTimer::timeout, this, [this] {
+    if (!m_trackedChangesVisibilityTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_trackedChangesVisibilityTicket;
+    const bool target = m_trackedChangesVisibilityTarget;
+    m_trackedChangesVisibilityTicket = 0;
+    m_trackedChangesVisibilityTarget = false;
+    m_trackedChangesVisibilityBlocked = true;
+    m_trackedChangesVisibilityError =
+        "Tracked-change visibility timed out; reopen before retrying";
+    emit changed();
+    emit trackedChangesVisibilityFinished(
+        epoch, ticket, target, m_trackedChangesVisibilityError);
+  });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
@@ -229,6 +246,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_redlines.clear();
             m_redlineCatalogueGeneration = 0;
             m_redlineCatalogueError = error;
+            const auto trackedChangesVisibilityTicket =
+                m_trackedChangesVisibilityTicket;
+            const bool trackedChangesVisibilityTarget =
+                m_trackedChangesVisibilityTarget;
+            m_trackedChangesVisibilityDeadline->stop();
+            m_trackedChangesVisibilityTicket = 0;
+            m_trackedChangesVisibilityKnown = false;
+            m_trackedChangesVisible = false;
+            m_trackedChangesVisibilityTarget = false;
+            m_trackedChangesVisibilityBlocked = true;
+            m_trackedChangesVisibilityError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -307,6 +335,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit redlineDecisionFinished(epoch, redlineDecisionGeneration,
                                            redlineDecisionId,
                                            redlineDecisionAccept, false, error);
+            if (trackedChangesVisibilityTicket)
+              emit trackedChangesVisibilityFinished(
+                  epoch, trackedChangesVisibilityTicket,
+                  trackedChangesVisibilityTarget, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -857,6 +889,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                            decided && problem.isEmpty(), problem,
                                            nextId, nextTarget);
           });
+  connect(m_engine, &LibreOfficeEngine::trackedChangesVisibilityResult, this,
+          [this](quint64 epoch, quint64 ticket, bool visible,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_trackedChangesVisibilityTicket ||
+                visible != m_trackedChangesVisibilityTarget)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((error.isEmpty() && m_ready) || !error.isEmpty());
+            const auto problem = valid ? error
+                : QStringLiteral(
+                      "Malformed tracked-change visibility result");
+            m_trackedChangesVisibilityDeadline->stop();
+            m_trackedChangesVisibilityTicket = 0;
+            m_trackedChangesVisibilityTarget = false;
+            m_trackedChangesVisibilityError = problem;
+            m_trackedChangesVisibilityBlocked =
+                problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("unexpectedly");
+            if (problem.isEmpty()) {
+              // Core 25.8 changes rendered redline visibility without a tile
+              // invalidation callback. The worker has already confirmed the
+              // native state, catalogue and history invariants.
+              m_trackedChangesVisibilityKnown = true;
+              m_trackedChangesVisible = visible;
+              invalidate();
+            }
+            m_error = problem;
+            emit changed();
+            emit trackedChangesVisibilityFinished(epoch, ticket, visible,
+                                                   problem);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -1240,6 +1305,12 @@ void DocumentSession::resetDocument() {
   m_pendingRedlineDecisionMoveToNext = false;
   m_redlineDecisionBlocked = false;
   m_redlineDecisionError.clear();
+  m_trackedChangesVisibilityDeadline->stop();
+  m_trackedChangesVisibilityTicket = 0;
+  m_trackedChangesVisibilityKnown = false;
+  m_trackedChangesVisible = m_trackedChangesVisibilityTarget = false;
+  m_trackedChangesVisibilityBlocked = false;
+  m_trackedChangesVisibilityError.clear();
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
@@ -1489,7 +1560,7 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
-  if (reviewMutationPending()) {
+  if (reviewOperationPending()) {
     m_error = "Wait for the current review decision to finish before another document action";
     emit changed();
     return;
@@ -1499,6 +1570,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed(); return;
   }
   invalidateFindMatch();
+  if (uno == ".uno:ShowTrackedChanges") {
+    m_trackedChangesVisibilityError = m_error =
+        "Use the typed tracked-change visibility API";
+    emit changed();
+    return;
+  }
   if (uno == ".uno:GotoPage") {
     m_pageError = "Use the typed physical page API; the native UNO command opens a dialog";
     emit changed(); return;
@@ -1661,7 +1738,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
-  if (!m_ready || reviewMutationPending() || literalReplacePending())
+  if (!m_ready || reviewOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
@@ -1681,7 +1758,7 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
-  if (reviewMutationPending() || literalReplacePending())
+  if (reviewOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
@@ -1692,7 +1769,7 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (reviewMutationPending() || literalReplacePending())
+  if (reviewOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -1704,7 +1781,7 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
-  if (reviewMutationPending() || literalReplacePending())
+  if (reviewOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -1716,7 +1793,7 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
-  if (reviewMutationPending() || literalReplacePending())
+  if (reviewOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -1734,7 +1811,7 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (reviewMutationPending() || literalReplacePending())
+  if (reviewOperationPending() || literalReplacePending())
     return;
   if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
@@ -1763,7 +1840,8 @@ QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const
 bool DocumentSession::imageWrapAvailable(const QString &uno) const {
   return isImageWrapCommand(uno) && m_imageWrapEnabled.contains(uno) &&
          !m_writerGraphicId.isEmpty() && m_graphicGeneration && m_pendingWrapCommand.isEmpty() &&
-         m_ready && !m_readOnly && !m_recoveryRequired && !savePending() && !exportPending();
+         m_ready && !m_readOnly && !m_recoveryRequired &&
+         !reviewOperationPending() && !savePending() && !exportPending();
 }
 bool DocumentSession::imageWrap(const QString &uno, quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !imageWrapAvailable(uno)) {
@@ -1821,7 +1899,7 @@ bool DocumentSession::tableSelectionAvailable() const {
   return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
          !findPending() && !literalReplacePending() &&
          !pageNavigationPending() && !tableSelectionPending() &&
-         !reviewMutationPending() &&
+         !reviewOperationPending() &&
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
 }
@@ -1888,7 +1966,7 @@ bool DocumentSession::literalReplaceAvailable() const {
   return m_ready && m_nativeEditStateKnown && !m_readOnly &&
       !m_viewReadOnly && !m_recoveryRequired &&
       !m_literalReplaceBlocked && !literalReplacePending() && !findPending() &&
-      !pageNavigationPending() && !reviewMutationPending() && !savePending() &&
+      !pageNavigationPending() && !reviewOperationPending() && !savePending() &&
       !exportPending() && !m_graphicSelectionActive && m_findMatchTicket &&
       m_findMatchContextGeneration == m_textContextGeneration &&
       currentTextSelection() == m_findMatchSelected;
@@ -1897,7 +1975,7 @@ bool DocumentSession::literalReplaceAllAvailable() const {
   return m_ready && m_nativeEditStateKnown && !m_readOnly &&
       !m_viewReadOnly && !m_recoveryRequired && !m_literalReplaceBlocked &&
       !literalReplacePending() && !findPending() && !pageNavigationPending() &&
-      !reviewMutationPending() && !savePending() && !exportPending() &&
+      !reviewOperationPending() && !savePending() && !exportPending() &&
       !m_graphicSelectionActive && textContextValid() &&
       (m_contextNoSelection || textSelectionValid());
 }
@@ -2289,7 +2367,7 @@ bool DocumentSession::goToComment(const QString &id,
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || literalReplacePending() || tableSelectionPending() ||
       commentNavigationPending() ||
-      reviewMutationPending() ||
+      reviewOperationPending() ||
       m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -2330,7 +2408,7 @@ bool DocumentSession::commentDeletionContextAvailable() const {
       exportPending() || pageNavigationPending() || findPending() ||
       literalReplacePending() ||
       tableSelectionPending() || commentNavigationPending() ||
-      reviewMutationPending() || m_commentPending ||
+      reviewOperationPending() || m_commentPending ||
       m_commentDeletionBlocked || !m_commentCatalogueError.isEmpty() ||
       !m_commentCatalogueGeneration)
     return false;
@@ -2358,7 +2436,7 @@ bool DocumentSession::deleteComment(const QString &id,
       m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewMutationPending() ||
+      commentNavigationPending() || reviewOperationPending() ||
       m_commentPending || m_commentDeletionBlocked ||
       !m_commentCatalogueError.isEmpty() || !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -2417,7 +2495,7 @@ bool DocumentSession::goToRedline(const QString &id,
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || literalReplacePending() || tableSelectionPending() ||
       commentNavigationPending() ||
-      reviewMutationPending() || redlineNavigationPending() ||
+      reviewOperationPending() || redlineNavigationPending() ||
       m_redlineNavigationBlocked || !m_redlineCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_redlineCatalogueGeneration)
@@ -2457,7 +2535,7 @@ bool DocumentSession::redlineDecisionAvailable() const {
       m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewMutationPending() ||
+      commentNavigationPending() || reviewOperationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
       !m_redlineCatalogueGeneration ||
@@ -2485,7 +2563,7 @@ bool DocumentSession::redlineBulkDecisionAvailable() const {
       !m_recoveryRequired && !savePending() && !exportPending() &&
       !pageNavigationPending() && !findPending() &&
       !literalReplacePending() && !tableSelectionPending() &&
-      !commentNavigationPending() && !reviewMutationPending() &&
+      !commentNavigationPending() && !reviewOperationPending() &&
       !redlineNavigationPending() && !m_commentPending &&
       !m_redlineDecisionBlocked && m_redlineCatalogueError.isEmpty() &&
       m_redlineCatalogueGeneration && !m_redlines.isEmpty();
@@ -2495,6 +2573,36 @@ bool DocumentSession::decideAllRedlines(
     quint64 expectedEpoch) {
   return startRedlineDecision({}, accept, true, false,
                               expectedCatalogueGeneration, expectedEpoch);
+}
+bool DocumentSession::setTrackedChangesVisible(bool visible,
+                                               quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_trackedChangesVisibilityError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !trackedChangesVisibilityAvailable())
+    return reject(
+        "Tracked-change visibility requires the current native view state");
+  if (visible == m_trackedChangesVisible) {
+    m_trackedChangesVisibilityError.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = ++m_nextTrackedChangesVisibilityTicket;
+  m_trackedChangesVisibilityTicket = ticket;
+  m_trackedChangesVisibilityTarget = visible;
+  m_trackedChangesVisibilityError.clear();
+  m_error.clear();
+  emit changed();
+  m_trackedChangesVisibilityDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, visible, epoch, ticket] {
+        m_engine->setTrackedChangesVisible(visible, epoch, ticket);
+      });
+  return true;
 }
 bool DocumentSession::startRedlineDecision(
     const QString &id, bool accept, bool bulk, bool moveToNext,
@@ -2508,7 +2616,7 @@ bool DocumentSession::startRedlineDecision(
       m_readOnly || m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewMutationPending() ||
+      commentNavigationPending() || reviewOperationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
@@ -2645,7 +2753,7 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending() || literalReplacePending()) return;
-  if (reviewMutationPending()) {
+  if (reviewOperationPending()) {
     reject("Wait for comment deletion to finish before PDF export"); return;
   }
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
@@ -2680,7 +2788,7 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending() || literalReplacePending())
     return; // Do not interrupt another request's confirmation.
-  if (reviewMutationPending()) {
+  if (reviewOperationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
     emit saved(false);
@@ -2705,7 +2813,7 @@ void DocumentSession::save(const QUrl &url) {
   const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending() || exportPending() || literalReplacePending())
     return;
-  if (reviewMutationPending()) {
+  if (reviewOperationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
     emit saved(false);
@@ -2849,6 +2957,13 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:ShowTrackedChanges" &&
+        (payload.mid(i + 1) == "true" ||
+         payload.mid(i + 1) == "false")) {
+      m_trackedChangesVisibilityKnown = true;
+      m_trackedChangesVisible = payload.mid(i + 1) == "true";
+      emit changed();
+    }
     if (i > 0 && isImageWrapCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);

@@ -11,6 +11,7 @@
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -4257,6 +4258,150 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
     QTRY_COMPARE(states.value(".uno:FontHeight"), QString("14"));
+  }
+  void trackedChangesVisibilityWorkflow() {
+    prepareTwoTrackedRevisions();
+    auto *action = commands->get("writer.showTrackedChanges");
+    QVERIFY(action && action->uno == ".uno:ShowTrackedChanges" &&
+            action->checkable && !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(session->trackedChangesVisibilityKnown() &&
+                                 session->trackedChangesVisibilityAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    QCOMPARE(action->checked, session->trackedChangesVisible());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->redlineCatalogueGeneration();
+    const auto catalogue = session->redlines();
+    QVERIFY(!session->setTrackedChangesVisible(
+        !session->trackedChangesVisible(), epoch - 1));
+    QVERIFY(!session->dirty() && session->redlines() == catalogue &&
+            session->redlineCatalogueGeneration() == generation);
+
+    // Raw JSON is rejected. The UI can only reach the bounded boolean API.
+    session->command(
+        ".uno:ShowTrackedChanges",
+        R"({"ShowTrackedChanges":{"type":"boolean","value":false}})");
+    QVERIFY(session->error().contains("typed tracked-change visibility"));
+    QVERIFY(!session->dirty());
+
+    const auto tileRequest = lm::TileRequest{
+        "tracked-visibility", QRect(0, 0, session->documentSize().width(),
+                                    qMin(session->documentSize().width(),
+                                         session->documentSize().height())),
+        QSize(768, 768)};
+    session->setVisibleTiles({tileRequest});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(tileRequest.key).isNull(), 10000);
+    const auto tileHash = [](const QImage &image) {
+      return QCryptographicHash::hash(
+          QByteArrayView(reinterpret_cast<const char *>(image.constBits()),
+                         image.sizeInBytes()),
+          QCryptographicHash::Sha256);
+    };
+    const auto initialHash = tileHash(session->tile(tileRequest.key));
+    const bool initial = session->trackedChangesVisible();
+    const auto initialRevision = session->revision();
+    QSignalSpy finished(
+        session.get(),
+        &lm::DocumentSession::trackedChangesVisibilityFinished);
+    QSignalSpy invalidated(session.get(),
+                           &lm::DocumentSession::tileInvalidationObserved);
+    QVERIFY(commands->trigger("writer.showTrackedChanges"));
+    QVERIFY(session->trackedChangesVisibilityPending());
+    QVERIFY(!commands->trigger("writer.showTrackedChanges"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(finished.last()[2].toBool(), !initial);
+    QTRY_VERIFY(!session->trackedChangesVisibilityPending());
+    QTRY_COMPARE(session->trackedChangesVisible(), !initial);
+    QTRY_COMPARE(action->checked, !initial);
+    QVERIFY(action->enabled && session->trackedChangesVisibilityAvailable());
+    QVERIFY(session->revision() > initialRevision && !invalidated.isEmpty());
+    QVERIFY(!invalidated.last()[1].toBool()); // forced full repaint
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(tileRequest.key).isNull(), 10000);
+    QVERIFY(tileHash(session->tile(tileRequest.key)) != initialHash);
+    QCOMPARE(session->redlines(), catalogue);
+    QCOMPARE(session->redlineCatalogueGeneration(), generation);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    QVERIFY(session->setTrackedChangesVisible(initial, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->trackedChangesVisible(), initial);
+    QVERIFY(!session->dirty() && session->redlines() == catalogue);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), catalogue.size(),
+                              10000);
+    QTRY_VERIFY(session->trackedChangesVisibilityKnown() && action->enabled);
+    QVERIFY(!session->dirty());
+
+    const auto readonly = work.path() + "/tracked visibility readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(session->trackedChangesVisibilityAvailable() &&
+                action->enabled);
+    const bool readonlyInitial = session->trackedChangesVisible();
+    const auto readonlyFinished = finished.size();
+    QVERIFY(commands->trigger("writer.showTrackedChanges"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), readonlyFinished + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->trackedChangesVisible(), !readonlyInitial);
+    QVERIFY(!session->dirty() && session->redlines().size() == catalogue.size());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->trackedChangesVisibilityAvailable());
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto failedCount = finished.size();
+    QVERIFY(session->setTrackedChangesVisible(
+        !session->trackedChangesVisible(), session->documentEpoch()));
+    QVERIFY(session->trackedChangesVisibilityPending());
+    QVERIFY(session->reviewOperationPending());
+    QVERIFY(!session->trackedChangesVisibilityAvailable() &&
+            !session->findAvailable() && !session->tableSelectionAvailable());
+    session->paste("MUST_NOT_QUEUE_DURING_VISIBILITY");
+    QVERIFY(!session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failedCount + 1, 10000);
+    QVERIFY(!finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->trackedChangesVisibilityPending());
+    const auto recovery = work.path() + "/tracked visibility recovery.odt";
+    QVERIFY(QFile::copy(owned, recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->trackedChangesVisibilityAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid && !session->dirty());
+#endif
   }
   void cleanup() { commands.reset(); session.reset(); }
 };

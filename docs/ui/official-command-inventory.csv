@@ -84,7 +84,7 @@ menu,/.uno:EditMenu,14,menuitem,.uno:SearchDialog,Find and Replace...,True,,not-
 menu,/.uno:EditMenu,15,menuitem,.uno:GotoPage,Go to Page...,True,edit.gotoPage,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:GotoPage"", ""style"": ""text""}"
 menu,/.uno:EditMenu,16,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:EditMenu/.uno:ChangesMenu,0,menuitem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TrackChanges""}"
-menu,/.uno:EditMenu/.uno:ChangesMenu,1,menuitem,.uno:ShowTrackedChanges,Show Track Changes,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowTrackedChanges""}"
+menu,/.uno:EditMenu/.uno:ChangesMenu,1,menuitem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowTrackedChanges""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,2,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:EditMenu/.uno:ChangesMenu,3,menuitem,.uno:AcceptTrackedChanges,Manage...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AcceptTrackedChanges""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,4,menuitem,.uno:PreviousTrackedChange,Previous,True,writer.previousTrackedChange,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PreviousTrackedChange""}"
@@ -711,7 +711,7 @@ standard,,49,toolbaritem,.uno:InsertReferenceField,Cross-reference...,True,write
 standard,,50,toolbaritem,.uno:InsertIndexesEntry,Insert Index Entry,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertIndexesEntry"", ""visible"": ""false""}"
 standard,,51,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,52,toolbaritem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertAnnotation""}"
-standard,,53,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ShowTrackedChanges"", ""visible"": ""false""}"
+standard,,53,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,False,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ShowTrackedChanges"", ""visible"": ""false""}"
 standard,,54,toolbaritem,.uno:TrackChanges,Record,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:TrackChanges"", ""visible"": ""false""}"
 standard,,55,toolbaritem,.uno:TrackChangesBar,Track Changes Functions,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:TrackChangesBar""}"
 standard,,56,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}

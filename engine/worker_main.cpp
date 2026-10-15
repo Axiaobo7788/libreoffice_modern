@@ -228,6 +228,13 @@ int main(int argc, char **argv) {
                 {"accept", accept}, {"decided", decided}, {"error", error},
                 {"nextId", nextId}, {"nextTarget", nextTarget}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::trackedChangesVisibilityResult, &app,
+        [&](quint64 e, quint64 ticket, bool visible, const QString &error) {
+          send(lm::Message::TrackedChangesVisibilityResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"visible", visible}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -466,6 +473,11 @@ int main(int argc, char **argv) {
                     data.value("bulk").toBool(),
                     data.value("moveToNext").toBool(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::SetTrackedChangesVisibility:
+                worker->setTrackedChangesVisible(
+                    data.value("visible").toBool(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::InsertImage:
                 worker->insertImage(data.value("path").toString(), data.value("text").toString(),
