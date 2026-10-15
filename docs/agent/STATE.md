@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `20da289f528a82e0a69f50ccc152e98e361eb531` |
+| origin/main | `f4d94907b2843ee28eb89a47653d3283cbbc941a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,10 +21,24 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`542ddb529ae26217f3c6b12847cdb098a7af7733`；应用变更提交为
-`686e163c75bcd855cb01a9df2dfb1f7fb6601ed5`。最新验证记录：
-`.local/tracked-visibility-feature-2026-10-15/verification.json`（SHA256
-`62b1ac265bab5784369e2eeb76a01365f48177d87e9f07e0521da9de80ff734a`）。
+最新验证应用 source：`bbaca597348df30f536e3581a85d993c605aaa19`；最新产品应用变更为
+`9870db77e4aa121cfc8b525d5103471365eded7b`，后继 `5b21398fae488af63c57819db6f09d782739dee1`
+只修正异步测试等待，merge HEAD 只吸收 Human 已提交的 Reviewer cadence 文档。最新验证记录：
+`.local/font-color-feature-2026-10-15/verification.json`（SHA256
+`b6bbac3664c4c6bff2093c2cf53a0f684d6f4bc9c00e18a3a27f7416ab09de33`）。
+
+- Font Color bounded v1 使用官方 `.uno:Color` / `Color:long` typed contract、原 Formatting slot 与
+  25.8.3.2 `standard.soc` 的 120 色标准调色板。uniform cursor/selection、mixed `-1`、typed RGB、
+  Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart 及 Classic mouse/keyboard/focus/
+  Accessible 均已验证；Core 对 Automatic 与 mixed 都发布 `-1`，因此 UI 不伪造 Automatic/custom-color
+  状态。exact HEAD 私有 KWin/DBus/Fcitx 串行 CTest **18/18**（1312.29s），其中 Writer Formatting
+  **83/83**；DPR1 **112/112**、572 captures。DPR2 broad **111/112** 只复现已登记 Save As picker，
+  排除该单函数后其余 **111/111**、561 captures；受影响软件 DPR2 子集另有 **9/9**、132 captures、
+  零 report QML binding warnings。
+- 首次非隔离并行 full gate 的 desktop focus/IME 失败及 Comment writable-context race 均保留为负证据。
+  Comment race 原因是原生 Undo/Redo 初始 disabled 不再提供偶然同步屏障，测试现等待权威 writable state，
+  未放宽产品断言。DPR2 排除 run 还复现一次未使测试失败的 `DelegateModel::cancel` QWARN，继续按既有
+  P3 PARKED 边界保留；Save As picker 等历史负例也没有因本次完整 PASS 被删除。
 
 - Accept / Reject and Move to Next bounded v1 使用固定 25.8.3.2 的同名 `uint32` revision id；
   helper 只接受当前 native revision selection，决定 exact target 后从权威 catalogue 取得 next id，
@@ -198,16 +212,28 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 确认 bool receipt、单一 Undo、Undo/Redo、dirty、save/reopen 与 no-match。实现不虚构 LOK 未提供的替换计数；
 原 Classic 入口在普通可写文本上下文可用，readonly 与 raw UNO 均由双层防线拒绝。
 
-**Active Milestone：Comments and revision become genuinely usable（PARTIAL，恢复执行）。**
+**Active Milestone：Core character formatting becomes genuinely usable（PARTIAL）。**
 
-**Current Product Batch：review visibility and management（bounded machine v1 DONE）。** Comment
-insert/catalogue/navigation/delete、single-redline navigation/Accept/Reject、Accept All / Reject All、
-Accept/Reject and Move to Next，以及原 Classic `Show Track Changes` 均已闭合有界 v1。edit/reply、
-resolve 与 recording initial state 仍由上文 native blocker **PARKED**；过滤、多作者、保护/复杂 revision
-和完整 Manage dialog 继续 DEFERRED。下一 READY 是依据 command coverage 与 aging 重新选择新的 0→70
-Writer Product Batch，不继续用 Review 的 90→95 边界拖住产品路线。
+**Current Product Batch：standard character color and highlighting（IN PROGRESS）。** Font Color bounded v1
+已闭合真实 standard-palette 工作流；Automatic/custom color management 仍 PARTIAL。最高价值 READY 是先以
+25.8.3.2 官方源码和真实 runtime 确认相邻 `.uno:CharBackColor` 的 callback、typed 参数、mixed/clear、history、
+readonly 与保存契约，再决定是否实现 Character Highlighting bounded v1；不能假定它与 Font Color 共用参数。
+Review visibility and management Product Batch 已完成 machine v1，edit/reply/resolve/recording blocker 继续
+PARKED，不回到其 90→95 边界阻塞本批次。
 
 ## 最新 Feature 验证摘要
+
+Font Color 产品提交 `9870db7`，测试后继 `5b21398`，exact 验证 HEAD `bbaca59`：
+
+- 固定 25.8.3.2 Writer/SVX 源码与真实 runtime 共同确认 `.uno:Color` 的 `Color:long` RGB 参数和十进制
+  native state；应用只接受精确 `#RRGGBB`，标准颜色来自同版本 `standard.soc`，不从 UI 猜 selection。
+- uniform cursor/selection、mixed、typed dispatch、Undo/Redo、dirty、save/reopen、readonly、stale/late、
+  helper crash/restart 与真实 ODF color oracle 通过。Core receipt 可能在实际 mutation 后返回 false，成功判断
+  以 native state/history/ODF 为准；Undo 后 Core ModifiedStatus 假阴性由应用 fail-safe dirty unknown 保护。
+- Classic 原 Formatting slot 的 mouse/keyboard/focus/Accessible 和浅色/深色/密度/DPR2 受影响组合通过。
+  exact 私有 KWin/DBus/Fcitx CTest **18/18**，Writer Formatting **83/83**；DPR2 affected **9/9**、
+  132 captures、零 QML warning。完整 DPR1 **112/112**；DPR2 broad 只复现已知 picker，受控排除后
+  **111/111**。未宣称 Automatic/custom picker 或高级 color management 完成。
 
 Show Track Changes 产品提交 `686e163`：
 
@@ -330,7 +356,10 @@ bounded v1 已闭合，普通搜索替换工作流达到本 Milestone 的 machin
 upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立门禁。
 Human 指定的 normative contract / strong-gate wall-clock maintenance 已完成；Comments blocker 复核和
 Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
-可验证的独立 v1。当前 Comments/Revision 中 Accept All / Reject All 及 Accept/Reject and Move to Next
-与 Show Track Changes 均已完成 bounded v1；Review Product Batch 达到 machine v1 退出条件。下一步从
-尚未闭合的官方命令覆盖、aging 与依赖解锁重新选择新的 0→70 Writer Product Batch；push 或 CI SUCCESS
-不是自治完成，完整 Review/Classic/Writer 仍为 PARTIAL。
+可验证的独立 v1。当前 Comments/Revision 中 Accept All / Reject All、Accept/Reject and Move to Next 与
+Show Track Changes 均已完成 bounded v1；Review Product Batch 已达到 machine v1 退出条件。新的
+character-formatting batch 已经通过 Font Color 增加真实用户能力，而不是继续 Review 的 90→95。下一
+READY 为 Character Highlighting native contract preflight：官方 Formatting slot 明确存在，但其 state、
+typed parameter、clear/mixed 与 history 必须由真实 25.8.3.2 runtime 重新证明。它是 machine-actionable，
+不依赖 Human/Reviewer/device；本批次尚未到 Product Batch Reviewer cadence。完整 Formatting/Classic/
+Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。
