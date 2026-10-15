@@ -280,8 +280,8 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,12,menuseparator,,,True,,structural-re
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,13,menuitem,.uno:Grow,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Grow""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,14,menuitem,.uno:Shrink,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shrink""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,15,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,16,menuitem,.uno:ChangeCaseToUpper,UPPERCASE,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToUpper""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,17,menuitem,.uno:ChangeCaseToLower,lowercase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToLower""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,16,menuitem,.uno:ChangeCaseToUpper,UPPERCASE,True,writer.changeCaseUpper,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToUpper""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,17,menuitem,.uno:ChangeCaseToLower,lowercase,True,writer.changeCaseLower,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToLower""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,18,menuitem,.uno:ChangeCaseRotateCase,Cycle Case,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseRotateCase""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,19,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,20,menuitem,.uno:ChangeCaseToSentenceCase,Sentence case,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToSentenceCase""}"
@@ -751,8 +751,8 @@ format,,23,toolbaritem,.uno:Shadowed,Shadow,False,,not-implemented,sw/uiconfig/s
 format,,24,toolbaritem,.uno:OutlineFont,Outline Font Effect,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:OutlineFont"", ""visible"": ""false""}"
 format,,25,toolbaritem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ResetAttributes""}"
 format,,26,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
-format,,27,toolbaritem,.uno:ChangeCaseToLower,lowercase,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToLower"", ""visible"": ""false""}"
-format,,28,toolbaritem,.uno:ChangeCaseToUpper,UPPERCASE,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToUpper"", ""visible"": ""false""}"
+format,,27,toolbaritem,.uno:ChangeCaseToLower,lowercase,False,writer.changeCaseLower,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToLower"", ""visible"": ""false""}"
+format,,28,toolbaritem,.uno:ChangeCaseToUpper,UPPERCASE,False,writer.changeCaseUpper,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToUpper"", ""visible"": ""false""}"
 format,,29,toolbaritem,.uno:SmallCaps,Small capitals,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SmallCaps"", ""visible"": ""false""}"
 format,,30,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,31,toolbaritem,.uno:Color,Font Color,True,writer.fontColor,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Color""}"

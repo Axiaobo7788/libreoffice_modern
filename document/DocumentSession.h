@@ -28,6 +28,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool literalReplaceAllAvailable READ literalReplaceAllAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplacePending READ literalReplacePending NOTIFY changed)
   Q_PROPERTY(QString literalReplaceError READ literalReplaceError NOTIFY changed)
+  Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
+  Q_PROPERTY(bool textCasePending READ textCasePending NOTIFY changed)
+  Q_PROPERTY(QString textCaseError READ textCaseError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
@@ -145,6 +148,18 @@ public:
   bool literalReplaceAvailable() const;
   bool literalReplaceAllAvailable() const;
   QString literalReplaceError() const { return m_literalReplaceError; }
+  bool textCaseAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired &&
+        !m_textCaseBlocked && !textCasePending() && !findPending() &&
+        !literalReplacePending() && !pageNavigationPending() &&
+        !tableSelectionPending() && !reviewOperationPending() &&
+        !savePending() && !exportPending() && m_graphicSelectionKnown &&
+        !m_graphicSelectionActive && textContextValid() &&
+        (m_contextNoSelection || textSelectionValid());
+  }
+  bool textCasePending() const { return m_pendingTextCaseIntent != 0; }
+  QString textCaseError() const { return m_textCaseError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -254,6 +269,8 @@ public:
   Q_INVOKABLE bool replaceAllLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
+                                  quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -440,6 +457,8 @@ signals:
                               QString selected, QRectF rectangle,
                               QString error);
   void literalReplaceAllFinished(quint64 epoch, bool replaced, QString error);
+  void textCaseFinished(quint64 epoch, quint64 contextGeneration, QString uno,
+                        bool applied, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -466,6 +485,11 @@ private:
   bool m_literalReplaceBackward = false, m_literalReplaceMatchCase = false;
   bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
   QTimer *m_literalReplaceDeadline = nullptr;
+  quint64 m_pendingTextCaseIntent = 0;
+  quint64 m_pendingTextCaseContextGeneration = 0;
+  QString m_pendingTextCaseCommand, m_textCaseError;
+  bool m_textCaseBlocked = false;
+  QTimer *m_textCaseDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;

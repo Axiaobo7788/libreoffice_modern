@@ -165,6 +165,32 @@ for name, readonly in [('mixed script formatting.odt', False), ('readonly mixed 
         if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Text-case conversion must preserve unrelated text, links and character
+# formatting while transforming a selected mixed-script range or current word.
+case_content = format_content.replace(
+    'office:version="1.3"',
+    'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3"')
+case_content = case_content.replace(
+    '</office:automatic-styles>',
+    '<style:style style:name="LMCaseBold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>'
+    '<style:style style:name="LMCaseItalic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>'
+    '</office:automatic-styles>')
+case_content = case_content.replace(
+    '<text:p text:style-name="Uniform">Alpha formatting sample.</text:p><text:p text:style-name="Other">Beta formatting sample.</text:p>',
+    '<text:p text:style-name="Uniform"><text:span text:style-name="LMCaseBold">MiXeD</text:span> 中文 <text:a xlink:type="simple" xlink:href="https://example.invalid/case"><text:span text:style-name="LMCaseItalic">LinkText</text:span></text:a> SUF</text:p>'
+    '<text:p text:style-name="Other">Second PaRaGraph.</text:p>')
+for name, readonly in [('text case validation.odt', False),
+                       ('readonly text case.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', case_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

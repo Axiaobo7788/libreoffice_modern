@@ -28,6 +28,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
       {"writer.fontColor", "Font Color", "color", ".uno:Color", "", "Character"},
+      {"writer.changeCaseUpper", "UPPERCASE", "", ".uno:ChangeCaseToUpper", "", "Character"},
+      {"writer.changeCaseLower", "lowercase", "", ".uno:ChangeCaseToLower", "", "Character"},
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
       {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
@@ -159,7 +161,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -359,6 +361,18 @@ void CommandRegistry::refreshValueAvailability() {
       }
     }
   }
+  for (const auto &id : {"writer.changeCaseUpper", "writer.changeCaseLower"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->textCaseAvailable();
+      if (action->enabled != enabled || action->stateObserved ||
+          action->checked || !action->value.isEmpty()) {
+        action->enabled = enabled;
+        action->stateObserved = action->checked = false;
+        action->value.clear();
+        emit action->stateChanged();
+      }
+    }
+  }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() &&
                            !m_session->reviewOperationPending() &&
@@ -449,6 +463,9 @@ void CommandRegistry::execute(Command *c) {
     emit insertBookmarkRequested();
   else if (id == "writer.insertHyperlink")
     emit insertHyperlinkRequested();
+  else if (id == "writer.changeCaseUpper" || id == "writer.changeCaseLower")
+    m_session->changeTextCase(c->uno, m_session->documentEpoch(),
+                              m_session->textContextGeneration());
   else if (id == "writer.insertReference")
     emit insertReferenceRequested();
   else if (id == "writer.insertComment")
@@ -499,7 +516,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

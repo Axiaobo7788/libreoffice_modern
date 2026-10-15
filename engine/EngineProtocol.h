@@ -75,6 +75,8 @@ enum class Message : quint16 {
   RedlineDecisionResult,
   SetTrackedChangesVisibility,
   TrackedChangesVisibilityResult,
+  ChangeTextCase,
+  TextCaseResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

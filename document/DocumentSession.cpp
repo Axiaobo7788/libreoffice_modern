@@ -75,6 +75,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                     m_literalReplaceError);
     }
   });
+  m_textCaseDeadline = new QTimer(this);
+  m_textCaseDeadline->setSingleShot(true);
+  connect(m_textCaseDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTextCaseIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTextCaseContextGeneration;
+    const auto command = m_pendingTextCaseCommand;
+    m_pendingTextCaseIntent = m_pendingTextCaseContextGeneration = 0;
+    m_pendingTextCaseCommand.clear();
+    m_textCaseBlocked = true;
+    m_textCaseError = m_error =
+        "Text-case conversion timed out; unsaved state remains protected";
+    emit changed();
+    emit textCaseFinished(epoch, generation, command, false, m_textCaseError);
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -278,6 +294,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
             m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
             m_hyperlinkError = error;
+            const auto textCaseIntent = m_pendingTextCaseIntent;
+            const auto textCaseGeneration = m_pendingTextCaseContextGeneration;
+            const auto textCaseCommand = m_pendingTextCaseCommand;
+            m_textCaseDeadline->stop();
+            m_pendingTextCaseIntent = m_pendingTextCaseContextGeneration = 0;
+            m_pendingTextCaseCommand.clear();
+            m_textCaseBlocked = true;
+            m_textCaseError = error;
             const auto referenceIntent = m_pendingReferenceIntent;
             const auto referenceGeneration = m_pendingReferenceContextGeneration;
             const auto referenceTarget = m_pendingReferenceTarget;
@@ -345,6 +369,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
                                                false, error);
+            if (textCaseIntent)
+              emit textCaseFinished(epoch, textCaseGeneration,
+                                    textCaseCommand, false, error);
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
@@ -595,6 +622,32 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit hyperlinkInsertionFinished(epoch, generation, text, url,
                                              inserted, error);
+          });
+  connect(m_engine, &LibreOfficeEngine::textCaseResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &uno, bool applied, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingTextCaseIntent ||
+                generation != m_pendingTextCaseContextGeneration ||
+                uno != m_pendingTextCaseCommand)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) || (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed text-case result");
+            m_textCaseDeadline->stop();
+            m_pendingTextCaseIntent = m_pendingTextCaseContextGeneration = 0;
+            m_pendingTextCaseCommand.clear();
+            m_textCaseError = m_error = problem;
+            m_textCaseBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit textCaseFinished(epoch, generation, uno,
+                                  applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1325,6 +1378,11 @@ void DocumentSession::resetDocument() {
   m_literalReplaceBackward = m_literalReplaceMatchCase = false;
   m_literalReplaceError.clear();
   m_literalReplaceBlocked = m_literalReplaceAll = false;
+  m_textCaseDeadline->stop();
+  m_pendingTextCaseIntent = m_pendingTextCaseContextGeneration = 0;
+  m_pendingTextCaseCommand.clear();
+  m_textCaseError.clear();
+  m_textCaseBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1365,7 +1423,8 @@ DocumentSession::commandSemantics(const QString &uno) {
       uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
       uno == ".uno:RightPara" || uno == ".uno:StyleApply" ||
       uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
-      uno == ".uno:Color")
+      uno == ".uno:Color" || uno == ".uno:ChangeCaseToUpper" ||
+      uno == ".uno:ChangeCaseToLower")
     return Mutating;
   return Conditional;
 }
@@ -1569,6 +1628,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:ExecuteSearch") {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
+  }
+  if (uno == ".uno:ChangeCaseToUpper" ||
+      uno == ".uno:ChangeCaseToLower") {
+    m_textCaseError = m_error =
+        "Use the typed text-case API; raw mutation commands are unavailable";
+    emit changed();
+    return;
   }
   invalidateFindMatch();
   if (uno == ".uno:ShowTrackedChanges") {
@@ -2116,6 +2182,61 @@ bool DocumentSession::replaceAllLiteral(
        generation, epoch, intent] {
         m_engine->replaceAllLiteral(text, replacement, matchCase, context,
                                     cursor, anchor, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::changeTextCase(const QString &uno, quint64 expectedEpoch,
+                                     quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_textCaseError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (uno != ".uno:ChangeCaseToUpper" &&
+      uno != ".uno:ChangeCaseToLower")
+    return reject("Unsupported text-case command");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !textCaseAvailable())
+    return reject(
+        "Text-case conversion requires the current writable text selection; choose the action again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTextCaseIntent = reservation;
+  m_pendingTextCaseContextGeneration = generation;
+  m_pendingTextCaseCommand = uno;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTextCaseIntent != reservation)
+    return false;
+  m_pendingTextCaseIntent = intent;
+  m_textCaseError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingTextCaseIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingTextCaseIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTextCaseIntent = m_pendingTextCaseContextGeneration = 0;
+      m_pendingTextCaseCommand.clear();
+      m_textCaseError = m_error =
+          "The document context changed before text-case conversion was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  // Let the worker's 15 s deadline produce the structured command result.
+  // This session deadline is only a fallback if transport or helper delivery
+  // itself stalls.
+  m_textCaseDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, uno, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->changeTextCase(uno, context, cursor, anchor, generation,
+                                 epoch, intent);
       });
   return true;
 }

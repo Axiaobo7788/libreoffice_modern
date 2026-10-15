@@ -358,6 +358,22 @@ void LibreOfficeEngine::insertHyperlink(const QString &text, const QString &url,
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::changeTextCase(
+    const QString &uno, const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Text-case conversion rejected before mutation: stale document");
+    emit textCaseResult(epoch, intent, contextGeneration, uno, false,
+                        "The document changed before text-case conversion");
+    return;
+  }
+  send(Message::ChangeTextCase,
+       {{"uno", uno}, {"text", expectedText}, {"cursor", cursor},
+        {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertReference(const QString &target,
                                         const QString &expectedText, int cursor,
                                         quint64 contextGeneration,
@@ -634,6 +650,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                   p.value("url").toString(),
                                   p.value("inserted").toBool(),
                                   p.value("error").toString());
+    break;
+  case Message::TextCaseResult:
+    emit textCaseResult(epoch, p.value("intent").toULongLong(),
+                        p.value("generation").toULongLong(),
+                        p.value("uno").toString(),
+                        p.value("applied").toBool(),
+                        p.value("error").toString());
     break;
   case Message::ReferenceInsertionResult:
     emit referenceInsertionResult(epoch, p.value("intent").toULongLong(),

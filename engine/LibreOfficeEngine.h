@@ -37,6 +37,9 @@ public:
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
+  void changeTextCase(const QString &uno, const QString &expectedText,
+                      int cursor, int anchor, quint64 contextGeneration,
+                      quint64 epoch, quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -121,6 +124,9 @@ signals:
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
+  void textCaseResult(quint64 epoch, quint64 intent,
+                      quint64 contextGeneration, QString uno, bool applied,
+                      QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);

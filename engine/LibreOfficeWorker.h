@@ -37,6 +37,9 @@ public:
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
+  void changeTextCase(const QString &uno, const QString &expectedText,
+                      int cursor, int anchor, quint64 contextGeneration,
+                      quint64 epoch, quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -121,6 +124,9 @@ signals:
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
+  void textCaseResult(quint64 epoch, quint64 intent,
+                      quint64 contextGeneration, QString uno, bool applied,
+                      QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);
@@ -201,6 +207,15 @@ private:
   int m_hyperlinkUndoBefore = -1, m_hyperlinkCursorBefore = -1;
   int m_hyperlinkSelectionBefore = -1;
   QByteArray m_hyperlinkParagraphBefore;
+  void finishTextCase(const QString &error = {});
+  QString textCaseContextError(const QString &expected, int cursor, int anchor,
+                               quint64 epoch) const;
+  QString m_textCaseCommand;
+  quint64 m_textCaseIntent = 0, m_textCaseContextGeneration = 0;
+  int m_textCaseUndoBefore = -1, m_textCaseCursorBefore = -1;
+  int m_textCaseSelectionBefore = -1;
+  QByteArray m_textCaseParagraphBefore;
+  QTimer *m_textCaseDeadline = nullptr;
   void finishReferenceInsertion();
   bool m_referenceEnabled = false, m_referenceReceiptPending = false;
   QString m_pendingReferenceTarget;

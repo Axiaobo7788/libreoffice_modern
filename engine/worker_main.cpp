@@ -159,6 +159,14 @@ int main(int argc, char **argv) {
                 {"displayText", text}, {"url", url},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::textCaseResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &uno, bool applied, const QString &error) {
+          send(lm::Message::TextCaseResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"uno", uno}, {"applied", applied}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::referenceInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &target, bool inserted, const QString &error) {
@@ -427,6 +435,13 @@ int main(int argc, char **argv) {
                 worker->insertHyperlink(
                     data.value("displayText").toString(),
                     data.value("url").toString(), data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ChangeTextCase:
+                worker->changeTextCase(
+                    data.value("uno").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());

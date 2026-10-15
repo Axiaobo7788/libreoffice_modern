@@ -4497,6 +4497,187 @@ private slots:
             session->engineProcessId() != firstPid && !session->dirty());
 #endif
   }
+  void textCaseWorkflow() {
+    open("text case validation.odt");
+    auto *upper = commands->get("writer.changeCaseUpper");
+    auto *lower = commands->get("writer.changeCaseLower");
+    QVERIFY(upper && lower && upper->uno == ".uno:ChangeCaseToUpper" &&
+            lower->uno == ".uno:ChangeCaseToLower");
+    QVERIFY(!upper->checkable && !lower->checkable &&
+            !upper->requiresValue && !lower->requiresValue);
+    QTRY_VERIFY(session->textCaseAvailable() && upper->enabled && lower->enabled);
+    QVERIFY(!upper->stateObserved && !lower->stateObserved);
+
+    // Raw UNO dispatch cannot bypass the typed epoch/context contract.
+    session->command(upper->uno);
+    QVERIFY(session->error().contains("typed text-case API"));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    const auto select = [&](const QString &text) {
+      const auto count = found.size();
+      QVERIFY(session->findLiteral(text, false, true, session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), count + 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(found.last()[5].toString()));
+      barrier();
+      QTRY_VERIFY(session->textSelectionValid());
+      QCOMPARE(session->hyperlinkSelectionText(), text);
+      QTRY_VERIFY(session->textCaseAvailable());
+    };
+    select("MiXeD 中文 LinkText");
+    const auto original = session->surroundingText();
+    QCOMPARE(original, QString("MiXeD 中文 LinkText SUF"));
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->changeTextCase(upper->uno, epoch - 1, generation));
+    QVERIFY(!session->changeTextCase(upper->uno, epoch, generation - 1));
+
+    QSignalSpy finished(session.get(), &lm::DocumentSession::textCaseFinished);
+    QVERIFY(commands->trigger(upper->id));
+    QVERIFY(session->textCasePending());
+    QVERIFY(!session->changeTextCase(upper->uno, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(finished.last()[3].toBool());
+    QVERIFY2(finished.last()[4].toString().isEmpty(),
+             qPrintable(finished.last()[4].toString()));
+    barrier();
+    const QString upperParagraph = "MIXED 中文 LINKTEXT SUF";
+    QTRY_COMPARE(session->surroundingText(), upperParagraph);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), upperParagraph);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto saveAndVerify = [&](const QString &expected) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_text_case.py"),
+                    owned, expected});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    saveAndVerify(upperParagraph);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), upperParagraph);
+    QVERIFY(!session->dirty());
+
+    select("MIXED 中文 LINKTEXT");
+    QVERIFY(commands->trigger(lower->id));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(finished.last()[3].toBool());
+    barrier();
+    const QString lowerParagraph = "mixed 中文 linktext SUF";
+    QTRY_COMPARE(session->surroundingText(), lowerParagraph);
+    saveAndVerify(lowerParagraph);
+
+    // A collapsed caret transforms the current word through the same API.
+    select("mixed 中文 linktext");
+    QVERIFY(commands->trigger(upper->id));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), upperParagraph);
+    saveAndVerify(upperParagraph);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000); // Ctrl+Home: first paragraph, first word.
+    key(1027);          // Right: collapsed caret inside the current word.
+    QTRY_VERIFY_WITH_TIMEOUT(session->textCaseAvailable() &&
+                                 session->cursorPosition() ==
+                                     session->anchorPosition() &&
+                                 session->hyperlinkSelectionText().isEmpty(),
+                             10000);
+    QVERIFY(commands->trigger(lower->id));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 10000);
+    barrier();
+    const QString collapsedParagraph = "mixed 中文 LINKTEXT SUF";
+    QTRY_COMPARE(session->surroundingText(), collapsedParagraph);
+    saveAndVerify(collapsedParagraph);
+
+    // Core deliberately reports a successful, modified no-op on an already
+    // lowercase current word. Preserve that native dirty signal.
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    key(1027);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textCaseAvailable() &&
+                                 session->cursorPosition() ==
+                                     session->anchorPosition() &&
+                                 session->hyperlinkSelectionText().isEmpty(),
+                             10000);
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger(lower->id));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 5, 10000);
+    barrier();
+    QCOMPARE(session->surroundingText(), collapsedParagraph);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled);
+    saveAndVerify(collapsedParagraph);
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly text case.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->textCaseAvailable() && !upper->enabled && !lower->enabled);
+    QVERIFY(!session->changeTextCase(lower->uno, session->documentEpoch(),
+                                    session->textContextGeneration()));
+    session->command(lower->uno);
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void textCaseCrashRecovery() {
+    open("text case validation.odt");
+    key(1029 | 0x2000);
+    QTRY_VERIFY(session->textCaseAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(), &lm::DocumentSession::textCaseFinished);
+    QVERIFY(session->changeTextCase(".uno:ChangeCaseToUpper",
+                                    session->documentEpoch(),
+                                    session->textContextGeneration()));
+    QVERIFY(session->textCasePending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->textCasePending() && !session->textCaseAvailable());
+    const auto recovered = work.path() + "/text case recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->textCaseAvailable());
+    QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

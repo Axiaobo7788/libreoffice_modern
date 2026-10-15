@@ -91,6 +91,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishLiteralReplace(
         "Literal replacement timed out; unsaved state remains protected");
   });
+  m_textCaseDeadline = new QTimer(this);
+  m_textCaseDeadline->setSingleShot(true);
+  connect(m_textCaseDeadline, &QTimer::timeout, this, [this] {
+    finishTextCase(
+        "Text-case conversion timed out; unsaved state remains protected");
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -413,6 +419,22 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
         });
       }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_textCaseIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_textCaseCommand) {
+      if (!result.value("success").isBool())
+        c->engine->finishTextCase(
+            "LibreOffice returned a malformed text-case receipt; unsaved state remains protected");
+      else if (!result.value("success").toBool())
+        c->engine->finishTextCase(
+            "LibreOffice rejected text-case conversion");
+      else
+        c->engine->finishTextCase();
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
@@ -1064,6 +1086,12 @@ void LibreOfficeWorker::close() {
   m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
       m_hyperlinkSelectionBefore = -1;
   m_hyperlinkParagraphBefore.clear();
+  m_textCaseDeadline->stop();
+  m_textCaseCommand.clear();
+  m_textCaseIntent = m_textCaseContextGeneration = 0;
+  m_textCaseUndoBefore = m_textCaseCursorBefore =
+      m_textCaseSelectionBefore = -1;
+  m_textCaseParagraphBefore.clear();
   m_referenceEnabled = m_referenceReceiptPending = false;
   m_pendingReferenceTarget.clear();
   m_referenceIntent = m_referenceContextGeneration = 0;
@@ -1195,6 +1223,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor) {
+  if (uno == ".uno:ChangeCaseToUpper" ||
+      uno == ".uno:ChangeCaseToLower") {
+    emit editUnchanged(m_epoch, intent,
+                       "Text-case conversion requires the typed API");
+    return;
+  }
   if (uno == ".uno:GotoPage") {
     emit editUnchanged(m_epoch, intent, "Page navigation requires the typed physical page API"); return;
   }
@@ -1453,6 +1487,114 @@ void LibreOfficeWorker::finishHyperlinkInsertion() {
   m_hyperlinkParagraphBefore.clear();
   emit hyperlinkInsertionResult(epoch, intent, generation, text, url,
                                 inserted, error);
+}
+QString LibreOfficeWorker::textCaseContextError(const QString &expected,
+                                                int cursor, int anchor,
+                                                quint64 epoch) const {
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || expected.size() > 65536 ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return "Text-case conversion requires a current native text context";
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                         .object().value("success");
+  free(raw);
+  if (state != QJsonValue(false) &&
+      state != QJsonValue(QStringLiteral("false")))
+    return "Text-case conversion requires a verified writable document";
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = d->pClass->getSelectionType(d);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      ((start == -1 && end == -1) ||
+       (start == cursor && end == cursor && anchor == cursor));
+  const bool selected = selection == LOK_SELTYPE_TEXT && startOk && endOk &&
+      start == anchor && end == cursor && anchor != cursor;
+  if (!context.contains("content") ||
+      context.value("content").toString() != expected || cursor < 0 ||
+      cursor > expected.size() || anchor < 0 || anchor > expected.size() ||
+      d->pClass->getA11yCaretPosition(d) != cursor ||
+      (!collapsed && !selected))
+    return "The text selection changed before text-case conversion; choose the action again";
+  return {};
+}
+void LibreOfficeWorker::changeTextCase(
+    const QString &uno, const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Text-case conversion rejected before mutation");
+    emit textCaseResult(epoch, intent, contextGeneration, uno, false, reason);
+  };
+  if (uno != ".uno:ChangeCaseToUpper" &&
+      uno != ".uno:ChangeCaseToLower") {
+    reject("Unsupported text-case command");
+    return;
+  }
+  if (!contextGeneration || !m_imageViewWritable || m_textCaseIntent) {
+    reject("Text-case conversion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = textCaseContextError(expected, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *d = m_document.get();
+  m_textCaseCommand = uno;
+  m_textCaseContextGeneration = contextGeneration;
+  m_textCaseIntent = intent;
+  m_textCaseUndoBefore = historyCount(false);
+  m_textCaseParagraphBefore = paragraphSnapshot();
+  m_textCaseCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_textCaseSelectionBefore = d->pClass->getSelectionType(d);
+  m_textCaseDeadline->start(15000);
+  invalidateTableTextContext();
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishTextCase(const QString &failure) {
+  if (!m_textCaseIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_textCaseIntent;
+  const auto generation = m_textCaseContextGeneration;
+  const auto command = m_textCaseCommand;
+  QString error = failure;
+  bool applied = error.isEmpty() && m_document;
+  if (!m_document && error.isEmpty())
+    error = "Text-case document context disappeared; unsaved state remains protected";
+  if (!error.isEmpty() && m_document) {
+    const bool unchanged = m_textCaseUndoBefore >= 0 &&
+        historyCount(false) == m_textCaseUndoBefore &&
+        paragraphSnapshot() == m_textCaseParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_textCaseCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_textCaseSelectionBefore;
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice rejected text-case conversion without changing the document");
+    else
+      error = "LibreOffice did not confirm text-case conversion; unsaved state remains protected";
+  }
+  m_textCaseDeadline->stop();
+  m_textCaseCommand.clear();
+  m_textCaseIntent = m_textCaseContextGeneration = 0;
+  m_textCaseUndoBefore = m_textCaseCursorBefore =
+      m_textCaseSelectionBefore = -1;
+  m_textCaseParagraphBefore.clear();
+  emit textCaseResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::insertReference(const QString &target,
                                         const QString &expectedText, int cursor,

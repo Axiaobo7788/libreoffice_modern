@@ -4084,6 +4084,201 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }
+  void classicTextCaseWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/UI text case owned 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("text case validation.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::textCaseFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-text-case-failure");
+      if (auto *menu =
+              window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(document && chrome && popup);
+    document->forceActiveFocus();
+
+    const auto barrier = [&] {
+      QSignalSpy selected(session.get(),
+                          &lm::DocumentSession::selectionReady);
+      session->requestSelection();
+      QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    };
+    const auto select = [&](const QString &text) {
+      const auto count = found.size();
+      QVERIFY(session->findLiteral(text, false, true,
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), count + 1, 10000);
+      QVERIFY2(found.last()[2].toBool(),
+               qPrintable(found.last()[5].toString()));
+      barrier();
+      QCOMPARE(session->hyperlinkSelectionText(), text);
+      QTRY_VERIFY(session->textCaseAvailable());
+    };
+    const auto openTextMenu = [&] {
+      pressRenderedButton(findItem("classic-menu-4"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Format"));
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto formatItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int textIndex = -1;
+      for (int i = 0; i < formatItems.size(); ++i)
+        if (formatItems[i].toMap().value("uno").toString() ==
+            ".uno:FormatTextMenu")
+          textIndex = i;
+      QVERIFY(textIndex >= 0);
+      list->setProperty("currentIndex", textIndex);
+      QQuickItem *textEntry = nullptr;
+      QTRY_VERIFY((textEntry =
+                       list->property("currentItem").value<QQuickItem *>()) &&
+                  textEntry->objectName() ==
+                      "classic-menu-entry-.uno:FormatTextMenu");
+      pressRenderedButton(textEntry);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+      const auto textItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      QVERIFY(textItems.size() > 18);
+      QCOMPARE(textItems[16].toMap().value("uno").toString(),
+               QString(".uno:ChangeCaseToUpper"));
+      QCOMPARE(textItems[16].toMap().value("registryId").toString(),
+               QString("writer.changeCaseUpper"));
+      QCOMPARE(textItems[17].toMap().value("uno").toString(),
+               QString(".uno:ChangeCaseToLower"));
+      QCOMPARE(textItems[17].toMap().value("registryId").toString(),
+               QString("writer.changeCaseLower"));
+      QCOMPARE(textItems[18].toMap().value("uno").toString(),
+               QString(".uno:ChangeCaseRotateCase"));
+    };
+    const auto menuEntry = [&](int index, const QString &id,
+                               QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->setProperty("currentIndex", index);
+      QTRY_VERIFY((entry =
+                       list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + id);
+    };
+
+    auto *upper = commands->get("writer.changeCaseUpper");
+    auto *lower = commands->get("writer.changeCaseLower");
+    QVERIFY(upper && lower && !upper->stateObserved && !lower->stateObserved);
+    select("MiXeD 中文 LinkText");
+    openTextMenu();
+    QQuickItem *entry = nullptr;
+    menuEntry(16, upper->id, entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("UPPERCASE"));
+    capture("classic-text-case-menu");
+    const auto upperTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.size(), upperTriggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(), upper->id);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(),
+                 QString("MIXED 中文 LINKTEXT SUF"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-text-case-upper");
+
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(),
+                 QString("MiXeD 中文 LinkText SUF"));
+    QTRY_VERIFY(!session->dirty());
+    QCOMPARE(triggered.last()[0].toString(), QString("edit.undo"));
+    select("MiXeD 中文 LinkText");
+    openTextMenu();
+    menuEntry(17, lower->id, entry);
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("lowercase"));
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    const auto lowerTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.size(), lowerTriggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(), lower->id);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(),
+                 QString("mixed 中文 linktext SUF"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-text-case-lower");
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_text_case.py"),
+                  source, QString("mixed 中文 linktext SUF")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = temporary.path() + "/UI text case readonly 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly text case.odt"),
+                        readonly));
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!upper->enabled && !lower->enabled &&
+                !session->textCaseAvailable());
+    openTextMenu();
+    menuEntry(16, upper->id, entry);
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    const auto triggerCount = triggered.size();
+    const auto finishedCount = finished.size();
+    list = findItem("classicMenuEntries");
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), triggerCount);
+    QCOMPARE(finished.size(), finishedCount);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-text-case-readonly");
+  }
   void classicMouseFormattingKeepsDocumentFocus() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
