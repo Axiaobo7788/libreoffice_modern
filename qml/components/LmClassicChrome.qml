@@ -120,7 +120,8 @@ Rectangle {
                             property var entry: modelData
                             height: LmTheme.controlHeight
                             sourceComponent: entry.separator ? separator
-                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector : tool
+                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
+                                : entry.uno === ".uno:Color" ? colorSelector : tool
                             Component { id: separator; Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
                             Component {
                                 id: fontSelector
@@ -132,6 +133,15 @@ Rectangle {
                                     objectName: "classic-reference-" + entry.uno
                                     width: pointSize ? 64 : 172
                                     height: LmTheme.controlHeight
+                                    onCompleted: root.formattingCompleted()
+                                }
+                            }
+                            Component {
+                                id: colorSelector
+                                LmClassicColorPicker {
+                                    entry: parent.entry
+                                    command: commandRegistry.get("writer.fontColor")
+                                    objectName: "classic-reference-" + entry.uno
                                     onCompleted: root.formattingCompleted()
                                 }
                             }

@@ -59,6 +59,27 @@ for name, readonly in [('formatting validation.odt', False), ('readonly formatti
             z.writestr('settings.xml', settings)
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
 
+# Two explicit direct colors make the native cursor and mixed-selection state
+# observable without deriving it from a UI fixture or platform font catalogue.
+color_content = format_content.replace(
+    '<style:text-properties style:font-name="Serif" fo:font-size="12pt"/>',
+    '<style:text-properties style:font-name="Serif" fo:font-size="12pt" fo:color="#ff0000"/>').replace(
+    '<style:text-properties style:font-name="Sans" fo:font-size="18pt"/>',
+    '<style:text-properties style:font-name="Sans" fo:font-size="18pt" fo:color="#0000ff"/>').replace(
+    'Alpha formatting sample.', 'Red controlled paragraph.').replace(
+    'Beta formatting sample.', 'Blue controlled paragraph.')
+for name, readonly in [('font color validation.odt', False),
+                       ('readonly font color.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', color_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>',
+            '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>')
+            if readonly else manifest)
+
 # Literal Find uses repeated Latin and Chinese terms; this is owned content,
 # not a query into personal documents. Readonly uses native LoadReadonly.
 search_content = format_content[:format_content.index('<office:body>')] + '<office:body><office:text><text:p text:style-name="Uniform">Alpha alpha 中文查找 Alpha omega 中文查找.</text:p></office:text></office:body></office:document-content>'

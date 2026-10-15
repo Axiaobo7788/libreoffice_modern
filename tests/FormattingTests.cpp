@@ -54,7 +54,13 @@ class FormattingTests : public QObject {
     connect(session.get(), &lm::DocumentSession::commandState, this,
             [this](const QString &uno, const QString &value) {
               states[uno] = value;
-              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" || uno == ".uno:ModifiedStatus" || uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" || uno == ".uno:SuperScript" || uno == ".uno:SubScript" || uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" || uno.startsWith(".uno:SpacePara"))
+              if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
+                  uno == ".uno:Color" || uno == ".uno:ModifiedStatus" ||
+                  uno == ".uno:Undo" || uno == ".uno:Redo" ||
+                  uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" ||
+                  uno == ".uno:SuperScript" || uno == ".uno:SubScript" ||
+                  uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" ||
+                  uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
     owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
@@ -4158,12 +4164,96 @@ private slots:
     QVERIFY(!commands->setValue(family->id, "Liberation Serif"));
     QVERIFY(!session->dirty());
   }
+  void fontColorWorkflow() {
+    open("font color validation.odt");
+    auto *color = commands->get("writer.fontColor");
+    QVERIFY(color && color->requiresValue && color->uno == ".uno:Color");
+    QTRY_VERIFY(color->enabled && color->stateObserved);
+    QTRY_COMPARE(color->value, QString("#ff0000"));
+    QVERIFY(!color->indeterminate && !session->dirty());
+
+    const auto verify = [&](const QString &phase, const QString &path) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_font_color.py"),
+                    phase, path});
+      QVERIFY(oracle.waitForFinished(10000));
+      const auto error = oracle.readAllStandardError();
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0, error.constData());
+    };
+    verify("baseline", owned);
+
+    // Native cursor and selection callbacks own the displayed state.
+    key(1029 | 0x2000); // Ctrl+End.
+    QTRY_COMPARE(color->value, QString("#0000ff"));
+    key(1028 | 0x2000); // Ctrl+Home.
+    QTRY_COMPARE(color->value, QString("#ff0000"));
+    QVERIFY(!commands->setValue(color->id, "#FF0000")); // exact no-op
+    for (const auto *invalid : {"", "red", "#123", "#12345678", "#gg0000",
+                                "0xff0000", "#008000\n"})
+      QVERIFY(!commands->setValue(color->id, invalid));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(color->stateObserved && color->indeterminate);
+    QVERIFY(color->value.isEmpty());
+    QVERIFY(commands->setValue(color->id, "#008000")); barrier();
+    QTRY_COMPARE(color->value, QString("#008000"));
+    QVERIFY(!color->indeterminate);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+                commands->get("edit.undo")->enabled);
+
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(color->indeterminate && color->value.isEmpty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    // The generic formatting receipt reports success=false even after Core
+    // changes history. Preserve the existing fail-safe dirty fence until save;
+    // native state and Redo still prove the Undo itself completed.
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(color->value, QString("#008000"));
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verify("green", owned);
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!color->enabled && !color->stateObserved && color->value.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_COMPARE(color->value, QString("#008000"));
+    QVERIFY(!color->indeterminate);
+    QVERIFY(!commands->setValue(color->id, "#008000"));
+    QVERIFY(!session->dirty());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly font color.odt");
+    QFile readOnlyFile(readonly); QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    const auto before = readOnlyFile.readAll(); readOnlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->readOnly() && color->stateObserved && !color->enabled);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(color->indeterminate && color->value.isEmpty());
+    QVERIFY(!commands->setValue(color->id, "#008000"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readOnlyFile.readAll(), before);
+    verify("baseline", readonly);
+  }
 #ifdef Q_OS_UNIX
   void formattingCrashAndRestart() {
     open();
     auto *size = commands->get("writer.fontSize");
     auto *family = commands->get("writer.fontName");
-    QTRY_VERIFY(size->enabled && family->enabled);
+    auto *color = commands->get("writer.fontColor");
+    QTRY_VERIFY(size->enabled && family->enabled && color->enabled &&
+                color->stateObserved);
     QTRY_VERIFY(commands->get("writer.clearDirectFormatting")->enabled && commands->get("writer.clearDirectFormatting")->stateObserved);
     QTRY_VERIFY(commands->get("writer.paragraphSpacingIncrease")->stateObserved &&
                 commands->get("writer.paragraphSpacingIncrease")->enabled &&
@@ -4181,8 +4271,9 @@ private slots:
     QVERIFY(session->fontFamilies().isEmpty());
     QVERIFY(session->paragraphStyles().isEmpty());
     QVERIFY(session->dirty() && session->recoveryRequired());
-    QVERIFY(!size->enabled && !family->enabled);
-    QVERIFY(!size->stateObserved && !family->stateObserved);
+    QVERIFY(!size->enabled && !family->enabled && !color->enabled);
+    QVERIFY(!size->stateObserved && !family->stateObserved &&
+            !color->stateObserved);
     QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
     QVERIFY(!commands->get("writer.strikeout")->enabled && !commands->get("writer.strikeout")->stateObserved && !commands->get("writer.strikeout")->checked);
     for(const auto &id:{"writer.superscript","writer.subscript"}) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
@@ -4196,7 +4287,8 @@ private slots:
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved);
     for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
       QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
-    QVERIFY(size->value.isEmpty() && family->value.isEmpty());
+    QVERIFY(size->value.isEmpty() && family->value.isEmpty() &&
+            color->value.isEmpty());
     QVERIFY(!commands->setValue(size->id, "12"));
     QSignalSpy protectedAction(session.get(), &lm::DocumentSession::protectedAction);
     session->open(QUrl::fromLocalFile(owned));

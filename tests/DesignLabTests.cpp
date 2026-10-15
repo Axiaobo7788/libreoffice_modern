@@ -4449,6 +4449,84 @@ private slots:
     QCOMPARE(dispatched.size(), 5);
     QVERIFY(!session->dirty());
   }
+  void classicFontColorWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/font color UI 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("font color validation.odt"), owned));
+    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *picker = findItem("classic-reference-.uno:Color");
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *color = commands->get("writer.fontColor");
+    QVERIFY(picker && document && color);
+    QTRY_VERIFY(picker->isEnabled() && color->stateObserved);
+    QTRY_COMPARE(color->value, QString("#ff0000"));
+    QCOMPARE(picker->property("selectedColor").toString(), QString("#ff0000"));
+    QCOMPARE(picker->property("paletteCount").toInt(), 120);
+    auto *accessible = QAccessible::queryAccessibleInterface(picker);
+    QVERIFY(accessible && accessible->role() == QAccessible::Button);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Font Color"));
+    QVERIFY(accessible->text(QAccessible::Description).contains("#ff0000"));
+
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(color->indeterminate && color->value.isEmpty());
+    QTRY_VERIFY(accessible->text(QAccessible::Description).contains("mixed"));
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    click(picker->objectName());
+    auto *popup = picker->property("popup").value<QObject *>();
+    QTRY_VERIFY(popup && popup->property("visible").toBool());
+    auto *green = findItem("fontColorSwatch-22");
+    QVERIFY(green && green->isVisible());
+    auto *greenAccessible = QAccessible::queryAccessibleInterface(green);
+    QVERIFY(greenAccessible && greenAccessible->text(QAccessible::Name) ==
+                                  QString("Green #00a933"));
+    capture("classic-font-color-palette");
+    click(green->objectName());
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(color->value, QString("#00a933"), 10000);
+    QCOMPARE(dispatched.size(), 1);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    capture("classic-font-color-applied");
+
+    // Keyboard open/navigation applies one neighboring official swatch.
+    picker->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(color->value, QString("#158466"), 10000);
+    QCOMPARE(dispatched.size(), 2);
+    QTRY_VERIFY(document->hasActiveFocus());
+    picker->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(picker->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 2);
+
+    // A document switch invalidates the old native state and closes the popup.
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    session->close(true);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QVERIFY(!picker->isEnabled() && !color->stateObserved &&
+            color->value.isEmpty());
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly font color.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(session->readOnly() && color->stateObserved && !picker->isEnabled());
+    QVERIFY(QAccessible::queryAccessibleInterface(picker)->state().disabled);
+    QCOMPARE(dispatched.size(), 2);
+    QVERIFY(!session->dirty());
+    capture("classic-font-color-readonly");
+  }
   void classicParagraphStyleSelector() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);

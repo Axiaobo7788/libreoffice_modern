@@ -27,6 +27,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.clearDirectFormatting", "Clear Direct Formatting", "clear-format", ".uno:ResetAttributes", "Ctrl+M", "Character"},
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
+      {"writer.fontColor", "Font Color", "color", ".uno:Color", "", "Character"},
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
       {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
@@ -109,10 +110,13 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     c->checkable = s.checkable;
     c->context = "document";
     c->argumentsMetadata = "{}";
-    if (c->id == "writer.fontName" || c->id == "writer.fontSize" || c->id == "writer.paragraphStyle") {
+    if (c->id == "writer.fontName" || c->id == "writer.fontSize" ||
+        c->id == "writer.fontColor" || c->id == "writer.paragraphStyle") {
       c->requiresValue = true;
       c->argumentsMetadata = c->id == "writer.fontSize"
           ? "FontHeight.Height: float (2–999.9 points; one decimal)"
+          : c->id == "writer.fontColor"
+          ? "Color: long (24-bit RGB from #RRGGBB)"
           : c->id == "writer.paragraphStyle"
           ? "Style: native ParagraphStyles name; FamilyName: string=ParagraphStyles"
           : "CharFontName.FamilyName: string";
@@ -138,6 +142,23 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
+      if (c->id == "edit.undo" || c->id == "edit.redo") {
+        bool changed = false;
+        if (!m_session->ready()) {
+          changed = c->stateObserved || c->enabled || !c->value.isEmpty();
+          c->stateObserved = false;
+          c->enabled = false;
+          c->value.clear();
+        } else if (m_session->readOnly() && c->enabled) {
+          c->enabled = false;
+          changed = true;
+        }
+        // History availability is native state. A newly ready document must
+        // not inherit or optimistically enable the previous document's stack.
+        if (changed)
+          emit c->stateChanged();
+        continue;
+      }
       if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
@@ -200,6 +221,20 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
         return false;
     member = "CharFontName.FamilyName";
     argument = {{"type", "string"}, {"value", value}};
+  } else if (id == "writer.fontColor") {
+    // Writer 25.8's SvxColorToolBoxControl dispatches SID_ATTR_CHAR_COLOR as
+    // a Color long. Keep the public API textual and exact; arbitrary CSS
+    // colors, alpha channels and names are outside this verified contract.
+    static const QRegularExpression rgb("^#[0-9A-Fa-f]{6}$");
+    if (input != value || !rgb.match(value).hasMatch())
+      return false;
+    bool ok = false;
+    const int color = value.mid(1).toInt(&ok, 16);
+    const auto normalized = QString("#%1").arg(color, 6, 16, QChar('0'));
+    if (!ok || (!c->indeterminate && c->value == normalized))
+      return false;
+    member = "Color";
+    argument = {{"type", "long"}, {"value", color}};
   } else if (id == "writer.paragraphStyle") {
     // Existing native styles only. Unknown input must not create a style or
     // send an argument-free dialog command to the headless helper.
@@ -466,6 +501,14 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     if (c->uno == uno) {
       if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
+      if (c->id == "edit.undo" || c->id == "edit.redo") {
+        c->stateObserved = value == "enabled" || value == "disabled";
+        c->value = c->stateObserved ? value : QString();
+        c->enabled = m_session->ready() && !m_session->readOnly() &&
+                     c->stateObserved && value == "enabled";
+        emit c->stateChanged();
+        continue;
+      }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") {
         // Core's EnabledPayload owns native availability, including paragraph
@@ -492,6 +535,21 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         continue;
       }
       if (c->requiresValue) {
+        if (c->id == "writer.fontColor") {
+          bool ok = false;
+          const qlonglong color = value.toLongLong(&ok);
+          // Core uses -1 both for mixed/indeterminate selections and its
+          // automatic color sentinel. Do not invent a distinction the native
+          // state callback does not expose.
+          c->stateObserved = ok && color >= -1 && color <= 0xffffff;
+          c->indeterminate = c->stateObserved && color == -1;
+          c->value = c->stateObserved && !c->indeterminate
+              ? QString("#%1").arg(color, 6, 16, QChar('0')) : QString();
+          c->enabled = m_session->ready() && !m_session->readOnly() &&
+                       m_session->textContextValid() && c->stateObserved;
+          emit c->stateChanged();
+          continue;
+        }
         bool ok = false;
         const double points = value.toDouble(&ok);
         c->stateObserved = c->id == "writer.fontSize"

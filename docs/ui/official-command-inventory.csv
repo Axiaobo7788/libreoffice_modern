@@ -755,7 +755,7 @@ format,,27,toolbaritem,.uno:ChangeCaseToLower,lowercase,False,,not-implemented,s
 format,,28,toolbaritem,.uno:ChangeCaseToUpper,UPPERCASE,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToUpper"", ""visible"": ""false""}"
 format,,29,toolbaritem,.uno:SmallCaps,Small capitals,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SmallCaps"", ""visible"": ""false""}"
 format,,30,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
-format,,31,toolbaritem,.uno:Color,Font Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Color""}"
+format,,31,toolbaritem,.uno:Color,Font Color,True,writer.fontColor,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Color""}"
 format,,32,toolbaritem,.uno:CharBackColor,Character Highlighting Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CharBackColor""}"
 format,,33,toolbaritem,.uno:BackgroundColor,Background Color,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:BackgroundColor"", ""visible"": ""false""}"
 format,,34,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}

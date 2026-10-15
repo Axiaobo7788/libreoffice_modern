@@ -1364,7 +1364,8 @@ DocumentSession::commandSemantics(const QString &uno) {
   if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" ||
       uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
       uno == ".uno:RightPara" || uno == ".uno:StyleApply" ||
-      uno == ".uno:FontHeight" || uno == ".uno:CharFontName")
+      uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
+      uno == ".uno:Color")
     return Mutating;
   return Conditional;
 }

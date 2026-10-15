@@ -166,6 +166,24 @@ all Writer formatting features require their own evidence. Official source
 hashes and equality checks against runtime revision `f48bd21` are retained in
 ignored `.local/core-formatting-2026-10-12/official-sources.json`.
 
+Font Color uses the separate official `SID_ATTR_CHAR_COLOR` contract. Writer
+25.8.3.2 routes `.uno:Color` through `ExecTextCtrl` / `GetTextCtrlState`, while
+the SVX color controller dispatches `{"Color":{"type":"long","value":RGB}}`.
+The application accepts only exact `#RRGGBB`, converts it to that 24-bit long,
+and never derives current state from a QML swatch. Native decimal callbacks map
+back to normalized lower-case RGB. Core serializes both automatic color and a
+mixed selection as `-1`; the UI therefore reports this as indeterminate and
+does not invent which case applies. The Classic popup contains the 120 exact
+entries from release `extras/source/palettes/standard.soc` (SHA256
+`2bc5d546c4e8c11e9079782d79973cb910d71e4c46ac796ad5e483fef9f1ecc9`),
+which is byte-identical to the pinned runtime palette. Controlled red/blue
+paragraphs verify cursor/mixed state, strict input, native synchronization,
+Undo/Redo, dirty protection, save/reopen, readonly and helper restart; ODF
+oracles independently verify the persisted `fo:color`. The generic Core receipt
+can be `success=false` after a real mutation, so state/history/save evidence—not
+that receipt alone—owns completion. Automatic/custom color UI and color-dialog
+management remain outside this bounded v1.
+
 The editor's save operation passes `TakeOwnership` to LOK `saveAs`, for both
 in-place save and an explicitly chosen ODT/DOCX destination. Official
 [doc_saveAs](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
