@@ -787,3 +787,16 @@ Undo count plus paragraph/caret/selection evidence confirms the specific mutatio
 transport loss preserves dirty/recovery protection. Tests cover missing and stale targets, raw-command rejection,
 Undo/Redo, dirty, save/reopen ODF field identity, readonly source bytes and helper restart. This v1 exposes only
 bookmark page-number references. Target browsing, reference text and other formats remain separate work.
+
+### Heading outline navigation unavailable in the pinned public LOK contract
+
+Writer 25.8.3.2 source contains internal Navigator and outline handlers, but its public
+`SwXTextDocument::supportsCommand()` forwarding list does not include
+`.uno:ExtractDocumentStructure`, `.uno:Navigator`, `.uno:Outline` or `.uno:JumpToMark`.
+The pinned runtime consequently rejects those command-value queries. `.uno:Layout` returns page validity only,
+not heading text, levels or stable identities. A controlled three-heading document also proved that dispatching
+`.uno:JumpToMark` with two real `name|outline` targets returns `success=false` and leaves the focused paragraph,
+caret and visible cursor unchanged. The application therefore does not parse a saved ODT, use duplicate-prone
+heading text as identity, or present the VCL-only Navigator panel as a live Qt workflow. This Feature remains
+PARKED until public LOK exposes both a live current-document heading catalogue and stable native navigation with
+independent caret/geometry confirmation.

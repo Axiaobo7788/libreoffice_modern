@@ -123,7 +123,7 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer document structure navigation becomes genuinely usable（PARTIAL / native
+**Active Milestone：Writer page styles and orientation become genuinely usable（PARTIAL / native
 contract preflight READY）。**
 
 **Current Product Batch：common content insertion（Special Character + default TOC + Formula Object 已
@@ -146,9 +146,10 @@ restart 与 DPR1/2 已闭合普通用户路径；高级 index 管理延期。
 Math object、Undo/Redo、dirty、save/reopen、readonly、stale/helper 与 active-editor Close/shutdown 安全边界
 已闭合；完整 OLE/Math editor 延期。固定 Reviewer 同意 Formula 假阴性回执只能按该命令已验证的 exact
 history/ODF contract 处理，也将 Escape + 两次 unipoll 限定为 pinned-runtime stabilization，不可泛化到
-其它 OLE editor。下一最高价值 READY 是 Writer heading outline/Navigator 的官方/native contract preflight：
-先证明 live unsaved heading enumeration 与稳定 native navigation，不能用保存后的 ODT 解析或 VCL-only
-Navigator panel 冒充真实工作流。
+其它 OLE editor。随后 Writer heading outline/Navigator 的官方/native contract preflight 证明当前 public
+LOK 既不暴露 live unsaved heading catalogue，也不能通过 `.uno:JumpToMark` 的 `name|outline` 形式稳定导航，
+因此该 Feature 已进入 PARKED；不能用保存后的 ODT 解析、重复 heading 名或 VCL-only Navigator panel
+冒充真实工作流。下一最高价值 READY 是 Page Style / orientation 的 native typed-contract preflight。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -411,6 +412,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Automatic fixed Time field native contract | 固定源码定义无参数固定时间字段；pinned LOK 不发布 state，直接 dispatch `success=false` 且正文/history/content.xml 不变；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Character Highlighting typed mutation | `.uno:CharBackColor` state 在 uniform/mixed selection 可观察，但官方 `CharBackColor.Color:long` 及三个兼容变体均无 mutation/dirty/history/ODF 变化；pinned/upstream LOK 暴露可复现 typed dispatch、Undo/Redo、readonly 与 save/reopen contract 时恢复 |
 | PARKED | Writer Print typed dispatch | 官方 `PrintOptions` 参数与 25.8.3.2 handler 已固定；两个受控 90 秒 LOK 调用均超时且无输出文件/打印队列任务；获得可重复完成回执的虚拟打印机或可靠 LOK file-print contract 时恢复 |
+| PARKED | Writer heading outline / Navigator | 固定源码与 pinned runtime 证明 public LOK 不支持实时 heading catalogue；`.uno:JumpToMark` 对两个真实 `name|outline` 目标均 `success=false` 且 caret/geometry 不移动。获得包含 text/level/stable identity 的 live catalogue 与可独立确认 caret/geometry 的稳定 native navigation contract 时恢复 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
@@ -474,8 +476,9 @@ exact HIGH gate 闭合，固定 Reviewer 有界文字复核 PASS、视觉 NOT RU
 `7ae835e`、default TOC source `dfb2b70` 与 Formula Object source `01ec7e1` 已分别闭合 bounded v1；
 Formula 同时修复了 active native editor 的共享 Close/shutdown P1 生命周期缺陷。继续补完整 Character Map、
 高级 index 或完整 OLE 的 90→95 收益低于新能力 0→70。该 Product Batch 已达到三个 substantial Features；
-fixed Reviewer 文字/源码复核支持限定 PASS，未发现 P0/P1，并明确视觉 **NOT RUN**。当前 READY 为 Writer
-heading outline/Navigator native contract preflight；只有 live unsaved heading enumeration 与稳定 native
-navigation 两项 contract 都成立才进入产品实现，否则 PARKED 后切换下一项 0→70。
+fixed Reviewer 文字/源码复核支持限定 PASS，未发现 P0/P1，并明确视觉 **NOT RUN**。Writer heading
+outline/Navigator preflight 已以 fixed source 与真实 runtime 证明 live catalogue 和 stable navigation 两项必要
+contract 均缺失，已 PARKED，不写 ODT parser 或 VCL fixture 伪实现。当前 READY 切换为 Page Style /
+orientation native typed-contract preflight；它是独立的 0→70 页面工作流，并已有 public LOK 专用入口的源码线索。
 Print 因真实 stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续
 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

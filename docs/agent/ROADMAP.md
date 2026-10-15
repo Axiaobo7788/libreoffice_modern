@@ -30,7 +30,7 @@ flowchart TD
     TableManagement["IN PROGRESS: Cell-Row-Column-Table单层选择v1已验证 / Merge历史负例PARKED"]
     Notes["DONE: Notes/Bookmark/Hyperlink/页码Reference普通v1机器闭环"]
     Review["IN PROGRESS: Comments基础管理 + Track Changes决定/移至下一条/显示切换v1 DONE / edit-reply-resolve-record PARKED"]
-    PageStructure["DONE: bounded Page Number + Page Count + Fixed Date v1 / 完整结构PARTIAL / Header-Footer与三字段PARKED"]
+    PageStructure["IN PROGRESS: 三字段v1 DONE / Header-Footer与Navigator PARKED / Page orientation preflight READY"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
     A11y["IN PROGRESS: focused paragraph 无障碍子集"]
@@ -111,8 +111,8 @@ flowchart TD
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
-    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image,Table,ImageWrap,Notes,PageStructure,Find done;
-    class Ui,Commands,Formatting,Lifecycle,PageBreak,TableManagement,Review,Interaction,A11y,Reviewer,Dev,Daily active;
+    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image,Table,ImageWrap,Notes,Find done;
+    class Ui,Commands,Formatting,Lifecycle,PageBreak,TableManagement,Review,PageStructure,Interaction,A11y,Reviewer,Dev,Daily active;
     class FullA11y,Runtime,Human,ImageAnchor blocked;
     class Platforms,Baseline,Release,Advanced planned;
 ```
@@ -122,7 +122,7 @@ flowchart TD
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；Show Track Changes source 686e163 的完整 CTest18/18、DPR1/2新增场景各3/3及真实tile/readonly/helper证据见 STATE；此前 move-to-next、deadline、picker、Comment、Reference、Bookmark、Hyperlink、Endnote、Fcitx 及失败后修正证据继续由 STATE/Git/ignored bundles 保留，不无差别提交全部截图；本次未发布无关远端图片 |
-| Commands | [唯一覆盖表](../ui/command-coverage.csv)：source `7ae835e` 的 bounded Special Character、source `dfb2b70` 的 default protected Table of Contents 与 source `01ec7e1` 的 Formula Object 已闭合真实 selection/context、Undo/Redo、dirty、save/reopen、readonly、restart 与 DPR1/2；Formula 还闭合 active native editor 的 Close/shutdown 生命周期。固定 Reviewer 支持该 Product Batch 的限定 PASS、未发现 P0/P1，视觉 NOT RUN。完整 Character Map、高级 index/OLE/Math 管理、Formatting/Sidebar/输出与复杂功能未完成；下一 0→70 READY 为 Writer heading outline/Navigator contract preflight，须先证明 live unsaved enumeration 与 stable native navigation |
+| Commands | [唯一覆盖表](../ui/command-coverage.csv)：source `7ae835e` 的 bounded Special Character、source `dfb2b70` 的 default protected Table of Contents 与 source `01ec7e1` 的 Formula Object 已闭合真实 selection/context、Undo/Redo、dirty、save/reopen、readonly、restart 与 DPR1/2；Formula 还闭合 active native editor 的 Close/shutdown 生命周期。固定 Reviewer 支持该 Product Batch 的限定 PASS、未发现 P0/P1，视觉 NOT RUN。完整 Character Map、高级 index/OLE/Math 管理、Formatting/Sidebar/输出与复杂功能未完成；Writer heading outline/Navigator 因 public LOK 无 live catalogue 且 `JumpToMark` 真实导航失败而 PARKED，下一 0→70 READY 为 Page Style / orientation native contract preflight |
 | FontSlice / Formatting | [STATE](STATE.md)：历史字体/字号、样式、常用字符/段落格式工作流保持有界机器 VERIFIED。Font Color v1 使用官方 `.uno:Color` + 120 色 `standard.soc`；UPPERCASE/lowercase source `13c6b28` 使用两条无参数官方命令，闭合 selected/current-word、Undo/Redo、dirty、save/reopen、readonly、helper restart 与原 Classic 入口。targeted Writer 4/4、实际 QML 3/3、Shared Core Smoke 11/11；exact 私有 CTest 18/18，DPR1 113/113；DPR2 broad 仅已知 Save As picker，排除该项后 112/112，565 captures、零 QML warning。Automatic/custom color 仍 PARTIAL；Character Highlighting mutation PARKED；其它 case 与 glyph fallback/RTL/保护、StyleUpdate/custom spacing/高级列表/table-cell 继续 Advanced/PARKED；完整 Formatting/Writer/Classic 仍 PARTIAL |
 | Lifecycle | [STATE](STATE.md)：source `649482f` 的真实空白 Writer 与 source `5f7d1e6` 的原 Classic File > Close 已组成 bounded machine v1；dirty Save/Discard/Cancel、保存重开、readonly、epoch/helper close、mouse/keyboard/Accessible 均验证。Close exact HIGH gate CTest 18/18、DPR2 3/3 且零 QML warning。固定 Reviewer 有界文字复核 PASS、未发现 P0/P1，视觉 NOT RUN。Print 两次受控调用均 90 秒 stall 且无输出/队列任务，保持 PARKED；完整 lifecycle/Writer 仍 PARTIAL |
 | SaveAs / Pdf / Image / Table | [STATE](STATE.md) / [runtime](../runtime-contract.md)：source8d 完整 CTest14/14、Foundation15、两 DPR688 PNG，PNG双层context/epoch/预算、官方入口/picker/焦点/中文继续输入、Undo/Redo/保存/移走原PNG后ODT重开及独立像素/原文检查通过。高级图片管理/保护/物理设备/Human未验收，PNG普通v1有界机器closure candidate。Table真实typed API/Classic UI/no-blur尺寸/IME cells/Undo/保存重开与32文件oracle已验证；Void false不等于未修改。context自动恢复/Tab dirty未知PARKED；四个行列前后操作及B2/多段严格ODF已验证；三删除槽与last-row/column/readonly/history/ODF通过；source dd815c3 新CTest16/16、删除后无refocus真Fcitx及十ODT通过；DPR1新执行renderer a4，DPR2旧a4基线，本次NOT RUN；native跨操作history另十ODT通过。basic v1有界机器出口，完整Table仍PARTIAL；source648290a环绕 HIGH CTest17/17、ImageWrap10、两DPR55/408PNG零warning，guard/readonly/history/立即保存/原UI已闭合普通v1；完整Image仍PARTIAL。三种普通anchor15ODT与六null查询已验证，当前state接口PARKED；ToPage/ToFrame由LOK禁用。source7daaf16分页API/UI与HIGH CTest17/17、Writer14、Formatting30、DPR1 58/426通过；两完整DPR2均57/58，旧Save As预选失败保留，HIGH checkpoint/push PARKED。literal Find native九case/五ODT/selection/readonly/history及eb8307e API、45a48a2实际UI有界Task已验证；605ac5a跨页/窄屏Tab/CtrlF/实际tile收敛后正文已验证；完整HIGH Gate PARTIAL / shared SaveAs gate PARKED，不把专项算Feature |
