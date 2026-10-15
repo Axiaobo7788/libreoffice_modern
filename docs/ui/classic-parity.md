@@ -1450,3 +1450,27 @@ Formula Object bounded insertion v1，不把 native editor 冒充 Qt 实现。
 P0/P1；它将假阴性回执的 history 判据限定于该已验证 Formula contract，并把 Escape + 两次 unipoll 记录为
 pinned-runtime 的 P2 可移植性边界，禁止无证据推广到其它 OLE editor。Reviewer 未运行本地测试、未审计
 当时尚未推送的 Formula diff，且未收到本轮截图，因此视觉复核 **NOT RUN**。
+
+### List continuity management — bounded v1（2026-10-16）
+
+产品 source `2e3babbf77d4ea5524be8ff779161ce6f04a9356` 在原 Classic
+`Format > Lists` 层级连接官方 `No List`、`Restart Numbering` 与 `Add to List` 条目；没有改变上游条目
+顺序、label、source hash 或其它 disabled fixture。命令分别使用经固定源码和 runtime 验证的
+`.uno:RemoveBullets`、`.uno:NumberingStart` + `NumberingStart:boolean=true`、
+`.uno:ContinueNumbering` typed contract。generic raw dispatch 不能绕过 writable/current document/context、
+native list state 与单一 pending guard。
+
+真实 Writer 工作流覆盖鼠标 Restart、Return 激活 Add to List、Space 激活 No List、document focus restore、
+Accessible name/checkable/disabled、readonly 禁用与零 dispatch。独立 ODF oracle 验证 restart、continue、
+remove、Undo/Redo 与 save/reopen 的列表身份；stale epoch/context、selection invalidation、duplicate、late
+result、helper disconnect/restart、dirty/history 边界均由 native tests 覆盖。`writer-formatting` 完整 suite
+**94/94**；Shared Core Smoke **11/11**。exact-source 实际 QML 三项检查 **5/5**，report identity 为
+`2e3babbf77d4ea5524be8ff779161ce6f04a9356`，代表截图位于 ignored
+`.local/list-actions-2026-10-16/exact-source-ui-2/`。
+
+共享高风险门禁的注册 CTest 为 **17/18**；唯一失败是未改动且已独立 PARKED 的 Qt Quick Save As picker
+post-Ready 预选失效。所有列表、runtime、render、logic、input、accessibility 与 compiled smoke 项通过；
+未删除测试、未 skip、未以重试覆盖失败。Core 不提供“previous list exists”的权威 callback，并且在单一
+列表中调用 Continue 仍会增加 history，因此 v1 只承诺当前 native list context 中的有界入口，精确的
+previous-list availability 记为 **DEFERRED P2**。nested/custom/protected list 管理与完整 Writer/Classic
+继续 **PARTIAL**。

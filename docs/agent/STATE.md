@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `750f0e19a9b93779d7d93e9fd6bb2105333fe9c0` |
+| origin/main | `9b46bf807abe92bc34b81eb5bdbe862a07dbe650` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,31 +21,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`01ec7e15e9156384bf6ad7359767f70513207a36`；它把官方无参数
-`.uno:InsertObjectStarMath` 接到有界 Formula Object 工作流，并修复 active native Math editor 的
-Close/shutdown 生命周期。最新验证记录：
-`.local/formula-object-preflight-2026-10-16/verification.json`（SHA256
-`4264d9881b54c4fd877c00134d5fe8770e6efac9fd60ea9c1e83db50af2dbf9f`）。exact HEAD hosted
-Static quality 在 push 前 **NOT RUN**。
+最新验证应用 source：`2e3babbf77d4ea5524be8ff779161ce6f04a9356`；它把官方 Classic
+`Format > Lists` 中的 No List、Restart Numbering 与 Add to List 接到有界 typed API。exact-source
+实际 QML report 位于 `.local/list-actions-2026-10-16/exact-source-ui-2/report.json`，source identity 匹配；
+本状态提交的 hosted Static quality 在 push 前 **NOT RUN**。
 
-- 固定 25.8.3.2 菜单、SDI、handler 与真实 runtime 证明 Formula Object 使用无参数
-  `.uno:InsertObjectStarMath`；`.uno:InsertFormula` 是 table formula。generic raw dispatch 被拒绝，
-  session/helper 双层要求 current epoch、context generation、collapsed native cursor、writable state 与
-  single pending。
-- Core 对真实插入返回 `success=false/wasModified=false`；应用只用匹配请求后 exact Undo history `+1`
-  确认成功。ODF oracle 验证 Formula media type embedded object；Escape 返回 Writer 后 Undo/Redo、dirty、
-  save/reopen、readonly、stale/duplicate 与 helper crash/restart 均已验证。
-- 初版在 native Math editor active 时 Close/Open 可复现 `corrupted double-linked list`，`stop(true)` 也会
-  stall。当前 worker 先发送 Escape，再让 VCL 完成两个 unipoll 回合后销毁文档；Close/Open 与 shutdown
-  专项通过。修复前日志和 raw readonly teardown crash 继续保留为负证据，后者在 dispatch 前已 deadline，
-  不归因于 Formula 命令。
-- targeted Formatting **4/4**，实际 Classic QML **4/4**。完整 CTest **17/18**，软件 DPR1/DPR2 各
-  **120/121**；三者唯一失败均为未改动且已 PARKED 的 Qt Quick Save As picker。Formula 场景通过，
-  两档 broad run 各 590 captures、零 QML warning；排除该单项后的两档绿色矩阵各 **120/120**、589
-  captures、零 QML warning。完整 OLE 管理、复杂/保护 selection 与 Math editor 自身能力继续
-  **DEFERRED / NOT IMPLEMENTED**，不把 bounded insertion 扩大为完整公式功能。固定 Reviewer 已完成
-  Product Batch 文字/源码复核：P1 支持三个 bounded slice 的限定 PASS，未发现 P0/P1；它未运行本地测试、
-  未审计当时尚未推送的 Formula diff，也未收到截图，因此视觉复核 **NOT RUN**。
+- 固定 25.8.3.2 菜单、SDI、handler 与真实 runtime 证明命令分别为无参数 `.uno:RemoveBullets`、
+  `.uno:NumberingStart` + `NumberingStart:boolean=true` 和无参数 `.uno:ContinueNumbering`。generic raw
+  dispatch 在应用/helper 两层拒绝，session/helper 独立校验 writable、current epoch/context、native list
+  state 与单一 pending。
+- boolean receipt 不是权威 mutation 结论；匹配请求后只有 exact Undo count `+1` 确认成功，明确不变才撤销
+  本 intent，timeout/transport ambiguity 保持 dirty/recovery 保护。真实工作流覆盖 Undo/Redo、dirty、
+  save/reopen、readonly、stale/late、selection invalidation 与 helper disconnect/restart；独立 ODF oracle
+  验证 restart/continue/remove 身份。
+- `writer-formatting` 完整 suite **94/94**，Shared Core Smoke **11/11**；exact-source Classic QML 三项
+  **5/5**。共享高风险注册 CTest **17/18**；唯一失败仍为未改动且已 PARKED 的 Qt Quick Save As picker，
+  其余 runtime/render/logic/input/accessibility/compiled smoke 均通过。未 skip、删除断言或重试覆盖失败。
+- Core 不发布 previous-list availability callback，且单一列表 Continue 仍会增加 history；精确可用性记为
+  **DEFERRED P2**。nested/custom/protected list 管理继续 PARTIAL。固定 Reviewer 按 Product Batch cadence
+  **REVIEW_PENDING**；它不阻塞后续独立 READY 产品工作。
 
 - Classic File > Close bounded v1 复用 `DocumentSession::close()`、document epoch、helper close 与既有
   Save / Discard / Cancel 保护；无文档时原菜单行禁用，dirty Cancel 保留 epoch/Undo/源字节，Save 确认后
@@ -123,8 +117,14 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer list structure and continuity become genuinely usable（PARTIAL / native
+**Active Milestone：Writer language state and selection become genuinely usable（PARTIAL / native
 contract preflight READY）。**
+
+**刚完成 Milestone：Writer list structure and continuity become genuinely usable（bounded machine v1）。**
+既有 default bullets/numbering 与本次 No List、Restart Numbering、Add to List 已组成 ordinary Classic
+workflow；typed state、history、dirty、save/reopen、readonly、stale/helper 与实际 UI 均已闭合。精确
+previous-list availability 是 DEFERRED P2，nested/custom/protected lists 继续 Advanced / PARTIAL，不用
+90→95 阻塞新的语言能力 0→70。固定 Reviewer Product Batch 复核 **REVIEW_PENDING**。
 
 **Current Product Batch：common content insertion（Special Character + default TOC + Formula Object 已
 DONE；固定 Reviewer Product Batch 有界复核 PASS，视觉 NOT RUN）。**
@@ -152,8 +152,9 @@ LOK 既不暴露 live unsaved heading catalogue，也不能通过 `.uno:JumpToMa
 冒充真实工作流。随后 Page Style / orientation preflight 证明 pinned LOK 的 public
 `.uno:ToggleOrientation` 会在第一个 writable 调用中于 `doc_postUnoCommand()` 崩溃；官方 Classic
 `.uno:PageDialog` 仍没有可由 Qt 安全承载的 public action/state transport，因此该 Feature 也进入 PARKED。
-下一最高价值 READY 是列表连续性管理的 native typed-contract preflight，先闭合 No List、Restart
-Numbering 与 Continue Numbering 的真实 state/参数/history/save 边界，再决定最小 v1。
+下一最高价值 READY 是 Classic statusbar Language Status 与语言选择的 native typed-contract preflight：
+先固定 `.uno:LanguageStatus` 的 uniform/mixed/current selection state、scope prefix、typed value、history /
+dirty / save/reopen / readonly 与 helper 安全边界；不把 command-values catalogue 冒充当前 selection value。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -418,6 +419,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Writer Print typed dispatch | 官方 `PrintOptions` 参数与 25.8.3.2 handler 已固定；两个受控 90 秒 LOK 调用均超时且无输出文件/打印队列任务；获得可重复完成回执的虚拟打印机或可靠 LOK file-print contract 时恢复 |
 | PARKED | Writer heading outline / Navigator | 固定源码与 pinned runtime 证明 public LOK 不支持实时 heading catalogue；`.uno:JumpToMark` 对两个真实 `name|outline` 目标均 `success=false` 且 caret/geometry 不移动。获得包含 text/level/stable identity 的 live catalogue 与可独立确认 caret/geometry 的稳定 native navigation contract 时恢复 |
 | PARKED / P0 native crash | Writer Page Style / orientation | 官方 Classic 入口是 `.uno:PageDialog`；pinned LOK 专用 `.uno:ToggleOrientation` 在第一个 writable 调用中于 `doc_postUnoCommand()` SIGSEGV，尚未到 Undo/readonly/save 阶段。pinned/upstream public LOK 不再在 tiled/headless Writer context 崩溃，并提供可验证 writable/readonly/history/save 契约，或出现受支持的 bounded PageDialog action transport 时恢复 |
+| DEFERRED P2 | Continue Numbering 精确 previous-list availability | Core 未发布 previous-list callback，单一列表中 Continue 也会增加 history；v1 只在 observed current list context 启用。获得权威 prior-list identity/availability state 时恢复精度工作 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
@@ -484,8 +486,12 @@ Formula 同时修复了 active native editor 的共享 Close/shutdown P1 生命�
 fixed Reviewer 文字/源码复核支持限定 PASS，未发现 P0/P1，并明确视觉 **NOT RUN**。Writer heading
 outline/Navigator preflight 已以 fixed source 与真实 runtime 证明 live catalogue 和 stable navigation 两项必要
 contract 均缺失，已 PARKED，不写 ODT parser 或 VCL fixture 伪实现。Page Style / orientation preflight
-也已确认 public LOK 专用入口在第一个 writable 调用中崩溃，不能接入产品；当前 READY 切换为列表
-连续性管理 native typed-contract preflight。该方向复用现有真实 bullets/numbering 基础设施，但必须先固定
-Restart / Continue / No List 的 state、参数与保存身份，不能只增加菜单外观。
+也已确认 public LOK 专用入口在第一个 writable 调用中崩溃，不能接入产品。列表连续性现以 source
+`2e3babb` 闭合 No List / Restart / Continue 的 bounded machine v1；精确 previous-list availability 留作
+DEFERRED P2，不把当前能力从 90→95 的复杂精度置于新能力 0→70 之前。固定 Reviewer cadence 已到触发点，
+当前为 **REVIEW_PENDING**；Reviewer 不可用时继续产品工作。下一 READY 是 Classic statusbar Language
+Status + language selection typed-contract preflight，因为拼写/语言工具仍是前三大产品瓶颈，并已有真实
+uniform/mixed callback 证据可复用；必须先固定 current/paragraph/default scope 与实际 mutation value，不能
+把 language catalogue 冒充 selection state。
 Print 因真实 stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续
 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

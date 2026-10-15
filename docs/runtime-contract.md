@@ -812,3 +812,25 @@ readonly dispatch and save/reopen had not run. The application therefore does no
 shortcut or a guessed `PageDialog` adapter. This Feature remains PARKED until public LOK provides a non-crashing
 typed orientation mutation with verifiable readonly/history/save behavior, or a supported bounded PageDialog
 action transport becomes available.
+
+### Guarded list continuity management
+
+`removeList(expectedEpoch, expectedContextGeneration)`、
+`restartNumbering(expectedEpoch, expectedContextGeneration)` 与
+`continueNumbering(expectedEpoch, expectedContextGeneration)` 是 bounded list management v1 的三个应用
+mutation 入口。固定 Writer 25.8.3.2 的菜单、SDI、handler 与真实 runtime 共同确认其命令分别为无参数
+`.uno:RemoveBullets`、带精确 `NumberingStart:boolean=true` 的 `.uno:NumberingStart` 和无参数
+`.uno:ContinueNumbering`。generic raw dispatch 在应用和 helper 两层拒绝这三条命令，不能绕过 typed guard。
+
+session 与 worker 分别要求 current document epoch、context generation、writable native view、fresh paragraph /
+caret / native selection、已观察到的 bullet 或 numbering state，以及单一 pending list intent。原生 boolean
+receipt 对这些命令不是权威完成信号：只有匹配 ticket 后 Undo count 精确增加一条才确认 mutation；history、
+paragraph、caret 与 selection 都不变时，只撤销本 intent 的 edit generation；timeout、transport loss 或歧义
+变化继续保留 dirty/recovery 保护。helper disconnect 会清除 native in-flight 状态，late result 不能满足新
+epoch 或 context 的请求。
+
+真实 Writer 测试覆盖 No List、Restart Numbering、Add to List、Undo/Redo、dirty、save/reopen、readonly、
+stale/late、selection invalidation、helper crash/restart 与独立 ODF list oracle。Core 没有发布“前面存在可合并
+列表”的 callback，且在只有单一列表时 dispatch Continue 仍会增加 history；因此 v1 只在当前原生 list
+context 中启用该入口，不把其可用性描述成精确的 previous-list 判定。这个 **DEFERRED P2** 精度边界不阻塞
+普通列表连续性工作流；nested/custom/protected list 管理继续 PARTIAL。
