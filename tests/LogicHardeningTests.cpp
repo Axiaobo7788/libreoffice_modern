@@ -193,6 +193,15 @@ private slots:
              (QJsonObject{{"type", "string"}, {"value", "替换 Beta"}}));
     QCOMPARE(replaceArgs.value("SearchItem.Backward").toObject().value("value"),
              QJsonValue(true));
+    const auto replaceAllArgs = QJsonDocument::fromJson(
+        lm::literalReplaceAllArguments("中文 alpha", "替换 Beta", false))
+                                    .object();
+    QCOMPARE(replaceAllArgs.value("SearchItem.Command").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 3}}));
+    QCOMPARE(replaceAllArgs.value("SearchItem.Backward").toObject().value("value"),
+             QJsonValue(false));
+    QCOMPARE(replaceAllArgs.value("SearchItem.ReplaceString").toObject(),
+             (QJsonObject{{"type", "string"}, {"value", "替换 Beta"}}));
     QVERIFY(lm::literalReplaceArguments({}, "replacement", false, false)
                 .isEmpty());
     QVERIFY(lm::literalReplaceArguments("query", QString(1025, 'x'),
@@ -263,6 +272,39 @@ private slots:
     QVERIFY(finished.last()[6].toString().contains("Malformed"));
     QVERIFY(!session->literalReplacePending());
     QVERIFY(!session->literalReplaceAvailable());
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    session->close(true);
+  }
+  void literalReplaceAllMalformedReceipt() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("search validation.odt"));
+    barrier();
+    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto intent = session->markEdited();
+    session->m_literalReplaceIntent = intent;
+    session->m_literalReplaceAll = true;
+    session->m_literalReplaceSearch = "alpha";
+    session->m_literalReplaceMatchCase = false;
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::literalReplaceAllFinished);
+    emit session->m_engine->literalReplaceResult(
+        epoch - 1, intent, 0, true, false, {}, {}, {});
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent + 1, 0, true, false, {}, {}, {});
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent, 1, true, false, {}, {}, {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->literalReplacePending());
+    // Replace All never returns next-match geometry. An injected continuation
+    // claim cannot prove the mutation boundary and must preserve dirty-unknown.
+    emit session->m_engine->literalReplaceResult(
+        epoch, intent, 0, true, true, "alpha", QRectF(1, 1, 20, 20), {});
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(finished.last()[2].toString().contains("Malformed"));
+    QVERIFY(!session->literalReplacePending());
+    QVERIFY(!session->literalReplaceAllAvailable());
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
     session->close(true);
   }

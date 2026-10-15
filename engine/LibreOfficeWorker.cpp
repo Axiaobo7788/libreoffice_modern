@@ -207,10 +207,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   auto *search = c->engine;
   if (search->m_searchTicket) {
     const QByteArray bytes(payload ? payload : "");
-    if (type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
+    if (!search->m_literalReplaceAll &&
+        type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
       if (QString::fromUtf8(bytes) != search->m_searchText) search->finishLiteralSearch("Unexpected Find result identity");
       else search->m_searchNotFound = true;
-    } else if (type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
+    } else if (!search->m_literalReplaceAll &&
+               type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
       if (literalSearchRectangle(bytes, search->m_searchText).isEmpty()) search->finishLiteralSearch("Unsupported Find result geometry");
       else {
         search->m_searchPayload = bytes;
@@ -233,13 +235,15 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   }
   if (search->m_literalReplaceIntent) {
     const QByteArray bytes(payload ? payload : "");
-    if (type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
+    if (!search->m_literalReplaceAll &&
+        type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
       if (QString::fromUtf8(bytes) != search->m_literalReplaceText)
         search->finishLiteralReplace(
             "Unexpected replacement continuation identity");
       else
         search->m_literalReplaceNotFound = true;
-    } else if (type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
+    } else if (!search->m_literalReplaceAll &&
+               type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
       const auto rectangle =
           literalSearchRectangle(bytes, search->m_literalReplaceText);
       if (rectangle.isEmpty()) {
@@ -259,7 +263,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         free(selected);
         free(mime);
       }
-    } else if (type == LOK_CALLBACK_TEXT_SELECTION) {
+    } else if (!search->m_literalReplaceAll &&
+               type == LOK_CALLBACK_TEXT_SELECTION) {
       // Writer Command=2 (replace current and find next) reports the next
       // match through its ordinary text-selection callback, not through
       // SEARCH_RESULT_SELECTION. Bind the page geometry to the bounded native
@@ -299,10 +304,24 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           search->m_literalReplaceReceipt = true;
           search->m_literalReplaceReceiptSuccess =
               result.value("success").toBool();
+          if (search->m_literalReplaceAll &&
+              !search->m_literalReplaceFinishQueued) {
+            search->m_literalReplaceFinishQueued = true;
+            const auto epoch = search->m_epoch;
+            const auto intent = search->m_literalReplaceIntent;
+            QMetaObject::invokeMethod(search, [search, epoch, intent] {
+              search->enqueue([search, epoch, intent] {
+                if (search->m_epoch == epoch &&
+                    search->m_literalReplaceIntent == intent)
+                  search->finishLiteralReplace();
+              });
+            });
+          }
         }
       }
     }
-    if (search->m_literalReplaceIntent && search->m_literalReplaceReceipt &&
+    if (!search->m_literalReplaceAll && search->m_literalReplaceIntent &&
+        search->m_literalReplaceReceipt &&
         (search->m_literalReplaceNotFound ||
          !search->m_literalReplaceRectangle.isEmpty()))
       search->finishLiteralReplace();
@@ -957,7 +976,8 @@ void LibreOfficeWorker::close() {
   m_literalReplaceReceipt = m_literalReplaceReceiptSuccess =
       m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = false;
-  m_literalReplaceBlocked = false;
+  m_literalReplaceBlocked = m_literalReplaceAll =
+      m_literalReplaceFinishQueued = false;
   m_tableSelectionDeadline->stop();
   m_tableSelectionTicket = 0; m_tableSelectionReceipt = false;
   m_tableSelectionCommand.clear();
@@ -2227,6 +2247,51 @@ QString LibreOfficeWorker::literalReplaceContextError(
     return "The native selection no longer matches the completed Find result";
   return {};
 }
+QString LibreOfficeWorker::literalReplaceAllContextError(
+    const QString &expected, int cursor, int anchor, quint64 epoch) const {
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || expected.size() > 65536 || cursor < 0 ||
+      anchor < 0 || cursor > expected.size() || anchor > expected.size() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return "Replace All requires the current native text context";
+  const int selectionType = d->pClass->getSelectionType(d);
+  if (selectionType != LOK_SELTYPE_NONE && selectionType != LOK_SELTYPE_TEXT)
+    return "Replace All requires text rather than an object selection";
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object()
+                            .value("success");
+  free(raw);
+  // The pinned Core accepts raw REPLACE_ALL even for a LoadReadonly document;
+  // this native check is a required safety boundary, not redundant UI state.
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Replace All requires a native document that was not loaded read-only";
+  if (!m_imageViewWritable)
+    return "Replace All requires a verified editable view";
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context =
+      QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const bool collapsed = selectionType == LOK_SELTYPE_NONE && startOk &&
+      endOk && anchor == cursor &&
+      ((start == -1 && end == -1) || (start == cursor && end == cursor));
+  const bool selection = selectionType == LOK_SELTYPE_TEXT && startOk &&
+      endOk && anchor != cursor && start == anchor && end == cursor;
+  if (!context.contains("content") ||
+      context.value("content").toString() != expected ||
+      d->pClass->getA11yCaretPosition(d) != cursor ||
+      (!collapsed && !selection))
+    return "The native text context changed before Replace All";
+  return {};
+}
 void LibreOfficeWorker::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
@@ -2271,7 +2336,58 @@ void LibreOfficeWorker::replaceCurrentLiteral(
   m_literalReplaceReceipt = m_literalReplaceReceiptSuccess = false;
   m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = matchCase;
+  m_literalReplaceAll = m_literalReplaceFinishQueued = false;
   m_literalReplaceDeadline->start(10000);
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
+}
+void LibreOfficeWorker::replaceAllLiteral(
+    const QString &text, const QString &replacement, bool matchCase,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Literal Replace All rejected before mutation");
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, reason);
+  };
+  if (!intent || !contextGeneration || !validLiteralSearch(text) ||
+      !validLiteralReplacement(replacement) ||
+      (matchCase && replacement == text) || m_literalReplaceIntent ||
+      m_literalReplaceBlocked || m_searchTicket || m_pageTicket) {
+    reject("Replace All is unavailable for this request");
+    return;
+  }
+  if (const auto error =
+          literalReplaceAllContextError(expectedText, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  const auto arguments =
+      literalReplaceAllArguments(text, replacement, matchCase);
+  if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
+    reject("Replace All could not establish native history state");
+    return;
+  }
+  m_literalReplaceIntent = intent;
+  m_literalReplaceMatchTicket = 0;
+  m_literalReplaceText = text;
+  m_literalReplaceExpectedSelection.clear();
+  m_literalReplaceSelected.clear();
+  m_literalReplaceRectangle = {};
+  m_literalReplaceParagraphBefore = paragraphSnapshot();
+  m_literalReplaceUndoBefore = undoBefore;
+  m_literalReplaceRedoBefore = redoBefore;
+  m_literalReplaceReceipt = m_literalReplaceReceiptSuccess = false;
+  m_literalReplaceNotFound = false;
+  m_literalReplaceMatchCase = matchCase;
+  m_literalReplaceAll = true;
+  m_literalReplaceFinishQueued = false;
+  m_literalReplaceDeadline->start(30000);
   invalidateGraphicContext();
   invalidateTableTextContext();
   m_document->pClass->postUnoCommand(
@@ -2282,6 +2398,41 @@ void LibreOfficeWorker::finishLiteralReplace(const QString &failure) {
   const auto epoch = m_epoch;
   const auto intent = m_literalReplaceIntent;
   const auto matchTicket = m_literalReplaceMatchTicket;
+  if (m_literalReplaceAll) {
+    const int undoAfter = historyCount(false);
+    const int redoAfter = historyCount(true);
+    const bool replaced = failure.isEmpty() && m_literalReplaceReceipt &&
+        m_literalReplaceReceiptSuccess && m_literalReplaceUndoBefore >= 0 &&
+        undoAfter == m_literalReplaceUndoBefore + 1 && redoAfter == 0;
+    const bool unchanged = failure.isEmpty() && m_literalReplaceReceipt &&
+        !m_literalReplaceReceiptSuccess &&
+        undoAfter == m_literalReplaceUndoBefore &&
+        redoAfter == m_literalReplaceRedoBefore &&
+        paragraphSnapshot() == m_literalReplaceParagraphBefore;
+    QString error = failure;
+    if (error.isEmpty() && !replaced && !unchanged)
+      error = "LibreOffice did not confirm a bounded Replace All result; unsaved state remains protected";
+    if (unchanged)
+      emit editUnchanged(epoch, intent, "Replace All found no matching text");
+    m_literalReplaceDeadline->stop();
+    m_literalReplaceIntent = m_literalReplaceMatchTicket = 0;
+    m_literalReplaceText.clear();
+    m_literalReplaceSelected.clear();
+    m_literalReplaceExpectedSelection.clear();
+    m_literalReplaceParagraphBefore.clear();
+    m_literalReplaceRectangle = {};
+    m_literalReplaceUndoBefore = m_literalReplaceRedoBefore = -1;
+    m_literalReplaceReceipt = m_literalReplaceReceiptSuccess =
+        m_literalReplaceNotFound = false;
+    m_literalReplaceMatchCase = false;
+    m_literalReplaceAll = m_literalReplaceFinishQueued = false;
+    if (!error.isEmpty() &&
+        (error.contains("timed out") || error.contains("did not confirm")))
+      m_literalReplaceBlocked = true;
+    emit literalReplaceResult(epoch, intent, 0, replaced, false, {}, {},
+                              error);
+    return;
+  }
   const auto rectangle = m_literalReplaceRectangle;
   const bool foundNext = !m_literalReplaceNotFound && !rectangle.isEmpty();
   const int undoAfter = historyCount(false);
@@ -2330,6 +2481,7 @@ void LibreOfficeWorker::finishLiteralReplace(const QString &failure) {
   m_literalReplaceReceipt = m_literalReplaceReceiptSuccess =
       m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = false;
+  m_literalReplaceAll = m_literalReplaceFinishQueued = false;
   if (!error.isEmpty() && error.contains("timed out"))
     m_literalReplaceBlocked = true;
   emit literalReplaceResult(epoch, intent, matchTicket, replaced,

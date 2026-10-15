@@ -333,16 +333,27 @@ int main(int argc, char **argv) {
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong());
                 break;
               case Message::LiteralReplace:
-                worker->replaceCurrentLiteral(
-                    data.value("text").toString(),
-                    data.value("replacement").toString(),
-                    data.value("backward").toBool(),
-                    data.value("matchCase").toBool(),
-                    data.value("expectedText").toString(),
-                    data.value("cursor").toInt(), data.value("anchor").toInt(),
-                    data.value("expectedSelection").toString(), e,
-                    data.value("intent").toULongLong(),
-                    data.value("matchTicket").toULongLong());
+                if (data.value("all").toBool())
+                  worker->replaceAllLiteral(
+                      data.value("text").toString(),
+                      data.value("replacement").toString(),
+                      data.value("matchCase").toBool(),
+                      data.value("expectedText").toString(),
+                      data.value("cursor").toInt(),
+                      data.value("anchor").toInt(),
+                      data.value("generation").toULongLong(), e,
+                      data.value("intent").toULongLong());
+                else
+                  worker->replaceCurrentLiteral(
+                      data.value("text").toString(),
+                      data.value("replacement").toString(),
+                      data.value("backward").toBool(),
+                      data.value("matchCase").toBool(),
+                      data.value("expectedText").toString(),
+                      data.value("cursor").toInt(), data.value("anchor").toInt(),
+                      data.value("expectedSelection").toString(), e,
+                      data.value("intent").toULongLong(),
+                      data.value("matchTicket").toULongLong());
                 break;
               case Message::Key:
                 worker->key(data.value("type").toInt(),

@@ -61,6 +61,10 @@ public:
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
                              quint64 matchTicket);
+  void replaceAllLiteral(const QString &text, const QString &replacement,
+                         bool matchCase, const QString &expectedText,
+                         int cursor, int anchor, quint64 contextGeneration,
+                         quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
@@ -164,6 +168,8 @@ private:
                                      int anchor,
                                      const QString &expectedSelection,
                                      quint64 epoch) const;
+  QString literalReplaceAllContextError(const QString &expected, int cursor,
+                                        int anchor, quint64 epoch) const;
   quint64 m_literalReplaceIntent = 0, m_literalReplaceMatchTicket = 0;
   QString m_literalReplaceText;
   QString m_literalReplaceSelected, m_literalReplaceExpectedSelection;
@@ -172,7 +178,8 @@ private:
   int m_literalReplaceUndoBefore = -1, m_literalReplaceRedoBefore = -1;
   bool m_literalReplaceReceipt = false, m_literalReplaceReceiptSuccess = false;
   bool m_literalReplaceNotFound = false, m_literalReplaceMatchCase = false;
-  bool m_literalReplaceBlocked = false;
+  bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
+  bool m_literalReplaceFinishQueued = false;
   QTimer *m_literalReplaceDeadline = nullptr;
   void finishBookmarkInsertion();
   bool m_bookmarkEnabled = false, m_bookmarkReceiptPending = false;

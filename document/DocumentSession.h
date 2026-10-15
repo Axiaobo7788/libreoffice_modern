@@ -25,6 +25,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
   Q_PROPERTY(bool literalReplaceAvailable READ literalReplaceAvailable NOTIFY changed)
+  Q_PROPERTY(bool literalReplaceAllAvailable READ literalReplaceAllAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplacePending READ literalReplacePending NOTIFY changed)
   Q_PROPERTY(QString literalReplaceError READ literalReplaceError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
@@ -133,6 +134,7 @@ public:
   QString findError() const { return m_findError; }
   bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
   bool literalReplaceAvailable() const;
+  bool literalReplaceAllAvailable() const;
   QString literalReplaceError() const { return m_literalReplaceError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
@@ -230,6 +232,9 @@ public:
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedFindMatchTicket,
       quint64 expectedContextGeneration);
+  Q_INVOKABLE bool replaceAllLiteral(
+      const QString &text, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -385,6 +390,7 @@ signals:
                               bool replaced, bool foundNext,
                               QString selected, QRectF rectangle,
                               QString error);
+  void literalReplaceAllFinished(quint64 epoch, bool replaced, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -409,7 +415,7 @@ private:
   quint64 m_literalReplaceIntent = 0, m_literalReplaceSourceMatchTicket = 0;
   QString m_literalReplaceSearch, m_literalReplacement, m_literalReplaceError;
   bool m_literalReplaceBackward = false, m_literalReplaceMatchCase = false;
-  bool m_literalReplaceBlocked = false;
+  bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
   QTimer *m_literalReplaceDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;

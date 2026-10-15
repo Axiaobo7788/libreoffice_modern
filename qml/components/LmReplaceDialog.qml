@@ -14,6 +14,7 @@ LmDialog {
     property double requestEpoch: -1
     property double pendingFindTicket: 0
     property double pendingReplaceMatchTicket: 0
+    property bool pendingReplaceAll: false
     property string pendingReplaceQuery: ""
     property string pendingReplacementText: ""
     property bool pendingReplaceMatchCase: false
@@ -26,20 +27,30 @@ LmDialog {
                                                 && documentSession.ready
     readonly property bool findReady: contextCurrent && !pendingFindTicket
                                       && !pendingReplaceMatchTicket
+                                      && !pendingReplaceAll
                                       && documentSession.findAvailable
                                       && findText.text.length > 0
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
+                                         && !pendingReplaceAll
                                          && documentSession.literalReplaceAvailable
                                          && lastFindQuery === findText.text
                                          && lastFindMatchCase === matchCase.checked
                                          && matchedText.length > 0
                                          && replacementText.text !== matchedText
+    readonly property bool replaceAllReady: contextCurrent && !pendingFindTicket
+                                            && !pendingReplaceMatchTicket
+                                            && !pendingReplaceAll
+                                            && documentSession.literalReplaceAllAvailable
+                                            && findText.text.length > 0
+                                            && (!matchCase.checked
+                                                || replacementText.text !== findText.text)
 
     function prepare(query, caseSensitive, selected, epoch) {
         requestEpoch = epoch
         pendingFindTicket = 0
         pendingReplaceMatchTicket = 0
+        pendingReplaceAll = false
         pendingReplaceQuery = ""
         pendingReplacementText = ""
         pendingReplaceMatchCase = false
@@ -93,9 +104,25 @@ LmDialog {
         }
     }
 
+    function replaceAll() {
+        if (!replaceAllReady) return
+        if (documentSession.replaceAllLiteral(
+                findText.text, replacementText.text, matchCase.checked,
+                requestEpoch, documentSession.textContextGeneration)) {
+            pendingReplaceAll = true
+            pendingReplaceQuery = findText.text
+            pendingReplacementText = replacementText.text
+            pendingReplaceMatchCase = matchCase.checked
+            resultText = ""
+        } else {
+            resultText = documentSession.literalReplaceError
+        }
+    }
+
     onClosed: {
         pendingFindTicket = 0
         pendingReplaceMatchTicket = 0
+        pendingReplaceAll = false
         pendingReplaceQuery = ""
         pendingReplacementText = ""
         pendingReplaceMatchCase = false
@@ -143,6 +170,27 @@ LmDialog {
                              "已替换当前匹配；已选中下一处")
                 : LmTheme.tr("Match replaced; no further match",
                              "已替换当前匹配；没有更多结果"))
+        }
+        function onLiteralReplaceAllFinished(epoch, replaced, error) {
+            if (!root.visible || epoch !== root.requestEpoch
+                    || !root.pendingReplaceAll) return
+            root.pendingReplaceAll = false
+            if (findText.text !== root.pendingReplaceQuery
+                    || replacementText.text !== root.pendingReplacementText
+                    || matchCase.checked !== root.pendingReplaceMatchCase) {
+                root.pendingReplaceQuery = ""
+                root.pendingReplacementText = ""
+                root.pendingReplaceMatchCase = false
+                root.clearCompletedMatch()
+                return
+            }
+            root.pendingReplaceQuery = ""
+            root.pendingReplacementText = ""
+            root.pendingReplaceMatchCase = false
+            root.clearCompletedMatch()
+            root.resultText = error || (replaced
+                ? LmTheme.tr("All matches replaced", "已替换全部匹配内容")
+                : LmTheme.tr("Search key not found", "未找到查找内容"))
         }
     }
 
@@ -232,8 +280,15 @@ LmDialog {
             LmButton {
                 objectName: "replaceAllReference"
                 text: LmTheme.tr("Replace All", "全部替换")
-                enabled: false
-                Accessible.description: LmTheme.tr("Not implemented", "尚未实现")
+                enabled: root.replaceAllReady
+                Accessible.name: text
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                onClicked: root.replaceAll()
             }
             LmButton {
                 objectName: "replaceClose"

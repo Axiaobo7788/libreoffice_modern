@@ -537,6 +537,140 @@ private slots:
     QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
   }
+  void literalReplaceAllWorkflow() {
+    open("search validation.odt");
+    const auto source = owned;
+    const auto originalText =
+        QStringLiteral("Alpha alpha 中文查找 Alpha omega 中文查找.");
+    const auto replacedText =
+        QStringLiteral("Alpha alpha 已替换 Alpha omega 已替换.");
+    QCOMPARE(session->surroundingText(), originalText);
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceAllFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->replaceAllLiteral(
+        "中文查找", "已替换", true, epoch - 1, generation));
+    QVERIFY(!session->replaceAllLiteral(
+        "中文查找", "已替换", true, epoch, generation + 1));
+    QVERIFY(!session->replaceAllLiteral(
+        "same", "same", true, epoch, generation));
+    session->command(
+        ".uno:ExecuteSearch",
+        R"({"SearchItem.Command":{"type":"short","value":3}})");
+    QVERIFY(!session->dirty() && !session->literalReplacePending());
+
+    QStringList snapshots;
+    const auto snapshot = [&](const QString &phase) {
+      const auto path = work.path() + "/replace-all-" + phase + ".odt";
+      QVERIFY(QFile::copy(source, path));
+      snapshots.append(path);
+    };
+    snapshot("baseline");
+    QVERIFY(session->replaceAllLiteral(
+        "中文查找", "已替换", true, epoch, generation));
+    QVERIFY(session->literalReplacePending() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 35000);
+    QVERIFY2(replaced.last()[1].toBool(),
+             qPrintable(replaced.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), replacedText);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE(session->surroundingText(), originalText);
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("undo");
+
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(session->surroundingText(), replacedText);
+    QTRY_VERIFY(session->dirty());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("redo");
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QCOMPARE(session->surroundingText(), replacedText);
+    QVERIFY(!session->dirty());
+    snapshot("reopened");
+    QProcess oracle;
+    QStringList arguments{QStringLiteral(
+        LM_TEST_SCRIPTS "/verify_literal_replace_all.py")};
+    arguments.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), arguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto beforeMissing = replaced.size();
+    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    QVERIFY(session->replaceAllLiteral(
+        "NO_MATCH_REPLACE_ALL_37B9", "BAD", true,
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), beforeMissing + 1, 35000);
+    QVERIFY(!replaced.last()[1].toBool() &&
+            replaced.last()[2].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(session->surroundingText(), replacedText);
+
+    const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath("readonly search.odt");
+    QFile readOnlyFile(readOnly); QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    const auto readOnlyBytes = readOnlyFile.readAll(); readOnlyFile.close();
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly() && !session->literalReplaceAllAvailable());
+    QVERIFY(!session->replaceAllLiteral(
+        "alpha", "BLOCKED", false, session->documentEpoch(),
+        session->textContextGeneration()));
+    session->command(
+        ".uno:ExecuteSearch",
+        R"({"SearchItem.Command":{"type":"short","value":3}})");
+    QVERIFY(!session->dirty() && !session->literalReplacePending());
+    QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
+  }
+  void literalReplaceAllCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("search validation.odt");
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceAllFinished);
+    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QVERIFY(session->replaceAllLiteral(
+        "中文查找", "已替换", true, session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->literalReplacePending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(replaced.size(), 1);
+    QVERIFY(!replaced.last()[1].toBool() &&
+            !replaced.last()[2].toString().isEmpty());
+    QVERIFY(!session->literalReplacePending() &&
+            !session->literalReplaceAllAvailable() && session->dirty());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), sourceBytes);
+#endif
+  }
   void literalReplaceLastMatchAndSelectionInvalidation() {
     open("search validation.odt");
     QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);

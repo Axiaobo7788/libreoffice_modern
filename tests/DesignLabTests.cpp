@@ -1528,7 +1528,9 @@ private slots:
     QTRY_VERIFY(bar && bar->isVisible() && query && query->hasActiveFocus());
     QGuiApplication::clipboard()->setText("alpha"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
     QTRY_COMPARE(query->property("text").toString(),QString("alpha"));
-    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),replaced(session.get(),&lm::DocumentSession::literalReplaceFinished);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),
+        replaced(session.get(),&lm::DocumentSession::literalReplaceFinished),
+        replacedAll(session.get(),&lm::DocumentSession::literalReplaceAllFinished);
     QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
     QVERIFY(found.last()[2].toBool() && found.last()[5].toString().isEmpty());
     auto *entry=findItem("find-replace"); QVERIFY(entry && entry->isEnabled());
@@ -1541,7 +1543,8 @@ private slots:
     QVERIFY(findText && replacement && findNext && replace && replaceAll && close);
     QCOMPARE(findText->property("text").toString(),QString("alpha"));
     QTRY_VERIFY(replacement->hasActiveFocus()); QVERIFY(findNext->isEnabled());
-    QVERIFY(!replaceAll->isEnabled());
+    if(readonly) QVERIFY(!replaceAll->isEnabled());
+    else QTRY_VERIFY(replaceAll->isEnabled());
     for(auto *item:{findText,replacement,findNext,replace,replaceAll,close}) {
       auto *accessible=QAccessible::queryAccessibleInterface(item); QVERIFY(accessible);
       QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
@@ -1550,14 +1553,18 @@ private slots:
     QTRY_COMPARE(replacement->property("text").toString(),QString("BETA"));
     if(readonly) {
       QVERIFY(!session->literalReplaceAvailable() && !replace->isEnabled());
+      QVERIFY(!session->literalReplaceAllAvailable() && !replaceAll->isEnabled());
       capture("classic-literal-replace-readonly-"+name);
       replace->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
-      QCoreApplication::processEvents(); QVERIFY(replaced.isEmpty() && !session->dirty());
+      replaceAll->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
+      QCoreApplication::processEvents();
+      QVERIFY(replaced.isEmpty() && replacedAll.isEmpty() && !session->dirty());
       QCOMPARE(bytes(source),original); QTest::keyClick(window,Qt::Key_Escape);
       QTRY_VERIFY(!dialog->property("visible").toBool() && query->hasActiveFocus());
       return;
     }
     QTRY_VERIFY(session->literalReplaceAvailable() && replace->isEnabled());
+    QTRY_VERIFY(session->literalReplaceAllAvailable() && replaceAll->isEnabled());
     capture("classic-literal-replace-open-"+name);
     replace->forceActiveFocus();
     if(width>=1280)pressRenderedButton(replace);else QTest::keyClick(window,Qt::Key_Return);
@@ -1566,6 +1573,37 @@ private slots:
     QVERIFY(replaced.last()[3].toBool()); QTRY_VERIFY(session->dirty());
     QTRY_VERIFY(findItem("replaceResultLabel")->property("text").toString().contains(language=="zh"?QString("已替换"):QString("replaced"),Qt::CaseInsensitive));
     capture("classic-literal-replace-result-"+name);
+    QTest::keyClick(window,Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && query->hasActiveFocus());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+    QCOMPARE(bytes(source),original);
+
+    query->forceActiveFocus(); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QGuiApplication::clipboard()->setText("中文查找");
+    QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(query->property("text").toString(),QString("中文查找"));
+    entry->forceActiveFocus();
+    if(width>=1280)pressRenderedButton(entry);else QTest::keyClick(window,Qt::Key_Space);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_COMPARE(findText->property("text").toString(),QString("中文查找"));
+    replacement->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("已替换");
+    QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(replacement->property("text").toString(),QString("已替换"));
+    QTRY_VERIFY(replaceAll->isEnabled());
+    replaceAll->forceActiveFocus();
+    if(width>=1280)pressRenderedButton(replaceAll);
+    else QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(),1,35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    QTRY_VERIFY(session->dirty());
+    QTRY_VERIFY(findItem("replaceResultLabel")->property("text").toString()
+                    .contains(language=="zh"?QString("全部"):QString("All"),
+                              Qt::CaseInsensitive));
+    capture("classic-literal-replace-all-result-"+name);
     QTest::keyClick(window,Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool() && query->hasActiveFocus());
     QTRY_VERIFY(commands->get("edit.undo")->enabled);
@@ -1584,7 +1622,9 @@ private slots:
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
     auto *query=findItem("find-query"); QTRY_VERIFY(query && query->hasActiveFocus());
     QGuiApplication::clipboard()->setText("alpha"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
-    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),replaced(session.get(),&lm::DocumentSession::literalReplaceFinished);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),
+        replaced(session.get(),&lm::DocumentSession::literalReplaceFinished),
+        replacedAll(session.get(),&lm::DocumentSession::literalReplaceAllFinished);
     QTest::keyClick(window,Qt::Key_Return); QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);
     auto *entry=findItem("find-replace"); QVERIFY(entry); pressRenderedButton(entry);
     auto *dialog=window->findChild<QObject *>("literalReplaceDialog");
@@ -1604,6 +1644,36 @@ private slots:
     QCOMPARE(findText->property("text").toString(),QString("omega"));
     QCOMPARE(findItem("replaceResultLabel")->property("text").toString(),QString());
     QVERIFY(!replace->isEnabled() && session->dirty());
+    QTest::keyClick(window,Qt::Key_Escape); QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+
+    query->forceActiveFocus(); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QGuiApplication::clipboard()->setText("中文查找"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(query->property("text").toString(),QString("中文查找"));
+    pressRenderedButton(entry); QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_COMPARE(findText->property("text").toString(),QString("中文查找"));
+    replacement->forceActiveFocus(); QGuiApplication::clipboard()->setText("已替换");
+    QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    auto *replaceAll=findItem("replaceAllReference");
+    QTRY_VERIFY(replaceAll && replaceAll->isEnabled());
+    const auto allPid=session->engineProcessId(); QVERIFY(allPid>0 && ::kill(allPid,SIGSTOP)==0);
+    bool allPaused=true;
+    auto allResume=qScopeGuard([&]{if(allPaused && session->engineProcessId()==allPid)::kill(allPid,SIGCONT);});
+    pressRenderedButton(replaceAll); QVERIFY(session->literalReplacePending());
+    findText->forceActiveFocus(); QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QGuiApplication::clipboard()->setText("omega"); QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QCOMPARE(findText->property("text").toString(),QString("omega"));
+    QVERIFY(::kill(allPid,SIGCONT)==0); allPaused=false;
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(),1,35000);
+    QVERIFY(replacedAll.last()[1].toBool() && replacedAll.last()[2].toString().isEmpty());
+    QTRY_VERIFY(!session->literalReplacePending());
+    QCOMPARE(findText->property("text").toString(),QString("omega"));
+    QCOMPARE(findItem("replaceResultLabel")->property("text").toString(),QString());
+    // Replace All is valid for the user's new query without a prior Find.
+    // The completed old request must stay unlabeled, while a new request may
+    // be issued explicitly for the edited fields.
+    QVERIFY(replaceAll->isEnabled() && session->dirty());
     QTest::keyClick(window,Qt::Key_Escape); QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo"));
     QTRY_VERIFY(!session->dirty());

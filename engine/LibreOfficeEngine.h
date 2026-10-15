@@ -59,6 +59,10 @@ public:
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
                              quint64 matchTicket);
+  void replaceAllLiteral(const QString &text, const QString &replacement,
+                         bool matchCase, const QString &expectedText,
+                         int cursor, int anchor, quint64 contextGeneration,
+                         quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,

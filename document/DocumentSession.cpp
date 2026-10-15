@@ -54,9 +54,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (!m_literalReplaceIntent) return;
     const auto epoch = m_epoch;
     const auto matchTicket = m_literalReplaceSourceMatchTicket;
+    const bool replaceAll = m_literalReplaceAll;
     m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
     m_literalReplaceSearch.clear(); m_literalReplacement.clear();
     m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+    m_literalReplaceAll = false;
     m_literalReplaceBlocked = true;
     m_literalReplaceError =
         "Literal replacement timed out; unsaved state remains protected";
@@ -64,9 +66,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_findMatchText.clear(); m_findMatchSelected.clear();
     m_findMatchAwaitingContext = false;
     emit changed();
-    if (epoch == m_epoch)
-      emit literalReplaceFinished(epoch, matchTicket, false, false, {}, {},
-                                  m_literalReplaceError);
+    if (epoch == m_epoch) {
+      if (replaceAll)
+        emit literalReplaceAllFinished(epoch, false, m_literalReplaceError);
+      else
+        emit literalReplaceFinished(epoch, matchTicket, false, false, {}, {},
+                                    m_literalReplaceError);
+    }
   });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
@@ -164,10 +170,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findBlocked = true; m_findError = error;
             const auto literalReplaceMatchTicket =
                 m_literalReplaceSourceMatchTicket;
+            const bool literalReplaceAll = m_literalReplaceAll;
             m_literalReplaceDeadline->stop();
             m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
             m_literalReplaceSearch.clear(); m_literalReplacement.clear();
             m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+            m_literalReplaceAll = false;
             m_literalReplaceBlocked = true; m_literalReplaceError = error;
             m_findMatchTicket = m_findMatchContextGeneration = 0;
             m_findMatchText.clear(); m_findMatchSelected.clear();
@@ -276,7 +284,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // Observers can reopen during a receipt. Finish failure state
             // before notifying them and keep the old target immutable.
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
-            if (literalReplaceMatchTicket)
+            if (literalReplaceAll)
+              emit literalReplaceAllFinished(epoch, false, error);
+            else if (literalReplaceMatchTicket)
               emit literalReplaceFinished(epoch, literalReplaceMatchTicket,
                                            false, false, {}, {}, error);
             if (tableSelectionTicket)
@@ -417,9 +427,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                  bool replaced, bool foundNext, const QString &selected,
                  const QRectF &rectangle, const QString &error) {
             if (epoch != m_epoch || !intent ||
-                intent != m_literalReplaceIntent || !matchTicket ||
-                matchTicket != m_literalReplaceSourceMatchTicket)
+                intent != m_literalReplaceIntent ||
+                (m_literalReplaceAll
+                     ? matchTicket != 0
+                     : (!matchTicket ||
+                        matchTicket != m_literalReplaceSourceMatchTicket)))
               return;
+            const bool replaceAll = m_literalReplaceAll;
             const bool geometryValid =
                 std::isfinite(rectangle.x()) &&
                 std::isfinite(rectangle.y()) &&
@@ -436,9 +450,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? geometryValid && !selected.isEmpty() &&
                       selected.size() <= 8192 && selectionMatchesQuery
                 : rectangle.isEmpty() && selected.isEmpty();
-            const bool shapeValid = error.size() <= 4096 && continuationValid &&
-                ((replaced && error.isEmpty()) ||
-                 (!replaced && !error.isEmpty()));
+            const bool resultValid = replaceAll
+                ? ((replaced && error.isEmpty()) || !replaced)
+                : ((replaced && error.isEmpty()) ||
+                   (!replaced && !error.isEmpty()));
+            const bool resultShape = replaceAll
+                ? !foundNext && selected.isEmpty() && rectangle.isEmpty()
+                : continuationValid;
+            const bool shapeValid = error.size() <= 4096 && resultShape &&
+                resultValid;
             const QString problem = shapeValid
                 ? error
                 : QStringLiteral("Malformed literal replacement result");
@@ -449,15 +469,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
             m_literalReplaceSearch.clear(); m_literalReplacement.clear();
             m_literalReplaceBackward = m_literalReplaceMatchCase = false;
+            m_literalReplaceAll = false;
             m_literalReplaceError = problem;
             m_literalReplaceBlocked = problem.startsWith("Malformed") ||
                 problem.contains("timed out") ||
                 problem.contains("did not confirm");
-            if (replaced && problem.isEmpty()) {
+            if (problem.isEmpty()) {
               m_unconfirmedEdits.remove(intent);
-              m_validatedHistoryBoundary = true;
+              if (replaced) m_validatedHistoryBoundary = true;
             }
-            m_findMatchTicket = replaced && problem.isEmpty() && foundNext
+            m_findMatchTicket = !replaceAll && replaced &&
+                problem.isEmpty() && foundNext
                 ? ++m_nextFindTicket : 0;
             m_findMatchText = m_findMatchTicket ? query : QString();
             m_findMatchSelected = m_findMatchTicket ? selected : QString();
@@ -471,15 +493,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_findMatchTicket && !m_findMatchContextGeneration;
             m_error = problem;
             emit changed();
-            if (epoch == m_epoch)
-              emit literalReplaceFinished(
-                  epoch, matchTicket, replaced && problem.isEmpty(),
-                  replaced && problem.isEmpty() && foundNext,
-                  replaced && problem.isEmpty() && foundNext ? selected
-                                                             : QString(),
-                  replaced && problem.isEmpty() && foundNext ? rectangle
-                                                             : QRectF(),
-                  problem);
+            if (epoch == m_epoch) {
+              if (replaceAll)
+                emit literalReplaceAllFinished(
+                    epoch, replaced && problem.isEmpty(), problem);
+              else
+                emit literalReplaceFinished(
+                    epoch, matchTicket, replaced && problem.isEmpty(),
+                    replaced && problem.isEmpty() && foundNext,
+                    replaced && problem.isEmpty() && foundNext ? selected
+                                                               : QString(),
+                    replaced && problem.isEmpty() && foundNext ? rectangle
+                                                               : QRectF(),
+                    problem);
+            }
           });
   connect(m_engine, &LibreOfficeEngine::tableSelectionResult, this,
           [this](quint64 epoch, quint64 ticket, bool selected,
@@ -1188,7 +1215,8 @@ void DocumentSession::resetDocument() {
   m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
   m_literalReplaceSearch.clear(); m_literalReplacement.clear();
   m_literalReplaceBackward = m_literalReplaceMatchCase = false;
-  m_literalReplaceError.clear(); m_literalReplaceBlocked = false;
+  m_literalReplaceError.clear();
+  m_literalReplaceBlocked = m_literalReplaceAll = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1798,6 +1826,14 @@ bool DocumentSession::literalReplaceAvailable() const {
       m_findMatchContextGeneration == m_textContextGeneration &&
       currentTextSelection() == m_findMatchSelected;
 }
+bool DocumentSession::literalReplaceAllAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired && !m_literalReplaceBlocked &&
+      !literalReplacePending() && !findPending() && !pageNavigationPending() &&
+      !reviewMutationPending() && !savePending() && !exportPending() &&
+      !m_graphicSelectionActive && textContextValid() &&
+      (m_contextNoSelection || textSelectionValid());
+}
 bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text)) {
     m_findError = "Find requires a current text document and a bounded nonempty literal query";
@@ -1846,6 +1882,7 @@ bool DocumentSession::replaceCurrentLiteral(
   m_literalReplacement = replacement;
   m_literalReplaceBackward = backward;
   m_literalReplaceMatchCase = matchCase;
+  m_literalReplaceAll = false;
   m_literalReplaceError.clear();
   const auto reservation = std::numeric_limits<quint64>::max();
   m_literalReplaceIntent = reservation;
@@ -1877,6 +1914,62 @@ bool DocumentSession::replaceCurrentLiteral(
         m_engine->replaceCurrentLiteral(
             text, replacement, backward, matchCase, context, cursor, anchor,
             selected, epoch, intent, matchTicket);
+      });
+  return true;
+}
+bool DocumentSession::replaceAllLiteral(
+    const QString &text, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
+      (matchCase && replacement == text) ||
+      !literalReplaceAllAvailable()) {
+    m_literalReplaceError =
+        "Replace All requires the current writable text context and bounded literal values";
+    emit changed();
+    return false;
+  }
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  m_literalReplaceSourceMatchTicket = 0;
+  m_literalReplaceSearch = text;
+  m_literalReplacement = replacement;
+  m_literalReplaceBackward = false;
+  m_literalReplaceMatchCase = matchCase;
+  m_literalReplaceAll = true;
+  m_literalReplaceError.clear();
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_literalReplaceIntent = reservation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_literalReplaceIntent != reservation)
+    return false;
+  m_literalReplaceIntent = intent;
+  emit changed();
+  if (epoch != m_epoch || intent != m_literalReplaceIntent ||
+      generation != m_textContextGeneration || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_literalReplaceIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_literalReplaceIntent = 0;
+      m_literalReplaceSearch.clear();
+      m_literalReplacement.clear();
+      m_literalReplaceMatchCase = m_literalReplaceAll = false;
+      m_literalReplaceError =
+          "The document context changed before Replace All was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_literalReplaceDeadline->start(45000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, text, replacement, matchCase, context, cursor, anchor,
+       generation, epoch, intent] {
+        m_engine->replaceAllLiteral(text, replacement, matchCase, context,
+                                    cursor, anchor, generation, epoch, intent);
       });
   return true;
 }

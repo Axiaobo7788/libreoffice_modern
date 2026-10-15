@@ -34,11 +34,15 @@ inline QByteArray literalSearchArguments(const QString &text, bool backward, boo
   property("UseAttrItemList", "boolean", false);
   return QJsonDocument(args).toJson(QJsonDocument::Compact);
 }
-inline QByteArray literalReplaceArguments(const QString &text,
-                                          const QString &replacement,
-                                          bool backward, bool matchCase) {
+inline QByteArray literalReplacementArguments(const QString &text,
+                                              const QString &replacement,
+                                              bool backward, bool matchCase,
+                                              int command) {
   if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
     return {};
+  // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
+  // boundary closed to every other search mode.
+  if (command != 2 && command != 3) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type,
                             QJsonValue value) {
@@ -51,12 +55,22 @@ inline QByteArray literalReplaceArguments(const QString &text,
   property("SearchItem.SearchFlags", "long", 0);
   property("SearchItem.TransliterateFlags", "long",
            (matchCase ? 0 : 0x100) | 0x40000000);
-  property("SearchItem.Command", "short", 2);
+  property("SearchItem.Command", "short", command);
   property("SearchItem.AlgorithmType", "short", 0);
   property("SearchItem.AlgorithmType2", "short", 1);
   property("SearchItem.SearchFormatted", "boolean", false);
   property("UseAttrItemList", "boolean", false);
   return QJsonDocument(args).toJson(QJsonDocument::Compact);
+}
+inline QByteArray literalReplaceArguments(const QString &text,
+                                          const QString &replacement,
+                                          bool backward, bool matchCase) {
+  return literalReplacementArguments(text, replacement, backward, matchCase, 2);
+}
+inline QByteArray literalReplaceAllArguments(const QString &text,
+                                             const QString &replacement,
+                                             bool matchCase) {
+  return literalReplacementArguments(text, replacement, false, matchCase, 3);
 }
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};

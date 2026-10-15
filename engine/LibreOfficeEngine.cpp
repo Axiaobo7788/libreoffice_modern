@@ -284,6 +284,24 @@ void LibreOfficeEngine::replaceCurrentLiteral(
         {"intent", QVariant::fromValue(intent)},
         {"matchTicket", QVariant::fromValue(matchTicket)}});
 }
+void LibreOfficeEngine::replaceAllLiteral(
+    const QString &text, const QString &replacement, bool matchCase,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Literal Replace All rejected before mutation: stale document");
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {},
+                              "The document changed before Replace All");
+    return;
+  }
+  send(Message::LiteralReplace,
+       {{"all", true}, {"text", text}, {"replacement", replacement},
+        {"matchCase", matchCase}, {"expectedText", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) { emit editUnchanged(epoch, intent, "Page break rejected before mutation: stale document"); return; }
   send(Message::Command, {{"uno", ".uno:InsertPagebreak"}, {"args", QByteArray()},
