@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `78f3cb21e74d0c71968f8db9e97e8923436b723b`（本地产品 checkpoint 待 FF push） |
+| origin/main | `78f3cb21e74d0c71968f8db9e97e8923436b723b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -24,7 +24,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证应用 source：`7ae835e50d367b4eb85fc6a6867ab025c0484318`；它把官方 Special Character
 身份接到有界 typed `.uno:InsertSymbol` 工作流。最新验证记录：
 `.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
-`0660bd4134b454f90abfa8fb0c424bb95434ea870ce42668195ba80df5bb444f`）。exact HEAD hosted
+`d514f977b3be42b138b41bfa1e0c450a5f4a5a2be41968e6b85757801b7e892f`）。exact HEAD hosted
 Static quality 在 push 前 **NOT RUN**。
 
 - 固定 25.8.3.2 源码确认 Insert 菜单使用 `.uno:InsertSymbol`，Standard toolbar controller 使用
@@ -35,8 +35,12 @@ Static quality 在 push 前 **NOT RUN**。
   insertion 返回 `success=false/wasModified=false` 的负证据保留，receipt 不作为成功依据。
 - 真实选区替换、折叠光标、字体仅作用于插入 run、周边粗体与链接保持、Undo/Redo、dirty、save/reopen、
   readonly、stale、重复请求、helper SIGKILL/restart 与精确 ODF 均通过。exact source Formatting **4/4**；
-  DPR1/DPR2 实际 QML 各 **4/4**、7 captures、零 QML warning。相同产品 tree 的完整 CTest **17/18**，唯一
-  失败仍是已 PARKED 的 Qt Quick Save As picker；全部 Special Character rows 与 writer-formatting 通过。
+  DPR1/DPR2 定向实际 QML 各 **4/4**、7 captures。排除唯一已登记的 Qt Quick Save As picker 后，完整
+  DPR1/DPR2 各 **116/116**、577 captures，report 均无 QML binding warning；DPR2 cleanup 的既有
+  `DelegateModel::cancel` 越界 warning 继续保留为 P3 负证据。相同产品 tree 的首次完整 CTest **17/18**
+  复现该 Save As picker；为补齐被后续定向测试覆盖的原始汇总而执行的 exact rerun 为 **18/18**
+  （1343.32s），全部 Special Character rows 与 writer-formatting 通过。后一次 PASS 不抹除 picker 负证据或
+  PARKED/HUMAN 边界。
 - 完整 LibreOffice 字符映射、搜索/分类/recent/favorites、复杂或保护选区及 glyph fallback 仍为
   **DEFERRED / NOT IMPLEMENTED**，不把 bounded selector 冒充完整原生 dialog。
 

@@ -1393,8 +1393,11 @@ document epoch、text context generation、原生 paragraph/caret/selection、re
 真实 Writer 已覆盖选区替换、折叠光标、可选 Liberation Mono 仅作用于插入 run、周边粗体/链接保持、
 Undo/Redo、dirty、保存重开、readonly、stale generation、重复请求及 helper SIGKILL/restart；ODF oracle
 验证文本、font-family、粗体和 hyperlink identity。exact-source Formatting **4/4**；原 toolbar mouse 与 Insert
-menu Return 的 DPR1/DPR2 QML 各 **4/4**、7 captures、零 QML warning。相同产品 tree 的完整 CTest
-**17/18**，唯一失败是已登记的 Qt Quick Save As picker；Special Character 与完整 writer-formatting 均通过。
+menu Return 的 DPR1/DPR2 定向 QML 各 **4/4**、7 captures。排除唯一已登记的 Qt Quick Save As picker 后，
+完整 DPR1/DPR2 各 **116/116**、577 captures，report 均无 QML binding warning；DPR2 cleanup 的既有
+`DelegateModel::cancel` 越界 warning 继续保留为 P3 负证据。相同产品 tree 的完整 CTest **17/18**，唯一失败
+是该 Save As picker；为补齐被后续定向测试覆盖的汇总而执行的 exact rerun 为 **18/18**（1343.32s），
+Special Character 与完整 writer-formatting 均通过。后一次 PASS 不抹除 picker 负证据或 PARKED/HUMAN 边界。
 ignored evidence：`.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
-`0660bd4134b454f90abfa8fb0c424bb95434ea870ce42668195ba80df5bb444f`）。完整 LibreOffice Character Map、
+`d514f977b3be42b138b41bfa1e0c450a5f4a5a2be41968e6b85757801b7e892f`）。完整 LibreOffice Character Map、
 搜索/分类/recent/favorites、glyph fallback 与复杂/保护选区仍为 **DEFERRED / NOT IMPLEMENTED**。
