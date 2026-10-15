@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `9e5a1c597147a4847dcbb0e86c0cf0c5f3a35007` |
+| origin/main | `228e9edef25783d4c0790733b5d4a743582fd2a5` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,9 +21,16 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`cf7197e065d6340dec1c5bc959f8bb913bacb9ab`；测试 harness 后继为
-`b22fdb78a1f46373a5bd3326eaa4fff350d1c0c6`。最新验证记录：`.local/literal-replace-all-evidence/verification.json`（SHA256
-`674585eab9fba1633278389eb682377992e3b4c5e6da59415724cbf90ee5d235`）。
+最新验证应用 source：`dd3c47677021c490b4033ec83f619254b56264ca`；test harness 同 commit。最新验证记录：
+`.local/status-bar-feature-2026-10-15/verification.json`（SHA256
+`398838895ce2eb6110fad57360b28f2b4337cb3ae2e0d8bdd3876e52491e565f`）。
+
+- Classic 状态栏已按 25.8.3.2 `statusbar.xml` 的首两项消费原生 `.uno:StatePageNumber` 与
+  `.uno:StateWordCount`。真实 Writer initial/selected state、document-local reset、payload bounds、A11y 与
+  dirty 不变均已验证；完整 CTest **18/18**，DPR1/2 各 **106/106**、各 558 captures、零 QML warning。
+- Spelling and Grammar preflight 证明单次命令实际打开结构化 JSDialog，但当前 runtime 无 dictionary，仓库也无
+  dialog lifecycle/action adapter；盲目第二次 UNO toggle 会使 pinned Core 崩溃。因此入口保持 disabled，状态为
+  **DEFERRED**，不把 receipt 或 SpellOnline state 冒充功能。
 
 - Bounded literal Replace All v1 使用官方 `.uno:ExecuteSearch` `Command=3` typed 参数；current epoch/context、
   A11y paragraph/caret、native writable/readonly 双层防线及 Undo/Redo history fence 均在发送前重验。
@@ -37,8 +44,9 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
   初始失败日志继续保留，没有整套 retry-until-green、skip 或断言放宽。
 - 负证据：pinned Core 会在真实 `LoadReadonly=true` 文档上执行 raw Command=3；因此应用层和 worker 的
   native readonly guard 都不可省略。该 Core 行为没有被后来的产品 PASS 抹除。
-- 当前 Search/Replace bounded machine v1：**FEATURE GATE PASS / HOSTED CI PENDING**。Repository Health
-  继续 **DEGRADED / KNOWN QUALIFICATIONS**，历史 Save As、DelegateModel 与其它 PARKED 负例仍保留。
+- Search/Replace bounded machine v1 及其 split application/harness recovery evidence 已进入 main；exact HEAD hosted
+  static CI `38666114612` **SUCCESS**。当前 statusbar checkpoint 的远端 CI 在 push 前 **NOT RUN**。Repository
+  Health 继续 **DEGRADED / KNOWN QUALIFICATIONS**，历史 Save As、DelegateModel 与其它 PARKED 负例仍保留。
 
 ## Active Milestone 与 Product Batch
 
@@ -162,11 +170,23 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 确认 bool receipt、单一 Undo、Undo/Redo、dirty、save/reopen 与 no-match。实现不虚构 LOK 未提供的替换计数；
 原 Classic 入口在普通可写文本上下文可用，readonly 与 raw UNO 均由双层防线拒绝。
 
-**Bounded maintenance：Agent normative contract 英文化与 strong/full validation wall-clock 测量。** 该工作只
-暂时提高优先级，完成后必须恢复产品自治。Comments edit/reply/resolve/recording 仍由现有 native blocker
-PARKED；下一产品候选暂定为 bounded Spelling and Grammar native contract preflight，开始前按实际证据重排。
+**Active Milestone：Comments and revision become genuinely usable（PARTIAL，恢复执行）。**
+
+**Current Product Batch：review visibility and management。** Comment insert/catalogue/navigation/delete 与
+single-redline navigation/Accept/Reject 已完成 bounded v1。edit/reply、resolve 与 recording initial state 仍由上文
+native blocker **PARKED**。Spelling and Grammar 新证据也进入 **DEFERRED**，没有拖住本批次。当前最高
+machine-actionable READY 是核实并闭合官方 Accept All / Reject All tracked changes 的 bounded typed contract；
+在 native history、readonly、save/reopen 与 target catalogue 证据充分前不开放入口。
 
 ## 最新 Feature 验证摘要
+
+Classic native page/word status 产品提交 `dd3c476`：
+
+- 官方 Writer statusbar 顺序、真实 localized state 与 selected word count 由 Core 所有；应用不从缓存或选区文本
+  推算值。状态随 document epoch 隔离并在关闭时清空，异常/超长 payload fail closed。
+- targeted Logic/QML 各 **3/3**；exact-source 私有 DBus/virtual KWin/Fcitx CTest **18/18**（851.80s）；
+  完整 DPR1 与 DPR2 各 **106/106**、各 558 captures、零 QML warning。DPR2 实图已检查无状态栏裁剪。
+- 该 Feature 只闭合官方页码/字数两个状态项；其它 statusbar controls、完整 Classic 与 Writer 继续 PARTIAL。
 
 Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 
@@ -194,6 +214,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
+| DEFERRED | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，但 runtime 无 dictionary，仓库无 lifecycle/action adapter；盲目第二次 toggle 会使 Core 崩溃；具备受控字典包和有界 JSDialog transport 后恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
@@ -244,6 +265,8 @@ PARKED。三个真实字段已满足 bounded entry v1，继续按 popup 顺序�
 bounded v1 已闭合，普通搜索替换工作流达到本 Milestone 的 machine v1 退出条件。继续 regex/diacritics/
 复杂上下文的 90→95 收益低于新能力。当前三个产品瓶颈是拼写/语言工具完全未接通、header/footer
 upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立门禁。
-Human 指定的 normative contract / strong-gate wall-clock maintenance 完成后，先复核 Comments blocker
-是否变化；若未变化，最高候选是 bounded Spelling and Grammar native contract preflight。push 或 CI
-SUCCESS 不是自治完成。
+Human 指定的 normative contract / strong-gate wall-clock maintenance 已完成；Comments blocker 复核和
+Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
+可验证的独立 v1。当前 Comments/Revision 中仍有独立 machine-actionable 工作：优先核实 Accept All / Reject All
+tracked changes 的官方无参数/handler/state/history contract；如该路径也被 native blocker 阻塞，再重新比较
+Show Tracked Changes visibility 与下一项 0→70 Writer 能力。push 或 CI SUCCESS 不是自治完成。

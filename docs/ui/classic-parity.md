@@ -1195,3 +1195,31 @@ SHA256 完全相同，没有 `text:time` 或 `text:fixed`；native readonly 文�
 提供可观察 state 和成功 dispatch，并具备 history/readonly contract。Page Number、Page Count 与 Fixed Date
 三个真实字段已构成 Page Structure 的 bounded entry v1；继续按 popup 顺序探测相邻字段的边际收益低于新的
 0→70 用户能力，下一 Product Batch 转向 bounded literal Replace。
+
+### Native page and word status — bounded v1（2026-10-15）
+
+Writer 25.8.3.2 的 `sw/uiconfig/swriter/statusbar/statusbar.xml` 先后声明
+`.uno:StatePageNumber` 与 `.uno:StateWordCount`。产品 source `dd3c476` 现在直接消费当前文档 epoch
+内的原生 localized `STATE_CHANGED` payload，在 Classic 状态栏按官方顺序显示页面状态和字数；选区变化时
+保留 Core 给出的 `Selected: …` 语义，不从 tile、页缓存或 UI 文本自行计算。状态只接受非空、最多 512 个
+UTF-16 code unit 且不含 C0/C1 控制字符的 payload，关闭/切换文档即清空；该只读状态不会制造 dirty 或
+Undo/Redo history。
+
+真实受控 Writer 文档验证了初始页码/字数、Ctrl+A 后 selected count、文档关闭 reset、实际 QML 文本与
+Accessible name。exact-source 私有 DBus/virtual KWin/Fcitx CTest **18/18**；完整 DPR1 与 DPR2 Design Lab
+各 **106/106**、各 558 captures、零 QML warning。代表截图与完整法证位于 ignored
+`.local/status-bar-feature-2026-10-15/verification.json`（SHA256
+`398838895ce2eb6110fad57360b28f2b4337cb3ae2e0d8bdd3876e52491e565f`）。手机窄屏继续隐藏详情；选择模式、
+语言、插入模式、页面样式、数字签名及其它官方 statusbar items 仍为 **PARTIAL / NOT IMPLEMENTED**，本切片
+不宣称完整状态栏或完整 Classic。
+
+### Spelling and Grammar native contract — DEFERRED（2026-10-15）
+
+固定 25.8.3.2 源码与匹配 `engine/lok25` headers 的真实探针确认：
+`.uno:SpellingAndGrammarDialog` 单次打开返回成功并发出结构化 `LOK_CALLBACK_JSDIALOG`，其中包含 language、
+errorsentence、suggestions、Ignore/Change/Change All/Undo/Close 等原生 controls；当前受控 runtime 同时显示
+`No dictionary available`。仓库尚无 JSDialog lifecycle/action transport，且盲目再次 dispatch 同一 UNO 会在
+`SwSpellDialogChildWindow::LoseFocus()` 路径触发 Core SIGSEGV。因此 Standard/Tools 原入口继续 disabled；
+不能把单次 receipt 或 `SpellOnline=true` 当作可用拼写功能。恢复条件是有界 JSDialog 生命周期/动作适配器及
+可追溯字典打包证据。ignored evidence：`.local/spelling-grammar-preflight-2026-10-15/verification.json`
+（SHA256 `06c26baf9bd303e559ddd368af447ace58476c756e60efb34ff63ffe1549249c`）。
