@@ -99,11 +99,12 @@ if(BUILD_TESTING)
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
  set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
- # Full native formatting workflows include persisted formatting, navigation and
- # separate footnote/endnote save plus crash-recovery lifecycles. The exact source
- # reached the later saveThenFormatAgain case at 300s without an assertion failure;
- # the individual request deadlines remain unchanged.
- set_tests_properties(writer-formatting PROPERTIES TIMEOUT 480 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ # Full native formatting workflows include persisted formatting, navigation,
+ # revision decisions and separate crash-recovery lifecycles. The previous exact
+ # source needed 465.75s; the expanded suite passed saveAsFormatRoundTrip before
+ # the 480s CTest boundary without an assertion failure. Individual request
+ # deadlines remain unchanged.
+ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
