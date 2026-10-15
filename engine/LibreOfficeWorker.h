@@ -22,7 +22,7 @@ public:
   explicit LibreOfficeWorker(RuntimeConfig config,
                              std::shared_ptr<std::atomic<quint64>> latest);
   ~LibreOfficeWorker() override;
-  void open(const QString &path, quint64 epoch);
+  void open(const QString &path, quint64 epoch, bool createWriter = false);
   void close();
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,

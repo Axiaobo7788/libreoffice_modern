@@ -333,7 +333,8 @@ class DesignLabTests : public QObject {
               : previousCommand == ".uno:StyleApply" ? "writer.paragraphStyle" : ""
             : registryId);
         QCOMPARE(item->isEnabled(), command ? command->enabled
-                   : composite || previousCommand == ".uno:OpenFromWriter");
+                   : composite || previousCommand == ".uno:AddDirect"
+                     || previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
                  command ? command->checked : false);
       }
@@ -865,6 +866,116 @@ private slots:
       capture(QString("classic-icon-high-contrast-%1").arg(dark));
     }
     configure(0, 0, false, false, "en");
+  }
+  void classicNewWriterWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/New document source 中文.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *toolbar = findItem("classicStandardToolbar");
+    auto *newButton = findItem("classic-reference-.uno:AddDirect");
+    QVERIFY(document && toolbar && newButton && newButton->isEnabled());
+    revealStandardToolbarButton(newButton, toolbar);
+    auto *accessible = QAccessible::queryAccessibleInterface(newButton);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("New"));
+    newButton->forceActiveFocus();
+    QTRY_VERIFY(newButton->hasActiveFocus());
+
+    const auto cleanup = qScopeGuard([&] {
+      if (auto *picker = window->property("saveAsDialog").value<QObject *>())
+        QMetaObject::invokeMethod(picker, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("unsavedDocumentDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      if (QTest::currentTestFailed())
+        capture("classic-new-writer-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+      QCoreApplication::processEvents();
+    });
+
+    auto epoch = session->documentEpoch();
+    pressRenderedButton(newButton); // Official Standard toolbar mouse path.
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != epoch,
+                             20000);
+    QCOMPARE(session->documentUrl(), QUrl());
+    QCOMPARE(session->title(), QString("Untitled 1"));
+    QVERIFY(!session->dirty() && !session->readOnly());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-new-writer-untitled");
+
+    QGuiApplication::clipboard()->setText(QStringLiteral("Unsaved new 中文"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(session->surroundingText(),
+                 QStringLiteral("Unsaved new 中文"));
+    QTRY_VERIFY(session->dirty());
+    QSignalSpy protectedAction(session.get(),
+                               &lm::DocumentSession::protectedAction);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    epoch = session->documentEpoch();
+    QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+    QTRY_COMPARE(protectedAction.size(), 1);
+    QCOMPARE(protectedAction.last()[0].toString(), QString("new"));
+    QCOMPARE(session->documentEpoch(), epoch);
+    auto *unsaved =
+        window->findChild<QObject *>("unsavedDocumentDialog");
+    QVERIFY(unsaved);
+    QTRY_VERIFY(unsaved->property("visible").toBool());
+
+    pressRenderedButton(findItem("protectionSave"));
+    QTRY_VERIFY(window->property("waitingForSave").toBool());
+    QPointer<QObject> picker;
+    QTRY_VERIFY((picker =
+                     window->property("saveAsDialog").value<QObject *>()) &&
+                picker->property("visible").toBool());
+    QQuickItem *filename = nullptr;
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QVERIFY(!window->property("waitingForSave").toBool());
+    QVERIFY(window->property("protectionError")
+                .toString()
+                .contains("Save canceled"));
+    QVERIFY(unsaved->property("visible").toBool());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(session->dirty() && saved.isEmpty());
+    capture("classic-new-save-canceled");
+
+    pressRenderedButton(findItem("protectionDiscard"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != epoch,
+                             20000);
+    QVERIFY(!session->dirty());
+    QCOMPARE(session->documentUrl(), QUrl());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // The unchanged official File > New row must also work with keyboard
+    // activation and restore focus to the new document.
+    epoch = session->documentEpoch();
+    pressRenderedButton(findItem("classic-menu-0"));
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    auto *entries = findItem("classicMenuEntries");
+    QVERIFY(menu && entries);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    entries->setProperty("currentIndex", 0);
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != epoch,
+                             20000);
+    QCOMPARE(session->title(), QString("Untitled 1"));
+    QCOMPARE(session->documentUrl(), QUrl());
+    QVERIFY(!session->dirty() && !session->readOnly());
+    QTRY_VERIFY(document->hasActiveFocus());
   }
   void classicToolbarSeparators() {
     configure(0, 0, false, false, "en");

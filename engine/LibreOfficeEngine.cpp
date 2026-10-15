@@ -151,6 +151,24 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   });
   send(Message::Open, {{"path", path}});
 }
+void LibreOfficeEngine::createWriter(quint64 epoch) {
+  m_epoch = epoch;
+  if (const auto error = m_config.validate(); !error.isEmpty()) {
+    emit failed(epoch, error);
+    return;
+  }
+  start();
+  if (!m_process)
+    return;
+  m_openPending = true;
+  QTimer::singleShot(30000, m_process, [this, epoch] {
+    if (m_openPending && epoch == m_epoch && !m_stopping) {
+      emit failed(epoch, "LOK Writer creation timed out");
+      m_process->kill();
+    }
+  });
+  send(Message::Open, {{"createWriter", true}});
+}
 void LibreOfficeEngine::close(quint64 epoch) {
   m_epoch = epoch;
   m_openPending = false;

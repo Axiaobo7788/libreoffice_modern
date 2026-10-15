@@ -41,6 +41,115 @@ private slots:
     QVERIFY2(session->ready(), qPrintable(session->error()));
     QCOMPARE(session->lifecycle(), lm::DocumentSession::DocumentOpen);
   }
+  void newWriterDocumentLifecycle() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/new-writer-profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy protectedAction(&owned, &lm::DocumentSession::protectedAction);
+    QSignalSpy saveAsRequired(&owned,
+                              &lm::DocumentSession::saveAsRequired);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy selected(&owned, &lm::DocumentSession::selectionReady);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    const auto selectAll = [&] {
+      const auto from = selected.size();
+      owned.command(".uno:SelectAll");
+      owned.requestSelection();
+      QTRY_COMPARE_WITH_TIMEOUT(selected.size(), from + 1, 10000);
+    };
+
+    owned.open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    owned.paste("protected");
+    QTRY_VERIFY(owned.dirty());
+    const auto protectedEpoch = owned.documentEpoch();
+    const auto protectedUrl = owned.documentUrl();
+    owned.createWriter();
+    QCOMPARE(protectedAction.size(), 1);
+    QCOMPARE(protectedAction.last()[0].toString(), QString("new"));
+    QCOMPARE(owned.documentEpoch(), protectedEpoch);
+    QCOMPARE(owned.documentUrl(), protectedUrl);
+    QVERIFY(owned.ready() && owned.dirty());
+
+    owned.createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.documentEpoch() != protectedEpoch);
+    QCOMPARE(owned.documentUrl(), QUrl());
+    QCOMPARE(owned.title(), QString("Untitled 1"));
+    QVERIFY(!owned.readOnly() && !owned.dirty());
+    const auto untitledEpoch = owned.documentEpoch();
+    owned.save();
+    QCOMPARE(saveAsRequired.size(), 1);
+    QCOMPARE(saveAsRequired.last()[0].toULongLong(), untitledEpoch);
+    QCOMPARE(saved.size(), 0);
+    QVERIFY(!owned.savePending() && !owned.dirty());
+
+    owned.paste(QStringLiteral("Fresh Writer 中文"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty(), 10000);
+    QTRY_COMPARE(owned.surroundingText(), QStringLiteral("Fresh Writer 中文"));
+    auto from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    // Core reports clean here, but the pre-existing conservative intent fence
+    // deliberately keeps this unsaved untitled document protected.
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && owned.dirtyStateUnknown(), 10000);
+    selectAll();
+    QCOMPARE(selected.last()[0].toString(), QString());
+    from = results.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty(), 10000);
+    selectAll();
+    QCOMPARE(selected.last()[0].toString(), QStringLiteral("Fresh Writer 中文"));
+
+    const auto target = work.path() + "/new Writer saved 中文.odt";
+    owned.saveAs(QUrl::fromLocalFile(target), "odt",
+                 owned.documentEpoch() - 1);
+    QCOMPARE(saved.size(), 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QVERIFY(!QFile::exists(target) && owned.dirty());
+    owned.saveAs(QUrl::fromLocalFile(target), "odt",
+                 owned.documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QVERIFY(QFile::exists(target) && !owned.dirty());
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(target));
+    QCOMPARE(owned.title(), QFileInfo(target).fileName());
+
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    owned.open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    selectAll();
+    QCOMPARE(selected.last()[0].toString(), QStringLiteral("Fresh Writer 中文"));
+    QVERIFY(!owned.dirty() && !owned.readOnly());
+
+#ifdef Q_OS_UNIX
+    const auto oldPid = pid_t(owned.engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.lifecycle() == lm::DocumentSession::Crashed ||
+            owned.lifecycle() == lm::DocumentSession::TimedOut,
+        10000);
+    owned.createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.engineProcessId() > 0 &&
+            owned.engineProcessId() != oldPid);
+    QCOMPARE(owned.documentUrl(), QUrl());
+    QCOMPARE(owned.title(), QString("Untitled 1"));
+    QVERIFY(!owned.readOnly() && !owned.dirty());
+#else
+    qInfo("Helper crash/restart path NOT RUN: requires Unix");
+#endif
+  }
   void saveAndCloseProtection() {
     QSignalSpy protectedAction(session.get(),
                                &lm::DocumentSession::protectedAction);

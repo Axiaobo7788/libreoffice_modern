@@ -17,6 +17,7 @@ Rectangle {
     property var afterMenuClose: null
     property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
+    signal newDocumentRequested()
     signal openRequested()
     signal sidebarRequested()
     signal formattingCompleted()
@@ -50,7 +51,7 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" }
+    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" }
     function glyph(entry) {
         if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
         const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
@@ -60,6 +61,7 @@ Rectangle {
         if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; return }
         if (!referenceMenu.visible) {
             if (entry.registryId) commandRegistry.trigger(entry.registryId)
+            else if (entry.uno === ".uno:AddDirect") newDocumentRequested()
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
             return
         }
@@ -76,6 +78,7 @@ Rectangle {
                     commandRegistry.trigger(id)
             }
         }
+        else if (entry.uno === ".uno:AddDirect") afterMenuClose = function() { root.newDocumentRequested() }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         referenceMenu.close()
     }
@@ -162,7 +165,7 @@ Rectangle {
                                     icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                     icon.width: 16; icon.height: 16
                                     font.pixelSize: 13
-                                    enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:OpenFromWriter"
+                                    enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked

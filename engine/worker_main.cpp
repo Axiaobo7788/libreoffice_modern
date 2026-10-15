@@ -314,7 +314,8 @@ int main(int argc, char **argv) {
               const auto e = data.value("epoch").toULongLong();
               switch (type) {
               case Message::Open:
-                worker->open(data.value("path").toString(), e);
+                worker->open(data.value("path").toString(), e,
+                             data.value("createWriter").toBool());
                 break;
               case Message::Close:
                 worker->close();

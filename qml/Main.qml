@@ -25,6 +25,7 @@ LmApplicationWindow {
     property bool waitingForSave: false
     property bool allowWindowClose: false
     property string protectionError: ""
+    property double pendingNewFocusEpoch: -1
     property QtObject saveAsDialog: null
     readonly property bool saveAsOpen: saveAsDialog !== null && saveAsDialog.visible
     property QtObject pdfExportDialog: null
@@ -49,10 +50,22 @@ LmApplicationWindow {
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
     }
+    function requestNewDocument() {
+        const before = documentSession.documentEpoch
+        documentSession.createWriter()
+        if (documentSession.documentEpoch !== before)
+            pendingNewFocusEpoch = documentSession.documentEpoch
+    }
     function continueProtectedAction(discard) {
         const action = pendingAction; const target = pendingTarget
         pendingAction = ""; unsaved.close()
         if (action === "open") documentSession.open(target, discard)
+        else if (action === "new") {
+            const before = documentSession.documentEpoch
+            documentSession.createWriter(discard)
+            if (documentSession.documentEpoch !== before)
+                pendingNewFocusEpoch = documentSession.documentEpoch
+        }
         else if (action === "close") documentSession.close(discard)
         else if (action === "stop") documentSession.stop(discard)
         else if (action === "quit") { documentSession.close(discard); allowWindowClose = true; root.close() }
@@ -204,6 +217,12 @@ LmApplicationWindow {
         function onSaveAsRequested() { root.requestSaveAs() }
         function onExportPdfRequested() { root.requestPdfExport() }
     }
+    Connections {
+        target: documentSession
+        function onSaveAsRequired(epoch) {
+            if (epoch === documentSession.documentEpoch) root.requestSaveAs()
+        }
+    }
     function requestGoToPage() {
         const command = commandRegistry.get("edit.gotoPage")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || foreignFormat.visible || unsaved.visible) return
@@ -263,6 +282,17 @@ LmApplicationWindow {
             if (inserted) commentDialog.close()
         }
         function onChanged() {
+            if (root.pendingNewFocusEpoch === documentSession.documentEpoch &&
+                    documentSession.ready) {
+                root.pendingNewFocusEpoch = -1
+                Qt.callLater(function() {
+                    if (!root.designMode && !root.scaleMode && !unsaved.visible)
+                        document.forceActiveFocus()
+                })
+            } else if (root.pendingNewFocusEpoch >= 0 &&
+                       root.pendingNewFocusEpoch !== documentSession.documentEpoch) {
+                root.pendingNewFocusEpoch = -1
+            }
             if (root.goToPageOpen && (!documentSession.ready || pageDialog.requestEpoch !== documentSession.documentEpoch)) pageDialog.close()
             if (!documentSession.ready || findBar.requestEpoch !== documentSession.documentEpoch) findBar.visible = false
             if (root.literalReplaceOpen && (!documentSession.ready || replaceDialog.requestEpoch !== documentSession.documentEpoch)) replaceDialog.close()
@@ -293,6 +323,7 @@ LmApplicationWindow {
         }
     }
     Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
@@ -317,7 +348,7 @@ LmApplicationWindow {
                 LmButton { text: "⚙"; Accessible.name: LmTheme.tr("Appearance", "外观"); onClicked: appearance.open() }
             }
         }
-        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); onOpenRequested: openDialog.open(); onFormattingCompleted: document.forceActiveFocus() }
+        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onFormattingCompleted: document.forceActiveFocus() }
         LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? LmTheme.tr("Design Lab · UI fixture", "设计实验室 · UI 样例") : documentSession.title || LmTheme.tr("Open an ODT or DOCX", "打开 ODT 或 DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
@@ -811,7 +842,13 @@ LmApplicationWindow {
             } else documentSession.saveAs(selectedFile, format, requestEpoch)
             root.restoreSaveAsFocus()
         }
-        onRejected: root.restoreSaveAsFocus()
+        onRejected: {
+            if (!pdfExportMode && root.waitingForSave) {
+                root.waitingForSave = false
+                root.protectionError = LmTheme.tr("Save canceled. The document stays open.", "已取消保存。文档保持打开。")
+            }
+            root.restoreSaveAsFocus()
+        }
         onVisibleChanged: if (!visible) Qt.callLater(function() {
             if (picker.visible) return
             if (root.saveAsDialog === picker) root.saveAsDialog = null

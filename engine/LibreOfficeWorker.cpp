@@ -776,7 +776,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (c->engine->m_tableSelectionTicket && c->engine->m_tableSelectionReceipt)
     c->engine->finishTableSelection();
 }
-void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
+void LibreOfficeWorker::open(const QString &path, quint64 epoch,
+                             bool createWriter) {
   close();
   m_epoch = epoch;
   QElapsedTimer clock;
@@ -810,17 +811,19 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch) {
     // Desktop::Main installs SfxApplication before the first unipoll poll.
     // Loading before runLoop reaches that point dereferences an absent filter
     // matcher. Queue the load, then let the first poll execute it.
-    m_operations.push_front([this, path, epoch] {
+    m_operations.push_front([this, path, epoch, createWriter] {
       if (m_epoch == epoch && !m_stopping)
-        open(path, epoch);
+        open(path, epoch, createWriter);
     });
     runLoop();
     return;
   }
   auto *o = m_office.get();
   emit initialized(epoch); // First poll follows Desktop::Main initialization.
-  m_document.reset(o->pClass->documentLoad(
-      o, QUrl::fromLocalFile(path).toEncoded().constData()));
+  const auto source = createWriter
+      ? QByteArrayLiteral("private:factory/swriter")
+      : QUrl::fromLocalFile(path).toEncoded();
+  m_document.reset(o->pClass->documentLoad(o, source.constData()));
   if (!m_document) {
     char *error = o->pClass->getError(o);
     emit failed(epoch,

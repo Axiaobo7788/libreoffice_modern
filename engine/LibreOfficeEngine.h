@@ -22,6 +22,7 @@ public:
                              std::shared_ptr<std::atomic<quint64>> latest);
   ~LibreOfficeEngine() override;
   void open(const QString &path, quint64 epoch);
+  void createWriter(quint64 epoch);
   void close(quint64 epoch);
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,

@@ -218,6 +218,7 @@ public:
   void mouse(int type, QPoint twips, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
   Q_INVOKABLE void open(const QUrl &url, bool discardChanges = false);
+  Q_INVOKABLE void createWriter(bool discardChanges = false);
   Q_INVOKABLE void close(bool discardChanges = false);
   Q_INVOKABLE void stop(bool discardChanges = false);
   Q_INVOKABLE void save(const QUrl &url = {});
@@ -420,6 +421,7 @@ signals:
   void contextMenuRequested();
   void selectionGeometry(QByteArray payload);
   void protectedAction(QString action, QUrl target);
+  void saveAsRequired(quint64 epoch);
   void textContextChanged();
   void replacementRejected(QString error);
   void imageInsertionRejected(QString error);
@@ -618,6 +620,7 @@ private:
   quint64 m_nextExportRequest = 0, m_exportRequest = 0;
   QString m_exportPath;
   QUrl m_restartAfterStop;
+  bool m_restartCreateWriter = false;
   QString m_contextText;
   int m_contextCursor = -1, m_contextAnchor = -1;
   bool m_contextValid = false;

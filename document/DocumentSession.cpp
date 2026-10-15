@@ -1196,7 +1196,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_processId = 0;
             m_lifecycle = ok ? Stopped : TimedOut;
             emit changed();
-            if (!m_restartAfterStop.isEmpty()) {
+            if (m_restartCreateWriter) {
+              m_restartCreateWriter = false;
+              m_restartAfterStop.clear();
+              // The old helper is gone before the factory URL reaches a new
+              // isolated helper and document epoch.
+              m_lifecycle = Stopped;
+              QTimer::singleShot(0, this, [this] { createWriter(true); });
+            } else if (!m_restartAfterStop.isEmpty()) {
               const auto url = m_restartAfterStop;
               m_restartAfterStop.clear();
               // Transport teardown has finished, including forced termination.
@@ -1231,6 +1238,7 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     // Do not reenter transport's bounded shutdown event loop with a new open.
     // Keep only the newest requested local document and start after completion.
     m_restartAfterStop = url;
+    m_restartCreateWriter = false;
     return;
   }
   const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
@@ -1241,6 +1249,7 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     if (m_restartAfterStop.isEmpty()) m_restartAfterStop = url;
     return;
   }
+  m_restartCreateWriter = false;
   resetDocument();
   m_lifecycle = recovering ? Recovering : Starting;
   m_path = url.toLocalFile();
@@ -1255,12 +1264,45 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
                             [this, path, e] { m_engine->open(path, e); });
   emit changed();
 }
+void DocumentSession::createWriter(bool discardChanges) {
+  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
+    emit protectedAction("new", {});
+    return;
+  }
+  if (m_explicitStop) {
+    // Keep only the newest requested identity while bounded teardown runs.
+    m_restartAfterStop.clear();
+    m_restartCreateWriter = true;
+    return;
+  }
+  const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
+  if (recovering) {
+    stop(true);
+    m_restartAfterStop.clear();
+    m_restartCreateWriter = true;
+    return;
+  }
+  m_restartAfterStop.clear();
+  m_restartCreateWriter = false;
+  resetDocument();
+  m_lifecycle = Starting;
+  m_title = QStringLiteral("Untitled 1");
+  m_error.clear();
+  m_openClock.restart();
+  m_firstTileMs = -1;
+  m_readyMs = -1;
+  const auto e = m_epoch;
+  QMetaObject::invokeMethod(m_engine,
+                            [this, e] { m_engine->createWriter(e); });
+  emit changed();
+}
 void DocumentSession::close(bool discardChanges) {
   if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
     emit protectedAction("close", {});
     return;
   }
   m_restartAfterStop.clear();
+  m_restartCreateWriter = false;
   resetDocument();
   m_lifecycle = Closing;
   emit changed();
@@ -1273,6 +1315,7 @@ void DocumentSession::stop(bool discardChanges) {
     return;
   }
   m_restartAfterStop.clear();
+  m_restartCreateWriter = false;
   // resetDocument emits signals; block reopen reentry before those observers run.
   m_explicitStop = true;
   m_lifecycle = Closing;
@@ -2932,7 +2975,6 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
   emit saved(false);
 }
 void DocumentSession::save(const QUrl &url) {
-  const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   if (savePending() || exportPending() || literalReplacePending())
     return;
   if (reviewOperationPending()) {
@@ -2941,6 +2983,14 @@ void DocumentSession::save(const QUrl &url) {
     emit saved(false);
     return;
   }
+  if (url.isEmpty() && m_path.isEmpty()) {
+    if (m_ready && !m_readOnly && !m_recoveryRequired)
+      emit saveAsRequired(m_epoch);
+    else
+      emit saved(false);
+    return;
+  }
+  const auto path = url.isEmpty() ? m_path : url.toLocalFile();
   bool sameFile = path == m_path;
   if (m_readOnly && !sameFile) {
     // Save As must not bypass read-only protection through a symlink, hard
