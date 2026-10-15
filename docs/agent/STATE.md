@@ -123,7 +123,7 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer page styles and orientation become genuinely usable（PARTIAL / native
+**Active Milestone：Writer list structure and continuity become genuinely usable（PARTIAL / native
 contract preflight READY）。**
 
 **Current Product Batch：common content insertion（Special Character + default TOC + Formula Object 已
@@ -149,7 +149,11 @@ history/ODF contract 处理，也将 Escape + 两次 unipoll 限定为 pinned-ru
 其它 OLE editor。随后 Writer heading outline/Navigator 的官方/native contract preflight 证明当前 public
 LOK 既不暴露 live unsaved heading catalogue，也不能通过 `.uno:JumpToMark` 的 `name|outline` 形式稳定导航，
 因此该 Feature 已进入 PARKED；不能用保存后的 ODT 解析、重复 heading 名或 VCL-only Navigator panel
-冒充真实工作流。下一最高价值 READY 是 Page Style / orientation 的 native typed-contract preflight。
+冒充真实工作流。随后 Page Style / orientation preflight 证明 pinned LOK 的 public
+`.uno:ToggleOrientation` 会在第一个 writable 调用中于 `doc_postUnoCommand()` 崩溃；官方 Classic
+`.uno:PageDialog` 仍没有可由 Qt 安全承载的 public action/state transport，因此该 Feature 也进入 PARKED。
+下一最高价值 READY 是列表连续性管理的 native typed-contract preflight，先闭合 No List、Restart
+Numbering 与 Continue Numbering 的真实 state/参数/history/save 边界，再决定最小 v1。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -413,6 +417,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Character Highlighting typed mutation | `.uno:CharBackColor` state 在 uniform/mixed selection 可观察，但官方 `CharBackColor.Color:long` 及三个兼容变体均无 mutation/dirty/history/ODF 变化；pinned/upstream LOK 暴露可复现 typed dispatch、Undo/Redo、readonly 与 save/reopen contract 时恢复 |
 | PARKED | Writer Print typed dispatch | 官方 `PrintOptions` 参数与 25.8.3.2 handler 已固定；两个受控 90 秒 LOK 调用均超时且无输出文件/打印队列任务；获得可重复完成回执的虚拟打印机或可靠 LOK file-print contract 时恢复 |
 | PARKED | Writer heading outline / Navigator | 固定源码与 pinned runtime 证明 public LOK 不支持实时 heading catalogue；`.uno:JumpToMark` 对两个真实 `name|outline` 目标均 `success=false` 且 caret/geometry 不移动。获得包含 text/level/stable identity 的 live catalogue 与可独立确认 caret/geometry 的稳定 native navigation contract 时恢复 |
+| PARKED / P0 native crash | Writer Page Style / orientation | 官方 Classic 入口是 `.uno:PageDialog`；pinned LOK 专用 `.uno:ToggleOrientation` 在第一个 writable 调用中于 `doc_postUnoCommand()` SIGSEGV，尚未到 Undo/readonly/save 阶段。pinned/upstream public LOK 不再在 tiled/headless Writer context 崩溃，并提供可验证 writable/readonly/history/save 契约，或出现受支持的 bounded PageDialog action transport 时恢复 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
@@ -478,7 +483,9 @@ Formula 同时修复了 active native editor 的共享 Close/shutdown P1 生命�
 高级 index 或完整 OLE 的 90→95 收益低于新能力 0→70。该 Product Batch 已达到三个 substantial Features；
 fixed Reviewer 文字/源码复核支持限定 PASS，未发现 P0/P1，并明确视觉 **NOT RUN**。Writer heading
 outline/Navigator preflight 已以 fixed source 与真实 runtime 证明 live catalogue 和 stable navigation 两项必要
-contract 均缺失，已 PARKED，不写 ODT parser 或 VCL fixture 伪实现。当前 READY 切换为 Page Style /
-orientation native typed-contract preflight；它是独立的 0→70 页面工作流，并已有 public LOK 专用入口的源码线索。
+contract 均缺失，已 PARKED，不写 ODT parser 或 VCL fixture 伪实现。Page Style / orientation preflight
+也已确认 public LOK 专用入口在第一个 writable 调用中崩溃，不能接入产品；当前 READY 切换为列表
+连续性管理 native typed-contract preflight。该方向复用现有真实 bullets/numbering 基础设施，但必须先固定
+Restart / Continue / No List 的 state、参数与保存身份，不能只增加菜单外观。
 Print 因真实 stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续
 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

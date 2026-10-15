@@ -800,3 +800,15 @@ caret and visible cursor unchanged. The application therefore does not parse a s
 heading text as identity, or present the VCL-only Navigator panel as a live Qt workflow. This Feature remains
 PARKED until public LOK exposes both a live current-document heading catalogue and stable native navigation with
 independent caret/geometry confirmation.
+
+### Page orientation mutation unavailable in the pinned public LOK contract
+
+Writer 25.8.3.2 exposes `.uno:PageDialog` as the official Classic Format-menu entry. Its public LOK layer also
+special-cases `.uno:ToggleOrientation`: `doc_postUnoCommand()` calls `ExecuteOrientationChange()` directly,
+which queries page-size and margin dispatcher state and records an undo context. A controlled writable Writer
+probe against the pinned runtime crashed with SIGSEGV inside `doc_postUnoCommand()` on the first
+`.uno:ToggleOrientation` call. GDB confirmed the probe was still at the initial writable stage; Undo, Redo,
+readonly dispatch and save/reopen had not run. The application therefore does not register either the crashing
+shortcut or a guessed `PageDialog` adapter. This Feature remains PARKED until public LOK provides a non-crashing
+typed orientation mutation with verifiable readonly/history/save behavior, or a supported bounded PageDialog
+action transport becomes available.
