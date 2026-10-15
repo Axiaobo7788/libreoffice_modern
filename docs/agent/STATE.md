@@ -200,15 +200,25 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 
 **Active Milestone：Comments and revision become genuinely usable（PARTIAL，恢复执行）。**
 
-**Current Product Batch：review visibility and management。** Comment insert/catalogue/navigation/delete 与
-single-redline navigation/Accept/Reject、Accept All / Reject All 以及 Accept/Reject and Move to Next
-已完成 bounded v1。edit/reply、
-resolve 与 recording initial state 仍由上文 native blocker **PARKED**。Spelling and Grammar 新证据也进入
-**DEFERRED**，没有拖住本批次。下一 machine-actionable READY 是核实原 Classic `Show Tracked Changes`
-的 native visibility/state 契约；若 pinned LOK 无可靠状态或显示语义，该 Task 单独 PARKED，并重新比较
-下一项 0→70 Writer 能力，不为 Review 的 90→95 边界扩建猜测协议。
+**Current Product Batch：review visibility and management（bounded machine v1 DONE）。** Comment
+insert/catalogue/navigation/delete、single-redline navigation/Accept/Reject、Accept All / Reject All、
+Accept/Reject and Move to Next，以及原 Classic `Show Track Changes` 均已闭合有界 v1。edit/reply、
+resolve 与 recording initial state 仍由上文 native blocker **PARKED**；过滤、多作者、保护/复杂 revision
+和完整 Manage dialog 继续 DEFERRED。下一 READY 是依据 command coverage 与 aging 重新选择新的 0→70
+Writer Product Batch，不继续用 Review 的 90→95 边界拖住产品路线。
 
 ## 最新 Feature 验证摘要
+
+Show Track Changes 产品提交 `686e163`：
+
+- 固定 25.8.3.2 SDI/handler/state 源码与真实 runtime 共同确认 boolean 参数、readonly 可用性及
+  native checked state；应用通过 typed epoch/ticket API 调用，不开放 raw JSON。
+- writable/readonly 中均验证真实 tile 显示差异、catalogue/history/dirty 不变、save/reopen、stale epoch、
+  pending 串行化、helper kill/restart；Core 不发 tile invalidation 时仅在 native state 与不变量确认后强制
+  全量 repaint。原 Classic 菜单的 keyboard/mouse/focus/Accessible checked 路径通过。
+- exact source 完整 CTest **18/18**（1270.42s）；新增 UI 场景 DPR1/2 各 **3/3**。ignored 证据位于
+  `.local/tracked-visibility-feature-2026-10-15/`。直接 LOK probe 在写完有效结果后因不受支持的 teardown
+  顺序触发 Core close crash，该负证据保留；产品 helper 的受控 lifecycle 与 crash/restart 路径已通过。
 
 Accept / Reject and Move to Next 产品提交 `a0a03ee`，deadline checkpoint `84ffbd4`：
 
@@ -318,6 +328,6 @@ upstream history、comment management upstream contract；完整 Classic Human �
 Human 指定的 normative contract / strong-gate wall-clock maintenance 已完成；Comments blocker 复核和
 Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
 可验证的独立 v1。当前 Comments/Revision 中 Accept All / Reject All 及 Accept/Reject and Move to Next
-均已完成；下一步核实 Show Tracked Changes 的 native visibility/state contract。若该路径没有稳定 LOK
-契约则单独 PARKED，并把该 Milestone 的 machine v1 作为退出候选，重新选择更高价值的 0→70 Writer
-能力。push 或 CI SUCCESS 不是自治完成。
+与 Show Track Changes 均已完成 bounded v1；Review Product Batch 达到 machine v1 退出条件。下一步从
+尚未闭合的官方命令覆盖、aging 与依赖解锁重新选择新的 0→70 Writer Product Batch；push 或 CI SUCCESS
+不是自治完成，完整 Review/Classic/Writer 仍为 PARTIAL。

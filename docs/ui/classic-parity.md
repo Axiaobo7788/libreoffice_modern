@@ -1085,6 +1085,21 @@ focus restore、Tooltip、`Accessible.name` 与 readonly disabled 均由生产 Q
 保护/复杂 revision、过滤/多作者、recording initial state 与完整 Manage dialog 不在该 bounded v1；
 完整 Review、Classic 与 Writer 继续 **PARTIAL**。
 
+### Show Track Changes — bounded v1（2026-10-15）
+
+Writer 25.8.3.2 的 SDI 将 `.uno:ShowTrackedChanges` 定义为可在 readonly 文档使用的 boolean toggle；
+Writer handler 以 `ShowTrackedChanges:boolean` 切换 hide-redlines view flag，state 由同一 native flag 反向给出。
+产品 source `686e163` 只通过 typed epoch/ticket API 发送该参数，并由 native callback、修订 catalogue 与
+Undo/Redo history 三重确认完成；假阴性 command receipt 不单独决定结果。由于 pinned Core 切换显示时没有
+发 tile invalidation，DocumentSession 只在上述确认成功后执行一次全量 repaint。
+
+两个真实 revision 的 writable/readonly 文档验证了插入修订在隐藏 tile 中消失、恢复后重新显示，catalogue、
+dirty、Undo/Redo、保存重开及 readonly bytes 均不改变；stale epoch、重复提交、pending 中编辑串行化、helper
+退出/重启也已覆盖。原 Edit > Track Changes > Show Track Changes 菜单已连接真实 Registry，mouse、Return、
+focus restore、Accessible checkable/checked/name 均通过。完整 CTest **18/18**（1270.42s），新增场景 DPR1/2
+各 **3/3**。过滤、多作者、保护/复杂 revision、recording initial state 和完整 Manage dialog 未由本切片完成；
+完整 Review、Classic 与 Writer 继续 **PARTIAL**。
+
 ### Comment edit/reply native contract preflight — 2026-10-15
 
 固定 Writer 25.8.3.2 的 `svx/sdi/svx.sdi` 与 `sw/sdi/swriter.sdi` 分别证明
