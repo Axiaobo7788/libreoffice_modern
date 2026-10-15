@@ -21,28 +21,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`fd4ea5c20f5e741a1530eeea5780d9afaaccb225`；该提交也是最新 strong-gate HEAD。
-最新验证记录：`.local/literal-replace-evidence/verification.json`（SHA256
-`925f8500baffadefd3c9718de42db8b711386d301a4ec9e33aef9b969a851311`）。
+最新验证应用 source：`cf7197e065d6340dec1c5bc959f8bb913bacb9ab`；测试 harness 后继为
+`b22fdb78a1f46373a5bd3326eaa4fff350d1c0c6`。最新验证记录：
+`.local/literal-replace-all-evidence/verification.json`（SHA256
+`4877bc1a6d1b06b01c729e058aab4761607162803ca15f6e114b33b9f1901baa`）。
 
-- Bounded current-match literal Replace v1：复用已完成的 Find selection token，以 current epoch/context、精确
-  native selection、A11y paragraph/caret、native writable state 和 history fence 发送官方
-  `.uno:ExecuteSearch` `Command=2` typed 参数。Replace All、regex、diacritics 与 raw UNO 继续禁用。
-- 真实 Writer targeted **8/8**、Logic **4/4**、实际 Classic QML **9/9**；覆盖首/中/末匹配、下一项、
-  Undo/Redo、dirty、save/reopen、ODF oracle、readonly、stale/late、selection invalidation、helper
-  crash/restart、mouse/keyboard/focus/Accessible，以及 pending 期间修改输入不会错误标记旧结果。
-- exact-source `writer-formatting` **70/70**、Logic **23/23**、Foundation **18/18**、Validation **14/14**；
-  私有 DBus/virtual KWin/Fcitx 的完整 CTest **18/18**（850.45s）。完整测试未删除、未 skip、未放宽断言。
-- 软件 DPR1 与 DPR2 排除该单一 PARKED picker 后各 **104/104**、各 544 captures、零 QML warning；
-  两档 source 均为 `fd4ea5c`。私有 DBus/virtual KWin/Fcitx Shared Core Smoke **11/11**（23.78s）。
-- 首次共享桌面完整 CTest 为 **17/18**（849.10s），唯一失败是未改动且长期 PARKED 的 Qt Quick
-  Save As picker `profile.odt` 预选 fingerprint；第二次取证运行也为 **17/18**，但失败转为共享桌面
-  Fcitx/focus 污染。后者在私有桌面定向 **4/4** 和完整 **18/18** 闭合，前者仍保留为 flaky/PARKED
-  负证据，不因隔离环境 PASS 被抹除。
-- recovery audit 使用 schema 2 核对 strong gate、targeted/官方来源哈希、两档 report、全部 **1088** 张
-  PNG 的哈希/尺寸、零 QML warning、source identity 与负证据；full recovery VERIFIED。
-- 当前 Literal Replace v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI SUCCESS AT `a73dd2c`**；Repository
-  Health 为 **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
+- Bounded literal Replace All v1 使用官方 `.uno:ExecuteSearch` `Command=3` typed 参数；current epoch/context、
+  A11y paragraph/caret、native writable/readonly 双层防线及 Undo/Redo history fence 均在发送前重验。
+  原始 generic UNO 继续拒绝，regex、diacritics、保护/复杂选区不冒充完成。
+- 真实 Writer formatting **72/72**、Logic **24/24**、实际 Classic QML **6/6**、Shared Core Smoke
+  **11/11**；覆盖多匹配、无匹配、Undo/Redo、dirty、三次保存、重开、精确 ODF、readonly、stale/late、
+  helper crash/restart、pending 输入变化、mouse/keyboard/focus/Accessible。LOK 只返回 bool，UI 不伪造计数。
+- exact-source 私有 DBus/virtual KWin/Fcitx 完整 CTest **18/18**（858.57s）；DPR1 **105/105**、557
+  captures、零 QML warning。DPR2 广矩阵 **103/104** 的唯一失败是 table palette 在 selection receipt 后同步
+  断言异步 command state；隔离复现通过，harness 保留相同严格终态并改为有限等待后，受影响场景 **3/3**。
+  初始失败日志继续保留，没有整套 retry-until-green、skip 或断言放宽。
+- 负证据：pinned Core 会在真实 `LoadReadonly=true` 文档上执行 raw Command=3；因此应用层和 worker 的
+  native readonly guard 都不可省略。该 Core 行为没有被后来的产品 PASS 抹除。
+- 当前 Search/Replace bounded machine v1：**FEATURE GATE PASS / HOSTED CI PENDING**。Repository Health
+  继续 **DEGRADED / KNOWN QUALIFICATIONS**，历史 Save As、DelegateModel 与其它 PARKED 负例仍保留。
 
 ## Active Milestone 与 Product Batch
 
@@ -151,32 +148,36 @@ Page Count In Range native contract preflight 已完成并进入 **PARKED**。�
 `.local/page-count-in-range-field-preflight-2026-10-15/verification.json`（SHA256
 `33e924aae9a7277c8a1b378927b8c6d3d386cc62da1802bdb0532f8808f0d121`）。
 
-**Active Milestone：Search and replacement become genuinely usable。**
+**最近完成的 Milestone：Search and replacement become genuinely usable（bounded machine v1）。**
 
-**Current Product Batch：literal search and bounded replacement。** Literal Find 与 current-match Replace v1
-已有普通用户闭环；完整 Search/Replace 继续 PARTIAL。Replace All、regex、diacritics 和复杂/保护上下文仍未实现。
+**已完成 Product Batch：literal search and bounded replacement。** Literal Find、current-match Replace 与
+Replace All 已形成普通用户闭环；完整高级 Search/Replace、Classic 和 Writer 继续 **PARTIAL**。regex、
+diacritics、保护/复杂上下文作为 Advanced / DEFERRED，不用 90→95 阻塞下一项 0→70 用户能力。
 
 **刚完成 Feature：bounded current-match literal Replace v1 DONE。** 原 findbar Find and Replace 入口、真实
 typed API、native result/history/state、安全 failure fence 与保存重开均已闭合；Core 最后一项替换返回
 `success=false` 的真实语义以 `SEARCH_NOT_FOUND + changed paragraph + exactly one Undo` 证明，不把回执名称
 直接当成功或失败。
 
-**Highest READY：bounded literal Replace All native contract preflight。** 从固定官方源码和受控多匹配文档
-核对真实参数、替换计数/结果、history/dirty/readonly、超大结果预算与保存重开；在证据完成前不开放 UI，
-不从 current-match `Command=2` 猜测 Replace All 命令值或完成语义。
+**刚完成 Feature：bounded literal Replace All v1 DONE。** 固定官方源码确认 Command=3；受控多匹配文档
+确认 bool receipt、单一 Undo、Undo/Redo、dirty、save/reopen 与 no-match。实现不虚构 LOK 未提供的替换计数；
+原 Classic 入口在普通可写文本上下文可用，readonly 与 raw UNO 均由双层防线拒绝。
+
+**Bounded maintenance：Agent normative contract 英文化与 strong/full validation wall-clock 测量。** 该工作只
+暂时提高优先级，完成后必须恢复产品自治。Comments edit/reply/resolve/recording 仍由现有 native blocker
+PARKED；下一产品候选暂定为 bounded Spelling and Grammar native contract preflight，开始前按实际证据重排。
 
 ## 最新 Feature 验证摘要
 
-Literal Replace 产品与 strong-gate 提交 `fd4ea5c`：
+Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 
-- 固定官方 SearchItem contract 只发送有界 literal `Command=2`，并要求当前已完成 Find 的 native selection
-  identity；font catalogue、Qt 字段或 generic UNO 均不能伪造 current match。
-- 有下一项时 pinned runtime 通过普通 text-selection callback 返回 continuation；最后一项虽返回 false receipt，
-  但正文变化、SEARCH_NOT_FOUND 与精确一条 Undo 共同确认 mutation。异常 transport result 保守保留
-  dirty unknown，helper crash 后必须恢复并重新 Find。
+- 固定官方 SearchItem contract 对 Replace All 只发送 `Command=3`；DocumentSession 与 worker 分别核对
+  epoch/context、native A11y identity、readonly/writable state 和 history，不从 UI 字段猜测 native context。
+- Core 成功只给 bool receipt；成功还必须精确增加一条 Undo 并清空 Redo，无匹配必须保持 history 与段落
+  snapshot 不变。异常 transport/result 保守保留 dirty unknown，helper crash 后必须恢复。
 - runtime 为 manifest 约束的 LibreOffice 25.8.3.2，revision
-  `f48bd21eb74b0791477f054da186b072e103d642`。Replace All/regex/diacritics、跨段/保护/复杂 selection
-  均未被本 Feature 宣称完成。
+  `f48bd21eb74b0791477f054da186b072e103d642`。regex/diacritics、保护/复杂 selection 均未被本 Feature
+  宣称完成；raw readonly mutation 是保留的 Core 负证据。
 
 这次 high-risk 强门禁是共享 protocol/session/helper 改动所需，不是普通 Feature 的新默认。
 
@@ -198,7 +199,7 @@ Literal Replace 产品与 strong-gate 提交 `fd4ea5c`：
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic fixed Time field native contract | 固定源码定义无参数固定时间字段；pinned LOK 不发布 state，直接 dispatch `success=false` 且正文/history/content.xml 不变；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
-| READY | Bounded literal Replace All native contract preflight | 固定官方源码与多匹配受控文档核对参数、真实结果/计数、history/dirty/readonly、预算和保存重开；在证据完成前不开放 UI，不从 current-match contract 猜测 |
+| DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
@@ -240,9 +241,10 @@ recording 现均有精确 upstream/native blocker，继续深挖会把 90→95 �
 native Redo/clean boundary 阻塞，不为追求 UI 表面完成补造 history。Page Number、Page Count 与 Fixed Date
 Field 已完成普通 v1；Page Count In Range、Variable Date 与 Fixed Time 均因当前 LOK state/dispatch 缺失进入
 PARKED。三个真实字段已满足 bounded entry v1，继续按 popup 顺序探测 Title/Author/Subject 的 90→95 收益
-低于新用户能力 0→70，因此切换到 Search and Replace。Literal Find 与 current-match Replace v1 已闭合，
-继续扩展到 Replace All 的用户价值高于为现有 dialog 做高级 polish。当前三个产品瓶颈是批量文档替换、
-header/footer upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立
-门禁。当前仍有 machine-actionable READY：bounded literal Replace All native contract preflight。Reviewer、
-Human 视觉、Save As、Merge、Review 与 Header/Footer PARKED 边界均不阻塞该预检；push 或 CI SUCCESS
-不是自治完成。
+低于新用户能力 0→70，因此切换到 Search and Replace。Literal Find、current-match Replace 与 Replace All
+bounded v1 已闭合，普通搜索替换工作流达到本 Milestone 的 machine v1 退出条件。继续 regex/diacritics/
+复杂上下文的 90→95 收益低于新能力。当前三个产品瓶颈是拼写/语言工具完全未接通、header/footer
+upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立门禁。
+Human 指定的 normative contract / strong-gate wall-clock maintenance 完成后，先复核 Comments blocker
+是否变化；若未变化，最高候选是 bounded Spelling and Grammar native contract preflight。push 或 CI
+SUCCESS 不是自治完成。

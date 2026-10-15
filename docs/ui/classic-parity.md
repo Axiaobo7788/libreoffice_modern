@@ -724,6 +724,25 @@ dialog 已覆盖 desktop light、MD3 touch dark 中文、readonly phone、mouse/
 pending 期间修改输入不错误标记旧结果。HIGH-RISK strong gate 与 exact-head CI 在 STATE 记录最终身份；
 完整 Search/Replace、Classic/Writer 继续 PARTIAL。
 
+## Bounded literal Replace All v1 — 2026-10-15
+
+固定 LibreOffice 25.8.3.2 `SearchItem` enum 与 Writer search handler 证明 Replace All 使用
+`.uno:ExecuteSearch` `Command=3`，返回值只表示是否找到并替换，不向 LOK 提供替换计数。当前实现因此只
+显示“已替换全部匹配内容”或“未找到”，不从 UI、回调次数或文档文本推算虚假计数。
+
+发送前同时要求 current epoch/context generation、真实 A11y paragraph/caret、普通文本 cursor/selection、
+native writable view、`.uno:ReadOnly=false` 与可读 Undo/Redo history。受控负例证明 pinned Core 会对真实
+`LoadReadonly=true` 文档执行 raw Command=3，因此 DocumentSession 与 worker 的双层 readonly guard 是
+数据安全边界；generic raw UNO 继续拒绝。
+
+成功必须由 bool receipt、Undo 精确 `+1` 和 Redo 清零共同确认；no-match 必须保持 history 与当前段落
+snapshot 不变。timeout、malformed/late result、helper 断开或无法确认的变化保守保持 dirty unknown。
+真实多匹配 ODT 已覆盖应用、Undo、Redo、保存重开与精确 `content.xml`；原 Classic 对话框的 mouse、
+Return、focus、Accessible、readonly 与 pending 输入变化也通过。产品 source `cf7197e` 的完整 CTest
+**18/18**、DPR1 **105/105**；DPR2 广矩阵唯一失败来自无关 table palette 异步测试，harness `b22fdb7`
+保留相同终态并在受影响场景复测通过。regex、diacritics、Find All、保护/复杂选区继续 DEFERRED；完整
+Classic/Writer 仍为 PARTIAL。
+
 
 ### Native keyboard navigation repeat — source938 / 2026-10-13
 
