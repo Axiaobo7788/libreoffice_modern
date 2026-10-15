@@ -41,7 +41,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
   负证据，不因隔离环境 PASS 被抹除。
 - recovery audit 使用 schema 2 核对 strong gate、targeted/官方来源哈希、两档 report、全部 **1088** 张
   PNG 的哈希/尺寸、零 QML warning、source identity 与负证据；full recovery VERIFIED。
-- 当前 Literal Replace v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI PENDING**；Repository
+- 当前 Literal Replace v1：**FEATURE GATE PASS WITH KNOWN UNRELATED FAILURE / HOSTED CI SUCCESS AT `a73dd2c`**；Repository
   Health 为 **DEGRADED / KNOWN QUALIFICATIONS**。没有把 Save As 或 DelegateModel 负例改写为 PASS。
 
 ## Active Milestone 与 Product Batch
