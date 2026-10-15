@@ -4994,6 +4994,237 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void formulaObjectWorkflow() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+Home: controlled collapsed insertion cursor.
+    auto *action = commands->get("writer.insertFormulaObject");
+    QVERIFY(action && action->uno == ".uno:InsertObjectStarMath" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->formulaObjectAvailable() && action->enabled);
+    QVERIFY(!action->stateObserved && !action->checked &&
+            action->value.isEmpty());
+
+    session->command(".uno:InsertObjectStarMath");
+    QVERIFY(session->error().contains("typed Formula Object API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->insertFormulaObject(epoch - 1, generation));
+    QVERIFY(!session->insertFormulaObject(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::formulaObjectFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedPdf);
+    QVERIFY(session->insertFormulaObject(epoch, generation));
+    QVERIFY(session->formulaObjectPending() && session->dirty());
+    QVERIFY(!session->insertFormulaObject(epoch, generation));
+    QVERIFY(!action->enabled);
+    QVERIFY(!commands->get("file.save")->enabled &&
+            !commands->get("file.saveAs")->enabled &&
+            !commands->get("file.exportPdf")->enabled);
+    QVERIFY(!commands->get("writer.insertHyperlink")->enabled &&
+            !commands->get("writer.insertTableOfContents")->enabled);
+    auto pendingResultCount = saved.size();
+    session->save();
+    QTRY_COMPARE(saved.size(), pendingResultCount + 1);
+    QVERIFY(!saved.last()[0].toBool() &&
+            session->error().contains("Formula Object insertion"));
+    pendingResultCount = saved.size();
+    session->saveAs(QUrl::fromLocalFile(work.path() + "/pending.odt"),
+                    "odt", epoch);
+    QTRY_COMPARE(saved.size(), pendingResultCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    const auto exportResultCount = exported.size();
+    session->exportPdf(QUrl::fromLocalFile(work.path() + "/pending.pdf"),
+                       epoch);
+    QTRY_COMPARE(exported.size(), exportResultCount + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    session->command(".uno:Undo");
+    QVERIFY(session->error().contains("Wait for Formula Object insertion"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    QVERIFY(!session->formulaObjectPending() && session->dirty() &&
+            !session->dirtyStateUnknown());
+
+    // The official action leaves the native Math editor active. Escape exits
+    // that editor before Writer-level Undo removes the embedded object.
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1281);
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/formula-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+    };
+    savePhase("inserted");
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    savePhase("undone");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    savePhase("redone");
+
+    // Exercise real Formula input through the same extended-text-input path
+    // used by ModernDocumentView, then save and reopen the ODF package.
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto edited = work.path() + "/formula-edited-source.odt";
+    QVERIFY(QFile::copy(fixture, edited));
+    owned = edited;
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+    const auto editedFinishedCount = finished.size();
+    QVERIFY(session->insertFormulaObject(session->documentEpoch(),
+                                         session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), editedFinishedCount + 1, 10000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    session->composition(LOK_EXT_TEXTINPUT, "E = m c^2");
+    session->composition(LOK_EXT_TEXTINPUT_END, {});
+    QTest::qWait(500);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1281);
+    barrier();
+    savePhase("edited");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/formula-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    snapshots.append(reopened);
+
+    QProcess oracle;
+    QStringList arguments{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_formula_object.py")};
+    arguments.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), arguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/formula-readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                                   "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->formulaObjectAvailable() && !action->enabled);
+    QVERIFY(!session->insertFormulaObject(
+        session->documentEpoch(), session->textContextGeneration()));
+    session->command(".uno:InsertObjectStarMath");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+
+    // Discarding an unsaved Formula Object while its native Math editor is
+    // still active must release that embedded context and permit a normal
+    // document reopen. This is the product path behind Open/New/Close after
+    // the unsaved-changes prompt, not merely test cleanup.
+    const auto activeCloseSource =
+        work.path() + "/formula-active-close-source.odt";
+    QVERIFY(QFile::copy(fixture, activeCloseSource));
+    session->open(QUrl::fromLocalFile(activeCloseSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+    QFile activeSource(activeCloseSource);
+    QVERIFY(activeSource.open(QIODevice::ReadOnly));
+    const auto activeSourceBytes = activeSource.readAll();
+    activeSource.close();
+    const auto activeFinishedCount = finished.size();
+    QVERIFY(session->insertFormulaObject(session->documentEpoch(),
+                                         session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), activeFinishedCount + 1, 10000);
+    QVERIFY(finished.last()[2].toBool() && session->dirty());
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(activeSource.open(QIODevice::ReadOnly));
+    QCOMPARE(activeSource.readAll(), activeSourceBytes);
+    activeSource.close();
+
+    session->open(QUrl::fromLocalFile(activeCloseSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+    const auto stopFinishedCount = finished.size();
+    QVERIFY(session->insertFormulaObject(session->documentEpoch(),
+                                         session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), stopFinishedCount + 1, 10000);
+    QVERIFY(finished.last()[2].toBool() && session->dirty());
+    session->stop(true);
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(),
+                              lm::DocumentSession::Stopped, 15000);
+    QCOMPARE(session->engineProcessId(), qint64(0));
+    QVERIFY(activeSource.open(QIODevice::ReadOnly));
+    QCOMPARE(activeSource.readAll(), activeSourceBytes);
+  }
+  void formulaObjectCrashRecovery() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+#ifdef Q_OS_UNIX
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::formulaObjectFinished);
+    QVERIFY(session->insertFormulaObject(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(session->formulaObjectPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[2].toBool() &&
+            !finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->formulaObjectPending() &&
+            !session->formulaObjectAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/formula recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formulaObjectAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

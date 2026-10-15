@@ -127,6 +127,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableOfContentsFinished(epoch, generation, false,
                                  m_tableOfContentsError);
   });
+  m_formulaObjectDeadline = new QTimer(this);
+  m_formulaObjectDeadline->setSingleShot(true);
+  connect(m_formulaObjectDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingFormulaObjectIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingFormulaObjectContextGeneration;
+    m_pendingFormulaObjectIntent =
+        m_pendingFormulaObjectContextGeneration = 0;
+    m_formulaObjectBlocked = true;
+    m_formulaObjectError = m_error =
+        "Formula Object insertion timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit formulaObjectFinished(epoch, generation, false,
+                               m_formulaObjectError);
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -360,6 +376,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsContextGeneration = 0;
             m_tableOfContentsBlocked = true;
             m_tableOfContentsError = error;
+            const auto formulaObjectIntent = m_pendingFormulaObjectIntent;
+            const auto formulaObjectGeneration =
+                m_pendingFormulaObjectContextGeneration;
+            m_formulaObjectDeadline->stop();
+            m_pendingFormulaObjectIntent =
+                m_pendingFormulaObjectContextGeneration = 0;
+            m_formulaObjectBlocked = true;
+            m_formulaObjectError = error;
             const auto referenceIntent = m_pendingReferenceIntent;
             const auto referenceGeneration = m_pendingReferenceContextGeneration;
             const auto referenceTarget = m_pendingReferenceTarget;
@@ -437,6 +461,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsIntent)
               emit tableOfContentsFinished(epoch, tableOfContentsGeneration,
                                             false, error);
+            if (formulaObjectIntent)
+              emit formulaObjectFinished(epoch, formulaObjectGeneration,
+                                         false, error);
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
@@ -775,6 +802,42 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit tableOfContentsFinished(epoch, generation,
                                          inserted && problem.isEmpty(),
                                          problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::formulaObjectResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingFormulaObjectIntent ||
+                generation != m_pendingFormulaObjectContextGeneration)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed Formula Object result");
+            m_formulaObjectDeadline->stop();
+            m_pendingFormulaObjectIntent =
+                m_pendingFormulaObjectContextGeneration = 0;
+            m_formulaObjectError = m_error = problem;
+            m_formulaObjectBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              // Pinned Writer reports ModifiedStatus=false for a newly
+              // inserted empty Math object, even though its native undo stack
+              // grows by exactly one. The bounded history fence is the
+              // authoritative mutation evidence for this operation.
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native Formula Object history confirms unsaved insertion";
+              if (!savePending())
+                m_lifecycle = Editing;
+            }
+            emit changed();
+            emit formulaObjectFinished(epoch, generation,
+                                       inserted && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1566,6 +1629,11 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsContextGeneration = 0;
   m_tableOfContentsError.clear();
   m_tableOfContentsBlocked = false;
+  m_formulaObjectDeadline->stop();
+  m_pendingFormulaObjectIntent =
+      m_pendingFormulaObjectContextGeneration = 0;
+  m_formulaObjectError.clear();
+  m_formulaObjectBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1803,6 +1871,12 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (formulaObjectPending()) {
+    m_error =
+        "Wait for Formula Object insertion to finish before another document action";
+    emit changed();
+    return;
+  }
   if (tableOfContentsPending()) {
     m_error =
         "Wait for table-of-contents insertion to finish before another document action";
@@ -1834,6 +1908,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertMultiIndex") {
     m_tableOfContentsError = m_error =
         "Use the typed table-of-contents API; the native dialog command is unavailable directly";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:InsertObjectStarMath") {
+    m_formulaObjectError = m_error =
+        "Use the typed Formula Object API; raw embedded-object mutation is unavailable";
     emit changed();
     return;
   }
@@ -2565,6 +2645,54 @@ bool DocumentSession::insertTableOfContents(
       });
   return true;
 }
+bool DocumentSession::insertFormulaObject(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_formulaObjectError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !formulaObjectAvailable())
+    return reject(
+        "Formula Object insertion requires the current writable text cursor; choose the action again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingFormulaObjectIntent = reservation;
+  m_pendingFormulaObjectContextGeneration = generation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingFormulaObjectIntent != reservation)
+    return false;
+  m_pendingFormulaObjectIntent = intent;
+  m_formulaObjectError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingFormulaObjectIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingFormulaObjectIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingFormulaObjectIntent =
+          m_pendingFormulaObjectContextGeneration = 0;
+      m_formulaObjectError = m_error =
+          "The document context changed before Formula Object insertion was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_formulaObjectDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, context, cursor, generation, epoch, intent] {
+        m_engine->insertFormulaObject(context, cursor, generation, epoch,
+                                      intent);
+      });
+  return true;
+}
 bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !pageBreakAvailable()) {
     m_error = "Page break requires an available writable text cursor; choose the action again";
@@ -3204,6 +3332,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject("Wait for table-of-contents insertion to finish before PDF export");
     return;
   }
+  if (formulaObjectPending()) {
+    reject("Wait for Formula Object insertion to finish before PDF export");
+    return;
+  }
   if (reviewOperationPending()) {
     reject("Wait for comment deletion to finish before PDF export"); return;
   }
@@ -3245,6 +3377,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (formulaObjectPending()) {
+    m_error = "Wait for Formula Object insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (reviewOperationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
@@ -3271,6 +3409,12 @@ void DocumentSession::save(const QUrl &url) {
     return;
   if (tableOfContentsPending()) {
     m_error = "Wait for table-of-contents insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (formulaObjectPending()) {
+    m_error = "Wait for Formula Object insertion to finish before saving";
     emit changed();
     emit saved(false);
     return;

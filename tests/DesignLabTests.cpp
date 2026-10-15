@@ -3210,6 +3210,160 @@ private slots:
     }
     QCOMPARE(bytes(source), original);
   }
+  void classicFormulaObjectWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("object-menu-mouse") << QString("menu-mouse") << false;
+    QTest::newRow("object-menu-keyboard") << QString("menu-keyboard") << true;
+  }
+  void classicFormulaObjectWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI formula " + mode +
+                        " source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::formulaObjectFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("formula-object-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (session->ready()) {
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1281);
+        QTest::qWait(100);
+      }
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+    auto *action = commands->get("writer.insertFormulaObject");
+    QVERIFY(action && action->uno == ".uno:InsertObjectStarMath" &&
+            !action->checkable && !action->requiresValue && action->enabled);
+
+    const auto openInsert = [&] {
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *insert = nullptr;
+        QTRY_VERIFY((insert = findItem(
+                         "classic-menu-entry-.uno:InsertMenu")) &&
+                    insert->isVisible());
+        pressRenderedButton(insert);
+      }
+    };
+    const auto findEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openFormulaMenu = [&](QQuickItem *&entry) {
+      openInsert();
+      auto *objectMenu = findEntry("classic-menu-entry-.uno:ObjectMenu");
+      QVERIFY(objectMenu && objectMenu->isVisible() &&
+              objectMenu->isEnabled());
+      if (keyboard) {
+        auto *list = findItem("classicMenuEntries");
+        QVERIFY(list);
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(objectMenu);
+      }
+      entry = nullptr;
+      QTRY_VERIFY((entry = findItem(
+                       "classic-menu-entry-writer.insertFormulaObject")) &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    openFormulaMenu(entry);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Formula Object..."));
+    capture("classic-formula-object-entry-" + mode);
+    const auto triggerCount = triggered.size();
+    if (keyboard) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(entry);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.insertFormulaObject"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-formula-object-inserted-" + mode);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1281);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+    QTRY_VERIFY(session->formulaObjectAvailable());
+
+    if (!keyboard) {
+      const auto readonly =
+          QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+              .dir().filePath("readonly text case.odt");
+      const auto readonlyBytes = bytes(readonly);
+      QVERIFY(!readonlyBytes.isEmpty());
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      QVERIFY(!action->enabled && !session->formulaObjectAvailable());
+      openFormulaMenu(entry);
+      QVERIFY(entry);
+      QVERIFY(!entry->isEnabled());
+      accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-formula-object-readonly");
+    }
+    QCOMPARE(bytes(source), original);
+  }
   void classicCommentWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;

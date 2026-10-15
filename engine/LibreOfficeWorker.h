@@ -24,6 +24,7 @@ public:
   ~LibreOfficeWorker() override;
   void open(const QString &path, quint64 epoch, bool createWriter = false);
   void close();
+  void closeAfterEmbeddedEditor(std::function<void()> completion);
   void shutdown();
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
@@ -47,6 +48,9 @@ public:
   void insertTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void insertFormulaObject(const QString &expectedText, int cursor,
+                           quint64 contextGeneration, quint64 epoch,
+                           quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -140,6 +144,9 @@ signals:
   void tableOfContentsResult(quint64 epoch, quint64 intent,
                              quint64 contextGeneration, bool inserted,
                              QString error);
+  void formulaObjectResult(quint64 epoch, quint64 intent,
+                           quint64 contextGeneration, bool inserted,
+                           QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);
@@ -255,6 +262,16 @@ private:
   bool m_tableOfContentsDialogClosed = false;
   bool m_tableOfContentsFinishQueued = false;
   QTimer *m_tableOfContentsDeadline = nullptr;
+  void finishFormulaObject(const QString &error = {});
+  quint64 m_formulaObjectIntent = 0;
+  quint64 m_formulaObjectContextGeneration = 0;
+  int m_formulaObjectUndoBefore = -1;
+  int m_formulaObjectCursorBefore = -1;
+  int m_formulaObjectSelectionBefore = -1;
+  QByteArray m_formulaObjectParagraphBefore;
+  bool m_formulaObjectFinishQueued = false;
+  bool m_formulaObjectEditorActive = false;
+  QTimer *m_formulaObjectDeadline = nullptr;
   void finishReferenceInsertion();
   bool m_referenceEnabled = false, m_referenceReceiptPending = false;
   QString m_pendingReferenceTarget;

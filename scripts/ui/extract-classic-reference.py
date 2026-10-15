@@ -29,6 +29,7 @@ CONNECTED['.uno:ChangeCaseToLower']='writer.changeCaseLower'
 CONNECTED['.uno:InsertSymbol']='writer.insertSpecialCharacter'
 CONNECTED['.uno:CharmapControl']='writer.insertSpecialCharacter'
 CONNECTED['.uno:InsertMultiIndex']='writer.insertTableOfContents'
+CONNECTED['.uno:InsertObjectStarMath']='writer.insertFormulaObject'
 CONNECTED.update({
  '.uno:ShowTrackedChanges':'writer.showTrackedChanges',
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',

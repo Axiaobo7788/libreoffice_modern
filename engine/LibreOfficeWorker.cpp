@@ -110,6 +110,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableOfContents(
         "Table-of-contents insertion timed out; unsaved state remains protected");
   });
+  m_formulaObjectDeadline = new QTimer(this);
+  m_formulaObjectDeadline->setSingleShot(true);
+  connect(m_formulaObjectDeadline, &QTimer::timeout, this, [this] {
+    finishFormulaObject(
+        "Formula-object insertion timed out; unsaved state remains protected");
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -154,6 +160,21 @@ LibreOfficeWorker::LibreOfficeWorker(
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
+  if (m_formulaObjectEditorActive && m_document && m_loopRunning) {
+    // The embedded Math editor owns VCL state beneath the Writer document.
+    // Return to the native loop once after Escape before destroying either
+    // object; immediate destruction corrupts the helper allocator.
+    m_operations.clear();
+    m_formulaObjectEditorActive = false;
+    m_document->pClass->postKeyEvent(m_document.get(), LOK_KEYEVENT_KEYINPUT,
+                                     0, 1281);
+    m_operations.push_front([this] { shutdown(); });
+    // The first return delivers Escape; the second flushes the resulting
+    // focus/callback transition before the shutdown continuation destroys
+    // the embedded object and its Writer owner.
+    m_operations.push_front([] {});
+    return;
+  }
   m_operations.clear();
   close();
   m_stopping = true;
@@ -471,6 +492,32 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_specialCharacterIntent == intent)
                   worker->finishSpecialCharacter();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_formulaObjectIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertObjectStarMath") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishFormulaObject(
+            "LibreOffice returned a malformed Formula Object receipt; unsaved state remains protected");
+      } else if (!c->engine->m_formulaObjectFinishQueued) {
+        // Writer 25.8.3.2 reports success=false/wasModified=false even when
+        // it creates the embedded Math object. Confirm only from the Writer
+        // undo history after the callback has unwound.
+        c->engine->m_formulaObjectFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_formulaObjectIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_formulaObjectIntent == intent)
+                  worker->finishFormulaObject();
               });
             });
       }
@@ -1240,6 +1287,13 @@ void LibreOfficeWorker::close() {
   m_tableOfContentsParagraphBefore.clear();
   m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
       m_tableOfContentsFinishQueued = false;
+  m_formulaObjectDeadline->stop();
+  m_formulaObjectIntent = m_formulaObjectContextGeneration = 0;
+  m_formulaObjectUndoBefore = m_formulaObjectCursorBefore =
+      m_formulaObjectSelectionBefore = -1;
+  m_formulaObjectParagraphBefore.clear();
+  m_formulaObjectFinishQueued = false;
+  m_formulaObjectEditorActive = false;
   m_referenceEnabled = m_referenceReceiptPending = false;
   m_pendingReferenceTarget.clear();
   m_referenceIntent = m_referenceContextGeneration = 0;
@@ -1305,6 +1359,30 @@ void LibreOfficeWorker::close() {
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
   m_document.reset();
+}
+void LibreOfficeWorker::closeAfterEmbeddedEditor(
+    std::function<void()> completion) {
+  if (m_formulaObjectEditorActive && m_document && m_loopRunning) {
+    // postKeyEvent queues native work. Put the actual destruction at the
+    // front of our operation queue while preserving Close-before-following-
+    // Open message order.
+    m_formulaObjectEditorActive = false;
+    m_document->pClass->postKeyEvent(m_document.get(), LOK_KEYEVENT_KEYINPUT,
+                                     0, 1281);
+    m_operations.push_front(
+        [this, completion = std::move(completion)]() mutable {
+          close();
+          if (completion)
+            completion();
+        });
+    // Keep the continuation ahead of a following Open message, but give VCL
+    // two loop returns: one for Escape and one for the focus/callback flush.
+    m_operations.push_front([] {});
+    return;
+  }
+  close();
+  if (completion)
+    completion();
 }
 void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
                               quint64 ticket, quint64 revision) {
@@ -1974,6 +2052,82 @@ void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
       m_tableOfContentsFinishQueued = false;
   emit tableOfContentsResult(epoch, intent, generation, inserted, error);
   refreshTextContext();
+}
+void LibreOfficeWorker::insertFormulaObject(
+    const QString &expectedText, int cursor, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Formula Object insertion rejected before mutation");
+    emit formulaObjectResult(epoch, intent, contextGeneration, false, reason);
+  };
+  if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
+      m_tableOfContentsIntent || m_specialCharacterIntent || m_textCaseIntent) {
+    reject("Formula Object insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = insertionContextError(expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *document = m_document.get();
+  m_formulaObjectIntent = intent;
+  m_formulaObjectContextGeneration = contextGeneration;
+  m_formulaObjectUndoBefore = historyCount(false);
+  m_formulaObjectParagraphBefore = paragraphSnapshot();
+  m_formulaObjectCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_formulaObjectSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_formulaObjectFinishQueued = false;
+  m_formulaObjectDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(
+      document, ".uno:InsertObjectStarMath", nullptr, true);
+}
+void LibreOfficeWorker::finishFormulaObject(const QString &failure) {
+  if (!m_formulaObjectIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_formulaObjectIntent;
+  const auto generation = m_formulaObjectContextGeneration;
+  QString error = failure;
+  const bool inserted = m_document && m_formulaObjectUndoBefore >= 0 &&
+      historyCount(false) == m_formulaObjectUndoBefore + 1;
+  if (inserted) {
+    error.clear();
+    m_formulaObjectEditorActive = true;
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Formula Object document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged =
+        historyCount(false) == m_formulaObjectUndoBefore &&
+        paragraphSnapshot() == m_formulaObjectParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_formulaObjectCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_formulaObjectSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected Formula Object insertion without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected Formula Object insertion";
+    } else {
+      error =
+          "LibreOffice did not confirm Formula Object insertion; unsaved state remains protected";
+    }
+  }
+  m_formulaObjectDeadline->stop();
+  m_formulaObjectIntent = m_formulaObjectContextGeneration = 0;
+  m_formulaObjectUndoBefore = m_formulaObjectCursorBefore =
+      m_formulaObjectSelectionBefore = -1;
+  m_formulaObjectParagraphBefore.clear();
+  m_formulaObjectFinishQueued = false;
+  emit formulaObjectResult(epoch, intent, generation, inserted, error);
 }
 void LibreOfficeWorker::insertReference(const QString &target,
                                         const QString &expectedText, int cursor,
@@ -3451,6 +3605,9 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
             "Synchronous delete left text and empty history unchanged");
     } else {
       d->pClass->postKeyEvent(d, type, character, code);
+      if (type == LOK_KEYEVENT_KEYINPUT && character == 0 &&
+          (code & 0x0fff) == 1281)
+        m_formulaObjectEditorActive = false;
     }
     // A no-op navigation at a document boundary need not invalidate the
     // native cursor. Confirm actual key execution, without an edit intent,

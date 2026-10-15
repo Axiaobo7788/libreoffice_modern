@@ -185,6 +185,14 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::formulaObjectResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  bool inserted, const QString &error) {
+          send(lm::Message::FormulaObjectResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::referenceInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &target, bool inserted, const QString &error) {
@@ -336,9 +344,10 @@ int main(int argc, char **argv) {
                              data.value("createWriter").toBool());
                 break;
               case Message::Close:
-                worker->close();
-                QMetaObject::invokeMethod(
-                    &app, [&, e] { send(Message::Closed, e, {}); });
+                worker->closeAfterEmbeddedEditor([&, e] {
+                  QMetaObject::invokeMethod(
+                      &app, [&, e] { send(Message::Closed, e, {}); });
+                });
                 break;
               case Message::Paint: {
                 QList<lm::TileRequest> requests;
@@ -476,6 +485,12 @@ int main(int argc, char **argv) {
                 break;
               case Message::InsertTableOfContents:
                 worker->insertTableOfContents(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertFormulaObject:
+                worker->insertFormulaObject(
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());

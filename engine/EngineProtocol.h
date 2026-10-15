@@ -81,6 +81,8 @@ enum class Message : quint16 {
   SpecialCharacterResult,
   InsertTableOfContents,
   TableOfContentsResult,
+  InsertFormulaObject,
+  FormulaObjectResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

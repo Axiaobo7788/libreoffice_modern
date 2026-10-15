@@ -37,6 +37,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableOfContentsAvailable READ tableOfContentsAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsPending READ tableOfContentsPending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsError READ tableOfContentsError NOTIFY changed)
+  Q_PROPERTY(bool formulaObjectAvailable READ formulaObjectAvailable NOTIFY changed)
+  Q_PROPERTY(bool formulaObjectPending READ formulaObjectPending NOTIFY changed)
+  Q_PROPERTY(QString formulaObjectError READ formulaObjectError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
@@ -180,7 +183,8 @@ public:
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && m_tableOfContentsEnabled &&
         !m_tableOfContentsBlocked && !tableOfContentsPending() &&
-        !textCasePending() && !specialCharacterPending() && !findPending() &&
+        !formulaObjectPending() && !textCasePending() &&
+        !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
@@ -191,6 +195,21 @@ public:
     return m_pendingTableOfContentsIntent != 0;
   }
   QString tableOfContentsError() const { return m_tableOfContentsError; }
+  bool formulaObjectAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && !m_formulaObjectBlocked &&
+        !formulaObjectPending() && !textCasePending() &&
+        !specialCharacterPending() && !tableOfContentsPending() &&
+        !findPending() && !literalReplacePending() &&
+        !pageNavigationPending() && !tableSelectionPending() &&
+        !reviewOperationPending() && !savePending() && !exportPending() &&
+        m_graphicSelectionKnown && !m_graphicSelectionActive &&
+        m_contextNoSelection && textContextValid();
+  }
+  bool formulaObjectPending() const {
+    return m_pendingFormulaObjectIntent != 0;
+  }
+  QString formulaObjectError() const { return m_formulaObjectError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -271,6 +290,8 @@ public:
       quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertFormulaObject(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
@@ -322,7 +343,8 @@ public:
   QString bookmarkInsertionError() const { return m_bookmarkError; }
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
-           !tableOfContentsPending() && m_ready && !m_readOnly &&
+           !tableOfContentsPending() && !formulaObjectPending() &&
+           m_ready && !m_readOnly &&
            !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
@@ -413,7 +435,8 @@ public:
         trackedChangesVisibilityPending();
   }
   bool exclusiveDocumentOperationPending() const {
-    return reviewOperationPending() || tableOfContentsPending();
+    return reviewOperationPending() || tableOfContentsPending() ||
+        formulaObjectPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -506,6 +529,8 @@ signals:
                                 bool inserted, QString error);
   void tableOfContentsFinished(quint64 epoch, quint64 contextGeneration,
                                bool inserted, QString error);
+  void formulaObjectFinished(quint64 epoch, quint64 contextGeneration,
+                             bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -549,6 +574,11 @@ private:
   QString m_tableOfContentsError;
   bool m_tableOfContentsBlocked = false;
   QTimer *m_tableOfContentsDeadline = nullptr;
+  quint64 m_pendingFormulaObjectIntent = 0;
+  quint64 m_pendingFormulaObjectContextGeneration = 0;
+  QString m_formulaObjectError;
+  bool m_formulaObjectBlocked = false;
+  QTimer *m_formulaObjectDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;

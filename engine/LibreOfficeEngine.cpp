@@ -427,6 +427,23 @@ void LibreOfficeEngine::insertTableOfContents(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertFormulaObject(
+    const QString &expectedText, int cursor, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Formula Object insertion rejected before mutation: stale document");
+    emit formulaObjectResult(
+        epoch, intent, contextGeneration, false,
+        "The document changed before Formula Object insertion");
+    return;
+  }
+  send(Message::InsertFormulaObject,
+       {{"text", expectedText}, {"cursor", cursor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertReference(const QString &target,
                                         const QString &expectedText, int cursor,
                                         quint64 contextGeneration,
@@ -724,6 +741,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                p.value("generation").toULongLong(),
                                p.value("inserted").toBool(),
                                p.value("error").toString());
+    break;
+  case Message::FormulaObjectResult:
+    emit formulaObjectResult(epoch, p.value("intent").toULongLong(),
+                             p.value("generation").toULongLong(),
+                             p.value("inserted").toBool(),
+                             p.value("error").toString());
     break;
   case Message::ReferenceInsertionResult:
     emit referenceInsertionResult(epoch, p.value("intent").toULongLong(),
