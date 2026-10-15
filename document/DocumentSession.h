@@ -34,6 +34,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
+  Q_PROPERTY(bool tableOfContentsAvailable READ tableOfContentsAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableOfContentsPending READ tableOfContentsPending NOTIFY changed)
+  Q_PROPERTY(QString tableOfContentsError READ tableOfContentsError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
@@ -136,7 +139,7 @@ public:
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
-      !pageNavigationPending() && !findPending() && !literalReplacePending() && !reviewOperationPending() &&
+      !pageNavigationPending() && !findPending() && !literalReplacePending() && !exclusiveDocumentOperationPending() &&
       !savePending() && !exportPending() &&
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
@@ -144,7 +147,7 @@ public:
   quint64 findTicket() const { return m_findTicket; }
   quint64 findMatchTicket() const { return m_findMatchTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
-      !findPending() && !literalReplacePending() && !pageNavigationPending() && !reviewOperationPending() &&
+      !findPending() && !literalReplacePending() && !pageNavigationPending() && !exclusiveDocumentOperationPending() &&
       !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
   QString findError() const { return m_findError; }
   bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
@@ -157,7 +160,7 @@ public:
         !m_textCaseBlocked && !textCasePending() && !specialCharacterPending() &&
         !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
-        !tableSelectionPending() && !reviewOperationPending() &&
+        !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && textContextValid() &&
         (m_contextNoSelection || textSelectionValid());
@@ -166,12 +169,28 @@ public:
   QString textCaseError() const { return m_textCaseError; }
   bool specialCharacterAvailable() const {
     return textCaseAvailable() && !specialCharacterPending() &&
-        m_pendingTextCaseIntent == 0 && !m_specialCharacterBlocked;
+        m_pendingTextCaseIntent == 0 && !tableOfContentsPending() &&
+        !m_specialCharacterBlocked;
   }
   bool specialCharacterPending() const {
     return m_pendingSpecialCharacterIntent != 0;
   }
   QString specialCharacterError() const { return m_specialCharacterError; }
+  bool tableOfContentsAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && m_tableOfContentsEnabled &&
+        !m_tableOfContentsBlocked && !tableOfContentsPending() &&
+        !textCasePending() && !specialCharacterPending() && !findPending() &&
+        !literalReplacePending() && !pageNavigationPending() &&
+        !tableSelectionPending() && !reviewOperationPending() &&
+        !savePending() && !exportPending() && m_graphicSelectionKnown &&
+        !m_graphicSelectionActive && m_contextNoSelection &&
+        textContextValid();
+  }
+  bool tableOfContentsPending() const {
+    return m_pendingTableOfContentsIntent != 0;
+  }
+  QString tableOfContentsError() const { return m_tableOfContentsError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -250,6 +269,8 @@ public:
   Q_INVOKABLE bool insertSpecialCharacter(
       const QString &symbols, const QString &fontName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertTableOfContents(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
@@ -301,7 +322,8 @@ public:
   QString bookmarkInsertionError() const { return m_bookmarkError; }
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
-           m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
+           !tableOfContentsPending() && m_ready && !m_readOnly &&
+           !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
            (m_contextNoSelection || textSelectionValid());
@@ -316,7 +338,7 @@ public:
   QString referenceInsertionError() const { return m_referenceError; }
   bool commentInsertionAvailable() const {
     return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
-           !reviewOperationPending() &&
+           !exclusiveDocumentOperationPending() &&
            m_ready && !m_readOnly && !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
            !m_graphicSelectionActive && textContextValid() &&
@@ -351,7 +373,7 @@ public:
         !exportPending() && !pageNavigationPending() && !findPending() &&
         !literalReplacePending() &&
         !tableSelectionPending() && !commentNavigationPending() &&
-        !reviewOperationPending() && !redlineNavigationPending() &&
+        !exclusiveDocumentOperationPending() && !redlineNavigationPending() &&
         !m_redlineNavigationBlocked && m_redlineCatalogueError.isEmpty() &&
         m_redlineCatalogueGeneration && !m_redlines.isEmpty();
   }
@@ -381,7 +403,7 @@ public:
         !exportPending() && !pageNavigationPending() && !findPending() &&
         !literalReplacePending() && !tableSelectionPending() &&
         !commentNavigationPending() && !redlineNavigationPending() &&
-        !reviewOperationPending();
+        !exclusiveDocumentOperationPending();
   }
   QString trackedChangesVisibilityError() const {
     return m_trackedChangesVisibilityError;
@@ -389,6 +411,9 @@ public:
   bool reviewOperationPending() const {
     return commentDeletionPending() || redlineDecisionPending() ||
         trackedChangesVisibilityPending();
+  }
+  bool exclusiveDocumentOperationPending() const {
+    return reviewOperationPending() || tableOfContentsPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -413,7 +438,7 @@ public:
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired &&
-           !literalReplacePending() && !reviewOperationPending() &&
+           !literalReplacePending() && !exclusiveDocumentOperationPending() &&
            !savePending() && !exportPending() &&
            m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection && textContextValid();
   }
@@ -479,6 +504,8 @@ signals:
   void specialCharacterFinished(quint64 epoch, quint64 contextGeneration,
                                 QString symbols, QString fontName,
                                 bool inserted, QString error);
+  void tableOfContentsFinished(quint64 epoch, quint64 contextGeneration,
+                               bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -516,6 +543,12 @@ private:
   QString m_specialCharacterError;
   bool m_specialCharacterBlocked = false;
   QTimer *m_specialCharacterDeadline = nullptr;
+  bool m_tableOfContentsEnabled = false;
+  quint64 m_pendingTableOfContentsIntent = 0;
+  quint64 m_pendingTableOfContentsContextGeneration = 0;
+  QString m_tableOfContentsError;
+  bool m_tableOfContentsBlocked = false;
+  QTimer *m_tableOfContentsDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;

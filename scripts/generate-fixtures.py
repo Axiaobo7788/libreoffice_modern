@@ -191,6 +191,31 @@ for name, readonly in [('text case validation.odt', False),
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# A collapsed insertion paragraph followed by explicit outline headings proves
+# Writer's default Table of Contents contract without relying on UI fixtures or
+# user documents. text:outline-level is the ODF source of truth consumed by the
+# native default TOC dialog.
+toc_content = format_content[:format_content.index('<office:body>')] + '''<office:body><office:text>
+<text:p>Controlled insertion point.</text:p>
+<text:h text:outline-level="1">Chapter Alpha</text:h>
+<text:p>Alpha body.</text:p>
+<text:h text:outline-level="2">Section Beta</text:h>
+<text:p>Beta body.</text:p>
+<text:h text:outline-level="1">Chapter Gamma 中文</text:h>
+<text:p>Gamma body.</text:p>
+</office:text></office:body></office:document-content>'''
+for name, readonly in [('table of contents validation.odt', False),
+                       ('readonly table of contents.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', toc_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

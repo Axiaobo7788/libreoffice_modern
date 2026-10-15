@@ -249,7 +249,7 @@ menu,/.uno:InsertMenu/.uno:InsertFootnotesMenu,0,menuitem,.uno:InsertFootnote,Fo
 menu,/.uno:InsertMenu/.uno:InsertFootnotesMenu,1,menuitem,.uno:InsertEndnote,Endnote,True,writer.insertEndnote,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertEndnote""}"
 menu,/.uno:InsertMenu/.uno:InsertFootnotesMenu,2,menuitem,.uno:InsertFootnoteDialog,Insert Special Footnote/Endnote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFootnoteDialog""}"
 menu,/.uno:InsertMenu,25,menu,.uno:InsertFootnotesMenu,Footnote and Endnote,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFootnotesMenu""}"
-menu,/.uno:InsertMenu/.uno:IndexesMenu,0,menuitem,.uno:InsertMultiIndex,Table of Contents,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertMultiIndex""}"
+menu,/.uno:InsertMenu/.uno:IndexesMenu,0,menuitem,.uno:InsertMultiIndex,Table of Contents,True,writer.insertTableOfContents,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertMultiIndex""}"
 menu,/.uno:InsertMenu/.uno:IndexesMenu,1,menuitem,.uno:InsertIndexesEntry,Insert Index Entry,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertIndexesEntry""}"
 menu,/.uno:InsertMenu/.uno:IndexesMenu,2,menuitem,.uno:InsertAuthoritiesEntry,Citation...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertAuthoritiesEntry""}"
 menu,/.uno:InsertMenu,26,menu,.uno:IndexesMenu,Table of Contents and Index,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IndexesMenu""}"

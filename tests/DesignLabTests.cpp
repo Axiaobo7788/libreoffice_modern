@@ -3044,6 +3044,172 @@ private slots:
     }
     QCOMPARE(bytes(source), original);
   }
+  void classicTableOfContentsWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("insert-menu-mouse") << QString("menu-mouse") << false;
+    QTest::newRow("insert-menu-keyboard") << QString("menu-keyboard") << true;
+  }
+  void classicTableOfContentsWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("table of contents validation.odt");
+    const auto source = temporary.path() + "/UI toc " + mode + " source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("table-of-contents-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("tableOfContentsDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    auto *action = commands->get("writer.insertTableOfContents");
+    QVERIFY(action && action->uno == ".uno:InsertMultiIndex" &&
+            !action->checkable && !action->requiresValue && action->enabled);
+
+    const auto openInsert = [&] {
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *insert = nullptr;
+        QTRY_VERIFY((insert = findItem("classic-menu-entry-.uno:InsertMenu")) &&
+                    insert->isVisible());
+        pressRenderedButton(insert);
+      }
+    };
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate =
+            list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openTocMenu = [&](QQuickItem *&entry) {
+      openInsert();
+      auto *submenu = findCurrentEntry("classic-menu-entry-.uno:IndexesMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      entry = nullptr;
+      QTRY_VERIFY((entry = findItem(
+                       "classic-menu-entry-writer.insertTableOfContents")) &&
+                  entry->isVisible());
+    };
+    const auto activateEntry = [&](QQuickItem *entry) {
+      if (!keyboard) {
+        pressRenderedButton(entry);
+        return;
+      }
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    };
+
+    QQuickItem *entry = nullptr;
+    openTocMenu(entry);
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             QString("Table of Contents"));
+    const auto triggerCount = triggered.size();
+    activateEntry(entry);
+    auto *dialog = window->findChild<QObject *>("tableOfContentsDialog");
+    QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.insertTableOfContents"));
+    auto *accept = findItem("tableOfContentsAccept");
+    QVERIFY(accept && accept->isEnabled());
+    QTRY_VERIFY(accept->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Insert default table of contents"));
+    capture("classic-table-of-contents-dialog-cancel-" + mode);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && finished.isEmpty());
+
+    openTocMenu(entry);
+    activateEntry(entry);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(accept->hasActiveFocus());
+    capture("classic-table-of-contents-dialog-" + mode);
+    if (keyboard)
+      QTest::keyClick(window, Qt::Key_Space);
+    else
+      pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-table-of-contents-applied-" + mode);
+
+    if (!keyboard) {
+      const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                                .dir().filePath(
+                                    "readonly table of contents.odt");
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      QTRY_VERIFY(!action->enabled && !session->tableOfContentsAvailable());
+      openTocMenu(entry);
+      QVERIFY(!entry->isEnabled());
+      entryAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-table-of-contents-readonly");
+    }
+    QCOMPARE(bytes(source), original);
+  }
   void classicCommentWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;

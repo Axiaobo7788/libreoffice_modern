@@ -177,6 +177,14 @@ int main(int argc, char **argv) {
                 {"symbols", symbols}, {"fontName", fontName},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::tableOfContentsResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  bool inserted, const QString &error) {
+          send(lm::Message::TableOfContentsResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::referenceInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &target, bool inserted, const QString &error) {
@@ -463,6 +471,12 @@ int main(int argc, char **argv) {
                     data.value("fontName").toString(),
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertTableOfContents:
+                worker->insertTableOfContents(
+                    data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

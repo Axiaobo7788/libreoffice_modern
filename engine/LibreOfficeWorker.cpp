@@ -103,6 +103,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishSpecialCharacter(
         "Special-character insertion timed out; unsaved state remains protected");
   });
+  m_tableOfContentsDeadline = new QTimer(this);
+  m_tableOfContentsDeadline->setSingleShot(true);
+  connect(m_tableOfContentsDeadline, &QTimer::timeout, this, [this] {
+    cancelTableOfContentsDialog();
+    finishTableOfContents(
+        "Table-of-contents insertion timed out; unsaved state remains protected");
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -469,6 +476,88 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      c->engine->m_tableOfContentsIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (object.value("dialogid") == "TocDialog" &&
+        object.value("jsontype") == "dialog" &&
+        !c->engine->m_tableOfContentsResponseSent) {
+      const auto windowId = object.value("id").toVariant().toULongLong();
+      bool okResponse = false, cancelResponse = false;
+      for (const auto value : object.value("responses").toArray()) {
+        const auto response = value.toObject();
+        if (response.value("id") == "ok" &&
+            response.value("response").toInt() == 1)
+          okResponse = true;
+        if (response.value("id") == "cancel" &&
+            response.value("response").toInt() == 0)
+          cancelResponse = true;
+      }
+      if (!windowId || !okResponse || !cancelResponse ||
+          !c->engine->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                       sendDialogEvent)) {
+        if (!c->engine->m_tableOfContentsFinishQueued) {
+          c->engine->m_tableOfContentsWindowId = windowId;
+          c->engine->m_tableOfContentsFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_tableOfContentsIntent] {
+                worker->enqueue([worker, epoch, intent] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_tableOfContentsIntent != intent)
+                    return;
+                  worker->cancelTableOfContentsDialog();
+                  worker->finishTableOfContents(
+                      "LibreOffice returned an unsupported table-of-contents dialog contract");
+                });
+              });
+        }
+      } else {
+        c->engine->m_tableOfContentsWindowId = windowId;
+        // Mark before queueing: the pinned dialog emits more than one complete
+        // payload while initializing. Exactly one response may be sent.
+        c->engine->m_tableOfContentsResponseSent = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableOfContentsIntent, windowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_tableOfContentsIntent != intent ||
+                    worker->m_tableOfContentsWindowId != windowId ||
+                    !worker->m_document)
+                  return;
+                const QByteArray arguments =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    arguments.constData());
+              });
+            });
+      }
+    } else if (!c->engine->m_tableOfContentsFinishQueued &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_tableOfContentsWindowId &&
+               c->engine->m_tableOfContentsResponseSent) {
+      c->engine->m_tableOfContentsDialogClosed = true;
+      c->engine->m_tableOfContentsFinishQueued = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_tableOfContentsIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_tableOfContentsIntent == intent)
+                worker->finishTableOfContents();
+            });
+          });
+    }
+  }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
       !c->engine->m_referenceReceiptPending) {
     const auto result = QJsonDocument::fromJson(
@@ -649,6 +738,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
       c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertMultiIndex")
+      c->engine->m_tableOfContentsEnabled =
+          bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertAnnotation")
       c->engine->m_commentEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:ShowTrackedChanges" &&
@@ -1079,6 +1171,9 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
         twips.x(), twips.y());
 }
 void LibreOfficeWorker::close() {
+  // The bounded TOC adapter owns an asynchronous native dialog. Close it
+  // before releasing the document so a stale dialog cannot survive an epoch.
+  cancelTableOfContentsDialog();
   m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
   m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
@@ -1136,6 +1231,15 @@ void LibreOfficeWorker::close() {
       m_specialCharacterSelectionBefore = -1;
   m_specialCharacterParagraphBefore.clear();
   m_specialCharacterFinishQueued = false;
+  m_tableOfContentsDeadline->stop();
+  m_tableOfContentsEnabled = false;
+  m_tableOfContentsIntent = m_tableOfContentsContextGeneration = 0;
+  m_tableOfContentsWindowId = 0;
+  m_tableOfContentsUndoBefore = m_tableOfContentsCursorBefore =
+      m_tableOfContentsSelectionBefore = -1;
+  m_tableOfContentsParagraphBefore.clear();
+  m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
+      m_tableOfContentsFinishQueued = false;
   m_referenceEnabled = m_referenceReceiptPending = false;
   m_pendingReferenceTarget.clear();
   m_referenceIntent = m_referenceContextGeneration = 0;
@@ -1276,6 +1380,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
     emit editUnchanged(m_epoch, intent,
                        "Special-character insertion requires the typed API");
+    return;
+  }
+  if (uno == ".uno:InsertMultiIndex") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table-of-contents insertion requires the typed dialog adapter");
     return;
   }
   if (uno == ".uno:GotoPage") {
@@ -1770,6 +1880,99 @@ void LibreOfficeWorker::finishSpecialCharacter(const QString &failure) {
   m_specialCharacterFinishQueued = false;
   emit specialCharacterResult(epoch, intent, generation, symbols, fontName,
                               inserted, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::insertTableOfContents(
+    const QString &expectedText, int cursor, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table-of-contents insertion rejected before mutation");
+    emit tableOfContentsResult(epoch, intent, contextGeneration, false,
+                               reason);
+  };
+  if (!contextGeneration || !m_tableOfContentsEnabled ||
+      !m_imageViewWritable || m_tableOfContentsIntent) {
+    reject(
+        "Table-of-contents insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = insertionContextError(expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *document = m_document.get();
+  m_tableOfContentsIntent = intent;
+  m_tableOfContentsContextGeneration = contextGeneration;
+  m_tableOfContentsUndoBefore = historyCount(false);
+  m_tableOfContentsParagraphBefore = paragraphSnapshot();
+  m_tableOfContentsCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_tableOfContentsSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_tableOfContentsWindowId = 0;
+  m_tableOfContentsResponseSent = false;
+  m_tableOfContentsDialogClosed = false;
+  m_tableOfContentsFinishQueued = false;
+  m_tableOfContentsDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(document, ".uno:InsertMultiIndex", nullptr,
+                                   true);
+}
+void LibreOfficeWorker::cancelTableOfContentsDialog() {
+  if (!m_document || !m_tableOfContentsWindowId ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray arguments =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(
+      m_document.get(), m_tableOfContentsWindowId, arguments.constData());
+}
+void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
+  if (!m_tableOfContentsIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableOfContentsIntent;
+  const auto generation = m_tableOfContentsContextGeneration;
+  QString error = failure;
+  const bool inserted = m_document && m_tableOfContentsResponseSent &&
+      m_tableOfContentsDialogClosed && m_tableOfContentsUndoBefore >= 0 &&
+      historyCount(false) == m_tableOfContentsUndoBefore + 1;
+  if (inserted) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Table-of-contents document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableOfContentsUndoBefore &&
+        paragraphSnapshot() == m_tableOfContentsParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableOfContentsCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableOfContentsSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected table-of-contents insertion without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected table-of-contents insertion";
+    } else {
+      error =
+          "LibreOffice did not confirm table-of-contents insertion; unsaved state remains protected";
+    }
+  }
+  m_tableOfContentsDeadline->stop();
+  m_tableOfContentsIntent = m_tableOfContentsContextGeneration = 0;
+  m_tableOfContentsWindowId = 0;
+  m_tableOfContentsUndoBefore = m_tableOfContentsCursorBefore =
+      m_tableOfContentsSelectionBefore = -1;
+  m_tableOfContentsParagraphBefore.clear();
+  m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
+      m_tableOfContentsFinishQueued = false;
+  emit tableOfContentsResult(epoch, intent, generation, inserted, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::insertReference(const QString &target,

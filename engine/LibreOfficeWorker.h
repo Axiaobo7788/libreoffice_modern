@@ -44,6 +44,9 @@ public:
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 intent);
+  void insertTableOfContents(const QString &expectedText, int cursor,
+                             quint64 contextGeneration, quint64 epoch,
+                             quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -134,6 +137,9 @@ signals:
   void specialCharacterResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString symbols,
                               QString fontName, bool inserted, QString error);
+  void tableOfContentsResult(quint64 epoch, quint64 intent,
+                             quint64 contextGeneration, bool inserted,
+                             QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);
@@ -235,6 +241,20 @@ private:
   QByteArray m_specialCharacterParagraphBefore;
   bool m_specialCharacterFinishQueued = false;
   QTimer *m_specialCharacterDeadline = nullptr;
+  void finishTableOfContents(const QString &error = {});
+  void cancelTableOfContentsDialog();
+  bool m_tableOfContentsEnabled = false;
+  quint64 m_tableOfContentsIntent = 0;
+  quint64 m_tableOfContentsContextGeneration = 0;
+  quint64 m_tableOfContentsWindowId = 0;
+  int m_tableOfContentsUndoBefore = -1;
+  int m_tableOfContentsCursorBefore = -1;
+  int m_tableOfContentsSelectionBefore = -1;
+  QByteArray m_tableOfContentsParagraphBefore;
+  bool m_tableOfContentsResponseSent = false;
+  bool m_tableOfContentsDialogClosed = false;
+  bool m_tableOfContentsFinishQueued = false;
+  QTimer *m_tableOfContentsDeadline = nullptr;
   void finishReferenceInsertion();
   bool m_referenceEnabled = false, m_referenceReceiptPending = false;
   QString m_pendingReferenceTarget;

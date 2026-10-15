@@ -4862,6 +4862,138 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void tableOfContentsWorkflow() {
+    open("table of contents validation.odt");
+    auto *action = commands->get("writer.insertTableOfContents");
+    QVERIFY(action && action->uno == ".uno:InsertMultiIndex" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->tableOfContentsAvailable() && action->enabled);
+    QVERIFY(!action->stateObserved && !action->checked && action->value.isEmpty());
+
+    session->command(".uno:InsertMultiIndex");
+    QVERIFY(session->error().contains("typed table-of-contents API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->insertTableOfContents(epoch - 1, generation));
+    QVERIFY(!session->insertTableOfContents(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(epoch, generation));
+    QVERIFY(session->tableOfContentsPending() && session->dirty());
+    QVERIFY(!session->insertTableOfContents(epoch, generation));
+    QVERIFY(!action->enabled);
+    QVERIFY(!commands->get("file.save")->enabled &&
+            !commands->get("file.saveAs")->enabled &&
+            !commands->get("file.exportPdf")->enabled);
+    session->command(".uno:Undo");
+    QVERIFY(session->error().contains("Wait for table-of-contents insertion"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    barrier();
+    QTRY_VERIFY(!session->tableOfContentsPending() && session->dirty() &&
+                !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/toc-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+    };
+    savePhase("inserted");
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    savePhase("undone");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    savePhase("redone");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/toc-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    snapshots.append(reopened);
+
+    QProcess oracle;
+    QStringList oracleArguments{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_table_of_contents.py")};
+    oracleArguments.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), oracleArguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("readonly table of contents.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->tableOfContentsAvailable() && !action->enabled);
+    QVERIFY(!session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    session->command(".uno:InsertMultiIndex");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void tableOfContentsCrashRecovery() {
+    open("table of contents validation.odt");
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+#ifdef Q_OS_UNIX
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(session->tableOfContentsPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[2].toBool() &&
+            !finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->tableOfContentsPending() &&
+            !session->tableOfContentsAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/toc recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

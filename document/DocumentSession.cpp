@@ -111,6 +111,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit specialCharacterFinished(epoch, generation, symbols, fontName, false,
                                   m_specialCharacterError);
   });
+  m_tableOfContentsDeadline = new QTimer(this);
+  m_tableOfContentsDeadline->setSingleShot(true);
+  connect(m_tableOfContentsDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableOfContentsIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableOfContentsContextGeneration;
+    m_pendingTableOfContentsIntent =
+        m_pendingTableOfContentsContextGeneration = 0;
+    m_tableOfContentsBlocked = true;
+    m_tableOfContentsError = m_error =
+        "Table-of-contents insertion timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit tableOfContentsFinished(epoch, generation, false,
+                                 m_tableOfContentsError);
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -334,6 +350,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingSpecialCharacterFontName.clear();
             m_specialCharacterBlocked = true;
             m_specialCharacterError = error;
+            const auto tableOfContentsIntent =
+                m_pendingTableOfContentsIntent;
+            const auto tableOfContentsGeneration =
+                m_pendingTableOfContentsContextGeneration;
+            m_tableOfContentsDeadline->stop();
+            m_tableOfContentsEnabled = false;
+            m_pendingTableOfContentsIntent =
+                m_pendingTableOfContentsContextGeneration = 0;
+            m_tableOfContentsBlocked = true;
+            m_tableOfContentsError = error;
             const auto referenceIntent = m_pendingReferenceIntent;
             const auto referenceGeneration = m_pendingReferenceContextGeneration;
             const auto referenceTarget = m_pendingReferenceTarget;
@@ -408,6 +434,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
                   specialCharacterFontName, false, error);
+            if (tableOfContentsIntent)
+              emit tableOfContentsFinished(epoch, tableOfContentsGeneration,
+                                            false, error);
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
@@ -716,6 +745,36 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit specialCharacterFinished(epoch, generation, symbols, fontName,
                                           inserted && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::tableOfContentsResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingTableOfContentsIntent ||
+                generation != m_pendingTableOfContentsContextGeneration)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed table-of-contents result");
+            m_tableOfContentsDeadline->stop();
+            m_pendingTableOfContentsIntent =
+                m_pendingTableOfContentsContextGeneration = 0;
+            m_tableOfContentsError = m_error = problem;
+            m_tableOfContentsBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm") ||
+                problem.contains("unsupported");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableOfContentsFinished(epoch, generation,
+                                         inserted && problem.isEmpty(),
+                                         problem);
           });
   connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1501,6 +1560,12 @@ void DocumentSession::resetDocument() {
   m_pendingSpecialCharacterFontName.clear();
   m_specialCharacterError.clear();
   m_specialCharacterBlocked = false;
+  m_tableOfContentsDeadline->stop();
+  m_tableOfContentsEnabled = false;
+  m_pendingTableOfContentsIntent =
+      m_pendingTableOfContentsContextGeneration = 0;
+  m_tableOfContentsError.clear();
+  m_tableOfContentsBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1738,6 +1803,12 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (tableOfContentsPending()) {
+    m_error =
+        "Wait for table-of-contents insertion to finish before another document action";
+    emit changed();
+    return;
+  }
   if (reviewOperationPending()) {
     m_error = "Wait for the current review decision to finish before another document action";
     emit changed();
@@ -1757,6 +1828,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
     m_specialCharacterError = m_error =
         "Use the typed special-character API; raw dialog and mutation commands are unavailable";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:InsertMultiIndex") {
+    m_tableOfContentsError = m_error =
+        "Use the typed table-of-contents API; the native dialog command is unavailable directly";
     emit changed();
     return;
   }
@@ -1929,7 +2006,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
-  if (!m_ready || reviewOperationPending() || literalReplacePending())
+  if (!m_ready || exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
@@ -1949,7 +2026,7 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
-  if (reviewOperationPending() || literalReplacePending())
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
@@ -1960,7 +2037,7 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
-  if (reviewOperationPending() || literalReplacePending())
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -1972,7 +2049,7 @@ void DocumentSession::composition(int type, const QString &text) {
   }
 }
 void DocumentSession::paste(const QString &text) {
-  if (reviewOperationPending() || literalReplacePending())
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -1984,7 +2061,7 @@ void DocumentSession::paste(const QString &text) {
   }
 }
 void DocumentSession::pasteClipboard() {
-  if (reviewOperationPending() || literalReplacePending())
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
   invalidateGraphicContext();
@@ -2002,7 +2079,7 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
 }
 void DocumentSession::copy(bool cut) {
-  if (reviewOperationPending() || literalReplacePending())
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
@@ -2032,7 +2109,7 @@ bool DocumentSession::imageWrapAvailable(const QString &uno) const {
   return isImageWrapCommand(uno) && m_imageWrapEnabled.contains(uno) &&
          !m_writerGraphicId.isEmpty() && m_graphicGeneration && m_pendingWrapCommand.isEmpty() &&
          m_ready && !m_readOnly && !m_recoveryRequired &&
-         !reviewOperationPending() && !savePending() && !exportPending();
+         !exclusiveDocumentOperationPending() && !savePending() && !exportPending();
 }
 bool DocumentSession::imageWrap(const QString &uno, quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !imageWrapAvailable(uno)) {
@@ -2090,7 +2167,7 @@ bool DocumentSession::tableSelectionAvailable() const {
   return m_ready && !m_recoveryRequired && !savePending() && !exportPending() &&
          !findPending() && !literalReplacePending() &&
          !pageNavigationPending() && !tableSelectionPending() &&
-         !reviewOperationPending() &&
+         !exclusiveDocumentOperationPending() &&
          !m_tableSelectionBlocked && m_tableContextValid && m_contextNoSelection &&
          textContextValid() && m_graphicSelectionKnown && !m_graphicSelectionActive;
 }
@@ -2157,7 +2234,7 @@ bool DocumentSession::literalReplaceAvailable() const {
   return m_ready && m_nativeEditStateKnown && !m_readOnly &&
       !m_viewReadOnly && !m_recoveryRequired &&
       !m_literalReplaceBlocked && !literalReplacePending() && !findPending() &&
-      !pageNavigationPending() && !reviewOperationPending() && !savePending() &&
+      !pageNavigationPending() && !exclusiveDocumentOperationPending() && !savePending() &&
       !exportPending() && !m_graphicSelectionActive && m_findMatchTicket &&
       m_findMatchContextGeneration == m_textContextGeneration &&
       currentTextSelection() == m_findMatchSelected;
@@ -2166,7 +2243,7 @@ bool DocumentSession::literalReplaceAllAvailable() const {
   return m_ready && m_nativeEditStateKnown && !m_readOnly &&
       !m_viewReadOnly && !m_recoveryRequired && !m_literalReplaceBlocked &&
       !literalReplacePending() && !findPending() && !pageNavigationPending() &&
-      !reviewOperationPending() && !savePending() && !exportPending() &&
+      !exclusiveDocumentOperationPending() && !savePending() && !exportPending() &&
       !m_graphicSelectionActive && textContextValid() &&
       (m_contextNoSelection || textSelectionValid());
 }
@@ -2440,6 +2517,54 @@ bool DocumentSession::insertSpecialCharacter(
       });
   return true;
 }
+bool DocumentSession::insertTableOfContents(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableOfContentsError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !tableOfContentsAvailable())
+    return reject(
+        "Table-of-contents insertion requires the current writable text cursor; choose the action again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableOfContentsIntent = reservation;
+  m_pendingTableOfContentsContextGeneration = generation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTableOfContentsIntent != reservation)
+    return false;
+  m_pendingTableOfContentsIntent = intent;
+  m_tableOfContentsError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingTableOfContentsIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingTableOfContentsIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableOfContentsIntent =
+          m_pendingTableOfContentsContextGeneration = 0;
+      m_tableOfContentsError = m_error =
+          "The document context changed before table-of-contents insertion was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableOfContentsDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, context, cursor, generation, epoch, intent] {
+        m_engine->insertTableOfContents(context, cursor, generation, epoch,
+                                        intent);
+      });
+  return true;
+}
 bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !pageBreakAvailable()) {
     m_error = "Page break requires an available writable text cursor; choose the action again";
@@ -2689,7 +2814,7 @@ bool DocumentSession::goToComment(const QString &id,
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || literalReplacePending() || tableSelectionPending() ||
       commentNavigationPending() ||
-      reviewOperationPending() ||
+      exclusiveDocumentOperationPending() ||
       m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -2730,7 +2855,7 @@ bool DocumentSession::commentDeletionContextAvailable() const {
       exportPending() || pageNavigationPending() || findPending() ||
       literalReplacePending() ||
       tableSelectionPending() || commentNavigationPending() ||
-      reviewOperationPending() || m_commentPending ||
+      exclusiveDocumentOperationPending() || m_commentPending ||
       m_commentDeletionBlocked || !m_commentCatalogueError.isEmpty() ||
       !m_commentCatalogueGeneration)
     return false;
@@ -2758,7 +2883,7 @@ bool DocumentSession::deleteComment(const QString &id,
       m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewOperationPending() ||
+      commentNavigationPending() || exclusiveDocumentOperationPending() ||
       m_commentPending || m_commentDeletionBlocked ||
       !m_commentCatalogueError.isEmpty() || !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_commentCatalogueGeneration)
@@ -2817,7 +2942,7 @@ bool DocumentSession::goToRedline(const QString &id,
       savePending() || exportPending() || pageNavigationPending() ||
       findPending() || literalReplacePending() || tableSelectionPending() ||
       commentNavigationPending() ||
-      reviewOperationPending() || redlineNavigationPending() ||
+      exclusiveDocumentOperationPending() || redlineNavigationPending() ||
       m_redlineNavigationBlocked || !m_redlineCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
       expectedCatalogueGeneration != m_redlineCatalogueGeneration)
@@ -2857,7 +2982,7 @@ bool DocumentSession::redlineDecisionAvailable() const {
       m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewOperationPending() ||
+      commentNavigationPending() || exclusiveDocumentOperationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
       !m_redlineCatalogueGeneration ||
@@ -2885,7 +3010,7 @@ bool DocumentSession::redlineBulkDecisionAvailable() const {
       !m_recoveryRequired && !savePending() && !exportPending() &&
       !pageNavigationPending() && !findPending() &&
       !literalReplacePending() && !tableSelectionPending() &&
-      !commentNavigationPending() && !reviewOperationPending() &&
+      !commentNavigationPending() && !exclusiveDocumentOperationPending() &&
       !redlineNavigationPending() && !m_commentPending &&
       !m_redlineDecisionBlocked && m_redlineCatalogueError.isEmpty() &&
       m_redlineCatalogueGeneration && !m_redlines.isEmpty();
@@ -2938,7 +3063,7 @@ bool DocumentSession::startRedlineDecision(
       m_readOnly || m_recoveryRequired || savePending() || exportPending() ||
       pageNavigationPending() || findPending() || literalReplacePending() ||
       tableSelectionPending() ||
-      commentNavigationPending() || reviewOperationPending() ||
+      commentNavigationPending() || exclusiveDocumentOperationPending() ||
       redlineNavigationPending() || m_commentPending ||
       m_redlineDecisionBlocked || !m_redlineCatalogueError.isEmpty() ||
       !expectedCatalogueGeneration ||
@@ -3075,6 +3200,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending() || literalReplacePending()) return;
+  if (tableOfContentsPending()) {
+    reject("Wait for table-of-contents insertion to finish before PDF export");
+    return;
+  }
   if (reviewOperationPending()) {
     reject("Wait for comment deletion to finish before PDF export"); return;
   }
@@ -3110,6 +3239,12 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending() || literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (tableOfContentsPending()) {
+    m_error = "Wait for table-of-contents insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (reviewOperationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
@@ -3134,6 +3269,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 void DocumentSession::save(const QUrl &url) {
   if (savePending() || exportPending() || literalReplacePending())
     return;
+  if (tableOfContentsPending()) {
+    m_error = "Wait for table-of-contents insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (reviewOperationPending()) {
     m_error = "Wait for comment deletion to finish before saving";
     emit changed();
@@ -3285,6 +3426,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:ShowTrackedChanges" &&
         (payload.mid(i + 1) == "true" ||

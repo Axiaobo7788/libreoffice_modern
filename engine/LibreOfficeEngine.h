@@ -45,6 +45,9 @@ public:
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 intent);
+  void insertTableOfContents(const QString &expectedText, int cursor,
+                             quint64 contextGeneration, quint64 epoch,
+                             quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -135,6 +138,9 @@ signals:
   void specialCharacterResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString symbols,
                               QString fontName, bool inserted, QString error);
+  void tableOfContentsResult(quint64 epoch, quint64 intent,
+                             quint64 contextGeneration, bool inserted,
+                             QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);

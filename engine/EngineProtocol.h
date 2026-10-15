@@ -79,6 +79,8 @@ enum class Message : quint16 {
   TextCaseResult,
   InsertSpecialCharacter,
   SpecialCharacterResult,
+  InsertTableOfContents,
+  TableOfContentsResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {
