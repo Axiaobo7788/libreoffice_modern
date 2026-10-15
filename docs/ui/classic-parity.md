@@ -1029,9 +1029,36 @@ Reject 都覆盖 Undo/Redo、dirty、save/reopen、readonly bytes、stale genera
 ODF oracle。
 
 Track recording 开启后的状态变化可以观察，但打开文档时的初始 checked state 不可可靠取得，因此本 v1
-没有伪造 Record toggle；批量决定、过滤、多作者、保护/复杂 revision、完整 Manage dialog、Comment
-edit/reply/resolve 与 native balloon parity 继续 PARKED / DEFERRED。该 Feature 只说明已有单条修订的
+没有伪造 Record toggle；在该 checkpoint 中批量决定尚未实现，后续 bounded v1 见下节。过滤、
+多作者、保护/复杂 revision、完整 Manage dialog、Comment edit/reply/resolve 与 native balloon parity
+继续 PARKED / DEFERRED。该 Feature 只说明已有单条修订的
 导航与决定普通工作流闭合，完整 Review、Classic 和 Writer 仍为 **PARTIAL**。
+
+### Accept All / Reject All tracked changes v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 `sw/sdi/swriter.sdi` 将 `.uno:AcceptAllTrackedChanges` 与
+`.uno:RejectAllTrackedChanges` 声明为无参数 `SfxVoidItem`；同版 upstream tiled-rendering
+测试以两条 redline 验证批量决定后 catalogue 清空。真实 runtime 复现这一行为：
+Accept All 保留两段插入文本，Reject All 恢复原文，两者都只新增一条 Undo；Undo 恢复
+全部两条 revision 并回到 clean，Redo 再次批量决定，save/reopen 保留正确 ODF 终态。
+
+`DocumentSession::decideAllRedlines()` 不使用 UI selection、行号或单条 id；它和 helper 独立重验
+document epoch、catalogue generation、native writable/readonly、non-empty authoritative catalogue 与
+其它 pending operation。完成必须同时观察 exact success receipt、catalogue 清空、Undo 精确 `+1`
+和 Redo 清零；含糊 mutation、timeout 或 helper 断开仍保持 dirty/save 保护。只读从 UI、session、worker
+三层拒绝，文件字节不变。
+
+原 `Edit > Track Changes > Accept All / Reject All` 菜单顺序保留，Classic `Manage Changes`
+Sidebar 也显示相同两个批量入口；mouse、keyboard、focus restore、Tooltip、`Accessible.name`
+和 readonly disabled 均经生产 QML 验证。产品 source `61bf57e` 的 targeted redline regression **8/8**、
+bulk UI **4/4**，exact-source CTest **18/18**（870.47s）；DPR1 **108/108**，DPR2 完整
+运行 **107/108** 只复现已 PARKED 的 Save As picker，排除该单函数后 **107/107**、
+552 captures、零 QML warning。
+
+保护/复杂 revision、过滤/多作者管理、Accept/Reject and Move to Next、recording initial state
+和完整 Manage dialog 未被本 Feature 宣称完成。初次 preflight 复用旧 fixture 时 TrackChanges 录制状态未
+持久，异常 cleanup 在任何批量命令发送前引发 Core close crash；该负证据保留，不冒充批量
+命令崩溃。完整 Review、Classic 和 Writer 继续 **PARTIAL**。
 
 ### Comment edit/reply native contract preflight — 2026-10-15
 

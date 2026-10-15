@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `228e9edef25783d4c0790733b5d4a743582fd2a5` |
+| origin/main | `20da289f528a82e0a69f50ccc152e98e361eb531` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,9 +21,20 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`dd3c47677021c490b4033ec83f619254b56264ca`；test harness 同 commit。最新验证记录：
-`.local/status-bar-feature-2026-10-15/verification.json`（SHA256
-`398838895ce2eb6110fad57360b28f2b4337cb3ae2e0d8bdd3876e52491e565f`）。
+最新验证应用 source：`61bf57eb8d7c4e1648232d1331423f3f3b1114dd`；test harness 同 commit。最新验证记录：
+`.local/bulk-redline-feature-2026-10-15/verification.json`（SHA256
+`7abb866e958c02fa8be37533529d67fd5d3fefc77d3089dc9af4019bcde0bbf4`）。
+
+- Accept All / Reject All tracked changes bounded v1 现在使用官方无参数命令、current epoch /
+  catalogue generation、native writable/readonly 与精确 history fence。两个 revision 的真实 Writer
+  流程均以一次 Undo 决定全部条目，Undo/Redo、dirty、save/reopen、ODF 正反 oracle、helper
+  restart 和 readonly 不变已验证；原 Classic 菜单与 Manage Changes Sidebar 的 mouse/keyboard/focus/
+  Accessible 路径也已连接。
+- exact-source 隔离 DBus/virtual KWin/Fcitx CTest **18/18**（870.47s）；DPR1 Design Lab
+  **108/108**（323.51s）。DPR2 完整运行 **107/108** 只复现已 PARKED 的 Save As picker；
+  保留失败后排除该单函数的其余矩阵 **107/107**（354.93s）、552 captures、零 QML warning。
+- 原生 preflight 的第一次 fixture 复用失败与异常 cleanup Core crash 继续保留；该路径未发送
+  Accept All / Reject All，不被后来成功样本改写为命令崩溃。
 
 - Classic 状态栏已按 25.8.3.2 `statusbar.xml` 的首两项消费原生 `.uno:StatePageNumber` 与
   `.uno:StateWordCount`。真实 Writer initial/selected state、document-local reset、payload bounds、A11y 与
@@ -84,6 +95,13 @@ generation 与 ticket 导航；Accept/Reject 只发送官方 `uint32` 参数。�
 其它 revision 不变、Undo 精确 `+1` 与 matching Remove 或 exact receipt 边界；假阴性 receipt 不替代这些
 证据。原 `Edit > Track Changes` 与 Sidebar、mouse/keyboard/focus/Accessible、readonly、stale、Undo/Redo、
 dirty、save/reopen、helper crash/restart 均已验证。Record toggle 初始 checked 不可观察，完整 Review 仍未完成。
+
+**刚完成 Feature：bounded Accept All / Reject All tracked changes v1 DONE。** 官方两条命令无
+参数，不从 UI selection 或行号猜目标。Session 和 helper 分别重验 epoch、catalogue generation、
+native writable 与 non-empty authoritative catalogue；成功还必须有 exact success receipt、catalogue
+清空、Undo 精确 `+1` 且 Redo 清零。两条原 Classic 菜单入口与 Sidebar 批量按钮已连接；
+Undo/Redo、dirty、save/reopen、readonly、stale generation、helper crash/restart 及 ODF 正反 oracle
+均以两个真实 revision 验证。
 
 **前一 Feature：bounded single-comment deletion v1 DONE。** 在既有 catalogue/navigation 之上，typed
 删除以 current identity/generation/epoch 和 native writable 状态为边界；原 Edit 菜单与 Sidebar、
@@ -173,12 +191,23 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 **Active Milestone：Comments and revision become genuinely usable（PARTIAL，恢复执行）。**
 
 **Current Product Batch：review visibility and management。** Comment insert/catalogue/navigation/delete 与
-single-redline navigation/Accept/Reject 已完成 bounded v1。edit/reply、resolve 与 recording initial state 仍由上文
-native blocker **PARKED**。Spelling and Grammar 新证据也进入 **DEFERRED**，没有拖住本批次。当前最高
-machine-actionable READY 是核实并闭合官方 Accept All / Reject All tracked changes 的 bounded typed contract；
-在 native history、readonly、save/reopen 与 target catalogue 证据充分前不开放入口。
+single-redline navigation/Accept/Reject 以及 Accept All / Reject All 已完成 bounded v1。edit/reply、
+resolve 与 recording initial state 仍由上文 native blocker **PARKED**。Spelling and Grammar 新证据也进入
+**DEFERRED**，没有拖住本批次。下一 machine-actionable READY 是先核实原 Classic
+Accept and Move to Next / Reject and Move to Next 是否可在已有 exact revision identity 上形成稳定
+typed workflow；如 native current-target/navigation 语义不可靠，该 Task 单独 PARKED 并重新比较 Show
+Tracked Changes visibility 与下一项 0→70 Writer 能力。
 
 ## 最新 Feature 验证摘要
+
+Accept All / Reject All tracked changes 产品提交 `61bf57e`：
+
+- 官方 25.8.3.2 SDI 与 upstream tiled-rendering test 确认两条命令无参数；实测 runtime 中
+  两条都清空两个 revision、产生一条 Undo，Accept 保留插入文本而 Reject 恢复原文。
+- targeted redline native/single-regression **8/8**，bulk UI **4/4**；完整 CTest **18/18**。
+  DPR1 **108/108**；DPR2 排除已登记 Save As picker 后 **107/107**，552 captures、零 QML warning。
+- 不包括保护/复杂 revision、过滤/多作者管理、recording initial state 或完整 Manage dialog；
+  完整 Review/Classic/Writer 继续 PARTIAL。
 
 Classic native page/word status 产品提交 `dd3c476`：
 
@@ -267,6 +296,7 @@ bounded v1 已闭合，普通搜索替换工作流达到本 Milestone 的 machin
 upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立门禁。
 Human 指定的 normative contract / strong-gate wall-clock maintenance 已完成；Comments blocker 复核和
 Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
-可验证的独立 v1。当前 Comments/Revision 中仍有独立 machine-actionable 工作：优先核实 Accept All / Reject All
-tracked changes 的官方无参数/handler/state/history contract；如该路径也被 native blocker 阻塞，再重新比较
-Show Tracked Changes visibility 与下一项 0→70 Writer 能力。push 或 CI SUCCESS 不是自治完成。
+可验证的独立 v1。当前 Comments/Revision 中仍有独立 machine-actionable 工作：Accept All / Reject All 已完成，
+下一步优先核实 Accept and Move to Next / Reject and Move to Next 的 current-target、history 与
+navigation contract；如该路径被 native blocker 阻塞，再重新比较 Show Tracked Changes visibility 与
+下一项 0→70 Writer 能力。push 或 CI SUCCESS 不是自治完成。
