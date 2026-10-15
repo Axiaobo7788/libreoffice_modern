@@ -528,9 +528,13 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->scheduleRedlineCatalogueRefresh();
     }
     if (c->engine->m_redlineDecisionIntent &&
-        command == (c->engine->m_redlineDecisionAccept
-                       ? ".uno:AcceptTrackedChange"
-                       : ".uno:RejectTrackedChange")) {
+        command == (c->engine->m_redlineDecisionBulk
+                       ? (c->engine->m_redlineDecisionAccept
+                            ? ".uno:AcceptAllTrackedChanges"
+                            : ".uno:RejectAllTrackedChanges")
+                       : (c->engine->m_redlineDecisionAccept
+                            ? ".uno:AcceptTrackedChange"
+                            : ".uno:RejectTrackedChange"))) {
       if (!result.value("success").isBool()) {
         QMetaObject::invokeMethod(
             c->engine,
@@ -545,6 +549,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             });
       } else {
         c->engine->m_redlineDecisionReceiptObserved = true;
+        c->engine->m_redlineDecisionReceiptSucceeded =
+            result.value("success").toBool();
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
@@ -1048,9 +1054,11 @@ void LibreOfficeWorker::close() {
   m_redlineDecisionIntent = m_redlineDecisionGeneration = 0;
   m_redlineDecisionId.clear();
   m_redlineDecisionAccept = false;
+  m_redlineDecisionBulk = false;
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
+  m_redlineDecisionReceiptSucceeded = false;
   m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
   m_redlineDecisionCatalogueBefore.clear();
   m_textContextKnown = false;
@@ -1962,7 +1970,7 @@ void LibreOfficeWorker::finishRedlineNavigation(const QString &failure) {
 }
 void LibreOfficeWorker::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, quint64 epoch,
+                                      bool accept, bool bulk, quint64 epoch,
                                       quint64 intent) {
   const auto reject = [&](const QString &error) {
     emit editUnchanged(epoch, intent,
@@ -1984,7 +1992,7 @@ void LibreOfficeWorker::decideRedline(const QString &id,
     return reject(QString("Tracked-change decision requires the current revision list (%1 != %2)")
                       .arg(catalogueGeneration)
                       .arg(m_redlineCatalogueGeneration));
-  if (!redlineIdentityError(id).isEmpty())
+  if (!bulk && !redlineIdentityError(id).isEmpty())
     return reject("Tracked-change identity is unavailable or malformed");
   long width = 0, height = 0;
   document->pClass->getDocumentSize(document, &width, &height);
@@ -1995,36 +2003,46 @@ void LibreOfficeWorker::decideRedline(const QString &id,
     reject("The revision list changed; choose the change again");
     return;
   }
-  const auto found = std::find_if(
-      current.redlines.cbegin(), current.redlines.cend(),
-      [&](const QVariant &value) {
-        return value.toMap().value("id").toString() == id;
-      });
-  if (found == current.redlines.cend())
-    return reject("The selected tracked change is no longer available");
+  if (current.redlines.isEmpty())
+    return reject("No tracked changes are available for this decision");
+  if (!bulk) {
+    const auto found = std::find_if(
+        current.redlines.cbegin(), current.redlines.cend(),
+        [&](const QVariant &value) {
+          return value.toMap().value("id").toString() == id;
+        });
+    if (found == current.redlines.cend())
+      return reject("The selected tracked change is no longer available");
+  }
   const auto argumentName = accept ? QStringLiteral("AcceptTrackedChange")
                                    : QStringLiteral("RejectTrackedChange");
-  const auto command = accept ? ".uno:AcceptTrackedChange"
-                              : ".uno:RejectTrackedChange";
-  const auto arguments = redlineArguments(argumentName, id);
+  const auto command = bulk
+      ? (accept ? ".uno:AcceptAllTrackedChanges"
+                : ".uno:RejectAllTrackedChanges")
+      : (accept ? ".uno:AcceptTrackedChange"
+                : ".uno:RejectTrackedChange");
+  const auto arguments = bulk ? QByteArray() : redlineArguments(argumentName, id);
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
-  if (arguments.isEmpty() || undoBefore < 0 || redoBefore < 0)
+  if ((!bulk && arguments.isEmpty()) || undoBefore < 0 || redoBefore < 0)
     return reject("Tracked-change decision requires observable native identity and history");
   m_redlineDecisionIntent = intent;
   m_redlineDecisionId = id;
   m_redlineDecisionGeneration = catalogueGeneration;
   m_redlineDecisionAccept = accept;
+  m_redlineDecisionBulk = bulk;
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
+  m_redlineDecisionReceiptSucceeded = false;
   m_redlineDecisionUndoBefore = undoBefore;
   m_redlineDecisionRedoBefore = redoBefore;
   m_redlineDecisionCatalogueBefore = current.redlines;
   invalidateTableTextContext();
   m_redlineDecisionDeadline->start(10000);
-  document->pClass->postUnoCommand(document, command,
-                                   arguments.constData(), true);
+  document->pClass->postUnoCommand(
+      document, command, arguments.isEmpty() ? nullptr : arguments.constData(),
+      true);
 }
 void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   if (!m_redlineDecisionIntent) return;
@@ -2034,6 +2052,7 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   const auto id = m_redlineDecisionId;
   const auto generation = m_redlineDecisionGeneration;
   const bool accept = m_redlineDecisionAccept;
+  const bool bulk = m_redlineDecisionBulk;
   QString error = failure;
   bool decided = false;
   int undoAfter = -1, redoAfter = -1;
@@ -2050,18 +2069,24 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
     undoAfter = historyCount(false);
     redoAfter = historyCount(true);
     QVariantList expected;
-    for (const auto &value : m_redlineDecisionCatalogueBefore)
-      if (value.toMap().value("id").toString() != id) expected.append(value);
+    if (!bulk)
+      for (const auto &value : m_redlineDecisionCatalogueBefore)
+        if (value.toMap().value("id").toString() != id) expected.append(value);
     targetGone = current.error.isEmpty() &&
-        std::none_of(current.redlines.cbegin(), current.redlines.cend(),
-                     [&](const QVariant &value) {
-                       return value.toMap().value("id").toString() == id;
-                     });
+        (bulk ? current.redlines.isEmpty()
+              : std::none_of(current.redlines.cbegin(), current.redlines.cend(),
+                             [&](const QVariant &value) {
+                               return value.toMap().value("id").toString() == id;
+                             }));
     otherEntriesUnchanged = current.error.isEmpty() && current.redlines == expected;
     // The pinned runtime returns success=false for a completed decision. The
     // result callback is only a trailing boundary; native catalogue removal
     // and the exact history transition remain authoritative.
-    decided = (callbackObserved || m_redlineDecisionReceiptObserved) &&
+    const bool completionBoundary = bulk
+        ? m_redlineDecisionReceiptObserved &&
+              m_redlineDecisionReceiptSucceeded
+        : callbackObserved || m_redlineDecisionReceiptObserved;
+    decided = completionBoundary &&
         targetGone && otherEntriesUnchanged &&
         m_redlineDecisionUndoBefore >= 0 &&
         undoAfter == m_redlineDecisionUndoBefore + 1 && redoAfter == 0;
@@ -2078,9 +2103,11 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
     } else if (error.isEmpty() || error.contains("timed out")) {
       error = QString(
           "LibreOffice did not confirm the tracked-change decision; unsaved state remains protected "
-          "(callback=%1 receipt=%2 action=%3 callbackId=%4 expectedId=%5 "
-          "targetGone=%6 peersUnchanged=%7 undo=%8->%9 redo=%10->%11 catalogue=%12)")
+          "(bulk=%1 callback=%2 receipt=%3 receiptSuccess=%4 action=%5 callbackId=%6 expectedId=%7 "
+          "targetGone=%8 peersUnchanged=%9 undo=%10->%11 redo=%12->%13 catalogue=%14)")
+          .arg(bulk)
           .arg(callbackObserved).arg(m_redlineDecisionReceiptObserved)
+          .arg(m_redlineDecisionReceiptSucceeded)
           .arg(m_redlineDecisionCallbackAction).arg(m_redlineDecisionCallbackId)
           .arg(id).arg(targetGone).arg(otherEntriesUnchanged)
           .arg(m_redlineDecisionUndoBefore).arg(undoAfter)
@@ -2092,9 +2119,11 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
   m_redlineDecisionIntent = m_redlineDecisionGeneration = 0;
   m_redlineDecisionId.clear();
   m_redlineDecisionAccept = false;
+  m_redlineDecisionBulk = false;
   m_redlineDecisionCallbackAction.clear();
   m_redlineDecisionCallbackId.clear();
   m_redlineDecisionReceiptObserved = false;
+  m_redlineDecisionReceiptSucceeded = false;
   m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
   m_redlineDecisionCatalogueBefore.clear();
   emit redlineDecisionResult(epoch, intent, id, generation, accept, decided,

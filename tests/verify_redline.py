@@ -11,8 +11,12 @@ TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in {"accept", "reject"}:
-        raise SystemExit("usage: verify_redline.py accept|reject DOCUMENT.odt")
+    modes = {"accept", "reject", "bulk-accept", "bulk-reject"}
+    if len(sys.argv) != 3 or sys.argv[1] not in modes:
+        raise SystemExit(
+            "usage: verify_redline.py "
+            "accept|reject|bulk-accept|bulk-reject DOCUMENT.odt"
+        )
     mode, path = sys.argv[1], Path(sys.argv[2])
     with ZipFile(path) as archive:
         root = ET.fromstring(archive.read("content.xml"))
@@ -25,13 +29,18 @@ def main() -> int:
             f"starts={len(starts)} ends={len(ends)}"
         )
     text = "".join(root.itertext())
-    marker = "LM_TRACKED_REVISION_7D3C"
-    has_marker = marker in text
-    if has_marker != (mode == "accept"):
+    markers = (
+        ["LM_TRACKED_REVISION_7D3C"]
+        if not mode.startswith("bulk-")
+        else ["LM_BULK_REVISION_START_41D2", "LM_BULK_REVISION_END_A9C7"]
+    )
+    present = [marker in text for marker in markers]
+    expected = mode.endswith("accept")
+    if any(value != expected for value in present):
         raise SystemExit(
-            f"unexpected final text for {mode}: tracked marker present={has_marker}"
+            f"unexpected final text for {mode}: tracked markers present={present}"
         )
-    print(f"VERIFIED {mode}: no tracked markup; tracked marker present={has_marker}")
+    print(f"VERIFIED {mode}: no tracked markup; tracked markers present={present}")
     return 0
 
 

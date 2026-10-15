@@ -460,7 +460,8 @@ int main(int argc, char **argv) {
                 worker->decideRedline(
                     data.value("id").toString(),
                     data.value("generation").toULongLong(),
-                    data.value("accept").toBool(), e,
+                    data.value("accept").toBool(),
+                    data.value("bulk").toBool(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertImage:

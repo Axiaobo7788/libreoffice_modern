@@ -437,7 +437,7 @@ void LibreOfficeEngine::goToRedline(const QString &id,
 }
 void LibreOfficeEngine::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, quint64 epoch,
+                                      bool accept, bool bulk, quint64 epoch,
                                       quint64 intent) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
@@ -451,6 +451,7 @@ void LibreOfficeEngine::decideRedline(const QString &id,
        {{"id", id},
         {"generation", QVariant::fromValue(catalogueGeneration)},
         {"accept", accept},
+        {"bulk", bulk},
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,

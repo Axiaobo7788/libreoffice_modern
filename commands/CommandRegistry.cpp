@@ -62,6 +62,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.nextTrackedChange", "Next", "next", ".uno:NextTrackedChange", "", "Review"},
       {"writer.acceptTrackedChange", "Accept", "accept", ".uno:AcceptTrackedChange", "", "Review"},
       {"writer.rejectTrackedChange", "Reject", "reject", ".uno:RejectTrackedChange", "", "Review"},
+      {"writer.acceptAllTrackedChanges", "Accept All", "accept", ".uno:AcceptAllTrackedChanges", "", "Review"},
+      {"writer.rejectAllTrackedChanges", "Reject All", "reject", ".uno:RejectAllTrackedChanges", "", "Review"},
       {"writer.insertTable", "Insert Table...", "table", ".uno:InsertTable", "", "Insert"},
       {"writer.tableRowsBefore", "Insert Rows Above", "table", ".uno:InsertRowsBefore", "", "Table"},
       {"writer.tableRowsAfter", "Insert Rows Below", "table", ".uno:InsertRowsAfter", "", "Table"},
@@ -280,6 +282,16 @@ void CommandRegistry::refreshValueAvailability() {
       }
     }
   }
+  for (const auto &id : {"writer.acceptAllTrackedChanges",
+                         "writer.rejectAllTrackedChanges"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->redlineBulkDecisionAvailable();
+      if (action->enabled != enabled) {
+        action->enabled = enabled;
+        emit action->stateChanged();
+      }
+    }
+  }
   for (const auto &id : {"writer.tableSelectCell", "writer.tableSelectRow",
                          "writer.tableSelectColumn", "writer.tableSelectTable"}) {
     if (auto *selection = get(id)) {
@@ -390,7 +402,9 @@ void CommandRegistry::execute(Command *c) {
   else if (id == "writer.previousTrackedChange" ||
            id == "writer.nextTrackedChange" ||
            id == "writer.acceptTrackedChange" ||
-           id == "writer.rejectTrackedChange")
+           id == "writer.rejectTrackedChange" ||
+           id == "writer.acceptAllTrackedChanges" ||
+           id == "writer.rejectAllTrackedChanges")
     m_session->command(c->uno);
   else if (id == "writer.insertTable")
     emit insertTableRequested();

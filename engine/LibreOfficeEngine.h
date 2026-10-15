@@ -50,7 +50,7 @@ public:
   void goToRedline(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
   void decideRedline(const QString &id, quint64 catalogueGeneration,
-                     bool accept, quint64 epoch, quint64 intent);
+                     bool accept, bool bulk, quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,

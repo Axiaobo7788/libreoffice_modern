@@ -9,6 +9,7 @@ Rectangle {
     signal commentDeletionRequested(string commentId)
     signal redlineNavigationRequested(string redlineId)
     signal redlineDecisionRequested(string redlineId, bool accept)
+    signal redlineBulkDecisionRequested(bool accept)
     color: LmTheme.surface; border.color: LmTheme.border
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: LmTheme.spacing
@@ -128,6 +129,27 @@ Rectangle {
                     }
                 }
                 ScrollBar.vertical: ScrollBar {}
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                LmButton {
+                    objectName: "classicRedlineAcceptAll"
+                    Layout.fillWidth: true
+                    text: LmTheme.tr("Accept All", "全部接受")
+                    enabled: documentSession.redlineBulkDecisionAvailable
+                    Accessible.name: LmTheme.tr("Accept all tracked changes", "接受全部修订")
+                    ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                    onClicked: root.redlineBulkDecisionRequested(true)
+                }
+                LmButton {
+                    objectName: "classicRedlineRejectAll"
+                    Layout.fillWidth: true
+                    text: LmTheme.tr("Reject All", "全部拒绝")
+                    enabled: documentSession.redlineBulkDecisionAvailable
+                    Accessible.name: LmTheme.tr("Reject all tracked changes", "拒绝全部修订")
+                    ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                    onClicked: root.redlineBulkDecisionRequested(false)
+                }
             }
         }
         Text { id: message; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck !== 3 && root.deck !== 1 && root.deck !== 4 && root.deck !== 5; wrapMode: Text.WordWrap; text: LmTheme.tr("Paragraph, style collection and gallery editing await verified command parameters. No unsupported UNO command is sent.", "段落、样式集合与图库编辑等待命令参数验证，尚未实现。"); color: LmTheme.muted; font.pixelSize: LmTheme.bodySize }

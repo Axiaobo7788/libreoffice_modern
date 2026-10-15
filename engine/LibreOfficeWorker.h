@@ -50,7 +50,7 @@ public:
   void goToRedline(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
   void decideRedline(const QString &id, quint64 catalogueGeneration,
-                     bool accept, quint64 epoch, quint64 intent);
+                     bool accept, bool bulk, quint64 epoch, quint64 intent);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -256,8 +256,10 @@ private:
   QString m_redlineDecisionId;
   quint64 m_redlineDecisionGeneration = 0;
   bool m_redlineDecisionAccept = false;
+  bool m_redlineDecisionBulk = false;
   QString m_redlineDecisionCallbackAction, m_redlineDecisionCallbackId;
   bool m_redlineDecisionReceiptObserved = false;
+  bool m_redlineDecisionReceiptSucceeded = false;
   int m_redlineDecisionUndoBefore = -1, m_redlineDecisionRedoBefore = -1;
   QVariantList m_redlineDecisionCatalogueBefore;
   QTimer *m_redlineDecisionDeadline = nullptr;
