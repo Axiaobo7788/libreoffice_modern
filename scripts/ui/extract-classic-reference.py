@@ -30,6 +30,9 @@ CONNECTED['.uno:InsertSymbol']='writer.insertSpecialCharacter'
 CONNECTED['.uno:CharmapControl']='writer.insertSpecialCharacter'
 CONNECTED['.uno:InsertMultiIndex']='writer.insertTableOfContents'
 CONNECTED['.uno:InsertObjectStarMath']='writer.insertFormulaObject'
+CONNECTED['.uno:RemoveBullets']='writer.removeList'
+CONNECTED['.uno:NumberingStart']='writer.restartNumbering'
+CONNECTED['.uno:ContinueNumbering']='writer.continueNumbering'
 CONNECTED.update({
  '.uno:ShowTrackedChanges':'writer.showTrackedChanges',
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',

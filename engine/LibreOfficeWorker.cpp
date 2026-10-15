@@ -12,6 +12,7 @@
 #include "TableActions.h"
 #include "ImageActions.h"
 #include "LiteralSearch.h"
+#include "ListActions.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -96,6 +97,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_textCaseDeadline, &QTimer::timeout, this, [this] {
     finishTextCase(
         "Text-case conversion timed out; unsaved state remains protected");
+  });
+  m_listActionDeadline = new QTimer(this);
+  m_listActionDeadline->setSingleShot(true);
+  connect(m_listActionDeadline, &QTimer::timeout, this, [this] {
+    finishListAction(
+        "List action timed out; unsaved state remains protected");
   });
   m_specialCharacterDeadline = new QTimer(this);
   m_specialCharacterDeadline->setSingleShot(true);
@@ -456,6 +463,32 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_listActionIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_listActionCommand) {
+      if (!result.value("success").isBool()) {
+        c->engine->finishListAction(
+            "LibreOffice returned a malformed list-action receipt; unsaved state remains protected");
+      } else {
+        // These Writer Sfx requests report success=false even when history and
+        // ODF prove a real mutation. Judge the bounded result after callbacks
+        // and history state have settled on the worker queue.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_listActionIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_listActionIntent == intent)
+                  worker->finishListAction();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_textCaseIntent) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -772,6 +805,18 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
     if (split > 0 && uno == ".uno:InsertPagebreak")
       c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && (uno == ".uno:DefaultBullet" ||
+                      uno == ".uno:DefaultNumbering")) {
+      const auto value = bytes.mid(split + 1);
+      const bool observed = value == "true" || value == "false";
+      if (uno == ".uno:DefaultBullet") {
+        c->engine->m_listBulletObserved = observed;
+        c->engine->m_listBullet = observed && value == "true";
+      } else {
+        c->engine->m_listNumberingObserved = observed;
+        c->engine->m_listNumbering = observed && value == "true";
+      }
+    }
     if (split > 0 && (uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
                       uno == ".uno:InsertDateField" ||
@@ -1269,6 +1314,14 @@ void LibreOfficeWorker::close() {
   m_textCaseUndoBefore = m_textCaseCursorBefore =
       m_textCaseSelectionBefore = -1;
   m_textCaseParagraphBefore.clear();
+  m_listActionDeadline->stop();
+  m_listActionCommand.clear();
+  m_listActionIntent = m_listActionContextGeneration = 0;
+  m_listActionUndoBefore = m_listActionCursorBefore =
+      m_listActionSelectionBefore = -1;
+  m_listActionParagraphBefore.clear();
+  m_listBulletObserved = m_listNumberingObserved = false;
+  m_listBullet = m_listNumbering = false;
   m_specialCharacterDeadline->stop();
   m_specialCharacterSymbols.clear();
   m_specialCharacterFontName.clear();
@@ -1453,6 +1506,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       uno == ".uno:ChangeCaseToLower") {
     emit editUnchanged(m_epoch, intent,
                        "Text-case conversion requires the typed API");
+    return;
+  }
+  if (isListActionCommand(uno)) {
+    emit editUnchanged(m_epoch, intent,
+                       "List management requires the typed API");
     return;
   }
   if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
@@ -1831,6 +1889,88 @@ void LibreOfficeWorker::finishTextCase(const QString &failure) {
       m_textCaseSelectionBefore = -1;
   m_textCaseParagraphBefore.clear();
   emit textCaseResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::applyListAction(
+    const QString &uno, const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "List action rejected before mutation");
+    emit listActionResult(epoch, intent, contextGeneration, uno, false, reason);
+  };
+  if (!isListActionCommand(uno)) {
+    reject("Unsupported list action");
+    return;
+  }
+  const bool listObserved = m_listBulletObserved && m_listNumberingObserved;
+  const bool inList = m_listBullet || m_listNumbering;
+  const bool validContext = uno == ".uno:NumberingStart"
+      ? m_listNumbering : inList;
+  if (!contextGeneration || !m_imageViewWritable || m_listActionIntent ||
+      !listObserved || !validContext) {
+    reject("List action is unavailable in the current native list context");
+    return;
+  }
+  if (const auto contextError =
+          textCaseContextError(expected, cursor, anchor, epoch);
+      !contextError.isEmpty()) {
+    reject("The text selection changed before the list action; choose it again");
+    return;
+  }
+  auto *d = m_document.get();
+  m_listActionCommand = uno;
+  m_listActionContextGeneration = contextGeneration;
+  m_listActionIntent = intent;
+  m_listActionUndoBefore = historyCount(false);
+  m_listActionParagraphBefore = paragraphSnapshot();
+  m_listActionCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_listActionSelectionBefore = d->pClass->getSelectionType(d);
+  m_listActionDeadline->start(15000);
+  const QByteArray args = uno == ".uno:NumberingStart"
+      ? QByteArrayLiteral(
+            R"({"NumberingStart":{"type":"boolean","value":true}})")
+      : QByteArray();
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
+                            args.isEmpty() ? nullptr : args.constData(), true);
+}
+void LibreOfficeWorker::finishListAction(const QString &failure) {
+  if (!m_listActionIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_listActionIntent;
+  const auto generation = m_listActionContextGeneration;
+  const auto command = m_listActionCommand;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_listActionUndoBefore >= 0)
+    applied = historyCount(false) == m_listActionUndoBefore + 1;
+  if (!m_document && error.isEmpty())
+    error = "List-action document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged = historyCount(false) == m_listActionUndoBefore &&
+        paragraphSnapshot() == m_listActionParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_listActionCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_listActionSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent, "LibreOffice left the list unchanged");
+      if (error.isEmpty())
+        error = "The list action is not available at this list item";
+    } else {
+      error = "LibreOffice did not confirm the list action; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_listActionDeadline->stop();
+  m_listActionCommand.clear();
+  m_listActionIntent = m_listActionContextGeneration = 0;
+  m_listActionUndoBefore = m_listActionCursorBefore =
+      m_listActionSelectionBefore = -1;
+  m_listActionParagraphBefore.clear();
+  emit listActionResult(epoch, intent, generation, command, applied, error);
   refreshTextContext();
 }
 QString LibreOfficeWorker::specialCharacterContextError(

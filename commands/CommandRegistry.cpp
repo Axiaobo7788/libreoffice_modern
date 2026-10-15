@@ -33,6 +33,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
       {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
+      {"writer.removeList", "No List", "", ".uno:RemoveBullets", "", "Paragraph", true},
+      {"writer.restartNumbering", "Restart Numbering", "", ".uno:NumberingStart", "", "Paragraph"},
+      {"writer.continueNumbering", "Add to List", "", ".uno:ContinueNumbering", "", "Paragraph"},
       {"writer.lineSpacing1", "Line Spacing: 1", "paragraph", ".uno:SpacePara1", "", "Paragraph", true},
       {"writer.lineSpacing15", "Line Spacing: 1.5", "paragraph", ".uno:SpacePara15", "", "Paragraph", true},
       {"writer.lineSpacing2", "Line Spacing: 2", "paragraph", ".uno:SpacePara2", "", "Paragraph", true},
@@ -164,7 +167,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -433,6 +436,27 @@ void CommandRegistry::refreshValueAvailability() {
   // Keep that path disabled; these identities are verified only for list levels.
   const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
                            (get("writer.numbering")->stateObserved && get("writer.numbering")->checked);
+  const bool listStateObserved = get("writer.bullets")->stateObserved &&
+                                 get("writer.numbering")->stateObserved;
+  for (const auto &id : {"writer.removeList", "writer.restartNumbering",
+                         "writer.continueNumbering"}) {
+    auto *action = get(id);
+    const auto commandId = QString::fromLatin1(id);
+    const bool enabled = m_session->listActionAvailable() &&
+        (commandId == QStringLiteral("writer.restartNumbering")
+             ? get("writer.numbering")->checked : listContext);
+    const bool checked = commandId == QStringLiteral("writer.removeList") &&
+                         listStateObserved && !listContext;
+    if (action->enabled != enabled ||
+        action->stateObserved != listStateObserved ||
+        action->checked != checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = listStateObserved;
+      action->checked = checked;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   for (auto *c : m_commands) {
     if (c->id.startsWith("writer.tableSelect")) continue;
     if (c->id.startsWith("writer.imageWrap")) {
@@ -499,6 +523,10 @@ void CommandRegistry::execute(Command *c) {
   else if (id == "writer.changeCaseUpper" || id == "writer.changeCaseLower")
     m_session->changeTextCase(c->uno, m_session->documentEpoch(),
                               m_session->textContextGeneration());
+  else if (id == "writer.removeList" || id == "writer.restartNumbering" ||
+           id == "writer.continueNumbering")
+    m_session->applyListAction(c->uno, m_session->documentEpoch(),
+                               m_session->textContextGeneration());
   else if (id == "writer.insertReference")
     emit insertReferenceRequested();
   else if (id == "writer.insertSpecialCharacter")

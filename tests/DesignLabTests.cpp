@@ -5704,6 +5704,168 @@ private slots:
     session->close(true);
     QVERIFY(!bullet->isEnabled() && !number->isEnabled());
   }
+  void classicListActionWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/list actions UI 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("separate number lists.odt"),
+                        owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-list-actions-failure");
+      if (auto *menu =
+              window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(document && chrome && popup);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.numbering")->checked);
+    QTRY_VERIFY(commands->get("writer.removeList")->enabled &&
+                commands->get("writer.restartNumbering")->enabled &&
+                commands->get("writer.continueNumbering")->enabled);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::listActionFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+
+    QQuickItem *entries = nullptr;
+    const auto openListMenu = [&] {
+      if (auto *top = findItem("classic-menu-4"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *format = nullptr;
+        QTRY_VERIFY((format = findItem(
+                         "classic-menu-entry-.uno:FormatMenu")) &&
+                    format->isVisible());
+        pressRenderedButton(format);
+      }
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QQuickItem *submenu = nullptr;
+      QTRY_VERIFY((submenu = findItem(
+                       "classic-menu-entry-.uno:FormatBulletsMenu")) &&
+                  submenu->isVisible());
+      pressRenderedButton(submenu);
+      entries = findItem("classicMenuEntries");
+      QVERIFY(entries);
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      for (const auto &id : {QString("writer.removeList"),
+                             QString("writer.restartNumbering"),
+                             QString("writer.continueNumbering")}) {
+        bool found = false;
+        for (const auto &item : items)
+          found |= item.toMap().value("registryId").toString() == id;
+        QVERIFY2(found, qPrintable(id));
+      }
+    };
+    const auto entryFor = [&](const QString &id) {
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value("registryId").toString() == id)
+          index = i;
+      if (index < 0)
+        return static_cast<QQuickItem *>(nullptr);
+      entries->setProperty("currentIndex", index);
+      QCoreApplication::processEvents();
+      return entries->property("currentItem").value<QQuickItem *>();
+    };
+
+    openListMenu();
+    auto *restart = entryFor("writer.restartNumbering");
+    QVERIFY(restart && restart->isEnabled() &&
+            restart->objectName() ==
+                "classic-menu-entry-writer.restartNumbering");
+    auto *accessible = QAccessible::queryAccessibleInterface(restart);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Restart Numbering"));
+    capture("classic-list-actions-menu");
+    pressRenderedButton(restart);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.restartNumbering"));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    capture("classic-list-actions-restarted");
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!session->dirty());
+
+    openListMenu();
+    auto *continuation = entryFor("writer.continueNumbering");
+    QVERIFY(continuation && continuation->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(continuation);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Add to List"));
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.continueNumbering"));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    capture("classic-list-actions-continued");
+
+    openListMenu();
+    auto *remove = entryFor("writer.removeList");
+    QVERIFY(remove && remove->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(remove);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable && !accessible->state().checked);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("No List"));
+    remove->forceActiveFocus();
+    QTRY_VERIFY(remove->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.removeList"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(!commands->get("writer.numbering")->checked);
+    capture("classic-list-actions-removed");
+
+    const auto triggerCount = triggered.size();
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly number list.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    for (const auto &id : {"writer.removeList", "writer.restartNumbering",
+                           "writer.continueNumbering"})
+      QVERIFY(!commands->get(id)->enabled);
+    openListMenu();
+    restart = entryFor("writer.restartNumbering");
+    QVERIFY(restart && !restart->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(restart);
+    QVERIFY(accessible && accessible->state().disabled);
+    entries->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), triggerCount);
+    QVERIFY(!session->dirty());
+    capture("classic-list-actions-readonly");
+  }
   void classicLineSpacingWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

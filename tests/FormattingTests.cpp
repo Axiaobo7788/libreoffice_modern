@@ -4497,6 +4497,250 @@ private slots:
             session->engineProcessId() != firstPid && !session->dirty());
 #endif
   }
+  void listActionWorkflow() {
+    const auto verify = [&](const QString &mode) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_action.py"),
+                    owned, mode});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto saveAndVerify = [&](const QString &mode) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verify(mode);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(owned,
+                            evidence + "/list-action-" + mode + ".odt"));
+      }
+    };
+    const auto listAtEnd = [&] {
+      key(1029 | 0x2000);
+      QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+      QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("true"));
+      QTRY_VERIFY(session->listActionAvailable());
+    };
+
+    open("number list validation.odt");
+    listAtEnd();
+    auto *remove = commands->get("writer.removeList");
+    auto *restart = commands->get("writer.restartNumbering");
+    auto *continuation = commands->get("writer.continueNumbering");
+    QVERIFY(remove && restart && continuation && remove->checkable &&
+            !restart->checkable && !continuation->checkable);
+    QTRY_VERIFY(remove->enabled && restart->enabled && continuation->enabled);
+    QVERIFY(!remove->checked && remove->stateObserved &&
+            restart->stateObserved && continuation->stateObserved);
+    session->command(restart->uno);
+    QVERIFY(session->error().contains("typed list-action API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->applyListAction(restart->uno, epoch - 1, generation));
+    QVERIFY(!session->applyListAction(restart->uno, epoch, generation - 1));
+    QSignalSpy restarted(session.get(), &lm::DocumentSession::listActionFinished);
+    QVERIFY(commands->trigger(restart->id));
+    QVERIFY(session->listActionPending());
+    QVERIFY(!session->applyListAction(restart->uno, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(restarted.size(), 1, 10000);
+    QVERIFY2(restarted.last()[3].toBool(),
+             qPrintable(restarted.last()[4].toString()));
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    saveAndVerify("restart");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    listAtEnd();
+    verify("restart");
+    QVERIFY(!session->dirty());
+
+    open("number list validation.odt");
+    listAtEnd();
+    remove = commands->get("writer.removeList");
+    QSignalSpy removed(session.get(), &lm::DocumentSession::listActionFinished);
+    QVERIFY(commands->trigger(remove->id));
+    QTRY_COMPARE_WITH_TIMEOUT(removed.size(), 1, 10000);
+    QVERIFY2(removed.last()[3].toBool(),
+             qPrintable(removed.last()[4].toString()));
+    barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("true"));
+    QTRY_VERIFY(!session->dirty());
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    QTRY_VERIFY(session->dirty());
+    saveAndVerify("remove");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    QVERIFY(!session->dirty());
+    verify("remove");
+
+    open("separate number lists.odt");
+    listAtEnd();
+    continuation = commands->get("writer.continueNumbering");
+    QSignalSpy continued(session.get(), &lm::DocumentSession::listActionFinished);
+    QVERIFY(commands->trigger(continuation->id));
+    QTRY_COMPARE_WITH_TIMEOUT(continued.size(), 1, 10000);
+    QVERIFY2(continued.last()[3].toBool(),
+             qPrintable(continued.last()[4].toString()));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty());
+    saveAndVerify("continue");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    listAtEnd();
+    verify("continue");
+    QVERIFY(!session->dirty());
+
+    // Core exposes no callback for whether a prior distinct list exists and
+    // even records history when Continue is posted in a single list.  Do not
+    // invent that unavailable state.  The worker must still cleanly reject a
+    // definite non-list context without dirtying or adding history.
+    open("formatting validation.odt");
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("false"));
+    continuation = commands->get("writer.continueNumbering");
+    QVERIFY(!continuation->enabled && !commands->trigger(continuation->id));
+    QSignalSpy outsideList(session.get(),
+                           &lm::DocumentSession::listActionFinished);
+    QVERIFY(session->applyListAction(continuation->uno,
+                                     session->documentEpoch(),
+                                     session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(outsideList.size(), 1, 10000);
+    QVERIFY(!outsideList.last()[3].toBool());
+    QVERIFY(outsideList.last()[4].toString().contains("unavailable"));
+    QTRY_VERIFY(!session->listActionPending() && !session->dirty() &&
+                !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled);
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly number list.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    for (const auto &id : {"writer.removeList", "writer.restartNumbering",
+                           "writer.continueNumbering"})
+      QVERIFY(!commands->get(id)->enabled && !commands->trigger(id));
+    QVERIFY(!session->applyListAction(".uno:NumberingStart",
+                                     session->documentEpoch(),
+                                     session->textContextGeneration()));
+    session->command(".uno:NumberingStart");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void listActionCrashRecovery() {
+    open("separate number lists.odt");
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:DefaultNumbering"), QString("true"));
+    QTRY_VERIFY(session->listActionAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(), &lm::DocumentSession::listActionFinished);
+    QVERIFY(session->applyListAction(".uno:ContinueNumbering",
+                                     session->documentEpoch(),
+                                     session->textContextGeneration()));
+    QVERIFY(session->listActionPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->listActionPending() && !session->listActionAvailable());
+    const auto recovered = work.path() + "/list action recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    QTRY_VERIFY(session->listActionAvailable());
+    QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void listActionNativeGuard() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/list-action-native-profile";
+    lm::LibreOfficeEngine native(config,
+        std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy context(&native, &lm::LibreOfficeEngine::textContext);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy results(&native, &lm::LibreOfficeEngine::listActionResult);
+    QSignalSpy saved(&native, &lm::LibreOfficeEngine::saved);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly number list.odt");
+    native.open(readonly, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    native.key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    QTRY_VERIFY(!context.isEmpty());
+    const auto row = context.last();
+    const auto paragraph = QJsonDocument::fromJson(row[1].toByteArray())
+                               .object().value("content").toString();
+    const int cursor = row[2].toInt();
+    native.command(".uno:NumberingStart", {}, 991);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    native.applyListAction(".uno:NumberingStart", paragraph, cursor, cursor,
+                           1, 77, 992);
+    QTRY_COMPARE_WITH_TIMEOUT(results.size(), 1, 10000);
+    QCOMPARE(unchanged.size(), 2);
+    QVERIFY(!results.last()[4].toBool() &&
+            !results.last()[5].toString().isEmpty());
+    const auto after = work.path() + "/list native readonly after.odt";
+    native.save(after, 700);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[2].toBool());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_action.py"),
+                  after, "baseline"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
   void textCaseWorkflow() {
     open("text case validation.odt");
     auto *upper = commands->get("writer.changeCaseUpper");

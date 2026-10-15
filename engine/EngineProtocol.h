@@ -75,6 +75,8 @@ enum class Message : quint16 {
   RedlineDecisionResult,
   SetTrackedChangesVisibility,
   TrackedChangesVisibilityResult,
+  ApplyListAction,
+  ListActionResult,
   ChangeTextCase,
   TextCaseResult,
   InsertSpecialCharacter,

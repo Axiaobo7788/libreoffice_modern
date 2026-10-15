@@ -11,6 +11,7 @@
 #include "engine/TableActions.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
+#include "engine/ListActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFile>
@@ -90,6 +91,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         "Text-case conversion timed out; unsaved state remains protected";
     emit changed();
     emit textCaseFinished(epoch, generation, command, false, m_textCaseError);
+  });
+  m_listActionDeadline = new QTimer(this);
+  m_listActionDeadline->setSingleShot(true);
+  connect(m_listActionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingListActionIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingListActionContextGeneration;
+    const auto command = m_pendingListActionCommand;
+    m_pendingListActionIntent = m_pendingListActionContextGeneration = 0;
+    m_pendingListActionCommand.clear();
+    m_listActionBlocked = true;
+    m_listActionError = m_error =
+        "List action timed out; unsaved state remains protected";
+    emit changed();
+    emit listActionFinished(epoch, generation, command, false,
+                            m_listActionError);
   });
   m_specialCharacterDeadline = new QTimer(this);
   m_specialCharacterDeadline->setSingleShot(true);
@@ -354,6 +372,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTextCaseCommand.clear();
             m_textCaseBlocked = true;
             m_textCaseError = error;
+            const auto listActionIntent = m_pendingListActionIntent;
+            const auto listActionGeneration =
+                m_pendingListActionContextGeneration;
+            const auto listActionCommand = m_pendingListActionCommand;
+            m_listActionDeadline->stop();
+            m_pendingListActionIntent =
+                m_pendingListActionContextGeneration = 0;
+            m_pendingListActionCommand.clear();
+            m_listActionBlocked = true;
+            m_listActionError = error;
             const auto specialCharacterIntent = m_pendingSpecialCharacterIntent;
             const auto specialCharacterGeneration =
                 m_pendingSpecialCharacterContextGeneration;
@@ -454,6 +482,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (textCaseIntent)
               emit textCaseFinished(epoch, textCaseGeneration,
                                     textCaseCommand, false, error);
+            if (listActionIntent)
+              emit listActionFinished(epoch, listActionGeneration,
+                                      listActionCommand, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -740,6 +771,33 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit textCaseFinished(epoch, generation, uno,
                                   applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::listActionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &uno, bool applied, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingListActionIntent ||
+                generation != m_pendingListActionContextGeneration ||
+                uno != m_pendingListActionCommand)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) || (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed list-action result");
+            m_listActionDeadline->stop();
+            m_pendingListActionIntent =
+                m_pendingListActionContextGeneration = 0;
+            m_pendingListActionCommand.clear();
+            m_listActionError = m_error = problem;
+            m_listActionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit listActionFinished(epoch, generation, uno,
+                                    applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1616,6 +1674,11 @@ void DocumentSession::resetDocument() {
   m_pendingTextCaseCommand.clear();
   m_textCaseError.clear();
   m_textCaseBlocked = false;
+  m_listActionDeadline->stop();
+  m_pendingListActionIntent = m_pendingListActionContextGeneration = 0;
+  m_pendingListActionCommand.clear();
+  m_listActionError.clear();
+  m_listActionBlocked = false;
   m_specialCharacterDeadline->stop();
   m_pendingSpecialCharacterIntent =
       m_pendingSpecialCharacterContextGeneration = 0;
@@ -1896,6 +1959,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       uno == ".uno:ChangeCaseToLower") {
     m_textCaseError = m_error =
         "Use the typed text-case API; raw mutation commands are unavailable";
+    emit changed();
+    return;
+  }
+  if (isListActionCommand(uno)) {
+    m_listActionError = m_error =
+        "Use the typed list-action API; raw list mutation is unavailable";
     emit changed();
     return;
   }
@@ -2518,6 +2587,58 @@ bool DocumentSession::changeTextCase(const QString &uno, quint64 expectedEpoch,
       [this, uno, context, cursor, anchor, generation, epoch, intent] {
         m_engine->changeTextCase(uno, context, cursor, anchor, generation,
                                  epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::applyListAction(const QString &uno, quint64 expectedEpoch,
+                                      quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_listActionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!isListActionCommand(uno))
+    return reject("Unsupported list action");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !listActionAvailable())
+    return reject(
+        "List action requires the current writable list item; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingListActionIntent = reservation;
+  m_pendingListActionContextGeneration = generation;
+  m_pendingListActionCommand = uno;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingListActionIntent != reservation)
+    return false;
+  m_pendingListActionIntent = intent;
+  m_listActionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingListActionIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingListActionIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingListActionIntent =
+          m_pendingListActionContextGeneration = 0;
+      m_pendingListActionCommand.clear();
+      m_listActionError = m_error =
+          "The document context changed before the list action was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_listActionDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, uno, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->applyListAction(uno, context, cursor, anchor, generation,
+                                  epoch, intent);
       });
   return true;
 }

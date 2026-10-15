@@ -103,6 +103,40 @@ with ZipFile(args.output/'readonly list.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('settings.xml', settings)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
 
+# Explicit numbered-list fixtures exercise the official No List, Restart
+# Numbering and Continue Previous Numbering entries.  They are deliberately
+# small so saved ODF structure, rather than screenshot text, is the oracle.
+number_list_style = '''<text:list-style style:name="LMNumbers">
+<text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix=".">
+<style:list-level-properties text:list-level-position-and-space-mode="label-alignment">
+<style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.5in" fo:text-indent="-0.25in" fo:margin-left="0.5in"/>
+</style:list-level-properties></text:list-level-style-number></text:list-style>'''
+number_list_header = format_content[:format_content.index('<office:body>')].replace(
+    '</office:automatic-styles>', number_list_style + '</office:automatic-styles>')
+number_list_body = '''<office:body><office:text>
+<text:list text:style-name="LMNumbers">
+<text:list-item><text:p text:style-name="Uniform">Alpha numbered item.</text:p></text:list-item>
+<text:list-item><text:p text:style-name="Other">Beta numbered item.</text:p></text:list-item>
+</text:list></office:text></office:body></office:document-content>'''
+separate_number_list_body = '''<office:body><office:text>
+<text:list text:style-name="LMNumbers"><text:list-item><text:p text:style-name="Uniform">Alpha numbered item.</text:p></text:list-item></text:list>
+<text:p>Between controlled lists.</text:p>
+<text:list text:style-name="LMNumbers"><text:list-item><text:p text:style-name="Other">Beta numbered item.</text:p></text:list-item></text:list>
+</office:text></office:body></office:document-content>'''
+for name, body, readonly in [
+        ('number list validation.odt', number_list_body, False),
+        ('separate number lists.odt', separate_number_list_body, False),
+        ('readonly number list.odt', number_list_body, True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', number_list_header + body)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # Two wrapped paragraphs make alignment observable on the canvas as well as ODT.
 alignment_content = format_content.replace('Alpha formatting sample.', 'Alpha alignment sample with enough controlled words to wrap across several lines and make the paragraph alignment visible in the actual Writer canvas.').replace('Beta formatting sample.', 'Beta alignment sample with enough controlled words to wrap across several lines and verify both paragraphs after undo redo save and reopen.')
 with ZipFile(args.output/'alignment validation.odt', 'w', ZIP_DEFLATED) as z:

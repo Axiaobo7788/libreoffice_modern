@@ -157,10 +157,10 @@ public:
   bool literalReplaceAvailable() const;
   bool literalReplaceAllAvailable() const;
   QString literalReplaceError() const { return m_literalReplaceError; }
-  bool textCaseAvailable() const {
+  bool textMutationContextAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
-        !m_textCaseBlocked && !textCasePending() && !specialCharacterPending() &&
+        !textCasePending() && !specialCharacterPending() &&
         !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
@@ -168,8 +168,17 @@ public:
         !m_graphicSelectionActive && textContextValid() &&
         (m_contextNoSelection || textSelectionValid());
   }
+  bool textCaseAvailable() const {
+    return textMutationContextAvailable() && !m_textCaseBlocked;
+  }
   bool textCasePending() const { return m_pendingTextCaseIntent != 0; }
   QString textCaseError() const { return m_textCaseError; }
+  bool listActionAvailable() const {
+    return textMutationContextAvailable() && !listActionPending() &&
+        !m_listActionBlocked;
+  }
+  bool listActionPending() const { return m_pendingListActionIntent != 0; }
+  QString listActionError() const { return m_listActionError; }
   bool specialCharacterAvailable() const {
     return textCaseAvailable() && !specialCharacterPending() &&
         m_pendingTextCaseIntent == 0 && !tableOfContentsPending() &&
@@ -329,6 +338,8 @@ public:
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
                                   quint64 expectedContextGeneration);
+  Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
+                                   quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -436,7 +447,7 @@ public:
   }
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
-        formulaObjectPending();
+        formulaObjectPending() || listActionPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -524,6 +535,8 @@ signals:
   void literalReplaceAllFinished(quint64 epoch, bool replaced, QString error);
   void textCaseFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                         bool applied, QString error);
+  void listActionFinished(quint64 epoch, quint64 contextGeneration, QString uno,
+                          bool applied, QString error);
   void specialCharacterFinished(quint64 epoch, quint64 contextGeneration,
                                 QString symbols, QString fontName,
                                 bool inserted, QString error);
@@ -562,6 +575,11 @@ private:
   QString m_pendingTextCaseCommand, m_textCaseError;
   bool m_textCaseBlocked = false;
   QTimer *m_textCaseDeadline = nullptr;
+  quint64 m_pendingListActionIntent = 0;
+  quint64 m_pendingListActionContextGeneration = 0;
+  QString m_pendingListActionCommand, m_listActionError;
+  bool m_listActionBlocked = false;
+  QTimer *m_listActionDeadline = nullptr;
   quint64 m_pendingSpecialCharacterIntent = 0;
   quint64 m_pendingSpecialCharacterContextGeneration = 0;
   QString m_pendingSpecialCharacterSymbols, m_pendingSpecialCharacterFontName;

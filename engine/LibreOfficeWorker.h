@@ -41,6 +41,9 @@ public:
   void changeTextCase(const QString &uno, const QString &expectedText,
                       int cursor, int anchor, quint64 contextGeneration,
                       quint64 epoch, quint64 intent);
+  void applyListAction(const QString &uno, const QString &expectedText,
+                       int cursor, int anchor, quint64 contextGeneration,
+                       quint64 epoch, quint64 intent);
   void insertSpecialCharacter(const QString &symbols, const QString &fontName,
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
@@ -138,6 +141,9 @@ signals:
   void textCaseResult(quint64 epoch, quint64 intent,
                       quint64 contextGeneration, QString uno, bool applied,
                       QString error);
+  void listActionResult(quint64 epoch, quint64 intent,
+                        quint64 contextGeneration, QString uno, bool applied,
+                        QString error);
   void specialCharacterResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString symbols,
                               QString fontName, bool inserted, QString error);
@@ -236,6 +242,15 @@ private:
   int m_textCaseSelectionBefore = -1;
   QByteArray m_textCaseParagraphBefore;
   QTimer *m_textCaseDeadline = nullptr;
+  void finishListAction(const QString &error = {});
+  QString m_listActionCommand;
+  quint64 m_listActionIntent = 0, m_listActionContextGeneration = 0;
+  int m_listActionUndoBefore = -1, m_listActionCursorBefore = -1;
+  int m_listActionSelectionBefore = -1;
+  QByteArray m_listActionParagraphBefore;
+  bool m_listBulletObserved = false, m_listNumberingObserved = false;
+  bool m_listBullet = false, m_listNumbering = false;
+  QTimer *m_listActionDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

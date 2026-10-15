@@ -325,7 +325,7 @@ menu,/.uno:FormatMenu,6,menu,.uno:SpotlightMenu,Spotlight,True,,structural-refer
 menu,/.uno:FormatMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu,8,menuitem,.uno:FontDialog,Character...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FontDialog""}"
 menu,/.uno:FormatMenu,9,menuitem,.uno:ParagraphDialog,Paragraph...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParagraphDialog""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,0,menuitem,.uno:RemoveBullets,No List,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,0,menuitem,.uno:RemoveBullets,No List,True,writer.removeList,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,1,menuitem,.uno:DefaultBullet,Unordered List,True,writer.bullets,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultBullet"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,2,menuitem,.uno:DefaultNumbering,Ordered List,True,writer.numbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultNumbering"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
@@ -340,8 +340,8 @@ menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,11,menuitem,.uno:MoveDownSubItems,M
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,12,menuitem,.uno:MoveUpSubItems,Move Item Up with Subpoints,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoveUpSubItems""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,13,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,14,menuitem,.uno:InsertNeutralParagraph,Insert Unnumbered Entry,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNeutralParagraph""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,15,menuitem,.uno:NumberingStart,Restart Numbering,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NumberingStart""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,16,menuitem,.uno:ContinueNumbering,Add to List,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ContinueNumbering""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,15,menuitem,.uno:NumberingStart,Restart Numbering,True,writer.restartNumbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NumberingStart""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,16,menuitem,.uno:ContinueNumbering,Add to List,True,writer.continueNumbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ContinueNumbering""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,17,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,18,menuitem,.uno:JumpDownThisLevel,To Next Paragraph in Level,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:JumpDownThisLevel""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,19,menuitem,.uno:JumpUpThisLevel,To Previous Paragraph in Level,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:JumpUpThisLevel""}"
@@ -449,7 +449,7 @@ menu,/.uno:FormatStylesMenu,12,menuitem,.uno:StrongEmphasisCharStyle,Strong Emph
 menu,/.uno:FormatStylesMenu,13,menuitem,.uno:QuoteCharStyle,Quotation,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:QuoteCharStyle"", ""style"": ""radio""}"
 menu,/.uno:FormatStylesMenu,14,menuitem,.uno:SourceCharStyle,Source Text,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SourceCharStyle"", ""style"": ""radio""}"
 menu,/.uno:FormatStylesMenu,15,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatStylesMenu,16,menuitem,.uno:RemoveBullets,No List,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
+menu,/.uno:FormatStylesMenu,16,menuitem,.uno:RemoveBullets,No List,True,writer.removeList,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
 menu,/.uno:FormatStylesMenu,17,menuitem,.uno:BulletListStyle,Bullet • List Style,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BulletListStyle"", ""style"": ""radio""}"
 menu,/.uno:FormatStylesMenu,18,menuitem,.uno:NumberListStyle,Numbering 123 List Style,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NumberListStyle"", ""style"": ""radio""}"
 menu,/.uno:FormatStylesMenu,19,menuitem,.uno:AlphaListStyle,Numbering ABC List Style,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AlphaListStyle"", ""style"": ""radio""}"
