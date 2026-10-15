@@ -21,9 +21,19 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`61bf57eb8d7c4e1648232d1331423f3f3b1114dd`；test harness 同 commit。最新验证记录：
-`.local/bulk-redline-feature-2026-10-15/verification.json`（SHA256
-`7abb866e958c02fa8be37533529d67fd5d3fefc77d3089dc9af4019bcde0bbf4`）。
+最新验证应用 source：`84ffbd43c19230083400dc0d747b3c7d59af83e5`；应用变更提交为
+`a0a03eec8ed9eca44a69c5d185bdc8b4e8faa4ae`。最新验证记录：
+`.local/redline-to-next-feature-2026-10-15/verification.json`（SHA256
+`b37cf310cc1e7461df507ea044fea8c7ff9425c6b5b5c044734700d186ec0f6b`）。
+
+- Accept / Reject and Move to Next bounded v1 使用固定 25.8.3.2 的同名 `uint32` revision id；
+  helper 只接受当前 native revision selection，决定 exact target 后从权威 catalogue 取得 next id，
+  并以真实 selection geometry 导航。first/last wrap、单一 revision 无 next、Undo/Redo、dirty、save/reopen、
+  readonly、stale/late 与 helper restart 均已验证；无参数调用的 disabled/no-op 负证据继续保留。
+- 产品 source 的首轮完整 Gate 暴露 `writer-formatting` 在 480 秒 deadline 后超时；新增 Feature cases 已
+  完成且没有 assertion failure。只把该 suite deadline 延长到 600 秒后，exact harness 的 formatting
+  **PASS 499.89s**。完整 CTest **17/18**，唯一失败仍是已 PARKED 的 Qt Quick Save As picker；排除该
+  单函数的 DPR1/DPR2 当前 Design Lab 各 **109/109**、各 555 captures、零 QML warning；DPR2 新场景另有 **4/4**。
 
 - Accept All / Reject All tracked changes bounded v1 现在使用官方无参数命令、current epoch /
   catalogue generation、native writable/readonly 与精确 history fence。两个 revision 的真实 Writer
@@ -191,14 +201,25 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 **Active Milestone：Comments and revision become genuinely usable（PARTIAL，恢复执行）。**
 
 **Current Product Batch：review visibility and management。** Comment insert/catalogue/navigation/delete 与
-single-redline navigation/Accept/Reject 以及 Accept All / Reject All 已完成 bounded v1。edit/reply、
+single-redline navigation/Accept/Reject、Accept All / Reject All 以及 Accept/Reject and Move to Next
+已完成 bounded v1。edit/reply、
 resolve 与 recording initial state 仍由上文 native blocker **PARKED**。Spelling and Grammar 新证据也进入
-**DEFERRED**，没有拖住本批次。下一 machine-actionable READY 是先核实原 Classic
-Accept and Move to Next / Reject and Move to Next 是否可在已有 exact revision identity 上形成稳定
-typed workflow；如 native current-target/navigation 语义不可靠，该 Task 单独 PARKED 并重新比较 Show
-Tracked Changes visibility 与下一项 0→70 Writer 能力。
+**DEFERRED**，没有拖住本批次。下一 machine-actionable READY 是核实原 Classic `Show Tracked Changes`
+的 native visibility/state 契约；若 pinned LOK 无可靠状态或显示语义，该 Task 单独 PARKED，并重新比较
+下一项 0→70 Writer 能力，不为 Review 的 90→95 边界扩建猜测协议。
 
 ## 最新 Feature 验证摘要
+
+Accept / Reject and Move to Next 产品提交 `a0a03ee`，deadline checkpoint `84ffbd4`：
+
+- 固定 25.8.3.2 SDI 与 Writer handler、四组 first/last native probe 共同确认同名 `uint32` 参数；无参数
+  调用 disabled/no-op。实现只接受当前 native selection 的 exact id，决定后重取 catalogue，验证 peer
+  revision 未改变、Undo 精确 `+1`、next id 与 selection geometry 一致；单一 revision 明确返回 no-next。
+- targeted native/UI 及相邻单条/批量 regression 全部通过；exact harness 的 formatting **PASS 499.89s**。
+  完整 CTest **17/18** 只保留已知 Save As picker；其余当前 Design Lab **109/109**、555 captures、零
+  QML warning；DPR2 当前矩阵同为 **109/109**、555 captures，新场景另有 **4/4**。deadline 从 480 调到 600 秒，没有改变 coverage、断言或 skip。
+- 不包括保护/复杂 revision、过滤/多作者管理、recording initial state 或完整 Manage dialog；完整
+  Review/Classic/Writer 继续 PARTIAL。
 
 Accept All / Reject All tracked changes 产品提交 `61bf57e`：
 
@@ -296,7 +317,7 @@ bounded v1 已闭合，普通搜索替换工作流达到本 Milestone 的 machin
 upstream history、comment management upstream contract；完整 Classic Human 视觉验收是独立门禁。
 Human 指定的 normative contract / strong-gate wall-clock maintenance 已完成；Comments blocker 复核和
 Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
-可验证的独立 v1。当前 Comments/Revision 中仍有独立 machine-actionable 工作：Accept All / Reject All 已完成，
-下一步优先核实 Accept and Move to Next / Reject and Move to Next 的 current-target、history 与
-navigation contract；如该路径被 native blocker 阻塞，再重新比较 Show Tracked Changes visibility 与
-下一项 0→70 Writer 能力。push 或 CI SUCCESS 不是自治完成。
+可验证的独立 v1。当前 Comments/Revision 中 Accept All / Reject All 及 Accept/Reject and Move to Next
+均已完成；下一步核实 Show Tracked Changes 的 native visibility/state contract。若该路径没有稳定 LOK
+契约则单独 PARKED，并把该 Milestone 的 machine v1 作为退出候选，重新选择更高价值的 0→70 Writer
+能力。push 或 CI SUCCESS 不是自治完成。

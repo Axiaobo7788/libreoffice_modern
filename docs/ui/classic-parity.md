@@ -1055,10 +1055,35 @@ bulk UI **4/4**，exact-source CTest **18/18**（870.47s）；DPR1 **108/108**�
 运行 **107/108** 只复现已 PARKED 的 Save As picker，排除该单函数后 **107/107**、
 552 captures、零 QML warning。
 
-保护/复杂 revision、过滤/多作者管理、Accept/Reject and Move to Next、recording initial state
-和完整 Manage dialog 未被本 Feature 宣称完成。初次 preflight 复用旧 fixture 时 TrackChanges 录制状态未
+保护/复杂 revision、过滤/多作者管理、recording initial state
+和完整 Manage dialog 未被本 Feature 宣称完成；Accept/Reject and Move to Next 的后续 bounded v1 见下节。
+初次 preflight 复用旧 fixture 时 TrackChanges 录制状态未
 持久，异常 cleanup 在任何批量命令发送前引发 Core close crash；该负证据保留，不冒充批量
 命令崩溃。完整 Review、Classic 和 Writer 继续 **PARTIAL**。
+
+### Accept / Reject and Move to Next v1 — 2026-10-15
+
+固定 Writer 25.8.3.2 `sw/sdi/swriter.sdi` 将 `.uno:AcceptTrackedChangeToNext` 与
+`.uno:RejectTrackedChangeToNext` 定义为同名 `SfxUInt32Item` 参数；同版 Writer handler 先按该 id
+决定 exact revision，再执行原生 next-change 导航。真实 runtime 的 first/last 四组 probe 证明命令会
+在剩余 catalogue 中 wrap 到准确下一项并更新 `CurrentTrackedChangeId` 与 selection geometry；省略参数
+在 pinned LOK 下 disabled/no-op，因此没有用无参数 dispatch 猜测目标。
+
+`DocumentSession::decideRedlineAndMoveToNext()` 复用 current epoch、catalogue generation、selected id
+与 operation ticket；worker 在发送前独立核对 native current selection 和 writable state。成功必须同时
+满足 exact target 消失、其它 revision metadata 不变、Undo 精确 `+1`、Redo 清零，以及返回的 next id、
+catalogue 和真实 selection geometry 一致。只有一条 revision 时决定仍成功，但明确返回没有 next target；
+late result、stale selection、readonly、timeout 或 helper 断开均不污染 dirty/history。
+
+原 `Edit > Track Changes > Accept and Move to Next / Reject and Move to Next` 顺序保留，mouse、keyboard、
+focus restore、Tooltip、`Accessible.name` 与 readonly disabled 均由生产 QML 验证。产品 source `a0a03ee`
+及 deadline checkpoint `84ffbd4` 的 formatting suite **PASS 499.89s**；完整 CTest **17/18** 的唯一失败
+仍为已 PARKED 的 Qt Quick Save As picker。排除该单函数的 DPR1/DPR2 当前 Design Lab 各 **109/109**、各 555 captures、
+零 QML warning；DPR2 新场景另有 **4/4**、3 captures。首次 480 秒 suite timeout 保留，deadline 只增至
+600 秒，没有改变 coverage、断言或 skip。
+
+保护/复杂 revision、过滤/多作者、recording initial state 与完整 Manage dialog 不在该 bounded v1；
+完整 Review、Classic 与 Writer 继续 **PARTIAL**。
 
 ### Comment edit/reply native contract preflight — 2026-10-15
 
