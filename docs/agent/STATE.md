@@ -21,10 +21,10 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`84ffbd43c19230083400dc0d747b3c7d59af83e5`；应用变更提交为
-`a0a03eec8ed9eca44a69c5d185bdc8b4e8faa4ae`。最新验证记录：
-`.local/redline-to-next-feature-2026-10-15/verification.json`（SHA256
-`b37cf310cc1e7461df507ea044fea8c7ff9425c6b5b5c044734700d186ec0f6b`）。
+最新验证应用 source：`686e163c75bcd855cb01a9df2dfb1f7fb6601ed5`；应用变更提交同为
+`686e163c75bcd855cb01a9df2dfb1f7fb6601ed5`。最新验证记录：
+`.local/tracked-visibility-feature-2026-10-15/verification.json`（SHA256
+`a57fb64c861f7e93994a88fb0e72f96d585ffaebdb89195f48601a1b0b1bd41a`）。
 
 - Accept / Reject and Move to Next bounded v1 使用固定 25.8.3.2 的同名 `uint32` revision id；
   helper 只接受当前 native revision selection，决定 exact target 后从权威 catalogue 取得 next id，
