@@ -21,11 +21,11 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`bbaca597348df30f536e3581a85d993c605aaa19`；最新产品应用变更为
-`9870db77e4aa121cfc8b525d5103471365eded7b`，后继 `5b21398fae488af63c57819db6f09d782739dee1`
-只修正异步测试等待，merge HEAD 只吸收 Human 已提交的 Reviewer cadence 文档。最新验证记录：
-`.local/font-color-feature-2026-10-15/verification.json`（SHA256
-`b6bbac3664c4c6bff2093c2cf53a0f684d6f4bc9c00e18a3a27f7416ab09de33`）。
+最新验证应用 source：`13c6b288d7dc2c9c80d4170b9acabe201353e556`；它在已吸收 Reviewer cadence
+规则的 `c7d079c` 上闭合 UPPERCASE / lowercase bounded v1。最新验证记录：
+`.local/text-case-feature-2026-10-15/verification.json`（SHA256
+`819e9d62e5f4854dc7318bc42115a2541c0cfd395c1299c5eaac316fd0b828e4`）。
+exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
 
 - Font Color bounded v1 使用官方 `.uno:Color` / `Color:long` typed contract、原 Formatting slot 与
   25.8.3.2 `standard.soc` 的 120 色标准调色板。uniform cursor/selection、mixed `-1`、typed RGB、
@@ -219,14 +219,27 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 预检证明 state 可观察，但 pinned LOK 的官方 typed mutation 及三个有界兼容变体在 uniform/mixed selection
 均无修改、history 或 dirty，已进入 PARKED；不能把 Font Color 参数、静态 palette 或 fixture 冒充真实功能。
 
-**Current Product Batch：common text case transformations（IN PROGRESS）。** 下一最高价值 READY 是以官方
-25.8.3.2 source 和真实 runtime 预检 `.uno:ChangeCaseToUpper` / `.uno:ChangeCaseToLower` 的无参数命令、
-selection/context、history、dirty、save/reopen 与 readonly 契约。它们已存在于官方 Format > Text 菜单，
-能够增加新的 0→70 用户能力，并且不依赖已 PARKED 的 highlighting mutation contract。
+**已完成 Product Batch：common text case transformations（bounded v1）。** 官方
+`.uno:ChangeCaseToUpper` / `.uno:ChangeCaseToLower` 已形成真实 selection/current-word、Undo/Redo、dirty、
+save/reopen、readonly、stale/late、helper restart 与原 Format > Text 入口闭环。Cycle/Sentence/Title/Toggle
+以及 Asian-width/kana 变换仍为独立 Advanced；不以相邻命令数量把普通 v1 无限延长。
 Review visibility and management Product Batch 已完成 machine v1，edit/reply/resolve/recording blocker 继续
 PARKED，不回到其 90→95 边界阻塞本批次。
 
 ## 最新 Feature 验证摘要
+
+UPPERCASE / lowercase 产品提交 `13c6b28`：
+
+- 固定 25.8.3.2 SDI/handler source 与 manifest-pinned runtime 确认两条命令均无参数；native 不发布
+  可用 state callback，因此 Registry 只依赖 current epoch/context、A11y text identity 与权威 readonly。
+- selected mixed English/中文与 collapsed current word、raw/stale/duplicate guards、Undo/Redo、dirty、
+  save/reopen、readonly、helper kill/restart、ODF 正文/粗体/斜体/超链接 oracle 均通过；Core 对已是目标
+  case 的 word 会返回成功、置 modified 且不增加 Undo，应用保守保留 dirty，不伪造 no-op clean。
+- targeted Writer **4/4**、实际 Classic QML **3/3**、Shared Core Smoke **11/11**；exact-source 私有
+  KWin/DBus/Fcitx CTest **18/18**（943.64s）。完整 DPR1 **113/113**、576 captures；DPR2 broad
+  **112/113** 只复现已 PARKED 的 Save As picker，排除该单函数后其余 **112/112**、565 captures；
+  两档 report 均零 QML warning。先前共享桌面 focus/Fcitx 17/18 与错误 primary fixture 的导航失败均保留为
+  negative evidence。菜单、upper、lower、readonly 代表 PNG 已实际检查无裁剪/溢出。
 
 Font Color 产品提交 `9870db7`，测试后继 `5b21398`，exact 验证 HEAD `bbaca59`：
 
@@ -386,6 +399,7 @@ character-formatting batch 已经通过 Font Color 增加真实用户能力；Ch
 uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并进入 PARKED，不能继续盲猜参数。
 该 Product Batch 已按 cadence 使用 Human 指定的固定 Reviewer 完成有限文字复核；Reviewer 支持 Codex
 封存判断“Font Color bounded v1 DONE，Highlighting PARKED，不扩大为完整颜色功能”，但未运行测试且
-视觉复核 NOT RUN。下一 READY 为官方 uppercase/lowercase 的 native contract preflight，不依赖
-Human/Reviewer/device。完整 Formatting/Classic/
-Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。
+视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 现已闭合 common text-case Product Batch；其独立
+Reviewer checkpoint 为 **REVIEW_PENDING**，不阻塞 Human 指定的 bounded validation maintenance 或其它
+READY。完成 maintenance 后重新比较 Advanced text case 与其它 0→70 Writer 能力；完整 Formatting/
+Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

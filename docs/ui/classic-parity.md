@@ -85,6 +85,38 @@ oracles, and negative probe evidence are indexed by [STATE](../agent/STATE.md).
 The next independent 0→70 candidate is the official Format > Text uppercase and
 lowercase workflow; complete Formatting and Classic parity remain **PARTIAL**.
 
+### UPPERCASE / lowercase bounded v1 — 2026-10-15
+
+**VERIFIED bounded Writer workflow**, product source `13c6b28`. Fixed
+LibreOffice 25.8.3.2 SDI/handler sources and the manifest-pinned runtime agree
+that `.uno:ChangeCaseToUpper` and `.uno:ChangeCaseToLower` are argument-free
+writable text commands. Neither publishes a useful state callback, so their
+availability comes from the current epoch, exact A11y text context, native
+writable/readonly state and the existing pending-operation fences; the UI does
+not invent a checked or selection value.
+
+The typed API covers ordinary selected text and a collapsed caret's current
+word. It rejects raw UNO dispatch, stale epoch/context, duplicate pending work,
+readonly documents and helper failure. Selection conversion, Undo/Redo, dirty,
+save/reopen, helper restart and exact ODF text were exercised while preserving
+bold, italic and hyperlink identity. The original Classic `Format > Text`
+entries 16/17 now dispatch through the Registry; mouse, Return, focus restoration,
+Accessible names and disabled readonly state were checked in the actual QML
+shell. Representative menu, upper, lower and readonly PNGs remain in the ignored
+evidence bundle indexed by STATE.
+
+Targeted Writer tests and actual Classic UI tests pass, as does the isolated
+Shared Core Smoke. The exact-source private KWin/DBus/Fcitx CTest is **18/18**.
+Full DPR1 is **113/113** with 576 captures; DPR2 broad **112/113** reproduces only
+the PARKED Qt Quick Save As picker, and the same matrix excluding that one
+unrelated function is **112/112** with 565 captures. Both reports have zero QML
+warnings. The earlier shared-desktop focus/Fcitx failure and a wrong-primary-fixture
+run remain negative evidence. Core can mark an already-target-case word modified
+without adding Undo; the application deliberately preserves that native dirty signal. Cycle Case,
+Sentence case, Capitalize Every Word, tOGGLE cASE and Asian-width/kana commands
+remain disabled and require independent contracts. Complete Formatting and
+Classic parity remain **PARTIAL**.
+
 ## Task-pool v2 — 2026-10-11
 
 Verified application source: `b62b428e0a6d9e52faedddfcdffc522fefd412b5`.
