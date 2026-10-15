@@ -977,6 +977,164 @@ private slots:
     QVERIFY(!session->dirty() && !session->readOnly());
     QTRY_VERIFY(document->hasActiveFocus());
   }
+  void classicCloseWriterWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+
+    auto *document = findItem("documentView");
+    auto *fileMenu = findItem("classic-menu-0");
+    QObject *popup = nullptr;
+    QQuickItem *entries = nullptr;
+    QVERIFY(document && fileMenu);
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto closeEntry = [&](QQuickItem *&entry) {
+      pressRenderedButton(fileMenu);
+      QTRY_VERIFY((popup =
+                       window->findChild<QObject *>("classicReferenceMenu")) &&
+                  (entries = findItem("classicMenuEntries")));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      const auto items = scriptVariant(
+          findItem("classicChrome")->property("currentItems")).toList();
+      int index = -1;
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value("uno").toString() == ".uno:CloseDoc")
+          index = i;
+      QVERIFY(index >= 0);
+      entries->setProperty("currentIndex", index);
+      QTRY_VERIFY((entry =
+                       entries->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-.uno:CloseDoc");
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (popup && popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      if (auto *dialog = window->findChild<QObject *>("unsavedDocumentDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      if (QTest::currentTestFailed()) capture("classic-close-writer-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+      QCoreApplication::processEvents();
+    });
+
+    // The official row stays visible while no document is open, but is not an
+    // active command until the typed session has a live document.
+    QQuickItem *entry = nullptr;
+    closeEntry(entry);
+    QVERIFY(!entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Close"));
+    capture("classic-close-disabled");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+
+    const auto source = temporary.path() + "/Close document source 中文.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->readOnly() && !session->dirty());
+    auto *undo = commands->get("edit.undo");
+    auto *redo = commands->get("edit.redo");
+    QVERIFY(undo && redo);
+    QTRY_VERIFY(!undo->enabled && !redo->enabled);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QGuiApplication::clipboard()->setText(QStringLiteral("Close flow 中文"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText().startsWith(
+        QStringLiteral("Close flow 中文")));
+    QTRY_VERIFY(session->dirty() && undo->enabled);
+
+    QSignalSpy protectedAction(session.get(),
+                               &lm::DocumentSession::protectedAction);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto dirtyEpoch = session->documentEpoch();
+    closeEntry(entry);
+    QVERIFY(entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Close"));
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return); // Official File menu keyboard path.
+    QTRY_COMPARE(protectedAction.size(), 1);
+    QCOMPARE(protectedAction.last()[0].toString(), QString("close"));
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
+    QVERIFY(session->ready() && session->dirty() && undo->enabled);
+    auto *unsaved = window->findChild<QObject *>("unsavedDocumentDialog");
+    QVERIFY(unsaved);
+    QTRY_VERIFY(unsaved->property("visible").toBool());
+    capture("classic-close-protection");
+
+    pressRenderedButton(findItem("protectionCancel"));
+    QTRY_VERIFY(!unsaved->property("visible").toBool());
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
+    QVERIFY(session->ready() && session->dirty() && undo->enabled);
+    QCOMPARE(bytes(source), original);
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    closeEntry(entry);
+    QVERIFY(entry->isEnabled());
+    pressRenderedButton(entry); // Official File menu mouse path.
+    QTRY_COMPARE(protectedAction.size(), 2);
+    QTRY_VERIFY(unsaved->property("visible").toBool());
+    pressRenderedButton(findItem("protectionSave"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->documentEpoch() != dirtyEpoch);
+    QVERIFY(bytes(source) != original);
+
+    // Reopen proves Save-before-Close persisted the edit and that closing did
+    // not inject an Undo/Redo operation into the replacement document.
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(!undo->enabled && !redo->enabled);
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    commands->trigger("edit.selectAll");
+    session->requestSelection();
+    QTRY_VERIFY(!selection.isEmpty());
+    QVERIFY(selection.last()[0].toString().contains("Close flow 中文"));
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+
+    // Read-only Writer documents remain closable without mutation or dirty
+    // history, and the same official row returns to disabled afterwards.
+    const auto readOnly = temporary.path() + "/Close readonly 中文.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("readonly mixed script.odt");
+    QVERIFY(QFile::copy(fixture, readOnly));
+    const auto readOnlyBytes = bytes(readOnly);
+    QVERIFY(!readOnlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(session->readOnly());
+    QVERIFY(!session->dirty());
+    closeEntry(entry);
+    QVERIFY(entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    closeEntry(entry);
+    QVERIFY(!entry->isEnabled());
+    capture("classic-close-returned-disabled");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+  }
   void classicToolbarSeparators() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);

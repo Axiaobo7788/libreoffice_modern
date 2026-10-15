@@ -19,6 +19,7 @@ Rectangle {
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal newDocumentRequested()
     signal openRequested()
+    signal closeDocumentRequested()
     signal sidebarRequested()
     signal formattingCompleted()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
@@ -51,7 +52,8 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" }
+    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
+    function available(entry) { return supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready) }
     function glyph(entry) {
         if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
         const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
@@ -63,6 +65,7 @@ Rectangle {
             if (entry.registryId) commandRegistry.trigger(entry.registryId)
             else if (entry.uno === ".uno:AddDirect") newDocumentRequested()
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
+            else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
             return
         }
         if (entry.registryId) {
@@ -80,6 +83,7 @@ Rectangle {
         }
         else if (entry.uno === ".uno:AddDirect") afterMenuClose = function() { root.newDocumentRequested() }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
+        else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
         referenceMenu.close()
     }
     Column {
@@ -229,7 +233,7 @@ Rectangle {
                     checked: command ? command.checked : false
                     Accessible.checkable: command ? command.checkable : false
                     Accessible.checked: checked
-                    enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.supported(modelData)))
+                    enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activate(modelData)
                     Accessible.name: modelData.label + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
                     contentItem: Text { text: (parent.checked ? "✓ " : "") + (command ? LmTheme.commandLabel(command) : modelData.label) + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
