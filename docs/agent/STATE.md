@@ -21,28 +21,23 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`7ae835e50d367b4eb85fc6a6867ab025c0484318`；它把官方 Special Character
-身份接到有界 typed `.uno:InsertSymbol` 工作流。最新验证记录：
-`.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
-`d514f977b3be42b138b41bfa1e0c450a5f4a5a2be41968e6b85757801b7e892f`）。exact HEAD hosted
+最新验证应用 source：`dfb2b70aed2438a10681bd3cab8561a2e4052415`；它把官方
+`.uno:InsertMultiIndex` 接到有界 default Table of Contents 工作流。最新验证记录：
+`.local/toc-feature-2026-10-16/final/verification.json`（SHA256
+`9757c3db0a9bf7f9132f290f17b099520a51f8e01928d7e0a857321cc2759637`）。exact HEAD hosted
 Static quality 在 push 前 **NOT RUN**。
 
-- 固定 25.8.3.2 源码确认 Insert 菜单使用 `.uno:InsertSymbol`，Standard toolbar controller 使用
-  `.uno:CharmapControl`；实际 mutation 只发送 `Symbols:string` 与可选 `FontName:string`。Qt 的原菜单/工具栏
-  identity 共用 `writer.insertSpecialCharacter`，raw UNO 两入口均拒绝，不把 controller 当 mutation。
-- bounded selector 支持 Unicode 文本、12 个常用字符和当前文档可用字体；worker 重验 epoch、context
-  generation、原生 paragraph/caret/selection/readonly，并以“预期段落 + Undo 精确 +1”确认成功。Core 对真实
-  insertion 返回 `success=false/wasModified=false` 的负证据保留，receipt 不作为成功依据。
-- 真实选区替换、折叠光标、字体仅作用于插入 run、周边粗体与链接保持、Undo/Redo、dirty、save/reopen、
-  readonly、stale、重复请求、helper SIGKILL/restart 与精确 ODF 均通过。exact source Formatting **4/4**；
-  DPR1/DPR2 定向实际 QML 各 **4/4**、7 captures。排除唯一已登记的 Qt Quick Save As picker 后，完整
-  DPR1/DPR2 各 **116/116**、577 captures，report 均无 QML binding warning；DPR2 cleanup 的既有
-  `DelegateModel::cancel` 越界 warning 继续保留为 P3 负证据。相同产品 tree 的首次完整 CTest **17/18**
-  复现该 Save As picker；为补齐被后续定向测试覆盖的原始汇总而执行的 exact rerun 为 **18/18**
-  （1343.32s），全部 Special Character rows 与 writer-formatting 通过。后一次 PASS 不抹除 picker 负证据或
-  PARKED/HUMAN 边界。
-- 完整 LibreOffice 字符映射、搜索/分类/recent/favorites、复杂或保护选区及 glyph fallback 仍为
-  **DEFERRED / NOT IMPLEMENTED**，不把 bounded selector 冒充完整原生 dialog。
+- 固定 25.8.3.2 源码与实际 JSDialog callback 证明 `.uno:InsertMultiIndex` 无参数并打开 `TocDialog`；
+  helper 只接受精确 dialog/window/OK+Cancel response contract，再发送固定 OK。raw UNO 被拒绝，不猜索引参数。
+- session/helper 双层保护 epoch、context generation、collapsed native cursor、readonly、pending、timeout 与
+  helper restart；只有 dialog close 且 Undo 精确 `+1` 才确认成功。独立 ODF oracle 验证 protected TOC、三条
+  heading entries、Undo 消失、Redo 和保存重开恢复。
+- targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke **11/11**；DPR1/DPR2
+  定向实际 QML 各 **4/4**、7 captures、零 QML warning。完整 CTest **17/18**（961.77s），唯一失败为已登记
+  PARKED 的 Qt Quick Save As picker；TOC 两行、完整 writer-formatting、runtime、Foundation、input、A11y
+  和 compiled app 均通过。本次不重跑或重归因该已知 picker 失败。
+- v1 只插入 Writer 默认 heading levels 1–10、protected TOC；高级类型/选项、编辑、更新、删除及复杂/保护
+  插入上下文继续 **DEFERRED / NOT IMPLEMENTED**，不把 bounded 插入冒充完整索引管理。
 
 - Classic File > Close bounded v1 复用 `DocumentSession::close()`、document epoch、helper close 与既有
   Save / Discard / Cancel 保护；无文档时原菜单行禁用，dirty Cancel 保留 epoch/Undo/源字节，Save 确认后
@@ -122,7 +117,8 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Common content insertion becomes genuinely usable（PARTIAL）。**
 
-**Current Product Batch：Table of contents insertion native contract preflight。**
+**Current Product Batch：common content insertion（Special Character + default TOC 已 DONE；继续 Formula
+Object native contract preflight）。**
 
 **刚完成 Product Batch：New and Close document entry points（bounded machine v1）。** New Writer 与原
 File > Close 已闭合普通创建/编辑/保存/放弃/取消/关闭/重开及只读安全边界；完整 Writer/lifecycle 仍
@@ -131,9 +127,13 @@ PARTIAL。固定 Reviewer 已完成有界文字复核：支持 New / Close machi
 
 **刚完成 Feature：Special Character bounded insertion v1 DONE。** 官方菜单、Standard toolbar、typed
 参数、原生 selection/context、history/dirty/save/readonly/restart 与实际 QML 已闭合普通用户路径；完整
-Character Map 与高级上下文延期。下一最高价值 READY 是 Table of contents 的官方 25.8.3.2 源码与 pinned
-LOK native contract preflight：它是常见长文档 0→70 能力，价值高于继续把字符选择器从 90→95；没有可靠
-state、参数、history 与 readonly 证据前保持原入口 disabled。
+Character Map 与高级上下文延期。
+
+**刚完成 Feature：default Table of Contents bounded insertion v1 DONE。** 原 Classic 嵌套菜单、typed
+API、native `TocDialog`、真实 headings、Undo/Redo、dirty、save/reopen、readonly、stale/duplicate、helper
+restart 与 DPR1/2 已闭合普通用户路径；高级 index 管理延期。下一最高价值 READY 是 Formula Object 的官方
+`.uno:InsertObjectStarMath` / pinned LOK native contract preflight：它是 common content insertion 的另一项
+0→70 能力，优先于把已完成的 TOC 从 90→95。没有 state、history、readonly 和保存证据前保持入口 disabled。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -403,6 +403,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
 | DEFERRED | Full Special Character map | bounded typed Unicode/font insertion v1 已闭合；搜索、分类、recent/favorites、glyph fallback 与复杂/保护选区在收益高于新的 0→70 能力时恢复 |
+| DEFERRED | Full Table of Contents / index management | default protected TOC insertion v1 已闭合；高级类型/选项、编辑、更新、删除及复杂/保护上下文在收益高于新的 0→70 能力时恢复 |
 
 ## 验证预算与吞吐观察
 
@@ -455,7 +456,9 @@ uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并�
 视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 已闭合 common text-case Product Batch；Advanced
 text case 的 90→95 低于文档生命周期和内容插入 0→70。New / Close Product Batch 现以 `5f7d1e6` 和
 exact HIGH gate 闭合，固定 Reviewer 有界文字复核 PASS、视觉 NOT RUN。Special Character source
-`7ae835e` 已闭合普通 typed Unicode/font insertion v1；继续补完整 Character Map 的收益低于 Table of
-contents 这一常见长文档 0→70 能力，因此下一 READY 转向其官方/native contract preflight。Print 因真实
-stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，
-push 或 CI SUCCESS 也不等于自治完成。
+`7ae835e` 与 default TOC source `dfb2b70` 已分别闭合 bounded v1；继续补完整 Character Map 或高级 index
+管理的 90→95 收益低于 Formula Object 这一 common content insertion 0→70 能力，因此下一 READY 转向
+`.uno:InsertObjectStarMath` 的官方/native contract preflight。当前 batch 只有两个 substantial Features，按
+cadence 尚未把固定 Reviewer 变成逐 Task 审批器；在 Formula 形成结果或 batch 结束时再独立复核。
+Print 因真实 stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续
+PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

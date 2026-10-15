@@ -651,6 +651,24 @@ contexts keep the existing guards. API4 Logic6/Formatting9 and UI6/7 DPR1/2 each
 Evidence `.local/go-to-page-feature-2026-10-13/selection-preflight/` preserves the native observations and
 ODF oracle. Cross-paragraph/protected/RTL/table contexts remain outside this bounded verified slice.
 
+### Guarded default table-of-contents insertion
+
+`insertTableOfContents(expectedEpoch, expectedContextGeneration)` 是 bounded default TOC 的唯一应用 mutation
+路径。Writer 25.8.3.2 将无参数 `.uno:InsertMultiIndex` 路由到原生 `TocDialog`；helper 只接受匹配的
+dialog identity、window id 以及同时声明 `ok=1` / `cancel=0` 的 response contract，再发送精确
+`{"id":"ok","type":"responsebutton","cmd":"click","data":"1"}`。通用 command 路径拒绝
+`.uno:InsertMultiIndex`，因此不会绕过 current document/context 或打开无法管理的原生 dialog。
+
+session 与 worker 独立检查 current epoch、context generation、native paragraph/caret/selection、readonly、
+observed enabled state 和单一 pending。原生 dialog 回调先退出再排队发送/收尾，避免在 LibreOffice callback
+中查询 history 或重入 UI。只有匹配 window 关闭且 Undo count 精确增加一条才确认成功；unchanged 结果撤销
+对应预标记，任何歧义变化、timeout 或 transport loss 保留 unsaved/recovery 保护。关闭文档先发送 cancel，
+所有 late result 受 epoch/intent/generation 严格隔离。
+
+真实测试覆盖默认 heading levels 1–10、protected TOC、三条显式 ODF headings、取消、Undo/Redo、dirty、
+save/reopen、readonly、stale/duplicate、helper disconnect/restart 及实际 Classic mouse/keyboard/focus/A11y。
+高级索引类型和选项、编辑、更新、删除与复杂/保护上下文不在此 contract 内。
+
 ### Native selection must agree with paragraph context
 
 Selected Writer table cells can retain a collapsed focused-paragraph snapshot in Dev25.8.3.2.

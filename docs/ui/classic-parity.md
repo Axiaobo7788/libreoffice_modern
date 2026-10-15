@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
@@ -1401,3 +1401,26 @@ Special Character 与完整 writer-formatting 均通过。后一次 PASS 不抹�
 ignored evidence：`.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
 `d514f977b3be42b138b41bfa1e0c450a5f4a5a2be41968e6b85757801b7e892f`）。完整 LibreOffice Character Map、
 搜索/分类/recent/favorites、glyph fallback 与复杂/保护选区仍为 **DEFERRED / NOT IMPLEMENTED**。
+
+### Default Table of Contents insertion — bounded v1（2026-10-16）
+
+产品 source `dfb2b70aed2438a10681bd3cab8561a2e4052415` 将官方 Insert > Table of Contents and Index >
+Table of Contents 的 `.uno:InsertMultiIndex` 身份接到 typed API。固定 25.8.3.2 的 `swriter.sdi`、
+`textidx.cxx`、`view2.cxx`、JSDialog executor 及真实 callback 共同证明：该命令无 UNO 参数，先打开
+`TocDialog`；bounded v1 只接受该 dialog 声明的 `ok=1` / `cancel=0` response contract，并发送精确
+`responsebutton` OK 事件。generic raw UNO 被拒绝，应用不猜索引参数，也不把 command receipt 当成功依据。
+
+session/helper 双层要求 current epoch、text-context generation、collapsed native text cursor、writable state、
+`.uno:InsertMultiIndex=enabled` 与单一 pending。只有 dialog close 后 Undo history 精确 `+1` 才确认成功；
+取消和未修改失败清除预标记，歧义/timeout/helper 断开继续保守保护 dirty。实际 Writer fixture 使用显式
+ODF heading levels 1/2，独立 oracle 验证一个 protected TOC 及 Alpha/Beta/中文 Gamma 条目顺序；Undo 后
+索引消失，Redo、保存重开恢复同一结构。只读、stale generation、重复请求、helper SIGKILL/restart、原
+Classic mouse/keyboard、focus 与 Accessible 也已通过。
+
+targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke **11/11**；DPR1/DPR2
+定向 QML 各 **4/4**、7 captures、零 QML warning。完整 CTest **17/18**，唯一失败为既有 PARKED 的
+Qt Quick Save As picker；TOC 两行与完整 writer-formatting 均通过。ignored evidence：
+`.local/toc-feature-2026-10-16/final/verification.json`（SHA256
+`9757c3db0a9bf7f9132f290f17b099520a51f8e01928d7e0a857321cc2759637`）。当前只插入默认 heading
+levels 1–10 且 protected 的目录；高级类型/选项、编辑、更新、删除及保护/复杂插入上下文继续
+**DEFERRED / NOT IMPLEMENTED**，不宣称完整索引管理或完整 Writer。
