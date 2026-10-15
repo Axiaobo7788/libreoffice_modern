@@ -22,9 +22,8 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 ## 当前身份与仓库健康
 
 最新验证应用 source：`cf7197e065d6340dec1c5bc959f8bb913bacb9ab`；测试 harness 后继为
-`b22fdb78a1f46373a5bd3326eaa4fff350d1c0c6`。最新验证记录：
-`.local/literal-replace-all-evidence/verification.json`（SHA256
-`4877bc1a6d1b06b01c729e058aab4761607162803ca15f6e114b33b9f1901baa`）。
+`b22fdb78a1f46373a5bd3326eaa4fff350d1c0c6`。最新验证记录：`.local/literal-replace-all-evidence/verification.json`（SHA256
+`674585eab9fba1633278389eb682377992e3b4c5e6da59415724cbf90ee5d235`）。
 
 - Bounded literal Replace All v1 使用官方 `.uno:ExecuteSearch` `Command=3` typed 参数；current epoch/context、
   A11y paragraph/caret、native writable/readonly 双层防线及 Undo/Redo history fence 均在发送前重验。

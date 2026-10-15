@@ -111,6 +111,59 @@ class EvidenceTests(unittest.TestCase):
         data['strongGate']['dpr2']['qmlWarnings'] = 1
         self.check(data)
 
+    def split_identity_schema(self):
+        harness = 'b' * 40
+        png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16
+
+        def report(name, source, dpr, captures):
+            return dict(self.record(name, json.dumps({
+                'sourceCommit': source, 'dpr': dpr, 'captures': captures,
+                'images': [{'file': f'image-{i}.png'} for i in range(captures)],
+                'qmlWarnings': [],
+            })), passed=captures, failed=0, captures=captures, qmlWarnings=0)
+
+        dpr1 = report('split-dpr1.json', self.source, 1, 2)
+        broad = report('split-dpr2.json', self.source, 2, 2)
+        broad.update(failed=1, passed=1, negativeLog=self.record(
+            'split-dpr2-negative.txt',
+            'Totals: 1 passed, 1 failed, 0 skipped, 0 blacklisted, 1ms\n'))
+        fixed = report('split-dpr2-fixed.json', harness, 2, 2)
+        fixed.update(passed=3, log=self.record(
+            'split-dpr2-fixed.txt',
+            'Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 1ms\n'))
+        return {
+            'schema': 2,
+            'applicationSource': self.source,
+            'testHarnessHead': harness,
+            'featureStatus': 'VERIFIED WITH PRESERVED NEGATIVE EVIDENCE',
+            'repositoryHealth': 'DEGRADED / KNOWN QUALIFICATIONS',
+            'strongGate': {
+                'ctest': dict(self.record('split-ctest.txt',
+                    '100% tests passed, 0 tests failed out of 18\n'),
+                    passed=18, failed=0, total=18),
+                'dpr1': dpr1,
+                'dpr2Broad': broad,
+                'dpr2AffectedAfterHarnessFix': fixed,
+            },
+            'featureGate': {'sharedCoreSmoke': dict(
+                self.record('split-smoke.json', '{}'), passed=1, failed=0)},
+            'officialEvidence': {},
+            'negativeEvidence': {},
+            'screenshots': [self.record('split-shot.png', png)],
+        }
+
+    def test_split_identity_schema_preserves_negative_run_and_harness_result(self):
+        result = self.check(self.split_identity_schema(), expected='VERIFIED')
+        self.assertEqual(result['testHarnessHead'], 'b' * 40)
+        self.assertTrue(result['visualEvidenceReused'])
+
+    def test_split_identity_schema_rejects_lost_negative_failure(self):
+        data = self.split_identity_schema()
+        data['strongGate']['dpr2Broad']['negativeLog'] = self.record(
+            'split-dpr2-negative.txt',
+            'Totals: 2 passed, 0 failed, 0 skipped, 0 blacklisted, 1ms\n')
+        self.check(data)
+
     def test_known_unrelated_failure_is_visible_without_blocking_feature_evidence(self):
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
@@ -326,6 +379,45 @@ class ApplicationIdentityTests(unittest.TestCase):
                 (root/name).write_text('after')
             changes=audit.git(root,'diff','--name-only','HEAD').splitlines()
             self.assertEqual(audit.application_paths(changes),['docs/ui/unknown.csv','qml/Main.qml'])
+
+    def test_split_harness_base_accepts_only_test_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '--allow-empty', '-qm', 'application'], cwd=root, check=True)
+            source = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'tests').mkdir()
+            (root / 'tests/check.cpp').write_text('strict test\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'harness'], cwd=root, check=True)
+            harness = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'STATE.md').write_text('checkpoint\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'docs'], cwd=root, check=True)
+            errors = []
+            self.assertEqual(audit.split_identity_base(
+                root, source, {'testHarnessHead': harness}, errors), harness)
+            self.assertEqual(errors, [])
+
+    def test_split_harness_base_rejects_product_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '--allow-empty', '-qm', 'application'], cwd=root, check=True)
+            source = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'document').mkdir()
+            (root / 'document/session.cpp').write_text('product change\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'unsafe harness'], cwd=root, check=True)
+            harness = audit.git(root, 'rev-parse', 'HEAD')
+            errors = []
+            self.assertEqual(audit.split_identity_base(
+                root, source, {'testHarnessHead': harness}, errors), source)
+            self.assertRegex(errors[0], 'non-test changes')
 
 
 class SnapshotTests(unittest.TestCase):

@@ -185,7 +185,7 @@ def latest_evidence(root, state, source, errors, required):
     checked = 0
     repository_health = 'HEALTHY'
     known_failure_ids = []
-    match = re.search(r'最新验证记录：`([^`\n]+)`', state)
+    match = re.search(r'最新验证记录：\s*`([^`\n]+)`', state)
     if not match:
         if source != ICON_SOURCE:
             errors.append('New application source requires a current evidence index in STATE')
@@ -215,9 +215,98 @@ def latest_evidence(root, state, source, errors, required):
     else:
         data = json.loads(index.read_text())
         schema_two = data.get('schema') == 2
+        split_identity = schema_two and 'applicationSource' in data
         known_failures = data.get('knownUnrelatedFailures', [])
         degraded = False
-        if schema_two:
+        if split_identity:
+            strong_gate = data.get('strongGate', {})
+            application_source = data.get('applicationSource')
+            harness_head = data.get('testHarnessHead')
+            feature_status = data.get('featureStatus', '')
+            health = data.get('repositoryHealth')
+            if (application_source != source or
+                    not re.fullmatch(r'[a-f0-9]{40}', str(harness_head or '')) or
+                    not isinstance(feature_status, str) or
+                    not feature_status.startswith('VERIFIED') or
+                    health not in ('HEALTHY', 'DEGRADED / KNOWN QUALIFICATIONS')):
+                errors.append('Current split-identity evidence source/result/health mismatch')
+            if isinstance(health, str) and health.startswith('DEGRADED'):
+                repository_health = 'DEGRADED'
+
+            ctest_record = strong_gate.get('ctest', {})
+            ctest_log = read_record(root, ctest_record)
+            if (ctest_record.get('failed') != 0 or
+                    ctest_record.get('passed') != ctest_record.get('total') or
+                    not isinstance(ctest_record.get('passed'), int)):
+                errors.append('Current split-identity CTest result is missing or failed')
+            elif ctest_log:
+                total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)',
+                                  ctest_log.read_text())
+                if not total or int(total[1]) != ctest_record['passed']:
+                    errors.append('Current split-identity CTest log/count mismatch')
+
+            def report(record, expected_source, dpr, allow_failure=False):
+                report_path = read_record(root, record)
+                if (not isinstance(record.get('passed'), int) or
+                        not isinstance(record.get('failed'), int) or
+                        record.get('failed') != (1 if allow_failure else 0) or
+                        record.get('qmlWarnings') != 0):
+                    errors.append(f'Current split-identity DPR{dpr} result mismatch')
+                if report_path:
+                    saved = json.loads(report_path.read_text())
+                    if (saved.get('sourceCommit') != expected_source or saved.get('dpr') != dpr or
+                            saved.get('captures') != record.get('captures') or
+                            saved.get('qmlWarnings') != [] or
+                            len(saved.get('images', [])) != record.get('captures')):
+                        errors.append(f'Current split-identity DPR{dpr} report mismatch')
+
+            dpr1 = strong_gate.get('dpr1', {})
+            dpr2_broad = strong_gate.get('dpr2Broad', {})
+            dpr2_fixed = strong_gate.get('dpr2AffectedAfterHarnessFix', {})
+            report(dpr1, application_source, 1)
+            report(dpr2_broad, application_source, 2, allow_failure=True)
+            report(dpr2_fixed, harness_head, 2)
+            broad_log = read_record(root, dpr2_broad.get('negativeLog', {}))
+            fixed_log = read_record(root, dpr2_fixed.get('log', {}))
+            if broad_log and not re.search(r'Totals:\s+\d+ passed, 1 failed, 0 skipped',
+                                           broad_log.read_text()):
+                errors.append('Current split-identity DPR2 negative log lost its failure')
+            if fixed_log and not re.search(r'Totals:\s+3 passed, 0 failed, 0 skipped',
+                                           fixed_log.read_text()):
+                errors.append('Current split-identity DPR2 harness-fix log/count mismatch')
+            if not isinstance(dpr2_broad.get('failed'), int) or dpr2_broad.get('failed') != 1:
+                errors.append('Current split-identity DPR2 negative evidence is missing')
+
+            for record in data.get('officialEvidence', {}).values():
+                read_record(root, record)
+            for record in data.get('negativeEvidence', {}).values():
+                if isinstance(record, dict) and 'file' in record:
+                    read_record(root, record)
+            smoke = data.get('featureGate', {}).get('sharedCoreSmoke', {})
+            if smoke.get('failed') != 0 or not isinstance(smoke.get('passed'), int):
+                errors.append('Current split-identity shared smoke result is missing or failed')
+            read_record(root, smoke)
+            screenshots = data.get('screenshots', [])
+            if not screenshots:
+                errors.append('Current split-identity evidence lacks representative screenshots')
+            for entry in screenshots:
+                image = read_record(root, entry)
+                if image:
+                    checked += 1
+                    raw = image.read_bytes()
+                    if len(raw) < 24 or raw[:8] != b'\x89PNG\r\n\x1a\n':
+                        errors.append('Current split-identity screenshot is not a PNG')
+            status = ('BLOCKED' if len(errors) > initial_error_count else
+                      ('PARTIAL' if missing else 'VERIFIED'))
+            return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+                    'visualBaselineSource': application_source,
+                    'visualEvidenceReused': harness_head != application_source,
+                    'visualBaselineChangedPaths': [],
+                    'repositoryHealth': repository_health,
+                    'knownUnrelatedFailures': [],
+                    'testHarnessHead': harness_head,
+                    'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
+        elif schema_two:
             strong_gate = data.get('strongGate', {})
             ctest_record = strong_gate.get('ctest', {})
             runs = []
@@ -406,6 +495,25 @@ def application_paths(paths):
         p == 'docs/ui/command-coverage.csv')]
 
 
+def split_identity_base(root, source, evidence, errors):
+    """Accept a separately validated test harness without hiding product changes."""
+    harness = evidence.get('testHarnessHead')
+    if not harness:
+        return source
+    if (subprocess.run(['git', 'merge-base', '--is-ancestor', source, harness], cwd=root,
+                       capture_output=True).returncode != 0 or
+            subprocess.run(['git', 'merge-base', '--is-ancestor', harness, 'HEAD'], cwd=root,
+                           capture_output=True).returncode != 0):
+        errors.append('Verified test harness is not between application source and current HEAD')
+        return source
+    changed = git(root, 'diff', '--name-only', source, harness).splitlines()
+    unsafe = [path for path in changed if not path.startswith('tests/')]
+    if unsafe:
+        errors.append('Verified test harness contains non-test changes: ' + ', '.join(unsafe))
+        return source
+    return harness
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
@@ -445,7 +553,9 @@ def main():
     ancestor = subprocess.run(['git', 'merge-base', '--is-ancestor', source, 'HEAD'], cwd=ROOT).returncode == 0
     if not ancestor:
         errors.append('Verified application source is not in current HEAD ancestry')
-    changes = git(ROOT, 'diff', '--name-only', source).splitlines()
+    evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
+    comparison_source = split_identity_base(ROOT, source, evidence, errors)
+    changes = git(ROOT, 'diff', '--name-only', comparison_source).splitlines()
     changes += git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
     # Static CI has its own hosted validation; it does not change app/runtime sources.
     application_changes = application_paths(changes)
@@ -457,11 +567,11 @@ def main():
     for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
         if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():
             errors.append('Missing architecture condition boundary: ' + relative)
-    evidence = local_evidence(ROOT, errors, args.require_local_evidence)
-    current_evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
+    historical_evidence = local_evidence(ROOT, errors, args.require_local_evidence)
+    current_evidence = evidence
     result = {
         'status': 'BLOCKED' if errors else ('PARTIAL' if 'PARTIAL' in
-                  (evidence['status'], current_evidence['status']) else evidence['status']),
+                  (historical_evidence['status'], current_evidence['status']) else historical_evidence['status']),
         'currentBranch': git(ROOT, 'branch', '--show-current'),
         'currentHead': git(ROOT, 'rev-parse', 'HEAD'),
         'workingTree': git(ROOT, 'status', '--porcelain=v1'),
@@ -470,7 +580,7 @@ def main():
         'snapshotFastForwards': fast_forwards,
         'applicationSourceUnchanged': not application_changes,
         'documentsChecked': len(set(names)), 'localLinksChecked': links,
-        'assetHashesChecked': asset_counts, 'historicalEvidence': evidence,
+        'assetHashesChecked': asset_counts, 'historicalEvidence': historical_evidence,
         'currentEvidence': current_evidence,
         'repositoryHealth': current_evidence.get('repositoryHealth', 'UNKNOWN'),
         'mermaidSyntax': 'NOT RUN by this Python audit; use a real Mermaid parser separately',
