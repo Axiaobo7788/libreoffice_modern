@@ -1358,6 +1358,21 @@ ignored `.local/new-document-feature-2026-10-15/verification.json`（SHA256
 fixture 路径/focus 断言负证据。
 
 撤销唯一编辑后 Core 报告 clean，但应用保守保留 dirty-state unknown，避免未确认编辑漏报；这是精度
-DEFERRED，不影响普通 New v1。原 File > Close 尚未接到已有 typed close，是下一 READY；Print 的两个
-受控 90 秒 native 调用无回执、文件或队列任务，保持 PARKED。完整 document lifecycle / Classic / Writer
-继续 **PARTIAL**。
+DEFERRED，不影响普通 New v1。Print 的两个受控 90 秒 native 调用无回执、文件或队列任务，保持
+PARKED。完整 document lifecycle / Classic / Writer 继续 **PARTIAL**。
+
+### Classic File > Close workflow — bounded v1（2026-10-15）
+
+产品 source `5f7d1e64ce8a9fd7f9670dd95cdae5b7a8dafac8` 保留官方 File 菜单第 5 项
+`.uno:CloseDoc` 的身份/顺序，不向通用 UNO 猜参数；呈现层只在真实 `documentSession.ready` 时启用，
+随后调用已有 typed `DocumentSession::close()`。dirty/save/export 继续复用 Save / Discard / Cancel
+保护，关闭重置 document epoch 并走 helper close；无文档和关闭完成后该行恢复 disabled。
+
+实际 Classic keyboard 与 mouse 路径、Accessible name/enabled、dirty Cancel 保留 epoch/Undo/源字节、
+Save acknowledgement 后关闭、保存重开、关闭不污染新文档 Undo/Redo、只读关闭且文件字节不变均通过。
+exact-source 私有 KWin/DBus/Fcitx CTest **18/18**（939.57s）；完整软件 DPR1 **115/115**、581 captures，
+DPR2 排除 DPR1 已覆盖的 Save As Human 边界后 **114/114**、570 captures；Close 专项 DPR2 **3/3**，
+两档 report 均为 exact source 且零 QML warning。截图检查未见裁剪或 popup 越界。ignored evidence：
+`.local/close-document-feature-2026-10-15/verification.json`（SHA256
+`2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。首次 18/18 因未重新
+configure 而嵌入旧 report identity，保留但不计 exact-source PASS。

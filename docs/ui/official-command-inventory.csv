@@ -3,7 +3,7 @@ menu,/.uno:PickList,0,menuitem,.uno:AddDirect,New,True,,application-new-writer,s
 menu,/.uno:PickList,1,menuitem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenFromWriter""}"
 menu,/.uno:PickList,2,menuitem,.uno:OpenRemote,Open Remote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenRemote"", ""style"": ""text""}"
 menu,/.uno:PickList,3,menuitem,.uno:RecentFileList,Recent Documents,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RecentFileList""}"
-menu,/.uno:PickList,4,menuitem,.uno:CloseDoc,Close,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CloseDoc""}"
+menu,/.uno:PickList,4,menuitem,.uno:CloseDoc,Close,True,,application-close-document,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CloseDoc""}"
 menu,/.uno:PickList,5,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:PickList,6,menuitem,.uno:AutoPilotMenu,Wizards,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AutoPilotMenu"", ""style"": ""text""}"
 menu,/.uno:PickList/.uno:TemplateMenu,0,menuitem,.uno:OpenTemplate,Edit Template...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenTemplate""}"

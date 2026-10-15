@@ -21,12 +21,19 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`649482f1096eeb40da51b33ea2033a55157cc89c`；它在已吸收 Reviewer cadence
-规则的主线上闭合 New Writer bounded v1。最新验证记录：
-`.local/new-document-feature-2026-10-15/verification.json`（SHA256
-`241944bb2a5bfd21599cc773b470bcf4348f8f4e2670fde026351723f6f10103`）。
+最新验证应用 source：`5f7d1e64ce8a9fd7f9670dd95cdae5b7a8dafac8`；它把已有 typed close 安全接到
+原 Classic File > Close 并闭合 New / Close lifecycle Product Batch。最新验证记录：
+`.local/close-document-feature-2026-10-15/verification.json`（SHA256
+`2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。
 exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
 
+- Classic File > Close bounded v1 复用 `DocumentSession::close()`、document epoch、helper close 与既有
+  Save / Discard / Cancel 保护；无文档时原菜单行禁用，dirty Cancel 保留 epoch/Undo/源字节，Save 确认后
+  才关闭且重开可见编辑，只读关闭不改字节。keyboard/mouse/focus/Accessible 和关闭后恢复 disabled 已验证。
+- exact-source 私有 KWin/DBus/Fcitx CTest **18/18**（939.57s）；完整软件 DPR1 **115/115**、581 captures，
+  DPR2 排除 DPR1 已覆盖的 Save As Human 边界后 **114/114**、570 captures；Close 专项 DPR2 **3/3**。
+  两档 report source 均为 `5f7d1e6` 且零 QML warning。第一次全门禁虽 18/18，但 report 仍嵌入旧 configure identity；
+  它保留为负证据，重新 configure/build 后才运行并计入上述 exact gate。
 - New Writer bounded v1 通过独立 typed `createWriter()` API 创建真实
   `private:factory/swriter` 文档；普通路径、current epoch、latest request、dirty 保存保护、Discard、Save As
   取消、Ctrl+N、原 File > New / Standard 入口、mouse/keyboard/focus/Accessible、Undo/Redo、保存重开及
@@ -96,15 +103,16 @@ exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Core document lifecycle becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Common content insertion becomes genuinely usable（PARTIAL）。**
 
-**Current Product Batch：New and Close document entry points。**
+**Current Product Batch：Special Character typed insertion preflight。**
 
-**刚完成 Feature：bounded New Writer workflow v1 DONE。** 真实空白 Writer、未保存保护、首次 Save As、
-保存重开、helper restart 和原 Classic New 入口已经闭合；不是 fixture，也没有向通用 UNO 暴露
-`private:factory/swriter`。下一最高价值 READY 是把已有 typed `DocumentSession::close()` 安全接到原
-File > Close，复用同一保存保护，不重做后端生命周期。Print 的官方 typed 参数已查明，但受控两次
-90 秒调用均无回执、文件或队列任务，保持独立 **PARKED**，不阻塞 New/Close。
+**刚完成 Product Batch：New and Close document entry points（bounded machine v1）。** New Writer 与原
+File > Close 已闭合普通创建/编辑/保存/放弃/取消/关闭/重开及只读安全边界；完整 Writer/lifecycle 仍
+PARTIAL。该有意义 Product Batch 按 cadence 需要固定外部 Reviewer，当前为 **REVIEW_PENDING**，不阻塞
+其它 READY。Print 的两个受控 90 秒调用继续 PARKED。下一最高价值 READY 是对官方
+`.uno:InsertSymbol` / Special Character 做固定 25.8.3.2 源码与真实 LOK typed contract preflight；证据
+足够时实现最小真实字符插入，不把 native dialog receipt 或字符 fixture 冒充功能。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -424,6 +432,8 @@ uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并�
 封存判断“Font Color bounded v1 DONE，Highlighting PARKED，不扩大为完整颜色功能”，但未运行测试且
 视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 现已闭合 common text-case Product Batch；其独立
 Reviewer checkpoint 为 **REVIEW_PENDING**，不阻塞 Human 指定的 bounded validation maintenance 或其它
-READY。Advanced text case 的 90→95 低于文档生命周期 0→70，因此 New Writer bounded v1 已完成并支付
-HIGH-RISK 强门禁；下一 READY 是原 File > Close 入口。Print 因真实 stall 单独 PARKED，Save As picker
-继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。
+READY。Advanced text case 的 90→95 低于文档生命周期 0→70；New / Close Product Batch 现以
+`5f7d1e6` 和 exact HIGH gate 闭合 bounded machine v1，Reviewer cadence 为 REVIEW_PENDING。继续选择
+Special Character 这一新的 0→70 内容插入能力，而不深挖 lifecycle 边缘；Print 因真实 stall 单独 PARKED，
+Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不
+等于自治完成。
