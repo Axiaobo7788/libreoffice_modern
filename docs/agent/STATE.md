@@ -214,10 +214,15 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 
 **Active Milestone：Core character formatting becomes genuinely usable（PARTIAL）。**
 
-**Current Product Batch：standard character color and highlighting（IN PROGRESS）。** Font Color bounded v1
-已闭合真实 standard-palette 工作流；Automatic/custom color management 仍 PARTIAL。最高价值 READY 是先以
-25.8.3.2 官方源码和真实 runtime 确认相邻 `.uno:CharBackColor` 的 callback、typed 参数、mixed/clear、history、
-readonly 与保存契约，再决定是否实现 Character Highlighting bounded v1；不能假定它与 Font Color 共用参数。
+**已完成 Product Batch：standard character color and highlighting。** Font Color bounded v1
+已闭合真实 standard-palette 工作流；Automatic/custom color management 仍 PARTIAL。Character Highlighting
+预检证明 state 可观察，但 pinned LOK 的官方 typed mutation 及三个有界兼容变体在 uniform/mixed selection
+均无修改、history 或 dirty，已进入 PARKED；不能把 Font Color 参数、静态 palette 或 fixture 冒充真实功能。
+
+**Current Product Batch：common text case transformations（IN PROGRESS）。** 下一最高价值 READY 是以官方
+25.8.3.2 source 和真实 runtime 预检 `.uno:ChangeCaseToUpper` / `.uno:ChangeCaseToLower` 的无参数命令、
+selection/context、history、dirty、save/reopen 与 readonly 契约。它们已存在于官方 Format > Text 菜单，
+能够增加新的 0→70 用户能力，并且不依赖已 PARKED 的 highlighting mutation contract。
 Review visibility and management Product Batch 已完成 machine v1，edit/reply/resolve/recording blocker 继续
 PARKED，不回到其 90→95 边界阻塞本批次。
 
@@ -234,6 +239,24 @@ Font Color 产品提交 `9870db7`，测试后继 `5b21398`，exact 验证 HEAD `
   exact 私有 KWin/DBus/Fcitx CTest **18/18**，Writer Formatting **83/83**；DPR2 affected **9/9**、
   132 captures、零 QML warning。完整 DPR1 **112/112**；DPR2 broad 只复现已知 picker，受控排除后
   **111/111**。未宣称 Automatic/custom picker 或高级 color management 完成。
+
+Character Highlighting native preflight（应用源码仍为 `bbaca59`，探针基于 current `4d10d41` 文档状态）：
+
+- 固定 25.8.3.2 SDI/Writer/SVX/LOK source 证明官方桌面属性为 `CharBackColor.Color:long`；同 runtime
+  callback 在 LO-reserialized fixture 上发布 yellow `16776960`、cyan `65535`、mixed `-1`，uniform
+  full selection 保持 yellow，排除了“仅因 mixed selection 无操作”的假设。
+- official nested property、直接 slot member、通用 `Color` member 和 deprecated `.uno:BackColor` 在
+  uniform/mixed writable selection 均 `success=false` 且没有 dirty/history/ODF 变化；readonly 同样不变。
+  因此 Feature **NOT IMPLEMENTED / PARKED**，不新增 Registry 或假 color picker。
+- ignored `.local/char-back-color-preflight-2026-10-15/verification.json` SHA256
+  `e7d504e4770fcf0631e8dac87aa49c356ed24b52fb955ebac9c5ff1f0cad5b9c` 索引 source、state、六次
+  mutation、ODF oracle 与错误 system-header/404/standalone-soffice/teardown 负证据。应用 build/CTest/GUI
+  本 Task **NOT RUN**，因为没有应用源码修改。
+- Human 指定的固定 Reviewer 对话已完成本 Product Batch 的有限文字复核：P1 支持 Font Color bounded v1
+  的限定机器结论，P1 支持将 tested pinned LOK 下的 Character Highlighting 保持 PARKED 并停止盲猜参数，
+  P2 支持进入 uppercase/lowercase 预检。Reviewer 未运行本地测试、未收到新截图，视觉复核 **NOT RUN**；
+  ignored `reviewer-summary.json` SHA256
+  `d446287fcbf49c8ecc0f66624601bf2c95428a84da1ff43f289583d015fd41b4` 保留通信与边界摘要。
 
 Show Track Changes 产品提交 `686e163`：
 
@@ -308,6 +331,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic fixed Time field native contract | 固定源码定义无参数固定时间字段；pinned LOK 不发布 state，直接 dispatch `success=false` 且正文/history/content.xml 不变；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
+| PARKED | Character Highlighting typed mutation | `.uno:CharBackColor` state 在 uniform/mixed selection 可观察，但官方 `CharBackColor.Color:long` 及三个兼容变体均无 mutation/dirty/history/ODF 变化；pinned/upstream LOK 暴露可复现 typed dispatch、Undo/Redo、readonly 与 save/reopen contract 时恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
@@ -358,8 +382,10 @@ Human 指定的 normative contract / strong-gate wall-clock maintenance 已完�
 Spelling preflight 均提供了新负证据，不能通过 UI 补造完整功能。Classic 状态栏原生 page/word state 已成为
 可验证的独立 v1。当前 Comments/Revision 中 Accept All / Reject All、Accept/Reject and Move to Next 与
 Show Track Changes 均已完成 bounded v1；Review Product Batch 已达到 machine v1 退出条件。新的
-character-formatting batch 已经通过 Font Color 增加真实用户能力，而不是继续 Review 的 90→95。下一
-READY 为 Character Highlighting native contract preflight：官方 Formatting slot 明确存在，但其 state、
-typed parameter、clear/mixed 与 history 必须由真实 25.8.3.2 runtime 重新证明。它是 machine-actionable，
-不依赖 Human/Reviewer/device；本批次尚未到 Product Batch Reviewer cadence。完整 Formatting/Classic/
+character-formatting batch 已经通过 Font Color 增加真实用户能力；Character Highlighting preflight 也以
+uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并进入 PARKED，不能继续盲猜参数。
+该 Product Batch 已按 cadence 使用 Human 指定的固定 Reviewer 完成有限文字复核；Reviewer 支持 Codex
+封存判断“Font Color bounded v1 DONE，Highlighting PARKED，不扩大为完整颜色功能”，但未运行测试且
+视觉复核 NOT RUN。下一 READY 为官方 uppercase/lowercase 的 native contract preflight，不依赖
+Human/Reviewer/device。完整 Formatting/Classic/
 Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

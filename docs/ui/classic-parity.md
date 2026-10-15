@@ -67,6 +67,24 @@ fixtures and physical high DPI remain **PARTIAL / NOT RUN**. Architecture remain
 **ACCEPT WITH CONDITIONS**. Next candidate: collect comparable official normal/hover/
 pressed/checked/disabled/focus button geometry before a separate bounded chrome change.
 
+### Character Highlighting contract preflight — 2026-10-15
+
+The official Classic Formatting slot remains visible but disabled. Pinned
+25.8.3.2 Writer/SVX sources establish `.uno:CharBackColor`, its desktop
+`CharBackColor.Color:long` property, and the No Fill behavior. Actual native
+callbacks on LibreOffice-reserialized controlled ODTs distinguish yellow, cyan,
+mixed, and uniform full-selection state. However, the official property and
+three bounded compatibility variants all produce no writable mutation, history,
+dirty transition, or ODF change; read-only also remains unchanged. A uniform
+single-paragraph run rules out mixed selection as the cause.
+
+This is a **PARKED native mutation contract**, not a completed UI feature. No
+Registry entry or color picker was added, and the disabled fixture still does
+not count as Writer functionality. Source hashes, six mutation attempts, ODF
+oracles, and negative probe evidence are indexed by [STATE](../agent/STATE.md).
+The next independent 0→70 candidate is the official Format > Text uppercase and
+lowercase workflow; complete Formatting and Classic parity remain **PARTIAL**.
+
 ## Task-pool v2 — 2026-10-11
 
 Verified application source: `b62b428e0a6d9e52faedddfcdffc522fefd412b5`.

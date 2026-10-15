@@ -184,6 +184,29 @@ can be `success=false` after a real mutation, so state/history/save evidence—n
 that receipt alone—owns completion. Automatic/custom color UI and color-dialog
 management remain outside this bounded v1.
 
+Character Highlighting uses a distinct slot and cannot inherit the Font Color
+argument contract by analogy. The pinned 25.8.3.2 sources define
+`SID_ATTR_CHAR_BACK_COLOR` as `SvxColorItem CharBackColor`; the desktop palette
+dispatches `CharBackColor.Color: long`, and Writer exposes the visible
+`RES_CHRATR_HIGHLIGHT` (falling back to `RES_CHRATR_BACKGROUND`) through
+`.uno:CharBackColor`. A LibreOffice-reserialized two-color fixture publishes
+yellow `16776960`, cyan `65535`, and mixed `-1`; a one-color fixture publishes
+yellow for cursor and full selection, so the state contract is independently
+observable.
+
+The mutation contract is **PARKED** for the pinned LOK. On both mixed and
+uniform selections, the official desktop member plus bounded compatibility
+variants (`CharBackColor`, `Color`, and deprecated `.uno:BackColor`) all return
+without mutation: dirty remains false, Undo/Redo counts remain zero, and saved
+ODF retains the original `fo:background-color`. Read-only remains unchanged as
+expected. The application therefore keeps the official slot as a disabled
+fixture rather than presenting a color picker that cannot reliably edit the
+document. Resume only when LOK exposes a reproducible typed dispatch with
+state, history, read-only, and save/reopen evidence. Ignored
+`.local/char-back-color-preflight-2026-10-15/verification.json` indexes the
+official-source hashes, state probes, six mutation attempts, ODF oracles, and
+retained negative evidence.
+
 The editor's save operation passes `TakeOwnership` to LOK `saveAs`, for both
 in-place save and an explicitly chosen ODT/DOCX destination. Official
 [doc_saveAs](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx)
