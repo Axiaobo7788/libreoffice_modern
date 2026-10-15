@@ -56,7 +56,6 @@ class FormattingTests : public QObject {
               states[uno] = value;
               if (uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
                   uno == ".uno:Color" || uno == ".uno:ModifiedStatus" ||
-                  uno == ".uno:Undo" || uno == ".uno:Redo" ||
                   uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" ||
                   uno == ".uno:SuperScript" || uno == ".uno:SubScript" ||
                   uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" ||
@@ -2264,7 +2263,10 @@ private slots:
     const auto commentedSnapshot = snapshots.last();
     const auto commentId = session->selectedCommentId();
     QVERIFY(!commentId.isEmpty());
-    QVERIFY(session->commentDeletionContextAvailable());
+    // EditDoc is an asynchronous native state. A native-only Undo/Redo model
+    // may already be disabled after reopen, so history state is not a barrier
+    // for the separate writable-context callback.
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentDeletionContextAvailable(), 10000);
     auto *deleteAction = commands->get("writer.deleteComment");
     QVERIFY(deleteAction && deleteAction->uno == ".uno:DeleteComment" &&
             !deleteAction->checkable && !deleteAction->requiresValue);
