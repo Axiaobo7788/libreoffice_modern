@@ -67,7 +67,7 @@ def main():
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
    popup=el.find('menu:menupopup',NS)
    if popup is not None: item['children']=entries(popup,region,parent+'/'+cmd)
-   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':label,'default_visible':item['visible'],'registry_id':item['registryId'],'implementation':'connected' if item['registryId'] else 'application-open' if cmd in ('.uno:Open','.uno:OpenFromWriter') else 'session-status' if cmd == '.uno:ModifiedStatus' else 'viewport-zoom' if cmd == '.uno:Zoom' else 'structural-reference' if popup is not None or sep else 'not-implemented','source':SOURCES[region],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
+   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':label,'default_visible':item['visible'],'registry_id':item['registryId'],'implementation':'connected' if item['registryId'] else 'application-open' if cmd in ('.uno:Open','.uno:OpenFromWriter') else 'application-new-writer' if cmd == '.uno:AddDirect' else 'session-status' if cmd == '.uno:ModifiedStatus' else 'viewport-zoom' if cmd == '.uno:Zoom' else 'structural-reference' if popup is not None or sep else 'not-implemented','source':SOURCES[region],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}

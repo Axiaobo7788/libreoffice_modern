@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `f4d94907b2843ee28eb89a47653d3283cbbc941a` |
+| origin/main | `36f74d0ac20f3b66ed778ae5a622316224a24b2b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,11 +21,22 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`13c6b288d7dc2c9c80d4170b9acabe201353e556`；它在已吸收 Reviewer cadence
-规则的 `c7d079c` 上闭合 UPPERCASE / lowercase bounded v1。最新验证记录：
-`.local/text-case-feature-2026-10-15/verification.json`（SHA256
-`819e9d62e5f4854dc7318bc42115a2541c0cfd395c1299c5eaac316fd0b828e4`）。
+最新验证应用 source：`649482f1096eeb40da51b33ea2033a55157cc89c`；它在已吸收 Reviewer cadence
+规则的主线上闭合 New Writer bounded v1。最新验证记录：
+`.local/new-document-feature-2026-10-15/verification.json`（SHA256
+`241944bb2a5bfd21599cc773b470bcf4348f8f4e2670fde026351723f6f10103`）。
 exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
+
+- New Writer bounded v1 通过独立 typed `createWriter()` API 创建真实
+  `private:factory/swriter` 文档；普通路径、current epoch、latest request、dirty 保存保护、Discard、Save As
+  取消、Ctrl+N、原 File > New / Standard 入口、mouse/keyboard/focus/Accessible、Undo/Redo、保存重开及
+  helper kill/restart 均已验证。未保存文档首次 Save 复用既有 Save As picker，空路径不会发送。
+- exact-source 私有 KWin/DBus/Fcitx CTest **18/18**（944.59s）；软件 DPR1 **114/114**、578
+  captures，DPR2 排除已由 DPR1 覆盖且长期 PARKED 的 Save As picker 后 **113/113**、567 captures；
+  两档 report 的 source identity 均为 `649482f` 且零 QML warning。首次 DPR1 漏传受控 fixture 路径产生的
+  环境失败和一次过严 FileDialog focus 断言均保留为负证据，没有计作产品缺陷或被覆盖。
+- Core 在撤销新文档唯一编辑后报告 clean，但应用仍有未确认编辑；v1 保守显示 dirty-state unknown，防止
+  静默丢失修改。这是 **DEFERRED P2** 的精度边界，不以扩大共享 dirty 协议阻塞普通 New 工作流。
 
 - Font Color bounded v1 使用官方 `.uno:Color` / `Color:long` typed contract、原 Formatting slot 与
   25.8.3.2 `standard.soc` 的 120 色标准调色板。uniform cursor/selection、mixed `-1`、typed RGB、
@@ -84,6 +95,16 @@ exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
   Health 继续 **DEGRADED / KNOWN QUALIFICATIONS**，历史 Save As、DelegateModel 与其它 PARKED 负例仍保留。
 
 ## Active Milestone 与 Product Batch
+
+**Active Milestone：Core document lifecycle becomes genuinely usable（PARTIAL）。**
+
+**Current Product Batch：New and Close document entry points。**
+
+**刚完成 Feature：bounded New Writer workflow v1 DONE。** 真实空白 Writer、未保存保护、首次 Save As、
+保存重开、helper restart 和原 Classic New 入口已经闭合；不是 fixture，也没有向通用 UNO 暴露
+`private:factory/swriter`。下一最高价值 READY 是把已有 typed `DocumentSession::close()` 安全接到原
+File > Close，复用同一保存保护，不重做后端生命周期。Print 的官方 typed 参数已查明，但受控两次
+90 秒调用均无回执、文件或队列任务，保持独立 **PARKED**，不阻塞 New/Close。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -212,7 +233,7 @@ typed API、native result/history/state、安全 failure fence 与保存重开�
 确认 bool receipt、单一 Undo、Undo/Redo、dirty、save/reopen 与 no-match。实现不虚构 LOK 未提供的替换计数；
 原 Classic 入口在普通可写文本上下文可用，readonly 与 raw UNO 均由双层防线拒绝。
 
-**Active Milestone：Core character formatting becomes genuinely usable（PARTIAL）。**
+**上一 Active Milestone：Core character formatting becomes genuinely usable（bounded common v1 / complete PARTIAL）。**
 
 **已完成 Product Batch：standard character color and highlighting。** Font Color bounded v1
 已闭合真实 standard-palette 工作流；Automatic/custom color management 仍 PARTIAL。Character Highlighting
@@ -345,6 +366,8 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic fixed Time field native contract | 固定源码定义无参数固定时间字段；pinned LOK 不发布 state，直接 dispatch `success=false` 且正文/history/content.xml 不变；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Character Highlighting typed mutation | `.uno:CharBackColor` state 在 uniform/mixed selection 可观察，但官方 `CharBackColor.Color:long` 及三个兼容变体均无 mutation/dirty/history/ODF 变化；pinned/upstream LOK 暴露可复现 typed dispatch、Undo/Redo、readonly 与 save/reopen contract 时恢复 |
+| PARKED | Writer Print typed dispatch | 官方 `PrintOptions` 参数与 25.8.3.2 handler 已固定；两个受控 90 秒 LOK 调用均超时且无输出文件/打印队列任务；获得可重复完成回执的虚拟打印机或可靠 LOK file-print contract 时恢复 |
+| DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
@@ -401,5 +424,6 @@ uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并�
 封存判断“Font Color bounded v1 DONE，Highlighting PARKED，不扩大为完整颜色功能”，但未运行测试且
 视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 现已闭合 common text-case Product Batch；其独立
 Reviewer checkpoint 为 **REVIEW_PENDING**，不阻塞 Human 指定的 bounded validation maintenance 或其它
-READY。完成 maintenance 后重新比较 Advanced text case 与其它 0→70 Writer 能力；完整 Formatting/
-Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。
+READY。Advanced text case 的 90→95 低于文档生命周期 0→70，因此 New Writer bounded v1 已完成并支付
+HIGH-RISK 强门禁；下一 READY 是原 File > Close 入口。Print 因真实 stall 单独 PARKED，Save As picker
+继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不等于自治完成。

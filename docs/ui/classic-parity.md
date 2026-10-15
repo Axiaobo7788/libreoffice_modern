@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open; bounded Save As/PDF/embedded PNG/Table insertion verified; new/print remain unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
@@ -1340,3 +1340,24 @@ errorsentence、suggestions、Ignore/Change/Change All/Undo/Close 等原生 cont
 不能把单次 receipt 或 `SpellOnline=true` 当作可用拼写功能。恢复条件是有界 JSDialog 生命周期/动作适配器及
 可追溯字典打包证据。ignored evidence：`.local/spelling-grammar-preflight-2026-10-15/verification.json`
 （SHA256 `06c26baf9bd303e559ddd368af447ace58476c756e60efb34ff63ffe1549249c`）。
+
+### New Writer workflow — bounded v1（2026-10-15）
+
+产品 source `649482f1096eeb40da51b33ea2033a55157cc89c` 将官方 Standard / File > New 的
+`.uno:AddDirect` identity 接到独立 typed `DocumentSession::createWriter()`；helper 只在该 typed bool
+路径加载精确字面量 `private:factory/swriter`，通用 UNO/JSON 不获得任意 URL 或 factory 权限。当前文档
+dirty 时 New 复用 Save / Discard / Cancel 保护；未保存新文档的首次 Save 打开既有 Save As picker，取消后
+仍保留当前文本。latest request、document epoch、helper disconnect/restart 与 stale save epoch 均有边界。
+
+真实空白 Writer 画布、标题 `Untitled 1`、Ctrl+N、toolbar mouse、File menu keyboard、正文焦点、Accessible
+name、编辑、Undo/Redo、dirty、ODT 保存重开及 helper SIGKILL 后恢复均通过。exact-source 私有
+KWin/DBus/Fcitx CTest **18/18**（944.59s）；软件 DPR1 **114/114**、578 captures；DPR2 排除已由 DPR1
+覆盖且长期 PARKED 的 Save As picker 后 **113/113**、567 captures；两个 report 均零 QML warning。
+ignored `.local/new-document-feature-2026-10-15/verification.json`（SHA256
+`241944bb2a5bfd21599cc773b470bcf4348f8f4e2670fde026351723f6f10103`）索引完整结果、代表截图及首次
+fixture 路径/focus 断言负证据。
+
+撤销唯一编辑后 Core 报告 clean，但应用保守保留 dirty-state unknown，避免未确认编辑漏报；这是精度
+DEFERRED，不影响普通 New v1。原 File > Close 尚未接到已有 typed close，是下一 READY；Print 的两个
+受控 90 秒 native 调用无回执、文件或队列任务，保持 PARKED。完整 document lifecycle / Classic / Writer
+继续 **PARTIAL**。

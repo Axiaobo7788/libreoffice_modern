@@ -1,5 +1,5 @@
 region,parent,order,kind,uno,label,default_visible,registry_id,implementation,source,attributes
-menu,/.uno:PickList,0,menuitem,.uno:AddDirect,New,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AddDirect""}"
+menu,/.uno:PickList,0,menuitem,.uno:AddDirect,New,True,,application-new-writer,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AddDirect""}"
 menu,/.uno:PickList,1,menuitem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenFromWriter""}"
 menu,/.uno:PickList,2,menuitem,.uno:OpenRemote,Open Remote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OpenRemote"", ""style"": ""text""}"
 menu,/.uno:PickList,3,menuitem,.uno:RecentFileList,Recent Documents,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RecentFileList""}"
@@ -659,7 +659,7 @@ menu,/.uno:HelpMenu,14,menuitem,.uno:ShowLicense,License Information,True,,not-i
 menu,/.uno:HelpMenu,15,menuitem,.uno:About,About %PRODUCTNAME,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:About""}"
 menu,,10,menu,.uno:HelpMenu,Help,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HelpMenu""}"
 standard,,0,toolbaritem,.uno:OpenUrl,Load URL,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenUrl"", ""visible"": ""false""}"
-standard,,1,toolbaritem,.uno:AddDirect,New,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:AddDirect""}"
+standard,,1,toolbaritem,.uno:AddDirect,New,True,,application-new-writer,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:AddDirect""}"
 standard,,2,toolbaritem,.uno:NewDoc,Templates,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:NewDoc"", ""visible"": ""false""}"
 standard,,3,toolbaritem,.uno:OpenFromWriter,Open...,True,,application-open,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenFromWriter""}"
 standard,,4,toolbaritem,.uno:OpenRemote,Open Remote...,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenRemote"", ""visible"": ""false""}"
