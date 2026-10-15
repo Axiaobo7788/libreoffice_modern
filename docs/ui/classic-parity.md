@@ -701,7 +701,7 @@ Undo/Redo without changing original history/ODF assertions (Formatting33/33, Log
 real readonly query/case changes while the owned helper is paused, then current-options searches,
 long/focus and adjacent mouse formatting pass (DPR1/2 each10 targeted passes), exact source bytes preserved.
 Full current HIGH checkpoint is DOING; Save As qualification and push/CI/publisher remain HOLD/NOT RUN. Evidence: `.local/literal-find-feature-2026-10-13/`.
-Replace/FindAll/Regex remain NOT IMPLEMENTED. Whole Writer/Classic
+At that Find-only checkpoint, Replace/FindAll/Regex remained NOT IMPLEMENTED. Whole Writer/Classic
 remain PARTIAL, architecture ACCEPT WITH CONDITIONS; physical HiDPI/native GTK/Vulkan NOT RUN.
 
 ## Bounded literal Replace v1 — 2026-10-15
