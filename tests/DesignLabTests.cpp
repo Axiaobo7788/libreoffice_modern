@@ -1202,7 +1202,13 @@ private slots:
       QTest::keyClick(window,Qt::Key_Return);
     }
     QTRY_COMPARE_WITH_TIMEOUT(selected.size(),n+1,10000);QVERIFY(selected.last()[2].toBool() && selected.last()[3].toString().isEmpty());
-    QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty() && !action->enabled);capture("classic-table-select-applied-"+QString::fromLatin1(QTest::currentDataTag()));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+    // The native selection result and the command-state callback are distinct
+    // asynchronous events. Preserve the same strict final state without
+    // requiring them to arrive in one event-loop turn.
+    QTRY_VERIFY(!action->enabled);
+    capture("classic-table-select-applied-"+QString::fromLatin1(QTest::currentDataTag()));
     QCOMPARE(bytes(source),original);
     if(activation==0) {
       const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
