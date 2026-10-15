@@ -24,7 +24,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证应用 source：`dfb2b70aed2438a10681bd3cab8561a2e4052415`；它把官方
 `.uno:InsertMultiIndex` 接到有界 default Table of Contents 工作流。最新验证记录：
 `.local/toc-feature-2026-10-16/final/verification.json`（SHA256
-`9757c3db0a9bf7f9132f290f17b099520a51f8e01928d7e0a857321cc2759637`）。exact HEAD hosted
+`84a372cfb2ad86124f4bc28e44cf6cda7ee1e1662b31a6bc870f1f01014d304f`）。exact HEAD hosted
 Static quality 在 push 前 **NOT RUN**。
 
 - 固定 25.8.3.2 源码与实际 JSDialog callback 证明 `.uno:InsertMultiIndex` 无参数并打开 `TocDialog`；
@@ -33,9 +33,10 @@ Static quality 在 push 前 **NOT RUN**。
   helper restart；只有 dialog close 且 Undo 精确 `+1` 才确认成功。独立 ODF oracle 验证 protected TOC、三条
   heading entries、Undo 消失、Redo 和保存重开恢复。
 - targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke **11/11**；DPR1/DPR2
-  定向实际 QML 各 **4/4**、7 captures、零 QML warning。完整 CTest **17/18**（961.77s），唯一失败为已登记
-  PARKED 的 Qt Quick Save As picker；TOC 两行、完整 writer-formatting、runtime、Foundation、input、A11y
-  和 compiled app 均通过。本次不重跑或重归因该已知 picker 失败。
+  定向实际 QML 各 **4/4**、7 captures、零 QML warning。exact-source 完整 Design Lab DPR1/DPR2 各
+  **118/118**、584 captures、零 QML warning；两份 report source 都是 `dfb2b70`。完整 CTest **17/18**
+  （961.77s），唯一失败为已登记 PARKED 的 Qt Quick Save As picker；TOC 两行、完整 writer-formatting、
+  runtime、Foundation、input、A11y 和 compiled app 均通过。本次不重跑或重归因该已知 picker 失败。
 - v1 只插入 Writer 默认 heading levels 1–10、protected TOC；高级类型/选项、编辑、更新、删除及复杂/保护
   插入上下文继续 **DEFERRED / NOT IMPLEMENTED**，不把 bounded 插入冒充完整索引管理。
 

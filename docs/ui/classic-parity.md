@@ -1418,9 +1418,10 @@ ODF heading levels 1/2，独立 oracle 验证一个 protected TOC 及 Alpha/Beta
 Classic mouse/keyboard、focus 与 Accessible 也已通过。
 
 targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke **11/11**；DPR1/DPR2
-定向 QML 各 **4/4**、7 captures、零 QML warning。完整 CTest **17/18**，唯一失败为既有 PARKED 的
-Qt Quick Save As picker；TOC 两行与完整 writer-formatting 均通过。ignored evidence：
+定向 QML 各 **4/4**、7 captures、零 QML warning。exact-source 完整 Design Lab DPR1/DPR2 各
+**118/118**、584 captures、零 QML warning，report source 均为 `dfb2b70`。完整 CTest **17/18**，唯一失败为
+既有 PARKED 的 Qt Quick Save As picker；TOC 两行与完整 writer-formatting 均通过。ignored evidence：
 `.local/toc-feature-2026-10-16/final/verification.json`（SHA256
-`9757c3db0a9bf7f9132f290f17b099520a51f8e01928d7e0a857321cc2759637`）。当前只插入默认 heading
+`84a372cfb2ad86124f4bc28e44cf6cda7ee1e1662b31a6bc870f1f01014d304f`）。当前只插入默认 heading
 levels 1–10 且 protected 的目录；高级类型/选项、编辑、更新、删除及保护/复杂插入上下文继续
 **DEFERRED / NOT IMPLEMENTED**，不宣称完整索引管理或完整 Writer。
