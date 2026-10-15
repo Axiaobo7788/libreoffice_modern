@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-15**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-16**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `36f74d0ac20f3b66ed778ae5a622316224a24b2b` |
+| origin/main | `78f3cb21e74d0c71968f8db9e97e8923436b723b`（本地产品 checkpoint 待 FF push） |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,11 +21,24 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`5f7d1e64ce8a9fd7f9670dd95cdae5b7a8dafac8`；它把已有 typed close 安全接到
-原 Classic File > Close 并闭合 New / Close lifecycle Product Batch。最新验证记录：
-`.local/close-document-feature-2026-10-15/verification.json`（SHA256
-`2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。
-exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
+最新验证应用 source：`7ae835e50d367b4eb85fc6a6867ab025c0484318`；它把官方 Special Character
+身份接到有界 typed `.uno:InsertSymbol` 工作流。最新验证记录：
+`.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
+`0660bd4134b454f90abfa8fb0c424bb95434ea870ce42668195ba80df5bb444f`）。exact HEAD hosted
+Static quality 在 push 前 **NOT RUN**。
+
+- 固定 25.8.3.2 源码确认 Insert 菜单使用 `.uno:InsertSymbol`，Standard toolbar controller 使用
+  `.uno:CharmapControl`；实际 mutation 只发送 `Symbols:string` 与可选 `FontName:string`。Qt 的原菜单/工具栏
+  identity 共用 `writer.insertSpecialCharacter`，raw UNO 两入口均拒绝，不把 controller 当 mutation。
+- bounded selector 支持 Unicode 文本、12 个常用字符和当前文档可用字体；worker 重验 epoch、context
+  generation、原生 paragraph/caret/selection/readonly，并以“预期段落 + Undo 精确 +1”确认成功。Core 对真实
+  insertion 返回 `success=false/wasModified=false` 的负证据保留，receipt 不作为成功依据。
+- 真实选区替换、折叠光标、字体仅作用于插入 run、周边粗体与链接保持、Undo/Redo、dirty、save/reopen、
+  readonly、stale、重复请求、helper SIGKILL/restart 与精确 ODF 均通过。exact source Formatting **4/4**；
+  DPR1/DPR2 实际 QML 各 **4/4**、7 captures、零 QML warning。相同产品 tree 的完整 CTest **17/18**，唯一
+  失败仍是已 PARKED 的 Qt Quick Save As picker；全部 Special Character rows 与 writer-formatting 通过。
+- 完整 LibreOffice 字符映射、搜索/分类/recent/favorites、复杂或保护选区及 glyph fallback 仍为
+  **DEFERRED / NOT IMPLEMENTED**，不把 bounded selector 冒充完整原生 dialog。
 
 - Classic File > Close bounded v1 复用 `DocumentSession::close()`、document epoch、helper close 与既有
   Save / Discard / Cancel 保护；无文档时原菜单行禁用，dirty Cancel 保留 epoch/Undo/源字节，Save 确认后
@@ -105,14 +118,18 @@ exact HEAD hosted Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Common content insertion becomes genuinely usable（PARTIAL）。**
 
-**Current Product Batch：Special Character typed insertion preflight。**
+**Current Product Batch：Table of contents insertion native contract preflight。**
 
 **刚完成 Product Batch：New and Close document entry points（bounded machine v1）。** New Writer 与原
 File > Close 已闭合普通创建/编辑/保存/放弃/取消/关闭/重开及只读安全边界；完整 Writer/lifecycle 仍
-PARTIAL。该有意义 Product Batch 按 cadence 需要固定外部 Reviewer，当前为 **REVIEW_PENDING**，不阻塞
-其它 READY。Print 的两个受控 90 秒调用继续 PARKED。下一最高价值 READY 是对官方
-`.uno:InsertSymbol` / Special Character 做固定 25.8.3.2 源码与真实 LOK typed contract preflight；证据
-足够时实现最小真实字符插入，不把 native dialog receipt 或字符 fixture 冒充功能。
+PARTIAL。固定 Reviewer 已完成有界文字复核：支持 New / Close machine v1 **PASS**，未发现 P0/P1；它未
+查看该 batch 的实际图片，因此视觉复核 **NOT RUN**。Print 的两个受控 90 秒调用继续 PARKED。
+
+**刚完成 Feature：Special Character bounded insertion v1 DONE。** 官方菜单、Standard toolbar、typed
+参数、原生 selection/context、history/dirty/save/readonly/restart 与实际 QML 已闭合普通用户路径；完整
+Character Map 与高级上下文延期。下一最高价值 READY 是 Table of contents 的官方 25.8.3.2 源码与 pinned
+LOK native contract preflight：它是常见长文档 0→70 能力，价值高于继续把字符选择器从 90→95；没有可靠
+state、参数、history 与 readonly 证据前保持原入口 disabled。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
 
@@ -381,6 +398,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
+| DEFERRED | Full Special Character map | bounded typed Unicode/font insertion v1 已闭合；搜索、分类、recent/favorites、glyph fallback 与复杂/保护选区在收益高于新的 0→70 能力时恢复 |
 
 ## 验证预算与吞吐观察
 
@@ -430,10 +448,10 @@ character-formatting batch 已经通过 Font Color 增加真实用户能力；Ch
 uniform/mixed native evidence 证明 pinned LOK mutation contract 不可用并进入 PARKED，不能继续盲猜参数。
 该 Product Batch 已按 cadence 使用 Human 指定的固定 Reviewer 完成有限文字复核；Reviewer 支持 Codex
 封存判断“Font Color bounded v1 DONE，Highlighting PARKED，不扩大为完整颜色功能”，但未运行测试且
-视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 现已闭合 common text-case Product Batch；其独立
-Reviewer checkpoint 为 **REVIEW_PENDING**，不阻塞 Human 指定的 bounded validation maintenance 或其它
-READY。Advanced text case 的 90→95 低于文档生命周期 0→70；New / Close Product Batch 现以
-`5f7d1e6` 和 exact HIGH gate 闭合 bounded machine v1，Reviewer cadence 为 REVIEW_PENDING。继续选择
-Special Character 这一新的 0→70 内容插入能力，而不深挖 lifecycle 边缘；Print 因真实 stall 单独 PARKED，
-Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，push 或 CI SUCCESS 也不
-等于自治完成。
+视觉复核 NOT RUN。UPPERCASE / lowercase bounded v1 已闭合 common text-case Product Batch；Advanced
+text case 的 90→95 低于文档生命周期和内容插入 0→70。New / Close Product Batch 现以 `5f7d1e6` 和
+exact HIGH gate 闭合，固定 Reviewer 有界文字复核 PASS、视觉 NOT RUN。Special Character source
+`7ae835e` 已闭合普通 typed Unicode/font insertion v1；继续补完整 Character Map 的收益低于 Table of
+contents 这一常见长文档 0→70 能力，因此下一 READY 转向其官方/native contract preflight。Print 因真实
+stall 单独 PARKED，Save As picker 继续原 Human 边界。完整 Formatting/Classic/Writer 继续 PARTIAL，
+push 或 CI SUCCESS 也不等于自治完成。

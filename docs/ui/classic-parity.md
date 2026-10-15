@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
@@ -1376,3 +1376,25 @@ DPR2 排除 DPR1 已覆盖的 Save As Human 边界后 **114/114**、570 captures
 `.local/close-document-feature-2026-10-15/verification.json`（SHA256
 `2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。首次 18/18 因未重新
 configure 而嵌入旧 report identity，保留但不计 exact-source PASS。
+
+### Special Character typed insertion — bounded v1（2026-10-16）
+
+产品 source `7ae835e50d367b4eb85fc6a6867ab025c0484318` 按固定 25.8.3.2 资源保留两种官方身份：
+Insert 菜单使用 `.uno:InsertSymbol`，Standard toolbar 使用 controller `.uno:CharmapControl`；两者在 Qt
+只连接同一个 `writer.insertSpecialCharacter`，实际 mutation 只发送官方 `Symbols:string` 与可选
+`FontName:string`，generic raw UNO 不可绕过 typed epoch/context 边界。
+
+有界 dialog 支持直接输入 Unicode、12 个常用字符与当前文档已枚举字体。session/helper 双层检查 current
+document epoch、text context generation、原生 paragraph/caret/selection、readonly、输入上限与单一 pending；
+成功要求段落精确成为预期文本且 Undo history 恰好增加一条。真实 runtime 对有效 `.uno:InsertSymbol`
+返回 `success=false/wasModified=false`，因此回执明确不作为成功证明；不变结果撤销预标记 dirty，歧义变化
+保守保留未保存状态。
+
+真实 Writer 已覆盖选区替换、折叠光标、可选 Liberation Mono 仅作用于插入 run、周边粗体/链接保持、
+Undo/Redo、dirty、保存重开、readonly、stale generation、重复请求及 helper SIGKILL/restart；ODF oracle
+验证文本、font-family、粗体和 hyperlink identity。exact-source Formatting **4/4**；原 toolbar mouse 与 Insert
+menu Return 的 DPR1/DPR2 QML 各 **4/4**、7 captures、零 QML warning。相同产品 tree 的完整 CTest
+**17/18**，唯一失败是已登记的 Qt Quick Save As picker；Special Character 与完整 writer-formatting 均通过。
+ignored evidence：`.local/special-character-preflight-2026-10-15/exact-7ae835e/verification.json`（SHA256
+`0660bd4134b454f90abfa8fb0c424bb95434ea870ce42668195ba80df5bb444f`）。完整 LibreOffice Character Map、
+搜索/分类/recent/favorites、glyph fallback 与复杂/保护选区仍为 **DEFERRED / NOT IMPLEMENTED**。
