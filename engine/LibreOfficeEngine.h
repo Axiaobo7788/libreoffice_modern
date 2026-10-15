@@ -41,6 +41,10 @@ public:
   void changeTextCase(const QString &uno, const QString &expectedText,
                       int cursor, int anchor, quint64 contextGeneration,
                       quint64 epoch, quint64 intent);
+  void insertSpecialCharacter(const QString &symbols, const QString &fontName,
+                              const QString &expectedText, int cursor,
+                              int anchor, quint64 contextGeneration,
+                              quint64 epoch, quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -128,6 +132,9 @@ signals:
   void textCaseResult(quint64 epoch, quint64 intent,
                       quint64 contextGeneration, QString uno, bool applied,
                       QString error);
+  void specialCharacterResult(quint64 epoch, quint64 intent,
+                              quint64 contextGeneration, QString symbols,
+                              QString fontName, bool inserted, QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);

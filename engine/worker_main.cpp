@@ -167,6 +167,16 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"uno", uno}, {"applied", applied}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::specialCharacterResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  const QString &symbols, const QString &fontName,
+                  bool inserted, const QString &error) {
+          send(lm::Message::SpecialCharacterResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"symbols", symbols}, {"fontName", fontName},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::referenceInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &target, bool inserted, const QString &error) {
@@ -444,6 +454,15 @@ int main(int argc, char **argv) {
                 worker->changeTextCase(
                     data.value("uno").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertSpecialCharacter:
+                worker->insertSpecialCharacter(
+                    data.value("symbols").toString(),
+                    data.value("fontName").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

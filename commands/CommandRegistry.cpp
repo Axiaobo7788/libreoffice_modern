@@ -59,6 +59,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertEndnote", "Endnote", "insertendnote", ".uno:InsertEndnote", "", "Insert"},
       {"writer.insertBookmark", "Bookmark...", "insertbookmark", ".uno:InsertBookmark", "", "Insert"},
       {"writer.insertReference", "Cross-reference...", "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
+      {"writer.insertSpecialCharacter", "Special Character...", "charmapcontrol", ".uno:InsertSymbol", "", "Insert"},
       {"writer.insertComment", "Comment", "insertannotation", ".uno:InsertAnnotation", "", "Insert"},
       {"writer.deleteComment", "Delete Comment", "delete", ".uno:DeleteComment", "", "Edit"},
       {"writer.showTrackedChanges", "Show Track Changes", "showtrackedchanges", ".uno:ShowTrackedChanges", "", "Review", true},
@@ -373,6 +374,16 @@ void CommandRegistry::refreshValueAvailability() {
       }
     }
   }
+  if (auto *action = get("writer.insertSpecialCharacter")) {
+    const bool enabled = m_session->specialCharacterAvailable();
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   // These local APIs are independent of Core's native dialog commands.
   const bool ioAvailable = m_session->ready() &&
                            !m_session->reviewOperationPending() &&
@@ -468,6 +479,8 @@ void CommandRegistry::execute(Command *c) {
                               m_session->textContextGeneration());
   else if (id == "writer.insertReference")
     emit insertReferenceRequested();
+  else if (id == "writer.insertSpecialCharacter")
+    emit insertSpecialCharacterRequested();
   else if (id == "writer.insertComment")
     emit insertCommentRequested();
   else if (id == "writer.deleteComment")
@@ -516,7 +529,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

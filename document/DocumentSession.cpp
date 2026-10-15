@@ -91,6 +91,26 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit textCaseFinished(epoch, generation, command, false, m_textCaseError);
   });
+  m_specialCharacterDeadline = new QTimer(this);
+  m_specialCharacterDeadline->setSingleShot(true);
+  connect(m_specialCharacterDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSpecialCharacterIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingSpecialCharacterContextGeneration;
+    const auto symbols = m_pendingSpecialCharacterSymbols;
+    const auto fontName = m_pendingSpecialCharacterFontName;
+    m_pendingSpecialCharacterIntent =
+        m_pendingSpecialCharacterContextGeneration = 0;
+    m_pendingSpecialCharacterSymbols.clear();
+    m_pendingSpecialCharacterFontName.clear();
+    m_specialCharacterBlocked = true;
+    m_specialCharacterError = m_error =
+        "Special-character insertion timed out; unsaved state remains protected";
+    emit changed();
+    emit specialCharacterFinished(epoch, generation, symbols, fontName, false,
+                                  m_specialCharacterError);
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -302,6 +322,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTextCaseCommand.clear();
             m_textCaseBlocked = true;
             m_textCaseError = error;
+            const auto specialCharacterIntent = m_pendingSpecialCharacterIntent;
+            const auto specialCharacterGeneration =
+                m_pendingSpecialCharacterContextGeneration;
+            const auto specialCharacterSymbols = m_pendingSpecialCharacterSymbols;
+            const auto specialCharacterFontName = m_pendingSpecialCharacterFontName;
+            m_specialCharacterDeadline->stop();
+            m_pendingSpecialCharacterIntent =
+                m_pendingSpecialCharacterContextGeneration = 0;
+            m_pendingSpecialCharacterSymbols.clear();
+            m_pendingSpecialCharacterFontName.clear();
+            m_specialCharacterBlocked = true;
+            m_specialCharacterError = error;
             const auto referenceIntent = m_pendingReferenceIntent;
             const auto referenceGeneration = m_pendingReferenceContextGeneration;
             const auto referenceTarget = m_pendingReferenceTarget;
@@ -372,6 +404,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (textCaseIntent)
               emit textCaseFinished(epoch, textCaseGeneration,
                                     textCaseCommand, false, error);
+            if (specialCharacterIntent)
+              emit specialCharacterFinished(
+                  epoch, specialCharacterGeneration, specialCharacterSymbols,
+                  specialCharacterFontName, false, error);
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
@@ -648,6 +684,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit textCaseFinished(epoch, generation, uno,
                                   applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &symbols, const QString &fontName,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingSpecialCharacterIntent ||
+                generation != m_pendingSpecialCharacterContextGeneration ||
+                symbols != m_pendingSpecialCharacterSymbols ||
+                fontName != m_pendingSpecialCharacterFontName)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed special-character result");
+            m_specialCharacterDeadline->stop();
+            m_pendingSpecialCharacterIntent =
+                m_pendingSpecialCharacterContextGeneration = 0;
+            m_pendingSpecialCharacterSymbols.clear();
+            m_pendingSpecialCharacterFontName.clear();
+            m_specialCharacterError = m_error = problem;
+            m_specialCharacterBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit specialCharacterFinished(epoch, generation, symbols, fontName,
+                                          inserted && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1426,6 +1494,13 @@ void DocumentSession::resetDocument() {
   m_pendingTextCaseCommand.clear();
   m_textCaseError.clear();
   m_textCaseBlocked = false;
+  m_specialCharacterDeadline->stop();
+  m_pendingSpecialCharacterIntent =
+      m_pendingSpecialCharacterContextGeneration = 0;
+  m_pendingSpecialCharacterSymbols.clear();
+  m_pendingSpecialCharacterFontName.clear();
+  m_specialCharacterError.clear();
+  m_specialCharacterBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
@@ -1676,6 +1751,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       uno == ".uno:ChangeCaseToLower") {
     m_textCaseError = m_error =
         "Use the typed text-case API; raw mutation commands are unavailable";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
+    m_specialCharacterError = m_error =
+        "Use the typed special-character API; raw dialog and mutation commands are unavailable";
     emit changed();
     return;
   }
@@ -2280,6 +2361,82 @@ bool DocumentSession::changeTextCase(const QString &uno, quint64 expectedEpoch,
       [this, uno, context, cursor, anchor, generation, epoch, intent] {
         m_engine->changeTextCase(uno, context, cursor, anchor, generation,
                                  epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::insertSpecialCharacter(
+    const QString &symbols, const QString &fontName, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_specialCharacterError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto validText = [](const QString &value, int maximum,
+                            bool allowEmpty) {
+    if ((!allowEmpty && value.isEmpty()) || value.size() > maximum)
+      return false;
+    for (int i = 0; i < value.size(); ++i) {
+      const auto ch = value.at(i);
+      if (ch.isHighSurrogate()) {
+        if (i + 1 >= value.size() || !value.at(i + 1).isLowSurrogate())
+          return false;
+        ++i;
+        continue;
+      }
+      if (ch.isLowSurrogate() || ch.category() == QChar::Other_Control ||
+          ch.category() == QChar::Separator_Line ||
+          ch.category() == QChar::Separator_Paragraph)
+        return false;
+    }
+    return true;
+  };
+  if (!validText(symbols, 64, false) || !validText(fontName, 256, true) ||
+      (!fontName.isEmpty() && !m_fontFamilies.contains(fontName)))
+    return reject("Choose bounded characters and an available document font");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !specialCharacterAvailable())
+    return reject(
+        "Special-character insertion requires the current writable text selection; choose the action again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingSpecialCharacterIntent = reservation;
+  m_pendingSpecialCharacterContextGeneration = generation;
+  m_pendingSpecialCharacterSymbols = symbols;
+  m_pendingSpecialCharacterFontName = fontName;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSpecialCharacterIntent != reservation)
+    return false;
+  m_pendingSpecialCharacterIntent = intent;
+  m_specialCharacterError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingSpecialCharacterIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingSpecialCharacterIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingSpecialCharacterIntent =
+          m_pendingSpecialCharacterContextGeneration = 0;
+      m_pendingSpecialCharacterSymbols.clear();
+      m_pendingSpecialCharacterFontName.clear();
+      m_specialCharacterError = m_error =
+          "The document context changed before special-character insertion was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_specialCharacterDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, symbols, fontName, context, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->insertSpecialCharacter(symbols, fontName, context, cursor,
+                                         anchor, generation, epoch, intent);
       });
   return true;
 }

@@ -40,6 +40,10 @@ public:
   void changeTextCase(const QString &uno, const QString &expectedText,
                       int cursor, int anchor, quint64 contextGeneration,
                       quint64 epoch, quint64 intent);
+  void insertSpecialCharacter(const QString &symbols, const QString &fontName,
+                              const QString &expectedText, int cursor,
+                              int anchor, quint64 contextGeneration,
+                              quint64 epoch, quint64 intent);
   void insertReference(const QString &target, const QString &expectedText,
                        int cursor, quint64 contextGeneration, quint64 epoch,
                        quint64 intent);
@@ -127,6 +131,9 @@ signals:
   void textCaseResult(quint64 epoch, quint64 intent,
                       quint64 contextGeneration, QString uno, bool applied,
                       QString error);
+  void specialCharacterResult(quint64 epoch, quint64 intent,
+                              quint64 contextGeneration, QString symbols,
+                              QString fontName, bool inserted, QString error);
   void referenceInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString target,
                                 bool inserted, QString error);
@@ -216,6 +223,18 @@ private:
   int m_textCaseSelectionBefore = -1;
   QByteArray m_textCaseParagraphBefore;
   QTimer *m_textCaseDeadline = nullptr;
+  void finishSpecialCharacter(const QString &error = {});
+  QString specialCharacterContextError(const QString &expected, int cursor,
+                                       int anchor, quint64 epoch) const;
+  QString m_specialCharacterSymbols, m_specialCharacterFontName;
+  QString m_specialCharacterExpectedAfter;
+  quint64 m_specialCharacterIntent = 0;
+  quint64 m_specialCharacterContextGeneration = 0;
+  int m_specialCharacterUndoBefore = -1, m_specialCharacterCursorBefore = -1;
+  int m_specialCharacterSelectionBefore = -1;
+  QByteArray m_specialCharacterParagraphBefore;
+  bool m_specialCharacterFinishQueued = false;
+  QTimer *m_specialCharacterDeadline = nullptr;
   void finishReferenceInsertion();
   bool m_referenceEnabled = false, m_referenceReceiptPending = false;
   QString m_pendingReferenceTarget;

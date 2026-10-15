@@ -58,6 +58,7 @@ signals:
   void insertBookmarkRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();
+  void insertSpecialCharacterRequested();
   void insertCommentRequested();
   void goToPageRequested();
   void findRequested();

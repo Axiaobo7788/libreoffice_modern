@@ -4678,6 +4678,190 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void specialCharacterWorkflow() {
+    open("text case validation.odt");
+    auto *action = commands->get("writer.insertSpecialCharacter");
+    QVERIFY(action && action->uno == ".uno:InsertSymbol" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->specialCharacterAvailable() && action->enabled);
+    QVERIFY(!action->stateObserved && !action->checked && action->value.isEmpty());
+
+    // Neither the mutation command nor the native-dialog controller may
+    // bypass the typed epoch/selection contract.
+    for (const auto &uno : {QString(".uno:InsertSymbol"),
+                            QString(".uno:CharmapControl")}) {
+      session->command(uno);
+      QVERIFY(session->error().contains("typed special-character API"));
+      QVERIFY(!session->dirty());
+    }
+    const auto epoch = session->documentEpoch();
+    const auto initialGeneration = session->textContextGeneration();
+    QVERIFY(!session->insertSpecialCharacter("", "", epoch,
+                                             initialGeneration));
+    QVERIFY(!session->insertSpecialCharacter("\n", "", epoch,
+                                             initialGeneration));
+    QVERIFY(!session->insertSpecialCharacter("\u03a9", "Missing Font 123", epoch,
+                                             initialGeneration));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    const auto select = [&](const QString &text) {
+      const auto count = found.size();
+      QVERIFY(session->findLiteral(text, false, true, session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), count + 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(found.last()[5].toString()));
+      barrier();
+      QTRY_VERIFY(session->textSelectionValid() &&
+                  session->specialCharacterAvailable());
+      QCOMPARE(session->hyperlinkSelectionText(), text);
+    };
+    select("MiXeD");
+    const auto original = session->surroundingText();
+    QCOMPARE(original, QString("MiXeD 中文 LinkText SUF"));
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->insertSpecialCharacter("中Ω", "", epoch - 1,
+                                             generation));
+    QVERIFY(!session->insertSpecialCharacter("中Ω", "", epoch,
+                                             generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::specialCharacterFinished);
+    QVERIFY(session->insertSpecialCharacter("中Ω", "", epoch, generation));
+    QVERIFY(session->specialCharacterPending() && !action->enabled);
+    QVERIFY(!session->insertSpecialCharacter("✓", "", epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    barrier();
+    const QString replaced = "中Ω 中文 LinkText SUF";
+    QTRY_COMPARE(session->surroundingText(), replaced);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), replaced);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), original);
+
+    // A collapsed caret and an optional available font exercise the exact
+    // Symbols:string / FontName:string contract. Writer scopes the font to
+    // the inserted run and keeps surrounding direct formatting intact.
+    key(1028 | 0x2000); // Ctrl+Home
+    key(1027);          // after M
+    key(1027);          // after Mi
+    QTRY_VERIFY(session->specialCharacterAvailable() &&
+                session->cursorPosition() == 2 &&
+                session->anchorPosition() == 2);
+    QVERIFY(session->fontFamilies().contains("Liberation Mono"));
+    const auto collapsedGeneration = session->textContextGeneration();
+    QVERIFY(session->insertSpecialCharacter("Ω✓", "Liberation Mono",
+                                             epoch, collapsedGeneration));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    barrier();
+    const QString inserted = "MiΩ✓XeD 中文 LinkText SUF";
+    QTRY_COMPARE(session->surroundingText(), inserted);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), inserted);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                     "/verify_special_character.py"),
+                  owned, inserted, QString("Ω✓"),
+                  QString("Liberation Mono")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), inserted);
+    QVERIFY(!session->dirty());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly text case.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->specialCharacterAvailable() && !action->enabled);
+    QVERIFY(!session->insertSpecialCharacter(
+        "Ω", "", session->documentEpoch(),
+        session->textContextGeneration()));
+    session->command(".uno:InsertSymbol");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void specialCharacterCrashRecovery() {
+    open("text case validation.odt");
+    key(1028 | 0x2000);
+    key(1027);
+    key(1027);
+    QTRY_VERIFY(session->specialCharacterAvailable());
+#ifdef Q_OS_UNIX
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::specialCharacterFinished);
+    QVERIFY(session->insertSpecialCharacter(
+        "Ω", "", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->specialCharacterPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[5].toString().isEmpty());
+    QVERIFY(!session->specialCharacterPending() &&
+            !session->specialCharacterAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/special character recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->specialCharacterAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

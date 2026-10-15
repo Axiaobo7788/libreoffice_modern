@@ -392,6 +392,24 @@ void LibreOfficeEngine::changeTextCase(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertSpecialCharacter(
+    const QString &symbols, const QString &fontName,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Special-character insertion rejected before mutation: stale document");
+    emit specialCharacterResult(
+        epoch, intent, contextGeneration, symbols, fontName, false,
+        "The document changed before special-character insertion");
+    return;
+  }
+  send(Message::InsertSpecialCharacter,
+       {{"symbols", symbols}, {"fontName", fontName},
+        {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertReference(const QString &target,
                                         const QString &expectedText, int cursor,
                                         quint64 contextGeneration,
@@ -675,6 +693,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                         p.value("uno").toString(),
                         p.value("applied").toBool(),
                         p.value("error").toString());
+    break;
+  case Message::SpecialCharacterResult:
+    emit specialCharacterResult(epoch, p.value("intent").toULongLong(),
+                                p.value("generation").toULongLong(),
+                                p.value("symbols").toString(),
+                                p.value("fontName").toString(),
+                                p.value("inserted").toBool(),
+                                p.value("error").toString());
     break;
   case Message::ReferenceInsertionResult:
     emit referenceInsertionResult(epoch, p.value("intent").toULongLong(),

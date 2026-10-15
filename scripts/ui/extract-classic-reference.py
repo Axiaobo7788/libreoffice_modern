@@ -26,6 +26,8 @@ CONNECTED['.uno:DeleteComment']='writer.deleteComment'
 CONNECTED['.uno:Color']='writer.fontColor'
 CONNECTED['.uno:ChangeCaseToUpper']='writer.changeCaseUpper'
 CONNECTED['.uno:ChangeCaseToLower']='writer.changeCaseLower'
+CONNECTED['.uno:InsertSymbol']='writer.insertSpecialCharacter'
+CONNECTED['.uno:CharmapControl']='writer.insertSpecialCharacter'
 CONNECTED.update({
  '.uno:ShowTrackedChanges':'writer.showTrackedChanges',
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',

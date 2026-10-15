@@ -31,6 +31,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
   Q_PROPERTY(bool textCasePending READ textCasePending NOTIFY changed)
   Q_PROPERTY(QString textCaseError READ textCaseError NOTIFY changed)
+  Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
+  Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
+  Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
   Q_PROPERTY(bool tableInsertionAvailable READ tableInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionAvailable READ tableSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
@@ -151,7 +154,8 @@ public:
   bool textCaseAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
-        !m_textCaseBlocked && !textCasePending() && !findPending() &&
+        !m_textCaseBlocked && !textCasePending() && !specialCharacterPending() &&
+        !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
@@ -160,6 +164,14 @@ public:
   }
   bool textCasePending() const { return m_pendingTextCaseIntent != 0; }
   QString textCaseError() const { return m_textCaseError; }
+  bool specialCharacterAvailable() const {
+    return textCaseAvailable() && !specialCharacterPending() &&
+        m_pendingTextCaseIntent == 0 && !m_specialCharacterBlocked;
+  }
+  bool specialCharacterPending() const {
+    return m_pendingSpecialCharacterIntent != 0;
+  }
+  QString specialCharacterError() const { return m_specialCharacterError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
@@ -235,6 +247,9 @@ public:
   Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertSpecialCharacter(
+      const QString &symbols, const QString &fontName, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
@@ -461,6 +476,9 @@ signals:
   void literalReplaceAllFinished(quint64 epoch, bool replaced, QString error);
   void textCaseFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                         bool applied, QString error);
+  void specialCharacterFinished(quint64 epoch, quint64 contextGeneration,
+                                QString symbols, QString fontName,
+                                bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
@@ -492,6 +510,12 @@ private:
   QString m_pendingTextCaseCommand, m_textCaseError;
   bool m_textCaseBlocked = false;
   QTimer *m_textCaseDeadline = nullptr;
+  quint64 m_pendingSpecialCharacterIntent = 0;
+  quint64 m_pendingSpecialCharacterContextGeneration = 0;
+  QString m_pendingSpecialCharacterSymbols, m_pendingSpecialCharacterFontName;
+  QString m_specialCharacterError;
+  bool m_specialCharacterBlocked = false;
+  QTimer *m_specialCharacterDeadline = nullptr;
   quint64 m_nextTableSelectionTicket = 0, m_tableSelectionTicket = 0;
   QString m_tableSelectionCommand;
   bool m_tableSelectionBlocked = false;

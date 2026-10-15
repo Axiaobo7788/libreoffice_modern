@@ -97,6 +97,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTextCase(
         "Text-case conversion timed out; unsaved state remains protected");
   });
+  m_specialCharacterDeadline = new QTimer(this);
+  m_specialCharacterDeadline->setSingleShot(true);
+  connect(m_specialCharacterDeadline, &QTimer::timeout, this, [this] {
+    finishSpecialCharacter(
+        "Special-character insertion timed out; unsaved state remains protected");
+  });
   m_tableSelectionDeadline = new QTimer(this);
   m_tableSelectionDeadline->setSingleShot(true);
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
@@ -435,6 +441,32 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             "LibreOffice rejected text-case conversion");
       else
         c->engine->finishTextCase();
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_specialCharacterIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertSymbol") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishSpecialCharacter(
+            "LibreOffice returned a malformed special-character receipt; unsaved state remains protected");
+      } else if (!c->engine->m_specialCharacterFinishQueued) {
+        // Writer 25.8.3.2 can report success=false/wasModified=false after a
+        // real InsertSymbol mutation. Judge the bounded result from native
+        // paragraph and history evidence after the callback unwinds.
+        c->engine->m_specialCharacterFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_specialCharacterIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_specialCharacterIntent == intent)
+                  worker->finishSpecialCharacter();
+              });
+            });
+      }
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
@@ -1095,6 +1127,15 @@ void LibreOfficeWorker::close() {
   m_textCaseUndoBefore = m_textCaseCursorBefore =
       m_textCaseSelectionBefore = -1;
   m_textCaseParagraphBefore.clear();
+  m_specialCharacterDeadline->stop();
+  m_specialCharacterSymbols.clear();
+  m_specialCharacterFontName.clear();
+  m_specialCharacterExpectedAfter.clear();
+  m_specialCharacterIntent = m_specialCharacterContextGeneration = 0;
+  m_specialCharacterUndoBefore = m_specialCharacterCursorBefore =
+      m_specialCharacterSelectionBefore = -1;
+  m_specialCharacterParagraphBefore.clear();
+  m_specialCharacterFinishQueued = false;
   m_referenceEnabled = m_referenceReceiptPending = false;
   m_pendingReferenceTarget.clear();
   m_referenceIntent = m_referenceContextGeneration = 0;
@@ -1230,6 +1271,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       uno == ".uno:ChangeCaseToLower") {
     emit editUnchanged(m_epoch, intent,
                        "Text-case conversion requires the typed API");
+    return;
+  }
+  if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
+    emit editUnchanged(m_epoch, intent,
+                       "Special-character insertion requires the typed API");
     return;
   }
   if (uno == ".uno:GotoPage") {
@@ -1597,6 +1643,133 @@ void LibreOfficeWorker::finishTextCase(const QString &failure) {
       m_textCaseSelectionBefore = -1;
   m_textCaseParagraphBefore.clear();
   emit textCaseResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
+}
+QString LibreOfficeWorker::specialCharacterContextError(
+    const QString &expected, int cursor, int anchor, quint64 epoch) const {
+  const auto textCaseError = textCaseContextError(expected, cursor, anchor, epoch);
+  if (!textCaseError.isEmpty())
+    return "Special-character insertion requires the current native text selection";
+  return {};
+}
+void LibreOfficeWorker::insertSpecialCharacter(
+    const QString &symbols, const QString &fontName,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Special-character insertion rejected before mutation");
+    emit specialCharacterResult(epoch, intent, contextGeneration, symbols,
+                                fontName, false, reason);
+  };
+  const auto validText = [](const QString &value, int maximum,
+                            bool allowEmpty) {
+    if ((!allowEmpty && value.isEmpty()) || value.size() > maximum)
+      return false;
+    for (int i = 0; i < value.size(); ++i) {
+      const auto ch = value.at(i);
+      if (ch.isHighSurrogate()) {
+        if (i + 1 >= value.size() || !value.at(i + 1).isLowSurrogate())
+          return false;
+        ++i;
+        continue;
+      }
+      if (ch.isLowSurrogate() || ch.category() == QChar::Other_Control ||
+          ch.category() == QChar::Separator_Line ||
+          ch.category() == QChar::Separator_Paragraph)
+        return false;
+    }
+    return true;
+  };
+  if (!validText(symbols, 64, false) ||
+      !validText(fontName, 256, true)) {
+    reject("Special-character text or font is invalid");
+    return;
+  }
+  if (!contextGeneration || !m_imageViewWritable ||
+      m_specialCharacterIntent || m_textCaseIntent) {
+    reject("Special-character insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error =
+          specialCharacterContextError(expectedText, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *d = m_document.get();
+  const int start = qMin(cursor, anchor);
+  const int end = qMax(cursor, anchor);
+  m_specialCharacterSymbols = symbols;
+  m_specialCharacterFontName = fontName;
+  m_specialCharacterExpectedAfter = expectedText.left(start) + symbols +
+                                    expectedText.mid(end);
+  m_specialCharacterContextGeneration = contextGeneration;
+  m_specialCharacterIntent = intent;
+  m_specialCharacterUndoBefore = historyCount(false);
+  m_specialCharacterParagraphBefore = paragraphSnapshot();
+  m_specialCharacterCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_specialCharacterSelectionBefore = d->pClass->getSelectionType(d);
+  m_specialCharacterFinishQueued = false;
+  m_specialCharacterDeadline->start(15000);
+  invalidateTableTextContext();
+  QJsonObject arguments{
+      {"Symbols", QJsonObject{{"type", "string"}, {"value", symbols}}}};
+  if (!fontName.isEmpty())
+    arguments.insert("FontName",
+                     QJsonObject{{"type", "string"}, {"value", fontName}});
+  const auto bytes = QJsonDocument(arguments).toJson(QJsonDocument::Compact);
+  d->pClass->postUnoCommand(d, ".uno:InsertSymbol", bytes.constData(), true);
+}
+void LibreOfficeWorker::finishSpecialCharacter(const QString &failure) {
+  if (!m_specialCharacterIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_specialCharacterIntent;
+  const auto generation = m_specialCharacterContextGeneration;
+  const auto symbols = m_specialCharacterSymbols;
+  const auto fontName = m_specialCharacterFontName;
+  QString error = failure;
+  const auto after = m_document
+      ? QJsonDocument::fromJson(paragraphSnapshot()).object()
+            .value("content").toString()
+      : QString();
+  const bool inserted = m_document && m_specialCharacterUndoBefore >= 0 &&
+      historyCount(false) == m_specialCharacterUndoBefore + 1 &&
+      after == m_specialCharacterExpectedAfter;
+  if (inserted) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error = "Special-character document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged = historyCount(false) == m_specialCharacterUndoBefore &&
+        paragraphSnapshot() == m_specialCharacterParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_specialCharacterCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_specialCharacterSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected special-character insertion without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected special-character insertion";
+    } else {
+      error = "LibreOffice did not confirm special-character insertion; unsaved state remains protected";
+    }
+  }
+  m_specialCharacterDeadline->stop();
+  m_specialCharacterSymbols.clear();
+  m_specialCharacterFontName.clear();
+  m_specialCharacterExpectedAfter.clear();
+  m_specialCharacterIntent = m_specialCharacterContextGeneration = 0;
+  m_specialCharacterUndoBefore = m_specialCharacterCursorBefore =
+      m_specialCharacterSelectionBefore = -1;
+  m_specialCharacterParagraphBefore.clear();
+  m_specialCharacterFinishQueued = false;
+  emit specialCharacterResult(epoch, intent, generation, symbols, fontName,
+                              inserted, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::insertReference(const QString &target,

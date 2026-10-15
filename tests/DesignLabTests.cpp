@@ -2842,6 +2842,208 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicSpecialCharacterWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<int>("activation");
+    QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;
+    QTest::newRow("insert-menu-return") << QString("insert-menu-return") << 1;
+  }
+  void classicSpecialCharacterWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(int, activation);
+    configure(0, activation, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("text case validation.odt");
+    const auto prefix = temporary.path() + "/UI special character " + mode;
+    const auto source = prefix + " source 中文.odt";
+    const auto target = prefix + " owned 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::specialCharacterFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("special-character-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("specialCharacterDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(session->specialCharacterAvailable());
+    auto *action = commands->get("writer.insertSpecialCharacter");
+    QVERIFY(action && action->uno == ".uno:InsertSymbol" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled);
+    auto *button = findItem("tool-writer.insertSpecialCharacter");
+    auto *bar = findItem("classicStandardToolbar");
+    QVERIFY(button && bar && button->isEnabled());
+    revealStandardToolbarButton(button, bar);
+    auto *accessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Symbol"));
+
+    const auto openInsert = [&] {
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *insert = nullptr;
+        QTRY_VERIFY((insert = findItem("classic-menu-entry-.uno:InsertMenu")) &&
+                    insert->isVisible());
+        pressRenderedButton(insert);
+      }
+    };
+    const auto openSpecialMenu = [&](QQuickItem *&entry) {
+      openInsert();
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      entry = nullptr;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate =
+            list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() ==
+                             "classic-menu-entry-writer.insertSpecialCharacter")
+          entry = candidate;
+      }
+      QVERIFY(entry);
+    };
+    capture("classic-special-character-control-" + mode);
+    const auto triggerCount = triggered.size();
+    if (activation == 0) {
+      pressRenderedButton(button);
+    } else {
+      QQuickItem *entry = nullptr;
+      openSpecialMenu(entry);
+      auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+      QCOMPARE(entryAccessible->text(QAccessible::Name), QString("Symbol"));
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    }
+    auto *dialog = window->findChild<QObject *>("specialCharacterDialog");
+    QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.insertSpecialCharacter"));
+    auto *field = findItem("specialCharacterText");
+    auto *font = findItem("specialCharacterFont");
+    QVERIFY(field && font);
+    QTRY_VERIFY(field->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(field);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Special characters"));
+    auto *fontAccessible = QAccessible::queryAccessibleInterface(font);
+    QVERIFY(fontAccessible);
+    QCOMPARE(fontAccessible->text(QAccessible::Name),
+             QString("Special-character font"));
+    pressRenderedButton(findItem("specialCharacterQuick-0"));
+    pressRenderedButton(findItem("specialCharacterQuick-1"));
+    QTRY_COMPARE(field->property("text").toString(), QString("Ω✓"));
+    QTRY_VERIFY(field->hasActiveFocus());
+    capture("classic-special-character-dialog-" + mode);
+    const auto resultCount = finished.size();
+    if (activation == 0)
+      pressRenderedButton(findItem("specialCharacterAccept"));
+    else
+      QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), resultCount + 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    const QString expected = "MiΩ✓XeD 中文 LinkText SUF";
+    QTRY_COMPARE(session->surroundingText(), expected);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-special-character-applied-" + mode);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(session->surroundingText(), QString("MiXeD 中文 LinkText SUF"));
+    QTRY_VERIFY(!session->dirty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QTest::keyClick(window, Qt::Key_Z,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_COMPARE(session->surroundingText(), expected);
+    auto count = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->surroundingText(), expected);
+    QVERIFY(!session->dirty());
+
+    // A dialog is tied to the document epoch and native text generation.
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->specialCharacterAvailable() && action->enabled);
+    QVERIFY(commands->trigger("writer.insertSpecialCharacter"));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QVERIFY(!session->dirty());
+
+    if (activation == 0) {
+      const auto readonly = prefix + " readonly.odt";
+      QProcess copy;
+      copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                     "/verify_table_insertion.py"),
+                  "--readonly-copy", target, readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      QTRY_VERIFY(!action->enabled && !button->isEnabled());
+      accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible && accessible->state().disabled);
+      QQuickItem *entry = nullptr;
+      openSpecialMenu(entry);
+      QVERIFY(!entry->isEnabled());
+      auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-special-character-readonly");
+    }
+    QCOMPARE(bytes(source), original);
+  }
   void classicCommentWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar-mouse") << 0;
