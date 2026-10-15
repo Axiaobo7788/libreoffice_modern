@@ -21,10 +21,10 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`686e163c75bcd855cb01a9df2dfb1f7fb6601ed5`；应用变更提交同为
+最新验证应用 source：`542ddb529ae26217f3c6b12847cdb098a7af7733`；应用变更提交为
 `686e163c75bcd855cb01a9df2dfb1f7fb6601ed5`。最新验证记录：
 `.local/tracked-visibility-feature-2026-10-15/verification.json`（SHA256
-`a57fb64c861f7e93994a88fb0e72f96d585ffaebdb89195f48601a1b0b1bd41a`）。
+`62b1ac265bab5784369e2eeb76a01365f48177d87e9f07e0521da9de80ff734a`）。
 
 - Accept / Reject and Move to Next bounded v1 使用固定 25.8.3.2 的同名 `uint32` revision id；
   helper 只接受当前 native revision selection，决定 exact target 后从权威 catalogue 取得 next id，
@@ -216,8 +216,11 @@ Show Track Changes 产品提交 `686e163`：
 - writable/readonly 中均验证真实 tile 显示差异、catalogue/history/dirty 不变、save/reopen、stale epoch、
   pending 串行化、helper kill/restart；Core 不发 tile invalidation 时仅在 native state 与不变量确认后强制
   全量 repaint。原 Classic 菜单的 keyboard/mouse/focus/Accessible checked 路径通过。
-- exact source 完整 CTest **18/18**（1270.42s）；新增 UI 场景 DPR1/2 各 **3/3**。ignored 证据位于
-  `.local/tracked-visibility-feature-2026-10-15/`。直接 LOK probe 在写完有效结果后因不受支持的 teardown
+- 完整 CTest **18/18**（1270.42s）；exact `542ddb5` DPR1 **111/111**、569 captures；DPR2 broad
+  先保留既有 Save As picker 失败，排除该项的运行又暴露 Bookmark toolbar settle 偶发断言，未用重试掩盖。
+  test-only `13391fe` 增加 bounded contentX settle 后受影响 DPR2 **3/3**，没有降低最终可见性断言；两档
+  report 均零 QML warning。ignored 证据位于 `.local/tracked-visibility-feature-2026-10-15/`。直接 LOK
+  probe 在写完有效结果后因不受支持的 teardown
   顺序触发 Core close crash，该负证据保留；产品 helper 的受控 lifecycle 与 crash/restart 路径已通过。
 
 Accept / Reject and Move to Next 产品提交 `a0a03ee`，deadline checkpoint `84ffbd4`：
