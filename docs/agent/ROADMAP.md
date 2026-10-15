@@ -100,7 +100,7 @@ flowchart TD
     Runtime --> Release
     Platforms --> Release
     Governance -.-> Reviewer
-    Reviewer -. optional advice .-> Human
+    Reviewer -. batch / triggered review .-> Human
     classDef done fill:#e5f4e8,stroke:#246338,color:#122b19;
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
@@ -122,7 +122,7 @@ flowchart TD
 | PageBreak / Find / TableManagement / Notes / Review / PageStructure | [STATE](STATE.md)：普通body分页、物理页typed API/原GoToPage及forward/backward单段选区均已实际验证。Literal Find、current-match Replace 与 Replace All bounded machine v1 已闭合；Command=3 以 native readonly/history/context 双层防线、单一 Undo、保存重开和原 Classic 入口验证，不虚构 LOK 未提供的替换计数；regex/diacritics/复杂选区继续 Advanced / DEFERRED，完整 Classic/Writer 仍 PARTIAL。单层Select Table/Cell/Row/Column 的 native context、stale/late/helper/readonly/dirty/history/exact ODF及原Classic UI均通过；nested/protected selection留DEFERRED，Merge Undo格式负例PARKED。Automatic Footnote、Endnote、Bookmark、http/https Hyperlink、bookmark页码Reference、Automatic Page Number、Page Count 与 Fixed Date Field v1 的 typed context、Undo/Redo、ODF保存重开、readonly、helper restart及原Classic UI均通过。Comments基础管理与 Track Changes catalogue/navigation/单条/批量/决定并移至下一条/Show Track Changes v1 已闭合；显示切换使用native checked state、typed boolean、只读与强制repaint安全边界。edit/reply、resolve、recording initial state、复杂管理仍PARKED/DEFERRED，Review bounded machine v1已退出并等待下一0→70 Product Batch。Classic statusbar 的原生页码/字数及 selected count 已闭合 bounded v1；其它 status items PARTIAL。Spelling native dialog 因缺字典/JSDialog transport及重复toggle crash进入DEFERRED。Page Structure bounded entry v1 以三个真实字段闭合；Header/Footer history、Page Count In Range、Variable Date 与 Fixed Time 的 native blocker均PARKED，完整结构继续PARTIAL |
 | Interaction / A11y | [IME](../input-method-integration.md)、[无障碍](../accessibility-status.md)：本批次 native checked / Return / Accessible press / readonly 回归；共享桌面失焦与候选“时节”失败保留，实际 Fcitx 候选身份/输入/保存同步在隔离 KWin virtual Wayland 完整回归通过，物理桌面长期稳定性 PARTIAL。当前段落/受限 replacement，不能推定全文读屏/实机 |
 | Platforms / Runtime | [平台](../platform-compatibility.md)、[runtime](../runtime-contract.md)、[ADR](../decisions/ADR-001-ui-framework.md)：Linux 有证据，其他平台与发行闭合缺失 |
-| Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；外部 ChatGPT 是按需 Reviewer，不构成所有任务的强制依赖 |
+| Governance / Main / Daily | [收敛记录](git-governance.md#当前主线收敛--2026-10-11)：Qt 已正式进入 main，PR #1 已 MERGED，图片审查与三笔最终治理已收拢，退休分支清理完成。Daily 默认 main；STATE 当前启用持久 AUTONOMOUS_DEVELOPMENT，bounded maintenance 完成后恢复 Active Milestone。Human 视觉验收仅约束完整 Classic 基线；固定外部 ChatGPT Reviewer 在每个有意义的 Product Batch 结束或约 3–5 个 substantial Features 后独立复核，并在主观 Classic、完成度争议、架构边界或连续不收敛修复时触发；它不是逐 Task 同步审批器，暂不可用只记录 REVIEW_PENDING/PARKED 且不阻塞无关 READY |
 | FlutterArchive | [STATE](STATE.md)：56e05c2 本地分支完整 blobs 与十文件恢复匹配，旧 checkout 不变；独立远端归档已验证，归档不合入 Qt |
 | Governance | 此前 27 项恢复测试保留原 19 项，本次 28 项另证明覆盖 CSV 只是文档、QML 与未知 CSV 仍阻塞旧应用 identity；原有测试并覆盖三分支/main 正常 FF、竞争/回退/缺引用/重复与未知活动引用；4 项图标提取及真实 Mermaid 解析通过。[静态 CI](../../.github/workflows/static-quality.yml) 的历史 push/PR 已实际通过，当前 HEAD 运行另核对；Node 24 Actions 固定 SHA，hosted 不替代 Core/GUI |
 | Reviewer | [Chrome 实验](chrome-review.md)：有限文字闭环和 2026-10-11 PNG/JSON、四图对照及完整回复读取 VERIFIED；固定长期 Reviewer 的增益/稳定性仍 PARTIAL。2026-10-12 固定 Reviewer 实际四图和一次澄清已完成，新增组合清除格式测试意见与 native no-op 修订；新清除实现二审 NOT RUN，不表示后台运行 |

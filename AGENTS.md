@@ -36,6 +36,19 @@ In `HUMAN_DIRECTED` mode, complete the Human-specified WHAT and hand it back. In
 
 After roughly 4–6 effective Tasks or one Feature, the agent SHOULD perform a short Strategic Review for user capability gained, workstream starvation, easy-task bias, top product bottlenecks, and Milestone marginal return. The review MUST lead back to execution.
 
+## Independent Reviewer cadence
+
+The Human-designated fixed external ChatGPT conversation is the persistent independent Reviewer. Agents MUST reuse that conversation and MUST NOT create a substitute Reviewer thread unless the Human directs it.
+
+Reviewer consultation MUST be attempted at the end of each meaningful Product Batch and before claiming a Milestone Done. If a Product Batch boundary is delayed, an independent review SHOULD occur after roughly 3–5 substantial Features. Reviewer consultation is also REQUIRED for:
+
+- subjective Classic visual-fidelity judgments;
+- disputed Feature Done or Milestone Done claims;
+- architecture-boundary or responsibility-growth concerns;
+- repeated fixes that fail to converge after two reasonable attempts.
+
+This cadence is not a per-Task, per-commit, or per-Feature approval gate. Reviewer unavailability or browser/tool failure MUST be recorded as `REVIEW_PENDING` (or `PARKED` only when the exact dependent claim requires the review) and MUST NOT block unrelated READY work. Reviewer P0/P1 findings MUST return to the active queue; P2/P3 findings MAY be `DEFERRED`. Reviewer feedback remains advisory: Git, official LibreOffice sources, runtime tests, screenshots, and the Human remain authoritative.
+
 ## Sources of truth
 
 - Application entry: `main.cpp`, `qml/Main.qml`; semantic UI components: `qml/components/`.

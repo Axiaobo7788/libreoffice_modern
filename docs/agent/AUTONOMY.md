@@ -105,11 +105,15 @@ All executed failures remain evidence. A test that was not run MUST be marked NO
 
 ## External Reviewer
 
-External ChatGPT is an optional independent Reviewer, not a fact source, test runner, or product authority. LibreOffice Modern review MUST reuse the Human-designated fixed conversation. If it is unavailable, the review item becomes PARKED and independent development continues.
+External ChatGPT is the persistent independent Reviewer, not a fact source, test runner, synchronous approval gate, or product authority. LibreOffice Modern review MUST reuse the Human-designated fixed conversation. Agents MUST NOT create a replacement Reviewer conversation merely because a new Product Batch starts.
+
+The agent MUST attempt Reviewer consultation at the end of each meaningful Product Batch and before claiming a Milestone Done. If the batch boundary is delayed, review SHOULD occur after roughly 3–5 substantial Features. Review is additionally REQUIRED for subjective Classic visual-fidelity judgments, disputed Feature/Milestone completion, architecture-boundary concerns, or a fix that still fails to converge after two reasonable attempts.
+
+Reviewer cadence MUST NOT become per-Task, per-commit, or default per-Feature approval. If the fixed conversation or browser/tool path is temporarily unavailable, record `REVIEW_PENDING`; use `PARKED` only when the exact dependent claim genuinely requires Reviewer input. Unrelated READY work MUST continue.
 
 Before sending evidence, Codex MUST seal its own judgment. A minimal review package MAY include the incremental goal, acceptance boundary, source identity, official evidence, actual images, and necessary results. Credentials, cookies, unrelated private conversations, private files, and unapproved data MUST NOT be sent. Visual review is VERIFIED only when the attachment arrived and the Reviewer described visible information not disclosed in text.
 
-Reviewer PASS MUST NOT replace Git, tests, official LibreOffice source, runtime evidence, screenshots, or Human authority. One evidence-based clarification MAY be used; infinite debate is prohibited.
+Reviewer findings MUST be triaged by the same product-severity rules: P0/P1 returns to the active queue; P2/P3 MAY be `DEFERRED`. Reviewer PASS MUST NOT replace Git, tests, official LibreOffice source, runtime evidence, screenshots, or Human authority. One evidence-based clarification MAY be used; infinite debate is prohibited.
 
 ## Global stop and resource recovery boundary
 
