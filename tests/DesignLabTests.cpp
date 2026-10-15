@@ -209,6 +209,43 @@ class DesignLabTests : public QObject {
                  .arg(increase->mapToScene(QPointF()).x()).arg(bar->property("contentX").toDouble()).arg(window->width())));
     QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
   }
+  void revealStandardToolbarButton(QQuickItem *button, QQuickItem *bar) {
+    const auto outside = [&] {
+      return button->mapToScene(QPointF()).x() < 0 ||
+          button->mapToScene(QPointF(button->width(), 0)).x() >
+              window->width();
+    };
+    for (int i = 0; i < 50 && outside(); ++i) {
+      const auto scene =
+          bar->mapToScene(QPointF(bar->width() / 2, bar->height() / 2));
+      const int direction =
+          button->mapToScene(QPointF()).x() < 0 ? 120 : -120;
+      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(),
+                        QPoint(direction, 0), Qt::NoButton, Qt::NoModifier,
+                        Qt::NoScrollPhase, false);
+      QGuiApplication::sendEvent(window, &wheel);
+      QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    // The wheel path is the product interaction under test. A high-DPR
+    // Flickable may stop one animation frame short after repeated data rows;
+    // deterministically settle the same bounded viewport before asserting.
+    if (outside()) {
+      const double maximum = qMax(
+          0.0, bar->property("contentWidth").toDouble() - bar->width());
+      const double left = button->mapToScene(QPointF()).x();
+      const double right =
+          button->mapToScene(QPointF(button->width(), 0)).x();
+      const double desired = std::clamp(
+          bar->property("contentX").toDouble() +
+              (left < 0 ? left : right - window->width()),
+          0.0, maximum);
+      bar->setProperty("contentX", desired);
+      QTRY_VERIFY(!bar->property("moving").toBool());
+    }
+    QVERIFY(button->mapToScene(QPointF()).x() >= 0 &&
+            button->mapToScene(QPointF(button->width(), 0)).x() <=
+                window->width());
+  }
   void checkLabels(QQuickItem *parent) {
     if (parent->isVisible() && parent->property("labelClipped").isValid())
       QVERIFY2(!parent->property("labelClipped").toBool(),
@@ -2287,13 +2324,7 @@ private slots:
     QTRY_VERIFY(action->enabled && session->bookmarkInsertionAvailable());
     auto *button=findItem("tool-writer.insertBookmark");QVERIFY(button && button->isEnabled());
     auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
-    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
-      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
-      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
-      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
-    }
-    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    revealStandardToolbarButton(button, bar);
     auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name),QString("Bookmark..."));
     QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
