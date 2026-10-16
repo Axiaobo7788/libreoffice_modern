@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `968f6657f4118c8dd795b78faa49b141e30ae70d` |
+| origin/main | `b939a34761086159d2dc90f8cabc3c4eacbfee4d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -29,6 +29,15 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证记录：`.local/table-formatting-preflight-2026-10-16/vertical-alignment/exact-e15389a/verification.json`
 （SHA256 `67f90eca4b0fdbdecd2be50fcc0d8046e95864bf921b05e74fab4e58ac209e83`）；代表 ODF oracle 位于
 同目录 `odf-oracle.json`。
+
+当前 table vertical-alignment checkpoint 已 FF push；exact HEAD `b939a34` 的 hosted Static quality
+run `38884274672` **SUCCESS**。后继 same-machine Classic visual-reference maintenance 不改应用源码。
+受控 25.8.3.2 GTK3/X11 normal state、Modern exact `e15389a`、overlay/diff 和 provenance 已形成可重复
+ignored bundle：`.local/classic-visual-reference-2026-10-16/e15389a-normal-5/bundle/manifest.json`
+（SHA256 `c3881eace087663752bb63b3bd052ec368d05d6f1eafed1a2dac79107de10920`）。页面顶边自动测量为
+reference `{90,164,1023}`、Modern `{230,252,819}`，delta `+140/+88/-204` logical px；这是诊断出的
+Classic 结构差距，不是完整视觉 PASS。官方 UITest 顶层窗口不可得、`--enable-uitest` 不受该构建支持，
+菜单与 stateful toolbar capture **NOT RUN**；Human/固定 Reviewer fidelity 继续 **REVIEW_PENDING**。
 
 - 固定 25.8.3.2 的 table object toolbar、SDI 与 handler 证明三条命令都是无参数的
   `.uno:CellVertTop` / `.uno:CellVertCenter` / `.uno:CellVertBottom`，分别写入
@@ -205,10 +214,10 @@ Static quality 在 push 前 **NOT RUN**。
 无参数命令、typed/native guard、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper 与原 Classic
 Table Properties 入口已闭合。LOK 不发布可靠 current state，因此 UI 保持 action-only；没有把三个动作伪装成
 checked group。Borders、Cell Background 与 Vertical Alignment 现在组成 bounded current-cell Table
-Properties Product Batch；完整 dialog 与复杂选区仍 PARTIAL。按 Human 插入的 bounded maintenance，下一项先完成
-**same-machine Classic visual-reference preflight**；随后产品队列重回 Table formatting，并优先预检官方
-Optimal Row Height / Optimal Column Width 的无参数 native contract。固定 Reviewer Product Batch 复核为
-**REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
+Properties Product Batch；完整 dialog 与复杂选区仍 PARTIAL。Human 插入的 bounded same-machine Classic
+visual-reference preflight 已 **PASS**，没有改应用源码；产品队列现在回到 Table formatting，最高 READY 为
+官方 Optimal Row Height / Optimal Column Width 的无参数 native contract preflight。固定 Reviewer Product
+Batch 复核为 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、

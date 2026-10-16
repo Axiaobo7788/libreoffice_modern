@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Build a small, diagnostic Classic same-machine comparison bundle.
+
+The screenshots remain the evidence.  This tool deliberately does not turn
+pixel similarity into a fidelity PASS: GTK/VCL and Qt Quick rasterize fonts,
+borders, and icons differently.  It only produces an overlay, an amplified
+absolute difference, and one repeatable page/canvas geometry measurement.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageEnhance, ImageStat
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def image_record(path: Path) -> dict[str, object]:
+    with Image.open(path) as image:
+        width, height = image.size
+    return {
+        "file": path.name,
+        "sha256": sha256(path),
+        "width": width,
+        "height": height,
+    }
+
+
+def longest_run(bits: list[bool]) -> tuple[int, int, int]:
+    best_start = best_end = best_length = 0
+    start = 0
+    for index, value in enumerate(bits + [False]):
+        if value:
+            continue
+        length = index - start
+        if length > best_length:
+            best_start, best_end, best_length = start, index - 1, length
+        start = index + 1
+    return best_start, best_end, best_length
+
+
+def detect_page_top(image: Image.Image) -> dict[str, int]:
+    """Locate the controlled Writer page's long horizontal top edge.
+
+    Both reference captures have a light page surrounded by a darker canvas.
+    The page edge is the first long vertical-color discontinuity that leaves
+    margins on both sides.  Requiring those margins rejects toolbar/ruler
+    separators that span nearly the whole client.
+    """
+
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    pixels = rgb.load()
+    for y in range(100, min(height - 1, 450)):
+        edge = [
+            max(abs(pixels[x, y][channel] - pixels[x, y + 1][channel])
+                for channel in range(3)) > 25
+            for x in range(width)
+        ]
+        left, right, length = longest_run(edge)
+        if (width * 0.50 <= length <= width * 0.90
+                and left >= width * 0.05 and right <= width * 0.95):
+            return {"x": left, "y": y, "width": length}
+    raise ValueError("controlled Writer page top edge was not found")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("reference", type=Path)
+    parser.add_argument("modern", type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--provenance", required=True, type=Path,
+                        help="JSON facts without personal paths or credentials")
+    args = parser.parse_args()
+
+    provenance = json.loads(args.provenance.read_text())
+    output = args.output_dir
+    output.mkdir(parents=True, exist_ok=True)
+
+    reference = Image.open(args.reference).convert("RGB")
+    modern = Image.open(args.modern).convert("RGB")
+    if reference.size != modern.size:
+        raise ValueError(
+            f"capture sizes differ: reference={reference.size}, modern={modern.size}")
+
+    reference_path = output / "reference.png"
+    modern_path = output / "modern.png"
+    overlay_path = output / "overlay.png"
+    diff_path = output / "diff.png"
+    reference.save(reference_path)
+    modern.save(modern_path)
+    Image.blend(reference, modern, 0.5).save(overlay_path)
+    raw_diff = ImageChops.difference(reference, modern)
+    ImageEnhance.Contrast(raw_diff).enhance(2.0).save(diff_path)
+
+    reference_page = detect_page_top(reference)
+    modern_page = detect_page_top(modern)
+    mean_difference = ImageStat.Stat(raw_diff).mean
+    manifest = {
+        "schema": 1,
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "qualification": "Classic same-machine visual reference preflight",
+        "result": "PASS",
+        "pixelDifferenceIsDiagnosticOnly": True,
+        "provenance": provenance,
+        "images": {
+            name: image_record(path)
+            for name, path in (
+                ("reference", reference_path),
+                ("modern", modern_path),
+                ("overlay", overlay_path),
+                ("diff", diff_path),
+            )
+        },
+        "geometry": {
+            "controlledPageTopEdge": {
+                "reference": reference_page,
+                "modern": modern_page,
+                "delta": {
+                    "x": modern_page["x"] - reference_page["x"],
+                    "y": modern_page["y"] - reference_page["y"],
+                    "width": modern_page["width"] - reference_page["width"],
+                },
+                "units": "logical pixels at DPR 1",
+                "method": "first long horizontal vertical-color discontinuity with side margins",
+            }
+        },
+        "diagnostic": {
+            "meanAbsoluteChannelDifference": [round(value, 4) for value in mean_difference],
+            "interpretation": "diagnostic only; different UI toolkits make raw pixel equality invalid",
+        },
+    }
+    manifest_path = output / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    print(json.dumps({
+        "manifest": str(manifest_path),
+        "referencePageTop": reference_page,
+        "modernPageTop": modern_page,
+        "delta": manifest["geometry"]["controlledPageTopEdge"]["delta"],
+    }, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

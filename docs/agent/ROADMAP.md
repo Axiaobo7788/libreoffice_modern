@@ -12,7 +12,7 @@ flowchart TD
     Lok["DONE: 固定 ABI / helper / 真实 Writer 基础验证"]
     Safe["DONE: 有界 tiles / cache 收敛 / 保存保护子集"]
     Structure["DONE: 官方 XML / Standard 32 + Formatting 25 图标 / 分隔符"]
-    Evidence["DONE: 可重复截图工具与 v2 基线发布"]
+    Evidence["DONE: 可重复截图工具 / v2 基线 / 同机官方 normal-state preflight"]
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号/字体颜色有界工作流与保存/只读边界"]
@@ -126,8 +126,8 @@ flowchart TD
 | 节点 | 依据与范围 |
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
-| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复；六状态新采集未完成，已调查官方 UITest 替代控制路径，视觉/行为仍未全面对齐 |
-| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；Show Track Changes source 686e163 的完整 CTest18/18、DPR1/2新增场景各3/3及真实tile/readonly/helper证据见 STATE；此前 move-to-next、deadline、picker、Comment、Reference、Bookmark、Hyperlink、Endnote、Fcitx 及失败后修正证据继续由 STATE/Git/ignored bundles 保留，不无差别提交全部截图；本次未发布无关远端图片 |
+| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复。同机 25.8.3.2 normal-state preflight 已量出 Modern 页面顶边 `+140/+88/-204` logical-px 差距；官方 UITest 顶层窗口不可得，菜单/六状态新采集 NOT RUN，视觉/行为仍未全面对齐 |
+| Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；same-machine Classic qualification 以 owned X11 client、isolated profile、受控 ODT 与 exact 1280×800 client capture 形成可重复 reference/current/overlay/diff ignored bundle，并明确 pixel diff 只作诊断。Show Track Changes source 686e163 的完整 CTest18/18、DPR1/2新增场景各3/3及真实tile/readonly/helper证据见 STATE；此前失败后修正证据继续由 STATE/Git/ignored bundles 保留，不无差别提交全部截图；本次未发布远端图片 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：source `7ae835e` 的 bounded Special Character、source `dfb2b70` 的 default protected Table of Contents 与 source `01ec7e1` 的 Formula Object 已闭合真实 selection/context、Undo/Redo、dirty、save/reopen、readonly、restart 与 DPR1/2；Formula 还闭合 active native editor 的 Close/shutdown 生命周期。source `c6bd896` 进一步闭合原生 LanguageStatus、三种 common language 与 Current/Paragraph/Default scope。source `87756ba` 闭合 Split Cells 三种普通拆分；source `0e8b81a` 闭合当前普通 cell 的八种官方 Borders 预设；source `8350f1e` 闭合官方 palette/No Fill；source `98c9ad6` 闭合 Top/Center/Bottom 垂直对齐的 typed/history/save/readonly/helper 与原 Classic Table Properties 入口。完整 Character Map/locale catalogue、高级 index/OLE/Math、Formatting/Sidebar/输出与复杂功能未完成；Navigator 与 Page orientation 因 public LOK blocker PARKED。下一产品 READY 为 Optimal Row/Column sizing native contract preflight |
 | FontSlice / Formatting | [STATE](STATE.md)：历史字体/字号、样式、常用字符/段落格式工作流保持有界机器 VERIFIED。Font Color v1 使用官方 `.uno:Color` + 120 色 `standard.soc`；UPPERCASE/lowercase source `13c6b28` 使用两条无参数官方命令，闭合 selected/current-word、Undo/Redo、dirty、save/reopen、readonly、helper restart 与原 Classic 入口。source `2e3babb` 进一步闭合原 Format > Lists 的 No List、Restart Numbering、Add to List typed workflow，Formatting 94/94、Core Smoke 11/11、exact QML 5/5；full registered CTest 17/18 唯一为已 PARKED Save As picker。精确 previous-list availability 为 DEFERRED P2。Automatic/custom color 仍 PARTIAL；Character Highlighting mutation PARKED；其它 case 与 glyph fallback/RTL/保护、StyleUpdate/custom spacing/高级列表/table-cell 继续 Advanced/PARKED；完整 Formatting/Writer/Classic 仍 PARTIAL |
 | Lifecycle | [STATE](STATE.md)：source `649482f` 的真实空白 Writer 与 source `5f7d1e6` 的原 Classic File > Close 已组成 bounded machine v1；dirty Save/Discard/Cancel、保存重开、readonly、epoch/helper close、mouse/keyboard/Accessible 均验证。Close exact HIGH gate CTest 18/18、DPR2 3/3 且零 QML warning。固定 Reviewer 有界文字复核 PASS、未发现 P0/P1，视觉 NOT RUN。Print 两次受控调用均 90 秒 stall 且无输出/队列任务，保持 PARKED；完整 lifecycle/Writer 仍 PARTIAL |

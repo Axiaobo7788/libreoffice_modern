@@ -32,7 +32,40 @@ The sidebar's Navigator entries and gallery/style collections are fixtures. Only
 
 The first autonomous Classic trial replaced the Standard toolbar's 32 letter/symbol placeholders with the original **Colibre small icons** from the same Core build. `classic-icon-sources.json` records the archive digests, installed `links.txt` alias resolution, all 64 light/dark SVG digests and pinned upstream file URLs. The 2026-10-11 batch adds 25 Formatting icons and their 50-file [separate provenance inventory](classic-format-icon-sources.json); three text selectors are excluded. Both inventories' 114 original SVGs were compared byte-for-byte with the upstream tag, and the actual application's RCC object was independently checked against all 114 source hashes. Reproduce both regions with `python3 scripts/ui/extract-classic-icons.py /path/to/verified/instdir`; it rejects a different Core build and validates all aliases and pack members before writing output. The icons' own upstream `COPYING-ICONS` identifies **CC0**; that notice and the original theme README are retained in `qml/assets/classic/colibre/`.
 
-The running visual reference is Writer LibreOfficeDev 25.8.3.2.0 build `f48bd21eb74b0791477f054da186b072e103d642`, GTK3/X11, English, Classic Standard/Formatting toolbars, Colibre small icons, an isolated profile and the repository-generated eight-page ODT. The release tag itself is `8ca8d55c161d602844f5428fa4b58097424e324e`; the validated local Dev build has a different revision. Its installed Standard and Formatting XMLs match the release tag byte-for-byte, as do all vendored icons. These checks establish resource identity, not equivalence of every runtime behavior or of a separately verified official distribution binary. Captures use only that owned client window. Icons are 16 logical pixels and rasterized at the actual Qt DPR. Skin and density still use their existing independent settings; dark mode selects the original dark SVG variant. Registry dispatch and original entry order are retained. Disabled icon attenuation uses the Qt component's opacity treatment; exact VCL grayscale rendering, button chrome, density and split-button arrows remain differences. Effective UI scale was not programmatically calibrated in the historical GTK3 capture. Fresh six-state official button capture is NOT RUN because native app control is disabled in the current supported tools. Full visual or functional parity is not established. See [the historical trial](classic-iteration-01.md) and [current parity](classic-parity.md).
+The running visual reference is Writer LibreOfficeDev 25.8.3.2.0 build `f48bd21eb74b0791477f054da186b072e103d642`, GTK3/X11, English, Classic Standard/Formatting toolbars, Colibre small icons, an isolated profile and the repository-generated eight-page ODT. The release tag itself is `8ca8d55c161d602844f5428fa4b58097424e324e`; the validated local Dev build has a different revision. Its installed Standard and Formatting XMLs match the release tag byte-for-byte, as do all vendored icons. These checks establish resource identity, not equivalence of every runtime behavior or of a separately verified official distribution binary. Captures use only that owned client window. Icons are 16 logical pixels and rasterized at the actual Qt DPR. Skin and density still use their existing independent settings; dark mode selects the original dark SVG variant. Registry dispatch and original entry order are retained. Disabled icon attenuation uses the Qt component's opacity treatment; exact VCL grayscale rendering, button chrome, density and split-button arrows remain differences. Full visual or functional parity is not established. See [the historical trial](classic-iteration-01.md) and [current parity](classic-parity.md).
+
+## Same-machine visual reference preflight — 2026-10-16
+
+**VERIFIED:** the controlled normal-state path can now capture the exact owned LibreOfficeDev
+X11 client at 1280×800 and compare it with an exact-size LibreOffice Modern capture. The reference
+uses GTK3/X11, `en-US`, Xft 96 DPI, 100% zoom, Colibre small icons, visible ruler, collapsed Sidebar,
+a fresh isolated profile and controlled ODT SHA256
+`1ab88bab40038a652c0b6e9a849375ab518ca6c28471a487c361b46e6765097d`. Runtime binary SHA256 is
+`cd3fc81ebef07118306856878d95c9036c9f0191c2f0290bd526a2d891cd88cf`; installed Standard and
+Formatting XML SHA256 values are `6b317c67d5125497e25a99327b2b7405c1047dd83ba2748c5475e5fd887fa4a8`
+and `136918dd12be208604613584ab129a40d0b30e28adbe00cf0ea2ea90e332959d`. The owned window is selected
+by the isolated profile marker, PID, title and WM_CLASS; ambiguous ownership fails closed. A repeat capture
+was byte-identical and another differed in only 22 of 1,024,000 pixels, all within the one-pixel caret
+blink column. The comparison tool reproduced identical PNG hashes across runs.
+
+Run `scripts/ui/capture-lo-classic.py` for the owned X11 client and
+`scripts/ui/compare-classic-captures.py` for the diagnostic bundle. The ignored evidence root is
+`.local/classic-visual-reference-2026-10-16/e15389a-normal-5/`; its `bundle/manifest.json` SHA256 is
+`c3881eace087663752bb63b3bd052ec368d05d6f1eafed1a2dac79107de10920`. It contains
+`reference.png`, `modern.png`, `overlay.png` and `diff.png` plus sanitized provenance. The automatic
+page-top measurement found reference `{x: 90, y: 164, width: 1023}` and Modern
+`{x: 230, y: 252, width: 819}`, a Modern delta of `+140/+88/-204` logical pixels. This is direct
+evidence that the current prototype chrome and content allocation push the visible page down and
+narrow it; it is a future Classic structure correction, not a license to tune unexplained constants.
+Raw pixel difference remains diagnostic because VCL/GTK and Qt Quick rasterize differently.
+
+**PARTIAL / NOT RUN:** the official `com.sun.star.ui.test.UITest` service instantiates, but
+`getTopFocusWindow()` cannot resolve the Writer window in this build; the executable also rejects
+`--enable-uitest`. Stable semantic menu-open and checked/disabled button captures therefore remain
+NOT RUN rather than falling back to fragile desktop coordinates. Four initial launches also aborted
+inside the NVIDIA OpenCL startup self-test. The supported `SAL_DISABLE_OPENCL=1` environment switch
+made the same exact runtime launch reproducibly; that qualification and the crash evidence are
+preserved. Human/Reviewer fidelity acceptance is still pending.
 
 ## Formatting command preflight — 2026-10-11
 

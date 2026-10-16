@@ -19,3 +19,30 @@ The reused tests check region order, canvas space, label clipping, target densit
 A successful PNG write proves capture only. Codex additionally opens representative desktop/phone/theme/live/menu/sidebar images, fixes concrete visual defects, and reruns the matrix. Published evidence awaits Human product review; uploading does not automatically trigger ChatGPT background review. Private documents, user profiles, usernames and tokens must never appear in published captures or metadata.
 
 Existing evidence for a source SHA is immutable; a different screenshot set for that SHA is rejected rather than silently overwritten. A push failure leaves the local preview commit and raw evidence intact, reports failure, and cannot count as successful publication. Output provides the exact GitHub folder and manifest paths for connected GitHub readers.
+
+## Same-machine Classic qualification
+
+Classic visual qualification is separate from the ordinary Feature screenshot matrix and publisher.
+For shared Classic chrome/layout work, launch the verified 25.8.3.2 GUI runtime with an isolated
+profile and controlled document, then capture only its owned X11 client:
+
+```sh
+python3 scripts/ui/capture-lo-classic.py \
+  --profile-marker <isolated-profile-marker> \
+  --title <controlled-document-title> \
+  --output .local/classic-visual-reference/reference.png
+
+python3 scripts/ui/compare-classic-captures.py \
+  .local/classic-visual-reference/reference.png \
+  .local/design-lab/writer-live.png \
+  --provenance .local/classic-visual-reference/provenance.json \
+  --output-dir .local/classic-visual-reference/bundle
+```
+
+The capture fails unless profile marker, PID, title and WM_CLASS identify exactly one window. The
+comparison emits `reference.png`, `modern.png`, `overlay.png`, `diff.png` and `manifest.json`, with
+one repeatable page/canvas geometry measurement. The caller owns the sanitized provenance file; it
+must record exact source/runtime/document identity without personal paths or credentials. Pixel
+difference is diagnostic and never an automatic fidelity verdict. Raw bundles remain ignored under
+`.local/`; publishing a reviewed subset to `ui-previews` is a separate decision. Ordinary Writer
+Feature gates do not launch the external GUI reference runtime.
