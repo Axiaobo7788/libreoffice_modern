@@ -1580,3 +1580,26 @@ pinned LOK 在 direct mutation 时发布颜色，但 Redo 和 reopen 后仍回�
 merged context、任意 custom-color UI、物理 HiDPI 与 Human Classic 视觉验收继续
 **DEFERRED / NOT RUN**。下一 READY 是官方 table object toolbar 的 Top/Center/Bottom cell vertical
 alignment native contract preflight；先验证 state/history/readonly/save，不凭 command 名称直接接线。
+
+### Table Cell Vertical Alignment — bounded current-cell v1（2026-10-16）
+
+产品 source `98c9ad6c4b456b6b9a5208118339e588d2f80280` 在同一原官方
+`Table > Table Properties...` dialog 中增加 Cell vertical alignment 的 Top、Center、Bottom 三个动作。
+固定 LibreOffice 25.8.3.2 的 `tableobjectbar.xml`、SDI 与 Writer table shell 共同证明三条命令无参数，
+分别写入 `text::VertOrientation::NONE`、`CENTER`、`BOTTOM`；应用没有根据 UNO 名称猜 JSON 属性。
+
+pinned LOK 不发布三条命令的可靠 state callback，command-values 也为空。因此 v1 明确为 action-only，
+不显示伪造的当前选中项。session/helper 在 dispatch 前后核对 current epoch、cell generation、普通单层
+writable cell、native history、readonly 与 caret/selection identity；selection invalidation、stale/late、
+single pending、helper disconnect/restart、caller/worker timeout 和 raw UNO 拒绝均有回归。真实 Center / Bottom、
+Undo/Redo、dirty、save/reopen 与独立 ODF oracle 通过；readonly 保持 history/dirty 不变。
+
+相关 gate **6/6 PASS**。首轮完整 CTest 暴露 Design Lab 在窗口 polish 前读取旧 dialog geometry；测试增加
+bounded layout settle 后，实际 Table Properties 路径通过。完整 Design Lab 排除长期 PARKED 的 Qt Quick
+Save As picker后 **124/124**，architecture-runtime 独立复跑 **2/2**；软件 DPR1/DPR2 专项各 **3/3**、
+各 12 captures、零 report QML warning。新增 vertical section 后 390×760 的真实溢出以 phone 下 border
+preset 两列布局修复；DPR2 780×1520 同路径也完整可操作。
+
+current/mixed alignment state、multi-cell/nested/protected/merged context、物理 HiDPI 与 Human Classic
+视觉验收继续 **DEFERRED / NOT RUN**。Borders、Cell Background 与 Vertical Alignment 组成 bounded
+current-cell Table Properties Product Batch；完整 Table Properties、Classic 与 Writer 仍为 **PARTIAL**。

@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `9fbddfe116bdb7d82c5689db88c95eaa3e38943d` |
+| origin/main | `968f6657f4118c8dd795b78faa49b141e30ae70d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,27 +22,41 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`8350f1ec9ae435d4213241bf665315abfd405deb`；它在原 Classic
-`Table > Table Properties...` 的有界 dialog 中接通真实 current-cell background。最新验证记录：
-`.local/table-formatting-preflight-2026-10-16/cell-background/exact-8350f1e/verification.json`（SHA256
-`9e49624a300736accb0e315a1dbbc25f2323b294b645976d50cd2e1b536049a7`）；代表 ODF oracle 位于
-`.local/table-formatting-preflight-2026-10-16/cell-background/application-first/table-cell-background.json`。
+最新验证应用 source：`e15389a1bd2e181e8df1ccdcc66c1a4c48c32276`；产品实现提交为
+`98c9ad6c4b456b6b9a5208118339e588d2f80280`，后继只同步同一场景的 bounded layout settle。
+它在原 Classic
+`Table > Table Properties...` 的有界 dialog 中接通 current-cell Top / Center / Bottom 垂直对齐。
+最新验证记录：`.local/table-formatting-preflight-2026-10-16/vertical-alignment/exact-e15389a/verification.json`
+（SHA256 `67f90eca4b0fdbdecd2be50fcc0d8046e95864bf921b05e74fab4e58ac209e83`）；代表 ODF oracle 位于
+同目录 `odf-oracle.json`。
 
-- 固定 25.8.3.2 的 SDI、controller 与 `PaletteManager` 证明 typed contract 是
-  `TableCellBackgroundColor.Color:long`，`-1` 表示 No Fill。产品复用带来源/SHA256 的官方
-  `standard.soc` 调色板；generic raw UNO 被拒绝。Core 的有效 mutation receipt 为 `success=false`，
-  因此只以 exact history、native cell identity、caret/selection 和 readonly/context fence 确认修改。
-- 真实 Gold / No Fill、Undo/Redo、dirty、save/reopen、readonly、selection invalidation、stale/late、
-  helper disconnect/restart 与 caller/worker timeout均通过；独立 ODF oracle 精确得到 `#ffbf00` /
-  `transparent`。原 Classic 入口、mouse/keyboard/focus/Accessible 与只读禁用也已运行。
-- exact-source 注册 CTest **20/21**（1057.34s），唯一失败为未改动且长期 PARKED 的 Qt Quick Save As
-  picker；Writer Formatting **97/97**，Cell Background 注册测试 PASS。排除该已登记单函数后，完整
-  DPR1/DPR2 Design Lab 各 **124/124**、各 608 captures，report source 均为 `8350f1e` 且零 QML
-  warning。首轮 palette swatch focus 失败保留为负证据，deferred focus 修复后同一严格路径通过。
-- pinned LOK 在 Redo/reopen 后仍把 live cell color 报成 `-1`，command-values 为空；v1 明确为
-  action-only，不伪造当前颜色/checked state。mixed/multi-cell/nested/protected/merged、custom color UI、
-  物理 HiDPI 与 Human Classic 视觉验收为 **DEFERRED / NOT RUN**；完整 Table/Classic/Writer 仍
-  **PARTIAL**。
+- 固定 25.8.3.2 的 table object toolbar、SDI 与 handler 证明三条命令都是无参数的
+  `.uno:CellVertTop` / `.uno:CellVertCenter` / `.uno:CellVertBottom`，分别写入
+  `text::VertOrientation::{NONE,CENTER,BOTTOM}`。pinned LOK 不发布可靠 CellVert state callback，
+  command-values 也为空，所以 v1 明确为 action-only，不伪造 checked/current alignment。
+- current epoch/cell generation、单层普通 writable cell、native history、readonly、single pending、
+  selection invalidation、stale/late、helper disconnect/restart、caller/worker timeout 与 raw UNO 拒绝均在
+  session/helper 双层校验。真实 Center / Bottom、Undo/Redo、dirty、save/reopen 与独立 ODF oracle 通过；
+  readonly 返回 false 且 history/dirty 不变。
+- 相关 precommit gate **6/6 PASS**。首轮 exact-source 注册 CTest **20/22**（1663.99s）：新 Table
+  Properties 场景暴露测试在窗口 polish 前读取旧 geometry，随后造成共享焦点环境污染；只增加 bounded
+  layout settle 后，exact `e15389a` 的注册 CTest **22/22 PASS**（1118.72s），其中 Writer Formatting
+  **97/97**、Cell Vertical Alignment **4/4**、Design Lab **125/125**。软件 DPR1 完整矩阵
+  **125/125**、623 captures、零 QML warning；软件 DPR2 广矩阵 **124/125** 只复现长期 PARKED 的
+  Qt Quick Save As picker，保留该负证据后排除这一个已由 DPR1 覆盖的函数，其余 **124/124**、
+  612 captures、零 QML warning。
+- 手机 Touch 对话框新增内容后真实溢出的负证据保留；仅将 border preset 在 390 宽度改为两列，最终
+  390×760 与 DPR2 780×1520 均完整可操作。一次探测 staged pyuno 意外生成 Python 3.14 bytecode，runtime
+  manifest 按设计拒绝；精确删除该单个探测产物后 manifest safety 与完整 22-suite gate 均通过，污染失败日志
+  继续保留。exact checkpoint 的 Repository Health 为 **HEALTHY**；历史 Save As qualification 继续
+  **PARKED**，不把它归因于本 Feature。
+- mixed/multi-cell/nested/protected/merged context、可靠 current-state、物理 HiDPI 与 Human Classic 视觉验收
+  为 **DEFERRED / NOT RUN**；完整 Table Properties、Classic 与 Writer 仍 **PARTIAL**。
+
+上一验证应用 source：`8350f1ec9ae435d4213241bf665315abfd405deb`；它在原 Classic
+`Table > Table Properties...` 的有界 dialog 中接通真实 current-cell background。验证记录：
+`.local/table-formatting-preflight-2026-10-16/cell-background/exact-8350f1e/verification.json`（SHA256
+`9e49624a300736accb0e315a1dbbc25f2323b294b645976d50cd2e1b536049a7`）。
 
 上一验证应用 source：`0e8b81a6e893a3062fd2671a87d5f07fb1b1ff48`；它把官方 Classic
 `Table > Table Properties...` 的有界 Borders slice 接到 typed API。验证记录：
@@ -187,13 +201,14 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer table formatting becomes genuinely usable（PARTIAL）。**
 
-**刚完成 Feature：Table Cell Background bounded current-cell v1 DONE。** 官方 120 色 palette 与
-No Fill、typed/native guard、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper 与原 Classic
-Table Properties 入口已闭合。当前颜色在 Redo/reopen 后的 LOK state 不可靠，因此 UI 保持 action-only；
-不把这一限制伪装成完整 Table Properties。Strategic re-plan 选择 **cell vertical alignment native
-contract preflight** 为下一最高价值 READY：官方 table object toolbar 明确包含 Top/Center/Bottom，且这项
-新的 0→70 格式能力不依赖 Merge Undo blocker；先验证 native checked/enabled、history、readonly 和
-save/reopen，再决定最小 typed slice。
+**刚完成 Feature：Cell vertical alignment bounded current-cell v1 DONE。** 官方 Top / Center / Bottom
+无参数命令、typed/native guard、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper 与原 Classic
+Table Properties 入口已闭合。LOK 不发布可靠 current state，因此 UI 保持 action-only；没有把三个动作伪装成
+checked group。Borders、Cell Background 与 Vertical Alignment 现在组成 bounded current-cell Table
+Properties Product Batch；完整 dialog 与复杂选区仍 PARTIAL。按 Human 插入的 bounded maintenance，下一项先完成
+**same-machine Classic visual-reference preflight**；随后产品队列重回 Table formatting，并优先预检官方
+Optimal Row Height / Optimal Column Width 的无参数 native contract。固定 Reviewer Product Batch 复核为
+**REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -511,6 +526,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
 | DEFERRED P2 | Table cell background current-color state | direct mutation state 可观察，但 Redo/reopen 后 pinned LOK 回报 `-1` 且 command-values 为空；获得可复现 selection/current-color state 后再增加 checked/current-color UI，当前 action-only v1 不受阻 |
+| DEFERRED P2 | Table cell vertical-alignment current state | pinned LOK 对三条 CellVert 命令不发布 state callback，command-values 为空；获得可复现当前 cell/mixed selection state 后再增加 checked group，当前 action-only v1 不受阻 |
 | DEFERRED | Full Special Character map | bounded typed Unicode/font insertion v1 已闭合；搜索、分类、recent/favorites、glyph fallback 与复杂/保护选区在收益高于新的 0→70 能力时恢复 |
 | DEFERRED | Full Table of Contents / index management | default protected TOC insertion v1 已闭合；高级类型/选项、编辑、更新、删除及复杂/保护上下文在收益高于新的 0→70 能力时恢复 |
 
@@ -579,11 +595,11 @@ locale catalogue、None、词典/拼写/断词继续 PARTIAL/PARKED，不能用�
 补造能力。
 
 Split Cells 已以 source `87756ba` 完成普通用户 v1；Table Borders 已以 source `0e8b81a` 闭合
-八种普通单 cell 预设；Table Cell Background 已以 source `8350f1e` 闭合官方 palette/No Fill、真实
-history/save/readonly/helper 与原 Classic 入口，并支付共享 protocol/session/helper/QML 的 exact-source
-强门禁。三个 Feature 的 90→95 边界均已延期。当前最高 machine-actionable READY 是官方 table object
-toolbar 的 Cell vertical Top/Center/Bottom native contract preflight；只有 checked/enabled、history、readonly
-和 save/reopen 可验证时才实现最小 typed slice。Merge Undo 格式丢失、Print stall、Save As picker、
+八种普通单 cell 预设；Table Cell Background 已以 source `8350f1e` 闭合官方 palette/No Fill；Cell
+Vertical Alignment 又以 source `98c9ad6` 闭合 Top/Center/Bottom、真实 history/save/readonly/helper 与原
+Classic Table Properties 入口。当前 cell/mixed state 等 90→95 边界均已延期。bounded same-machine
+Classic visual-reference preflight 是 Human 插入的当前 maintenance；完成后最高产品 READY 是官方
+Optimal Row Height / Optimal Column Width 的 native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Table
 READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
