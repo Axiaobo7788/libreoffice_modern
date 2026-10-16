@@ -834,3 +834,24 @@ stale/late、selection invalidation、helper crash/restart 与独立 ODF list or
 列表”的 callback，且在只有单一列表时 dispatch Continue 仍会增加 history；因此 v1 只在当前原生 list
 context 中启用该入口，不把其可用性描述成精确的 previous-list 判定。这个 **DEFERRED P2** 精度边界不阻塞
 普通列表连续性工作流；nested/custom/protected list 管理继续 PARTIAL。
+
+### Guarded language status and selection
+
+`setLanguage(scope, language, expectedEpoch, expectedContextGeneration)` 是 bounded common-language v1 的
+唯一 mutation 入口。固定 Writer 25.8.3.2 的菜单资源和 `textsh1.cxx` handler、以及真实 runtime callback
+共同证明命令是 `.uno:LanguageStatus`，参数为精确 `Language:string`，值使用 `Current_`、`Paragraph_` 或
+`Default_` 前缀。generic raw dispatch 在应用和 helper 两层拒绝。当前 v1 只发送已验证的
+`English (USA)`、`French (France)` 与 `Chinese (simplified)`；它不从显示 label 推断任意 locale。
+
+当前选区状态只来自原生 `.uno:LanguageStatus=<label>;<locale>` callback，混合选区使用原生 `*`。
+固定 runtime 对 `getCommandValues(".uno:LanguageStatus")` 返回空结果，因此应用没有用 font catalogue、
+静态语言清单或 fixture 伪造当前 selection value。session/helper 分别要求 current epoch、text-context
+generation、writable native paragraph/caret/selection、已观察的 language state 与单一 pending intent。
+late result 不能满足新的 epoch/context；helper disconnect 清除 in-flight 状态并进入既有恢复保护。
+
+该 Core 对真实 language mutation 返回 `success=false`，所以 boolean receipt 不作为完成证明；只有匹配
+请求后 Undo history 精确增加一条才确认成功。history、paragraph、caret 和 selection 均不变时撤销本 intent，
+歧义 timeout/transport loss 继续保护 dirty/recovery。真实 Writer 流程覆盖 Current/Paragraph/Default、
+Undo/Redo、dirty、save/reopen ODF language/country、readonly 源字节、stale context 与 helper restart；原
+Classic statusbar 和 Tools > Language 层级覆盖 mouse/keyboard/focus/Accessible。完整 locale chooser、None、
+语言包/词典、拼写/断词以及保护或复杂选区继续 **DEFERRED / PARTIAL**。

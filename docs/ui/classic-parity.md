@@ -1474,3 +1474,22 @@ post-Ready 预选失效。所有列表、runtime、render、logic、input、acce
 列表中调用 Continue 仍会增加 history，因此 v1 只承诺当前 native list context 中的有界入口，精确的
 previous-list availability 记为 **DEFERRED P2**。nested/custom/protected list 管理与完整 Writer/Classic
 继续 **PARTIAL**。
+
+### Language status and selection — bounded common v1（2026-10-16）
+
+产品 source `c6bd8964765a90ad1b39fbc23beab141d7bf73ef` 将官方 Classic 状态栏语言项和原
+`Tools > Language > For Selection / For Paragraph / For All Text` 层级接到 typed
+`.uno:LanguageStatus` API。固定 25.8.3.2 菜单 XML、handler 与真实 callback 共同固定了
+`Current_` / `Paragraph_` / `Default_` 前缀和 `Language:string` 参数；generic raw UNO 继续被拒绝。
+当前有界列表为 English (USA)、French (France)、Chinese (simplified)，未将空的 command-values
+结果或字体 catalogue 冒充完整语言清单。
+
+真实 Writer 已覆盖 uniform/mixed native state、三种 scope、Undo/Redo、dirty、save/reopen 的 ODF
+language/country、readonly、stale/late 与 helper crash/restart。原状态栏 popup 与 Classic 菜单的 mouse、
+Return、focus restore、checked/Accessible 和 readonly disabled 已验证。exact-source CTest **17/18**；
+唯一失败为未改动且已 PARKED 的 Qt Quick Save As picker。排除该已登记单函数后，完整 DPR1/DPR2
+Design Lab 各 **122/122**、各 597 captures、零 QML warning；Shared Core Smoke **11/11**。失败日志
+和超时前的负证据均保留，没有重试覆盖。
+
+此处只声明 common-language machine v1。完整 locale 选择器、None、词典/拼写/断词、复杂或保护选区与
+Human Classic 视觉验收仍为 **DEFERRED / PARTIAL**，不能把三种语言扩大成完整 Writer 语言工具。
