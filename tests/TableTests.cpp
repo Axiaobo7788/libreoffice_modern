@@ -399,6 +399,19 @@ private slots:
     QCOMPARE(goldValue["value"].toInt(),0xffbf00);
     QVERIFY(lm::tableCellBackgroundArguments("transparent").isEmpty());
   }
+  void tableCellVerticalAlignmentContract() {
+    QCOMPARE(lm::tableCellVerticalAlignmentUno("top"),
+             QString(".uno:CellVertTop"));
+    QCOMPARE(lm::tableCellVerticalAlignmentUno("center"),
+             QString(".uno:CellVertCenter"));
+    QCOMPARE(lm::tableCellVerticalAlignmentUno("bottom"),
+             QString(".uno:CellVertBottom"));
+    QVERIFY(lm::tableCellVerticalAlignmentUno("middle").isEmpty());
+    QVERIFY(lm::isTableCellVerticalAlignmentCommand(".uno:CellVertTop"));
+    QVERIFY(lm::isTableCellVerticalAlignmentCommand(".uno:CellVertCenter"));
+    QVERIFY(lm::isTableCellVerticalAlignmentCommand(".uno:CellVertBottom"));
+    QVERIFY(!lm::isTableCellVerticalAlignmentCommand(".uno:CenterPara"));
+  }
   void tableCellBackgroundWorkflow() {
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     const auto prefix=work.path()+"/table cell background",source=prefix+" source 中文.odt";
@@ -506,6 +519,114 @@ private slots:
     QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
     QVERIFY(!owned.tableCellBackgroundAvailable());
     QVERIFY(!owned.setTableCellBackground("#ffbf00",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
+  }
+  void tableCellVerticalAlignmentWorkflow() {
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=work.path()+"/table cell vertical alignment",source=prefix+" source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    auto config=lm::RuntimeConfig::discover();config.profile=prefix+" profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),
+        saved(&owned,&lm::DocumentSession::saved),
+        alignments(&owned,&lm::DocumentSession::tableCellVerticalAlignmentFinished);
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    const auto enterTable=[&] {
+      const auto from=results.size();owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration()>0,10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableCellVerticalAlignmentAvailable(),10000);
+    };
+    QVERIFY(!owned.setTableCellVerticalAlignment("center",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+    auto from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));
+    from=results.size();QVERIFY(owned.insertTable(1,1,owned.documentEpoch()));QTRY_VERIFY(receipt(".uno:InsertTable",from));
+    owned.paste("Alignment cell 中文");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("Alignment cell 中文"));
+    const auto baseline=prefix+" baseline.odt",centered=prefix+" center.odt",
+        undone=prefix+" undo.odt",redone=prefix+" redo.odt",
+        reopened=prefix+" reopened.odt",bottom=prefix+" bottom.odt";
+    owned.save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    const auto epoch=owned.documentEpoch(),generation=owned.tableContextGeneration();
+    QVERIFY(!owned.setTableCellVerticalAlignment("middle",epoch,generation));
+    QVERIFY(!owned.setTableCellVerticalAlignment("center",epoch-1,generation));
+    QVERIFY(!owned.setTableCellVerticalAlignment("center",epoch,generation+1));
+    from=results.size();owned.command(".uno:CellVertCenter");
+    QCOMPARE(results.size(),from);QVERIFY(!owned.dirty());
+#ifdef Q_OS_UNIX
+    // A queued native selection invalidates the GUI cell snapshot. The worker
+    // must reject it and release the speculative dirty reservation.
+    auto pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([&]{::kill(pid,SIGCONT);});
+    owned.command(".uno:SelectAll");const auto staleFrom=alignments.size();
+    QVERIFY(owned.setTableCellVerticalAlignment("center",epoch,generation));
+    QVERIFY(owned.tableCellVerticalAlignmentPending() && owned.dirty());
+    QVERIFY(!owned.setTableCellVerticalAlignment("bottom",epoch,generation));
+    QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),staleFrom+1,10000);
+    QVERIFY(!alignments.last()[3].toBool() && !alignments.last()[4].toString().isEmpty());
+    QTRY_VERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+#endif
+    auto requestEpoch=owned.documentEpoch();auto requestGeneration=owned.tableContextGeneration();
+    auto alignmentFrom=alignments.size();QVERIFY(owned.setTableCellVerticalAlignment("center",requestEpoch,requestGeneration));
+    QVERIFY(owned.tableCellVerticalAlignmentPending() && !owned.tableCellVerticalAlignmentAvailable() && owned.dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),alignmentFrom+1,10000);
+    QCOMPARE(alignments.last()[0].toULongLong(),requestEpoch);QCOMPARE(alignments.last()[1].toULongLong(),requestGeneration);
+    QCOMPARE(alignments.last()[2].toString(),QString("center"));QVERIFY(alignments.last()[3].toBool());QVERIFY(alignments.last()[4].toString().isEmpty());
+    auto n=saved.size();owned.save(QUrl::fromLocalFile(centered));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    from=results.size();owned.command(".uno:Undo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo",from),10000);
+    n=saved.size();owned.save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    from=results.size();owned.command(".uno:Redo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo",from),10000);
+    n=saved.size();owned.save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.open(QUrl::fromLocalFile(redone),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    n=saved.size();owned.save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    alignmentFrom=alignments.size();QVERIFY(owned.setTableCellVerticalAlignment("bottom",owned.documentEpoch(),owned.tableContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),alignmentFrom+1,10000);QVERIFY(alignments.last()[3].toBool());
+    n=saved.size();owned.save(QUrl::fromLocalFile(bottom));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--vertical-alignment",fixture,baseline,centered,undone,redone,reopened,bottom});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{baseline,centered,undone,redone,reopened,bottom})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile report(evidence+"/table-cell-vertical-alignment.json");QVERIFY(report.open(QIODevice::WriteOnly));report.write(oracle.readAllStandardOutput());
+    }
+    QCOMPARE(bytes(source),original);
+#ifdef Q_OS_UNIX
+    const auto restart=prefix+" restart.odt",lateRecovery=prefix+" late recovery.odt";
+    QVERIFY(QFile::copy(baseline,restart));QVERIFY(QFile::copy(baseline,lateRecovery));
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeFault=qScopeGuard([&]{::kill(pid,SIGCONT);});const auto faultFrom=alignments.size();
+    QVERIFY(owned.setTableCellVerticalAlignment("center",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(::kill(pid,SIGKILL)==0);resumeFault.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),faultFrom+1,10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired() && !owned.tableCellVerticalAlignmentPending(),10000);
+    QVERIFY(!alignments.last()[3].toBool() && owned.dirty());
+    QSignalSpy protection(&owned,&lm::DocumentSession::protectedAction);owned.close();QCOMPARE(protection.size(),1);
+    owned.open(QUrl::fromLocalFile(restart),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(),30000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeLate=qScopeGuard([&]{::kill(pid,SIGCONT);});const auto lateFrom=alignments.size();
+    QVERIFY(owned.setTableCellVerticalAlignment("center",owned.documentEpoch(),owned.tableContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),lateFrom+1,17000);
+    QVERIFY(!alignments.last()[3].toBool() && alignments.last()[4].toString().contains("timed out"));
+    QVERIFY(!owned.tableCellVerticalAlignmentPending() && !owned.tableCellVerticalAlignmentAvailable() && owned.dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);resumeLate.dismiss();QTest::qWait(1000);QCOMPARE(alignments.size(),lateFrom+1);
+    owned.open(QUrl::fromLocalFile(lateRecovery),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(),20000);enterTable();
+#endif
+    const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes=bytes(readonly);owned.open(QUrl::fromLocalFile(readonly),true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(),20000);
+    from=results.size();owned.command(".uno:JumpToNextTable");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+    QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!owned.tableCellVerticalAlignmentAvailable());
+    QVERIFY(!owned.setTableCellVerticalAlignment("center",owned.documentEpoch(),owned.tableContextGeneration()));
     QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
   void tableBorderWorkflow() {

@@ -1683,7 +1683,8 @@ private slots:
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
     QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),
         borders(session.get(),&lm::DocumentSession::tableBorderFinished),
-        backgrounds(session.get(),&lm::DocumentSession::tableCellBackgroundFinished);
+        backgrounds(session.get(),&lm::DocumentSession::tableCellBackgroundFinished),
+        alignments(session.get(),&lm::DocumentSession::tableCellVerticalAlignmentFinished);
     const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
     const auto cleanup=qScopeGuard([&]{
       if(QTest::currentTestFailed())capture("classic-table-borders-failure");
@@ -1754,6 +1755,45 @@ private slots:
     outer->forceActiveFocus();QTRY_VERIFY(outer->hasActiveFocus());n=borders.size();QTest::keyClick(window,Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(borders.size(),n+1,10000);QVERIFY(borders.last()[3].toBool());
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-border-outer-keyboard");
+    // Pinned LOK mutates the official Top/Center/Bottom commands reliably but
+    // exposes no restorable checked state. Exercise the bounded action-only UI
+    // without presenting any of the three buttons as the current value.
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableCellVerticalAlignmentAvailable(),10000);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *alignTop=findItem("tableCellVerticalAlignment-top"),
+        *alignCenter=findItem("tableCellVerticalAlignment-center"),
+        *alignBottom=findItem("tableCellVerticalAlignment-bottom");
+    for(auto *button:{alignTop,alignCenter,alignBottom}) {
+      QVERIFY(button && button->isVisible() && button->isEnabled());
+      accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
+      QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+      QVERIFY(!accessible->text(QAccessible::Description).isEmpty());
+      QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    }
+    checkLabels(window->contentItem());capture("classic-table-cell-vertical-alignment");
+    n=alignments.size();pressRenderedButton(alignCenter);
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),n+1,10000);
+    QCOMPARE(alignments.last()[2].toString(),QString("center"));
+    QVERIFY(alignments.last()[3].toBool() && alignments.last()[4].toString().isEmpty());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-table-cell-vertical-center");
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableCellVerticalAlignmentAvailable(),10000);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+    QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY(dialog->property("visible").toBool());
+    alignBottom=findItem("tableCellVerticalAlignment-bottom");QVERIFY(alignBottom && alignBottom->isEnabled());
+    alignBottom->forceActiveFocus();QTRY_VERIFY(alignBottom->hasActiveFocus());
+    n=alignments.size();QTest::keyClick(window,Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(alignments.size(),n+1,10000);
+    QCOMPARE(alignments.last()[2].toString(),QString("bottom"));QVERIFY(alignments.last()[3].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    capture("classic-table-cell-vertical-bottom-keyboard");
     // The existing Classic Table Properties entry also exposes the bounded
     // official cell-background slice. It is action-only because pinned LOK
     // cannot reliably restore the selected color after Redo or reopen.
@@ -1795,6 +1835,34 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(backgrounds.size(),n+1,10000);
     QCOMPARE(backgrounds.last()[2].toString(),QString("none"));QVERIFY(backgrounds.last()[3].toBool());
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-cell-background-no-fill-keyboard");
+    configure(1,2,true,true,"zh");window->resize(390,760);QTest::qWait(20);
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableCellVerticalAlignmentAvailable(),10000);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(dialog->property("y").toDouble()>=0);
+    QVERIFY(dialog->property("y").toDouble()+dialog->property("height").toDouble()<=window->height());
+    const auto insideWindow=[&](QQuickItem *item) {
+      const auto top=item->mapToScene(QPointF(0,0));
+      const auto bottom=item->mapToScene(QPointF(item->width(),item->height()));
+      return top.x()>=0 && top.y()>=0 && bottom.x()<=window->width() && bottom.y()<=window->height();
+    };
+    for(const auto &name:{"tableCellVerticalAlignment-top","tableCellVerticalAlignment-center",
+                          "tableCellVerticalAlignment-bottom","tableCellBackgroundNone",
+                          "tableCellBackgroundPicker","tablePropertiesCancel"}) {
+      auto *item=findItem(name);QVERIFY2(item,name);QVERIFY2(item->isVisible(),name);QVERIFY2(item->isEnabled(),name);
+      const auto top=item->mapToScene(QPointF(0,0));
+      const auto bottom=item->mapToScene(QPointF(item->width(),item->height()));
+      const auto geometry=QString("%1 top=(%2,%3) bottom=(%4,%5) window=(%6,%7)")
+          .arg(name).arg(top.x()).arg(top.y()).arg(bottom.x()).arg(bottom.y())
+          .arg(window->width()).arg(window->height());
+      QVERIFY2(insideWindow(item),qPrintable(geometry));
+    }
+    checkLabels(window->contentItem());capture("classic-table-properties-phone-touch");
+    pressRenderedButton(findItem("tablePropertiesCancel"));
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     QCOMPARE(bytes(source),original);
     const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
     readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});

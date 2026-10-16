@@ -312,6 +312,26 @@ void LibreOfficeEngine::setTableCellBackground(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::setTableCellVerticalAlignment(
+    const QString &alignment, const QString &expectedText, int cursor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Cell vertical alignment rejected before mutation: stale document");
+    emit tableCellVerticalAlignmentResult(
+        epoch, intent, contextGeneration, alignment, false,
+        "The document changed before cell vertical alignment");
+    return;
+  }
+  send(Message::SetTableCellVerticalAlignment,
+       {{"alignment", alignment}, {"text", expectedText},
+        {"cursor", cursor}, {"row", row}, {"column", column},
+        {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
@@ -814,6 +834,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("color").toString(),
         p.value("applied").toBool(), p.value("error").toString());
+    break;
+  case Message::SetTableCellVerticalAlignmentResult:
+    emit tableCellVerticalAlignmentResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("alignment").toString(), p.value("applied").toBool(),
+        p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),

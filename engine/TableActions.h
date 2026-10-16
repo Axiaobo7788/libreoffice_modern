@@ -116,6 +116,22 @@ inline QByteArray tableCellBackgroundArguments(const QString &input) {
        QJsonObject{{"type", "long"}, {"value", color}}}})
       .toJson(QJsonDocument::Compact);
 }
+// Writer 25.8.3.2 maps these argument-free slots directly to
+// text::VertOrientation::{NONE,CENTER,BOTTOM}. Pinned LOK does not expose
+// their current bool state, so this helper validates dispatch identity only.
+inline QString tableCellVerticalAlignmentUno(const QString &alignment) {
+  if (alignment == "top")
+    return ".uno:CellVertTop";
+  if (alignment == "center")
+    return ".uno:CellVertCenter";
+  if (alignment == "bottom")
+    return ".uno:CellVertBottom";
+  return {};
+}
+inline bool isTableCellVerticalAlignmentCommand(const QString &uno) {
+  return uno == ".uno:CellVertTop" || uno == ".uno:CellVertCenter" ||
+         uno == ".uno:CellVertBottom";
+}
 inline bool isTableMutationStateCommand(const QString &uno) {
   return isTableStructureCommand(uno) || isSplitTableCellCommand(uno);
 }

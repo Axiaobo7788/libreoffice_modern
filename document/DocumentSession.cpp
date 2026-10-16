@@ -249,6 +249,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableCellBackgroundFinished(epoch, generation, color, false,
                                      m_tableCellBackgroundError);
   });
+  m_tableCellVerticalAlignmentDeadline = new QTimer(this);
+  m_tableCellVerticalAlignmentDeadline->setSingleShot(true);
+  connect(m_tableCellVerticalAlignmentDeadline, &QTimer::timeout, this,
+          [this] {
+            if (!m_pendingTableCellVerticalAlignmentIntent)
+              return;
+            const auto epoch = m_epoch;
+            const auto generation =
+                m_pendingTableCellVerticalAlignmentContextGeneration;
+            const auto alignment = m_pendingTableCellVerticalAlignment;
+            m_pendingTableCellVerticalAlignmentIntent =
+                m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+            m_pendingTableCellVerticalAlignment.clear();
+            m_tableCellVerticalAlignmentBlocked = true;
+            m_tableCellVerticalAlignmentError = m_error =
+                "Cell vertical alignment timed out; reopen before retrying. Unsaved state remains protected";
+            emit changed();
+            emit tableCellVerticalAlignmentFinished(
+                epoch, generation, alignment, false,
+                m_tableCellVerticalAlignmentError);
+          });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -558,6 +579,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTableCellBackgroundColor.clear();
             m_tableCellBackgroundBlocked = true;
             m_tableCellBackgroundError = error;
+            const auto tableCellVerticalAlignmentIntent =
+                m_pendingTableCellVerticalAlignmentIntent;
+            const auto tableCellVerticalAlignmentGeneration =
+                m_pendingTableCellVerticalAlignmentContextGeneration;
+            const auto tableCellVerticalAlignment =
+                m_pendingTableCellVerticalAlignment;
+            m_tableCellVerticalAlignmentDeadline->stop();
+            m_pendingTableCellVerticalAlignmentIntent =
+                m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+            m_pendingTableCellVerticalAlignment.clear();
+            m_tableCellVerticalAlignmentBlocked = true;
+            m_tableCellVerticalAlignmentError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -626,6 +659,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit tableCellBackgroundFinished(
                   epoch, tableCellBackgroundGeneration,
                   tableCellBackgroundColor, false, error);
+            if (tableCellVerticalAlignmentIntent)
+              emit tableCellVerticalAlignmentFinished(
+                  epoch, tableCellVerticalAlignmentGeneration,
+                  tableCellVerticalAlignment, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -1067,6 +1104,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 epoch, generation, color, applied && problem.isEmpty(),
                 problem);
           });
+  connect(
+      m_engine, &LibreOfficeEngine::tableCellVerticalAlignmentResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &alignment, bool applied, const QString &error) {
+        if (epoch != m_epoch ||
+            intent != m_pendingTableCellVerticalAlignmentIntent ||
+            generation !=
+                m_pendingTableCellVerticalAlignmentContextGeneration ||
+            alignment != m_pendingTableCellVerticalAlignment)
+          return;
+        const bool valid = error.size() <= 4096 &&
+            ((applied && error.isEmpty()) ||
+             (!applied && !error.isEmpty()));
+        const QString problem = valid
+            ? error
+            : QStringLiteral("Malformed cell vertical-alignment result");
+        m_tableCellVerticalAlignmentDeadline->stop();
+        m_pendingTableCellVerticalAlignmentIntent =
+            m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+        m_pendingTableCellVerticalAlignment.clear();
+        m_tableCellVerticalAlignmentError = m_error = problem;
+        m_tableCellVerticalAlignmentBlocked = problem.startsWith("Malformed") ||
+            problem.contains("timed out") ||
+            problem.contains("did not confirm");
+        if (applied && problem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_validatedHistoryBoundary = true;
+        }
+        emit changed();
+        emit tableCellVerticalAlignmentFinished(
+            epoch, generation, alignment,
+            applied && problem.isEmpty(), problem);
+      });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -1992,6 +2062,12 @@ void DocumentSession::resetDocument() {
   m_pendingTableCellBackgroundColor.clear();
   m_tableCellBackgroundBlocked = false;
   m_tableCellBackgroundError.clear();
+  m_tableCellVerticalAlignmentDeadline->stop();
+  m_pendingTableCellVerticalAlignmentIntent =
+      m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+  m_pendingTableCellVerticalAlignment.clear();
+  m_tableCellVerticalAlignmentBlocked = false;
+  m_tableCellVerticalAlignmentError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -2447,6 +2523,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (isTableCellVerticalAlignmentCommand(uno)) {
+    m_tableCellVerticalAlignmentError = m_error =
+        "Use the typed cell vertical-alignment API; raw dispatch is unavailable";
+    emit changed();
+    return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
@@ -2829,6 +2911,78 @@ bool DocumentSession::setTableCellBackground(
         m_engine->setTableCellBackground(
             color, context, cursor, row, column, rows, columns, generation,
             epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::tableCellVerticalAlignmentAvailable() const {
+  // Pinned LOK exposes no bool state callback/command-values for the three
+  // official slots. SplitCell's enabled payload plus the revalidated ordinary
+  // cell identity is the conservative availability contract; v1 is action-only.
+  return m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_tableCellVerticalAlignmentBlocked &&
+      !tableCellVerticalAlignmentPending() && m_tableContextValid &&
+      m_tableContextGeneration && m_contextNoSelection &&
+      tableInsertionAvailable();
+}
+bool DocumentSession::setTableCellVerticalAlignment(
+    const QString &alignment, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto uno = tableCellVerticalAlignmentUno(alignment);
+  const auto reject = [&](const QString &reason) {
+    m_tableCellVerticalAlignmentError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (uno.isEmpty())
+    return reject(
+        "Cell vertical alignment requires Top, Center, or Bottom");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_tableContextGeneration ||
+      !tableCellVerticalAlignmentAvailable() || m_contextText.size() > 65536)
+    return reject(
+        "Cell vertical alignment requires the current writable ordinary table cell; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableCellVerticalAlignmentIntent = reservation;
+  m_pendingTableCellVerticalAlignmentContextGeneration = generation;
+  m_pendingTableCellVerticalAlignment = alignment;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingTableCellVerticalAlignmentIntent != reservation)
+    return false;
+  m_pendingTableCellVerticalAlignmentIntent = intent;
+  m_tableCellVerticalAlignmentError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_pendingTableCellVerticalAlignmentIntent || !m_ready ||
+      m_readOnly) {
+    if (epoch == m_epoch &&
+        intent == m_pendingTableCellVerticalAlignmentIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableCellVerticalAlignmentIntent =
+          m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+      m_pendingTableCellVerticalAlignment.clear();
+      m_tableCellVerticalAlignmentError = m_error =
+          "The table cell changed before vertical alignment was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableCellVerticalAlignmentDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, alignment, context, cursor, row, column, rows, columns,
+       generation, epoch, intent] {
+        m_engine->setTableCellVerticalAlignment(
+            alignment, context, cursor, row, column, rows, columns,
+            generation, epoch, intent);
       });
   return true;
 }

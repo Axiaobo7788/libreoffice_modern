@@ -153,6 +153,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableCellBackground(
         "Cell Background timed out; unsaved state remains protected");
   });
+  m_tableCellVerticalAlignmentDeadline = new QTimer(this);
+  m_tableCellVerticalAlignmentDeadline->setSingleShot(true);
+  connect(m_tableCellVerticalAlignmentDeadline, &QTimer::timeout, this,
+          [this] {
+            finishTableCellVerticalAlignment(
+                "Cell vertical alignment timed out; reopen before retrying. Unsaved state remains protected");
+          });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
@@ -614,6 +621,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableCellBackgroundIntent == intent)
                   worker->finishTableCellBackground();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableCellVerticalAlignmentIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        tableCellVerticalAlignmentUno(
+            c->engine->m_tableCellVerticalAlignment)) {
+      if (!result.value("success").isBool()) {
+        c->engine->finishTableCellVerticalAlignment(
+            "LibreOffice returned a malformed cell vertical-alignment receipt; unsaved state remains protected");
+      } else {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableCellVerticalAlignmentIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableCellVerticalAlignmentIntent == intent)
+                  worker->finishTableCellVerticalAlignment();
               });
             });
       }
@@ -1438,6 +1469,15 @@ void LibreOfficeWorker::close() {
       m_tableCellBackgroundCursorBefore =
           m_tableCellBackgroundSelectionBefore = -1;
   m_tableCellBackgroundParagraphBefore.clear();
+  m_tableCellVerticalAlignmentDeadline->stop();
+  m_tableCellVerticalAlignment.clear();
+  m_tableCellVerticalAlignmentIntent =
+      m_tableCellVerticalAlignmentContextGeneration = 0;
+  m_tableCellVerticalAlignmentUndoBefore =
+      m_tableCellVerticalAlignmentRedoBefore =
+          m_tableCellVerticalAlignmentCursorBefore =
+              m_tableCellVerticalAlignmentSelectionBefore = -1;
+  m_tableCellVerticalAlignmentParagraphBefore.clear();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -3995,6 +4035,7 @@ void LibreOfficeWorker::setTableBorder(
   const auto arguments = tableBorderArguments(preset);
   if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
       m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      m_tableCellVerticalAlignmentIntent ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -4094,6 +4135,7 @@ void LibreOfficeWorker::setTableCellBackground(
   const auto arguments = tableCellBackgroundArguments(color);
   if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
       m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      m_tableCellVerticalAlignmentIntent ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -4178,6 +4220,112 @@ void LibreOfficeWorker::finishTableCellBackground(const QString &failure) {
   m_tableCellBackgroundParagraphBefore.clear();
   emit tableCellBackgroundResult(epoch, intent, generation, color, applied,
                                  error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::setTableCellVerticalAlignment(
+    const QString &alignment, const QString &expected, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto uno = tableCellVerticalAlignmentUno(alignment);
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Cell vertical alignment rejected before mutation");
+    emit tableCellVerticalAlignmentResult(
+        epoch, intent, contextGeneration, alignment, false, reason);
+  };
+  auto *d = m_document.get();
+  if (!d || !intent || !contextGeneration || uno.isEmpty() ||
+      m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      m_tableCellVerticalAlignmentIntent ||
+      contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 1 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    reject(
+        "Cell vertical alignment requires the current ordinary single-level table cell");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Cell vertical alignment could not establish native history state");
+    return;
+  }
+  m_tableCellVerticalAlignment = alignment;
+  m_tableCellVerticalAlignmentIntent = intent;
+  m_tableCellVerticalAlignmentContextGeneration = contextGeneration;
+  m_tableCellVerticalAlignmentUndoBefore = undoBefore;
+  m_tableCellVerticalAlignmentRedoBefore = redoBefore;
+  m_tableCellVerticalAlignmentParagraphBefore = paragraphSnapshot();
+  m_tableCellVerticalAlignmentCursorBefore =
+      d->pClass->getA11yCaretPosition(d);
+  m_tableCellVerticalAlignmentSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_tableCellVerticalAlignmentDeadline->start(15000);
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishTableCellVerticalAlignment(
+    const QString &failure) {
+  if (!m_tableCellVerticalAlignmentIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableCellVerticalAlignmentIntent;
+  const auto generation = m_tableCellVerticalAlignmentContextGeneration;
+  const auto alignment = m_tableCellVerticalAlignment;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_tableCellVerticalAlignmentUndoBefore >= 0 &&
+      m_tableCellVerticalAlignmentRedoBefore >= 0)
+    applied = historyCount(false) ==
+                  m_tableCellVerticalAlignmentUndoBefore + 1 &&
+        historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Cell vertical-alignment document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableCellVerticalAlignmentUndoBefore &&
+        historyCount(true) == m_tableCellVerticalAlignmentRedoBefore &&
+        paragraphSnapshot() == m_tableCellVerticalAlignmentParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableCellVerticalAlignmentCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableCellVerticalAlignmentSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice left the cell vertical alignment unchanged");
+      if (error.isEmpty())
+        error =
+            "The requested cell vertical alignment is already present or unavailable";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm cell vertical alignment; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_tableCellVerticalAlignmentDeadline->stop();
+  m_tableCellVerticalAlignment.clear();
+  m_tableCellVerticalAlignmentIntent =
+      m_tableCellVerticalAlignmentContextGeneration = 0;
+  m_tableCellVerticalAlignmentUndoBefore =
+      m_tableCellVerticalAlignmentRedoBefore =
+          m_tableCellVerticalAlignmentCursorBefore =
+              m_tableCellVerticalAlignmentSelectionBefore = -1;
+  m_tableCellVerticalAlignmentParagraphBefore.clear();
+  emit tableCellVerticalAlignmentResult(epoch, intent, generation, alignment,
+                                        applied, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,

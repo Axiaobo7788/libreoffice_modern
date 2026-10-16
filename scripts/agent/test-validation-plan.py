@@ -115,7 +115,7 @@ class PlannerTests(unittest.TestCase):
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
-        self.assertEqual(len(registered), 21)
+        self.assertEqual(len(registered), 22)
         self.assertEqual(registered['image-wrap'], 'image-tests')
         self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
         self.assertIn('imageWrapWorkflow', targets['image-tests']['functions'])
@@ -125,6 +125,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-split'], 'table-tests')
         self.assertEqual(registered['table-borders'], 'table-tests')
         self.assertEqual(registered['table-cell-background'], 'table-tests')
+        self.assertEqual(registered['table-cell-vertical-alignment'], 'table-tests')
         self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectCellRowColumnWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectTableWorkflow', targets['table-tests']['functions'])
@@ -133,6 +134,8 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('tableBorderWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableCellBackgroundArguments', targets['table-tests']['functions'])
         self.assertIn('tableCellBackgroundWorkflow', targets['table-tests']['functions'])
+        self.assertIn('tableCellVerticalAlignmentContract', targets['table-tests']['functions'])
+        self.assertIn('tableCellVerticalAlignmentWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableStructureWorkflow', targets['table-tests']['functions'])
         self.assertEqual(registered['foundation-input'], 'input-tests')
         self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])

@@ -124,6 +124,7 @@ LmApplicationWindow {
         tableBorderDialog.preset = ""
         tableBorderDialog.operation = ""
         tableBorderDialog.backgroundColor = ""
+        tableBorderDialog.verticalAlignment = ""
         tableBorderDialog.open()
     }
     function requestBookmarkInsertion() {
@@ -398,6 +399,17 @@ LmApplicationWindow {
                     || epoch !== tableBorderDialog.requestEpoch
                     || contextGeneration !== tableBorderDialog.requestContextGeneration
                     || color !== tableBorderDialog.backgroundColor) return
+            tableBorderDialog.waiting = false
+            tableBorderDialog.problem = error
+            if (applied) tableBorderDialog.close()
+        }
+        function onTableCellVerticalAlignmentFinished(
+            epoch, contextGeneration, alignment, applied, error) {
+            if (!tableBorderDialog.visible || !tableBorderDialog.waiting
+                    || tableBorderDialog.operation !== "alignment"
+                    || epoch !== tableBorderDialog.requestEpoch
+                    || contextGeneration !== tableBorderDialog.requestContextGeneration
+                    || alignment !== tableBorderDialog.verticalAlignment) return
             tableBorderDialog.waiting = false
             tableBorderDialog.problem = error
             if (applied) tableBorderDialog.close()
@@ -1244,6 +1256,7 @@ LmApplicationWindow {
         property string preset: ""
         property string operation: ""
         property string backgroundColor: ""
+        property string verticalAlignment: ""
         readonly property var presets: [
             { id: "none", en: "None", zh: "无" },
             { id: "left", en: "Left", zh: "左边框" },
@@ -1268,6 +1281,7 @@ LmApplicationWindow {
             preset = ""
             operation = ""
             backgroundColor = ""
+            verticalAlignment = ""
             root.restoreSaveAsFocus()
         }
         function submit(nextPreset) {
@@ -1296,6 +1310,17 @@ LmApplicationWindow {
             if (!waiting) problem = documentSession.tableCellBackgroundError
             if (waiting) tableCellBackgroundPopup.close()
         }
+        function submitVerticalAlignment(nextAlignment) {
+            if (waiting || requestEpoch !== documentSession.documentEpoch
+                    || requestContextGeneration !== documentSession.tableContextGeneration
+                    || !documentSession.tableCellVerticalAlignmentAvailable) return
+            operation = "alignment"
+            verticalAlignment = nextAlignment
+            waiting = documentSession.setTableCellVerticalAlignment(
+                verticalAlignment, requestEpoch, requestContextGeneration)
+            if (!waiting)
+                problem = documentSession.tableCellVerticalAlignmentError
+        }
         ColumnLayout {
             width: parent.width
             spacing: LmTheme.spacing
@@ -1313,7 +1338,7 @@ LmApplicationWindow {
             }
             GridLayout {
                 Layout.fillWidth: true
-                columns: root.phone ? 1 : 2
+                columns: 2
                 columnSpacing: LmTheme.spacing
                 rowSpacing: LmTheme.spacing
                 Repeater {
@@ -1331,6 +1356,48 @@ LmApplicationWindow {
                         Accessible.name: LmTheme.tr(modelData.en + " border arrangement",
                                                    modelData.zh + "排列")
                         onClicked: tableBorderDialog.submit(modelData.id)
+                    }
+                }
+            }
+            Text {
+                text: LmTheme.tr("Cell vertical alignment", "单元格垂直对齐")
+                color: LmTheme.text
+                font.bold: true
+            }
+            Text {
+                Layout.fillWidth: true
+                text: LmTheme.tr(
+                    "Align content to the top, center, or bottom of the current cell.",
+                    "将内容与当前单元格的顶部、居中或底部对齐。")
+                color: LmTheme.muted
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                Repeater {
+                    model: [
+                        { id: "top", en: "Top", zh: "顶部" },
+                        { id: "center", en: "Center", zh: "居中" },
+                        { id: "bottom", en: "Bottom", zh: "底部" }
+                    ]
+                    LmButton {
+                        required property var modelData
+                        objectName: "tableCellVerticalAlignment-" + modelData.id
+                        Layout.fillWidth: true
+                        text: LmTheme.tr(modelData.en, modelData.zh)
+                        enabled: !tableBorderDialog.waiting
+                                 && tableBorderDialog.requestEpoch === documentSession.documentEpoch
+                                 && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
+                                 && documentSession.tableCellVerticalAlignmentAvailable
+                        Accessible.name: LmTheme.tr(
+                            modelData.en + " cell vertical alignment",
+                            "单元格垂直对齐" + modelData.zh)
+                        Accessible.description: LmTheme.tr(
+                            "Applies an official Writer cell vertical-alignment action; current checked state is unavailable",
+                            "应用 Writer 官方单元格垂直对齐操作；当前选中状态不可用")
+                        onClicked: tableBorderDialog.submitVerticalAlignment(
+                            modelData.id)
                     }
                 }
             }

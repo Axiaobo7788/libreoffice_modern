@@ -102,6 +102,10 @@ public:
       const QString &color, const QString &expectedText, int cursor, int row,
       int column, int rows, int columns, quint64 contextGeneration,
       quint64 epoch, quint64 intent);
+  void setTableCellVerticalAlignment(
+      const QString &alignment, const QString &expectedText, int cursor,
+      int row, int column, int rows, int columns,
+      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -157,6 +161,9 @@ signals:
   void tableCellBackgroundResult(quint64 epoch, quint64 intent,
                                  quint64 contextGeneration, QString color,
                                  bool applied, QString error);
+  void tableCellVerticalAlignmentResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QString alignment, bool applied, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -314,6 +321,16 @@ private:
   int m_tableCellBackgroundSelectionBefore = -1;
   QByteArray m_tableCellBackgroundParagraphBefore;
   QTimer *m_tableCellBackgroundDeadline = nullptr;
+  void finishTableCellVerticalAlignment(const QString &error = {});
+  QString m_tableCellVerticalAlignment;
+  quint64 m_tableCellVerticalAlignmentIntent = 0;
+  quint64 m_tableCellVerticalAlignmentContextGeneration = 0;
+  int m_tableCellVerticalAlignmentUndoBefore = -1;
+  int m_tableCellVerticalAlignmentRedoBefore = -1;
+  int m_tableCellVerticalAlignmentCursorBefore = -1;
+  int m_tableCellVerticalAlignmentSelectionBefore = -1;
+  QByteArray m_tableCellVerticalAlignmentParagraphBefore;
+  QTimer *m_tableCellVerticalAlignmentDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

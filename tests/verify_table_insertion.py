@@ -48,6 +48,22 @@ if args[:1]==['--background']:
  assert content(baseline)==content(undo),'Undo did not restore exact transparent baseline content.xml'
  assert content(colored)==content(redo)==content(reopened),'Redo/reopen did not preserve exact Gold background content.xml'
  print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 single-cell official Gold/No Fill background mutation with exact ODF Undo/Redo/save/reopen; live current-color state and arbitrary style fidelity are separate','checks':checks},ensure_ascii=False));sys.exit(0)
+if args[:1]==['--vertical-alignment']:
+ source,baseline,centered,undo,redo,reopened,bottom=args[1:];assert len(args)==8
+ def content(path):
+  with ZipFile(path) as z:return z.read('content.xml')
+ def alignments(path):
+  root=E.fromstring(content(path))
+  return [p.get('{'+NS['style']+'}vertical-align') for p in root.findall('.//style:table-cell-properties',NS) if p.get('{'+NS['style']+'}vertical-align') is not None]
+ expected={'baseline':[],'centered':['middle'],'undo':[],'redo':['middle'],'reopened':['middle'],'bottom':['bottom']}
+ paths={'baseline':baseline,'centered':centered,'undo':undo,'redo':redo,'reopened':reopened,'bottom':bottom}
+ checks=[]
+ for name,path in paths.items():
+  values=alignments(path);assert values==expected[name],(name,values,expected[name])
+  checks.append({'file':Path(path).name,'cellVerticalAlignments':values,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+ assert content(baseline)==content(undo),'Undo did not restore exact top-aligned baseline content.xml'
+ assert content(centered)==content(redo)==content(reopened),'Redo/reopen did not preserve exact centered content.xml'
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 single-cell Top/Center/Bottom vertical-alignment mutation with exact ODF Undo/Redo/save/reopen; live checked state and arbitrary table fidelity are separate','checks':checks},ensure_ascii=False));sys.exit(0)
 if args[:1]==['--readonly-copy']:
  source,target=args[1:];assert len(args)==3
  with ZipFile(source) as z:

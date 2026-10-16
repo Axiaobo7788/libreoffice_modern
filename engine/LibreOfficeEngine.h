@@ -102,6 +102,10 @@ public:
       const QString &color, const QString &expectedText, int cursor, int row,
       int column, int rows, int columns, quint64 contextGeneration,
       quint64 epoch, quint64 intent);
+  void setTableCellVerticalAlignment(
+      const QString &alignment, const QString &expectedText, int cursor,
+      int row, int column, int rows, int columns,
+      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -157,6 +161,9 @@ signals:
   void tableCellBackgroundResult(quint64 epoch, quint64 intent,
                                  quint64 contextGeneration, QString color,
                                  bool applied, QString error);
+  void tableCellVerticalAlignmentResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QString alignment, bool applied, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,

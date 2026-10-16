@@ -45,6 +45,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableCellBackgroundAvailable READ tableCellBackgroundAvailable NOTIFY changed)
   Q_PROPERTY(bool tableCellBackgroundPending READ tableCellBackgroundPending NOTIFY changed)
   Q_PROPERTY(QString tableCellBackgroundError READ tableCellBackgroundError NOTIFY changed)
+  Q_PROPERTY(bool tableCellVerticalAlignmentAvailable READ tableCellVerticalAlignmentAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableCellVerticalAlignmentPending READ tableCellVerticalAlignmentPending NOTIFY changed)
+  Q_PROPERTY(QString tableCellVerticalAlignmentError READ tableCellVerticalAlignmentError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -475,7 +478,8 @@ public:
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
         languageSelectionPending() || splitTableCellPending() ||
-        tableBorderPending() || tableCellBackgroundPending();
+        tableBorderPending() || tableCellBackgroundPending() ||
+        tableCellVerticalAlignmentPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -511,6 +515,16 @@ public:
   }
   QString tableCellBackgroundError() const {
     return m_tableCellBackgroundError;
+  }
+  Q_INVOKABLE bool setTableCellVerticalAlignment(
+      const QString &alignment, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
+  bool tableCellVerticalAlignmentAvailable() const;
+  bool tableCellVerticalAlignmentPending() const {
+    return m_pendingTableCellVerticalAlignmentIntent != 0;
+  }
+  QString tableCellVerticalAlignmentError() const {
+    return m_tableCellVerticalAlignmentError;
   }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
@@ -562,6 +576,9 @@ signals:
   void tableCellBackgroundFinished(quint64 epoch,
                                    quint64 contextGeneration, QString color,
                                    bool applied, QString error);
+  void tableCellVerticalAlignmentFinished(
+      quint64 epoch, quint64 contextGeneration, QString alignment,
+      bool applied, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -806,6 +823,12 @@ private:
   QString m_tableCellBackgroundError;
   bool m_tableCellBackgroundBlocked = false;
   QTimer *m_tableCellBackgroundDeadline = nullptr;
+  quint64 m_pendingTableCellVerticalAlignmentIntent = 0;
+  quint64 m_pendingTableCellVerticalAlignmentContextGeneration = 0;
+  QString m_pendingTableCellVerticalAlignment;
+  QString m_tableCellVerticalAlignmentError;
+  bool m_tableCellVerticalAlignmentBlocked = false;
+  QTimer *m_tableCellVerticalAlignmentDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;
