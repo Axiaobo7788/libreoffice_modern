@@ -107,6 +107,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
   Q_PROPERTY(QString styleCatalogueError READ styleCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool paragraphStyleCreationAvailable READ paragraphStyleCreationAvailable NOTIFY changed)
+  Q_PROPERTY(bool paragraphStyleCreationPending READ paragraphStyleCreationPending NOTIFY changed)
+  Q_PROPERTY(QString paragraphStyleCreationError READ paragraphStyleCreationError NOTIFY changed)
   Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
   Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
   Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
@@ -207,13 +210,24 @@ public:
   QString listActionError() const { return m_listActionError; }
   bool paragraphStyleUpdateAvailable() const {
     return textMutationContextAvailable() && !paragraphStyleUpdatePending() &&
-        !m_paragraphStyleUpdateBlocked && m_contextNoSelection;
+        !paragraphStyleCreationPending() && !m_paragraphStyleUpdateBlocked &&
+        m_contextNoSelection;
   }
   bool paragraphStyleUpdatePending() const {
     return m_pendingParagraphStyleIntent != 0;
   }
   QString paragraphStyleUpdateError() const {
     return m_paragraphStyleUpdateError;
+  }
+  bool paragraphStyleCreationAvailable() const {
+    return paragraphStyleUpdateAvailable() &&
+        !paragraphStyleCreationPending() && !m_paragraphStyleCreationBlocked;
+  }
+  bool paragraphStyleCreationPending() const {
+    return m_pendingParagraphStyleCreationIntent != 0;
+  }
+  QString paragraphStyleCreationError() const {
+    return m_paragraphStyleCreationError;
   }
   bool specialCharacterAvailable() const {
     return textCaseAvailable() && !specialCharacterPending() &&
@@ -379,6 +393,9 @@ public:
   Q_INVOKABLE bool updateParagraphStyle(
       const QString &styleName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
+  Q_INVOKABLE bool createParagraphStyle(
+      const QString &styleName, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
   Q_INVOKABLE bool setLanguage(const QString &scope, const QString &language,
                                quint64 expectedEpoch,
                                quint64 expectedContextGeneration);
@@ -490,7 +507,8 @@ public:
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
-        paragraphStyleUpdatePending() || languageSelectionPending() ||
+        paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
+        languageSelectionPending() ||
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending();
@@ -633,6 +651,10 @@ signals:
                                     quint64 contextGeneration,
                                     QString styleName, bool applied,
                                     QString error);
+  void paragraphStyleCreationFinished(quint64 epoch,
+                                      quint64 contextGeneration,
+                                      QString styleName, bool created,
+                                      QString error);
   void languageSelectionFinished(quint64 epoch, quint64 contextGeneration,
                                  QString scope, QString language, bool applied,
                                  QString error);
@@ -684,6 +706,11 @@ private:
   QString m_pendingParagraphStyle, m_paragraphStyleUpdateError;
   bool m_paragraphStyleUpdateBlocked = false;
   QTimer *m_paragraphStyleDeadline = nullptr;
+  quint64 m_pendingParagraphStyleCreationIntent = 0;
+  quint64 m_pendingParagraphStyleCreationContextGeneration = 0;
+  QString m_pendingParagraphStyleCreation, m_paragraphStyleCreationError;
+  bool m_paragraphStyleCreationBlocked = false;
+  QTimer *m_paragraphStyleCreationDeadline = nullptr;
   quint64 m_pendingLanguageIntent = 0;
   quint64 m_pendingLanguageContextGeneration = 0;
   QString m_pendingLanguageScope, m_pendingLanguageName;

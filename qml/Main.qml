@@ -52,6 +52,8 @@ LmApplicationWindow {
     readonly property bool specialCharacterOpen: specialDialog.visible
     property alias tableOfContentsDialog: tocDialog
     readonly property bool tableOfContentsOpen: tocDialog.visible
+    property alias paragraphStyleCreationDialog: styleCreationDialog
+    readonly property bool paragraphStyleCreationOpen: styleCreationDialog.visible
     property alias commentInsertionDialog: commentDialog
     readonly property bool commentInsertionOpen: commentDialog.visible
     property string exportNotice: ""
@@ -134,6 +136,26 @@ LmApplicationWindow {
         bookmarkDialog.waiting = false; bookmarkDialog.problem = ""
         bookmarkName.text = ""
         bookmarkDialog.open()
+    }
+    function requestParagraphStyleCreation() {
+        const command = commandRegistry.get("writer.createParagraphStyle")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.pdfExportOpen
+                || root.imageInsertionOpen || root.tableInsertionOpen
+                || root.splitTableCellOpen || root.tablePropertiesOpen
+                || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen
+                || root.referenceInsertionOpen || root.commentInsertionOpen
+                || root.goToPageOpen || root.literalReplaceOpen
+                || root.specialCharacterOpen || root.tableOfContentsOpen
+                || root.paragraphStyleCreationOpen || foreignFormat.visible
+                || unsaved.visible) return
+        styleCreationDialog.requestEpoch = documentSession.documentEpoch
+        styleCreationDialog.requestContextGeneration =
+                documentSession.textContextGeneration
+        styleCreationDialog.waiting = false
+        styleCreationDialog.problem = ""
+        styleCreationName.text = ""
+        styleCreationDialog.open()
     }
     function requestHyperlinkInsertion() {
         const command = commandRegistry.get("writer.insertHyperlink")
@@ -268,7 +290,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -281,6 +303,7 @@ LmApplicationWindow {
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onSplitTableCellRequested() { root.requestSplitTableCell() }
         function onTablePropertiesRequested() { root.requestTableProperties() }
+        function onCreateParagraphStyleRequested() { root.requestParagraphStyleCreation() }
         function onInsertBookmarkRequested() { root.requestBookmarkInsertion() }
         function onInsertHyperlinkRequested() { root.requestHyperlinkInsertion() }
         function onInsertReferenceRequested() { root.requestReferenceInsertion() }
@@ -305,7 +328,7 @@ LmApplicationWindow {
         pageNumber.value = documentSession.currentPhysicalPage
         pageDialog.open()
     }
-    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
+    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen && !root.paragraphStyleCreationOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
         const command = commandRegistry.get("edit.find")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
@@ -314,7 +337,7 @@ LmApplicationWindow {
         findBar.focusQuery(epoch)
         Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
     }
-    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready; onActivated: commandRegistry.trigger("edit.find") }
+    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.paragraphStyleCreationOpen; onActivated: commandRegistry.trigger("edit.find") }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -339,6 +362,18 @@ LmApplicationWindow {
             if (!bookmarkDialog.visible || !bookmarkDialog.waiting || epoch !== bookmarkDialog.requestEpoch || name !== bookmarkName.text) return
             bookmarkDialog.waiting = false; bookmarkDialog.problem = error
             if (inserted) bookmarkDialog.close()
+        }
+        function onParagraphStyleCreationFinished(epoch, contextGeneration,
+                                                  styleName, created, error) {
+            if (!styleCreationDialog.visible ||
+                    !styleCreationDialog.waiting ||
+                    epoch !== styleCreationDialog.requestEpoch ||
+                    contextGeneration !==
+                        styleCreationDialog.requestContextGeneration ||
+                    styleName !== styleCreationName.text) return
+            styleCreationDialog.waiting = false
+            styleCreationDialog.problem = error
+            if (created) styleCreationDialog.close()
         }
         function onHyperlinkInsertionFinished(epoch, contextGeneration, text, url, inserted, error) {
             if (!hyperlinkDialog.visible || !hyperlinkDialog.waiting || epoch !== hyperlinkDialog.requestEpoch || contextGeneration !== hyperlinkDialog.requestContextGeneration || text !== hyperlinkText.text || url !== hyperlinkUrl.text) return
@@ -448,6 +483,13 @@ LmApplicationWindow {
             if (root.referenceInsertionOpen && (!documentSession.ready || referenceDialog.requestEpoch !== documentSession.documentEpoch || referenceDialog.requestContextGeneration !== documentSession.textContextGeneration)) referenceDialog.close()
             if (root.specialCharacterOpen && (!documentSession.ready || specialCharacterDialog.requestEpoch !== documentSession.documentEpoch || specialCharacterDialog.requestContextGeneration !== documentSession.textContextGeneration)) specialCharacterDialog.close()
             if (root.tableOfContentsOpen && (!documentSession.ready || tableOfContentsDialog.requestEpoch !== documentSession.documentEpoch || tableOfContentsDialog.requestContextGeneration !== documentSession.textContextGeneration)) tableOfContentsDialog.close()
+            if (root.paragraphStyleCreationOpen &&
+                    (!documentSession.ready ||
+                     (!styleCreationDialog.waiting &&
+                      (styleCreationDialog.requestEpoch !== documentSession.documentEpoch ||
+                       styleCreationDialog.requestContextGeneration !==
+                           documentSession.textContextGeneration))))
+                styleCreationDialog.close()
             if (root.commentInsertionOpen && (!documentSession.ready || commentDialog.requestEpoch !== documentSession.documentEpoch || commentDialog.requestContextGeneration !== documentSession.textContextGeneration)) commentDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
             if (root.imageInsertionOpen && (!documentSession.ready ||
@@ -470,14 +512,14 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
-    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -691,6 +733,90 @@ LmApplicationWindow {
                     onClicked: bookmarkDialog.submit()
                 }
                 LmButton { objectName: "bookmarkInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !bookmarkDialog.waiting; onClicked: bookmarkDialog.close() }
+            }
+        }
+    }
+    LmDialog {
+        id: styleCreationDialog
+        objectName: "paragraphStyleCreationDialog"
+        anchors.centerIn: parent
+        property double requestEpoch: -1
+        property double requestContextGeneration: -1
+        property bool waiting: false
+        property string problem: ""
+        title: LmTheme.tr("New Style from Selection", "从选择新建样式")
+        width: Math.min(440, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: { styleCreationName.forceActiveFocus(); styleCreationName.selectAll() }
+        onClosed: root.restoreSaveAsFocus()
+        function submit() {
+            if (!styleCreationAccept.enabled) return
+            problem = ""
+            waiting = documentSession.createParagraphStyle(
+                        styleCreationName.text, requestEpoch,
+                        requestContextGeneration)
+            if (!waiting) problem = documentSession.paragraphStyleCreationError
+        }
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: styleCreationDialog.visible && styleCreationAccept.enabled &&
+                     root.activeFocusItem === styleCreationName
+            onActivated: styleCreationDialog.submit()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text {
+                text: LmTheme.tr("Style name:", "样式名称：")
+                color: LmTheme.text
+            }
+            TextField {
+                id: styleCreationName
+                objectName: "paragraphStyleCreationName"
+                Layout.fillWidth: true
+                enabled: !styleCreationDialog.waiting
+                maximumLength: 256
+                selectByMouse: true
+                Accessible.name: LmTheme.tr("New paragraph style name", "新段落样式名称")
+                Accessible.description: LmTheme.tr(
+                    "Creates a unique paragraph style from the current paragraph formatting.",
+                    "根据当前段落格式创建唯一的段落样式。")
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: styleCreationDialog.problem !== ""
+                text: styleCreationDialog.problem
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: styleCreationAccept
+                    objectName: "paragraphStyleCreationAccept"
+                    text: LmTheme.tr("Create", "创建")
+                    enabled: !styleCreationDialog.waiting &&
+                             styleCreationDialog.requestEpoch ===
+                                 documentSession.documentEpoch &&
+                             styleCreationDialog.requestContextGeneration ===
+                                 documentSession.textContextGeneration &&
+                             documentSession.paragraphStyleCreationAvailable &&
+                             styleCreationName.text.length > 0 &&
+                             styleCreationName.text ===
+                                 styleCreationName.text.trim() &&
+                             documentSession.paragraphStyles.indexOf(
+                                 styleCreationName.text) < 0 &&
+                             !styleCreationName.inputMethodComposing
+                    onClicked: styleCreationDialog.submit()
+                }
+                LmButton {
+                    objectName: "paragraphStyleCreationCancel"
+                    text: LmTheme.tr("Cancel", "取消")
+                    enabled: !styleCreationDialog.waiting
+                    onClicked: styleCreationDialog.close()
+                }
             }
         }
     }

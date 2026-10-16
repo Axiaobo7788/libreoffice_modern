@@ -6138,6 +6138,148 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-style-update-readonly");
   }
+  void classicParagraphStyleCreationWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned =
+        temporary.path() + "/style creation UI 中文.odt";
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("style update validation.odt"), owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-style-creation-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *button = findItem("tool-writer.createParagraphStyle");
+    auto *action = commands->get("writer.createParagraphStyle");
+    QVERIFY(document && button && action);
+    QTRY_VERIFY(button->isVisible() && button->isEnabled() &&
+                action->enabled &&
+                session->paragraphStyleCreationAvailable());
+    auto *buttonAccessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(buttonAccessible &&
+            buttonAccessible->role() == QAccessible::Button);
+    // WriterCommands.xcu supplies the official compact toolbar label.
+    QCOMPARE(buttonAccessible->text(QAccessible::Name), QString("New"));
+    QVERIFY(!buttonAccessible->state().disabled);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleCreationFinished);
+
+    // The original top-level Styles menu reaches the same typed action.
+    auto *stylesMenu = findItem("classic-menu-5");
+    QVERIFY(stylesMenu);
+    pressRenderedButton(stylesMenu);
+    QQuickItem *menuEntry = nullptr;
+    QTRY_VERIFY((menuEntry = findItem(
+                     "classic-menu-entry-writer.createParagraphStyle")) &&
+                menuEntry->isVisible() && menuEntry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(menuEntry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QCOMPARE(entryAccessible->text(QAccessible::Name), QString("New"));
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    int createIndex = -1;
+    for (int i = 0; i < menuList->property("count").toInt(); ++i) {
+      menuList->setProperty("currentIndex", i);
+      QCoreApplication::processEvents();
+      auto *candidate =
+          menuList->property("currentItem").value<QQuickItem *>();
+      if (candidate && candidate->objectName() ==
+                           "classic-menu-entry-writer.createParagraphStyle") {
+        createIndex = i;
+        break;
+      }
+    }
+    QVERIFY(createIndex >= 0);
+    menuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    auto *dialog =
+        window->findChild<QObject *>("paragraphStyleCreationDialog");
+    QVERIFY(dialog);
+    QTRY_COMPARE(triggered.size(), 1);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *field = findItem("paragraphStyleCreationName");
+    auto *accept = findItem("paragraphStyleCreationAccept");
+    auto *cancel = findItem("paragraphStyleCreationCancel");
+    QVERIFY(field && accept && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                field->hasActiveFocus());
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.createParagraphStyle"));
+    QVERIFY(!accept->isEnabled() && !session->dirty());
+    pressRenderedButton(cancel);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // Toolbar mouse activation, keyboard editing and Return submission
+    // exercise the user-facing dialog while the typed API remains the
+    // mutation owner.
+    pressRenderedButton(button);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                field->hasActiveFocus());
+    QCOMPARE(triggered.size(), 2);
+    auto *fieldAccessible = QAccessible::queryAccessibleInterface(field);
+    QVERIFY(fieldAccessible &&
+            fieldAccessible->role() == QAccessible::EditableText);
+    QCOMPARE(fieldAccessible->text(QAccessible::Name),
+             QString("New paragraph style name"));
+    const auto guardedEpoch = session->documentEpoch();
+    QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_S,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_P,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(session->documentEpoch(), guardedEpoch);
+    QVERIFY(dialog->property("visible").toBool() &&
+            field->hasActiveFocus());
+    for (char ch : QByteArray("LMBodyA"))
+      QTest::keyClick(window, ch);
+    QTRY_VERIFY(!accept->isEnabled());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("LM UI Style"))
+      QTest::keyClick(window, ch);
+    QTRY_VERIFY(accept->isEnabled());
+    capture("classic-style-creation-dialog");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value,
+                 QString("LM UI Style"));
+    QTRY_VERIFY(session->paragraphStyles().contains("LM UI Style"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-style-creation-applied");
+
+    // A document switch invalidates the old request context and readonly
+    // state disables both the original action and its rendered toolbar entry.
+    button->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    session->close(true);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly style update.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!button->isEnabled() && !action->enabled);
+    buttonAccessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(buttonAccessible && buttonAccessible->state().disabled);
+    QVERIFY(!session->dirty());
+    capture("classic-style-creation-readonly");
+  }
   void classicListWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

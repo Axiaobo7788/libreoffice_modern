@@ -227,6 +227,24 @@ int main(int argc, char **argv) {
                 {"styleName", styleName}, {"applied", applied},
                 {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::paragraphStyleCreationResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &styleName, bool created,
+            const QStringList &paragraphStyles, const QString &error) {
+          send(lm::Message::ParagraphStyleCreationResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"styleName", styleName}, {"created", created},
+                {"paragraphStyles", paragraphStyles}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::paragraphStyleCatalogueChanged, &app,
+        [&](quint64 e, const QStringList &paragraphStyles,
+            const QString &error) {
+          send(lm::Message::ParagraphStyleCatalogue, e,
+               {{"paragraphStyles", paragraphStyles}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::languageSelectionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &scope, const QString &language, bool applied,
@@ -595,6 +613,14 @@ int main(int argc, char **argv) {
                 break;
               case Message::UpdateParagraphStyle:
                 worker->updateParagraphStyle(
+                    data.value("styleName").toString(),
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::CreateParagraphStyle:
+                worker->createParagraphStyle(
                     data.value("styleName").toString(),
                     data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),

@@ -3315,6 +3315,153 @@ private slots:
             session->engineProcessId() != firstPid);
 #endif
   }
+  void paragraphStyleCreationWorkflow() {
+    const QString styleName = QStringLiteral("LM New Style 中文");
+    const auto verify = [&](const QString &mode, const QString &path) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS
+                                   "/verify_style_creation.py"),
+                    mode, path});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto savePhase = [&](const QString &phase) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto snapshot = work.path() + "/style-create-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, snapshot));
+      verify(phase, snapshot);
+    };
+
+    open("style update validation.odt");
+    auto *style = commands->get("writer.paragraphStyle");
+    auto *create = commands->get("writer.createParagraphStyle");
+    auto *update = commands->get("writer.updateParagraphStyle");
+    QVERIFY(style && create && update && !create->requiresValue &&
+            create->uno == ".uno:StyleNewByExample");
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_VERIFY(create->enabled &&
+                session->paragraphStyleCreationAvailable());
+    QVERIFY(!session->paragraphStyles().contains(styleName));
+
+    session->command(".uno:StyleNewByExample",
+                     R"({"Param":{"type":"string","value":"unsafe"}})");
+    QTRY_VERIFY(session->error().contains("typed API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->createParagraphStyle("", epoch, generation));
+    QVERIFY(!session->createParagraphStyle(" padded ", epoch, generation));
+    QVERIFY(!session->createParagraphStyle("LMBodyA", epoch, generation));
+    QVERIFY(!session->createParagraphStyle(styleName, epoch - 1, generation));
+    QVERIFY(!session->createParagraphStyle(styleName, epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleCreationFinished);
+    QVERIFY(session->createParagraphStyle(styleName, epoch, generation));
+    QVERIFY(session->paragraphStyleCreationPending() &&
+            !session->paragraphStyleCreationAvailable() &&
+            !create->enabled && !update->enabled);
+    QVERIFY(!session->createParagraphStyle(styleName, epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    barrier();
+    QTRY_COMPARE(style->value, styleName);
+    QTRY_VERIFY(session->paragraphStyles().contains(styleName));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    savePhase("created");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_VERIFY(session->paragraphStyles().contains(styleName));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    savePhase("undo");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(style->value, styleName);
+    QTRY_VERIFY(session->paragraphStyles().contains(styleName));
+    savePhase("redo");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE(style->value, styleName);
+    QVERIFY(session->paragraphStyles().contains(styleName));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->createParagraphStyle(
+        styleName, session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    session->command(".uno:SelectAll");
+    barrier();
+    QTRY_VERIFY(!session->paragraphStyleCreationAvailable() &&
+                !create->enabled);
+    QVERIFY(!session->createParagraphStyle(
+        "Mixed selection style", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly style update.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(!create->enabled &&
+                !session->paragraphStyleCreationAvailable());
+    QVERIFY(!session->createParagraphStyle(
+        "Readonly style", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    const auto recovery = work.path() + "/style-create-recovery.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(create->enabled);
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto failures = finished.size();
+    QVERIFY(session->createParagraphStyle(
+        "Recovery style", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->paragraphStyleCreationPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failures + 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty() &&
+            !session->paragraphStyleCreationPending());
+    const auto fresh = work.path() + "/style-create-fresh.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        fresh));
+    session->open(QUrl::fromLocalFile(fresh), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(create->enabled && !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+#endif
+  }
   void nativeListContract() {
     open();
     QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));

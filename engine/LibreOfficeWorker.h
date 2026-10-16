@@ -48,6 +48,10 @@ public:
                             const QString &expectedText, int cursor,
                             int anchor, quint64 contextGeneration,
                             quint64 epoch, quint64 intent);
+  void createParagraphStyle(const QString &styleName,
+                            const QString &expectedText, int cursor,
+                            int anchor, quint64 contextGeneration,
+                            quint64 epoch, quint64 intent);
   void setLanguage(const QString &scope, const QString &language,
                    const QString &expectedText, int cursor, int anchor,
                    quint64 contextGeneration, quint64 epoch, quint64 intent);
@@ -185,6 +189,13 @@ signals:
                                   quint64 contextGeneration,
                                   QString styleName, bool applied,
                                   QString error);
+  void paragraphStyleCreationResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QString styleName, bool created, QStringList paragraphStyles,
+      QString error);
+  void paragraphStyleCatalogueChanged(quint64 epoch,
+                                      QStringList paragraphStyles,
+                                      QString error);
   void languageSelectionResult(quint64 epoch, quint64 intent,
                                quint64 contextGeneration, QString scope,
                                QString language, bool applied, QString error);
@@ -305,6 +316,17 @@ private:
   int m_paragraphStyleSelectionBefore = -1;
   QByteArray m_paragraphStyleParagraphBefore;
   QTimer *m_paragraphStyleDeadline = nullptr;
+  void finishParagraphStyleCreation(const QString &error = {});
+  void refreshParagraphStyleCatalogue();
+  QString m_pendingParagraphStyleCreation;
+  quint64 m_paragraphStyleCreationIntent = 0;
+  quint64 m_paragraphStyleCreationContextGeneration = 0;
+  int m_paragraphStyleCreationUndoBefore = -1;
+  int m_paragraphStyleCreationRedoBefore = -1;
+  int m_paragraphStyleCreationCursorBefore = -1;
+  int m_paragraphStyleCreationSelectionBefore = -1;
+  QByteArray m_paragraphStyleCreationParagraphBefore;
+  QTimer *m_paragraphStyleCreationDeadline = nullptr;
   void finishLanguageSelection(const QString &error = {});
   QString m_languageScope, m_languageName, m_nativeLanguageStatus;
   quint64 m_languageIntent = 0, m_languageContextGeneration = 0;

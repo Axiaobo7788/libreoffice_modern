@@ -33,6 +33,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.paragraphStyle", "Paragraph style", "style", ".uno:StyleApply", "", "Styles"},
       {"writer.updateParagraphStyle", "Update Style", "styleupdatebyexample",
        ".uno:StyleUpdateByExample", "", "Styles"},
+      {"writer.createParagraphStyle", "New Style", "stylenewbyexample",
+       ".uno:StyleNewByExample", "", "Styles"},
       {"writer.bullets", "Bullets", "bullets", ".uno:DefaultBullet", "", "Paragraph", true},
       {"writer.numbering", "Numbering", "numbering", ".uno:DefaultNumbering", "", "Paragraph", true},
       {"writer.removeList", "No List", "", ".uno:RemoveBullets", "", "Paragraph", true},
@@ -171,7 +173,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -475,6 +477,16 @@ void CommandRegistry::refreshValueAvailability() {
       emit updateStyle->stateChanged();
     }
   }
+  if (auto *createStyle = get("writer.createParagraphStyle")) {
+    const bool enabled = m_session->paragraphStyleCreationAvailable();
+    if (createStyle->enabled != enabled || createStyle->stateObserved ||
+        createStyle->checked || !createStyle->value.isEmpty()) {
+      createStyle->enabled = enabled;
+      createStyle->stateObserved = createStyle->checked = false;
+      createStyle->value.clear();
+      emit createStyle->stateChanged();
+    }
+  }
   // Plain-paragraph width availability is inconsistent in the pinned Core.
   // Keep that path disabled; these identities are verified only for list levels.
   const bool listContext = (get("writer.bullets")->stateObserved && get("writer.bullets")->checked) ||
@@ -580,6 +592,8 @@ void CommandRegistry::execute(Command *c) {
           paragraphStyle->value, m_session->documentEpoch(),
           m_session->textContextGeneration());
   }
+  else if (id == "writer.createParagraphStyle")
+    emit createParagraphStyleRequested();
   else if (id == "writer.insertReference")
     emit insertReferenceRequested();
   else if (id == "writer.insertSpecialCharacter")

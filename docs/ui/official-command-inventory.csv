@@ -459,7 +459,7 @@ menu,/.uno:FormatStylesMenu,22,menuitem,.uno:RomanLowListStyle,Numbering ivx Lis
 menu,/.uno:FormatStylesMenu,23,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatStylesMenu,24,menuitem,.uno:EditStyle,Edit,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EditStyle""}"
 menu,/.uno:FormatStylesMenu,25,menuitem,.uno:StyleUpdateByExample,Update,True,writer.updateParagraphStyle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:StyleUpdateByExample""}"
-menu,/.uno:FormatStylesMenu,26,menuitem,.uno:StyleNewByExample,New,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:StyleNewByExample""}"
+menu,/.uno:FormatStylesMenu,26,menuitem,.uno:StyleNewByExample,New,True,writer.createParagraphStyle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:StyleNewByExample""}"
 menu,/.uno:FormatStylesMenu,27,menuitem,.uno:LoadStyles,Load Styles from Template,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:LoadStyles"", ""style"": ""text""}"
 menu,/.uno:FormatStylesMenu,28,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatStylesMenu,29,menuitem,.uno:DesignerDialog,Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DesignerDialog""}"
@@ -728,7 +728,7 @@ format,,0,toolbaritem,.uno:DesignerDialog,Styles,False,,not-implemented,sw/uicon
 format,,1,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,2,toolbaritem,.uno:StyleApply,Paragraph Style,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleApply""}"
 format,,3,toolbaritem,.uno:StyleUpdateByExample,Update,True,writer.updateParagraphStyle,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleUpdateByExample""}"
-format,,4,toolbaritem,.uno:StyleNewByExample,New,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleNewByExample""}"
+format,,4,toolbaritem,.uno:StyleNewByExample,New,True,writer.createParagraphStyle,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleNewByExample""}"
 format,,5,toolbaritem,.uno:EditStyle,Edit,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:EditStyle"", ""visible"": ""false""}"
 format,,6,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,7,toolbaritem,.uno:CharFontName,Font Name,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CharFontName""}"

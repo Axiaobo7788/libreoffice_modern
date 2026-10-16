@@ -128,6 +128,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit paragraphStyleUpdateFinished(epoch, generation, styleName, false,
                                       m_paragraphStyleUpdateError);
   });
+  m_paragraphStyleCreationDeadline = new QTimer(this);
+  m_paragraphStyleCreationDeadline->setSingleShot(true);
+  connect(m_paragraphStyleCreationDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingParagraphStyleCreationIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingParagraphStyleCreationContextGeneration;
+    const auto styleName = m_pendingParagraphStyleCreation;
+    m_pendingParagraphStyleCreationIntent =
+        m_pendingParagraphStyleCreationContextGeneration = 0;
+    m_pendingParagraphStyleCreation.clear();
+    m_paragraphStyleCreationBlocked = true;
+    m_paragraphStyleCreationError = m_error =
+        "Paragraph-style creation timed out; unsaved state remains protected";
+    emit changed();
+    emit paragraphStyleCreationFinished(
+        epoch, generation, styleName, false, m_paragraphStyleCreationError);
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -509,6 +527,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingParagraphStyle.clear();
             m_paragraphStyleUpdateBlocked = true;
             m_paragraphStyleUpdateError = error;
+            const auto paragraphStyleCreationIntent =
+                m_pendingParagraphStyleCreationIntent;
+            const auto paragraphStyleCreationGeneration =
+                m_pendingParagraphStyleCreationContextGeneration;
+            const auto paragraphStyleCreationName =
+                m_pendingParagraphStyleCreation;
+            m_paragraphStyleCreationDeadline->stop();
+            m_pendingParagraphStyleCreationIntent =
+                m_pendingParagraphStyleCreationContextGeneration = 0;
+            m_pendingParagraphStyleCreation.clear();
+            m_paragraphStyleCreationBlocked = true;
+            m_paragraphStyleCreationError = error;
             const auto languageIntent = m_pendingLanguageIntent;
             const auto languageGeneration =
                 m_pendingLanguageContextGeneration;
@@ -677,6 +707,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit paragraphStyleUpdateFinished(
                   epoch, paragraphStyleGeneration, paragraphStyleName, false,
                   error);
+            if (paragraphStyleCreationIntent)
+              emit paragraphStyleCreationFinished(
+                  epoch, paragraphStyleCreationGeneration,
+                  paragraphStyleCreationName, false, error);
             if (languageIntent)
               emit languageSelectionFinished(
                   epoch, languageGeneration, languageScope, languageName,
@@ -1042,6 +1076,60 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit paragraphStyleUpdateFinished(
                 epoch, generation, styleName,
                 applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::paragraphStyleCreationResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &styleName, bool created,
+                 const QStringList &paragraphStyles, const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingParagraphStyleCreationIntent ||
+                generation != m_pendingParagraphStyleCreationContextGeneration ||
+                styleName != m_pendingParagraphStyleCreation)
+              return;
+            const bool catalogueValid = paragraphStyles.size() <= 8192 &&
+                std::all_of(paragraphStyles.cbegin(), paragraphStyles.cend(),
+                            [](const QString &style) {
+                              return !style.isEmpty() && style.size() <= 256 &&
+                                  !style.contains(QChar::Null) &&
+                                  !style.contains('\n') && !style.contains('\r');
+                            });
+            const bool valid = error.size() <= 4096 &&
+                ((created && error.isEmpty() && catalogueValid &&
+                  paragraphStyles.contains(styleName)) ||
+                 (!created && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed paragraph-style creation result");
+            m_paragraphStyleCreationDeadline->stop();
+            m_pendingParagraphStyleCreationIntent =
+                m_pendingParagraphStyleCreationContextGeneration = 0;
+            m_pendingParagraphStyleCreation.clear();
+            m_paragraphStyleCreationError = m_error = problem;
+            m_paragraphStyleCreationBlocked =
+                problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (created && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_paragraphStyles = paragraphStyles;
+              m_styleCatalogueError.clear();
+            }
+            emit changed();
+            emit paragraphStyleCreationFinished(
+                epoch, generation, styleName,
+                created && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::paragraphStyleCatalogueChanged, this,
+          [this](quint64 epoch, const QStringList &paragraphStyles,
+                 const QString &error) {
+            if (epoch != m_epoch || !m_ready || error.size() > 4096 ||
+                paragraphStyles.size() > 8192)
+              return;
+            m_styleCatalogueError = error;
+            if (error.isEmpty())
+              m_paragraphStyles = paragraphStyles;
+            emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::languageSelectionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1649,6 +1737,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_redlineDecisionError = m_error = reason;
             if (intent == m_pendingParagraphStyleIntent)
               m_paragraphStyleUpdateError = m_error = reason;
+            if (intent == m_pendingParagraphStyleCreationIntent)
+              m_paragraphStyleCreationError = m_error = reason;
             if (intent == m_literalReplaceIntent)
               m_literalReplaceError = m_error = reason;
             m_dirtyReason = reason;
@@ -2092,6 +2182,12 @@ void DocumentSession::resetDocument() {
   m_pendingParagraphStyle.clear();
   m_paragraphStyleUpdateError.clear();
   m_paragraphStyleUpdateBlocked = false;
+  m_paragraphStyleCreationDeadline->stop();
+  m_pendingParagraphStyleCreationIntent =
+      m_pendingParagraphStyleCreationContextGeneration = 0;
+  m_pendingParagraphStyleCreation.clear();
+  m_paragraphStyleCreationError.clear();
+  m_paragraphStyleCreationBlocked = false;
   m_languageDeadline->stop();
   m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
   m_pendingLanguageScope.clear();
@@ -2182,7 +2278,8 @@ DocumentSession::commandSemantics(const QString &uno) {
       uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
       uno == ".uno:Color" || uno == ".uno:ChangeCaseToUpper" ||
       uno == ".uno:ChangeCaseToLower" ||
-      uno == ".uno:StyleUpdateByExample")
+      uno == ".uno:StyleUpdateByExample" ||
+      uno == ".uno:StyleNewByExample")
     return Mutating;
   return Conditional;
 }
@@ -2583,6 +2680,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:StyleUpdateByExample") {
     m_paragraphStyleUpdateError = m_error =
         "Paragraph-style update requires the typed API";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:StyleNewByExample") {
+    m_paragraphStyleCreationError = m_error =
+        "Paragraph-style creation requires the typed API";
     emit changed();
     return;
   }
@@ -3448,6 +3551,66 @@ bool DocumentSession::updateParagraphStyle(
       m_engine,
       [this, styleName, context, cursor, anchor, generation, epoch, intent] {
         m_engine->updateParagraphStyle(
+            styleName, context, cursor, anchor, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::createParagraphStyle(
+    const QString &styleName, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_paragraphStyleCreationError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (styleName != styleName.trimmed() || styleName.isEmpty() ||
+      styleName.size() > 256 || styleName.contains(QChar::Null) ||
+      styleName.contains('\n') || styleName.contains('\r'))
+    return reject("Invalid paragraph style name");
+  if (m_paragraphStyles.contains(styleName))
+    return reject("A paragraph style with this name already exists");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !paragraphStyleCreationAvailable())
+    return reject(
+        "New Style requires the current writable paragraph; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingParagraphStyleCreationIntent = reservation;
+  m_pendingParagraphStyleCreationContextGeneration = generation;
+  m_pendingParagraphStyleCreation = styleName;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingParagraphStyleCreationIntent != reservation)
+    return false;
+  m_pendingParagraphStyleCreationIntent = intent;
+  m_paragraphStyleCreationError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingParagraphStyleCreationIntent || !m_ready ||
+      m_readOnly) {
+    if (epoch == m_epoch &&
+        intent == m_pendingParagraphStyleCreationIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingParagraphStyleCreationIntent =
+          m_pendingParagraphStyleCreationContextGeneration = 0;
+      m_pendingParagraphStyleCreation.clear();
+      m_paragraphStyleCreationError = m_error =
+          "The paragraph context changed before New Style was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_paragraphStyleCreationDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, styleName, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->createParagraphStyle(
             styleName, context, cursor, anchor, generation, epoch, intent);
       });
   return true;

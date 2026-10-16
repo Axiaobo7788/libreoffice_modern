@@ -505,6 +505,23 @@ void LibreOfficeEngine::updateParagraphStyle(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::createParagraphStyle(
+    const QString &styleName, const QString &expectedText, int cursor,
+    int anchor, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style creation rejected before mutation: stale document");
+    emit paragraphStyleCreationResult(
+        epoch, intent, contextGeneration, styleName, false, {},
+        "The document changed before the paragraph style was created");
+    return;
+  }
+  send(Message::CreateParagraphStyle,
+       {{"styleName", styleName}, {"text", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::setLanguage(
     const QString &scope, const QString &language, const QString &expectedText,
     int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
@@ -897,6 +914,19 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(),
         p.value("styleName").toString(), p.value("applied").toBool(),
+        p.value("error").toString());
+    break;
+  case Message::ParagraphStyleCreationResult:
+    emit paragraphStyleCreationResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("styleName").toString(), p.value("created").toBool(),
+        p.value("paragraphStyles").toStringList(),
+        p.value("error").toString());
+    break;
+  case Message::ParagraphStyleCatalogue:
+    emit paragraphStyleCatalogueChanged(
+        epoch, p.value("paragraphStyles").toStringList(),
         p.value("error").toString());
     break;
   case Message::LanguageSelectionResult:

@@ -111,6 +111,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishParagraphStyleUpdate(
         "Paragraph-style update timed out; unsaved state remains protected");
   });
+  m_paragraphStyleCreationDeadline = new QTimer(this);
+  m_paragraphStyleCreationDeadline->setSingleShot(true);
+  connect(m_paragraphStyleCreationDeadline, &QTimer::timeout, this, [this] {
+    finishParagraphStyleCreation(
+        "Paragraph-style creation timed out; unsaved state remains protected");
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -559,6 +565,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_paragraphStyleCreationIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:StyleNewByExample") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishParagraphStyleCreation(
+            "LibreOffice returned a malformed paragraph-style creation receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8.3.2 reports success=false even when native history and
+        // the live catalogue prove that the style was created.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_paragraphStyleCreationIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_paragraphStyleCreationIntent == intent)
+                  worker->finishParagraphStyleCreation();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_languageIntent) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -945,6 +975,13 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     if (command == ".uno:Undo" || command == ".uno:Redo") {
       c->engine->scheduleCommentCatalogueRefresh();
       c->engine->scheduleRedlineCatalogueRefresh();
+      QMetaObject::invokeMethod(
+          c->engine, [worker = c->engine, epoch = c->epoch] {
+            worker->enqueue([worker, epoch] {
+              if (worker->m_epoch == epoch)
+                worker->refreshParagraphStyleCatalogue();
+            });
+          });
     }
     if (c->engine->m_redlineDecisionIntent &&
         command == (c->engine->m_redlineDecisionBulk
@@ -1558,6 +1595,14 @@ void LibreOfficeWorker::close() {
   m_paragraphStyleUndoBefore = m_paragraphStyleCursorBefore =
       m_paragraphStyleSelectionBefore = -1;
   m_paragraphStyleParagraphBefore.clear();
+  m_paragraphStyleCreationDeadline->stop();
+  m_pendingParagraphStyleCreation.clear();
+  m_paragraphStyleCreationIntent =
+      m_paragraphStyleCreationContextGeneration = 0;
+  m_paragraphStyleCreationUndoBefore = m_paragraphStyleCreationRedoBefore =
+      m_paragraphStyleCreationCursorBefore =
+      m_paragraphStyleCreationSelectionBefore = -1;
+  m_paragraphStyleCreationParagraphBefore.clear();
   m_languageDeadline->stop();
   m_languageScope.clear();
   m_languageName.clear();
@@ -2254,7 +2299,8 @@ void LibreOfficeWorker::updateParagraphStyle(
                                     styleName, false, reason);
   };
   if (!contextGeneration || !m_imageViewWritable ||
-      m_paragraphStyleIntent || styleName.isEmpty() ||
+      m_paragraphStyleIntent || m_paragraphStyleCreationIntent ||
+      styleName.isEmpty() ||
       styleName.size() > 256 || styleName.contains(QChar::Null) ||
       !m_nativeParagraphStyleObserved ||
       m_nativeParagraphStyle != styleName) {
@@ -2324,6 +2370,135 @@ void LibreOfficeWorker::finishParagraphStyleUpdate(const QString &failure) {
   emit paragraphStyleUpdateResult(epoch, intent, generation, styleName,
                                   applied, error);
   refreshTextContext();
+}
+void LibreOfficeWorker::createParagraphStyle(
+    const QString &styleName, const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style creation rejected before mutation");
+    emit paragraphStyleCreationResult(epoch, intent, contextGeneration,
+                                      styleName, false, {}, reason);
+  };
+  const bool validName = styleName == styleName.trimmed() &&
+      !styleName.isEmpty() && styleName.size() <= 256 &&
+      !styleName.contains(QChar::Null) && !styleName.contains('\n') &&
+      !styleName.contains('\r');
+  if (!contextGeneration || !m_imageViewWritable || !validName ||
+      m_paragraphStyleIntent || m_paragraphStyleCreationIntent ||
+      !m_nativeParagraphStyleObserved) {
+    reject("Paragraph-style creation is unavailable in the current native style context");
+    return;
+  }
+  if (const auto contextError =
+          textCaseContextError(expected, cursor, anchor, epoch);
+      !contextError.isEmpty()) {
+    reject("The text selection or paragraph style changed; choose New Style again");
+    return;
+  }
+  auto *d = m_document.get();
+  if (!LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      d->pClass->getSelectionType(d) != LOK_SELTYPE_NONE) {
+    reject("New Style v1 requires a collapsed caret in one paragraph");
+    return;
+  }
+  QString catalogueError;
+  const auto styles = parseParagraphStyles(
+      commandCatalogue(d, ".uno:StyleApply"), &catalogueError);
+  if (!catalogueError.isEmpty()) {
+    reject("Cannot establish the current paragraph-style catalogue");
+    return;
+  }
+  if (styles.contains(styleName)) {
+    reject("A paragraph style with this name already exists");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("New Style requires a reliable native history boundary");
+    return;
+  }
+  m_pendingParagraphStyleCreation = styleName;
+  m_paragraphStyleCreationContextGeneration = contextGeneration;
+  m_paragraphStyleCreationIntent = intent;
+  m_paragraphStyleCreationUndoBefore = undoBefore;
+  m_paragraphStyleCreationRedoBefore = redoBefore;
+  m_paragraphStyleCreationParagraphBefore = paragraphSnapshot();
+  m_paragraphStyleCreationCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_paragraphStyleCreationSelectionBefore = d->pClass->getSelectionType(d);
+  m_paragraphStyleCreationDeadline->start(15000);
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Param", QJsonObject{{"type", "string"}, {"value", styleName}}},
+      {"Family", QJsonObject{{"type", "short"}, {"value", 2}}}})
+                             .toJson(QJsonDocument::Compact);
+  d->pClass->postUnoCommand(d, ".uno:StyleNewByExample",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishParagraphStyleCreation(const QString &failure) {
+  if (!m_paragraphStyleCreationIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_paragraphStyleCreationIntent;
+  const auto generation = m_paragraphStyleCreationContextGeneration;
+  const auto styleName = m_pendingParagraphStyleCreation;
+  QString error = failure;
+  QString catalogueError;
+  QStringList styles;
+  if (m_document)
+    styles = parseParagraphStyles(
+        commandCatalogue(m_document.get(), ".uno:StyleApply"),
+        &catalogueError);
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyChanged = m_document &&
+      m_paragraphStyleCreationUndoBefore >= 0 &&
+      undoAfter > m_paragraphStyleCreationUndoBefore && redoAfter == 0;
+  const bool created = historyChanged && catalogueError.isEmpty() &&
+      styles.contains(styleName);
+  if (!m_document && error.isEmpty())
+    error = "Paragraph-style context disappeared; unsaved state remains protected";
+  if (!created && m_document) {
+    const bool unchanged =
+        undoAfter == m_paragraphStyleCreationUndoBefore &&
+        redoAfter == m_paragraphStyleCreationRedoBefore &&
+        catalogueError.isEmpty() && !styles.contains(styleName) &&
+        paragraphSnapshot() == m_paragraphStyleCreationParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_paragraphStyleCreationCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_paragraphStyleCreationSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the paragraph-style catalogue unchanged");
+      if (error.isEmpty())
+        error = "LibreOffice did not create this paragraph style";
+    } else {
+      error = "LibreOffice did not confirm paragraph-style creation; unsaved state remains protected";
+    }
+  }
+  if (created)
+    error.clear();
+  m_paragraphStyleCreationDeadline->stop();
+  m_pendingParagraphStyleCreation.clear();
+  m_paragraphStyleCreationIntent =
+      m_paragraphStyleCreationContextGeneration = 0;
+  m_paragraphStyleCreationUndoBefore = m_paragraphStyleCreationRedoBefore =
+      m_paragraphStyleCreationCursorBefore =
+      m_paragraphStyleCreationSelectionBefore = -1;
+  m_paragraphStyleCreationParagraphBefore.clear();
+  emit paragraphStyleCreationResult(epoch, intent, generation, styleName,
+                                    created, styles, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::refreshParagraphStyleCatalogue() {
+  if (!m_document)
+    return;
+  QString error;
+  const auto styles = parseParagraphStyles(
+      commandCatalogue(m_document.get(), ".uno:StyleApply"), &error);
+  emit paragraphStyleCatalogueChanged(m_epoch, styles, error);
 }
 void LibreOfficeWorker::setLanguage(
     const QString &scope, const QString &language, const QString &expected,
