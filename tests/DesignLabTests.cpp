@@ -5972,9 +5972,15 @@ private slots:
     session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
     QTRY_COMPARE(commands->get("writer.paragraphStyle")->value, QString("LMBodyA"));
     QTRY_VERIFY(commands->get("writer.fontName")->enabled && commands->get("writer.fontSize")->enabled);
+    auto *updateStyle = findItem("tool-writer.updateParagraphStyle");
+    QVERIFY(updateStyle && updateStyle->isEnabled());
     click(editor->objectName());
     QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(updateStyle->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(findItem("fontSelectorEditor-writer.fontName")->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(updateStyle->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
     QTRY_VERIFY(editor->hasActiveFocus());
     QCOMPARE(dispatched.size(), 0);
