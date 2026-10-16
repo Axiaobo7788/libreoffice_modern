@@ -22,11 +22,15 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`75886ab5a2f3e17f1438237bc5978cbca8772e46`；相邻焦点测试同步为
-`11c40e49794368ceccf99a9f6f434158ec710334`。它把官方 current named paragraph style 的 Update by
-Example 接入 typed API、原 Formatting toolbar 与 Styles menu。exact local CTest **22/22**，Writer
-Formatting **98/98**，Design Lab **126/126**，targeted DPR2 **3/3**；完整边界与 ignored evidence identity
-见下方 Active Milestone。该 source 的 hosted Static quality 在本状态提交 push 前 **NOT RUN**。
+最新验证应用 source：`11c40e49794368ceccf99a9f6f434158ec710334`；产品实现提交为
+`75886ab5a2f3e17f1438237bc5978cbca8772e46`，后继只同步原 Classic toolbar 的相邻焦点顺序测试。
+它把官方 current named paragraph style 的 Update by Example 接入 typed API、原 Formatting toolbar 与
+Styles menu。exact local CTest **22/22**，Writer Formatting **98/98**，Design Lab DPR1 **126/126**；
+DPR2 broad **125/126** 只复现长期 PARKED 的 Qt Quick Save As picker，保留后排除该单函数的 qualified
+DPR2 **125/125**。最新验证记录：
+`.local/style-management-feature-2026-10-16/exact-11c40e4/verification.json`（SHA256
+`ce264d3e8c8ba9e1e9d44fbaad7e7b6c4b1bb34ec1662f2a29347bb49fe1b364`）。该 source 的 hosted
+Static quality 在本状态提交 push 前 **NOT RUN**。
 
 上一验证应用 source：`e15389a1bd2e181e8df1ccdcc66c1a4c48c32276`；产品实现提交为
 `98c9ad6c4b456b6b9a5208118339e588d2f80280`，后继只同步同一场景的 bounded layout settle。
@@ -223,10 +227,11 @@ Undo `+1` 确认 mutation。真实 LMBodyA direct 18.5pt 更新传播到第二�
 readonly、raw/stale/mixed rejection、helper kill/restart、mouse/Space/focus/Accessible 和独立 ODF oracle 均通过。
 测试同步 `11c40e4` 将旧 Paragraph Style → Font Name 焦点假设修正为官方 Paragraph Style → Update → Font Name
 顺序；第一次 exact gate **21/22** 的失败保留，第二次 exact CTest **22/22**（1083.28s），Writer Formatting
-**98/98**、Design Lab **126/126**。targeted software DPR2 **3/3**、三张 2880×1800 capture、report 零 QML
-warning；Codex 已检查 applied 图。ignored verification：
-`.local/style-management-feature-2026-10-16/exact-11c40e4/verification.json`（SHA256
-`35b07aa5801fb506cc8e5c622117b1d26a1b3a0e5a98102af3c1e647fac8b989`）。完整 Style management 仍
+**98/98**、Design Lab DPR1 **126/126**。DPR2 broad **125/126** 只复现长期 PARKED 的 Save As picker；
+保留失败后排除该单函数的 qualified DPR2 **125/125**、615 captures、零 QML warning。targeted software
+DPR2 **3/3**、三张 2880×1800 capture、report 零 QML warning；Codex 已检查 applied 图。ignored
+verification SHA256 为 `ce264d3e8c8ba9e1e9d44fbaad7e7b6c4b1bb34ec1662f2a29347bb49fe1b364`。
+完整 Style management 仍
 **PARTIAL**；default-style no-op、Style New/Edit/manager、localized display mapping 和复杂选区未冒充完成。
 下一 READY 是 `.uno:StyleNewByExample` 官方 source + native runtime contract preflight；toolbar controller 的
 style-name 参数和可能的异步 dialog path 必须实测，不能复用 Update Style 的无参数契约。
