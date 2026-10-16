@@ -716,6 +716,17 @@ void LibreOfficeEngine::setTrackedChangesVisible(bool visible, quint64 epoch,
   send(Message::SetTrackedChangesVisibility,
        {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setFormattingMarks(bool visible, quint64 epoch,
+                                           quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit formattingMarksResult(
+        epoch, ticket, visible,
+        "The document changed before formatting marks were applied");
+    return;
+  }
+  send(Message::SetFormattingMarks,
+       {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -1040,6 +1051,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit trackedChangesVisibilityResult(
         epoch, p.value("ticket").toULongLong(),
         p.value("visible").toBool(), p.value("error").toString());
+    break;
+  case Message::FormattingMarksResult:
+    emit formattingMarksResult(epoch, p.value("ticket").toULongLong(),
+                               p.value("visible").toBool(),
+                               p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

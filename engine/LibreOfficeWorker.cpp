@@ -214,6 +214,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTrackedChangesVisibility(
         "Tracked-change visibility timed out; reopen before retrying");
   });
+  m_formattingMarksDeadline = new QTimer(this);
+  m_formattingMarksDeadline->setSingleShot(true);
+  connect(m_formattingMarksDeadline, &QTimer::timeout, this, [this] {
+    finishFormattingMarks(
+        "Formatting-marks update timed out; reopen before retrying");
+  });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
@@ -1119,6 +1125,25 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
     }
+    if (split > 0 && uno == ".uno:ControlCodes" &&
+        (bytes.mid(split + 1) == "true" ||
+         bytes.mid(split + 1) == "false")) {
+      c->engine->m_formattingMarksKnown = true;
+      c->engine->m_formattingMarksVisible = bytes.mid(split + 1) == "true";
+      if (c->engine->m_formattingMarksTicket &&
+          c->engine->m_formattingMarksVisible ==
+              c->engine->m_formattingMarksTarget)
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             ticket = c->engine->m_formattingMarksTicket] {
+              worker->enqueue([worker, epoch, ticket] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_formattingMarksTicket == ticket)
+                  worker->finishFormattingMarks();
+              });
+            });
+    }
     if (split > 0 && uno == ".uno:CurrentTrackedChangeId") {
       c->engine->m_currentRedlineId = QString::fromUtf8(bytes.mid(split + 1));
       if (c->engine->m_redlineNavigationTicket &&
@@ -1734,6 +1759,11 @@ void LibreOfficeWorker::close() {
   m_trackedChangesVisibilityUndoBefore =
       m_trackedChangesVisibilityRedoBefore = -1;
   m_trackedChangesVisibilityCatalogueBefore.clear();
+  m_formattingMarksDeadline->stop();
+  m_formattingMarksTicket = 0;
+  m_formattingMarksKnown = false;
+  m_formattingMarksVisible = m_formattingMarksTarget = false;
+  m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -3913,6 +3943,58 @@ void LibreOfficeWorker::finishTrackedChangesVisibility(
       m_trackedChangesVisibilityRedoBefore = -1;
   m_trackedChangesVisibilityCatalogueBefore.clear();
   emit trackedChangesVisibilityResult(epoch, ticket, target, error);
+}
+void LibreOfficeWorker::setFormattingMarks(bool visible, quint64 epoch,
+                                           quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit formattingMarksResult(epoch, ticket, visible, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket || !m_formattingMarksKnown ||
+      m_formattingMarksTicket) {
+    reject("Formatting marks require a current native view state");
+    return;
+  }
+  if (visible == m_formattingMarksVisible) {
+    emit formattingMarksResult(epoch, ticket, visible, {});
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Formatting marks require observable document history");
+    return;
+  }
+  m_formattingMarksTicket = ticket;
+  m_formattingMarksTarget = visible;
+  m_formattingMarksUndoBefore = undoBefore;
+  m_formattingMarksRedoBefore = redoBefore;
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"ControlCodes",
+       QJsonObject{{"type", "boolean"}, {"value", visible}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_formattingMarksDeadline->start(10000);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:ControlCodes", arguments.constData(), true);
+}
+void LibreOfficeWorker::finishFormattingMarks(const QString &failure) {
+  if (!m_formattingMarksTicket)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_formattingMarksTicket;
+  const bool target = m_formattingMarksTarget;
+  QString error = failure;
+  if (error.isEmpty()) {
+    if (!m_formattingMarksKnown || m_formattingMarksVisible != target)
+      error = "LibreOffice did not confirm formatting-marks state";
+    else if (historyCount(false) != m_formattingMarksUndoBefore ||
+             historyCount(true) != m_formattingMarksRedoBefore)
+      error = "Formatting marks unexpectedly changed document history";
+  }
+  m_formattingMarksDeadline->stop();
+  m_formattingMarksTicket = 0;
+  m_formattingMarksTarget = false;
+  m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
+  emit formattingMarksResult(epoch, ticket, target, error);
 }
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {

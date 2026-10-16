@@ -369,6 +369,13 @@ int main(int argc, char **argv) {
                {{"ticket", QVariant::fromValue(ticket)},
                 {"visible", visible}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::formattingMarksResult, &app,
+        [&](quint64 e, quint64 ticket, bool visible, const QString &error) {
+          send(lm::Message::FormattingMarksResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"visible", visible}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -720,6 +727,11 @@ int main(int argc, char **argv) {
                 break;
               case Message::SetTrackedChangesVisibility:
                 worker->setTrackedChangesVisible(
+                    data.value("visible").toBool(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetFormattingMarks:
+                worker->setFormattingMarks(
                     data.value("visible").toBool(), e,
                     data.value("ticket").toULongLong());
                 break;

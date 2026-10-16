@@ -101,6 +101,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool trackedChangesVisibilityAvailable READ trackedChangesVisibilityAvailable NOTIFY changed)
   Q_PROPERTY(bool trackedChangesVisibilityPending READ trackedChangesVisibilityPending NOTIFY changed)
   Q_PROPERTY(QString trackedChangesVisibilityError READ trackedChangesVisibilityError NOTIFY changed)
+  Q_PROPERTY(bool formattingMarksKnown READ formattingMarksKnown NOTIFY changed)
+  Q_PROPERTY(bool formattingMarksVisible READ formattingMarksVisible NOTIFY changed)
+  Q_PROPERTY(bool formattingMarksAvailable READ formattingMarksAvailable NOTIFY changed)
+  Q_PROPERTY(bool formattingMarksPending READ formattingMarksPending NOTIFY changed)
+  Q_PROPERTY(QString formattingMarksError READ formattingMarksError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -398,6 +403,8 @@ public:
                                      quint64 expectedEpoch);
   Q_INVOKABLE bool setTrackedChangesVisible(bool visible,
                                             quint64 expectedEpoch);
+  Q_INVOKABLE bool setFormattingMarksVisible(bool visible,
+                                             quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   Q_INVOKABLE bool replaceCurrentLiteral(
@@ -524,9 +531,26 @@ public:
   QString trackedChangesVisibilityError() const {
     return m_trackedChangesVisibilityError;
   }
+  bool formattingMarksKnown() const {
+    return m_ready && m_formattingMarksKnown;
+  }
+  bool formattingMarksVisible() const {
+    return formattingMarksKnown() && m_formattingMarksVisible;
+  }
+  bool formattingMarksPending() const { return m_formattingMarksTicket != 0; }
+  bool formattingMarksAvailable() const {
+    return m_ready && !m_readOnly && !m_viewReadOnly &&
+        !m_recoveryRequired && m_formattingMarksKnown &&
+        !m_formattingMarksBlocked && !formattingMarksPending() &&
+        !savePending() && !exportPending() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending();
+  }
+  QString formattingMarksError() const { return m_formattingMarksError; }
   bool reviewOperationPending() const {
     return commentDeletionPending() || redlineDecisionPending() ||
-        trackedChangesVisibilityPending();
+        trackedChangesVisibilityPending() || formattingMarksPending();
   }
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
@@ -660,6 +684,8 @@ signals:
                                QRectF nextTarget = {});
   void trackedChangesVisibilityFinished(quint64 epoch, quint64 ticket,
                                         bool visible, QString error);
+  void formattingMarksFinished(quint64 epoch, quint64 ticket, bool visible,
+                               QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -811,6 +837,14 @@ private:
   bool m_trackedChangesVisibilityBlocked = false;
   QString m_trackedChangesVisibilityError;
   QTimer *m_trackedChangesVisibilityDeadline = nullptr;
+  quint64 m_nextFormattingMarksTicket = 0;
+  quint64 m_formattingMarksTicket = 0;
+  bool m_formattingMarksKnown = false;
+  bool m_formattingMarksVisible = false;
+  bool m_formattingMarksTarget = false;
+  bool m_formattingMarksBlocked = false;
+  QString m_formattingMarksError;
+  QTimer *m_formattingMarksDeadline = nullptr;
   bool startRedlineDecision(const QString &id, bool accept, bool bulk,
                             bool moveToNext,
                             quint64 expectedCatalogueGeneration,

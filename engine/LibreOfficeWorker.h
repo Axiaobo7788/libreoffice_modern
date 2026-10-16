@@ -84,6 +84,7 @@ public:
                      bool accept, bool bulk, bool moveToNext,
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
+  void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -238,6 +239,8 @@ signals:
                              QString error, QString nextId, QRectF nextTarget);
   void trackedChangesVisibilityResult(quint64 epoch, quint64 ticket,
                                       bool visible, QString error);
+  void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
+                             QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -498,6 +501,14 @@ private:
   int m_trackedChangesVisibilityRedoBefore = -1;
   QVariantList m_trackedChangesVisibilityCatalogueBefore;
   QTimer *m_trackedChangesVisibilityDeadline = nullptr;
+  void finishFormattingMarks(const QString &error = {});
+  quint64 m_formattingMarksTicket = 0;
+  bool m_formattingMarksKnown = false;
+  bool m_formattingMarksVisible = false;
+  bool m_formattingMarksTarget = false;
+  int m_formattingMarksUndoBefore = -1;
+  int m_formattingMarksRedoBefore = -1;
+  QTimer *m_formattingMarksDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

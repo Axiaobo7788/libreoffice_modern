@@ -38,6 +38,7 @@ CONNECTED['.uno:StyleNewByExample']='writer.createParagraphStyle'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
 CONNECTED.update({
+ '.uno:ControlCodes':'view.formattingMarks',
  '.uno:ShowTrackedChanges':'writer.showTrackedChanges',
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',
  '.uno:NextTrackedChange':'writer.nextTrackedChange',

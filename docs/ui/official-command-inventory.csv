@@ -150,7 +150,7 @@ menu,/.uno:ViewMenu/.uno:GridMenu,1,menuitem,.uno:GridUse,Snap to Grid,True,,not
 menu,/.uno:ViewMenu/.uno:GridMenu,2,menuitem,.uno:HelplinesMove,Helplines While Moving,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HelplinesMove""}"
 menu,/.uno:ViewMenu,10,menu,.uno:GridMenu,Grid and Helplines,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:GridMenu""}"
 menu,/.uno:ViewMenu,11,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:ViewMenu,12,menuitem,.uno:ControlCodes,Formatting Marks,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ControlCodes""}"
+menu,/.uno:ViewMenu,12,menuitem,.uno:ControlCodes,Formatting Marks,True,view.formattingMarks,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ControlCodes""}"
 menu,/.uno:ViewMenu,13,menuitem,.uno:ShowBoundaries,Show Boundaries,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowBoundaries"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,14,menuitem,.uno:ShowGraphics,View Images and Charts,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowGraphics"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,15,menuitem,.uno:ShowWhitespace,Show Whitespace,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowWhitespace""}"
@@ -690,7 +690,7 @@ standard,,28,toolbaritem,.uno:SearchDialog,Find and Replace...,True,,not-impleme
 standard,,29,toolbaritem,.uno:Navigator,Navigator,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Navigator"", ""visible"": ""false""}"
 standard,,30,toolbaritem,.uno:SpellingAndGrammarDialog,Spelling,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellingAndGrammarDialog""}"
 standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellOnline"", ""visible"": ""false""}"
-standard,,32,toolbaritem,.uno:ControlCodes,Formatting Marks,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ControlCodes""}"
+standard,,32,toolbaritem,.uno:ControlCodes,Formatting Marks,True,view.formattingMarks,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ControlCodes""}"
 standard,,33,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,34,toolbaritem,.uno:InsertTable,Table,True,writer.insertTable,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertTable""}"
 standard,,35,toolbaritem,.uno:InsertGraphic,Image...,True,writer.insertImage,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertGraphic""}"

@@ -986,11 +986,14 @@ private slots:
     screenshot("scale-models");
     const auto originalCommands = commands->rowCount();
     const auto originalShortcuts = commands->shortcutCount();
-    // Existing 20, plus the verified Classic Go to Page and Hyperlink entries.
-    QCOMPARE(originalShortcuts, 22);
+    // Existing 20, plus the verified Classic Go to Page, Hyperlink, and
+    // Formatting Marks entries.
+    QCOMPARE(originalShortcuts, 23);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
              QString("Ctrl+K"));
+    QCOMPARE(commands->get("view.formattingMarks")->shortcut,
+             QString("Ctrl+F10"));
     QSignalSpy hyperlinkRequests(commands.get(),
                                  &lm::CommandRegistry::insertHyperlinkRequested);
     QKeyEvent hyperlinkKey(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);

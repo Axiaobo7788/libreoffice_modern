@@ -3050,7 +3050,8 @@ private slots:
     const auto source=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     native.open(source,77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000); QTRY_VERIFY(!context.isEmpty());
     const auto enabled=[&] { for(const auto &c:callbacks) if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray()==".uno:InsertPagebreak=enabled") return true; return false; };
-    QTRY_VERIFY(enabled());
+    const auto pageBreakStates=[&] { QStringList result; for (const auto &c : callbacks) if (c[1].toInt() == LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray().startsWith(".uno:InsertPagebreak=")) result.append(QString::fromUtf8(c[2].toByteArray())); return result.join(", "); };
+    QTRY_VERIFY2(enabled(), qPrintable("Observed states: " + pageBreakStates()));
     const auto receipt=[&] { for(const auto &c:callbacks) if(c[1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT &&
         QJsonDocument::fromJson(c[2].toByteArray()).object().value("commandName")==".uno:InsertPagebreak") return true; return false; };
     native.command(".uno:InsertPagebreak",{},991); QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(),1,10000);
@@ -4784,6 +4785,149 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
     QTRY_COMPARE(states.value(".uno:FontHeight"), QString("14"));
+  }
+  void formattingMarksWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("view.formattingMarks");
+    QVERIFY(action && action->uno == ".uno:ControlCodes" &&
+            action->shortcut == "Ctrl+F10" && action->checkable &&
+            !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(session->formattingMarksKnown() &&
+                                 session->formattingMarksAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    QCOMPARE(action->checked, session->formattingMarksVisible());
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(owned);
+    QVERIFY(!sourceBytes.isEmpty());
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->setFormattingMarksVisible(
+        !session->formattingMarksVisible(), epoch - 1));
+    QVERIFY(!session->dirty());
+
+    // Raw JSON cannot bypass the typed boolean/history contract.
+    session->command(
+        ".uno:ControlCodes",
+        R"({"ControlCodes":{"type":"boolean","value":true}})");
+    QVERIFY(session->error().contains("typed formatting-marks"));
+    QVERIFY(!session->dirty());
+
+    const auto tileRequest = lm::TileRequest{
+        "formatting-marks", QRect(0, 0, session->documentSize().width(),
+                                   qMin(session->documentSize().width(),
+                                        session->documentSize().height())),
+        QSize(768, 768)};
+    session->setVisibleTiles({tileRequest});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(tileRequest.key).isNull(), 10000);
+    const auto tileHash = [](const QImage &image) {
+      return QCryptographicHash::hash(
+          QByteArrayView(reinterpret_cast<const char *>(image.constBits()),
+                         image.sizeInBytes()),
+          QCryptographicHash::Sha256);
+    };
+    const auto initialHash = tileHash(session->tile(tileRequest.key));
+    const bool initial = session->formattingMarksVisible();
+    const auto initialRevision = session->revision();
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::formattingMarksFinished);
+    QSignalSpy invalidated(session.get(),
+                           &lm::DocumentSession::tileInvalidationObserved);
+    QVERIFY(commands->trigger("view.formattingMarks"));
+    QVERIFY(session->formattingMarksPending() &&
+            session->reviewOperationPending());
+    QVERIFY(!action->enabled && !commands->trigger("view.formattingMarks"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(finished.last()[2].toBool(), !initial);
+    QTRY_VERIFY(!session->formattingMarksPending());
+    QTRY_COMPARE(session->formattingMarksVisible(), !initial);
+    QTRY_COMPARE(action->checked, !initial);
+    QVERIFY(action->enabled && session->formattingMarksAvailable());
+    QVERIFY(session->revision() > initialRevision && !invalidated.isEmpty());
+    QVERIFY(!invalidated.last()[1].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(tileRequest.key).isNull(), 10000);
+    QVERIFY(tileHash(session->tile(tileRequest.key)) != initialHash);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QKeyEvent shortcut(QEvent::KeyPress, Qt::Key_F10, Qt::ControlModifier);
+    QVERIFY(commands->dispatchKey(&shortcut));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->formattingMarksVisible(), initial);
+    QCOMPARE(triggered.size(), 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("view.formattingMarks"));
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(owned), sourceBytes);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto cleanSavedBytes = bytes(owned);
+    QVERIFY(!cleanSavedBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formattingMarksKnown() && action->enabled);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(owned), cleanSavedBytes);
+
+    const auto readonly = work.path() + "/formatting marks readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formattingMarksKnown());
+    QVERIFY(!session->formattingMarksAvailable() && !action->enabled);
+    QVERIFY(!commands->trigger("view.formattingMarks"));
+    QVERIFY(!session->setFormattingMarksVisible(
+        !session->formattingMarksVisible(), session->documentEpoch()));
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formattingMarksAvailable());
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto failedCount = finished.size();
+    QVERIFY(session->setFormattingMarksVisible(
+        !session->formattingMarksVisible(), session->documentEpoch()));
+    QVERIFY(session->formattingMarksPending() &&
+            session->reviewOperationPending());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failedCount + 1, 10000);
+    QVERIFY(!finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->formattingMarksPending());
+    const auto recovery = work.path() + "/formatting marks recovery.odt";
+    QVERIFY(QFile::copy(owned, recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formattingMarksAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid && !session->dirty());
+#endif
   }
   void trackedChangesVisibilityWorkflow() {
     prepareTwoTrackedRevisions();

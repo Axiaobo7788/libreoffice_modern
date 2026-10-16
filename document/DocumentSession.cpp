@@ -376,6 +376,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit trackedChangesVisibilityFinished(
         epoch, ticket, target, m_trackedChangesVisibilityError);
   });
+  m_formattingMarksDeadline = new QTimer(this);
+  m_formattingMarksDeadline->setSingleShot(true);
+  connect(m_formattingMarksDeadline, &QTimer::timeout, this, [this] {
+    if (!m_formattingMarksTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_formattingMarksTicket;
+    const bool target = m_formattingMarksTarget;
+    m_formattingMarksTicket = 0;
+    m_formattingMarksTarget = false;
+    m_formattingMarksBlocked = true;
+    m_formattingMarksError =
+        "Formatting-marks update timed out; reopen before retrying";
+    m_error = m_formattingMarksError;
+    emit changed();
+    emit formattingMarksFinished(epoch, ticket, target,
+                                 m_formattingMarksError);
+  });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
@@ -497,6 +515,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_trackedChangesVisibilityTarget = false;
             m_trackedChangesVisibilityBlocked = true;
             m_trackedChangesVisibilityError = error;
+            const auto formattingMarksTicket = m_formattingMarksTicket;
+            const bool formattingMarksTarget = m_formattingMarksTarget;
+            m_formattingMarksDeadline->stop();
+            m_formattingMarksTicket = 0;
+            m_formattingMarksKnown = false;
+            m_formattingMarksVisible = false;
+            m_formattingMarksTarget = false;
+            m_formattingMarksBlocked = true;
+            m_formattingMarksError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -723,6 +750,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit trackedChangesVisibilityFinished(
                   epoch, trackedChangesVisibilityTicket,
                   trackedChangesVisibilityTarget, error);
+            if (formattingMarksTicket)
+              emit formattingMarksFinished(epoch, formattingMarksTicket,
+                                           formattingMarksTarget, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -1798,6 +1828,35 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit trackedChangesVisibilityFinished(epoch, ticket, visible,
                                                    problem);
           });
+  connect(m_engine, &LibreOfficeEngine::formattingMarksResult, this,
+          [this](quint64 epoch, quint64 ticket, bool visible,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_formattingMarksTicket ||
+                visible != m_formattingMarksTarget)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((error.isEmpty() && m_ready) || !error.isEmpty());
+            const auto problem = valid ? error
+                : QStringLiteral("Malformed formatting-marks result");
+            m_formattingMarksDeadline->stop();
+            m_formattingMarksTicket = 0;
+            m_formattingMarksTarget = false;
+            m_formattingMarksError = problem;
+            m_formattingMarksBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("unexpectedly");
+            if (problem.isEmpty()) {
+              // Core 25.8 updates its tile output without an invalidation
+              // callback. The worker has confirmed native state and history.
+              m_formattingMarksKnown = true;
+              m_formattingMarksVisible = visible;
+              invalidate();
+            }
+            m_error = problem;
+            emit changed();
+            emit formattingMarksFinished(epoch, ticket, visible, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -2238,6 +2297,12 @@ void DocumentSession::resetDocument() {
   m_trackedChangesVisible = m_trackedChangesVisibilityTarget = false;
   m_trackedChangesVisibilityBlocked = false;
   m_trackedChangesVisibilityError.clear();
+  m_formattingMarksDeadline->stop();
+  m_formattingMarksTicket = 0;
+  m_formattingMarksKnown = false;
+  m_formattingMarksVisible = m_formattingMarksTarget = false;
+  m_formattingMarksBlocked = false;
+  m_formattingMarksError.clear();
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
@@ -2629,6 +2694,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:ShowTrackedChanges") {
     m_trackedChangesVisibilityError = m_error =
         "Use the typed tracked-change visibility API";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:ControlCodes") {
+    m_formattingMarksError = m_error =
+        "Use the typed formatting-marks API";
     emit changed();
     return;
   }
@@ -4487,6 +4558,34 @@ bool DocumentSession::setTrackedChangesVisible(bool visible,
       });
   return true;
 }
+bool DocumentSession::setFormattingMarksVisible(bool visible,
+                                                quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_formattingMarksError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !formattingMarksAvailable())
+    return reject("Formatting marks require the current native view state");
+  if (visible == m_formattingMarksVisible) {
+    m_formattingMarksError.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = ++m_nextFormattingMarksTicket;
+  m_formattingMarksTicket = ticket;
+  m_formattingMarksTarget = visible;
+  m_formattingMarksError.clear();
+  m_error.clear();
+  emit changed();
+  m_formattingMarksDeadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, visible, epoch, ticket] {
+    m_engine->setFormattingMarks(visible, epoch, ticket);
+  });
+  return true;
+}
 bool DocumentSession::startRedlineDecision(
     const QString &id, bool accept, bool bulk, bool moveToNext,
     quint64 expectedCatalogueGeneration, quint64 expectedEpoch) {
@@ -4893,6 +4992,13 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
          payload.mid(i + 1) == "false")) {
       m_trackedChangesVisibilityKnown = true;
       m_trackedChangesVisible = payload.mid(i + 1) == "true";
+      emit changed();
+    }
+    if (i > 0 && uno == ".uno:ControlCodes" &&
+        (payload.mid(i + 1) == "true" ||
+         payload.mid(i + 1) == "false")) {
+      m_formattingMarksKnown = true;
+      m_formattingMarksVisible = payload.mid(i + 1) == "true";
       emit changed();
     }
     if (i > 0 && isImageWrapCommand(uno)) {

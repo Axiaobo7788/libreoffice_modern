@@ -72,6 +72,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertComment", "Comment", "insertannotation", ".uno:InsertAnnotation", "", "Insert"},
       {"writer.deleteComment", "Delete Comment", "delete", ".uno:DeleteComment", "", "Edit"},
       {"writer.showTrackedChanges", "Show Track Changes", "showtrackedchanges", ".uno:ShowTrackedChanges", "", "Review", true},
+      {"view.formattingMarks", "Formatting Marks", "controlcodes",
+       ".uno:ControlCodes", "Ctrl+F10", "View", true},
       {"writer.previousTrackedChange", "Previous", "previous", ".uno:PreviousTrackedChange", "", "Review"},
       {"writer.nextTrackedChange", "Next", "next", ".uno:NextTrackedChange", "", "Review"},
       {"writer.acceptTrackedChange", "Accept", "accept", ".uno:AcceptTrackedChange", "", "Review"},
@@ -173,7 +175,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -352,6 +354,22 @@ void CommandRegistry::refreshValueAvailability() {
     const bool observed = m_session->trackedChangesVisibilityKnown();
     const bool checked = observed && m_session->trackedChangesVisible();
     const bool enabled = m_session->trackedChangesVisibilityAvailable();
+    const auto value = observed ? (checked ? QStringLiteral("true")
+                                           : QStringLiteral("false"))
+                                : QString();
+    if (action->stateObserved != observed || action->checked != checked ||
+        action->enabled != enabled || action->value != value) {
+      action->stateObserved = observed;
+      action->checked = checked;
+      action->enabled = enabled;
+      action->value = value;
+      emit action->stateChanged();
+    }
+  }
+  if (auto *action = get("view.formattingMarks")) {
+    const bool observed = m_session->formattingMarksKnown();
+    const bool checked = observed && m_session->formattingMarksVisible();
+    const bool enabled = m_session->formattingMarksAvailable();
     const auto value = observed ? (checked ? QStringLiteral("true")
                                            : QStringLiteral("false"))
                                 : QString();
@@ -612,6 +630,9 @@ void CommandRegistry::execute(Command *c) {
   else if (id == "writer.showTrackedChanges")
     m_session->setTrackedChangesVisible(
         !m_session->trackedChangesVisible(), m_session->documentEpoch());
+  else if (id == "view.formattingMarks")
+    m_session->setFormattingMarksVisible(
+        !m_session->formattingMarksVisible(), m_session->documentEpoch());
   else if (id == "writer.previousTrackedChange" ||
            id == "writer.nextTrackedChange" ||
            id == "writer.acceptTrackedChange" ||
@@ -655,7 +676,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

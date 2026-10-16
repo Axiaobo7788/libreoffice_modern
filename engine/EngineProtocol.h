@@ -103,6 +103,8 @@ enum class Message : quint16 {
   ParagraphStyleCatalogue,
   DeleteParagraphStyle,
   ParagraphStyleDeletionResult,
+  SetFormattingMarks,
+  FormattingMarksResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {
