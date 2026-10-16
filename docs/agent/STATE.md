@@ -25,7 +25,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证应用 source：`0e8b81a6e893a3062fd2671a87d5f07fb1b1ff48`；它把官方 Classic
 `Table > Table Properties...` 的有界 Borders slice 接到 typed API。最新验证记录：
 `.local/table-formatting-preflight-2026-10-16/borders/exact-0e8b81a/verification.json`（SHA256
-`25718556146c91fe05f1f2f47b08881cebc108a4499343de2dd70816d99d9297`）。本状态提交的 hosted
+`28e550dabf8629ab9a01b984b687cb572bd432d1b995a24faaf0617ff668befa`）。本状态提交的 hosted
 Static quality 在 push 前 **NOT RUN**。
 
 - 固定 25.8.3.2 源码与真实 runtime 共同固定 `.uno:SetBorderStyle` 的 `OuterBorder` / `InnerBorder`

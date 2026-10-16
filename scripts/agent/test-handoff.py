@@ -111,6 +111,47 @@ class EvidenceTests(unittest.TestCase):
         data['strongGate']['dpr2']['qmlWarnings'] = 1
         self.check(data)
 
+    def test_strong_gate_schema_two_accepts_exact_known_failures(self):
+        data = self.schema_two()
+        names = sorted(audit.BASE_CTEST)
+        passed = [name for name in names if name != 'design-lab']
+        ctest = '\n'.join(
+            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(passed, 1))
+        ctest += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+                  'The following tests FAILED:\n'
+                  '\t  1 - design-lab (Failed) CAN_PARALLEL offscreen-private\n')
+        data['strongGate']['ctest'] = dict(
+            self.record('schema-two-degraded-ctest.txt', ctest),
+            passed=12, failed=1, total=13)
+        dpr1 = data['strongGate']['dpr1']
+        log = '\n'.join('PASS : DesignLabTests::' + case for case in
+                        sorted(audit.BASE_DESIGN) + ['classicKeyboardAndAccessibility()'])
+        log += '\nTotals: 20 passed, 1 failed, 0 skipped, 0 blacklisted, 100ms\n'
+        dpr1['log'] = self.record('schema-two-degraded-dpr1.txt', log)
+        dpr1['failed'] = 1
+        data['strongGate']['dpr2']['excludedKnownParked'] = 'known picker'
+        data['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'design-lab',
+            'fingerprint': 'selectedFile mismatch',
+            'log': self.record('schema-two-save-as-failure.txt', 'selectedFile mismatch'),
+        }]
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['repositoryHealth'], 'DEGRADED')
+        self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
+
+    def test_strong_gate_schema_two_rejects_unmatched_dpr_failure(self):
+        data = self.schema_two()
+        data['strongGate']['dpr1']['failed'] = 1
+        data['knownUnrelatedFailures'] = [{
+            'id': 'clipboard-roundtrip',
+            'suite': 'architecture-runtime',
+            'fingerprint': 'clipboard mismatch',
+            'log': self.record('schema-two-clipboard-failure.txt', 'clipboard mismatch'),
+        }]
+        self.check(data)
+
     def split_identity_schema(self):
         harness = 'b' * 40
         png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16

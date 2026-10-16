@@ -1546,7 +1546,7 @@ DesignLab **124/125** 的唯一失败是长期 PARKED Save As picker；architect
 repository-health qualification，不误归因本 Feature。DPR2 排除已在 DPR1 复现的 picker 后
 **124/124**、605 captures、零 QML warning。ignored 证据索引位于
 `.local/table-formatting-preflight-2026-10-16/borders/exact-0e8b81a/verification.json`，SHA256 为
-`25718556146c91fe05f1f2f47b08881cebc108a4499343de2dd70816d99d9297`。
+`28e550dabf8629ab9a01b984b687cb572bd432d1b995a24faaf0617ff668befa`。
 
 完整 Table Properties、线型/颜色/距离、mixed/multi-cell/nested/protected/merged context、物理
 HiDPI 和 Human Classic 视觉验收继续 **DEFERRED / NOT RUN**。下一 READY 是 Table cell

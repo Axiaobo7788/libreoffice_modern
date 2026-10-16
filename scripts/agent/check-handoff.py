@@ -309,36 +309,55 @@ def latest_evidence(root, state, source, errors, required):
         elif schema_two:
             strong_gate = data.get('strongGate', {})
             ctest_record = strong_gate.get('ctest', {})
+            feature_status = data.get('featureStatus', '')
+            health = data.get('repositoryHealth')
+            degraded = (health == 'DEGRADED / KNOWN QUALIFICATIONS' and
+                        isinstance(known_failures, list) and bool(known_failures))
+            if isinstance(health, str) and health.startswith('DEGRADED'):
+                repository_health = 'DEGRADED'
+            known_suites = {item.get('suite') for item in known_failures
+                            if isinstance(item, dict)}
             runs = []
             for name, dpr in (('dpr1', 1), ('dpr2', 2)):
                 record = strong_gate.get(name, {})
                 runs.append({
                     'dpr': dpr,
                     'passed': record.get('passed'),
+                    'failed': record.get('failed'),
                     'captures': record.get('captures'),
                     'log': record.get('log', {}),
                     'report': {'file': record.get('file'),
                                'sha256': record.get('sha256')},
                 })
-                if record.get('failed') != 0 or record.get('qmlWarnings') != 0:
+                failed = record.get('failed')
+                known_design_failure = (degraded and name == 'dpr1' and failed == 1 and
+                                        'design-lab' in known_suites)
+                if ((failed != 0 and not known_design_failure) or
+                        record.get('qmlWarnings') != 0):
                     errors.append(f'Current schema-2 {name} declares a failure or QML warning')
             screenshots = data.get('screenshots', [])
             evidence_base = root
-            feature_status = data.get('featureStatus', '')
-            health = data.get('repositoryHealth')
             if (data.get('sourceCommit') != source or
                     not isinstance(feature_status, str) or
                     not feature_status.startswith('VERIFIED') or
                     health not in ('HEALTHY', 'DEGRADED / KNOWN QUALIFICATIONS')):
                 errors.append('Current schema-2 evidence source/result/health mismatch')
-            if health.startswith('DEGRADED'):
-                repository_health = 'DEGRADED'
-            if (ctest_record.get('failed') != 0 or
-                    not isinstance(ctest_record.get('passed'), int)):
+            ctest_passed = ctest_record.get('passed')
+            ctest_failed = ctest_record.get('failed')
+            ctest_total = ctest_record.get('total')
+            ctest_degraded_valid = (degraded and isinstance(ctest_passed, int) and
+                                    isinstance(ctest_failed, int) and
+                                    isinstance(ctest_total, int) and ctest_failed > 0 and
+                                    ctest_failed == len(known_failures) and
+                                    ctest_passed + ctest_failed == ctest_total)
+            if (not ctest_degraded_valid and
+                    (ctest_failed != 0 or not isinstance(ctest_passed, int))):
                 errors.append('Current schema-2 CTest result is missing or failed')
             dpr1, dpr2 = strong_gate.get('dpr1', {}), strong_gate.get('dpr2', {})
             exclusion = dpr2.get('excludedKnownParked')
-            if exclusion and dpr1.get('passed') != dpr2.get('passed', -1) + 1:
+            dpr1_covered = dpr1.get('passed', -1) + dpr1.get('failed', -1)
+            dpr2_covered = dpr2.get('passed', -1) + dpr2.get('failed', -1)
+            if exclusion and dpr1_covered != dpr2_covered + 1:
                 errors.append('Current schema-2 DPR exclusion is not covered by DPR1')
             for record in data.get('officialEvidence', {}).values():
                 read_record(root, record)
@@ -409,7 +428,7 @@ def latest_evidence(root, state, source, errors, required):
                         errors.append('Known unrelated failure lacks id/fingerprint')
                         continue
                     known_failure_ids.append(item['id'])
-                    failure_log = read_record(index.parent, item['log'])
+                    failure_log = read_record(root if schema_two else index.parent, item['log'])
                     if failure_log and item['fingerprint'] not in failure_log.read_text():
                         errors.append('Known unrelated failure fingerprint is absent from its saved log')
             else:
@@ -432,8 +451,10 @@ def latest_evidence(root, state, source, errors, required):
             if run_log:
                 text = run_log.read_text()
                 cases = re.findall(r'^PASS\s+: DesignLabTests::([^\n]+)', text, re.M)
-                total = re.search(r'Totals: (\d+) passed, 0 failed, 0 skipped, 0 blacklisted,', text)
-                if (not total or int(total[1]) != expected_passed or len(cases) != expected_passed or
+                expected_failed = run.get('failed', 0)
+                total = re.search(r'Totals: (\d+) passed, (\d+) failed, 0 skipped, 0 blacklisted,', text)
+                if (not total or int(total[1]) != expected_passed or
+                        int(total[2]) != expected_failed or len(cases) != expected_passed or
                         not BASE_DESIGN.issubset(cases)):
                     errors.append('Current Design Lab passed case inventory/count mismatch')
             if report_path:
