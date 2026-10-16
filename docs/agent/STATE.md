@@ -22,7 +22,13 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`e15389a1bd2e181e8df1ccdcc66c1a4c48c32276`；产品实现提交为
+最新验证应用 source：`75886ab5a2f3e17f1438237bc5978cbca8772e46`；相邻焦点测试同步为
+`11c40e49794368ceccf99a9f6f434158ec710334`。它把官方 current named paragraph style 的 Update by
+Example 接入 typed API、原 Formatting toolbar 与 Styles menu。exact local CTest **22/22**，Writer
+Formatting **98/98**，Design Lab **126/126**，targeted DPR2 **3/3**；完整边界与 ignored evidence identity
+见下方 Active Milestone。该 source 的 hosted Static quality 在本状态提交 push 前 **NOT RUN**。
+
+上一验证应用 source：`e15389a1bd2e181e8df1ccdcc66c1a4c48c32276`；产品实现提交为
 `98c9ad6c4b456b6b9a5208118339e588d2f80280`，后继只同步同一场景的 bounded layout settle。
 它在原 Classic
 `Table > Table Properties...` 的有界 dialog 中接通 current-cell Top / Center / Bottom 垂直对齐。
@@ -210,6 +216,21 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer style management becomes genuinely usable（PARTIAL）。**
 
+**刚完成 Feature：Update Style by Example bounded current named-style v1 DONE。** source `75886ab`
+通过 typed application/helper API 连接原 Classic Formatting `Update` 按钮与 Styles menu；只在 writable、
+collapsed caret、observed native named paragraph style、exact epoch/context 下发送官方无参数命令，并以 native
+Undo `+1` 确认 mutation。真实 LMBodyA direct 18.5pt 更新传播到第二段，Undo/Redo、dirty、三阶段保存与重开、
+readonly、raw/stale/mixed rejection、helper kill/restart、mouse/Space/focus/Accessible 和独立 ODF oracle 均通过。
+测试同步 `11c40e4` 将旧 Paragraph Style → Font Name 焦点假设修正为官方 Paragraph Style → Update → Font Name
+顺序；第一次 exact gate **21/22** 的失败保留，第二次 exact CTest **22/22**（1083.28s），Writer Formatting
+**98/98**、Design Lab **126/126**。targeted software DPR2 **3/3**、三张 2880×1800 capture、report 零 QML
+warning；Codex 已检查 applied 图。ignored verification：
+`.local/style-management-feature-2026-10-16/exact-11c40e4/verification.json`（SHA256
+`35b07aa5801fb506cc8e5c622117b1d26a1b3a0e5a98102af3c1e647fac8b989`）。完整 Style management 仍
+**PARTIAL**；default-style no-op、Style New/Edit/manager、localized display mapping 和复杂选区未冒充完成。
+下一 READY 是 `.uno:StyleNewByExample` 官方 source + native runtime contract preflight；toolbar controller 的
+style-name 参数和可能的异步 dialog path 必须实测，不能复用 Update Style 的无参数契约。
+
 **刚完成 Milestone：Writer table formatting becomes genuinely usable（bounded current-cell machine v1 / complete PARTIAL）。**
 Borders、Cell Background 与 Vertical Alignment 已组成普通 current-cell Table Properties workflow；随后
 五类官方 table formatting/management 候选都取得可复现 public LOK blocker，因此不以不安全补偿无限拖延
@@ -242,10 +263,9 @@ pinned-runtime contract preflight 也已完成，均因真实 P1 history 缺陷�
   `6806123ad742ad22be6166a8afdbae16e25f7affe9c7127e686d7dd7cc5845f0`。
 
 这批证据说明继续在同一表格属性族追求 90→95 的收益低于跨 workstream 新能力。**当前 Active
-Milestone：Writer style management becomes genuinely usable（PARTIAL）**；最高 READY 是固定
-`.uno:StyleUpdateByExample` 的官方 Param/Family/current-style contract，并用真实双段落样式传播、history、
-readonly、save/reopen 证据判断能否形成 bounded Update Style v1。Table Properties Product Batch 的固定
-Reviewer 复核保持 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
+Milestone：Writer style management becomes genuinely usable（PARTIAL）**；Update Style bounded v1 已按
+上述 exact evidence 闭合，最高 READY 转为 `.uno:StyleNewByExample` 官方/native contract preflight。
+Table Properties Product Batch 的固定 Reviewer 复核保持 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -642,8 +662,8 @@ Classic Table Properties 入口。当前 cell/mixed state 等 90→95 边界均�
 Classic visual-reference preflight 是 Human 插入的 maintenance；随后 Optimal/Minimal sizing、Number Format、
 Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker。继续深挖同一 table property 家族的
 收益低于新 workstream 0→70，因此 Table formatting bounded machine v1 在 current-cell Properties batch 后
-退出，切换到 **Writer style management**；最高产品 READY 为 Update Style by Example native contract
-preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+退出，切换到 **Writer style management**；Update Style by Example bounded v1 已闭合，最高产品 READY
+为 Style New by Example official/native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Style
 management READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于

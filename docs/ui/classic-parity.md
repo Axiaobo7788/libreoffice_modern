@@ -287,11 +287,21 @@ include before/increased/reopened/mixed/readonly. Codex inspected increased and 
 The earlier out-of-window click and click before Flickable stopped remain negative evidence.
 
 This closes the bounded increment workflow; arbitrary paragraph formatting and the whole
-Milestone remain PARTIAL. StyleUpdateByExample preflight changed a shared named style after
-real text selection and retained it on reopen, but native availability and Undo definition
-semantics remain unproved, so its UI stays disabled. Next READY: actual IncrementIndent /
-DecrementIndent paragraph and list-context contracts. Initial font bootstrap and fixed
-Reviewer/Human gates remain PARKED with their separate resume conditions in STATE.
+Milestone remain PARTIAL. Source `75886ab` and focus-order test sync `11c40e4` subsequently
+connect the original Classic Update button and Styles menu entry to an argument-free typed
+`.uno:StyleUpdateByExample` path. It requires a collapsed caret, the current observed native
+named style and exact epoch/context; exact Undo `+1` is the mutation oracle. Real LMBodyA
+propagation to two paragraphs, Undo/Redo, dirty, save/reopen, readonly, stale/mixed rejection,
+helper restart, mouse/Space/focus/Accessible and an independent ODF oracle pass. Exact CTest is
+**22/22**, Writer Formatting **98/98**, Design Lab **126/126**, and targeted software DPR2 is
+**3/3** with three generated captures and zero report QML warnings; Codex inspected the applied
+DPR2 image and the earlier DPR1 ready/applied/readonly triplet. The first exact gate's stale
+Tab-order failure and an invalid default-style no-op assumption remain negative evidence.
+
+This is a bounded current named-style update, not complete style management. Default-style
+semantics, Style New/Edit/manager dialogs, localized display mapping and complex selections remain
+DEFERRED / PARTIAL. Next READY is an official-source plus native runtime contract preflight for
+`.uno:StyleNewByExample`; its style-name/dialog behavior must not be inferred from Update Style.
 
 ### Native list-level indent slice — 2026-10-12
 
