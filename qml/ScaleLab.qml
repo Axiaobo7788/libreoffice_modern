@@ -41,6 +41,19 @@ SplitView {
     }
     ColumnLayout {
         SplitView.preferredWidth: root.width > 700 ? 270 : 140
+        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: "Styles · 50,000"; color: LmTheme.muted; font.pixelSize: 11 }
+        ListView {
+            objectName: "stylesList"; Layout.fillWidth: true
+            Layout.preferredHeight: root.height / 4
+            model: stylesModel; clip: true; reuseItems: true
+            delegate: Text {
+                required property string modelText
+                width: ListView.view.width; height: LmTheme.rowHeight
+                text: modelText; color: LmTheme.text
+                Accessible.name: modelText
+            }
+            ScrollBar.vertical: ScrollBar {}
+        }
         Text { Layout.fillWidth: true; elide: Text.ElideRight; text: "Navigator · 101,000 nodes"; color: LmTheme.muted; font.pixelSize: 11 }
         TreeView {
             objectName: "stressTree"; Layout.fillHeight: true; Layout.fillWidth: true; model: navigatorModel; clip: true

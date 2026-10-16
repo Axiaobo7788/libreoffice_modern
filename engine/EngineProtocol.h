@@ -101,6 +101,8 @@ enum class Message : quint16 {
   CreateParagraphStyle,
   ParagraphStyleCreationResult,
   ParagraphStyleCatalogue,
+  DeleteParagraphStyle,
+  ParagraphStyleDeletionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

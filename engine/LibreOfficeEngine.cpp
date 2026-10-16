@@ -522,6 +522,22 @@ void LibreOfficeEngine::createParagraphStyle(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::deleteParagraphStyle(
+    const QString &styleName, quint64 catalogueGeneration, quint64 epoch,
+    quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style deletion rejected before mutation: stale document");
+    emit paragraphStyleDeletionResult(
+        epoch, intent, catalogueGeneration, styleName, false, {},
+        "The document changed before the paragraph style was deleted");
+    return;
+  }
+  send(Message::DeleteParagraphStyle,
+       {{"styleName", styleName},
+        {"catalogueGeneration", QVariant::fromValue(catalogueGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::setLanguage(
     const QString &scope, const QString &language, const QString &expectedText,
     int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
@@ -921,6 +937,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(),
         p.value("styleName").toString(), p.value("created").toBool(),
+        p.value("paragraphStyles").toStringList(),
+        p.value("error").toString());
+    break;
+  case Message::ParagraphStyleDeletionResult:
+    emit paragraphStyleDeletionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("catalogueGeneration").toULongLong(),
+        p.value("styleName").toString(), p.value("deleted").toBool(),
         p.value("paragraphStyles").toStringList(),
         p.value("error").toString());
     break;

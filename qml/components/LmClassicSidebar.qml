@@ -10,6 +10,9 @@ Rectangle {
     signal redlineNavigationRequested(string redlineId)
     signal redlineDecisionRequested(string redlineId, bool accept)
     signal redlineBulkDecisionRequested(bool accept)
+    signal paragraphStyleApplicationRequested(string styleName)
+    signal paragraphStyleCreationRequested()
+    signal paragraphStyleDeletionRequested(string styleName)
     color: LmTheme.surface; border.color: LmTheme.border
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: LmTheme.spacing
@@ -27,8 +30,140 @@ Rectangle {
             LmButton { text: "B"; enabled: commandRegistry.get("writer.bold").enabled; checked: commandRegistry.get("writer.bold").checked; onClicked: commandRegistry.trigger("writer.bold"); Accessible.name: LmTheme.tr("Bold · live", "加粗 · 真实命令") }
             LmButton { text: "I"; enabled: commandRegistry.get("writer.italic").enabled; checked: commandRegistry.get("writer.italic").checked; onClicked: commandRegistry.trigger("writer.italic"); Accessible.name: LmTheme.tr("Italic · live", "斜体 · 真实命令") }
         }
-        LmButton { visible: root.deck === 1; Layout.fillWidth: true; text: LmTheme.tr("Heading 1 · live command", "标题 1 · 真实命令"); enabled: commandRegistry.get("writer.heading1").enabled; onClicked: commandRegistry.trigger("writer.heading1") }
-        LmInspector { Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck === 1 }
+        ColumnLayout {
+            visible: root.deck === 1
+            Layout.fillWidth: true; Layout.fillHeight: true
+            spacing: 4
+            RowLayout {
+                Layout.fillWidth: true; spacing: 2
+                LmButton {
+                    objectName: "classicStylesParagraphFamily"
+                    text: "¶"; checked: true
+                    Accessible.name: LmTheme.tr("Paragraph Styles", "段落样式")
+                    ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                }
+                Repeater {
+                    model: [LmTheme.tr("Character Styles", "字符样式"), LmTheme.tr("Frame Styles", "框架样式"), LmTheme.tr("Page Styles", "页面样式"), LmTheme.tr("List Styles", "列表样式"), LmTheme.tr("Table Styles", "表格样式")]
+                    delegate: LmButton {
+                        required property string modelData
+                        text: "·"; enabled: false
+                        Accessible.name: modelData + LmTheme.tr(" — not implemented", " — 尚未实现")
+                        ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                LmButton {
+                    objectName: "classicStylesActions"
+                    text: "+"; enabled: commandRegistry.get("writer.createParagraphStyle").enabled
+                    Accessible.name: LmTheme.tr("New Style from Selection", "从选择新建样式")
+                    ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                    onClicked: root.paragraphStyleCreationRequested()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: LmTheme.tr("Paragraph Styles · All Styles", "段落样式 · 所有样式")
+                color: LmTheme.text; font.pixelSize: LmTheme.smallSize
+            }
+            Text {
+                objectName: "classicStylesError"
+                Layout.fillWidth: true
+                visible: documentSession.styleCatalogueError !== "" ||
+                         documentSession.paragraphStyleDeletionError !== ""
+                text: documentSession.paragraphStyleDeletionError ||
+                      documentSession.styleCatalogueError
+                color: LmTheme.error; font.pixelSize: LmTheme.smallSize
+                wrapMode: Text.WordWrap
+            }
+            ListView {
+                id: paragraphStyleList
+                objectName: "classicParagraphStyleList"
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; reuseItems: true
+                model: documentSession.paragraphStyles
+                Accessible.name: LmTheme.tr("Style List", "样式列表")
+                delegate: ItemDelegate {
+                    id: styleRow
+                    required property string modelData
+                    required property int index
+                    width: ListView.view.width
+                    objectName: "classicParagraphStyle-" + index
+                    text: modelData
+                    enabled: documentSession.ready
+                    focusPolicy: Qt.StrongFocus
+                    highlighted: commandRegistry.get("writer.paragraphStyle").stateObserved &&
+                                 !commandRegistry.get("writer.paragraphStyle").indeterminate &&
+                                 commandRegistry.get("writer.paragraphStyle").value === modelData
+                    Accessible.name: modelData
+                    Accessible.description: highlighted
+                        ? LmTheme.tr("Current paragraph style; double-click to apply", "当前段落样式；双击应用")
+                        : LmTheme.tr("Double-click to apply paragraph style", "双击应用段落样式")
+                    onClicked: paragraphStyleList.currentIndex = index
+                    Keys.onReturnPressed: event => {
+                        if (!event.isAutoRepeat &&
+                                commandRegistry.get("writer.paragraphStyle").enabled)
+                            root.paragraphStyleApplicationRequested(modelData)
+                        event.accepted = true
+                    }
+                    Keys.onEnterPressed: event => {
+                        if (!event.isAutoRepeat &&
+                                commandRegistry.get("writer.paragraphStyle").enabled)
+                            root.paragraphStyleApplicationRequested(modelData)
+                        event.accepted = true
+                    }
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Menu ||
+                                (event.key === Qt.Key_F10 &&
+                                 (event.modifiers & Qt.ShiftModifier))) {
+                            paragraphStyleList.currentIndex = index
+                            styleMenu.popup()
+                            event.accepted = true
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onDoubleTapped: {
+                            paragraphStyleList.currentIndex = styleRow.index
+                            if (commandRegistry.get("writer.paragraphStyle").enabled)
+                                root.paragraphStyleApplicationRequested(styleRow.modelData)
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: {
+                            paragraphStyleList.currentIndex = styleRow.index
+                            styleRow.forceActiveFocus()
+                            styleMenu.popup()
+                        }
+                    }
+                    Menu {
+                        id: styleMenu
+                        objectName: "classicParagraphStyleMenu-" + styleRow.index
+                        MenuItem {
+                            objectName: "classicParagraphStyleNew-" + styleRow.index
+                            text: LmTheme.tr("New…", "新建…")
+                            Accessible.name: text
+                            enabled: commandRegistry.get("writer.createParagraphStyle").enabled
+                            onTriggered: root.paragraphStyleCreationRequested()
+                        }
+                        MenuItem {
+                            objectName: "classicParagraphStyleEdit-" + styleRow.index
+                            text: LmTheme.tr("Edit Style… — not implemented", "编辑样式… — 尚未实现")
+                            Accessible.name: text
+                            enabled: false
+                        }
+                        MenuItem {
+                            objectName: "classicParagraphStyleDelete-" + styleRow.index
+                            text: LmTheme.tr("Delete…", "删除…")
+                            Accessible.name: text
+                            enabled: documentSession.paragraphStyleDeletionAvailable
+                            onTriggered: root.paragraphStyleDeletionRequested(styleRow.modelData)
+                        }
+                    }
+                }
+                ScrollBar.vertical: ScrollBar {}
+            }
+        }
         LmNavigator { objectName: "classicNavigator"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck === 3; entries: [LmTheme.tr("Fixture: Introduction","样例：简介"), LmTheme.tr("Fixture: Working notes","样例：工作笔记")]; onEntryActivated: function(index) { message.text = LmTheme.tr("Fixture heading ","样例标题 ") + (index+1) } }
         ColumnLayout {
             visible: root.deck === 4; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing

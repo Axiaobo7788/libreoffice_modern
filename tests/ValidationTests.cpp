@@ -902,6 +902,8 @@ private slots:
     window->resize(1280, 820);
   }
   void scaleModelsAndShortcuts() {
+    window->setProperty("scaleMode", true);
+    QTest::qWait(250);
     auto *stylesList = window->findChild<QObject *>("stylesList");
     QVERIFY(stylesList);
     QCOMPARE(styles.rowCount(), 50000);
@@ -911,8 +913,6 @@ private slots:
     }
     screenshot("styles-model");
     metrics["stylesRows"] = styles.rowCount();
-    window->setProperty("scaleMode", true);
-    QTest::qWait(250);
     screenshot("scale-initial");
     auto *tableView = window->findChild<QObject *>("stressTable");
     QVERIFY(tableView);

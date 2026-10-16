@@ -146,6 +146,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit paragraphStyleCreationFinished(
         epoch, generation, styleName, false, m_paragraphStyleCreationError);
   });
+  m_paragraphStyleDeletionDeadline = new QTimer(this);
+  m_paragraphStyleDeletionDeadline->setSingleShot(true);
+  connect(m_paragraphStyleDeletionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingParagraphStyleDeletionIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation =
+        m_pendingParagraphStyleDeletionCatalogueGeneration;
+    const auto styleName = m_pendingParagraphStyleDeletion;
+    m_pendingParagraphStyleDeletionIntent =
+        m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+    m_pendingParagraphStyleDeletion.clear();
+    m_paragraphStyleDeletionBlocked = true;
+    m_paragraphStyleDeletionError = m_error =
+        "Paragraph-style deletion timed out; unsaved state remains protected";
+    emit changed();
+    emit paragraphStyleDeletionFinished(
+        epoch, generation, styleName, false, m_paragraphStyleDeletionError);
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -385,6 +404,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_fontCatalogueError = fontError;
             m_paragraphStyles = styles;
             m_styleCatalogueError = styleError;
+            ++m_paragraphStyleCatalogueGeneration;
             m_loadReadOnly = readOnly;
             m_readOnly = m_loadReadOnly || m_viewReadOnly;
             m_lifecycle = DocumentOpen;
@@ -539,6 +559,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingParagraphStyleCreation.clear();
             m_paragraphStyleCreationBlocked = true;
             m_paragraphStyleCreationError = error;
+            const auto paragraphStyleDeletionIntent =
+                m_pendingParagraphStyleDeletionIntent;
+            const auto paragraphStyleDeletionGeneration =
+                m_pendingParagraphStyleDeletionCatalogueGeneration;
+            const auto paragraphStyleDeletionName =
+                m_pendingParagraphStyleDeletion;
+            m_paragraphStyleDeletionDeadline->stop();
+            m_pendingParagraphStyleDeletionIntent =
+                m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+            m_pendingParagraphStyleDeletion.clear();
+            m_paragraphStyleDeletionBlocked = true;
+            m_paragraphStyleDeletionError = error;
             const auto languageIntent = m_pendingLanguageIntent;
             const auto languageGeneration =
                 m_pendingLanguageContextGeneration;
@@ -711,6 +743,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit paragraphStyleCreationFinished(
                   epoch, paragraphStyleCreationGeneration,
                   paragraphStyleCreationName, false, error);
+            if (paragraphStyleDeletionIntent)
+              emit paragraphStyleDeletionFinished(
+                  epoch, paragraphStyleDeletionGeneration,
+                  paragraphStyleDeletionName, false, error);
             if (languageIntent)
               emit languageSelectionFinished(
                   epoch, languageGeneration, languageScope, languageName,
@@ -1120,6 +1156,51 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 epoch, generation, styleName,
                 created && problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::paragraphStyleDeletionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &styleName, bool deleted,
+                 const QStringList &paragraphStyles, const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingParagraphStyleDeletionIntent ||
+                generation !=
+                    m_pendingParagraphStyleDeletionCatalogueGeneration ||
+                styleName != m_pendingParagraphStyleDeletion)
+              return;
+            const bool catalogueValid = paragraphStyles.size() <= 8192 &&
+                std::all_of(paragraphStyles.cbegin(), paragraphStyles.cend(),
+                            [](const QString &style) {
+                              return !style.isEmpty() && style.size() <= 256 &&
+                                  !style.contains(QChar::Null) &&
+                                  !style.contains('\n') && !style.contains('\r');
+                            });
+            const bool valid = error.size() <= 4096 &&
+                ((deleted && error.isEmpty() && catalogueValid &&
+                  !paragraphStyles.contains(styleName)) ||
+                 (!deleted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed paragraph-style deletion result");
+            m_paragraphStyleDeletionDeadline->stop();
+            m_pendingParagraphStyleDeletionIntent =
+                m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+            m_pendingParagraphStyleDeletion.clear();
+            m_paragraphStyleDeletionError = m_error = problem;
+            m_paragraphStyleDeletionBlocked =
+                problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (deleted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_paragraphStyles = paragraphStyles;
+              m_styleCatalogueError.clear();
+              ++m_paragraphStyleCatalogueGeneration;
+            }
+            emit changed();
+            emit paragraphStyleDeletionFinished(
+                epoch, generation, styleName,
+                deleted && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::paragraphStyleCatalogueChanged, this,
           [this](quint64 epoch, const QStringList &paragraphStyles,
                  const QString &error) {
@@ -1127,8 +1208,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 paragraphStyles.size() > 8192)
               return;
             m_styleCatalogueError = error;
-            if (error.isEmpty())
+            if (error.isEmpty()) {
               m_paragraphStyles = paragraphStyles;
+              ++m_paragraphStyleCatalogueGeneration;
+            }
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::languageSelectionResult, this,
@@ -1739,6 +1822,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_paragraphStyleUpdateError = m_error = reason;
             if (intent == m_pendingParagraphStyleCreationIntent)
               m_paragraphStyleCreationError = m_error = reason;
+            if (intent == m_pendingParagraphStyleDeletionIntent)
+              m_paragraphStyleDeletionError = m_error = reason;
             if (intent == m_literalReplaceIntent)
               m_literalReplaceError = m_error = reason;
             m_dirtyReason = reason;
@@ -2080,6 +2165,7 @@ void DocumentSession::resetDocument() {
   m_fontCatalogueError.clear();
   m_paragraphStyles.clear();
   m_styleCatalogueError.clear();
+  m_paragraphStyleCatalogueGeneration = 0;
   m_visible.clear();
   m_flight.clear();
   m_flightTicket = 0;
@@ -2188,6 +2274,12 @@ void DocumentSession::resetDocument() {
   m_pendingParagraphStyleCreation.clear();
   m_paragraphStyleCreationError.clear();
   m_paragraphStyleCreationBlocked = false;
+  m_paragraphStyleDeletionDeadline->stop();
+  m_pendingParagraphStyleDeletionIntent =
+      m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+  m_pendingParagraphStyleDeletion.clear();
+  m_paragraphStyleDeletionError.clear();
+  m_paragraphStyleDeletionBlocked = false;
   m_languageDeadline->stop();
   m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
   m_pendingLanguageScope.clear();
@@ -2686,6 +2778,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:StyleNewByExample") {
     m_paragraphStyleCreationError = m_error =
         "Paragraph-style creation requires the typed API";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:DeleteStyle") {
+    m_paragraphStyleDeletionError = m_error =
+        "Paragraph-style deletion requires the typed API";
     emit changed();
     return;
   }
@@ -3612,6 +3710,63 @@ bool DocumentSession::createParagraphStyle(
       [this, styleName, context, cursor, anchor, generation, epoch, intent] {
         m_engine->createParagraphStyle(
             styleName, context, cursor, anchor, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::deleteParagraphStyle(
+    const QString &styleName, quint64 expectedCatalogueGeneration,
+    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_paragraphStyleDeletionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (styleName != styleName.trimmed() || styleName.isEmpty() ||
+      styleName.size() > 256 || styleName.contains(QChar::Null) ||
+      styleName.contains('\n') || styleName.contains('\r'))
+    return reject("Invalid paragraph style identity");
+  if (!m_paragraphStyles.contains(styleName))
+    return reject("The paragraph style is no longer present; refresh Styles and choose it again");
+  if (expectedEpoch != m_epoch ||
+      expectedCatalogueGeneration != m_paragraphStyleCatalogueGeneration ||
+      !paragraphStyleDeletionAvailable())
+    return reject(
+        "Delete Style requires the current writable style catalogue; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_paragraphStyleCatalogueGeneration;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingParagraphStyleDeletionIntent = reservation;
+  m_pendingParagraphStyleDeletionCatalogueGeneration = generation;
+  m_pendingParagraphStyleDeletion = styleName;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingParagraphStyleDeletionIntent != reservation)
+    return false;
+  m_pendingParagraphStyleDeletionIntent = intent;
+  m_paragraphStyleDeletionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch ||
+      generation != m_paragraphStyleCatalogueGeneration ||
+      intent != m_pendingParagraphStyleDeletionIntent || !m_ready ||
+      m_readOnly) {
+    if (epoch == m_epoch &&
+        intent == m_pendingParagraphStyleDeletionIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingParagraphStyleDeletionIntent =
+          m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+      m_pendingParagraphStyleDeletion.clear();
+      m_paragraphStyleDeletionError = m_error =
+          "The style catalogue changed before Delete Style was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_paragraphStyleDeletionDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, styleName, generation, epoch, intent] {
+        m_engine->deleteParagraphStyle(styleName, generation, epoch, intent);
       });
   return true;
 }

@@ -117,6 +117,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishParagraphStyleCreation(
         "Paragraph-style creation timed out; unsaved state remains protected");
   });
+  m_paragraphStyleDeletionDeadline = new QTimer(this);
+  m_paragraphStyleDeletionDeadline->setSingleShot(true);
+  connect(m_paragraphStyleDeletionDeadline, &QTimer::timeout, this, [this] {
+    finishParagraphStyleDeletion(
+        "Paragraph-style deletion timed out; unsaved state remains protected");
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -583,6 +589,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_paragraphStyleCreationIntent == intent)
                   worker->finishParagraphStyleCreation();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_paragraphStyleDeletionIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:DeleteStyle") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishParagraphStyleDeletion(
+            "LibreOffice returned a malformed paragraph-style deletion receipt; unsaved state remains protected");
+      } else {
+        // Writer can report success=false for Sfx style mutations. The live
+        // catalogue and exact history boundary are authoritative here.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_paragraphStyleDeletionIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_paragraphStyleDeletionIntent == intent)
+                  worker->finishParagraphStyleDeletion();
               });
             });
       }
@@ -1603,6 +1633,12 @@ void LibreOfficeWorker::close() {
       m_paragraphStyleCreationCursorBefore =
       m_paragraphStyleCreationSelectionBefore = -1;
   m_paragraphStyleCreationParagraphBefore.clear();
+  m_paragraphStyleDeletionDeadline->stop();
+  m_pendingParagraphStyleDeletion.clear();
+  m_paragraphStyleDeletionIntent =
+      m_paragraphStyleDeletionCatalogueGeneration = 0;
+  m_paragraphStyleDeletionUndoBefore =
+      m_paragraphStyleDeletionRedoBefore = -1;
   m_languageDeadline->stop();
   m_languageScope.clear();
   m_languageName.clear();
@@ -2490,6 +2526,104 @@ void LibreOfficeWorker::finishParagraphStyleCreation(const QString &failure) {
   m_paragraphStyleCreationParagraphBefore.clear();
   emit paragraphStyleCreationResult(epoch, intent, generation, styleName,
                                     created, styles, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::deleteParagraphStyle(
+    const QString &styleName, quint64 catalogueGeneration, quint64 epoch,
+    quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style deletion rejected before mutation");
+    emit paragraphStyleDeletionResult(epoch, intent, catalogueGeneration,
+                                      styleName, false, {}, reason);
+  };
+  const bool validName = styleName == styleName.trimmed() &&
+      !styleName.isEmpty() && styleName.size() <= 256 &&
+      !styleName.contains(QChar::Null) && !styleName.contains('\n') &&
+      !styleName.contains('\r');
+  if (!catalogueGeneration || !m_imageViewWritable || !validName ||
+      m_paragraphStyleDeletionIntent || m_paragraphStyleIntent ||
+      m_paragraphStyleCreationIntent) {
+    reject("Paragraph-style deletion is unavailable in the current native style context");
+    return;
+  }
+  auto *d = m_document.get();
+  if (!d) {
+    reject("The document changed before the paragraph style was deleted");
+    return;
+  }
+  QString catalogueError;
+  const auto styles = parseParagraphStyles(
+      commandCatalogue(d, ".uno:StyleApply"), &catalogueError);
+  if (!catalogueError.isEmpty() || !styles.contains(styleName)) {
+    reject("The paragraph style is no longer present; refresh Styles and choose it again");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Delete Style requires a reliable native history boundary");
+    return;
+  }
+  m_pendingParagraphStyleDeletion = styleName;
+  m_paragraphStyleDeletionCatalogueGeneration = catalogueGeneration;
+  m_paragraphStyleDeletionIntent = intent;
+  m_paragraphStyleDeletionUndoBefore = undoBefore;
+  m_paragraphStyleDeletionRedoBefore = redoBefore;
+  m_paragraphStyleDeletionDeadline->start(15000);
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Param", QJsonObject{{"type", "string"}, {"value", styleName}}},
+      {"Family", QJsonObject{{"type", "short"}, {"value", 2}}}})
+                             .toJson(QJsonDocument::Compact);
+  d->pClass->postUnoCommand(d, ".uno:DeleteStyle",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishParagraphStyleDeletion(
+    const QString &failure) {
+  if (!m_paragraphStyleDeletionIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_paragraphStyleDeletionIntent;
+  const auto generation = m_paragraphStyleDeletionCatalogueGeneration;
+  const auto styleName = m_pendingParagraphStyleDeletion;
+  QString error = failure;
+  QString catalogueError;
+  QStringList styles;
+  if (m_document)
+    styles = parseParagraphStyles(
+        commandCatalogue(m_document.get(), ".uno:StyleApply"),
+        &catalogueError);
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool deleted = m_document && catalogueError.isEmpty() &&
+      !styles.contains(styleName) &&
+      undoAfter > m_paragraphStyleDeletionUndoBefore && redoAfter == 0;
+  if (!m_document && error.isEmpty())
+    error = "Paragraph-style context disappeared; unsaved state remains protected";
+  if (!deleted && m_document) {
+    const bool unchanged = catalogueError.isEmpty() &&
+        styles.contains(styleName) &&
+        undoAfter == m_paragraphStyleDeletionUndoBefore &&
+        redoAfter == m_paragraphStyleDeletionRedoBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the paragraph-style catalogue unchanged");
+      if (error.isEmpty())
+        error = "LibreOffice did not delete this paragraph style";
+    } else {
+      error = "LibreOffice did not confirm paragraph-style deletion; unsaved state remains protected";
+    }
+  }
+  if (deleted)
+    error.clear();
+  m_paragraphStyleDeletionDeadline->stop();
+  m_pendingParagraphStyleDeletion.clear();
+  m_paragraphStyleDeletionIntent =
+      m_paragraphStyleDeletionCatalogueGeneration = 0;
+  m_paragraphStyleDeletionUndoBefore =
+      m_paragraphStyleDeletionRedoBefore = -1;
+  emit paragraphStyleDeletionResult(epoch, intent, generation, styleName,
+                                    deleted, styles, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::refreshParagraphStyleCatalogue() {

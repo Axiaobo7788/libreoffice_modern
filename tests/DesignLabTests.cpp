@@ -6286,6 +6286,193 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-style-creation-readonly");
   }
+  void classicParagraphStyleSidebarWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("inspectorOpen", true);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/style sidebar UI 中文.odt";
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("style update validation.odt"), owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-style-sidebar-failure");
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *stylesDeck = findItem("classicSidebarDeck-1");
+    QVERIFY(document && stylesDeck && stylesDeck->isVisible());
+    pressRenderedButton(stylesDeck);
+    auto *list = findItem("classicParagraphStyleList");
+    QVERIFY(list && list->isVisible());
+    QTRY_COMPARE(list->property("count").toInt(),
+                 session->paragraphStyles().size());
+    auto *listAccessible = QAccessible::queryAccessibleInterface(list);
+    QVERIFY(listAccessible);
+    QCOMPARE(listAccessible->text(QAccessible::Name), QString("Style List"));
+    const int bodyB = session->paragraphStyles().indexOf("LMBodyB");
+    QVERIFY(bodyB >= 0);
+    QVERIFY(QMetaObject::invokeMethod(
+        list, "positionViewAtIndex", Q_ARG(int, bodyB), Q_ARG(int, 0)));
+    QQuickItem *row = nullptr;
+    QTRY_VERIFY((row = findItem(
+        "classicParagraphStyle-" + QString::number(bodyB))) &&
+        row->isVisible());
+    auto *rowAccessible = QAccessible::queryAccessibleInterface(row);
+    QVERIFY(rowAccessible);
+    QCOMPARE(rowAccessible->text(QAccessible::Name), QString("LMBodyB"));
+    capture("classic-style-sidebar-ready");
+
+    // Official StyleList activates a style from the list. Select through the
+    // real pointer surface and activate with its keyboard contract, then reset
+    // the owned document before destructive work. Qt's offscreen synthetic
+    // double-click does not drive this delegate reliably; the production
+    // double-tap handler remains available for real pointer input.
+    auto *styleCommand = commands->get("writer.paragraphStyle");
+    QVERIFY(styleCommand);
+    QTRY_VERIFY(styleCommand->enabled && session->textContextValid());
+    const auto rowCenter =
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2))
+            .toPoint();
+    QTest::mouseClick(window, Qt::LeftButton, {}, rowCenter);
+    QTRY_COMPARE(list->property("currentIndex").toInt(), bodyB);
+    auto *sidebar = findItem("classicSidebar");
+    QVERIFY(sidebar);
+    QSignalSpy applicationRequested(
+        sidebar, SIGNAL(paragraphStyleApplicationRequested(QString)));
+    QSignalSpy registryTriggered(commands.get(),
+                                 &lm::CommandRegistry::triggered);
+    row->forceActiveFocus();
+    QTRY_VERIFY(row->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(applicationRequested.size(), 1);
+    QTRY_COMPARE(registryTriggered.size(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        commands->get("writer.paragraphStyle")->value,
+        QString("LMBodyB"), 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(commands->get("writer.paragraphStyle")->value,
+                 QString("LMBodyA"));
+    QTRY_VERIFY(session->paragraphStyleDeletionAvailable());
+    const int freshBodyB = session->paragraphStyles().indexOf("LMBodyB");
+    QVERIFY(freshBodyB >= 0);
+    QVERIFY(QMetaObject::invokeMethod(
+        list, "positionViewAtIndex", Q_ARG(int, freshBodyB), Q_ARG(int, 0)));
+    QTRY_VERIFY((row = findItem(
+        "classicParagraphStyle-" + QString::number(freshBodyB))) &&
+        row->isVisible());
+
+    // The official sidebar owns Delete in its row context menu. The bounded
+    // Qt surface conservatively confirms every target because public LOK does
+    // not expose IsUserDefined/IsUsed metadata.
+    QTest::mouseClick(
+        window, Qt::RightButton, {},
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2))
+            .toPoint());
+    QQuickItem *deleteEntry = nullptr;
+    QTRY_VERIFY((deleteEntry = findItem(
+        "classicParagraphStyleDelete-" + QString::number(freshBodyB))) &&
+        deleteEntry->isVisible() && deleteEntry->isEnabled());
+    pressRenderedButton(deleteEntry);
+    auto *dialog =
+        window->findChild<QObject *>("paragraphStyleDeletionDialog");
+    auto *accept = findItem("paragraphStyleDeletionAccept");
+    auto *cancel = findItem("paragraphStyleDeletionCancel");
+    QVERIFY(dialog && accept && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                cancel->hasActiveFocus());
+    QCOMPARE(dialog->property("styleName").toString(), QString("LMBodyB"));
+    auto *acceptAccessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(acceptAccessible && !acceptAccessible->state().disabled);
+    QCOMPARE(acceptAccessible->text(QAccessible::Name), QString("Delete"));
+    const auto guardedEpoch = session->documentEpoch();
+    QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_P,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(session->documentEpoch(), guardedEpoch);
+    QVERIFY(dialog->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QTest::mouseClick(
+        window, Qt::RightButton, {},
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2))
+            .toPoint());
+    QTRY_VERIFY(deleteEntry->isVisible() && deleteEntry->isEnabled());
+    pressRenderedButton(deleteEntry);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleDeletionFinished);
+    pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(!session->paragraphStyles().contains("LMBodyB"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-style-sidebar-deleted");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(session->paragraphStyles().contains("LMBodyB"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY(!session->paragraphStyles().contains("LMBodyB"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->paragraphStyles().contains("LMBodyB") &&
+            !session->dirty());
+
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly style update.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(!session->paragraphStyleDeletionAvailable());
+    const int title = session->paragraphStyles().indexOf("Title");
+    QVERIFY(title >= 0);
+    QTRY_VERIFY((row = findItem(
+        "classicParagraphStyle-" + QString::number(title))) &&
+        row->isVisible());
+    QTest::mouseClick(
+        window, Qt::RightButton, {},
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2))
+            .toPoint());
+    QTRY_VERIFY((deleteEntry = findItem(
+        "classicParagraphStyleDelete-" + QString::number(title))) &&
+        deleteEntry->isVisible());
+    QVERIFY(!deleteEntry->isEnabled());
+    auto *readonlyAccessible = QAccessible::queryAccessibleInterface(deleteEntry);
+    QVERIFY(readonlyAccessible);
+    QCOMPARE(readonlyAccessible->text(QAccessible::Name), QString("Delete…"));
+    QTRY_VERIFY(QAccessible::queryAccessibleInterface(deleteEntry)
+                    ->state().disabled);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QVERIFY(!session->dirty());
+    capture("classic-style-sidebar-readonly");
+    // Let the reused ListView release delegates before the shared QML engine
+    // is destroyed; otherwise Qt can report an in-progress incubation item.
+    session->close(true);
+    QTRY_COMPARE(list->property("count").toInt(), 0);
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+  }
   void classicListWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

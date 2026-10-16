@@ -239,6 +239,18 @@ int main(int argc, char **argv) {
                 {"paragraphStyles", paragraphStyles}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::paragraphStyleDeletionResult, &app,
+        [&](quint64 e, quint64 intent, quint64 catalogueGeneration,
+            const QString &styleName, bool deleted,
+            const QStringList &paragraphStyles, const QString &error) {
+          send(lm::Message::ParagraphStyleDeletionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"catalogueGeneration",
+                 QVariant::fromValue(catalogueGeneration)},
+                {"styleName", styleName}, {"deleted", deleted},
+                {"paragraphStyles", paragraphStyles}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::paragraphStyleCatalogueChanged, &app,
         [&](quint64 e, const QStringList &paragraphStyles,
             const QString &error) {
@@ -625,6 +637,12 @@ int main(int argc, char **argv) {
                     data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::DeleteParagraphStyle:
+                worker->deleteParagraphStyle(
+                    data.value("styleName").toString(),
+                    data.value("catalogueGeneration").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::SetLanguage:

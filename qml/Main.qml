@@ -54,6 +54,8 @@ LmApplicationWindow {
     readonly property bool tableOfContentsOpen: tocDialog.visible
     property alias paragraphStyleCreationDialog: styleCreationDialog
     readonly property bool paragraphStyleCreationOpen: styleCreationDialog.visible
+    property alias paragraphStyleDeletionDialog: styleDeletionDialog
+    readonly property bool paragraphStyleDeletionOpen: styleDeletionDialog.visible
     property alias commentInsertionDialog: commentDialog
     readonly property bool commentInsertionOpen: commentDialog.visible
     property string exportNotice: ""
@@ -147,7 +149,7 @@ LmApplicationWindow {
                 || root.referenceInsertionOpen || root.commentInsertionOpen
                 || root.goToPageOpen || root.literalReplaceOpen
                 || root.specialCharacterOpen || root.tableOfContentsOpen
-                || root.paragraphStyleCreationOpen || foreignFormat.visible
+                || root.paragraphStyleCreationOpen || root.paragraphStyleDeletionOpen || foreignFormat.visible
                 || unsaved.visible) return
         styleCreationDialog.requestEpoch = documentSession.documentEpoch
         styleCreationDialog.requestContextGeneration =
@@ -156,6 +158,33 @@ LmApplicationWindow {
         styleCreationDialog.problem = ""
         styleCreationName.text = ""
         styleCreationDialog.open()
+    }
+    function applyParagraphStyle(styleName) {
+        if (root.designMode || root.scaleMode || root.paragraphStyleDeletionOpen)
+            return
+        if (commandRegistry.setValue("writer.paragraphStyle", styleName))
+            Qt.callLater(function() { document.forceActiveFocus() })
+    }
+    function requestParagraphStyleDeletion(styleName) {
+        if (!documentSession.paragraphStyleDeletionAvailable ||
+                documentSession.paragraphStyles.indexOf(styleName) < 0 ||
+                root.designMode || root.scaleMode || root.saveAsOpen ||
+                root.pdfExportOpen || root.imageInsertionOpen ||
+                root.tableInsertionOpen || root.splitTableCellOpen ||
+                root.tablePropertiesOpen || root.bookmarkInsertionOpen ||
+                root.hyperlinkInsertionOpen || root.referenceInsertionOpen ||
+                root.commentInsertionOpen || root.goToPageOpen ||
+                root.literalReplaceOpen || root.specialCharacterOpen ||
+                root.tableOfContentsOpen || root.paragraphStyleCreationOpen ||
+                root.paragraphStyleDeletionOpen || foreignFormat.visible ||
+                unsaved.visible) return
+        styleDeletionDialog.styleName = styleName
+        styleDeletionDialog.requestEpoch = documentSession.documentEpoch
+        styleDeletionDialog.requestCatalogueGeneration =
+                documentSession.paragraphStyleCatalogueGeneration
+        styleDeletionDialog.waiting = false
+        styleDeletionDialog.problem = ""
+        styleDeletionDialog.open()
     }
     function requestHyperlinkInsertion() {
         const command = commandRegistry.get("writer.insertHyperlink")
@@ -290,7 +319,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -328,7 +357,7 @@ LmApplicationWindow {
         pageNumber.value = documentSession.currentPhysicalPage
         pageDialog.open()
     }
-    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen && !root.paragraphStyleCreationOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
+    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
         const command = commandRegistry.get("edit.find")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
@@ -337,7 +366,7 @@ LmApplicationWindow {
         findBar.focusQuery(epoch)
         Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
     }
-    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.paragraphStyleCreationOpen; onActivated: commandRegistry.trigger("edit.find") }
+    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -374,6 +403,18 @@ LmApplicationWindow {
             styleCreationDialog.waiting = false
             styleCreationDialog.problem = error
             if (created) styleCreationDialog.close()
+        }
+        function onParagraphStyleDeletionFinished(
+            epoch, catalogueGeneration, styleName, deleted, error) {
+            if (!styleDeletionDialog.visible ||
+                    !styleDeletionDialog.waiting ||
+                    epoch !== styleDeletionDialog.requestEpoch ||
+                    catalogueGeneration !==
+                        styleDeletionDialog.requestCatalogueGeneration ||
+                    styleName !== styleDeletionDialog.styleName) return
+            styleDeletionDialog.waiting = false
+            styleDeletionDialog.problem = error
+            if (deleted) styleDeletionDialog.close()
         }
         function onHyperlinkInsertionFinished(epoch, contextGeneration, text, url, inserted, error) {
             if (!hyperlinkDialog.visible || !hyperlinkDialog.waiting || epoch !== hyperlinkDialog.requestEpoch || contextGeneration !== hyperlinkDialog.requestContextGeneration || text !== hyperlinkText.text || url !== hyperlinkUrl.text) return
@@ -490,6 +531,16 @@ LmApplicationWindow {
                        styleCreationDialog.requestContextGeneration !==
                            documentSession.textContextGeneration))))
                 styleCreationDialog.close()
+            if (root.paragraphStyleDeletionOpen &&
+                    (!documentSession.ready ||
+                     (!styleDeletionDialog.waiting &&
+                      (styleDeletionDialog.requestEpoch !==
+                           documentSession.documentEpoch ||
+                       styleDeletionDialog.requestCatalogueGeneration !==
+                           documentSession.paragraphStyleCatalogueGeneration ||
+                       documentSession.paragraphStyles.indexOf(
+                           styleDeletionDialog.styleName) < 0))))
+                styleDeletionDialog.close()
             if (root.commentInsertionOpen && (!documentSession.ready || commentDialog.requestEpoch !== documentSession.documentEpoch || commentDialog.requestContextGeneration !== documentSession.textContextGeneration)) commentDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
             if (root.imageInsertionOpen && (!documentSession.ready ||
@@ -512,14 +563,14 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
-    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.bookmarkInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -579,7 +630,7 @@ LmApplicationWindow {
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
-            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) } }
+            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
         DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
@@ -611,7 +662,7 @@ LmApplicationWindow {
             onFitRequested: document.zoomToFit()
         }
     }
-    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) } } }
+    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } } }
     // The Qt fallback's file-name field commits on Return, but a focused
     // AbstractButton only activates with Space. Add Return/Enter for its
     // focused button via the public click() method (Qt >= 6.8). The normal
@@ -816,6 +867,73 @@ LmApplicationWindow {
                     text: LmTheme.tr("Cancel", "取消")
                     enabled: !styleCreationDialog.waiting
                     onClicked: styleCreationDialog.close()
+                }
+            }
+        }
+    }
+    LmDialog {
+        id: styleDeletionDialog
+        objectName: "paragraphStyleDeletionDialog"
+        anchors.centerIn: parent
+        property double requestEpoch: -1
+        property double requestCatalogueGeneration: -1
+        property string styleName: ""
+        property bool waiting: false
+        property string problem: ""
+        title: LmTheme.tr("Delete Style", "删除样式")
+        width: Math.min(460, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: styleDeletionCancel.forceActiveFocus()
+        onClosed: root.restoreSaveAsFocus()
+        function submit() {
+            if (!styleDeletionAccept.enabled) return
+            problem = ""
+            waiting = documentSession.deleteParagraphStyle(
+                        styleName, requestCatalogueGeneration, requestEpoch)
+            if (!waiting) problem = documentSession.paragraphStyleDeletionError
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text {
+                Layout.fillWidth: true
+                text: LmTheme.tr(
+                    "Delete paragraph style “%1”? Paragraphs using it may be reassigned to another style.",
+                    "删除段落样式“%1”？使用它的段落可能会被重新指定为其他样式。")
+                    .arg(styleDeletionDialog.styleName)
+                color: LmTheme.text; wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: styleDeletionDialog.problem !== ""
+                text: styleDeletionDialog.problem
+                color: LmTheme.error; wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: styleDeletionAccept
+                    objectName: "paragraphStyleDeletionAccept"
+                    text: LmTheme.tr("Delete", "删除")
+                    destructive: true
+                    enabled: !styleDeletionDialog.waiting &&
+                             styleDeletionDialog.requestEpoch ===
+                                 documentSession.documentEpoch &&
+                             styleDeletionDialog.requestCatalogueGeneration ===
+                                 documentSession.paragraphStyleCatalogueGeneration &&
+                             documentSession.paragraphStyleDeletionAvailable &&
+                             documentSession.paragraphStyles.indexOf(
+                                 styleDeletionDialog.styleName) >= 0
+                    onClicked: styleDeletionDialog.submit()
+                }
+                LmButton {
+                    id: styleDeletionCancel
+                    objectName: "paragraphStyleDeletionCancel"
+                    text: LmTheme.tr("Cancel", "取消")
+                    enabled: !styleDeletionDialog.waiting
+                    onClicked: styleDeletionDialog.close()
                 }
             }
         }

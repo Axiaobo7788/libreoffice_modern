@@ -52,6 +52,9 @@ public:
                             const QString &expectedText, int cursor,
                             int anchor, quint64 contextGeneration,
                             quint64 epoch, quint64 intent);
+  void deleteParagraphStyle(const QString &styleName,
+                            quint64 catalogueGeneration, quint64 epoch,
+                            quint64 intent);
   void setLanguage(const QString &scope, const QString &language,
                    const QString &expectedText, int cursor, int anchor,
                    quint64 contextGeneration, quint64 epoch, quint64 intent);
@@ -193,6 +196,10 @@ signals:
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QString styleName, bool created, QStringList paragraphStyles,
       QString error);
+  void paragraphStyleDeletionResult(
+      quint64 epoch, quint64 intent, quint64 catalogueGeneration,
+      QString styleName, bool deleted, QStringList paragraphStyles,
+      QString error);
   void paragraphStyleCatalogueChanged(quint64 epoch,
                                       QStringList paragraphStyles,
                                       QString error);
@@ -327,6 +334,13 @@ private:
   int m_paragraphStyleCreationSelectionBefore = -1;
   QByteArray m_paragraphStyleCreationParagraphBefore;
   QTimer *m_paragraphStyleCreationDeadline = nullptr;
+  void finishParagraphStyleDeletion(const QString &error = {});
+  QString m_pendingParagraphStyleDeletion;
+  quint64 m_paragraphStyleDeletionIntent = 0;
+  quint64 m_paragraphStyleDeletionCatalogueGeneration = 0;
+  int m_paragraphStyleDeletionUndoBefore = -1;
+  int m_paragraphStyleDeletionRedoBefore = -1;
+  QTimer *m_paragraphStyleDeletionDeadline = nullptr;
   void finishLanguageSelection(const QString &error = {});
   QString m_languageScope, m_languageName, m_nativeLanguageStatus;
   quint64 m_languageIntent = 0, m_languageContextGeneration = 0;

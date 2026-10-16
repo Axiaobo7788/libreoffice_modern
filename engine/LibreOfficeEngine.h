@@ -52,6 +52,9 @@ public:
                             const QString &expectedText, int cursor,
                             int anchor, quint64 contextGeneration,
                             quint64 epoch, quint64 intent);
+  void deleteParagraphStyle(const QString &styleName,
+                            quint64 catalogueGeneration, quint64 epoch,
+                            quint64 intent);
   void setLanguage(const QString &scope, const QString &language,
                    const QString &expectedText, int cursor, int anchor,
                    quint64 contextGeneration, quint64 epoch, quint64 intent);
@@ -192,6 +195,10 @@ signals:
   void paragraphStyleCreationResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QString styleName, bool created, QStringList paragraphStyles,
+      QString error);
+  void paragraphStyleDeletionResult(
+      quint64 epoch, quint64 intent, quint64 catalogueGeneration,
+      QString styleName, bool deleted, QStringList paragraphStyles,
       QString error);
   void paragraphStyleCatalogueChanged(quint64 epoch,
                                       QStringList paragraphStyles,

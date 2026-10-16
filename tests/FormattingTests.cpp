@@ -3462,6 +3462,142 @@ private slots:
             session->engineProcessId() != firstPid);
 #endif
   }
+  void paragraphStyleDeletionWorkflow() {
+    const QString styleName = QStringLiteral("LMBodyB");
+    const auto verify = [&](const QString &mode, const QString &path) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS
+                                   "/verify_style_deletion.py"),
+                    mode, path});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto savePhase = [&](const QString &phase) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto snapshot = work.path() + "/style-delete-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, snapshot));
+      verify(phase, snapshot);
+    };
+
+    open("style update validation.odt");
+    QTRY_VERIFY(session->paragraphStyles().contains(styleName));
+    QVERIFY(session->paragraphStyleCatalogueGeneration() > 0);
+    QTRY_VERIFY(session->paragraphStyleDeletionAvailable());
+    session->command(".uno:DeleteStyle",
+                     R"({"Param":{"type":"string","value":"LMBodyB"}})");
+    QTRY_VERIFY(session->error().contains("typed API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->paragraphStyleCatalogueGeneration();
+    QVERIFY(!session->deleteParagraphStyle("", generation, epoch));
+    QVERIFY(!session->deleteParagraphStyle(" padded ", generation, epoch));
+    QVERIFY(!session->deleteParagraphStyle("MissingStyle", generation, epoch));
+    QVERIFY(!session->deleteParagraphStyle(styleName, generation - 1, epoch));
+    QVERIFY(!session->deleteParagraphStyle(styleName, generation, epoch - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleDeletionFinished);
+    QVERIFY(session->deleteParagraphStyle(styleName, generation, epoch));
+    QVERIFY(session->paragraphStyleDeletionPending() &&
+            !session->paragraphStyleDeletionAvailable() && session->dirty());
+    QVERIFY(!session->deleteParagraphStyle(styleName, generation, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    barrier();
+    QTRY_VERIFY(!session->paragraphStyles().contains(styleName));
+    QVERIFY(session->paragraphStyleCatalogueGeneration() > generation);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->paragraphStyles().contains(styleName));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(!session->paragraphStyles().contains(styleName));
+    savePhase("redo");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->paragraphStyles().contains(styleName));
+    QVERIFY(!session->dirty());
+    verify("reopened", owned);
+
+    // Built-in paragraph styles remain in the native catalogue. The typed
+    // path reports Core's refusal and proves the speculative dirty guard was
+    // removed without weakening deletion success checks.
+    QTRY_VERIFY(session->paragraphStyleDeletionAvailable());
+    const auto builtinGeneration = session->paragraphStyleCatalogueGeneration();
+    const auto before = finished.size();
+    QVERIFY(session->deleteParagraphStyle("Title", builtinGeneration,
+                                          session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), before + 1, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("did not delete"));
+    QVERIFY(session->paragraphStyles().contains("Title"));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly style update.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->paragraphStyleDeletionAvailable());
+    QVERIFY(!session->deleteParagraphStyle(
+        styleName, session->paragraphStyleCatalogueGeneration(),
+        session->documentEpoch()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    const auto recovery = work.path() + "/style-delete-recovery.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->paragraphStyleDeletionAvailable());
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto failures = finished.size();
+    QVERIFY(session->deleteParagraphStyle(
+        styleName, session->paragraphStyleCatalogueGeneration(),
+        session->documentEpoch()));
+    QVERIFY(session->paragraphStyleDeletionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failures + 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty() &&
+            !session->paragraphStyleDeletionPending());
+    const auto fresh = work.path() + "/style-delete-fresh.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        fresh));
+    session->open(QUrl::fromLocalFile(fresh), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->paragraphStyleDeletionAvailable() &&
+                !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+#endif
+  }
   void nativeListContract() {
     open();
     QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));

@@ -107,9 +107,13 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
   Q_PROPERTY(QString styleCatalogueError READ styleCatalogueError NOTIFY changed)
+  Q_PROPERTY(quint64 paragraphStyleCatalogueGeneration READ paragraphStyleCatalogueGeneration NOTIFY changed)
   Q_PROPERTY(bool paragraphStyleCreationAvailable READ paragraphStyleCreationAvailable NOTIFY changed)
   Q_PROPERTY(bool paragraphStyleCreationPending READ paragraphStyleCreationPending NOTIFY changed)
   Q_PROPERTY(QString paragraphStyleCreationError READ paragraphStyleCreationError NOTIFY changed)
+  Q_PROPERTY(bool paragraphStyleDeletionAvailable READ paragraphStyleDeletionAvailable NOTIFY changed)
+  Q_PROPERTY(bool paragraphStyleDeletionPending READ paragraphStyleDeletionPending NOTIFY changed)
+  Q_PROPERTY(QString paragraphStyleDeletionError READ paragraphStyleDeletionError NOTIFY changed)
   Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
   Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
   Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
@@ -228,6 +232,23 @@ public:
   }
   QString paragraphStyleCreationError() const {
     return m_paragraphStyleCreationError;
+  }
+  quint64 paragraphStyleCatalogueGeneration() const {
+    return m_ready ? m_paragraphStyleCatalogueGeneration : 0;
+  }
+  bool paragraphStyleDeletionAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired &&
+        !paragraphStyleDeletionPending() && !m_paragraphStyleDeletionBlocked &&
+        !exclusiveDocumentOperationPending() && !savePending() &&
+        !exportPending() && m_paragraphStyleCatalogueGeneration &&
+        m_styleCatalogueError.isEmpty() && !m_paragraphStyles.isEmpty();
+  }
+  bool paragraphStyleDeletionPending() const {
+    return m_pendingParagraphStyleDeletionIntent != 0;
+  }
+  QString paragraphStyleDeletionError() const {
+    return m_paragraphStyleDeletionError;
   }
   bool specialCharacterAvailable() const {
     return textCaseAvailable() && !specialCharacterPending() &&
@@ -396,6 +417,9 @@ public:
   Q_INVOKABLE bool createParagraphStyle(
       const QString &styleName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
+  Q_INVOKABLE bool deleteParagraphStyle(
+      const QString &styleName, quint64 expectedCatalogueGeneration,
+      quint64 expectedEpoch);
   Q_INVOKABLE bool setLanguage(const QString &scope, const QString &language,
                                quint64 expectedEpoch,
                                quint64 expectedContextGeneration);
@@ -508,6 +532,7 @@ public:
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
         paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
+        paragraphStyleDeletionPending() ||
         languageSelectionPending() ||
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
@@ -655,6 +680,10 @@ signals:
                                       quint64 contextGeneration,
                                       QString styleName, bool created,
                                       QString error);
+  void paragraphStyleDeletionFinished(quint64 epoch,
+                                      quint64 catalogueGeneration,
+                                      QString styleName, bool deleted,
+                                      QString error);
   void languageSelectionFinished(quint64 epoch, quint64 contextGeneration,
                                  QString scope, QString language, bool applied,
                                  QString error);
@@ -711,6 +740,11 @@ private:
   QString m_pendingParagraphStyleCreation, m_paragraphStyleCreationError;
   bool m_paragraphStyleCreationBlocked = false;
   QTimer *m_paragraphStyleCreationDeadline = nullptr;
+  quint64 m_pendingParagraphStyleDeletionIntent = 0;
+  quint64 m_pendingParagraphStyleDeletionCatalogueGeneration = 0;
+  QString m_pendingParagraphStyleDeletion, m_paragraphStyleDeletionError;
+  bool m_paragraphStyleDeletionBlocked = false;
+  QTimer *m_paragraphStyleDeletionDeadline = nullptr;
   quint64 m_pendingLanguageIntent = 0;
   quint64 m_pendingLanguageContextGeneration = 0;
   QString m_pendingLanguageScope, m_pendingLanguageName;
@@ -907,6 +941,7 @@ private:
   QString m_fontCatalogueError;
   QStringList m_paragraphStyles;
   QString m_styleCatalogueError;
+  quint64 m_paragraphStyleCatalogueGeneration = 0;
   QSize m_size;
   QRectF m_caret;
   quint64 m_epoch = 0, m_revision = 0;
