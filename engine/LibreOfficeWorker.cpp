@@ -147,6 +147,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableBorder(
         "Table Borders timed out; unsaved state remains protected");
   });
+  m_tableCellBackgroundDeadline = new QTimer(this);
+  m_tableCellBackgroundDeadline->setSingleShot(true);
+  connect(m_tableCellBackgroundDeadline, &QTimer::timeout, this, [this] {
+    finishTableCellBackground(
+        "Cell Background timed out; unsaved state remains protected");
+  });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
@@ -584,6 +590,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableBorderIntent == intent)
                   worker->finishTableBorder();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableCellBackgroundIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:TableCellBackgroundColor") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishTableCellBackground(
+            "LibreOffice returned a malformed Cell Background receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8 reports success=false for this verified mutation too.
+        // Native history remains the bounded completion signal.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableCellBackgroundIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableCellBackgroundIntent == intent)
+                  worker->finishTableCellBackground();
               });
             });
       }
@@ -1401,6 +1431,13 @@ void LibreOfficeWorker::close() {
   m_tableBorderUndoBefore = m_tableBorderRedoBefore =
       m_tableBorderCursorBefore = m_tableBorderSelectionBefore = -1;
   m_tableBorderParagraphBefore.clear();
+  m_tableCellBackgroundDeadline->stop();
+  m_tableCellBackgroundColor.clear();
+  m_tableCellBackgroundIntent = m_tableCellBackgroundContextGeneration = 0;
+  m_tableCellBackgroundUndoBefore = m_tableCellBackgroundRedoBefore =
+      m_tableCellBackgroundCursorBefore =
+          m_tableCellBackgroundSelectionBefore = -1;
+  m_tableCellBackgroundParagraphBefore.clear();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -1687,6 +1724,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
     emit editUnchanged(m_epoch, intent,
                        "Table Borders requires the typed cell-context API");
+    return;
+  }
+  if (uno == ".uno:TableCellBackgroundColor") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Cell Background requires the typed cell-context API");
     return;
   }
   if (uno == ".uno:InsertPagebreak") {
@@ -3951,7 +3994,8 @@ void LibreOfficeWorker::setTableBorder(
   auto *d = m_document.get();
   const auto arguments = tableBorderArguments(preset);
   if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
-      m_tableBorderIntent || contextGeneration != m_tableContextGeneration ||
+      m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
       columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
@@ -4033,6 +4077,107 @@ void LibreOfficeWorker::finishTableBorder(const QString &failure) {
       m_tableBorderCursorBefore = m_tableBorderSelectionBefore = -1;
   m_tableBorderParagraphBefore.clear();
   emit tableBorderResult(epoch, intent, generation, preset, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::setTableCellBackground(
+    const QString &requestedColor, const QString &expected, int cursor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto color = canonicalTableCellBackground(requestedColor);
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Cell Background rejected before mutation");
+    emit tableCellBackgroundResult(epoch, intent, contextGeneration, color,
+                                  false, reason);
+  };
+  auto *d = m_document.get();
+  const auto arguments = tableCellBackgroundArguments(color);
+  if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
+      m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 1 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    reject(
+        "Cell Background requires the current ordinary single-level table cell");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Cell Background could not establish native history state");
+    return;
+  }
+  m_tableCellBackgroundColor = color;
+  m_tableCellBackgroundIntent = intent;
+  m_tableCellBackgroundContextGeneration = contextGeneration;
+  m_tableCellBackgroundUndoBefore = undoBefore;
+  m_tableCellBackgroundRedoBefore = redoBefore;
+  m_tableCellBackgroundParagraphBefore = paragraphSnapshot();
+  m_tableCellBackgroundCursorBefore =
+      d->pClass->getA11yCaretPosition(d);
+  m_tableCellBackgroundSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_tableCellBackgroundDeadline->start(15000);
+  d->pClass->postUnoCommand(d, ".uno:TableCellBackgroundColor",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishTableCellBackground(const QString &failure) {
+  if (!m_tableCellBackgroundIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableCellBackgroundIntent;
+  const auto generation = m_tableCellBackgroundContextGeneration;
+  const auto color = m_tableCellBackgroundColor;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_tableCellBackgroundUndoBefore >= 0 &&
+      m_tableCellBackgroundRedoBefore >= 0)
+    applied = historyCount(false) == m_tableCellBackgroundUndoBefore + 1 &&
+        historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Cell Background document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableCellBackgroundUndoBefore &&
+        historyCount(true) == m_tableCellBackgroundRedoBefore &&
+        paragraphSnapshot() == m_tableCellBackgroundParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableCellBackgroundCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableCellBackgroundSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the cell background unchanged");
+      if (error.isEmpty())
+        error = "The requested cell background is already present or unavailable";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm Cell Background; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_tableCellBackgroundDeadline->stop();
+  m_tableCellBackgroundColor.clear();
+  m_tableCellBackgroundIntent = m_tableCellBackgroundContextGeneration = 0;
+  m_tableCellBackgroundUndoBefore = m_tableCellBackgroundRedoBefore =
+      m_tableCellBackgroundCursorBefore =
+          m_tableCellBackgroundSelectionBefore = -1;
+  m_tableCellBackgroundParagraphBefore.clear();
+  emit tableCellBackgroundResult(epoch, intent, generation, color, applied,
+                                 error);
   refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,

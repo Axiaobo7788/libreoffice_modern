@@ -98,6 +98,8 @@ if(BUILD_TESTING)
  set_tests_properties(table-split PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME table-borders COMMAND table-tests tableBorderArguments tableBorderWorkflow -o "${LM_TEST_ROOT}/table-borders.txt,txt")
  set_tests_properties(table-borders PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME table-cell-background COMMAND table-tests tableCellBackgroundArguments tableCellBackgroundWorkflow -o "${LM_TEST_ROOT}/table-cell-background.txt,txt")
+ set_tests_properties(table-cell-background PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
  set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
@@ -124,7 +126,7 @@ if(BUILD_TESTING)
  # display state.  Wayland/DBus/Fcitx clients share the host session and remain
  # mutually exclusive without globally blocking private offscreen suites.
  set(LM_WAYLAND_SHARED_TESTS architecture-runtime foundation-safety image-wrap
-     table-structure table-delete table-select foundation-input
+     table-structure table-delete table-select table-cell-background foundation-input
      foundation-accessibility compiled-app-smoke)
  set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session

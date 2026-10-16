@@ -1682,7 +1682,8 @@ private slots:
     const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
     QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),
-        borders(session.get(),&lm::DocumentSession::tableBorderFinished);
+        borders(session.get(),&lm::DocumentSession::tableBorderFinished),
+        backgrounds(session.get(),&lm::DocumentSession::tableCellBackgroundFinished);
     const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
     const auto cleanup=qScopeGuard([&]{
       if(QTest::currentTestFailed())capture("classic-table-borders-failure");
@@ -1753,6 +1754,47 @@ private slots:
     outer->forceActiveFocus();QTRY_VERIFY(outer->hasActiveFocus());n=borders.size();QTest::keyClick(window,Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(borders.size(),n+1,10000);QVERIFY(borders.last()[3].toBool());
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-border-outer-keyboard");
+    // The existing Classic Table Properties entry also exposes the bounded
+    // official cell-background slice. It is action-only because pinned LOK
+    // cannot reliably restore the selected color after Redo or reopen.
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableCellBackgroundAvailable(),10000);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *noFill=findItem("tableCellBackgroundNone"),*picker=findItem("tableCellBackgroundPicker");
+    QVERIFY(noFill && picker && noFill->isVisible() && picker->isVisible() && noFill->isEnabled() && picker->isEnabled());
+    accessible=QAccessible::queryAccessibleInterface(noFill);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("No Fill cell background"));
+    accessible=QAccessible::queryAccessibleInterface(picker);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Choose cell background color"));
+    pressRenderedButton(picker);auto *backgroundPopup=window->findChild<QObject *>("tableCellBackgroundPopup");
+    QVERIFY(backgroundPopup);QTRY_VERIFY(backgroundPopup->property("visible").toBool());
+    auto *black=findItem("tableCellBackgroundSwatch-0");QVERIFY(black);QTRY_VERIFY(black->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(black);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Black #000000"));
+    QTest::keyClick(window,Qt::Key_Right);QTest::keyClick(window,Qt::Key_Down);
+    auto *gold=findItem("tableCellBackgroundSwatch-13");QVERIFY(gold);QTRY_VERIFY(gold->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(gold);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Gold #ffbf00"));
+    checkLabels(window->contentItem());capture("classic-table-cell-background-palette");
+    n=backgrounds.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(backgrounds.size(),n+1,10000);
+    QCOMPARE(backgrounds.last()[2].toString(),QString("#ffbf00"));QVERIFY(backgrounds.last()[3].toBool() && backgrounds.last()[4].toString().isEmpty());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-table-cell-background-gold");
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableCellBackgroundAvailable(),10000);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+    QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY(dialog->property("visible").toBool());
+    noFill=findItem("tableCellBackgroundNone");QVERIFY(noFill && noFill->isEnabled());
+    noFill->forceActiveFocus();QTRY_VERIFY(noFill->hasActiveFocus());n=backgrounds.size();QTest::keyClick(window,Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(backgrounds.size(),n+1,10000);
+    QCOMPARE(backgrounds.last()[2].toString(),QString("none"));QVERIFY(backgrounds.last()[3].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-cell-background-no-fill-keyboard");
     QCOMPARE(bytes(source),original);
     const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
     readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});

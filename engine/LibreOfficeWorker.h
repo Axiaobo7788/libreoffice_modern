@@ -98,6 +98,10 @@ public:
                       int cursor, int row, int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
                       quint64 intent);
+  void setTableCellBackground(
+      const QString &color, const QString &expectedText, int cursor, int row,
+      int column, int rows, int columns, quint64 contextGeneration,
+      quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -150,6 +154,9 @@ signals:
   void tableBorderResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString preset,
                          bool applied, QString error);
+  void tableCellBackgroundResult(quint64 epoch, quint64 intent,
+                                 quint64 contextGeneration, QString color,
+                                 bool applied, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -297,6 +304,16 @@ private:
   int m_tableBorderCursorBefore = -1, m_tableBorderSelectionBefore = -1;
   QByteArray m_tableBorderParagraphBefore;
   QTimer *m_tableBorderDeadline = nullptr;
+  void finishTableCellBackground(const QString &error = {});
+  QString m_tableCellBackgroundColor;
+  quint64 m_tableCellBackgroundIntent = 0;
+  quint64 m_tableCellBackgroundContextGeneration = 0;
+  int m_tableCellBackgroundUndoBefore = -1;
+  int m_tableCellBackgroundRedoBefore = -1;
+  int m_tableCellBackgroundCursorBefore = -1;
+  int m_tableCellBackgroundSelectionBefore = -1;
+  QByteArray m_tableCellBackgroundParagraphBefore;
+  QTimer *m_tableCellBackgroundDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

@@ -378,7 +378,8 @@ void CommandRegistry::refreshValueAvailability() {
     }
   }
   if (auto *action = get("writer.tableProperties")) {
-    const bool enabled = m_session->tableBorderAvailable();
+    const bool enabled = m_session->tableBorderAvailable() ||
+        m_session->tableCellBackgroundAvailable();
     if (action->enabled != enabled || action->stateObserved ||
         action->checked || !action->value.isEmpty()) {
       action->enabled = enabled;

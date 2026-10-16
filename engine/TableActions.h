@@ -86,6 +86,36 @@ inline QByteArray tableBorderArguments(const QString &preset) {
                           QJsonObject{{"type", "[]any"}, {"value", inner}}}})
       .toJson(QJsonDocument::Compact);
 }
+// Writer 25.8.3.2's TableCellBackgroundColor controller dispatches one
+// TableCellBackgroundColor.Color long. 24-bit RGB and the official No Fill
+// sentinel are the complete bounded contract; selection-state reporting is
+// intentionally separate because pinned LOK does not restore the saved cell
+// colour through this callback after reopen/Redo.
+inline QString canonicalTableCellBackground(const QString &input) {
+  if (input == "none")
+    return input;
+  if (input.size() != 7 || input.front() != '#')
+    return {};
+  for (qsizetype i = 1; i < input.size(); ++i) {
+    const auto c = input.at(i).toLower();
+    if (!c.isDigit() && (c < 'a' || c > 'f'))
+      return {};
+  }
+  return input.toLower();
+}
+inline QByteArray tableCellBackgroundArguments(const QString &input) {
+  const auto value = canonicalTableCellBackground(input);
+  if (value.isEmpty())
+    return {};
+  bool ok = value == "none";
+  const int color = ok ? -1 : value.mid(1).toInt(&ok, 16);
+  if (!ok)
+    return {};
+  return QJsonDocument(QJsonObject{
+      {"TableCellBackgroundColor.Color",
+       QJsonObject{{"type", "long"}, {"value", color}}}})
+      .toJson(QJsonDocument::Compact);
+}
 inline bool isTableMutationStateCommand(const QString &uno) {
   return isTableStructureCommand(uno) || isSplitTableCellCommand(uno);
 }

@@ -292,6 +292,26 @@ void LibreOfficeEngine::setTableBorder(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::setTableCellBackground(
+    const QString &color, const QString &expectedText, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Cell background rejected before mutation: stale document");
+    emit tableCellBackgroundResult(
+        epoch, intent, contextGeneration, color, false,
+        "The document changed before Cell Background");
+    return;
+  }
+  send(Message::SetTableCellBackground,
+       {{"color", color}, {"text", expectedText}, {"cursor", cursor},
+        {"row", row}, {"column", column}, {"rows", rows},
+        {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
@@ -787,6 +807,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit tableBorderResult(
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("preset").toString(),
+        p.value("applied").toBool(), p.value("error").toString());
+    break;
+  case Message::SetTableCellBackgroundResult:
+    emit tableCellBackgroundResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("color").toString(),
         p.value("applied").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:

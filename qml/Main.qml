@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import Lm.Native
 import "components"
+import "ClassicColorPalette.js" as Palette
 LmApplicationWindow {
     id: root
     objectName: "validationShell"
@@ -121,6 +122,8 @@ LmApplicationWindow {
         tableBorderDialog.waiting = false
         tableBorderDialog.problem = ""
         tableBorderDialog.preset = ""
+        tableBorderDialog.operation = ""
+        tableBorderDialog.backgroundColor = ""
         tableBorderDialog.open()
     }
     function requestBookmarkInsertion() {
@@ -380,9 +383,21 @@ LmApplicationWindow {
         function onTableBorderFinished(epoch, contextGeneration, preset,
                                        applied, error) {
             if (!tableBorderDialog.visible || !tableBorderDialog.waiting
+                    || tableBorderDialog.operation !== "border"
                     || epoch !== tableBorderDialog.requestEpoch
                     || contextGeneration !== tableBorderDialog.requestContextGeneration
                     || preset !== tableBorderDialog.preset) return
+            tableBorderDialog.waiting = false
+            tableBorderDialog.problem = error
+            if (applied) tableBorderDialog.close()
+        }
+        function onTableCellBackgroundFinished(epoch, contextGeneration,
+                                               color, applied, error) {
+            if (!tableBorderDialog.visible || !tableBorderDialog.waiting
+                    || tableBorderDialog.operation !== "background"
+                    || epoch !== tableBorderDialog.requestEpoch
+                    || contextGeneration !== tableBorderDialog.requestContextGeneration
+                    || color !== tableBorderDialog.backgroundColor) return
             tableBorderDialog.waiting = false
             tableBorderDialog.problem = error
             if (applied) tableBorderDialog.close()
@@ -1227,6 +1242,8 @@ LmApplicationWindow {
         property bool waiting: false
         property string problem: ""
         property string preset: ""
+        property string operation: ""
+        property string backgroundColor: ""
         readonly property var presets: [
             { id: "none", en: "None", zh: "无" },
             { id: "left", en: "Left", zh: "左边框" },
@@ -1249,16 +1266,35 @@ LmApplicationWindow {
             waiting = false
             problem = ""
             preset = ""
+            operation = ""
+            backgroundColor = ""
             root.restoreSaveAsFocus()
         }
         function submit(nextPreset) {
             if (waiting || requestEpoch !== documentSession.documentEpoch
                     || requestContextGeneration !== documentSession.tableContextGeneration
                     || !documentSession.tableBorderAvailable) return
+            operation = "border"
             preset = nextPreset
             waiting = documentSession.setTableBorder(
                 preset, requestEpoch, requestContextGeneration)
             if (!waiting) problem = documentSession.tableBorderError
+        }
+        function focusBackgroundIndex(index) {
+            const item = tableCellBackgroundRepeater.itemAt(
+                Math.max(0, Math.min(index, Palette.entries.length - 1)))
+            if (item) item.forceActiveFocus()
+        }
+        function submitBackground(nextColor) {
+            if (waiting || requestEpoch !== documentSession.documentEpoch
+                    || requestContextGeneration !== documentSession.tableContextGeneration
+                    || !documentSession.tableCellBackgroundAvailable) return
+            operation = "background"
+            backgroundColor = nextColor
+            waiting = documentSession.setTableCellBackground(
+                backgroundColor, requestEpoch, requestContextGeneration)
+            if (!waiting) problem = documentSession.tableCellBackgroundError
+            if (waiting) tableCellBackgroundPopup.close()
         }
         ColumnLayout {
             width: parent.width
@@ -1295,6 +1331,118 @@ LmApplicationWindow {
                         Accessible.name: LmTheme.tr(modelData.en + " border arrangement",
                                                    modelData.zh + "排列")
                         onClicked: tableBorderDialog.submit(modelData.id)
+                    }
+                }
+            }
+            Text {
+                text: LmTheme.tr("Cell background", "单元格背景")
+                color: LmTheme.text
+                font.bold: true
+            }
+            Text {
+                Layout.fillWidth: true
+                text: LmTheme.tr(
+                    "Apply No Fill or an official LibreOffice standard palette color to the current cell.",
+                    "为当前单元格应用无填充或 LibreOffice 官方标准调色板颜色。")
+                color: LmTheme.muted
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                LmButton {
+                    objectName: "tableCellBackgroundNone"
+                    Layout.fillWidth: true
+                    text: LmTheme.tr("No Fill", "无填充")
+                    enabled: !tableBorderDialog.waiting
+                             && tableBorderDialog.requestEpoch === documentSession.documentEpoch
+                             && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
+                             && documentSession.tableCellBackgroundAvailable
+                    Accessible.name: LmTheme.tr("No Fill cell background", "单元格背景无填充")
+                    onClicked: tableBorderDialog.submitBackground("none")
+                }
+                LmButton {
+                    id: tableCellBackgroundPicker
+                    objectName: "tableCellBackgroundPicker"
+                    Layout.fillWidth: true
+                    text: LmTheme.tr("Choose Color…", "选择颜色…")
+                    enabled: !tableBorderDialog.waiting
+                             && tableBorderDialog.requestEpoch === documentSession.documentEpoch
+                             && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
+                             && documentSession.tableCellBackgroundAvailable
+                    Accessible.name: LmTheme.tr("Choose cell background color", "选择单元格背景颜色")
+                    onClicked: tableCellBackgroundPopup.open()
+                    Keys.onReturnPressed: event => {
+                        tableCellBackgroundPopup.open(); event.accepted = true
+                    }
+                    Keys.onEnterPressed: event => {
+                        tableCellBackgroundPopup.open(); event.accepted = true
+                    }
+                    LmPopover {
+                        id: tableCellBackgroundPopup
+                        objectName: "tableCellBackgroundPopup"
+                        x: Math.min(0, root.width - tableCellBackgroundPicker.mapToItem(root.contentItem, 0, 0).x - width - 16)
+                        y: tableCellBackgroundPicker.height + LmTheme.spacing
+                        width: 12 * 24 + 2 * padding
+                        height: 10 * 24 + 2 * padding
+                        onOpened: Qt.callLater(function() {
+                            tableBorderDialog.focusBackgroundIndex(0)
+                        })
+                        onClosed: if (!tableBorderDialog.waiting)
+                            tableCellBackgroundPicker.forceActiveFocus()
+                        contentItem: GridLayout {
+                            columns: 12
+                            rowSpacing: 2
+                            columnSpacing: 2
+                            Repeater {
+                                id: tableCellBackgroundRepeater
+                                model: Palette.entries
+                                delegate: LmButton {
+                                    required property var modelData
+                                    required property int index
+                                    objectName: "tableCellBackgroundSwatch-" + index
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    padding: 2
+                                    text: ""
+                                    Accessible.name: modelData.name + " " + modelData.color
+                                    Accessible.description: LmTheme.tr(
+                                        "Official LibreOffice standard palette cell background",
+                                        "LibreOffice 官方标准调色板单元格背景")
+                                    background: Rectangle {
+                                        color: modelData.color
+                                        border.color: parent.activeFocus
+                                            ? LmTheme.accent : LmTheme.border
+                                        border.width: parent.activeFocus ? 2 : 1
+                                    }
+                                    onClicked: tableBorderDialog.submitBackground(modelData.color)
+                                    Keys.onReturnPressed: event => {
+                                        tableBorderDialog.submitBackground(modelData.color)
+                                        event.accepted = true
+                                    }
+                                    Keys.onEnterPressed: event => {
+                                        tableBorderDialog.submitBackground(modelData.color)
+                                        event.accepted = true
+                                    }
+                                    Keys.onLeftPressed: event => {
+                                        tableBorderDialog.focusBackgroundIndex(index - 1)
+                                        event.accepted = true
+                                    }
+                                    Keys.onRightPressed: event => {
+                                        tableBorderDialog.focusBackgroundIndex(index + 1)
+                                        event.accepted = true
+                                    }
+                                    Keys.onUpPressed: event => {
+                                        tableBorderDialog.focusBackgroundIndex(index - 12)
+                                        event.accepted = true
+                                    }
+                                    Keys.onDownPressed: event => {
+                                        tableBorderDialog.focusBackgroundIndex(index + 12)
+                                        event.accepted = true
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

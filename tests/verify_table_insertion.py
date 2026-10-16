@@ -32,6 +32,22 @@ if args[:1]==['--border']:
  assert content(none)==content(undo),'Undo did not restore exact border-none content.xml'
  assert content(outer)==content(redo)==content(reopened),'Redo/reopen did not preserve exact outer-border content.xml'
  print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 single-cell none/outer border mutation with exact ODF Undo/Redo/save/reopen; UI and arbitrary style fidelity are separate','checks':checks},ensure_ascii=False));sys.exit(0)
+if args[:1]==['--background']:
+ source,baseline,colored,undo,redo,reopened,nofill=args[1:];assert len(args)==8
+ def content(path):
+  with ZipFile(path) as z:return z.read('content.xml')
+ def backgrounds(path):
+  root=E.fromstring(content(path))
+  return [p.get('{'+NS['fo']+'}background-color') for p in root.findall('.//style:table-cell-properties',NS) if p.get('{'+NS['fo']+'}background-color') is not None]
+ expected={'baseline':[],'colored':['#ffbf00'],'undo':[],'redo':['#ffbf00'],'reopened':['#ffbf00'],'nofill':['transparent']}
+ paths={'baseline':baseline,'colored':colored,'undo':undo,'redo':redo,'reopened':reopened,'nofill':nofill}
+ checks=[]
+ for name,path in paths.items():
+  values=backgrounds(path);assert values==expected[name],(name,values,expected[name])
+  checks.append({'file':Path(path).name,'cellBackgroundColors':values,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+ assert content(baseline)==content(undo),'Undo did not restore exact transparent baseline content.xml'
+ assert content(colored)==content(redo)==content(reopened),'Redo/reopen did not preserve exact Gold background content.xml'
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 single-cell official Gold/No Fill background mutation with exact ODF Undo/Redo/save/reopen; live current-color state and arbitrary style fidelity are separate','checks':checks},ensure_ascii=False));sys.exit(0)
 if args[:1]==['--readonly-copy']:
  source,target=args[1:];assert len(args)==3
  with ZipFile(source) as z:

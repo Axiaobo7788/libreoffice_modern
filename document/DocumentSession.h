@@ -42,6 +42,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableBorderAvailable READ tableBorderAvailable NOTIFY changed)
   Q_PROPERTY(bool tableBorderPending READ tableBorderPending NOTIFY changed)
   Q_PROPERTY(QString tableBorderError READ tableBorderError NOTIFY changed)
+  Q_PROPERTY(bool tableCellBackgroundAvailable READ tableCellBackgroundAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableCellBackgroundPending READ tableCellBackgroundPending NOTIFY changed)
+  Q_PROPERTY(QString tableCellBackgroundError READ tableCellBackgroundError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -472,7 +475,7 @@ public:
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
         languageSelectionPending() || splitTableCellPending() ||
-        tableBorderPending();
+        tableBorderPending() || tableCellBackgroundPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -499,6 +502,16 @@ public:
   bool tableBorderAvailable() const;
   bool tableBorderPending() const { return m_pendingTableBorderIntent != 0; }
   QString tableBorderError() const { return m_tableBorderError; }
+  Q_INVOKABLE bool setTableCellBackground(
+      const QString &color, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
+  bool tableCellBackgroundAvailable() const;
+  bool tableCellBackgroundPending() const {
+    return m_pendingTableCellBackgroundIntent != 0;
+  }
+  QString tableCellBackgroundError() const {
+    return m_tableCellBackgroundError;
+  }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -546,6 +559,9 @@ signals:
                               bool applied, QString error);
   void tableBorderFinished(quint64 epoch, quint64 contextGeneration,
                            QString preset, bool applied, QString error);
+  void tableCellBackgroundFinished(quint64 epoch,
+                                   quint64 contextGeneration, QString color,
+                                   bool applied, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -784,6 +800,12 @@ private:
   QString m_tableBorderError;
   bool m_tableBorderBlocked = false;
   QTimer *m_tableBorderDeadline = nullptr;
+  quint64 m_pendingTableCellBackgroundIntent = 0;
+  quint64 m_pendingTableCellBackgroundContextGeneration = 0;
+  QString m_pendingTableCellBackgroundColor;
+  QString m_tableCellBackgroundError;
+  bool m_tableCellBackgroundBlocked = false;
+  QTimer *m_tableCellBackgroundDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

@@ -231,6 +231,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableBorderFinished(epoch, generation, preset, false,
                              m_tableBorderError);
   });
+  m_tableCellBackgroundDeadline = new QTimer(this);
+  m_tableCellBackgroundDeadline->setSingleShot(true);
+  connect(m_tableCellBackgroundDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableCellBackgroundIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableCellBackgroundContextGeneration;
+    const auto color = m_pendingTableCellBackgroundColor;
+    m_pendingTableCellBackgroundIntent =
+        m_pendingTableCellBackgroundContextGeneration = 0;
+    m_pendingTableCellBackgroundColor.clear();
+    m_tableCellBackgroundBlocked = true;
+    m_tableCellBackgroundError = m_error =
+        "Cell Background timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit tableCellBackgroundFinished(epoch, generation, color, false,
+                                     m_tableCellBackgroundError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -528,6 +546,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTableBorderPreset.clear();
             m_tableBorderBlocked = true;
             m_tableBorderError = error;
+            const auto tableCellBackgroundIntent =
+                m_pendingTableCellBackgroundIntent;
+            const auto tableCellBackgroundGeneration =
+                m_pendingTableCellBackgroundContextGeneration;
+            const auto tableCellBackgroundColor =
+                m_pendingTableCellBackgroundColor;
+            m_tableCellBackgroundDeadline->stop();
+            m_pendingTableCellBackgroundIntent =
+                m_pendingTableCellBackgroundContextGeneration = 0;
+            m_pendingTableCellBackgroundColor.clear();
+            m_tableCellBackgroundBlocked = true;
+            m_tableCellBackgroundError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -592,6 +622,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableBorderIntent)
               emit tableBorderFinished(epoch, tableBorderGeneration,
                                        tableBorderPreset, false, error);
+            if (tableCellBackgroundIntent)
+              emit tableCellBackgroundFinished(
+                  epoch, tableCellBackgroundGeneration,
+                  tableCellBackgroundColor, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -1000,6 +1034,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit tableBorderFinished(epoch, generation, preset,
                                      applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::tableCellBackgroundResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &color, bool applied,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingTableCellBackgroundIntent ||
+                generation != m_pendingTableCellBackgroundContextGeneration ||
+                color != m_pendingTableCellBackgroundColor)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed Cell Background result");
+            m_tableCellBackgroundDeadline->stop();
+            m_pendingTableCellBackgroundIntent =
+                m_pendingTableCellBackgroundContextGeneration = 0;
+            m_pendingTableCellBackgroundColor.clear();
+            m_tableCellBackgroundError = m_error = problem;
+            m_tableCellBackgroundBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableCellBackgroundFinished(
+                epoch, generation, color, applied && problem.isEmpty(),
+                problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1920,6 +1986,12 @@ void DocumentSession::resetDocument() {
   m_pendingTableBorderPreset.clear();
   m_tableBorderBlocked = false;
   m_tableBorderError.clear();
+  m_tableCellBackgroundDeadline->stop();
+  m_pendingTableCellBackgroundIntent =
+      m_pendingTableCellBackgroundContextGeneration = 0;
+  m_pendingTableCellBackgroundColor.clear();
+  m_tableCellBackgroundBlocked = false;
+  m_tableCellBackgroundError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -2369,6 +2441,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:TableCellBackgroundColor") {
+    m_tableCellBackgroundError = m_error =
+        "Use the typed Cell Background API; raw color arguments are unavailable";
+    emit changed();
+    return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
@@ -2681,6 +2759,76 @@ bool DocumentSession::setTableBorder(
        epoch, intent] {
         m_engine->setTableBorder(preset, context, cursor, row, column, rows,
                                  columns, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::tableCellBackgroundAvailable() const {
+  // SplitCell's native enabled state is the conservative Writer-table-shell
+  // signal available through this pinned LOK. The color slot's callback does
+  // not reliably restore the saved cell color after Redo or reopen, so this
+  // availability contract does not claim a readable current color.
+  return m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_tableCellBackgroundBlocked && !tableCellBackgroundPending() &&
+      m_tableContextValid && m_tableContextGeneration && m_contextNoSelection &&
+      tableInsertionAvailable();
+}
+bool DocumentSession::setTableCellBackground(
+    const QString &requestedColor, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto color = canonicalTableCellBackground(requestedColor);
+  const auto reject = [&](const QString &reason) {
+    m_tableCellBackgroundError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (color.isEmpty())
+    return reject(
+        "Cell Background requires No Fill or a six-digit RGB color");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_tableContextGeneration ||
+      !tableCellBackgroundAvailable() || m_contextText.size() > 65536)
+    return reject(
+        "Cell Background requires the current writable ordinary table cell; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableCellBackgroundIntent = reservation;
+  m_pendingTableCellBackgroundContextGeneration = generation;
+  m_pendingTableCellBackgroundColor = color;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingTableCellBackgroundIntent != reservation)
+    return false;
+  m_pendingTableCellBackgroundIntent = intent;
+  m_tableCellBackgroundError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_pendingTableCellBackgroundIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingTableCellBackgroundIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableCellBackgroundIntent =
+          m_pendingTableCellBackgroundContextGeneration = 0;
+      m_pendingTableCellBackgroundColor.clear();
+      m_tableCellBackgroundError = m_error =
+          "The table cell changed before Cell Background was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableCellBackgroundDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, color, context, cursor, row, column, rows, columns, generation,
+       epoch, intent] {
+        m_engine->setTableCellBackground(
+            color, context, cursor, row, column, rows, columns, generation,
+            epoch, intent);
       });
   return true;
 }
