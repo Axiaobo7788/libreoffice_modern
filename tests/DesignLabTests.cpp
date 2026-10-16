@@ -1720,7 +1720,8 @@ private slots:
     menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
     QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
     entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
-    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QTRY_VERIFY(menuList->property("contentHeight").toDouble()>menuList->height());
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTRY_VERIFY(entry->mapToScene(QPointF()).y()>=menuList->mapToScene(QPointF()).y());
     QTRY_VERIFY(entry->mapToScene(QPointF(0,entry->height())).y()<=menuList->mapToScene(QPointF(0,menuList->height())).y());
     auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
@@ -1746,7 +1747,7 @@ private slots:
     menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
     QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
     entry=menuList->property("currentItem").value<QQuickItem *>();
-    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTest::keyClick(window,Qt::Key_Return);
     QTRY_VERIFY(dialog->property("visible").toBool());auto *outer=findItem("tableBorderPreset-outer");QVERIFY(outer && outer->isEnabled());
     outer->forceActiveFocus();QTRY_VERIFY(outer->hasActiveFocus());n=borders.size();QTest::keyClick(window,Qt::Key_Space);
@@ -1763,7 +1764,7 @@ private slots:
     configure(1,2,true,true,"zh");window->resize(390,760);QTest::qWait(20);openTableMenu();
     menuList=findItem("classicMenuEntries");QVERIFY(menuList);
     menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
-    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible());QVERIFY(!entry->isEnabled());
     accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
     capture("classic-table-properties-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
