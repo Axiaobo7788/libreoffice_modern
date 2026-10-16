@@ -1737,3 +1737,23 @@ ignored verification 位于
 `22c8753bc712d57a084585a6a1b086e3b0f0979194a273b322df43b808d4d9a7`）。
 Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
 Writer 继续 **PARTIAL**。
+
+### Paragraph indent / spacing typed contract — PARKED（2026-10-17）
+
+固定 LibreOffice `libreoffice-25.8.3.2` 的 `svx.sdi`、`svxitems.sdi`、Writer text shell 与 paragraph
+dialog source 证明：`.uno:LeftRightParaMargin` 使用扁平 `LRSpace.TextLeftMargin`、
+`LRSpace.RightMargin`、`LRSpace.FirstLineIndent` 等 typed 成员；`.uno:ULSpacing` 使用
+`ULSpacing.TopMargin`、`ULSpacing.BottomMargin`、`ULSpacing.ContextMargin` 等成员，直接长度值以
+1/100 mm 进入 UNO boundary。manifest-bound runtime 的真实两段 Writer probe 将 1270/508/635 写成
+0.5/0.2/0.25in，将 423/635 写成 0.1665/0.25in，并由独立 ODF 与 Undo/Redo 复核。Core 对两个真实
+mutation 都回报 `success=false` / `wasModified=false`，因此回执不能单独判断成功。
+
+当前 public LOK 无法安全支撑显示当前值的 Paragraph UI：`LeftRightParaMargin` 只在初始化发布一次
+`0,0` structured state，之后普通 uniform/mixed selection、光标切换和真实 mutation 都没有刷新；
+`ULSpacing` 没有 state callback，两个 `getCommandValues()` 也始终为空。复用初始化值会在普通用户路径
+显示并覆盖陈旧数据，所以没有新增 Registry/API/UI，也没有把 set-only fixture 宣称为功能。ignored
+mutation/state 结果 SHA256 为
+`03feb94d951b717d2cc09e8f754a626faf9ecb27c1969916b15cac106512a39b` /
+`65aff961670cd48ea33b55a77284ca85d1f23e27326c37938582da61cf0ff707`。获得可刷新并能表达 mixed 的
+public state/query contract，或 Human 明确接受不显示当前值的 set-only 产品形态时恢复；完整 paragraph
+layout、Classic 与 Writer 继续 **PARTIAL / PARKED**。

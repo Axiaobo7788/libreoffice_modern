@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `7c7ace38cc32429d8ad4ca9954b0bf1759241c76` |
+| origin/main | `f7bf6accbc2d289869da13687b9fa751c91b5aec` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -250,7 +250,7 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer paragraph layout becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer clipboard editing becomes genuinely usable（PARTIAL）。**
 
 **刚完成 Feature：Formatting Marks bounded Writer view-state v1 DONE。** source `91b05ba` 使用
 官方 `.uno:ControlCodes` boolean state 与原 Classic 入口；真实 tile、history/dirty、save/reopen、
@@ -260,6 +260,19 @@ readonly、stale/helper 和 UI/A11y 边界均已闭合。Core 不发布 tile inv
 contract preflight：复用已观察到的 `.uno:LeftRightParaMargin` structured state，结合官方
 LibreOffice 25.8.3.2 item/dispatch source，先固定 ordinary paragraph 的 left/right/first-line 与
 before/after spacing 参数、mixed/readonly/history/save 契约，再决定最小 typed dialog slice。
+
+**Paragraph layout contract preflight：PARKED。** 固定 25.8.3.2 源码和 manifest-bound runtime 已证明
+`.uno:LeftRightParaMargin` 的 `LRSpace.*` 与 `.uno:ULSpacing` 的 `ULSpacing.*` 扁平 typed 参数可以真实写入
+ODF，且 Undo/Redo 可恢复；两个有效 mutation 的 Core receipt 都是 `success=false` / `wasModified=false`，
+不能作为 mutation 判据。决定性阻碍是 current state：`LeftRightParaMargin` 只在初始化时发布一次零值，
+之后 uniform、mixed、光标切换与真实 mutation 均不刷新；`ULSpacing` 不发布 state，两个 command-values
+查询始终为空。若把一次性值用于 Paragraph 对话框，会在普通主路径显示并覆盖陈旧值，因此没有新增
+Registry/API/UI。ignored mutation/state 结果 SHA256 分别为
+`03feb94d951b717d2cc09e8f754a626faf9ecb27c1969916b15cac106512a39b` 与
+`65aff961670cd48ea33b55a77284ca85d1f23e27326c37938582da61cf0ff707`。获得可刷新、可区分 mixed 的 public
+LOK state/query 契约，或 Human 明确接受不显示当前值的 set-only 产品形态时恢复。普通 paragraph layout
+保持 **PARTIAL / PARKED**；下一项 0→70 READY 转为原 `Edit > Paste Special > Paste Unformatted Text` 的
+有界 clipboard workflow，先复用现有 plain-text paste transport，不用 raw UNO 或 rich HTML 冒充。
 
 **刚完成 Feature：Paragraph Styles sidebar + Delete Style bounded v1 DONE。** application source
 `5409161` 把 Classic Styles deck 从样例列表替换为真实 paragraph-style catalogue；单击选择、Enter/Space
@@ -650,6 +663,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED / P1 | Protect / Unprotect Cells | Protect 完整 history 正常；Unprotect 首次 mutation 与 Undo 正常，但 native Redo 后 cell 仍 protected，ModifiedStatus 也不反映 mutation；public LOK 修复 exact protection history/dirty 契约后恢复 |
 | PARKED / P1 | Row Split / Header Rows Repeat | 两个 toggle 首次 ODF mutation 与 Undo 正常，但 native Redo 均不恢复属性，raw command 还会修改 readonly；public LOK 修复 exact history/readonly 契约后恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
+| PARKED | Ordinary paragraph indent / spacing current state | `LRSpace.*` / `ULSpacing.*` mutation、Undo/Redo 与 ODF 已验证；public LOK 只发布一次陈旧 LR 零值、没有 UL state，两个 command-values 为空。获得可刷新 uniform/mixed current-state query，或 Human 明确接受 set-only UI 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
