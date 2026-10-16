@@ -1603,3 +1603,18 @@ preset 两列布局修复；DPR2 780×1520 同路径也完整可操作。
 current/mixed alignment state、multi-cell/nested/protected/merged context、物理 HiDPI 与 Human Classic
 视觉验收继续 **DEFERRED / NOT RUN**。Borders、Cell Background 与 Vertical Alignment 组成 bounded
 current-cell Table Properties Product Batch；完整 Table Properties、Classic 与 Writer 仍为 **PARTIAL**。
+
+### Table Optimal Row/Column Sizing — public LOK contract PARKED（2026-10-16）
+
+固定 LibreOffice `libreoffice-25.8.3.2` 的 Writer menu、SDI、table shell 与 core table source 证明：
+`.uno:SetOptimalRowHeight` 和 `.uno:SetOptimalColumnWidth` 都是无参数官方命令；前者要求可收集多行并执行
+两阶段 `BalanceRowHeight`，后者要求当前/选中非空 cell 并执行不缩窄的 `AdjustCellWidth(false, true)`。
+应用没有根据命令名猜测 JSON 参数，也没有修改官方 inventory 身份。
+
+受控 2×2 ODT 在 pinned runtime `f48bd21eb74b0791477f054da186b072e103d642` 上分别覆盖 current cell、
+native cell/row/column/table selection。public LOK 对两条 Optimal 命令均不发布 state 或 command-values，
+dispatch 均为 `success=false`，Undo、dirty 与保存后 ODF 不变；相邻 Minimal Row/Column 命令也没有 mutation。
+因此没有新增 typed API、Registry 映射或伪可用 Classic 控件。ignored evidence summary SHA256 为
+`70532c223057793b18b6cb16b7d2a309655b3b6b91056f53a79f8c6683d007fb`。只有出现支持实际 mutation、
+readonly、history 与 save/reopen 证据的 public 25.8-compatible LOK path 时恢复；完整 Table 继续
+**PARTIAL**。

@@ -215,9 +215,15 @@ Static quality 在 push 前 **NOT RUN**。
 Table Properties 入口已闭合。LOK 不发布可靠 current state，因此 UI 保持 action-only；没有把三个动作伪装成
 checked group。Borders、Cell Background 与 Vertical Alignment 现在组成 bounded current-cell Table
 Properties Product Batch；完整 dialog 与复杂选区仍 PARTIAL。Human 插入的 bounded same-machine Classic
-visual-reference preflight 已 **PASS**，没有改应用源码；产品队列现在回到 Table formatting，最高 READY 为
-官方 Optimal Row Height / Optimal Column Width 的无参数 native contract preflight。固定 Reviewer Product
-Batch 复核为 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
+visual-reference preflight 已 **PASS**，没有改应用源码。官方 Optimal Row Height / Optimal Column Width
+的无参数 native contract preflight 已完成并 **PARKED**：固定 25.8.3.2 源码证明两条命令的真实 handler
+与 GetState 条件，但 pinned public LOK 在 current cell 以及 native cell/row/column/table selection 下都不发布
+state，也都返回 `success=false`、Undo/dirty/ODF 不变；Minimal Row/Column 两个相邻命令同样无 mutation。
+ignored summary `preflight-summary.json` SHA256 为
+`70532c223057793b18b6cb16b7d2a309655b3b6b91056f53a79f8c6683d007fb`。没有新增 Registry/API/UI；
+获得可验证 history/readonly/save 的 public LOK path 时恢复。下一最高 READY 是 Table Number Format 的
+official-source + pinned-runtime typed contract preflight；固定 Reviewer Product Batch 复核为
+**REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -512,6 +518,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权生产 Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | `commandsAndClipboard` 在当前 source 和未包含本批改动的 `4b03871` 基线均无法读回 Ctrl+C 文本；在可控 Wayland clipboard owner/compositor 环境复现并定位后恢复，不误归因 Table Borders |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
+| PARKED | Optimal/Minimal Table Row Height / Column Width typed mutation | 固定 25.8.3.2 源码确认官方无参数命令；pinned public LOK 在 current cell 和 native cell/row/column/table selection 下均无 state、无成功回执、无 history/dirty/ODF mutation；获得支持实际 mutation、readonly、history 与 save/reopen 的 public LOK path 时恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
