@@ -346,12 +346,15 @@ deletion and warns that paragraphs may be reassigned instead of guessing metadat
 Four related native style workflows pass **6/6**; four QML workflows pass separately **3/3** each;
 Shared Core Smoke passes **11/11**. The first full registered run was **21/22**, retaining an obsolete
 scale fixture assumption after production Styles replaced the fixture. Moving the 50,000-row fixture
-to Models & scale Lab then passed the target **3/3**, full Architecture Runtime **2/2**, and final
-Design Safety plus compiled smoke **3/3**. Three real 1440×900 software DPR1 application captures
-cover ready/deleted/readonly with zero reported QML warnings. Offscreen synthetic double-click did
-not reliably trigger the delegate; production double-tap remains present, while pointer selection +
-keyboard apply and the actual right-click deletion path are verified. This testing limitation is
-**DEFERRED P2** rather than presented as mouse-double-click proof.
+to Models & scale Lab then passed the target **3/3** and full Architecture Runtime **2/2**. The final
+source registered CTest is **21/22** in 1105.20s: only the independently PARKED Qt Quick Save As
+post-Ready selection fails; all other 21 suites pass. Excluding that single Human-bound function,
+software DPR1/DPR2 each pass **127/127** with 621 captures and zero report QML warnings. Cleanup
+stdout still retains incubation warnings, so repository health remains qualified. Three real
+1440×900 software DPR1 application captures cover ready/deleted/readonly. Offscreen synthetic
+double-click did not reliably trigger the delegate; production double-tap remains present, while
+pointer selection + keyboard apply and the actual right-click deletion path are verified. This
+testing limitation is **DEFERRED P2** rather than presented as mouse-double-click proof.
 
 Edit Style opens Core's generic `TemplateDialog2`, but public LOK exposes no bounded property action
 transport that Qt can verify; it is **PARKED**. Other style families, filters, Hide/Show, preview,

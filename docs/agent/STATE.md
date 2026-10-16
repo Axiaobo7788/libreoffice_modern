@@ -22,17 +22,19 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`5409161cc7cc92b5d4067b6d23af7110ba2e2023`。它在原有 paragraph-style
+最新验证应用 source：`d49c9c59314f342728911f11af315bec35273164`；产品实现提交为
+`5409161cc7cc92b5d4067b6d23af7110ba2e2023`，后继只更新 Style 事实来源。它在原有 paragraph-style
 select/update/new typed workflow 上增加真实 Styles sidebar 与 typed Delete Style；详细产品、安全边界与
 官方依据见下方 Active Milestone。相关 native style workflow **6/6**，隔离 QML style workflow 四次各
-**3/3**，Shared Core Smoke **11/11**。首次 registered CTest **21/22** 保留旧 `stylesList` fixture location
-失败；修正 fixture 所属后目标 **3/3**、完整 Architecture Runtime **2/2**，最终 Design Safety + compiled
-smoke **3/3**。这套组合覆盖当前改动影响的注册 scope，但不是一次最终 source 的单体 **22/22**；旧失败
-没有被抹除。最新验证记录：
-`.local/style-manager-feature-2026-10-17/exact-5409161/verification.json`（SHA256
-`f78d7529f1db57561b1a050426b7a185fbfd9b309b908175b2edbc676e12a545`）。本 checkpoint hosted Static
-quality 在 push 前 **NOT RUN**；Repository Health 为 **HEALTHY**，历史 Save As 与 incubation warning
-qualification 均继续保留。
+**3/3**，Shared Core Smoke **11/11**。最终 registered CTest **21/22**（1105.20s），唯一失败是已登记
+`classicSaveAsPickerWorkflow` post-Ready selection；其它 21 suite 包括 Writer Formatting 与 Architecture
+Runtime 全部通过。排除该 PARKED/HUMAN 单函数的 software DPR1/DPR2 Design Lab 各 **127/127**、
+各 621 captures，report 零 QML warning；stdout 分别保留 6/5 个 incubation cleanup warning。
+最新验证记录：
+`.local/style-manager-feature-2026-10-17/exact-d49c9c5/verification.json`（SHA256
+`3b5494b1b3d1b048066fb92722bf2a7aa841fcaf9d6cfedec4d9dcd0c700b67b`）。本 checkpoint hosted Static
+quality 在 push 前 **NOT RUN**；Repository Health 为 **DEGRADED / KNOWN QUALIFICATIONS**，既有 Save As、
+DelegateModel 与 incubation warning 均没有被本次 PASS 清除。
 
 上一验证应用 source：`0a61a16c3438df2c0dfaaee7fb73f96841cdc830`；产品实现提交为
 `fb5ccf4053ebb550835502d254810dc036a0b124`，后继只同步官方新增 slot 的焦点顺序测试。它把 paragraph-family
@@ -252,10 +254,11 @@ oracle 均通过。public LOK 不提供 `IsUserDefined` / `IsUsed`，因此 UI �
 相关四个 native style workflow **6/6**，四个 QML workflow 分别隔离运行均 **3/3** 且无 teardown
 warning；同进程组合 **6/6** 但保留一次既有 Qt incubation teardown warning。Shared Core Smoke
 **11/11**。首次 registered CTest **21/22** 的唯一失败是旧 `stylesList` fixture 仍假设它位于生产 Sidebar；
-该负例保留。fixture 移入 Models & scale Lab 后，目标函数 **3/3**、完整 Architecture Runtime **2/2**，最终
-Design Safety + compiled Design Lab smoke **3/3**。这组组合证据覆盖全部注册 scope，但没有把它写成一次
-最终 source 的单体 **22/22**。三张 1440×900 software DPR1 实际应用截图覆盖 ready/deleted/readonly，
-report 零 QML warning，Codex 已检查；合成 offscreen double-click 不可靠，生产 `TapHandler` 双击保留，
+该负例保留。fixture 移入 Models & scale Lab 后目标函数 **3/3**、完整 Architecture Runtime **2/2**；最终
+source 的 registered CTest **21/22** 只复现已 PARKED/HUMAN 的 Save As picker，其余 21 suite 通过。
+排除该单函数的 software DPR1/DPR2 各 **127/127**、各 621 captures，report 零 QML warning；cleanup
+incubation warning 继续作为 P3 负证据。三张 1440×900 software DPR1 实际应用截图覆盖
+ready/deleted/readonly，Codex 已检查；合成 offscreen double-click 不可靠，生产 `TapHandler` 双击保留，
 mouse selection + keyboard apply 与实际 right-click deletion 已验证，synthetic double-click 记为 **DEFERRED P2**。
 
 固定 25.8.3.2 的 `StyleList.cxx`、`templdlg.cxx`、`templatepanel.ui` 与 `stylecontextmenu.ui` 证明官方
