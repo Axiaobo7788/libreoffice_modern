@@ -12,11 +12,12 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5cd669a23c3e415a7998df5a498bdb1a330c4db8`（本 checkpoint 开始前的 fetch 基线；恢复时仍须重新 fetch） |
+| origin/main | `5cd669a23c3e415a7998df5a498bdb1a330c4db8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
+表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
 ## 当前身份与仓库健康
@@ -24,7 +25,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 最新验证应用 source：`87756bab6e2af6ed5c67576c6b5a60bf78ffb640`；它把官方 Classic
 `Table > Split Cells...` 接到有界 typed API。最新验证记录：
 `.local/table-formatting-preflight-2026-10-16/split-cell/exact-87756ba/verification.json`（SHA256
-`ac9628727cc2bd103b6ab61189ba11b83e2d86bc8fcc491303963b28a1259097`）。本状态提交的 hosted
+`bd8856fa12c5bbad5eb2c9c4b2945b103403613c74799c31e7a6125551bf6efb`）。本状态提交的 hosted
 Static quality 在 push 前 **NOT RUN**。
 
 - 固定 25.8.3.2 的 SDI、handler 与 dialog 共同固定 `.uno:SplitCell` 参数：`Amount:long`、

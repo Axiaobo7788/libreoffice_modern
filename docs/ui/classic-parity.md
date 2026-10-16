@@ -1513,7 +1513,7 @@ duplicate pending、helper disconnect/restart、caller/worker timeout、dirty �
 软件 DPR1 Design Lab **124/124**、611 captures，DPR2 排除已登记且由 DPR1 覆盖的 Save As picker 后
 **123/123**、600 captures，两档均零 QML warning。ignored 证据索引位于
 `.local/table-formatting-preflight-2026-10-16/split-cell/exact-87756ba/verification.json`，SHA256 为
-`ac9628727cc2bd103b6ab61189ba11b83e2d86bc8fcc491303963b28a1259097`。
+`bd8856fa12c5bbad5eb2c9c4b2945b103403613c74799c31e7a6125551bf6efb`。
 
 nested/protected/merged cell context、物理 HiDPI 与 Human Classic 视觉验收仍为 **DEFERRED / NOT RUN**。
 Merge Cells 的 native Undo 格式丢失继续 **PARKED**，Table Borders 保持下一 READY；完整 Table、Classic
