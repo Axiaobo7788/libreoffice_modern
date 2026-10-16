@@ -1516,5 +1516,39 @@ duplicate pending、helper disconnect/restart、caller/worker timeout、dirty �
 `bd8856fa12c5bbad5eb2c9c4b2945b103403613c74799c31e7a6125551bf6efb`。
 
 nested/protected/merged cell context、物理 HiDPI 与 Human Classic 视觉验收仍为 **DEFERRED / NOT RUN**。
-Merge Cells 的 native Undo 格式丢失继续 **PARKED**，Table Borders 保持下一 READY；完整 Table、Classic
+Merge Cells 的 native Undo 格式丢失继续 **PARKED**；Table Borders 随后以下述有界 v1 闭合。完整 Table、Classic
 与 Writer 继续 **PARTIAL**。
+
+### Table Borders — bounded current-cell v1（2026-10-16）
+
+产品 source `0e8b81a6e893a3062fd2671a87d5f07fb1b1ff48` 保留原官方 `Table > Table Properties...`
+`.uno:TableDialog` identity，但只打开明确标识的 Borders 有界 slice。固定 LibreOffice
+25.8.3.2 的 `SequenceAsHashMap`、`SvxBoxItem` / `BorderLine2` serialization 与 Writer toolbar
+handler 共同确认 `.uno:SetBorderStyle` 接受 `OuterBorder` / `InnerBorder` 两个 `[]any`
+结构。v1 只实现官方单 cell 八种布置：None、Left、Right、Left and Right、Top、
+Bottom、Top and Bottom、Outer；有线边使用官方细线 15 twips。没有从 UI 字样或
+Font Color 契约猜测 table border 参数。
+
+Core 对确实修改文档的 border command 仍返回 `success=false`；worker 因此只在 exact Undo
+`+1`、Redo `0`、原生 cell identity 与不变的 caret/selection 都成立时确认 mutation。
+session/helper 双层重验 current epoch、cell generation、单层普通 writable cell、native table-shell
+enabled、single pending、readonly 和 timeout；stale/late result、selection invalidation、helper
+disconnect/restart 及 generic raw `.uno:SetBorderStyle` / `.uno:TableDialog` 拒绝均有回归。
+
+真实 Writer None/Outer 覆盖 Undo/Redo、dirty、save/reopen 与独立 ODF oracle。原 Classic 长菜单
+末项、八按钮 dialog、mouse/keyboard/focus/Accessible、readonly disabled 已实际渲染和点击。
+相邻回归暴露并修复了 ListView 在上一次长菜单后保留底部滚动、以及 popup 关闭后
+菜单抢走文档焦点；Borders、Select Table 四入口与 Endnote 同进程 **8/8**。
+
+exact-source Table Borders **11/11**、Writer Formatting **97/97**。注册 CTest **18/20**：
+DesignLab **124/125** 的唯一失败是长期 PARKED Save As picker；architecture-runtime
+**13/14** 的 clipboard 失败在未包含本批改动的 `4b03871` 同环境基线也复现，因此记为
+repository-health qualification，不误归因本 Feature。DPR2 排除已在 DPR1 复现的 picker 后
+**124/124**、605 captures、零 QML warning。ignored 证据索引位于
+`.local/table-formatting-preflight-2026-10-16/borders/exact-0e8b81a/verification.json`，SHA256 为
+`25718556146c91fe05f1f2f47b08881cebc108a4499343de2dd70816d99d9297`。
+
+完整 Table Properties、线型/颜色/距离、mixed/multi-cell/nested/protected/merged context、物理
+HiDPI 和 Human Classic 视觉验收继续 **DEFERRED / NOT RUN**。下一 READY 是 Table cell
+background native contract preflight；先证明当前 cell state、typed color mutation、history、readonly 与
+save/reopen，不复用无关颜色命令契约。完整 Table、Classic 与 Writer 仍为 **PARTIAL**。

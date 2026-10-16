@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5cd669a23c3e415a7998df5a498bdb1a330c4db8` |
+| origin/main | `4b03871224f9b0c2d6da9bc47160f1474999617d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,11 +22,37 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`87756bab6e2af6ed5c67576c6b5a60bf78ffb640`；它把官方 Classic
-`Table > Split Cells...` 接到有界 typed API。最新验证记录：
-`.local/table-formatting-preflight-2026-10-16/split-cell/exact-87756ba/verification.json`（SHA256
-`bd8856fa12c5bbad5eb2c9c4b2945b103403613c74799c31e7a6125551bf6efb`）。本状态提交的 hosted
+最新验证应用 source：`0e8b81a6e893a3062fd2671a87d5f07fb1b1ff48`；它把官方 Classic
+`Table > Table Properties...` 的有界 Borders slice 接到 typed API。最新验证记录：
+`.local/table-formatting-preflight-2026-10-16/borders/exact-0e8b81a/verification.json`（SHA256
+`25718556146c91fe05f1f2f47b08881cebc108a4499343de2dd70816d99d9297`）。本状态提交的 hosted
 Static quality 在 push 前 **NOT RUN**。
+
+- 固定 25.8.3.2 源码与真实 runtime 共同固定 `.uno:SetBorderStyle` 的 `OuterBorder` / `InnerBorder`
+  `[]any` + `BorderLine2` 结构；v1 只提供官方单 cell 的 None、Left、Right、Left and Right、
+  Top、Bottom、Top and Bottom、Outer 八种预设，细线宽度 15 twips。完整 Table Properties、线型/颜色/
+  距离与多 cell 编辑没有冒充完成。
+- Core 对真实 border mutation 返回 `success=false`；helper 以 exact Undo `+1`、Redo `0`、原生
+  cell identity 和不变的 caret/selection 确认修改。session/helper 双层重验 current epoch、cell
+  generation、单层普通 writable cell、native enabled、single pending、stale/late、readonly 与 helper
+  disconnect/restart；generic `.uno:SetBorderStyle` / `.uno:TableDialog` 继续拒绝未验证参数。
+- 真实 Writer 覆盖 None/Outer、Undo/Redo、dirty、save/reopen 与 exact ODF；原 Classic 长菜单、有界
+  dialog、mouse/keyboard/focus/Accessible、readonly 和 DPR2 均已实际运行。一个相邻回归暴露菜单
+  ListView 保留底部滚动与关闭后抢焦点；显示层修复后，Borders、Select Table 四种入口与
+  Endnote 同进程 **8/8**。
+- exact-source 注册 CTest **18/20**（1527.01s）：Table Borders **11/11**、Writer Formatting
+  **97/97** 及其他 16 suite 通过。DesignLab **124/125** 的唯一失败是长期 PARKED Save As
+  picker；architecture-runtime **13/14** 的 clipboard 失败在未包含本批修改的 `4b03871` 同条件
+  基线也可复现，所以是 repository-health qualification，不冒充 full PASS 也不误归因于
+  Borders。软件 DPR2 排除已在 DPR1 复现的 picker 后 **124/124**、605 captures、零 QML
+  warning。
+- nested/protected/merged/multi-cell context、高级 border 配置、物理 HiDPI 与 Human Classic 视觉验收为
+  **DEFERRED / NOT RUN**。Merge Cells 的真实 Undo 格式丢失继续 **PARKED**；完整
+  Table/Classic/Writer 仍为 **PARTIAL**。
+
+上一验证应用 source `87756bab6e2af6ed5c67576c6b5a60bf78ffb640` 将官方 Classic
+`Table > Split Cells...` 接到有界 typed API；其记录继续位于
+`.local/table-formatting-preflight-2026-10-16/split-cell/exact-87756ba/verification.json`。
 
 - 固定 25.8.3.2 的 SDI、handler 与 dialog 共同固定 `.uno:SplitCell` 参数：`Amount:long`、
   `Horizontal:boolean`、`Proportional:boolean`。v1 接受 2–20，且 proportional 只用于横向拆分；generic raw
@@ -139,10 +165,13 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer table formatting becomes genuinely usable（PARTIAL）。**
 
-**刚完成 Feature：Split Cells bounded v1 DONE。** 官方参数、三种普通拆分、native state/context、
-Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart 与原 Classic dialog 已闭合。下一最高价值
-READY 是 Table borders 的官方/native contract preflight；先证明可由 public LOK 安全承载的 state、参数、
-history、readonly 与保存身份，再决定是否存在最小 typed slice。
+**刚完成 Feature：Table Borders bounded current-cell v1 DONE。** 八种官方单 cell 预设、native
+context/history、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart 与原 Classic
+Table Properties 入口已闭合。完整 Table Properties 与高级 border 继续 PARTIAL。Strategic re-plan
+选择 **Table cell background native contract preflight** 为下一最高价值 READY：它是当前表格格式
+Milestone 中一项新的 0→70 用户能力，但必须先用官方 25.8.3.2 源码与真实 runtime
+确认 color 参数、当前 cell state、history/readonly/save 契约；不从 Font Color 或 Character
+Highlighting 猜测语义。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -182,9 +211,9 @@ LOK 既不暴露 live unsaved heading catalogue，也不能通过 `.uno:JumpToMa
 冒充真实工作流。随后 Page Style / orientation preflight 证明 pinned LOK 的 public
 `.uno:ToggleOrientation` 会在第一个 writable 调用中于 `doc_postUnoCommand()` 崩溃；官方 Classic
 `.uno:PageDialog` 仍没有可由 Qt 安全承载的 public action/state transport，因此该 Feature 也进入 PARKED。
-Split Cells 已以 source `87756ba` 闭合普通三模式 typed v1。下一最高价值 READY 是 Table borders 的官方资源与
-native contract preflight：先比较 `.uno:TableDialog`、相关 border slots 与实际 state/dialog transport，选择
-一个能闭合 readonly、history、save/reopen 的最小切片；已知 Merge Undo 格式丢失继续 PARKED，不用 UI 或
+Split Cells 已以 source `87756ba` 闭合普通三模式 typed v1；Table Borders 已以
+source `0e8b81a` 闭合官方八种普通单 cell 预设和原 Classic Table Properties 入口。下一最高价值
+READY 是 Table cell background native contract preflight；已知 Merge Undo 格式丢失继续 PARKED，不用 UI 或
 猜测参数绕过该数据正确性边界。
 
 **最近完成的 Milestone：Footnotes and document references become genuinely usable（bounded machine v1）。**
@@ -434,6 +463,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | 状态 | 项目 | 原因 / Resume when |
 | --- | --- | --- |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权生产 Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
+| PARKED / P3 repository health | Wayland clipboard roundtrip | `commandsAndClipboard` 在当前 source 和未包含本批改动的 `4b03871` 基线均无法读回 Ctrl+C 文本；在可控 Wayland clipboard owner/compositor 环境复现并定位后恢复，不误归因 Table Borders |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
@@ -524,10 +554,11 @@ Current/Paragraph/Default、history/dirty/save/readonly/helper 与原 Classic UI
 locale catalogue、None、词典/拼写/断词继续 PARTIAL/PARKED，不能用静态 catalogue 或 native dialog fixture
 补造能力。
 
-Split Cells 已以 source `87756ba` 完成普通用户 v1，并支付共享 protocol/session/helper/QML 的 exact-source
-强门禁；该 Feature 的 90→95 边界已延期。当前最高 machine-actionable READY 是 Table borders 的
-官方/native contract preflight：先核对 `.uno:TableDialog` 与相关 border slots 的 state、参数、dialog
-transport、history、readonly 和保存身份，再判断能否安全闭合最小切片。Merge Undo 格式丢失、Print stall、Save As picker、Header/Footer history、
+Split Cells 已以 source `87756ba` 完成普通用户 v1；Table Borders 已以 source `0e8b81a` 闭合
+八种普通单 cell 预设及原 Classic 入口，并支付共享 protocol/session/helper/QML 的 exact-source
+强门禁。两个 Feature 的 90→95 边界均已延期。当前最高 machine-actionable READY 是
+Table cell background native contract preflight；只有在真实 state、typed color mutation、history、readonly 和
+save/reopen 契约可验证时才实现最小 UI slice。Merge Undo 格式丢失、Print stall、Save As picker、Header/Footer history、
 Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN 保持 PARKED。固定 Reviewer
 cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Table READY，不阻塞产品开发。完整
 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于自治完成。
