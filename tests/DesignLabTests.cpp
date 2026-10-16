@@ -1663,6 +1663,101 @@ private slots:
     accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
     capture("classic-split-cell-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void classicTableBordersWorkflow() {
+    configure(0,0,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI table borders",source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),
+        borders(session.get(),&lm::DocumentSession::tableBorderFinished);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("classic-table-borders-failure");
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    auto *action=commands->get("writer.tableProperties");
+    QVERIFY(action && action->uno==".uno:TableDialog" && action->arguments.isEmpty() && !action->checkable);
+    QVERIFY(!action->enabled && !commands->trigger(action->id) && !session->dirty());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") && session->cursorPosition()==session->surroundingText().size());
+    pressRenderedButton(findItem("tool-writer.insertTable"));auto *insertDialog=window->findChild<QObject *>("tableInsertionDialog");
+    QVERIFY(insertDialog);QTRY_VERIFY(insertDialog->property("visible").toBool());auto n=results.size();
+    pressRenderedButton(findItem("tableInsertionAccept"));QTRY_VERIFY(receipt(".uno:InsertTable",n));QTRY_VERIFY(document->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("Border cell 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
+    QTRY_COMPARE(session->surroundingText(),QStringLiteral("Border cell 中文"));
+    session->save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableBorderAvailable(),10000);
+    const auto openTableMenu=[&]() {
+      if(auto *top=findItem("classic-menu-6");top && top->isVisible())pressRenderedButton(top);
+      else {
+        QQuickItem *collapsed=nullptr;QTRY_VERIFY((collapsed=findItem("classicCollapsedMenu")) && collapsed->isVisible());pressRenderedButton(collapsed);
+        QQuickItem *table=nullptr;QTRY_VERIFY((table=findItem("classic-menu-entry-.uno:TableMenu")) && table->isVisible());pressRenderedButton(table);
+      }
+    };
+    openTableMenu();QQuickItem *entry=nullptr;
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
+    // Table Properties is the final official Table-menu entry. Bring the real
+    // ListView delegate into its clipped viewport before pointer activation.
+    auto *menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QTRY_VERIFY(entry->mapToScene(QPointF()).y()>=menuList->mapToScene(QPointF()).y());
+    QTRY_VERIFY(entry->mapToScene(QPointF(0,entry->height())).y()<=menuList->mapToScene(QPointF(0,menuList->height())).y());
+    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    capture("classic-table-properties-menu");pressRenderedButton(entry);
+    auto *dialog=window->findChild<QObject *>("tablePropertiesDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    QStringList presets{"none","left","right","left-right","top","bottom","top-bottom","outer"};
+    for(const auto &preset:presets) {
+      auto *button=findItem("tableBorderPreset-"+preset);QVERIFY(button && button->isVisible() && button->isEnabled());
+      accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    }
+    auto *none=findItem("tableBorderPreset-none");QTRY_VERIFY(none->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(none);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("None border arrangement"));
+    checkLabels(window->contentItem());capture("classic-table-properties-dialog");
+    n=borders.size();pressRenderedButton(none);QTRY_COMPARE_WITH_TIMEOUT(borders.size(),n+1,10000);
+    QVERIFY(borders.last()[3].toBool() && borders.last()[4].toString().isEmpty());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);
+    capture("classic-table-border-none");
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->tableBorderAvailable(),10000);openTableMenu();
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
+    entry=menuList->property("currentItem").value<QQuickItem *>();
+    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QTest::keyClick(window,Qt::Key_Return);
+    QTRY_VERIFY(dialog->property("visible").toBool());auto *outer=findItem("tableBorderPreset-outer");QVERIFY(outer && outer->isEnabled());
+    outer->forceActiveFocus();QTRY_VERIFY(outer->hasActiveFocus());n=borders.size();QTest::keyClick(window,Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),n+1,10000);QVERIFY(borders.last()[3].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-border-outer-keyboard");
+    QCOMPARE(bytes(source),original);
+    const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+    n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
+    QMetaObject::invokeMethod(session.get(),"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!action->enabled && !commands->trigger(action->id));
+    configure(1,2,true,true,"zh");window->resize(390,760);QTest::qWait(20);openTableMenu();
+    menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);
+    menuList->setProperty("contentY",qMax(0.,menuList->property("contentHeight").toDouble()-menuList->height()));
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible());QVERIFY(!entry->isEnabled());
+    accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
+    capture("classic-table-properties-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
+  }
   void classicTableSelectionWorkflow_data() {
     QTest::addColumn<int>("activation");
     QTest::newRow("mouse") << 0;

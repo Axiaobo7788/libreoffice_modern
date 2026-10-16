@@ -1,4 +1,5 @@
 #include "document/DocumentSession.h"
+#include "engine/TableActions.h"
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
@@ -335,6 +336,165 @@ private slots:
     QTest::newRow("vertical") << QString("vertical") << false << false;
     QTest::newRow("horizontal-proportional")
         << QString("horizontal-proportional") << true << true;
+  }
+  void tableBorderArguments_data() {
+    QTest::addColumn<QString>("preset");
+    QTest::addColumn<int>("edges");
+    QTest::addColumn<int>("valid");
+    QTest::newRow("none") << QString("none") << 0 << 0x7f;
+    QTest::newRow("left") << QString("left") << 0x1 << 0x44;
+    QTest::newRow("right") << QString("right") << 0x2 << 0x48;
+    QTest::newRow("left-right") << QString("left-right") << 0x3 << 0x4c;
+    QTest::newRow("top") << QString("top") << 0x4 << 0x41;
+    QTest::newRow("bottom") << QString("bottom") << 0x8 << 0x42;
+    QTest::newRow("top-bottom") << QString("top-bottom") << 0xc << 0x43;
+    QTest::newRow("outer") << QString("outer") << 0xf << 0x4f;
+  }
+  void tableBorderArguments() {
+    QFETCH(QString,preset);QFETCH(int,edges);QFETCH(int,valid);
+    const auto arguments=lm::tableBorderArguments(preset);
+    QVERIFY(!arguments.isEmpty());
+    const auto root=QJsonDocument::fromJson(arguments).object();
+    QCOMPARE(root.size(),2);
+    const auto outerObject=root["OuterBorder"].toObject();
+    const auto innerObject=root["InnerBorder"].toObject();
+    QCOMPARE(outerObject["type"].toString(),QString("[]any"));
+    QCOMPARE(innerObject["type"].toString(),QString("[]any"));
+    const auto outer=outerObject["value"].toArray();
+    const auto inner=innerObject["value"].toArray();
+    QCOMPARE(outer.size(),9);QCOMPARE(inner.size(),5);
+    // SvxBoxItem serializes left/right/bottom/top, while the local mask keeps
+    // the official popup's logical left/right/top/bottom order.
+    const int orderedBits[]={0x1,0x2,0x8,0x4};
+    for(int i=0;i<4;++i) {
+      const auto line=outer[i].toObject();
+      QCOMPARE(line["type"].toString(),QString("com.sun.star.table.BorderLine2"));
+      const auto value=line["value"].toObject();
+      const bool present=edges&orderedBits[i];
+      QCOMPARE(value["OuterLineWidth"].toObject()["value"].toInt(),present?15:0);
+      QCOMPARE(value["LineWidth"].toObject()["value"].toInt(),present?15:0);
+      QCOMPARE(value["LineStyle"].toObject()["value"].toInt(),present?0:-1);
+    }
+    QCOMPARE(inner[3].toObject()["value"].toInt(),valid);
+    QVERIFY(lm::isTableBorderPreset(preset));
+    QVERIFY(!lm::isTableBorderPreset("diagonal"));
+    QVERIFY(lm::tableBorderArguments("diagonal").isEmpty());
+  }
+  void tableBorderWorkflow() {
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=work.path()+"/table borders",source=prefix+" source 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    auto config=lm::RuntimeConfig::discover();config.profile=prefix+" profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),
+        saved(&owned,&lm::DocumentSession::saved),
+        borders(&owned,&lm::DocumentSession::tableBorderFinished),
+        states(&owned,&lm::DocumentSession::commandState);
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    const auto state=[&](const QString &name){for(int i=states.size()-1;i>=0;--i)if(states[i][0].toString()==name)return states[i][1].toString();return QString();};
+    const auto enterTable=[&] {
+      const auto from=results.size();owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration()>0,10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableBorderAvailable(),10000);
+    };
+    QVERIFY(!owned.setTableBorder("outer",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+    auto from=results.size();owned.command(".uno:GoToEndOfDoc");QTRY_VERIFY(receipt(".uno:GoToEndOfDoc",from));
+    from=results.size();QVERIFY(owned.insertTable(1,1,owned.documentEpoch()));QTRY_VERIFY(receipt(".uno:InsertTable",from));
+    owned.paste("Border cell 中文");QTRY_COMPARE(owned.surroundingText(),QStringLiteral("Border cell 中文"));
+    const auto baseline=prefix+" baseline.odt",none=prefix+" none.odt",outer=prefix+" outer.odt",
+        undone=prefix+" undo.odt",redone=prefix+" redo.odt",reopened=prefix+" reopened.odt";
+    owned.save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    QTRY_COMPARE(state(".uno:Undo"),QStringLiteral("disabled"));
+    const auto epoch=owned.documentEpoch(),generation=owned.tableContextGeneration();
+    QVERIFY(!owned.setTableBorder("diagonal",epoch,generation));
+    QVERIFY(!owned.setTableBorder("none",epoch-1,generation));
+    QVERIFY(!owned.setTableBorder("none",epoch,generation+1));
+    from=results.size();owned.command(".uno:SetBorderStyle",lm::tableBorderArguments("none"));
+    owned.command(".uno:TableDialog");QCOMPARE(results.size(),from);QVERIFY(!owned.dirty());
+#ifdef Q_OS_UNIX
+    // A queued native selection invalidates the GUI cell snapshot. The worker
+    // must reject it and release the speculative dirty reservation.
+    auto pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resume=qScopeGuard([&]{::kill(pid,SIGCONT);});
+    owned.command(".uno:SelectAll");const auto staleFrom=borders.size();
+    QVERIFY(owned.setTableBorder("none",epoch,generation));
+    QVERIFY(owned.tableBorderPending() && owned.dirty());
+    QVERIFY(!owned.setTableBorder("outer",epoch,generation));
+    QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),staleFrom+1,10000);
+    QVERIFY(!borders.last()[3].toBool() && !borders.last()[4].toString().isEmpty());
+    QTRY_VERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+#endif
+    auto requestEpoch=owned.documentEpoch();auto requestGeneration=owned.tableContextGeneration();
+    auto borderFrom=borders.size();QVERIFY(owned.setTableBorder("none",requestEpoch,requestGeneration));
+    QVERIFY(owned.tableBorderPending() && !owned.tableBorderAvailable() && owned.dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),borderFrom+1,10000);
+    QCOMPARE(borders.last()[0].toULongLong(),requestEpoch);QCOMPARE(borders.last()[1].toULongLong(),requestGeneration);
+    QCOMPARE(borders.last()[2].toString(),QString("none"));QVERIFY(borders.last()[3].toBool());QVERIFY(borders.last()[4].toString().isEmpty());
+    auto n=saved.size();owned.save(QUrl::fromLocalFile(none));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    // Save completion deliberately invalidates the cached cell snapshot. A
+    // normal reopen and native table navigation re-establishes the contract;
+    // stale pre-save geometry must never keep the action enabled.
+    QVERIFY(!owned.tableBorderAvailable());
+    owned.open(QUrl::fromLocalFile(none),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    requestEpoch=owned.documentEpoch();requestGeneration=owned.tableContextGeneration();borderFrom=borders.size();
+    QVERIFY(owned.setTableBorder("outer",requestEpoch,requestGeneration));
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),borderFrom+1,10000);QVERIFY(borders.last()[3].toBool());
+    n=saved.size();owned.save(QUrl::fromLocalFile(outer));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    from=results.size();owned.command(".uno:Undo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo",from),10000);
+    n=saved.size();owned.save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    from=results.size();owned.command(".uno:Redo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo",from),10000);
+    n=saved.size();owned.save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
+    owned.open(QUrl::fromLocalFile(redone),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+    n=saved.size();owned.save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--border",fixture,baseline,none,outer,undone,redone,reopened});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));for(const auto &path:{baseline,none,outer,undone,redone,reopened})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
+      QFile report(evidence+"/table-border.json");QVERIFY(report.open(QIODevice::WriteOnly));report.write(oracle.readAllStandardOutput());
+    }
+    QCOMPARE(bytes(source),original);
+#ifdef Q_OS_UNIX
+    const auto restart=prefix+" restart.odt",lateRecovery=prefix+" late recovery.odt";
+    QVERIFY(QFile::copy(baseline,restart));QVERIFY(QFile::copy(baseline,lateRecovery));
+    owned.open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeFault=qScopeGuard([&]{::kill(pid,SIGCONT);});const auto faultFrom=borders.size();
+    QVERIFY(owned.setTableBorder("none",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(::kill(pid,SIGKILL)==0);resumeFault.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),faultFrom+1,10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired() && !owned.tableBorderPending(),10000);
+    QVERIFY(!borders.last()[3].toBool() && owned.dirty());
+    QSignalSpy protection(&owned,&lm::DocumentSession::protectedAction);owned.close();QCOMPARE(protection.size(),1);
+    owned.open(QUrl::fromLocalFile(restart),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(),30000);enterTable();
+    pid=pid_t(owned.engineProcessId());QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
+    auto resumeLate=qScopeGuard([&]{::kill(pid,SIGCONT);});const auto lateFrom=borders.size();
+    QVERIFY(owned.setTableBorder("none",owned.documentEpoch(),owned.tableContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(borders.size(),lateFrom+1,17000);
+    QVERIFY(!borders.last()[3].toBool() && borders.last()[4].toString().contains("timed out"));
+    QVERIFY(!owned.tableBorderPending() && !owned.tableBorderAvailable() && owned.dirty());
+    QVERIFY(::kill(pid,SIGCONT)==0);resumeLate.dismiss();QTest::qWait(1000);QCOMPARE(borders.size(),lateFrom+1);
+    owned.open(QUrl::fromLocalFile(lateRecovery),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(),20000);enterTable();
+#endif
+    const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes=bytes(readonly);owned.open(QUrl::fromLocalFile(readonly),true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(),20000);
+    from=results.size();owned.command(".uno:JumpToNextTable");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable",from),10000);
+    QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!owned.tableBorderAvailable());
+    QVERIFY(!owned.setTableBorder("none",owned.documentEpoch(),owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
   void splitTableCellWorkflow() {
     QFETCH(QString,mode);QFETCH(bool,horizontal);QFETCH(bool,proportional);

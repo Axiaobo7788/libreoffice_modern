@@ -4,7 +4,7 @@ import hashlib,json,sys,re
 from pathlib import Path
 from xml.etree import ElementTree as E
 from zipfile import ZipFile
-NS={'office':'urn:oasis:names:tc:opendocument:xmlns:office:1.0','text':'urn:oasis:names:tc:opendocument:xmlns:text:1.0','table':'urn:oasis:names:tc:opendocument:xmlns:table:1.0','xlink':'http://www.w3.org/1999/xlink'}
+NS={'office':'urn:oasis:names:tc:opendocument:xmlns:office:1.0','text':'urn:oasis:names:tc:opendocument:xmlns:text:1.0','table':'urn:oasis:names:tc:opendocument:xmlns:table:1.0','style':'urn:oasis:names:tc:opendocument:xmlns:style:1.0','fo':'urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0','xlink':'http://www.w3.org/1999/xlink'}
 def body(path):
  with ZipFile(path) as z:
   result=E.fromstring(z.read('content.xml')).find('office:body/office:text',NS)
@@ -14,6 +14,24 @@ def body(path):
 def paragraphs(node):return [''.join(p.itertext()) for p in node.findall('text:p',NS)]
 def links(node):return [(a.get('{'+NS['xlink']+'}href'),''.join(a.itertext())) for a in node.findall('.//text:a',NS)]
 args=sys.argv[1:]
+if args[:1]==['--border']:
+ source,baseline,none,outer,undo,redo,reopened=args[1:];assert len(args)==8
+ def content(path):
+  with ZipFile(path) as z:return z.read('content.xml')
+ def borders(path):
+  node=body(path);tables=node.findall('.//table:table',NS);assert len(tables)==1,(path,len(tables))
+  root=E.fromstring(content(path))
+  return [p.get('{'+NS['fo']+'}border') for p in root.findall('.//style:table-cell-properties',NS) if p.get('{'+NS['fo']+'}border') is not None]
+ expected={'none':'none','outer':'0.5pt solid #000000','undo':'none','redo':'0.5pt solid #000000','reopened':'0.5pt solid #000000'}
+ paths={'baseline':baseline,'none':none,'outer':outer,'undo':undo,'redo':redo,'reopened':reopened}
+ checks=[]
+ for name,path in paths.items():
+  values=borders(path)
+  if name in expected:assert values==[expected[name]],(name,values,expected[name])
+  checks.append({'file':Path(path).name,'explicitBorders':values,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+ assert content(none)==content(undo),'Undo did not restore exact border-none content.xml'
+ assert content(outer)==content(redo)==content(reopened),'Redo/reopen did not preserve exact outer-border content.xml'
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 single-cell none/outer border mutation with exact ODF Undo/Redo/save/reopen; UI and arbitrary style fidelity are separate','checks':checks},ensure_ascii=False));sys.exit(0)
 if args[:1]==['--readonly-copy']:
  source,target=args[1:];assert len(args)==3
  with ZipFile(source) as z:
