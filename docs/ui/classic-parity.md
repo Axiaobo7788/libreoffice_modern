@@ -1708,3 +1708,31 @@ native ModifiedStatus 没有反映首次 Unprotect。Row Split 与 Header Repeat
 `6806123ad742ad22be6166a8afdbae16e25f7affe9c7127e686d7dd7cc5845f0`。只有 public LOK 能以 matching live
 state + ODF 可靠完成 Redo/readonly/history 时恢复。Table Properties bounded current-cell batch 已达到机器
 v1 出口；完整 Table / Classic / Writer 继续 **PARTIAL**。
+
+### Formatting Marks — bounded Writer view-state v1（2026-10-17）
+
+产品 source `91b05bae366a1420a994c17cd17233bbdc1fdeb4` 将官方 Standard toolbar order 32
+和 View menu order 12 的 `.uno:ControlCodes` 接入同一个 typed view-state API。固定
+LibreOffice 25.8.3.2 的 command metadata、Writer toolbar/menu 资源与 accelerator 配置共同确认
+`Formatting Marks`、`controlcodes` 图标、checked toggle 语义和 `Ctrl+F10`；应用没有把其它
+whitespace/boundary 开关合并进该命令，也不允许 raw JSON 绕过 boolean/history contract。
+
+pinned runtime 的独立 writable probe 观察到 native state `false → true → false`，显示态 tile 与隐藏态
+tile 不同，而 dirty、Undo、Redo 始终不变。Core 在这个 view option 改变后不发布 tile invalidation，
+所以 worker 先确认 native state 与 history 不变量，session 才执行一次明确的全缓存失效；失败、timeout
+或 helper disconnect 会清除 pending 并阻止过时结果。`LoadReadonly=true` 的真实 native 调用返回
+`success=false` 且 state 不变，因此 v1 保守禁用 readonly 入口，没有把 writable 结果外推到只读文档。
+
+原 Classic toolbar、View menu 与 `Ctrl+F10` 已覆盖 mouse、Return、focus restore、checked 与
+Accessible state；software DPR1/DPR2 各 **3/3**，各有 hidden/shown 两张受控 live Writer capture。
+Writer Formatting **101/101**，Shared Core Smoke **11/11**。私有 DBus/virtual KWin/Fcitx 注册强门禁
+首次为 **20/22**：除长期 PARKED 的 Save As picker 外，新增官方快捷键暴露旧 `22` 计数断言；
+同步为 23 并显式检查 `Ctrl+F10` 后完整 Architecture Runtime **14/14**，组合门禁为 **21/22**。
+native preflight 曾在共享 fixture 留下一个精确可识别的 LibreOffice lock；确认无 owner 后只删除该文件，
+Page Break 与 table-cell context 两条因果复测均通过，未清除其它历史负证据。
+
+ignored verification 位于
+`.local/formatting-marks-feature/exact-91b05ba/verification.json`（SHA256
+`09b1c1ae0e1ed3862e7fccd7286393fdc2f69335c8f71f23862dc5a863f50119`）。
+Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
+Writer 继续 **PARTIAL**。

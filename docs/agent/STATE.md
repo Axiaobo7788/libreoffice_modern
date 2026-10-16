@@ -22,7 +22,18 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`d49c9c59314f342728911f11af315bec35273164`；产品实现提交为
+最新验证应用 source：`91b05bae366a1420a994c17cd17233bbdc1fdeb4`。它把官方 Writer
+`.uno:ControlCodes` 接入 typed boolean API、原 Standard toolbar / View menu 与 `Ctrl+F10`，闭合
+native state、epoch/ticket、history/dirty、显式 tile invalidation、save/reopen、readonly fail-closed、
+helper restart、mouse/keyboard/focus/Accessible。Writer Formatting **101/101**，software DPR1/DPR2
+各 **3/3**，Shared Core Smoke **11/11**。私有强门禁首次 **20/22**，除长期 PARKED 的 Save As picker
+外只暴露新增快捷键后的旧计数断言；同步断言并显式检查 `Ctrl+F10` 后 Architecture Runtime
+**14/14**，组合结果 **21/22**。最新验证记录：
+`.local/formatting-marks-feature/exact-91b05ba/verification.json`（SHA256
+`09b1c1ae0e1ed3862e7fccd7286393fdc2f69335c8f71f23862dc5a863f50119`）。
+完整 Classic / Writer 仍为 **PARTIAL**；固定 Reviewer 继续 **REVIEW_PENDING**。
+
+上一验证应用 source：`d49c9c59314f342728911f11af315bec35273164`；产品实现提交为
 `5409161cc7cc92b5d4067b6d23af7110ba2e2023`，后继只更新 Style 事实来源。它在原有 paragraph-style
 select/update/new typed workflow 上增加真实 Styles sidebar 与 typed Delete Style；详细产品、安全边界与
 官方依据见下方 Active Milestone。相关 native style workflow **6/6**，隔离 QML style workflow 四次各
@@ -239,7 +250,16 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer style management becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer paragraph layout becomes genuinely usable（PARTIAL）。**
+
+**刚完成 Feature：Formatting Marks bounded Writer view-state v1 DONE。** source `91b05ba` 使用
+官方 `.uno:ControlCodes` boolean state 与原 Classic 入口；真实 tile、history/dirty、save/reopen、
+readonly、stale/helper 和 UI/A11y 边界均已闭合。Core 不发布 tile invalidation 的负证据通过
+“worker 确认 state/history 后由 session 全量失效”处理，没有把 view toggle 记为文档修改。该独立
+0→70 能力完成后不继续堆相邻小 toggle；重新排序的最高 machine-actionable READY 是 paragraph layout
+contract preflight：复用已观察到的 `.uno:LeftRightParaMargin` structured state，结合官方
+LibreOffice 25.8.3.2 item/dispatch source，先固定 ordinary paragraph 的 left/right/first-line 与
+before/after spacing 参数、mixed/readonly/history/save 契约，再决定最小 typed dialog slice。
 
 **刚完成 Feature：Paragraph Styles sidebar + Delete Style bounded v1 DONE。** application source
 `5409161` 把 Classic Styles deck 从样例列表替换为真实 paragraph-style catalogue；单击选择、Enter/Space
@@ -728,7 +748,9 @@ Classic visual-reference preflight 是 Human 插入的 maintenance；随后 Opti
 Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker。继续深挖同一 table property 家族的
 收益低于新 workstream 0→70，因此 Table formatting bounded machine v1 在 current-cell Properties batch 后
 退出，切换到 **Writer style management**；paragraph style select/update/new/delete 与真实 Styles sidebar
-bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Merge Undo 格式丢失、Print stall、Save As picker、
+bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Formatting Marks 又以
+source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary paragraph layout typed contract，
+避免在相邻 view toggle 上形成 easy-task bias。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
