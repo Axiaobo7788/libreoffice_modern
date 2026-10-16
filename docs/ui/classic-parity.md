@@ -1552,3 +1552,31 @@ repository-health qualification，不误归因本 Feature。DPR2 排除已在 DP
 HiDPI 和 Human Classic 视觉验收继续 **DEFERRED / NOT RUN**。下一 READY 是 Table cell
 background native contract preflight；先证明当前 cell state、typed color mutation、history、readonly 与
 save/reopen，不复用无关颜色命令契约。完整 Table、Classic 与 Writer 仍为 **PARTIAL**。
+
+### Table Cell Background — bounded current-cell v1（2026-10-16）
+
+产品 source `8350f1ec9ae435d4213241bf665315abfd405deb` 在既有原官方
+`Table > Table Properties...` 入口增加明确标识的 Cell background 有界 slice。固定 LibreOffice
+25.8.3.2 的 SDI、toolbar controller 与 `PaletteManager` 共同确认
+`.uno:TableCellBackgroundColor` 使用 `TableCellBackgroundColor.Color:long`；24-bit RGB 是颜色，
+`-1` 是 No Fill。UI 复用仓库已有、带来源与 SHA256 的官方 `standard.soc` 120 色调色板，未从
+Font Color 或 Character Highlighting 猜参数。
+
+真实 runtime 证明有效 mutation 的 command receipt 仍为 `success=false`，因此 worker 只以 exact Undo
+`+1`、Redo `0`、current epoch/cell generation、原生单层 cell identity、caret/selection 不变与
+readonly/history fence 确认。selection invalidation、stale/late、duplicate、helper disconnect/restart、
+caller/worker timeout 与 raw UNO 拒绝均有回归。真实 Writer Gold / No Fill 覆盖 Undo/Redo、dirty、
+save/reopen 和独立 ODF `fo:background-color` oracle；源文件不被覆盖。
+
+原 Classic 入口内的 No Fill 与官方调色板已验证 mouse、keyboard arrows/Return/Space、focus restore、
+Accessible name、readonly disabled 和真实文档像素。首轮调色板打开时 swatch 未取得焦点的负例保留；
+delegate 就绪后的 deferred focus 修复后同一严格路径通过。注册 CTest **20/21**，唯一失败是未改动且
+长期 PARKED 的 Qt Quick Save As picker；Writer Formatting **97/97**，新增 Cell Background 注册测试
+PASS。排除该已登记单函数后，完整软件 DPR1/DPR2 Design Lab 各 **124/124**、各 608 captures、
+两档均为 exact `8350f1e` 且零 QML warning。
+
+pinned LOK 在 direct mutation 时发布颜色，但 Redo 和 reopen 后仍回报 `-1`，command-values 也为空；
+因此 v1 是 action-only，明确不显示伪造的当前颜色或 checked 状态。mixed/multi-cell/nested/protected/
+merged context、任意 custom-color UI、物理 HiDPI 与 Human Classic 视觉验收继续
+**DEFERRED / NOT RUN**。下一 READY 是官方 table object toolbar 的 Top/Center/Bottom cell vertical
+alignment native contract preflight；先验证 state/history/readonly/save，不凭 command 名称直接接线。
