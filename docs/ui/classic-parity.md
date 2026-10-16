@@ -1757,3 +1757,24 @@ mutation/state 结果 SHA256 为
 `65aff961670cd48ea33b55a77284ca85d1f23e27326c37938582da61cf0ff707`。获得可刷新并能表达 mixed 的
 public state/query contract，或 Human 明确接受不显示当前值的 set-only 产品形态时恢复；完整 paragraph
 layout、Classic 与 Writer 继续 **PARTIAL / PARKED**。
+
+### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
+
+官方 `libreoffice-25.8.3.2` Writer menubar 把 `.uno:PasteUnformatted` 放在
+`Edit > Paste Special` 子菜单。应用保留这条官方 identity 和菜单顺序，但实际执行使用有界 typed
+clipboard API：只读取本地 clipboard 的 `text/plain`，以 `text/plain;charset=utf-8` 交给 LOK
+`paste()`，不会把同一来源中的 HTML、链接或粗体格式发送给 helper。HTML-only clipboard 保持禁用，
+UTF-8 payload 上限为 16 MiB，避免接近 64 MiB IPC frame 边界。
+
+session 在发送前检查 current document epoch、writable native text context、recovery、save/export 和
+exclusive operation；helper 返回带 epoch/edit-intent 的 `PasteResult`。只有 LOK 同步接受的 paste 才建立
+可验证 history boundary，使 Undo 回到保存点时能够安全清除 dirty；stale request、native rejection 或
+helper 在确认前断开不会静默清除未确认编辑。原普通 Paste 也复用同一确认结果，修复了成功 paste 后
+Undo 无法回到 clean save boundary 的真实缺陷。
+
+真实 rich clipboard 来源被粘贴为一个精确 plain paragraph；独立 ODF semantic oracle 验证没有 hyperlink
+或 bold，并覆盖 Undo、Redo、save、reopen。readonly bytes 不变，helper kill/restart、过期 epoch 和
+HTML-only no-op 已验证。原 Classic 菜单覆盖 mouse、Return、focus restore、英文/中文
+Accessible name、窄屏 Touch/dark/high-contrast readonly disabled。完整 Paste Special dialog、非文本格式、
+超大 clipboard 和系统级 Wayland clipboard ownership 继续 **PARTIAL / PARKED**；它们不扩大本 v1 的
+机器验收边界。

@@ -11,10 +11,12 @@
 #include "engine/PageNavigation.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
+#include <QClipboard>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QProcess>
 #include <QSignalSpy>
 #include <QScopeGuard>
@@ -292,6 +294,124 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void pasteUnformattedWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("edit.pasteUnformatted");
+    QVERIFY(action && action->uno == ".uno:PasteUnformatted" &&
+            !action->checkable && !action->requiresValue &&
+            action->shortcut.isEmpty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto target = work.path() + "/paste unformatted 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    owned = target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/paste-unformatted-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+
+    auto *htmlOnly = new QMimeData;
+    htmlOnly->setHtml("<p><b>HTML only must stay unavailable</b></p>");
+    QGuiApplication::clipboard()->setMimeData(htmlOnly);
+    QTRY_VERIFY(!action->enabled);
+    QVERIFY(!session->pastePlainClipboard(session->documentEpoch() - 1));
+    QVERIFY(!session->pastePlainClipboard(session->documentEpoch()));
+    QVERIFY(!session->dirty());
+
+    const QString plain = QStringLiteral("Plain clipboard 中文");
+    auto *rich = new QMimeData;
+    rich->setText(plain);
+    rich->setHtml("<p><b>Plain clipboard 中文</b></p>");
+    QGuiApplication::clipboard()->setMimeData(rich);
+    QTRY_VERIFY(action->enabled);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QVERIFY(session->textSelectionValid());
+    QVERIFY(commands->trigger("edit.pasteUnformatted"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), plain);
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    savePhase("applied");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    // Undo can restore a multi-paragraph native selection whose A11y context
+    // intentionally omits a single surrounding paragraph. The exact saved
+    // ODF oracle below proves that both original paragraphs return.
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    savePhase("undo");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), plain);
+    QTRY_VERIFY(session->dirty());
+    savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), plain);
+    QVERIFY(!session->dirty());
+    savePhase("reopened");
+
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS
+                                    "/verify_unformatted_paste.py"),
+                     plain};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly mixed script.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto before = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(!action->enabled && !session->plainTextPasteAvailable());
+    QVERIFY(!session->pastePlainClipboard(session->documentEpoch()));
+    QVERIFY(!commands->trigger("edit.pasteUnformatted") && !session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), before);
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(action->enabled && !session->dirty());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !action->enabled, 10000);
+    QVERIFY(!session->dirty() &&
+            !session->pastePlainClipboard(session->documentEpoch()));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(action->enabled);
+    QVERIFY(!session->dirty() && session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    session->close(true);
+#endif
+  }
   void physicalPageNavigationWorkflow() {
     open("多页 validation.odt"); key(1028 | 0x2000);
     QTRY_VERIFY(session->pageNavigationAvailable()); QCOMPARE(session->physicalPageCount(), 8);

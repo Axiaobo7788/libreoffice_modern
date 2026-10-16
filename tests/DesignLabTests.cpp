@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QMetaEnum>
+#include <QMimeData>
 #include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -1258,6 +1259,123 @@ private slots:
     capture("classic-close-returned-disabled");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
+  }
+  void classicPasteUnformattedWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source =
+        temporary.path() + "/Paste unformatted UI source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto cleanup = qScopeGuard([&] {
+      if (popup && popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      if (QTest::currentTestFailed())
+        capture("classic-paste-unformatted-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+      QCoreApplication::processEvents();
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *action = commands->get("edit.pasteUnformatted");
+    QVERIFY(document && chrome && popup && action);
+
+    const QString plain = QStringLiteral("Plain UI clipboard 中文");
+    auto *rich = new QMimeData;
+    rich->setText(plain);
+    rich->setHtml("<p><b>Plain UI clipboard 中文</b></p>");
+    QGuiApplication::clipboard()->setMimeData(rich);
+    QTRY_VERIFY(action->enabled);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+
+    const auto openPasteSpecial = [&](QQuickItem *&entry) {
+      if (auto *editMenu = findItem("classic-menu-1");
+          editMenu && editMenu->isVisible()) {
+        pressRenderedButton(editMenu);
+      } else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *editEntry = nullptr;
+        QTRY_VERIFY((editEntry =
+                         findItem("classic-menu-entry-.uno:EditMenu")) &&
+                    editEntry->isVisible());
+        pressRenderedButton(editEntry);
+      }
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QQuickItem *submenu = nullptr;
+      QTRY_VERIFY((submenu = findItem(
+                       "classic-menu-entry-.uno:PasteSpecialMenu")) &&
+                  submenu->isVisible());
+      pressRenderedButton(submenu);
+      QTRY_VERIFY((entry = findItem(
+                       "classic-menu-entry-edit.pasteUnformatted")) &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    openPasteSpecial(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Paste Unformatted Text"));
+    capture("classic-paste-unformatted-menu");
+    pressRenderedButton(entry); // Original Edit menu mouse path.
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_COMPARE(session->surroundingText(), plain);
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty() &&
+                !session->dirtyStateUnknown());
+    capture("classic-paste-unformatted-applied");
+
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    openPasteSpecial(entry);
+    auto *entries = findItem("classicMenuEntries");
+    QVERIFY(entries);
+    entries->setProperty("currentIndex", 0);
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTRY_COMPARE(entries->property("currentItem").value<QQuickItem *>(), entry);
+    QTest::keyClick(window, Qt::Key_Return); // Same row keyboard path.
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_COMPARE(session->surroundingText(), plain);
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+
+    const auto readonly =
+        temporary.path() + "/Paste unformatted UI readonly 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonly));
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!action->enabled);
+    configure(1, 2, true, true, "zh");
+    window->resize(390, 760);
+    openPasteSpecial(entry);
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString::fromUtf8("粘贴为无格式文本"));
+    checkLabels(window->contentItem());
+    capture("classic-paste-unformatted-readonly-zh");
   }
   void classicToolbarSeparators() {
     configure(0, 0, false, false, "en");

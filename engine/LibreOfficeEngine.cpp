@@ -776,8 +776,16 @@ void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m) {
 void LibreOfficeEngine::composition(int type, const QString &text) {
   send(Message::Composition, {{"type", type}, {"text", text}});
 }
-void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime) {
-  send(Message::Paste, {{"bytes", bytes}, {"mime", mime}});
+void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime,
+                              quint64 expectedEpoch, quint64 intent) {
+  if (expectedEpoch != m_epoch) {
+    if (intent)
+      emit editUnchanged(expectedEpoch, intent,
+                         "Paste rejected before mutation: stale document");
+    return;
+  }
+  send(Message::Paste, {{"bytes", bytes}, {"mime", mime},
+                        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::copy(bool cut, quint64 intent) {
   send(Message::Copy, {{"cut", cut}, {"intent", QVariant::fromValue(intent)}});
@@ -841,6 +849,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::ClipboardReady:
     emit clipboardReady(epoch, p.value("plain").toByteArray(),
                         p.value("html").toByteArray());
+    break;
+  case Message::PasteResult:
+    emit pasteResult(epoch, p.value("intent").toULongLong(),
+                     p.value("accepted").toBool(),
+                     p.value("error").toString());
     break;
   case Message::Saved:
     emit saved(epoch, p.value("request").toULongLong(), p.value("ok").toBool());

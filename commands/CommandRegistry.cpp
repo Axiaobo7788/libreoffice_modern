@@ -1,7 +1,10 @@
 #include "CommandRegistry.h"
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QKeySequence>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QRegularExpression>
 #include <cmath>
 namespace lm {
@@ -114,7 +117,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Edit"},
       {"edit.copy", "Copy", "copy", ".uno:Copy", "Ctrl+C", "Edit"},
       {"edit.cut", "Cut", "cut", ".uno:Cut", "Ctrl+X", "Edit"},
-      {"edit.paste", "Paste", "paste", ".uno:Paste", "Ctrl+V", "Edit"}};
+      {"edit.paste", "Paste", "paste", ".uno:Paste", "Ctrl+V", "Edit"},
+      {"edit.pasteUnformatted", "Paste Unformatted Text", "paste",
+       ".uno:PasteUnformatted", "", "Edit"}};
   for (auto s : specs) {
     auto *c = new Command(this);
     c->id = s.id;
@@ -175,7 +180,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -192,6 +197,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
   connect(session, &DocumentSession::commandState, this,
           &CommandRegistry::state);
   connect(session, &DocumentSession::textContextChanged, this,
+          &CommandRegistry::refreshValueAvailability);
+  connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this,
           &CommandRegistry::refreshValueAvailability);
 }
 QVariant CommandRegistry::data(const QModelIndex &i, int role) const {
@@ -276,6 +283,20 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
   return true;
 }
 void CommandRegistry::refreshValueAvailability() {
+  if (auto *action = get("edit.pasteUnformatted")) {
+    const auto *mime = QGuiApplication::clipboard()->mimeData();
+    const auto text = mime && mime->hasText() ? mime->text() : QString();
+    const bool enabled = m_session->plainTextPasteAvailable() &&
+                         !text.isEmpty() &&
+                         text.toUtf8().size() <= 16 * 1024 * 1024;
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   if (auto *table = get("writer.insertTable")) {
     const bool enabled = m_session->tableInsertionAvailable();
     if (table->enabled != enabled) { table->enabled = enabled; emit table->stateChanged(); }
@@ -662,6 +683,8 @@ void CommandRegistry::execute(Command *c) {
     m_session->copy(id == "edit.cut");
   else if (id == "edit.paste")
     m_session->pasteClipboard();
+  else if (id == "edit.pasteUnformatted")
+    m_session->pastePlainClipboard(m_session->documentEpoch());
   else if (!c->uno.isEmpty())
     m_session->command(c->uno, c->arguments);
   emit triggered(id);
@@ -676,7 +699,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

@@ -627,6 +627,12 @@ public:
   void command(const QString &uno, const QByteArray &args = {});
   void paste(const QString &text);
   void pasteClipboard();
+  bool plainTextPasteAvailable() const {
+    return m_ready && !m_readOnly && !m_recoveryRequired &&
+           !literalReplacePending() && !exclusiveDocumentOperationPending() &&
+           !savePending() && !exportPending() && textContextValid();
+  }
+  Q_INVOKABLE bool pastePlainClipboard(quint64 expectedEpoch);
   void copy(bool cut);
   void requestSelection();
 signals:

@@ -129,7 +129,8 @@ public:
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers);
   void composition(int type, const QString &text);
-  void paste(const QByteArray &bytes, const QByteArray &mime);
+  void paste(const QByteArray &bytes, const QByteArray &mime,
+             quint64 expectedEpoch, quint64 intent = 0);
   void copy(bool cut, quint64 intent = 0);
   void selection();
   void save(const QString &path, quint64 request);
@@ -160,6 +161,8 @@ signals:
   void replacementResult(quint64 epoch, QString error);
   void initialized(quint64 epoch);
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
+  void pasteResult(quint64 epoch, quint64 intent, bool accepted,
+                   QString error);
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);

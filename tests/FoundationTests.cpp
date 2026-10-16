@@ -423,7 +423,7 @@ private slots:
     const auto source=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/table-cell-context-profile";
     lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
-    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),replacement(&native,&lm::LibreOfficeEngine::replacementResult),rejected(&native,&lm::LibreOfficeEngine::tableInsertionRejected),structureRejected(&native,&lm::LibreOfficeEngine::tableStructureRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),replacement(&native,&lm::LibreOfficeEngine::replacementResult),rejected(&native,&lm::LibreOfficeEngine::tableInsertionRejected),structureRejected(&native,&lm::LibreOfficeEngine::tableStructureRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),pasteResults(&native,&lm::LibreOfficeEngine::pasteResult),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
     const auto paragraph=[&]{return context.isEmpty()?QJsonObject():QJsonDocument::fromJson(context.last()[1].toByteArray()).object();};
     const auto receipt=[&](const QString &name,int from){for(int i=from;i<callbacks.size();++i)if(callbacks[i][1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT && QJsonDocument::fromJson(callbacks[i][2].toByteArray()).object()["commandName"]==name)return true;return false;};
     const auto key=[&](int code){native.key(LOK_KEYEVENT_KEYINPUT,0,code);native.key(LOK_KEYEVENT_KEYUP,0,code);};
@@ -433,8 +433,9 @@ private slots:
     const auto blank=work.path()+"/cell-context blank.odt",filled=work.path()+"/cell-context filled.odt";
     native.save(blank,901);QTRY_COMPARE(saved.size(),1);QVERIFY(saved.last()[2].toBool());
     from=callbacks.size();native.command(".uno:Undo",{});QTRY_VERIFY(receipt(".uno:Undo",from));from=callbacks.size();native.command(".uno:Redo",{});QTRY_VERIFY(receipt(".uno:Redo",from));
-    native.paste(QStringLiteral("A1 中文").toUtf8(),"text/plain;charset=utf-8");QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("A1 中文"));
-    key(1282);native.paste("B1 value","text/plain;charset=utf-8");QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("B1 value"));
+    native.paste(QStringLiteral("A1 中文").toUtf8(),"text/plain;charset=utf-8",77,910);QTRY_COMPARE(pasteResults.size(),1);QVERIFY(pasteResults.last()[2].toBool() && pasteResults.last()[3].toString().isEmpty());QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("A1 中文"));
+    key(1282);native.paste("B1 value","text/plain;charset=utf-8",77,911);QTRY_COMPARE(pasteResults.size(),2);QVERIFY(pasteResults.last()[2].toBool());QTRY_COMPARE(paragraph()["content"].toString(),QStringLiteral("B1 value"));
+    const auto stalePaste=unchanged.size();native.paste("STALE","text/plain;charset=utf-8",76,912);QCOMPARE(unchanged.size(),stalePaste+1);QCOMPARE(unchanged.last()[0].toULongLong(),quint64(76));QCOMPARE(unchanged.last()[1].toULongLong(),quint64(912));QCOMPARE(pasteResults.size(),2);QCOMPARE(paragraph()["content"].toString(),QStringLiteral("B1 value"));
     key(1282|0x1000);key(1029);QTRY_VERIFY(!context.isEmpty() && !paragraph().contains("content") && context.last()[2].toInt()==-1);
     // Bypass the GUI intentionally. Native cache can still claim B1/offset5
     // while the cursor is in A1. Both worker mutations must reject it.

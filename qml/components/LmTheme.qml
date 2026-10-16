@@ -40,7 +40,7 @@ QtObject {
     function commandLabel(command: QtObject): string {
         if (!command) return ""
         if (language !== "zh") return command.label
-        const labels = { "writer.superscript": "上标", "writer.subscript": "下标", "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴" }
+        const labels = { "writer.superscript": "上标", "writer.subscript": "下标", "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴", "edit.pasteUnformatted": "粘贴为无格式文本" }
         if (command.id === "file.saveAs") return "另存为…"
         if (command.id === "file.exportPdf") return "直接导出为 PDF"
         return labels[command.id] || command.label

@@ -5023,14 +5023,17 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
     d->pClass->postWindowExtTextInputEvent(d, 0, type,
                                            text.toUtf8().constData());
 }
-void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime) {
+void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
+                              quint64 intent) {
   invalidateGraphicContext();
-  if (auto *d = m_document.get()) {
-    const bool result =
-        d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
-    if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
-      qInfo() << "LOK paste result" << result;
-  }
+  auto *d = m_document.get();
+  const bool accepted = d &&
+      d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
+  const QString error = accepted ? QString()
+      : QStringLiteral("LibreOffice rejected the clipboard content");
+  if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
+    qInfo() << "LOK paste result" << accepted;
+  emit pasteResult(m_epoch, intent, accepted, error);
 }
 void LibreOfficeWorker::selection() {
   if (auto *d = m_document.get()) {

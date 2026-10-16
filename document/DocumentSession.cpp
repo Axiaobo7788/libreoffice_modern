@@ -1896,6 +1896,29 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_lifecycle = m_dirty ? Editing : DocumentOpen;
             emit changed();
           });
+  connect(m_engine, &LibreOfficeEngine::pasteResult, this,
+          [this](quint64 epoch, quint64 intent, bool accepted,
+                 const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                !m_unconfirmedEdits.remove(intent))
+              return;
+            if (accepted) {
+              // LOK's paste() return value confirms that this bounded edit
+              // entered native history. A following Undo may therefore trust
+              // ModifiedStatus=false instead of retaining a dirty sentinel.
+              m_validatedHistoryBoundary = true;
+              m_error.clear();
+            } else {
+              m_error = error;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = error;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+          });
   connect(m_engine, &LibreOfficeEngine::selectionReady, this,
           [this](quint64 e, const QString &text) {
             if (e == m_epoch)
@@ -2955,9 +2978,11 @@ void DocumentSession::paste(const QString &text) {
   invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
-    markEdited();
-    QMetaObject::invokeMethod(m_engine, [this, text] {
-      m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8");
+    const auto intent = markEdited();
+    const auto epoch = m_epoch;
+    QMetaObject::invokeMethod(m_engine, [this, text, epoch, intent] {
+      m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8", epoch,
+                      intent);
     });
   }
 }
@@ -2975,9 +3000,30 @@ void DocumentSession::pasteClipboard() {
   const auto bytes = (data->hasHtml() ? data->html() : data->text()).toUtf8();
   if (bytes.isEmpty())
     return;
-  markEdited();
+  const auto intent = markEdited();
+  const auto epoch = m_epoch;
   QMetaObject::invokeMethod(
-      m_engine, [this, bytes, mime] { m_engine->paste(bytes, mime); });
+      m_engine, [this, bytes, mime, epoch, intent] {
+        m_engine->paste(bytes, mime, epoch, intent);
+      });
+}
+bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !plainTextPasteAvailable())
+    return false;
+  const auto *data = QGuiApplication::clipboard()->mimeData();
+  if (!data || !data->hasText())
+    return false;
+  const auto bytes = data->text().toUtf8();
+  // Stay well below the 64 MiB protocol-frame boundary after envelope overhead.
+  if (bytes.isEmpty() || bytes.size() > 16 * 1024 * 1024)
+    return false;
+  invalidateFindMatch();
+  invalidateGraphicContext();
+  const auto intent = markEdited();
+  QMetaObject::invokeMethod(m_engine, [this, bytes, expectedEpoch, intent] {
+    m_engine->paste(bytes, "text/plain;charset=utf-8", expectedEpoch, intent);
+  });
+  return true;
 }
 void DocumentSession::copy(bool cut) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())

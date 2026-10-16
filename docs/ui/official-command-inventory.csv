@@ -66,7 +66,7 @@ menu,/.uno:EditMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swr
 menu,/.uno:EditMenu,4,menuitem,.uno:Cut,Cut,True,edit.cut,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Cut""}"
 menu,/.uno:EditMenu,5,menuitem,.uno:Copy,Copy,True,edit.copy,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Copy""}"
 menu,/.uno:EditMenu,6,menuitem,.uno:Paste,Paste,True,edit.paste,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Paste""}"
-menu,/.uno:EditMenu/.uno:PasteSpecialMenu,0,menuitem,.uno:PasteUnformatted,Paste Unformatted Text,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PasteUnformatted""}"
+menu,/.uno:EditMenu/.uno:PasteSpecialMenu,0,menuitem,.uno:PasteUnformatted,Paste Unformatted Text,True,edit.pasteUnformatted,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PasteUnformatted""}"
 menu,/.uno:EditMenu/.uno:PasteSpecialMenu,1,menuitem,.uno:PasteSpecial,Paste Special...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PasteSpecial""}"
 menu,/.uno:EditMenu/.uno:PasteSpecialMenu,2,menuitem,.uno:PasteNestedTable,Paste as Nested Table,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PasteNestedTable""}"
 menu,/.uno:EditMenu/.uno:PasteSpecialMenu,3,menuitem,.uno:PasteRowsBefore,Paste as Rows Above,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PasteRowsBefore""}"

@@ -73,6 +73,13 @@ int main(int argc, char **argv) {
           send(lm::Message::EditUnchanged, e,
                {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::pasteResult, &app,
+        [&](quint64 e, quint64 intent, bool accepted, const QString &error) {
+          send(lm::Message::PasteResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"accepted", accepted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::initialized, &app,
                      [&](quint64 e) { send(lm::Message::Initialized, e, {}); });
     QObject::connect(
@@ -527,7 +534,8 @@ int main(int argc, char **argv) {
                 break;
               case Message::Paste:
                 worker->paste(data.value("bytes").toByteArray(),
-                              data.value("mime").toByteArray());
+                              data.value("mime").toByteArray(),
+                              data.value("intent").toULongLong());
                 break;
               case Message::Copy:
                 worker->copy(data.value("cut").toBool(),
