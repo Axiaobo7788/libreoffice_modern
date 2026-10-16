@@ -22,15 +22,15 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`91b05bae366a1420a994c17cd17233bbdc1fdeb4`。它把官方 Writer
+最新验证应用 source：`15cdfe272346385d0bb310c148a2ada5d3b6c797`；产品实现提交为
+`91b05bae366a1420a994c17cd17233bbdc1fdeb4`。它把官方 Writer
 `.uno:ControlCodes` 接入 typed boolean API、原 Standard toolbar / View menu 与 `Ctrl+F10`，闭合
 native state、epoch/ticket、history/dirty、显式 tile invalidation、save/reopen、readonly fail-closed、
-helper restart、mouse/keyboard/focus/Accessible。Writer Formatting **101/101**，software DPR1/DPR2
-各 **3/3**，Shared Core Smoke **11/11**。私有强门禁首次 **20/22**，除长期 PARKED 的 Save As picker
-外只暴露新增快捷键后的旧计数断言；同步断言并显式检查 `Ctrl+F10` 后 Architecture Runtime
-**14/14**，组合结果 **21/22**。最新验证记录：
-`.local/formatting-marks-feature/exact-91b05ba/verification.json`（SHA256
-`09b1c1ae0e1ed3862e7fccd7286393fdc2f69335c8f71f23862dc5a863f50119`）。
+helper restart、mouse/keyboard/focus/Accessible。Writer Formatting **101/101**，software DPR1 完整矩阵 **128/129**、DPR2 排除既有 Save As 后 **128/128**，共 1,247 张截图且
+零 QML warning；Shared Core Smoke **11/11**。私有强门禁 exact-source **21/22**，唯一失败是长期
+PARKED 的 Save As picker；Architecture Runtime **14/14**、Writer Formatting **101/101**。最新验证记录：
+`.local/formatting-marks-feature/exact-15cdfe/verification.json`（SHA256
+`22c8753bc712d57a084585a6a1b086e3b0f0979194a273b322df43b808d4d9a7`）。
 完整 Classic / Writer 仍为 **PARTIAL**；固定 Reviewer 继续 **REVIEW_PENDING**。
 
 上一验证应用 source：`d49c9c59314f342728911f11af315bec35273164`；产品实现提交为

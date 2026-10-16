@@ -1724,15 +1724,16 @@ tile 不同，而 dirty、Undo、Redo 始终不变。Core 在这个 view option 
 `success=false` 且 state 不变，因此 v1 保守禁用 readonly 入口，没有把 writable 结果外推到只读文档。
 
 原 Classic toolbar、View menu 与 `Ctrl+F10` 已覆盖 mouse、Return、focus restore、checked 与
-Accessible state；software DPR1/DPR2 各 **3/3**，各有 hidden/shown 两张受控 live Writer capture。
-Writer Formatting **101/101**，Shared Core Smoke **11/11**。私有 DBus/virtual KWin/Fcitx 注册强门禁
-首次为 **20/22**：除长期 PARKED 的 Save As picker 外，新增官方快捷键暴露旧 `22` 计数断言；
-同步为 23 并显式检查 `Ctrl+F10` 后完整 Architecture Runtime **14/14**，组合门禁为 **21/22**。
+Accessible state；representative DPR1/DPR2 各 **3/3**，随后 validation source `15cdfe2` 的完整
+software DPR1 为 **128/129**，唯一失败是长期 PARKED 的 Save As picker；DPR2 明确排除该函数后
+**128/128**。两轮共索引 1,247 张截图且零 QML warning。Writer Formatting **101/101**，Shared Core
+Smoke **11/11**；私有 DBus/virtual KWin/Fcitx exact-source 注册强门禁 **21/22**，唯一失败仍为
+Save As picker，完整 Architecture Runtime **14/14**。
 native preflight 曾在共享 fixture 留下一个精确可识别的 LibreOffice lock；确认无 owner 后只删除该文件，
 Page Break 与 table-cell context 两条因果复测均通过，未清除其它历史负证据。
 
 ignored verification 位于
-`.local/formatting-marks-feature/exact-91b05ba/verification.json`（SHA256
-`09b1c1ae0e1ed3862e7fccd7286393fdc2f69335c8f71f23862dc5a863f50119`）。
+`.local/formatting-marks-feature/exact-15cdfe/verification.json`（SHA256
+`22c8753bc712d57a084585a6a1b086e3b0f0979194a273b322df43b808d4d9a7`）。
 Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
 Writer 继续 **PARTIAL**。
