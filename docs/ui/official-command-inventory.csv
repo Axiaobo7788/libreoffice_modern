@@ -514,7 +514,7 @@ menu,/.uno:TableMenu,21,menu,.uno:TableConvertMenu,Convert,True,,structural-refe
 menu,/.uno:TableMenu,22,menuitem,.uno:InsertFormula,Edit Formula,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFormula""}"
 menu,/.uno:TableMenu,23,menuitem,.uno:TableSort,Sort...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableSort""}"
 menu,/.uno:TableMenu,24,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:TableMenu,25,menuitem,.uno:TableDialog,Table Properties...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableDialog""}"
+menu,/.uno:TableMenu,25,menuitem,.uno:TableDialog,Table Properties...,True,writer.tableProperties,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableDialog""}"
 menu,,6,menu,.uno:TableMenu,Table,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableMenu""}"
 menu,/.uno:FormatFormMenu,0,menuitem,.uno:SwitchControlDesignMode,Toggle Design Mode,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SwitchControlDesignMode""}"
 menu,/.uno:FormatFormMenu,1,menuitem,.uno:UseWizards,Form Control Wizards,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UseWizards""}"

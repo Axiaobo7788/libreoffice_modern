@@ -214,6 +214,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                 proportional, false,
                                 m_splitTableCellError);
   });
+  m_tableBorderDeadline = new QTimer(this);
+  m_tableBorderDeadline->setSingleShot(true);
+  connect(m_tableBorderDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableBorderIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableBorderContextGeneration;
+    const auto preset = m_pendingTableBorderPreset;
+    m_pendingTableBorderIntent = m_pendingTableBorderContextGeneration = 0;
+    m_pendingTableBorderPreset.clear();
+    m_tableBorderBlocked = true;
+    m_tableBorderError = m_error =
+        "Table Borders timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit tableBorderFinished(epoch, generation, preset, false,
+                             m_tableBorderError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -501,6 +518,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingSplitCellProportional = false;
             m_splitTableCellBlocked = true;
             m_splitTableCellError = error;
+            const auto tableBorderIntent = m_pendingTableBorderIntent;
+            const auto tableBorderGeneration =
+                m_pendingTableBorderContextGeneration;
+            const auto tableBorderPreset = m_pendingTableBorderPreset;
+            m_tableBorderDeadline->stop();
+            m_pendingTableBorderIntent =
+                m_pendingTableBorderContextGeneration = 0;
+            m_pendingTableBorderPreset.clear();
+            m_tableBorderBlocked = true;
+            m_tableBorderError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -562,6 +589,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit splitTableCellFinished(
                   epoch, splitCellGeneration, splitCellAmount,
                   splitCellHorizontal, splitCellProportional, false, error);
+            if (tableBorderIntent)
+              emit tableBorderFinished(epoch, tableBorderGeneration,
+                                       tableBorderPreset, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -941,6 +971,35 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit splitTableCellFinished(
                 epoch, generation, amount, horizontal, proportional,
                 applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::tableBorderResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &preset, bool applied,
+                 const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingTableBorderIntent ||
+                generation != m_pendingTableBorderContextGeneration ||
+                preset != m_pendingTableBorderPreset)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed Table Borders result");
+            m_tableBorderDeadline->stop();
+            m_pendingTableBorderIntent =
+                m_pendingTableBorderContextGeneration = 0;
+            m_pendingTableBorderPreset.clear();
+            m_tableBorderError = m_error = problem;
+            m_tableBorderBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableBorderFinished(epoch, generation, preset,
+                                     applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1856,6 +1915,11 @@ void DocumentSession::resetDocument() {
   m_pendingSplitCellProportional = false;
   m_splitTableCellBlocked = false;
   m_splitTableCellError.clear();
+  m_tableBorderDeadline->stop();
+  m_pendingTableBorderIntent = m_pendingTableBorderContextGeneration = 0;
+  m_pendingTableBorderPreset.clear();
+  m_tableBorderBlocked = false;
+  m_tableBorderError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -2299,6 +2363,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
+    m_tableBorderError = m_error =
+        "Use the typed Table Borders API; raw border arguments are unavailable";
+    emit changed();
+    return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
@@ -2546,6 +2616,71 @@ bool DocumentSession::splitTableCell(
         m_engine->splitTableCell(amount, horizontal, proportional, context,
                                  cursor, row, column, rows, columns,
                                  generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::tableBorderAvailable() const {
+  // SplitCell's native enabled state is the conservative Writer-table-shell
+  // signal available through this pinned LOK. The border slot itself exposes
+  // a complex item rather than a reliable scalar state callback.
+  return m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_tableBorderBlocked && !tableBorderPending() &&
+      m_tableContextValid && m_tableContextGeneration && m_contextNoSelection &&
+      tableInsertionAvailable();
+}
+bool DocumentSession::setTableBorder(
+    const QString &preset, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableBorderError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!isTableBorderPreset(preset))
+    return reject("Table Borders requires an official single-cell preset");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_tableContextGeneration ||
+      !tableBorderAvailable() || m_contextText.size() > 65536)
+    return reject(
+        "Table Borders requires the current writable ordinary table cell; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableBorderIntent = reservation;
+  m_pendingTableBorderContextGeneration = generation;
+  m_pendingTableBorderPreset = preset;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTableBorderIntent != reservation)
+    return false;
+  m_pendingTableBorderIntent = intent;
+  m_tableBorderError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_pendingTableBorderIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingTableBorderIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableBorderIntent =
+          m_pendingTableBorderContextGeneration = 0;
+      m_pendingTableBorderPreset.clear();
+      m_tableBorderError = m_error =
+          "The table cell changed before Table Borders was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableBorderDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, preset, context, cursor, row, column, rows, columns, generation,
+       epoch, intent] {
+        m_engine->setTableBorder(preset, context, cursor, row, column, rows,
+                                 columns, generation, epoch, intent);
       });
   return true;
 }

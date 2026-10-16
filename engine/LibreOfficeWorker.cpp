@@ -141,6 +141,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishSplitTableCell(
         "Split Cells timed out; unsaved state remains protected");
   });
+  m_tableBorderDeadline = new QTimer(this);
+  m_tableBorderDeadline->setSingleShot(true);
+  connect(m_tableBorderDeadline, &QTimer::timeout, this, [this] {
+    finishTableBorder(
+        "Table Borders timed out; unsaved state remains protected");
+  });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
@@ -554,6 +560,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_splitCellIntent == intent)
                   worker->finishSplitTableCell();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableBorderIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:SetBorderStyle") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishTableBorder(
+            "LibreOffice returned a malformed Table Borders receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8 reports success=false for verified border mutations.
+        // Native history is the authoritative bounded completion signal.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableBorderIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableBorderIntent == intent)
+                  worker->finishTableBorder();
               });
             });
       }
@@ -1365,6 +1395,12 @@ void LibreOfficeWorker::close() {
   m_splitCellUndoBefore = m_splitCellRedoBefore = m_splitCellCursorBefore =
       m_splitCellSelectionBefore = -1;
   m_splitCellParagraphBefore.clear();
+  m_tableBorderDeadline->stop();
+  m_tableBorderPreset.clear();
+  m_tableBorderIntent = m_tableBorderContextGeneration = 0;
+  m_tableBorderUndoBefore = m_tableBorderRedoBefore =
+      m_tableBorderCursorBefore = m_tableBorderSelectionBefore = -1;
+  m_tableBorderParagraphBefore.clear();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -1646,6 +1682,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isSplitTableCellCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Split Cells requires the typed cell-context API");
+    return;
+  }
+  if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
+    emit editUnchanged(m_epoch, intent,
+                       "Table Borders requires the typed cell-context API");
     return;
   }
   if (uno == ".uno:InsertPagebreak") {
@@ -3895,6 +3936,103 @@ void LibreOfficeWorker::finishSplitTableCell(const QString &failure) {
   m_splitCellParagraphBefore.clear();
   emit splitTableCellResult(epoch, intent, generation, amount, horizontal,
                             proportional, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::setTableBorder(
+    const QString &preset, const QString &expected, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table Borders rejected before mutation");
+    emit tableBorderResult(epoch, intent, contextGeneration, preset, false,
+                           reason);
+  };
+  auto *d = m_document.get();
+  const auto arguments = tableBorderArguments(preset);
+  if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
+      m_tableBorderIntent || contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 1 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    reject("Table Borders requires the current ordinary single-level table cell");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Table Borders could not establish native history state");
+    return;
+  }
+  m_tableBorderPreset = preset;
+  m_tableBorderIntent = intent;
+  m_tableBorderContextGeneration = contextGeneration;
+  m_tableBorderUndoBefore = undoBefore;
+  m_tableBorderRedoBefore = redoBefore;
+  m_tableBorderParagraphBefore = paragraphSnapshot();
+  m_tableBorderCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_tableBorderSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_tableBorderDeadline->start(15000);
+  // Unlike Split Cells, a border preset does not change table geometry or
+  // move the caret. Preserve the revalidated focused-cell context so the user
+  // can make a second border choice without leaving and re-entering the cell.
+  d->pClass->postUnoCommand(d, ".uno:SetBorderStyle",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishTableBorder(const QString &failure) {
+  if (!m_tableBorderIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableBorderIntent;
+  const auto generation = m_tableBorderContextGeneration;
+  const auto preset = m_tableBorderPreset;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_tableBorderUndoBefore >= 0 &&
+      m_tableBorderRedoBefore >= 0)
+    applied = historyCount(false) == m_tableBorderUndoBefore + 1 &&
+        historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Table Borders document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged = historyCount(false) == m_tableBorderUndoBefore &&
+        historyCount(true) == m_tableBorderRedoBefore &&
+        paragraphSnapshot() == m_tableBorderParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableBorderCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableBorderSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the table border unchanged");
+      if (error.isEmpty())
+        error = "The requested border arrangement is already present or unavailable";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm Table Borders; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_tableBorderDeadline->stop();
+  m_tableBorderPreset.clear();
+  m_tableBorderIntent = m_tableBorderContextGeneration = 0;
+  m_tableBorderUndoBefore = m_tableBorderRedoBefore =
+      m_tableBorderCursorBefore = m_tableBorderSelectionBefore = -1;
+  m_tableBorderParagraphBefore.clear();
+  emit tableBorderResult(epoch, intent, generation, preset, applied, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,

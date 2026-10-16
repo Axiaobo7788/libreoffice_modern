@@ -39,6 +39,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool splitTableCellPending READ splitTableCellPending NOTIFY changed)
   Q_PROPERTY(QString splitTableCellError READ splitTableCellError NOTIFY changed)
   Q_PROPERTY(quint64 tableContextGeneration READ tableContextGeneration NOTIFY changed)
+  Q_PROPERTY(bool tableBorderAvailable READ tableBorderAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableBorderPending READ tableBorderPending NOTIFY changed)
+  Q_PROPERTY(QString tableBorderError READ tableBorderError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -468,7 +471,8 @@ public:
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
-        languageSelectionPending() || splitTableCellPending();
+        languageSelectionPending() || splitTableCellPending() ||
+        tableBorderPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -489,6 +493,12 @@ public:
   quint64 tableContextGeneration() const {
     return m_tableContextValid ? m_tableContextGeneration : 0;
   }
+  Q_INVOKABLE bool setTableBorder(const QString &preset,
+                                  quint64 expectedEpoch,
+                                  quint64 expectedContextGeneration);
+  bool tableBorderAvailable() const;
+  bool tableBorderPending() const { return m_pendingTableBorderIntent != 0; }
+  QString tableBorderError() const { return m_tableBorderError; }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -534,6 +544,8 @@ signals:
   void splitTableCellFinished(quint64 epoch, quint64 contextGeneration,
                               int amount, bool horizontal, bool proportional,
                               bool applied, QString error);
+  void tableBorderFinished(quint64 epoch, quint64 contextGeneration,
+                           QString preset, bool applied, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -766,6 +778,12 @@ private:
   QString m_splitTableCellError;
   bool m_splitTableCellBlocked = false;
   QTimer *m_splitTableCellDeadline = nullptr;
+  quint64 m_pendingTableBorderIntent = 0;
+  quint64 m_pendingTableBorderContextGeneration = 0;
+  QString m_pendingTableBorderPreset;
+  QString m_tableBorderError;
+  bool m_tableBorderBlocked = false;
+  QTimer *m_tableBorderDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

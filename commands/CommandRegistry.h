@@ -56,6 +56,7 @@ signals:
   void insertImageRequested();
   void insertTableRequested();
   void splitTableCellRequested();
+  void tablePropertiesRequested();
   void insertBookmarkRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();

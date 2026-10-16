@@ -90,6 +90,8 @@ enum class Message : quint16 {
   // Append protocol messages so existing wire identifiers stay stable.
   SplitTableCell,
   SplitTableCellResult,
+  SetTableBorder,
+  SetTableBorderResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

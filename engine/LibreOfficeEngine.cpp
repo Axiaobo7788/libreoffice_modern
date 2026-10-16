@@ -273,6 +273,25 @@ void LibreOfficeEngine::splitTableCell(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::setTableBorder(
+    const QString &preset, const QString &expectedText, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Table Borders rejected before mutation: stale document");
+    emit tableBorderResult(epoch, intent, contextGeneration, preset, false,
+                           "The document changed before Table Borders");
+    return;
+  }
+  send(Message::SetTableBorder,
+       {{"preset", preset}, {"text", expectedText}, {"cursor", cursor},
+        {"row", row}, {"column", column}, {"rows", rows},
+        {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
@@ -762,6 +781,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("amount").toInt(),
         p.value("horizontal").toBool(), p.value("proportional").toBool(),
+        p.value("applied").toBool(), p.value("error").toString());
+    break;
+  case Message::SetTableBorderResult:
+    emit tableBorderResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("preset").toString(),
         p.value("applied").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
