@@ -303,6 +303,31 @@ semantics, Style New/Edit/manager dialogs, localized display mapping and complex
 DEFERRED / PARTIAL. Next READY is an official-source plus native runtime contract preflight for
 `.uno:StyleNewByExample`; its style-name/dialog behavior must not be inferred from Update Style.
 
+Source `fb5ccf4` and focus-order sync `0a61a16` now close that bounded paragraph-style creation
+slice. LibreOffice 25.8.3.2 `sfx.sdi`, the toolbar controller and Writer handler establish
+`.uno:StyleNewByExample` with `Param:string` plus paragraph `Family:short=2`; the no-argument form
+opens LibreOffice's own dialog and is not used as a mutation shortcut. The Qt dialog validates a
+unique native catalogue name, then the session/helper recheck writable collapsed-caret context,
+epoch, text generation, native selection and history before dispatch. Pinned Core reports
+`success=false` and creates three native history entries in the controlled fixture, so success is
+proved by the exact new live-catalogue name, forward Undo history and cleared Redo rather than an
+invented `+1` assumption.
+
+Real Writer tests cover raw/duplicate/stale/mixed/readonly rejection, creation, Undo/Redo, dirty,
+three save/reopen phases, helper disconnect/restart and an independent ODF style/content oracle.
+The original Styles menu and Formatting `New` button share the typed workflow; mouse, keyboard,
+modal shortcut guards, focus, Accessible names and readonly disabled state pass. Writer Formatting
+is **99/99**. The first exact registered CTest was **21/22**: the complete Design Lab run retained the
+known Save As picker failure and exposed one stale focus-order expectation. After synchronizing the
+official Paragraph Style → Update → New → Font Name sequence, the affected pair is **4/4**; a single
+justified test-sync rerun then passed CTest **22/22** and Design Lab DPR1/DPR2 **126/126** with 618
+captures each and zero QML warnings. Shared Core Smoke is **11/11**. The first failure remains in
+ignored evidence; current verification identity and hashes are indexed by STATE.
+
+This remains paragraph-style creation v1. Character/list/page style creation, Edit Style, the full
+style manager, localized display mapping and complex/protected selections are **DEFERRED / PARTIAL**;
+complete Classic and Writer are not claimed.
+
 ### Native list-level indent slice — 2026-10-12
 
 Source `0a8c3b3` connects original IncrementIndent/DecrementIndent entries only when

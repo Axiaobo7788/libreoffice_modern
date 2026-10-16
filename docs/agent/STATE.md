@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-16**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-17**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `b939a34761086159d2dc90f8cabc3c4eacbfee4d` |
+| origin/main | `9bce4343fa28a6969c33986a8c460417c73ad6d3` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,7 +22,26 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`11c40e49794368ceccf99a9f6f434158ec710334`；产品实现提交为
+最新验证应用 source：`0a61a16c3438df2c0dfaaee7fb73f96841cdc830`；产品实现提交为
+`fb5ccf4053ebb550835502d254810dc036a0b124`，后继只同步官方新增 slot 的焦点顺序测试。它把 paragraph-family
+`.uno:StyleNewByExample` 接入 typed application/helper API、原 Classic Formatting `New` 按钮、Styles
+menu 与有界名称对话框；参数固定为 `Param:string` + `Family:short=2`。只有 writable collapsed caret、
+observed native paragraph style、exact epoch/text generation、fresh unique catalogue name 和单一 pending
+满足时才发送；raw UNO、duplicate、stale、mixed 与 readonly 均拒绝且不污染 dirty/history。
+
+真实 Core 对创建返回 `success=false`，且受控 fixture 的 Undo count 增加 3；应用不猜单步内部实现，改以
+精确 live catalogue 名称、history 前进和 Redo 清零确认 mutation。真实创建、Undo/Redo、dirty、三阶段
+save/reopen、helper kill/restart 与独立 ODF oracle 通过。Writer Formatting **99/99**，Shared Core Smoke
+**11/11**。首次 exact registered CTest **21/22** 保留长期 PARKED Save As picker 和新增官方 New slot 后的
+旧焦点顺序断言；后者同步后受影响场景 **4/4**。一次有理由的 test-sync exact gate 随后自然通过
+CTest **22/22**（1101.39s）、Design Lab DPR1/DPR2 各 **126/126**、各 618 captures、零 QML warning；
+没有 retry-until-green，旧负例索引继续保留。最新验证记录：
+`.local/style-new-preflight-2026-10-16/exact-0a61a16/verification.json`（SHA256
+`5e9f93c515b1b261b0510b7e87e18e37f7743da9ec9f2639e0212aa47b01d042`）。本 checkpoint hosted
+Static quality 在 push 前 **NOT RUN**；Repository Health 为 **HEALTHY**，历史 Save As PARKED 状态不因
+本次未复现而清除。
+
+上一验证应用 source：`11c40e49794368ceccf99a9f6f434158ec710334`；产品实现提交为
 `75886ab5a2f3e17f1438237bc5978cbca8772e46`，后继只同步原 Classic toolbar 的相邻焦点顺序测试。
 它把官方 current named paragraph style 的 Update by Example 接入 typed API、原 Formatting toolbar 与
 Styles menu。exact local CTest **22/22**，Writer Formatting **98/98**，Design Lab DPR1 **126/126**；
@@ -220,6 +239,18 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer style management becomes genuinely usable（PARTIAL）。**
 
+**刚完成 Feature：New Style from Selection bounded paragraph-style v1 DONE。** application source
+`fb5ccf4`、test sync `0a61a16` 使用官方 `.uno:StyleNewByExample` 的 `Param:string` 与
+`Family:short=2` contract，连接原 Formatting toolbar `New` 和 Styles menu。真实 Core 的命令回执
+为 false、受控文档会新增三个 Undo history entry，因此 mutation 只由 fresh exact live catalogue、
+history 前进与 Redo 清零共同确认，不猜单步实现。raw/duplicate/stale/mixed/readonly rejection、
+Undo/Redo、dirty、三阶段 save/reopen、helper kill/restart、独立 ODF oracle、mouse/keyboard/focus/
+Accessible 与 modal shortcut guard 均通过。Writer Formatting **99/99**、Shared Core Smoke **11/11**；
+首次 registered CTest **21/22** 保留已 PARKED Save As picker 和新官方 slot 暴露的旧 focus-order
+断言；后者修正后 test-sync exact CTest **22/22**、Design Lab DPR1/DPR2 各 **126/126**、各 618 captures、
+零 QML warning。完整 style creation/manager 仍 **PARTIAL**；character/list/page
+styles、Edit Style、localized display mapping 与复杂选区均未冒充完成。
+
 **刚完成 Feature：Update Style by Example bounded current named-style v1 DONE。** source `75886ab`
 通过 typed application/helper API 连接原 Classic Formatting `Update` 按钮与 Styles menu；只在 writable、
 collapsed caret、observed native named paragraph style、exact epoch/context 下发送官方无参数命令，并以 native
@@ -231,10 +262,10 @@ readonly、raw/stale/mixed rejection、helper kill/restart、mouse/Space/focus/A
 保留失败后排除该单函数的 qualified DPR2 **125/125**、615 captures、零 QML warning。targeted software
 DPR2 **3/3**、三张 2880×1800 capture、report 零 QML warning；Codex 已检查 applied 图。ignored
 verification SHA256 为 `ce264d3e8c8ba9e1e9d44fbaad7e7b6c4b1bb34ec1662f2a29347bb49fe1b364`。
-完整 Style management 仍
-**PARTIAL**；default-style no-op、Style New/Edit/manager、localized display mapping 和复杂选区未冒充完成。
-下一 READY 是 `.uno:StyleNewByExample` 官方 source + native runtime contract preflight；toolbar controller 的
-style-name 参数和可能的异步 dialog path 必须实测，不能复用 Update Style 的无参数契约。
+Paragraph style select/update/new 现组成 bounded ordinary-user Product Batch；完整 Style management 仍
+**PARTIAL**。下一 READY 是 `.uno:EditStyle` 的 official-source + pinned-runtime contract preflight；必须先
+证明 target、dialog/action transport、readonly/history/save 边界，不能从命令名称或 VCL dialog 猜 Qt API。
+该 Product Batch 的固定 Reviewer 复核为 **REVIEW_PENDING**；它不阻塞独立 machine-actionable 工作。
 
 **刚完成 Milestone：Writer table formatting becomes genuinely usable（bounded current-cell machine v1 / complete PARTIAL）。**
 Borders、Cell Background 与 Vertical Alignment 已组成普通 current-cell Table Properties workflow；随后
@@ -268,9 +299,10 @@ pinned-runtime contract preflight 也已完成，均因真实 P1 history 缺陷�
   `6806123ad742ad22be6166a8afdbae16e25f7affe9c7127e686d7dd7cc5845f0`。
 
 这批证据说明继续在同一表格属性族追求 90→95 的收益低于跨 workstream 新能力。**当前 Active
-Milestone：Writer style management becomes genuinely usable（PARTIAL）**；Update Style bounded v1 已按
-上述 exact evidence 闭合，最高 READY 转为 `.uno:StyleNewByExample` 官方/native contract preflight。
-Table Properties Product Batch 的固定 Reviewer 复核保持 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
+Milestone：Writer style management becomes genuinely usable（PARTIAL）**；paragraph style 的既有选择器、
+Update 与 New bounded v1 已按上述 exact evidence 闭合，最高 READY 转为 `.uno:EditStyle` 的 official/native
+contract preflight。Style management 与 Table Properties Product Batch 的固定 Reviewer 复核保持
+**REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -667,8 +699,8 @@ Classic Table Properties 入口。当前 cell/mixed state 等 90→95 边界均�
 Classic visual-reference preflight 是 Human 插入的 maintenance；随后 Optimal/Minimal sizing、Number Format、
 Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker。继续深挖同一 table property 家族的
 收益低于新 workstream 0→70，因此 Table formatting bounded machine v1 在 current-cell Properties batch 后
-退出，切换到 **Writer style management**；Update Style by Example bounded v1 已闭合，最高产品 READY
-为 Style New by Example official/native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+退出，切换到 **Writer style management**；paragraph style select/update/new bounded v1 已闭合，最高产品
+READY 为 Edit Style official/native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Style
 management READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
