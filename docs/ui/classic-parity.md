@@ -1493,3 +1493,28 @@ Design Lab 各 **122/122**、各 597 captures、零 QML warning；Shared Core Sm
 
 此处只声明 common-language machine v1。完整 locale 选择器、None、词典/拼写/断词、复杂或保护选区与
 Human Classic 视觉验收仍为 **DEFERRED / PARTIAL**，不能把三种语言扩大成完整 Writer 语言工具。
+
+### Split Cells — bounded v1（2026-10-16）
+
+产品 source `87756bab6e2af6ed5c67576c6b5a60bf78ffb640` 将原 Classic
+`Table > Split Cells...` 连接到 typed `.uno:SplitCell` API。固定 LibreOffice 25.8.3.2 的
+`swriter.sdi`、`tabsh.cxx` 与 `splitcellsdialog.ui` 共同证明参数为 `Amount:long`、
+`Horizontal:boolean`、`Proportional:boolean`；v1 限定 2–20，并只在横向拆分时接受 proportional。
+官方条目顺序和 command identity 未改变，generic raw UNO 继续被拒绝。
+
+Core 对真实横向、纵向与横向等比拆分都返回 `success=false`，但实际产生一条 Undo 且清空 Redo。
+因此 session/helper 只以 current epoch/cell generation、单层 cell geometry、native enabled/readonly 和
+exact history fence 确认修改；不能把 receipt 单独解释为失败或成功。三种 native 探针均完成
+Undo/Redo、save/reopen 和独立 ODF oracle。产品测试还覆盖 stale/late result、selection invalidation、
+duplicate pending、helper disconnect/restart、caller/worker timeout、dirty 与 readonly 不变。
+
+原 Classic dialog 已验证 mouse、Return、focus restore、Accessible name、方向/等比控件、窄屏折叠菜单
+和 readonly disabled。exact-source 注册 CTest **19/19**（1028.16s），Writer Formatting **97/97**；
+软件 DPR1 Design Lab **124/124**、611 captures，DPR2 排除已登记且由 DPR1 覆盖的 Save As picker 后
+**123/123**、600 captures，两档均零 QML warning。ignored 证据索引位于
+`.local/table-formatting-preflight-2026-10-16/split-cell/exact-87756ba/verification.json`，SHA256 为
+`ac9628727cc2bd103b6ab61189ba11b83e2d86bc8fcc491303963b28a1259097`。
+
+nested/protected/merged cell context、物理 HiDPI 与 Human Classic 视觉验收仍为 **DEFERRED / NOT RUN**。
+Merge Cells 的 native Undo 格式丢失继续 **PARKED**，Table Borders 保持下一 READY；完整 Table、Classic
+与 Writer 继续 **PARTIAL**。
