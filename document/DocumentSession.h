@@ -35,6 +35,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool languageSelectionAvailable READ languageSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool languageSelectionPending READ languageSelectionPending NOTIFY changed)
   Q_PROPERTY(QString languageSelectionError READ languageSelectionError NOTIFY changed)
+  Q_PROPERTY(bool splitTableCellAvailable READ splitTableCellAvailable NOTIFY changed)
+  Q_PROPERTY(bool splitTableCellPending READ splitTableCellPending NOTIFY changed)
+  Q_PROPERTY(QString splitTableCellError READ splitTableCellError NOTIFY changed)
+  Q_PROPERTY(quint64 tableContextGeneration READ tableContextGeneration NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -464,7 +468,7 @@ public:
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
-        languageSelectionPending();
+        languageSelectionPending() || splitTableCellPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -476,6 +480,15 @@ public:
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
+  Q_INVOKABLE bool splitTableCell(int amount, bool horizontal,
+                                  bool proportional, quint64 expectedEpoch,
+                                  quint64 expectedContextGeneration);
+  bool splitTableCellAvailable() const;
+  bool splitTableCellPending() const { return m_pendingSplitCellIntent != 0; }
+  QString splitTableCellError() const { return m_splitTableCellError; }
+  quint64 tableContextGeneration() const {
+    return m_tableContextValid ? m_tableContextGeneration : 0;
+  }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -518,6 +531,9 @@ signals:
   void imageInsertionRejected(QString error);
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
+  void splitTableCellFinished(quint64 epoch, quint64 contextGeneration,
+                              int amount, bool horizontal, bool proportional,
+                              bool applied, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -742,6 +758,14 @@ private:
   QSet<QString> m_tableCommandsEnabled;
   QString m_pendingTableCommand;
   quint64 m_pendingTableIntent = 0;
+  quint64 m_pendingSplitCellIntent = 0;
+  quint64 m_pendingSplitCellContextGeneration = 0;
+  int m_pendingSplitCellAmount = 0;
+  bool m_pendingSplitCellHorizontal = true;
+  bool m_pendingSplitCellProportional = false;
+  QString m_splitTableCellError;
+  bool m_splitTableCellBlocked = false;
+  QTimer *m_splitTableCellDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

@@ -192,6 +192,28 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (epoch == m_epoch)
       emit tableSelectionFinished(epoch, ticket, false, m_tableSelectionError);
   });
+  m_splitTableCellDeadline = new QTimer(this);
+  m_splitTableCellDeadline->setSingleShot(true);
+  connect(m_splitTableCellDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSplitCellIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingSplitCellContextGeneration;
+    const int amount = m_pendingSplitCellAmount;
+    const bool horizontal = m_pendingSplitCellHorizontal;
+    const bool proportional = m_pendingSplitCellProportional;
+    m_pendingSplitCellIntent = m_pendingSplitCellContextGeneration = 0;
+    m_pendingSplitCellAmount = 0;
+    m_pendingSplitCellHorizontal = true;
+    m_pendingSplitCellProportional = false;
+    m_splitTableCellBlocked = true;
+    m_splitTableCellError = m_error =
+        "Split Cells timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit splitTableCellFinished(epoch, generation, amount, horizontal,
+                                proportional, false,
+                                m_splitTableCellError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -464,6 +486,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
             m_pendingTableCommand.clear();
             m_pendingTableIntent = 0;
+            const auto splitCellIntent = m_pendingSplitCellIntent;
+            const auto splitCellGeneration =
+                m_pendingSplitCellContextGeneration;
+            const int splitCellAmount = m_pendingSplitCellAmount;
+            const bool splitCellHorizontal = m_pendingSplitCellHorizontal;
+            const bool splitCellProportional =
+                m_pendingSplitCellProportional;
+            m_splitTableCellDeadline->stop();
+            m_pendingSplitCellIntent =
+                m_pendingSplitCellContextGeneration = 0;
+            m_pendingSplitCellAmount = 0;
+            m_pendingSplitCellHorizontal = true;
+            m_pendingSplitCellProportional = false;
+            m_splitTableCellBlocked = true;
+            m_splitTableCellError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -521,6 +558,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit languageSelectionFinished(
                   epoch, languageGeneration, languageScope, languageName,
                   false, error);
+            if (splitCellIntent)
+              emit splitTableCellFinished(
+                  epoch, splitCellGeneration, splitCellAmount,
+                  splitCellHorizontal, splitCellProportional, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -865,6 +906,40 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit languageSelectionFinished(
                 epoch, generation, scope, language,
+                applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::splitTableCellResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 int amount, bool horizontal, bool proportional, bool applied,
+                 const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingSplitCellIntent ||
+                generation != m_pendingSplitCellContextGeneration ||
+                amount != m_pendingSplitCellAmount ||
+                horizontal != m_pendingSplitCellHorizontal ||
+                proportional != m_pendingSplitCellProportional)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed Split Cells result");
+            m_splitTableCellDeadline->stop();
+            m_pendingSplitCellIntent =
+                m_pendingSplitCellContextGeneration = 0;
+            m_pendingSplitCellAmount = 0;
+            m_pendingSplitCellHorizontal = true;
+            m_pendingSplitCellProportional = false;
+            m_splitTableCellError = m_error = problem;
+            m_splitTableCellBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit splitTableCellFinished(
+                epoch, generation, amount, horizontal, proportional,
                 applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
@@ -1774,6 +1849,13 @@ void DocumentSession::resetDocument() {
   m_formulaObjectBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
+  m_splitTableCellDeadline->stop();
+  m_pendingSplitCellIntent = m_pendingSplitCellContextGeneration = 0;
+  m_pendingSplitCellAmount = 0;
+  m_pendingSplitCellHorizontal = true;
+  m_pendingSplitCellProportional = false;
+  m_splitTableCellBlocked = false;
+  m_splitTableCellError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -2211,6 +2293,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_error = "Table navigation does not accept unverified arguments";
     emit changed(); return;
   }
+  if (isSplitTableCellCommand(uno)) {
+    m_splitTableCellError = m_error =
+        "Use the typed Split Cells API; raw dialog arguments are unavailable";
+    emit changed();
+    return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
@@ -2391,6 +2479,74 @@ bool DocumentSession::tableStructure(const QString &uno, quint64 expectedEpoch) 
     // timeout: keep this action fenced until acknowledgement/close/recovery.
     emit changed(); emit tableStructureRejected(m_error);
   });
+  return true;
+}
+bool DocumentSession::splitTableCellAvailable() const {
+  return m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_splitTableCellBlocked && !splitTableCellPending() &&
+      m_tableContextValid && m_tableContextGeneration && m_contextNoSelection &&
+      tableInsertionAvailable();
+}
+bool DocumentSession::splitTableCell(
+    int amount, bool horizontal, bool proportional, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_splitTableCellError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (amount < 2 || amount > 20 || (!horizontal && proportional))
+    return reject(
+        "Split Cells accepts 2–20 cells; equal proportions apply only horizontally");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_tableContextGeneration ||
+      !splitTableCellAvailable() || m_contextText.size() > 65536)
+    return reject(
+        "Split Cells requires the current writable single-level table cell; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingSplitCellIntent = reservation;
+  m_pendingSplitCellContextGeneration = generation;
+  m_pendingSplitCellAmount = amount;
+  m_pendingSplitCellHorizontal = horizontal;
+  m_pendingSplitCellProportional = proportional;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSplitCellIntent != reservation)
+    return false;
+  m_pendingSplitCellIntent = intent;
+  m_splitTableCellError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_pendingSplitCellIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingSplitCellIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingSplitCellIntent =
+          m_pendingSplitCellContextGeneration = 0;
+      m_pendingSplitCellAmount = 0;
+      m_pendingSplitCellHorizontal = true;
+      m_pendingSplitCellProportional = false;
+      m_splitTableCellError = m_error =
+          "The table cell changed before Split Cells was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_splitTableCellDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, amount, horizontal, proportional, context, cursor, row, column,
+       rows, columns, generation, epoch, intent] {
+        m_engine->splitTableCell(amount, horizontal, proportional, context,
+                                 cursor, row, column, rows, columns,
+                                 generation, epoch, intent);
+      });
   return true;
 }
 bool DocumentSession::tableSelectionAvailable() const {
@@ -3853,7 +4009,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       else m_imageWrapEnabled.remove(uno);
       emit changed();
     }
-    if (i > 0 && isTableStructureCommand(uno)) {
+    if (i > 0 && isTableMutationStateCommand(uno)) {
       if (payload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
       else m_tableCommandsEnabled.remove(uno);
       emit changed();

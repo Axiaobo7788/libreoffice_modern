@@ -55,6 +55,7 @@ signals:
   void exportPdfRequested();
   void insertImageRequested();
   void insertTableRequested();
+  void splitTableCellRequested();
   void insertBookmarkRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();

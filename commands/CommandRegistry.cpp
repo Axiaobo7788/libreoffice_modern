@@ -88,6 +88,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.tableSelectRow", "Select Row", "table", ".uno:EntireRow", "", "Table"},
       {"writer.tableSelectColumn", "Select Column", "table", ".uno:EntireColumn", "", "Table"},
       {"writer.tableSelectTable", "Select Table", "table", ".uno:SelectTable", "", "Table"},
+      {"writer.tableSplitCell", "Split Cells...", "table", ".uno:SplitCell", "", "Table"},
       {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"file.exportPdf", "Export Directly as PDF", "pdf", ".uno:ExportDirectToPDF", "", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
@@ -367,6 +368,14 @@ void CommandRegistry::refreshValueAvailability() {
       }
     }
   }
+  if (auto *action = get("writer.tableSplitCell")) {
+    const bool enabled = action->stateObserved && action->value == "enabled" &&
+        m_session->splitTableCellAvailable();
+    if (action->enabled != enabled) {
+      action->enabled = enabled;
+      emit action->stateChanged();
+    }
+  }
   for (const auto &id : {"writer.changeCaseUpper", "writer.changeCaseLower"}) {
     if (auto *action = get(id)) {
       const bool enabled = m_session->textCaseAvailable();
@@ -458,7 +467,8 @@ void CommandRegistry::refreshValueAvailability() {
     }
   }
   for (auto *c : m_commands) {
-    if (c->id.startsWith("writer.tableSelect")) continue;
+    if (c->id.startsWith("writer.tableSelect") ||
+        c->id == "writer.tableSplitCell") continue;
     if (c->id.startsWith("writer.imageWrap")) {
       const bool enabled = c->stateObserved && c->value == "enabled" && m_session->imageWrapAvailable(c->uno);
       if (!m_session->ready()) { c->stateObserved = false; c->value.clear(); }
@@ -556,6 +566,8 @@ void CommandRegistry::execute(Command *c) {
     m_session->command(c->uno);
   else if (id == "writer.insertTable")
     emit insertTableRequested();
+  else if (id == "writer.tableSplitCell")
+    emit splitTableCellRequested();
   else if (id.startsWith("writer.imageWrap"))
     m_session->imageWrap(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.tableSelect"))

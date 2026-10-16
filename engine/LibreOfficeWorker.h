@@ -89,6 +89,11 @@ public:
                          quint64 epoch, quint64 intent);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void splitTableCell(int amount, bool horizontal, bool proportional,
+                      const QString &expectedText, int cursor, int row,
+                      int column, int rows, int columns,
+                      quint64 contextGeneration, quint64 epoch,
+                      quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -134,6 +139,10 @@ signals:
   void imageInsertionRejected(quint64 epoch, QString reason);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
+  void splitTableCellResult(quint64 epoch, quint64 intent,
+                            quint64 contextGeneration, int amount,
+                            bool horizontal, bool proportional, bool applied,
+                            QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -265,6 +274,15 @@ private:
   QByteArray m_languageParagraphBefore;
   bool m_languageStatusObserved = false;
   QTimer *m_languageDeadline = nullptr;
+  void finishSplitTableCell(const QString &error = {});
+  int m_splitCellAmount = 0;
+  bool m_splitCellHorizontal = true, m_splitCellProportional = false;
+  quint64 m_splitCellIntent = 0, m_splitCellContextGeneration = 0;
+  int m_splitCellUndoBefore = -1, m_splitCellRedoBefore = -1;
+  int m_splitCellCursorBefore = -1;
+  int m_splitCellSelectionBefore = -1;
+  QByteArray m_splitCellParagraphBefore;
+  QTimer *m_splitCellDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

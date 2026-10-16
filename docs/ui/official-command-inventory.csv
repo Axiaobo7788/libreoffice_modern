@@ -494,7 +494,7 @@ menu,/.uno:TableMenu/.uno:TableAutoFitMenu,8,menuitem,.uno:DistributeColumns,Dis
 menu,/.uno:TableMenu,4,menu,.uno:TableAutoFitMenu,Size,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableAutoFitMenu""}"
 menu,/.uno:TableMenu,5,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:TableMenu,6,menuitem,.uno:MergeCells,Merge Cells,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MergeCells""}"
-menu,/.uno:TableMenu,7,menuitem,.uno:SplitCell,Split Cells...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitCell""}"
+menu,/.uno:TableMenu,7,menuitem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitCell""}"
 menu,/.uno:TableMenu,8,menuitem,.uno:MergeTable,Merge Table,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MergeTable"", ""style"": ""text""}"
 menu,/.uno:TableMenu,9,menuitem,.uno:SplitTable,Split Table...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitTable"", ""style"": ""text""}"
 menu,/.uno:TableMenu,10,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

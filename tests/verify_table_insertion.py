@@ -47,7 +47,13 @@ deletion=args[:1]==['--delete']
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']
 structure=args[:1]==['--structure']
-if deletion:
+split=args[:1]==['--split']
+if split:
+ mode=args[1];amount=int(args[2]);assert mode in ('horizontal','horizontal-proportional','vertical') and 2<=amount<=20
+ source,*saved=args[3:];assert len(saved)==5
+ changed=(1,amount,True) if mode=='vertical' else (amount,1,True)
+ shapes=[(1,1,True),changed,(1,1,True),changed,changed]
+elif deletion:
  mode=args[1];nonInitialCell=mode.endswith('-b2');operation=mode[:-3] if nonInitialCell else mode
  assert operation in ('delete-rows','delete-columns','delete-table','delete-last-row','delete-last-column')
  source,*saved=args[2:];assert len(saved)==5
@@ -88,7 +94,9 @@ for path,(rows,cols,filled) in zip(saved,shapes):
    values.append([''.join(c.itertext()) for c in cells])
  wanted=[['']*cols for _ in range(rows)]
  if filled:
-  if deletion:
+  if split:
+   wanted[0][0]='A1 中文'
+  elif deletion:
    initial=[['A1 中文','B1 value'],['A2 firstA2 second','B2 value']] if nonInitialCell else [['A1 中文','B1 value'],['','']]
    if mode=='delete-last-row':initial=[['A1 中文','B1 value']]
    elif mode=='delete-last-column':initial=[['A1 中文'],['B1 value']]
@@ -113,9 +121,15 @@ for path,(rows,cols,filled) in zip(saved,shapes):
   else:wanted[0]=expectedCells if cellText else ['A1 中文','B1 value']
  assert values==wanted,(path,values,wanted)
  checks.append({'file':Path(path).name,'rows':rows,'columns':cols,'cells':rows*cols,'cellTextVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+if split:
+ def content(path):
+  with ZipFile(path) as z:return z.read('content.xml')
+ assert content(saved[0])==content(saved[2]),'Undo did not restore exact baseline content.xml'
+ assert content(saved[1])==content(saved[3])==content(saved[4]),'Redo/reopen did not preserve exact split content.xml'
 scope="Explicit dimensions and empty cells" if dimensions else "Pre-dispatch rejection preserves original paragraphs/links with no table" if len(saved)==1 else "Controlled2x2/cell/Undo/Redo/ODT reopen"
 if len(saved)==2:scope="Explicit native IME A1/B1 text and save/reopen" if cellText else "Stale native cell-context replacement/insertion rejected; original A1/B1 and document preserved"
 if len(saved)==7:scope+=" and1x1/32x8 dimension boundaries"
 if deletion:scope="Argument-free "+mode+" current-cell deletion including last row/column removal; native history/save/reopen"
 if structure:scope="Argument-free "+mode+" native structure/cell preservation/Undo/Redo/save/reopen"
+if split:scope="Typed "+mode+" current-cell split; exact content.xml Undo/Redo/save/reopen"
 print(json.dumps({"status":"PASS","scope":scope+"; ODF oracle alone does not prove UI/nested/protection/arbitrary fidelity","checks":checks},ensure_ascii=False))

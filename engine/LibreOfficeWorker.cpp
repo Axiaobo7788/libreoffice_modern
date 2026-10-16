@@ -135,6 +135,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
     finishTableSelection("Table selection timed out; reopen before retrying");
   });
+  m_splitCellDeadline = new QTimer(this);
+  m_splitCellDeadline->setSingleShot(true);
+  connect(m_splitCellDeadline, &QTimer::timeout, this, [this] {
+    finishSplitTableCell(
+        "Split Cells timed out; unsaved state remains protected");
+  });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
@@ -524,6 +530,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_languageIntent == intent)
                   worker->finishLanguageSelection();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_splitCellIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:SplitCell") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishSplitTableCell(
+            "LibreOffice returned a malformed Split Cells receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8 reports success=false for a verified split. Let native
+        // history and callbacks settle before judging the typed mutation.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_splitCellIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_splitCellIntent == intent)
+                  worker->finishSplitTableCell();
               });
             });
       }
@@ -928,7 +958,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
     }
-    if (split > 0 && isTableStructureCommand(uno)) {
+    if (split > 0 && isTableMutationStateCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_tableCommandsEnabled.insert(uno);
       else c->engine->m_tableCommandsEnabled.remove(uno);
     }
@@ -1327,6 +1357,14 @@ void LibreOfficeWorker::close() {
   m_tableSelectionDeadline->stop();
   m_tableSelectionTicket = 0; m_tableSelectionReceipt = false;
   m_tableSelectionCommand.clear();
+  m_splitCellDeadline->stop();
+  m_splitCellAmount = 0;
+  m_splitCellHorizontal = true;
+  m_splitCellProportional = false;
+  m_splitCellIntent = m_splitCellContextGeneration = 0;
+  m_splitCellUndoBefore = m_splitCellRedoBefore = m_splitCellCursorBefore =
+      m_splitCellSelectionBefore = -1;
+  m_splitCellParagraphBefore.clear();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -1603,6 +1641,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isTableSelectionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Table selection requires the typed cell-context API");
+    return;
+  }
+  if (isSplitTableCellCommand(uno)) {
+    emit editUnchanged(m_epoch, intent,
+                       "Split Cells requires the typed cell-context API");
     return;
   }
   if (uno == ".uno:InsertPagebreak") {
@@ -3743,6 +3786,116 @@ void LibreOfficeWorker::tableStructure(const QString &uno, const QString &expect
   invalidateTableTextContext();
   m_document->pClass->postUnoCommand(m_document.get(), uno.toUtf8().constData(), nullptr, true);
   // Void/result false never proves unchanged; native modified/save owns dirty.
+}
+void LibreOfficeWorker::splitTableCell(
+    int amount, bool horizontal, bool proportional, const QString &expected,
+    int cursor, int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Split Cells rejected before mutation");
+    emit splitTableCellResult(epoch, intent, contextGeneration, amount,
+                              horizontal, proportional, false, reason);
+  };
+  auto *d = m_document.get();
+  if (amount < 2 || amount > 20 || (!horizontal && proportional)) {
+    reject("Split Cells accepts 2–20 cells; equal proportions apply only horizontally");
+    return;
+  }
+  if (!d || !intent || !contextGeneration || m_splitCellIntent ||
+      contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 1 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    reject("Split Cells requires the current single-level table cell");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Split Cells could not establish native history state");
+    return;
+  }
+  m_splitCellAmount = amount;
+  m_splitCellHorizontal = horizontal;
+  m_splitCellProportional = proportional;
+  m_splitCellIntent = intent;
+  m_splitCellContextGeneration = contextGeneration;
+  m_splitCellUndoBefore = undoBefore;
+  m_splitCellRedoBefore = redoBefore;
+  m_splitCellParagraphBefore = paragraphSnapshot();
+  m_splitCellCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_splitCellSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_splitCellDeadline->start(15000);
+  const auto args = QJsonDocument(QJsonObject{
+      {"Amount", QJsonObject{{"type", "long"}, {"value", amount}}},
+      {"Horizontal",
+       QJsonObject{{"type", "boolean"}, {"value", horizontal}}},
+      {"Proportional",
+       QJsonObject{{"type", "boolean"}, {"value", proportional}}}})
+                        .toJson(QJsonDocument::Compact);
+  invalidateTableTextContext();
+  d->pClass->postUnoCommand(d, ".uno:SplitCell", args.constData(), true);
+}
+void LibreOfficeWorker::finishSplitTableCell(const QString &failure) {
+  if (!m_splitCellIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_splitCellIntent;
+  const auto generation = m_splitCellContextGeneration;
+  const int amount = m_splitCellAmount;
+  const bool horizontal = m_splitCellHorizontal;
+  const bool proportional = m_splitCellProportional;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_splitCellUndoBefore >= 0 && m_splitCellRedoBefore >= 0)
+    applied = historyCount(false) == m_splitCellUndoBefore + 1 &&
+        historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Split Cells document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged = historyCount(false) == m_splitCellUndoBefore &&
+        historyCount(true) == m_splitCellRedoBefore &&
+        paragraphSnapshot() == m_splitCellParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_splitCellCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_splitCellSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the table cell unchanged");
+      if (error.isEmpty())
+        error = "The requested cell split is unavailable in this table";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm Split Cells; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_splitCellDeadline->stop();
+  m_splitCellAmount = 0;
+  m_splitCellHorizontal = true;
+  m_splitCellProportional = false;
+  m_splitCellIntent = m_splitCellContextGeneration = 0;
+  m_splitCellUndoBefore = m_splitCellRedoBefore = m_splitCellCursorBefore =
+      m_splitCellSelectionBefore = -1;
+  m_splitCellParagraphBefore.clear();
+  emit splitTableCellResult(epoch, intent, generation, amount, horizontal,
+                            proportional, applied, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,

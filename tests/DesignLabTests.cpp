@@ -1587,6 +1587,82 @@ private slots:
     QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-structure-readonly-"+mode);
   }
+  void classicSplitTableCellWorkflow() {
+    configure(0,0,false,false,"en");window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI split cell",source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),
+        split(session.get(),&lm::DocumentSession::splitTableCellFinished);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==uno)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("classic-split-cell-failure");
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    auto *action=commands->get("writer.tableSplitCell");QVERIFY(action && action->uno==".uno:SplitCell" && action->arguments.isEmpty() && !action->checkable);
+    QVERIFY(!action->enabled && !commands->trigger(action->id) && !session->dirty());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") && session->cursorPosition()==session->surroundingText().size());
+    pressRenderedButton(findItem("tool-writer.insertTable"));auto *tableDialog=window->findChild<QObject *>("tableInsertionDialog");
+    QVERIFY(tableDialog);QTRY_VERIFY(tableDialog->property("visible").toBool());auto n=results.size();
+    pressRenderedButton(findItem("tableInsertionAccept"));QTRY_VERIFY(receipt(".uno:InsertTable",n));QTRY_VERIFY(document->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("A1 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));
+    session->save(QUrl::fromLocalFile(baseline));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(baseline),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->splitTableCellAvailable(),10000);
+    const auto openMenu=[&]() {
+      if(auto *top=findItem("classic-menu-6");top && top->isVisible())pressRenderedButton(top);
+      else {
+        QQuickItem *collapsed=nullptr;
+        QTRY_VERIFY((collapsed=findItem("classicCollapsedMenu")) && collapsed->isVisible());pressRenderedButton(collapsed);
+        QQuickItem *table=nullptr;
+        QTRY_VERIFY((table=findItem("classic-menu-entry-.uno:TableMenu")) && table->isVisible());pressRenderedButton(table);
+      }
+    };
+    openMenu();QQuickItem *entry=nullptr;
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSplitCell")) && entry->isVisible() && entry->isEnabled());
+    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    pressRenderedButton(entry);
+    auto *dialog=window->findChild<QObject *>("splitTableCellDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *amount=findItem("splitTableCellAmount"),*horizontal=findItem("splitTableCellHorizontal"),
+        *vertical=findItem("splitTableCellVertical"),*proportional=findItem("splitTableCellProportional"),
+        *accept=findItem("splitTableCellAccept"),*cancel=findItem("splitTableCellCancel");
+    QVERIFY(amount && horizontal && vertical && proportional && accept && cancel);
+    QCOMPARE(amount->property("from").toInt(),2);QCOMPARE(amount->property("to").toInt(),20);QCOMPARE(amount->property("value").toInt(),2);
+    auto *amountInput=amount->property("contentItem").value<QQuickItem *>();QVERIFY(amountInput);QTRY_VERIFY(amountInput->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(amount);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Number of cells"));
+    for(auto *control:{horizontal,vertical,proportional}){accessible=QAccessible::queryAccessibleInterface(control);QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());}
+    QVERIFY(horizontal->property("checked").toBool() && proportional->isEnabled());
+    pressRenderedButton(vertical);QVERIFY(vertical->property("checked").toBool() && !proportional->isEnabled() && !proportional->property("checked").toBool());
+    pressRenderedButton(horizontal);QVERIFY(horizontal->property("checked").toBool() && proportional->isEnabled());pressRenderedButton(proportional);QVERIFY(proportional->property("checked").toBool());
+    checkLabels(window->contentItem());capture("classic-split-cell-dialog");
+    amountInput->forceActiveFocus();QTRY_VERIFY(amountInput->hasActiveFocus());n=split.size();QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(split.size(),n+1,10000);QVERIFY(split.last()[5].toBool() && split.last()[6].toString().isEmpty());
+    QCOMPARE(split.last()[2].toInt(),2);QVERIFY(split.last()[3].toBool() && split.last()[4].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-split-cell-applied");QCOMPARE(bytes(source),original);
+    const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));QVERIFY2(readonlyCopy.exitCode()==0,readonlyCopy.readAllStandardError().constData());const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
+    n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
+    QMetaObject::invokeMethod(session.get(),"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
+    QVERIFY(!action->enabled && !commands->trigger(action->id));
+    configure(1,2,true,true,"zh");window->resize(390,760);
+    QTest::qWait(20);
+    openMenu();
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSplitCell")) && entry->isVisible());QVERIFY(!entry->isEnabled());
+    accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
+    capture("classic-split-cell-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
+  }
   void classicTableSelectionWorkflow_data() {
     QTest::addColumn<int>("activation");
     QTest::newRow("mouse") << 0;

@@ -33,6 +33,7 @@ CONNECTED['.uno:InsertObjectStarMath']='writer.insertFormulaObject'
 CONNECTED['.uno:RemoveBullets']='writer.removeList'
 CONNECTED['.uno:NumberingStart']='writer.restartNumbering'
 CONNECTED['.uno:ContinueNumbering']='writer.continueNumbering'
+CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED.update({
  '.uno:ShowTrackedChanges':'writer.showTrackedChanges',
  '.uno:PreviousTrackedChange':'writer.previousTrackedChange',

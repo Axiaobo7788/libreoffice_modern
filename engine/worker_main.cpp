@@ -136,6 +136,17 @@ int main(int argc, char **argv) {
         [&](quint64 e, quint64 intent, const QString &reason) {
           send(lm::Message::TableStructureRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::splitTableCellResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation, int amount,
+                  bool horizontal, bool proportional, bool applied,
+                  const QString &error) {
+          send(lm::Message::SplitTableCellResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"amount", amount}, {"horizontal", horizontal},
+                {"proportional", proportional}, {"applied", applied},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -458,6 +469,18 @@ int main(int argc, char **argv) {
               case Message::TableStructure:
                 worker->tableStructure(data.value("uno").toString(), data.value("text").toString(),
                                        data.value("cursor").toInt(), e, data.value("intent").toULongLong());
+                break;
+              case Message::SplitTableCell:
+                worker->splitTableCell(
+                    data.value("amount").toInt(),
+                    data.value("horizontal").toBool(),
+                    data.value("proportional").toBool(),
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("row").toInt(),
+                    data.value("column").toInt(), data.value("rows").toInt(),
+                    data.value("columns").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::SelectTable:
                 worker->selectTable(data.value("uno").toString(), data.value("text").toString(), data.value("cursor").toInt(),

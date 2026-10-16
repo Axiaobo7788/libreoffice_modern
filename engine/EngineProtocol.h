@@ -87,6 +87,9 @@ enum class Message : quint16 {
   TableOfContentsResult,
   InsertFormulaObject,
   FormulaObjectResult,
+  // Append protocol messages so existing wire identifiers stay stable.
+  SplitTableCell,
+  SplitTableCellResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

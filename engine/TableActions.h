@@ -16,4 +16,10 @@ inline bool isTableSelectionCommand(const QString &uno) {
   return uno == ".uno:EntireCell" || uno == ".uno:EntireRow" ||
          uno == ".uno:EntireColumn" || uno == ".uno:SelectTable";
 }
+inline bool isSplitTableCellCommand(const QString &uno) {
+  return uno == ".uno:SplitCell";
+}
+inline bool isTableMutationStateCommand(const QString &uno) {
+  return isTableStructureCommand(uno) || isSplitTableCellCommand(uno);
+}
 }

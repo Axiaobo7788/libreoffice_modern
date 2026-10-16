@@ -252,6 +252,27 @@ void LibreOfficeEngine::tableStructure(const QString &uno, const QString &expect
   send(Message::TableStructure, {{"uno", uno}, {"text", expectedText},
                                 {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::splitTableCell(
+    int amount, bool horizontal, bool proportional,
+    const QString &expectedText, int cursor, int row, int column, int rows,
+    int columns, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Split Cells rejected before mutation: stale document");
+    emit splitTableCellResult(
+        epoch, intent, contextGeneration, amount, horizontal, proportional,
+        false, "The document changed before Split Cells");
+    return;
+  }
+  send(Message::SplitTableCell,
+       {{"amount", amount}, {"horizontal", horizontal},
+        {"proportional", proportional}, {"text", expectedText},
+        {"cursor", cursor}, {"row", row}, {"column", column},
+        {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
                                     quint64 contextGeneration, quint64 epoch,
@@ -735,6 +756,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
+    break;
+  case Message::SplitTableCellResult:
+    emit splitTableCellResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("amount").toInt(),
+        p.value("horizontal").toBool(), p.value("proportional").toBool(),
+        p.value("applied").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),
