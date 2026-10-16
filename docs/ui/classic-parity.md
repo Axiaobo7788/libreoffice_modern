@@ -1618,3 +1618,24 @@ dispatch 均为 `success=false`，Undo、dirty 与保存后 ODF 不变；相邻 
 `70532c223057793b18b6cb16b7d2a309655b3b6b91056f53a79f8c6683d007fb`。只有出现支持实际 mutation、
 readonly、history 与 save/reopen 证据的 public 25.8-compatible LOK path 时恢复；完整 Table 继续
 **PARTIAL**。
+
+### Table Number Format / Cell Protection / Row Pagination — native history PARKED（2026-10-16）
+
+固定 25.8.3.2 的 SDI 与 Writer table shell 证明 Number Format 的 Currency / Percent / Decimal 是官方
+无参数动作，Protect / Unprotect Cells 分别调用 `ProtectCells()` / `UnProtectCells()`，Row Split 与
+Header Rows Repeat 是当前 table/row 的官方 toggle。所有预检都使用受控 2×2 ODT、manifest-bound
+runtime 和独立 ODF oracle；应用没有因命令名直观而新增 raw dispatch。
+
+Number Format 三种动作首次写入和 Undo 正常，但 Redo 消耗 history 后不恢复 number style。Protect 的完整
+Undo/Redo 正常；Unprotect 首次删除保护、Undo 恢复保护，但 Redo 后 A1 仍是 `table:protected="true"`，且
+native ModifiedStatus 没有反映首次 Unprotect。Row Split 与 Header Repeat 首次写入及 Undo 正常，但 Redo
+均不恢复相应 ODF 属性。Number Format、Row Split 和 Header Repeat 的 raw public LOK 调用还会越过
+`LoadReadonly=true`，表明未来实现必须保留应用/helper 双层 readonly guard。
+
+因此这些官方入口继续保持 disabled / not implemented，没有用 UI checked state、手工 history 或保存时补丁
+掩盖 Core 缺陷。ignored summaries SHA256 分别为
+`d1108da8a288e91735db2e00aa254e074e14f12db0a13c489ce720925902f5a3`、
+`27a73a5e993b0cdf380349f0d664d946cee507cecee044d4f8426be76e8b0cc8` 与
+`6806123ad742ad22be6166a8afdbae16e25f7affe9c7127e686d7dd7cc5845f0`。只有 public LOK 能以 matching live
+state + ODF 可靠完成 Redo/readonly/history 时恢复。Table Properties bounded current-cell batch 已达到机器
+v1 出口；完整 Table / Classic / Writer 继续 **PARTIAL**。

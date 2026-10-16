@@ -208,7 +208,12 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer table formatting becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer style management becomes genuinely usable（PARTIAL）。**
+
+**刚完成 Milestone：Writer table formatting becomes genuinely usable（bounded current-cell machine v1 / complete PARTIAL）。**
+Borders、Cell Background 与 Vertical Alignment 已组成普通 current-cell Table Properties workflow；随后
+五类官方 table formatting/management 候选都取得可复现 public LOK blocker，因此不以不安全补偿无限拖延
+新的 0→70 用户能力。完整 Table、复杂/多 cell context 与上游阻塞项继续 **PARTIAL / PARKED**。
 
 **刚完成 Feature：Cell vertical alignment bounded current-cell v1 DONE。** 官方 Top / Center / Bottom
 无参数命令、typed/native guard、Undo/Redo、dirty、save/reopen、readonly、stale/late、helper 与原 Classic
@@ -221,9 +226,26 @@ visual-reference preflight 已 **PASS**，没有改应用源码。官方 Optimal
 state，也都返回 `success=false`、Undo/dirty/ODF 不变；Minimal Row/Column 两个相邻命令同样无 mutation。
 ignored summary `preflight-summary.json` SHA256 为
 `70532c223057793b18b6cb16b7d2a309655b3b6b91056f53a79f8c6683d007fb`。没有新增 Registry/API/UI；
-获得可验证 history/readonly/save 的 public LOK path 时恢复。下一最高 READY 是 Table Number Format 的
-official-source + pinned-runtime typed contract preflight；固定 Reviewer Product Batch 复核为
-**REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
+获得可验证 history/readonly/save 的 public LOK path 时恢复。
+
+Table Number Format、Protect / Unprotect Cells 与相邻 row-pagination toggle 的 official-source +
+pinned-runtime contract preflight 也已完成，均因真实 P1 history 缺陷进入 **PARKED**，没有新增 Registry/API/UI：
+
+- Currency / Percent / Decimal 首次写入和 Undo 正常，但 Redo 消耗 history 后不恢复 number style；raw
+  dispatch 还会修改 `LoadReadonly=true` 文档。ignored summary SHA256
+  `d1108da8a288e91735db2e00aa254e074e14f12db0a13c489ce720925902f5a3`。
+- Protect 首次写入、Undo/Redo、保存重开正常；Unprotect 首次删除保护和 Undo 正常，但 Redo 后 A1 仍为
+  `table:protected="true"`，且 native ModifiedStatus 始终为 false。ignored summary SHA256
+  `27a73a5e993b0cdf380349f0d664d946cee507cecee044d4f8426be76e8b0cc8`。
+- Row to Break Across Pages 与 Header Rows Repeat Across Pages 首次写入预期 ODF、Undo 正常，但 Redo
+  都不恢复属性，raw dispatch 还会污染 readonly history。ignored summary SHA256
+  `6806123ad742ad22be6166a8afdbae16e25f7affe9c7127e686d7dd7cc5845f0`。
+
+这批证据说明继续在同一表格属性族追求 90→95 的收益低于跨 workstream 新能力。**当前 Active
+Milestone：Writer style management becomes genuinely usable（PARTIAL）**；最高 READY 是固定
+`.uno:StyleUpdateByExample` 的官方 Param/Family/current-style contract，并用真实双段落样式传播、history、
+readonly、save/reopen 证据判断能否形成 bounded Update Style v1。Table Properties Product Batch 的固定
+Reviewer 复核保持 **REVIEW_PENDING**，不阻塞该 machine-actionable 工作。
 
 **刚完成 Milestone：Writer language state and selection become genuinely usable（bounded common-language
 machine v1）。** 原生 uniform/mixed state、Current/Paragraph/Default typed mutation、Undo/Redo、dirty、
@@ -511,7 +533,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 
 ## 严重度、阻塞与延期
 
-**P0/P1：无已知未闭合项。**
+**P0/P1：已发布产品路径无已知未闭合项；下列 native P1 证据阻止对应未实现入口接入。**
 
 | 状态 | 项目 | 原因 / Resume when |
 | --- | --- | --- |
@@ -519,6 +541,9 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED / P3 repository health | Wayland clipboard roundtrip | `commandsAndClipboard` 在当前 source 和未包含本批改动的 `4b03871` 基线均无法读回 Ctrl+C 文本；在可控 Wayland clipboard owner/compositor 环境复现并定位后恢复，不误归因 Table Borders |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED | Optimal/Minimal Table Row Height / Column Width typed mutation | 固定 25.8.3.2 源码确认官方无参数命令；pinned public LOK 在 current cell 和 native cell/row/column/table selection 下均无 state、无成功回执、无 history/dirty/ODF mutation；获得支持实际 mutation、readonly、history 与 save/reopen 的 public LOK path 时恢复 |
+| PARKED / P1 | Table Number Format | Currency/Percent/Decimal 首次 mutation 与 Undo 正常，但 native Redo 不恢复 ODF number style；raw command 可越过 LoadReadonly；public LOK 修复 exact Redo/readonly/history 契约后恢复 |
+| PARKED / P1 | Protect / Unprotect Cells | Protect 完整 history 正常；Unprotect 首次 mutation 与 Undo 正常，但 native Redo 后 cell 仍 protected，ModifiedStatus 也不反映 mutation；public LOK 修复 exact protection history/dirty 契约后恢复 |
+| PARKED / P1 | Row Split / Header Rows Repeat | 两个 toggle 首次 ODF mutation 与 Undo 正常，但 native Redo 均不恢复属性，raw command 还会修改 readonly；public LOK 修复 exact history/readonly 契约后恢复 |
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
@@ -614,9 +639,12 @@ Split Cells 已以 source `87756ba` 完成普通用户 v1；Table Borders 已以
 八种普通单 cell 预设；Table Cell Background 已以 source `8350f1e` 闭合官方 palette/No Fill；Cell
 Vertical Alignment 又以 source `98c9ad6` 闭合 Top/Center/Bottom、真实 history/save/readonly/helper 与原
 Classic Table Properties 入口。当前 cell/mixed state 等 90→95 边界均已延期。bounded same-machine
-Classic visual-reference preflight 是 Human 插入的当前 maintenance；完成后最高产品 READY 是官方
-Optimal Row Height / Optimal Column Width 的 native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+Classic visual-reference preflight 是 Human 插入的 maintenance；随后 Optimal/Minimal sizing、Number Format、
+Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker。继续深挖同一 table property 家族的
+收益低于新 workstream 0→70，因此 Table formatting bounded machine v1 在 current-cell Properties batch 后
+退出，切换到 **Writer style management**；最高产品 READY 为 Update Style by Example native contract
+preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
-保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Table
-READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
+保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Style
+management READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。
