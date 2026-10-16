@@ -6037,6 +6037,101 @@ private slots:
     capture("classic-style-readonly");
     QVERIFY(!session->dirty());
   }
+  void classicParagraphStyleUpdateWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned =
+        temporary.path() + "/style update UI 中文.odt";
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("style update validation.odt"), owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-style-update-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *button = findItem("tool-writer.updateParagraphStyle");
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *action = commands->get("writer.updateParagraphStyle");
+    QVERIFY(button && document && action);
+    QTRY_VERIFY(button->isVisible() && button->isEnabled() &&
+                action->enabled && action->stateObserved &&
+                action->value == "LMBodyA");
+    auto *accessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible && accessible->role() == QAccessible::Button);
+    // The official Formatting toolbar label from WriterCommands.xcu is
+    // "Update"; the registry's longer palette label stays internal.
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Update"));
+    QVERIFY(!accessible->state().disabled);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleUpdateFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    capture("classic-style-update-ready");
+    document->forceActiveFocus();
+    QVERIFY(document->hasActiveFocus());
+    pressRenderedButton(button);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.updateParagraphStyle"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    capture("classic-style-update-applied");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("12"));
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_VERIFY(button->isEnabled());
+    button->forceActiveFocus();
+    QVERIFY(button->hasActiveFocus());
+    const auto beforeKeyboard = finished.size();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), beforeKeyboard + 1, 10000);
+    QVERIFY(finished.last()[3].toBool());
+    QTRY_VERIFY(button->hasActiveFocus());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly style update.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!button->isEnabled() && !action->enabled);
+    accessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible && accessible->state().disabled);
+    const auto dispatchCount = triggered.size();
+    pressRenderedButton(button);
+    QCOMPARE(triggered.size(), dispatchCount);
+    QVERIFY(!session->dirty());
+    capture("classic-style-update-readonly");
+  }
   void classicListWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

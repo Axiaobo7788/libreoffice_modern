@@ -170,6 +170,35 @@ for name, readonly in [('styles validation.odt', False), ('readonly styles.odt',
         if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Update Style by Example v1 starts with a direct 18.5 pt override on the
+# first LMBodyA paragraph.  The second paragraph shares LMBodyA at 12 pt, so
+# propagation, Undo/Redo and saved ODF semantics are independently observable.
+style_update_content = named_content.replace(
+    '</office:automatic-styles>',
+    '<style:style style:name="LMBodyADirect" style:family="paragraph" '
+    'style:parent-style-name="LMBodyA"><style:text-properties '
+    'fo:font-size="18.5pt"/></style:style></office:automatic-styles>')
+style_update_content = style_update_content.replace(
+    '<text:p text:style-name="LMBodyB"',
+    '<text:p text:style-name="LMBodyA"', 1)
+style_update_content = style_update_content.replace(
+    '<text:p text:style-name="LMBodyA"',
+    '<text:p text:style-name="LMBodyADirect"', 1)
+for name, readonly in [('style update validation.odt', False),
+                       ('readonly style update.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', style_update_content)
+        z.writestr('styles.xml', named_styles)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly:
+            extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # ResetAttributes must retain named styles, language and hyperlink semantics.
 reset_content = named_content.replace('office:version="1.3"', 'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3"')
 reset_content = reset_content.replace('</office:automatic-styles>', '<style:style style:name="LMResetFrench" style:family="text"><style:text-properties fo:language="fr" fo:country="FR"/></style:style></office:automatic-styles>')

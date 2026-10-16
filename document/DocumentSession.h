@@ -205,6 +205,16 @@ public:
   }
   bool listActionPending() const { return m_pendingListActionIntent != 0; }
   QString listActionError() const { return m_listActionError; }
+  bool paragraphStyleUpdateAvailable() const {
+    return textMutationContextAvailable() && !paragraphStyleUpdatePending() &&
+        !m_paragraphStyleUpdateBlocked && m_contextNoSelection;
+  }
+  bool paragraphStyleUpdatePending() const {
+    return m_pendingParagraphStyleIntent != 0;
+  }
+  QString paragraphStyleUpdateError() const {
+    return m_paragraphStyleUpdateError;
+  }
   bool specialCharacterAvailable() const {
     return textCaseAvailable() && !specialCharacterPending() &&
         m_pendingTextCaseIntent == 0 && !tableOfContentsPending() &&
@@ -366,6 +376,9 @@ public:
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool updateParagraphStyle(
+      const QString &styleName, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
   Q_INVOKABLE bool setLanguage(const QString &scope, const QString &language,
                                quint64 expectedEpoch,
                                quint64 expectedContextGeneration);
@@ -477,7 +490,8 @@ public:
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
         formulaObjectPending() || listActionPending() ||
-        languageSelectionPending() || splitTableCellPending() ||
+        paragraphStyleUpdatePending() || languageSelectionPending() ||
+        splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending();
   }
@@ -615,6 +629,10 @@ signals:
                         bool applied, QString error);
   void listActionFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                           bool applied, QString error);
+  void paragraphStyleUpdateFinished(quint64 epoch,
+                                    quint64 contextGeneration,
+                                    QString styleName, bool applied,
+                                    QString error);
   void languageSelectionFinished(quint64 epoch, quint64 contextGeneration,
                                  QString scope, QString language, bool applied,
                                  QString error);
@@ -661,6 +679,11 @@ private:
   QString m_pendingListActionCommand, m_listActionError;
   bool m_listActionBlocked = false;
   QTimer *m_listActionDeadline = nullptr;
+  quint64 m_pendingParagraphStyleIntent = 0;
+  quint64 m_pendingParagraphStyleContextGeneration = 0;
+  QString m_pendingParagraphStyle, m_paragraphStyleUpdateError;
+  bool m_paragraphStyleUpdateBlocked = false;
+  QTimer *m_paragraphStyleDeadline = nullptr;
   quint64 m_pendingLanguageIntent = 0;
   quint64 m_pendingLanguageContextGeneration = 0;
   QString m_pendingLanguageScope, m_pendingLanguageName;

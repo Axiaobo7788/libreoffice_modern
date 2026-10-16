@@ -44,6 +44,10 @@ public:
   void applyListAction(const QString &uno, const QString &expectedText,
                        int cursor, int anchor, quint64 contextGeneration,
                        quint64 epoch, quint64 intent);
+  void updateParagraphStyle(const QString &styleName,
+                            const QString &expectedText, int cursor,
+                            int anchor, quint64 contextGeneration,
+                            quint64 epoch, quint64 intent);
   void setLanguage(const QString &scope, const QString &language,
                    const QString &expectedText, int cursor, int anchor,
                    quint64 contextGeneration, quint64 epoch, quint64 intent);
@@ -177,6 +181,10 @@ signals:
   void listActionResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, QString uno, bool applied,
                         QString error);
+  void paragraphStyleUpdateResult(quint64 epoch, quint64 intent,
+                                  quint64 contextGeneration,
+                                  QString styleName, bool applied,
+                                  QString error);
   void languageSelectionResult(quint64 epoch, quint64 intent,
                                quint64 contextGeneration, QString scope,
                                QString language, bool applied, QString error);
@@ -287,6 +295,16 @@ private:
   bool m_listBulletObserved = false, m_listNumberingObserved = false;
   bool m_listBullet = false, m_listNumbering = false;
   QTimer *m_listActionDeadline = nullptr;
+  void finishParagraphStyleUpdate(const QString &error = {});
+  QString m_nativeParagraphStyle, m_pendingParagraphStyle;
+  bool m_nativeParagraphStyleObserved = false;
+  quint64 m_paragraphStyleIntent = 0;
+  quint64 m_paragraphStyleContextGeneration = 0;
+  int m_paragraphStyleUndoBefore = -1;
+  int m_paragraphStyleCursorBefore = -1;
+  int m_paragraphStyleSelectionBefore = -1;
+  QByteArray m_paragraphStyleParagraphBefore;
+  QTimer *m_paragraphStyleDeadline = nullptr;
   void finishLanguageSelection(const QString &error = {});
   QString m_languageScope, m_languageName, m_nativeLanguageStatus;
   quint64 m_languageIntent = 0, m_languageContextGeneration = 0;

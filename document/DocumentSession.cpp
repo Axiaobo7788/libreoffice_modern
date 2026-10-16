@@ -110,6 +110,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit listActionFinished(epoch, generation, command, false,
                             m_listActionError);
   });
+  m_paragraphStyleDeadline = new QTimer(this);
+  m_paragraphStyleDeadline->setSingleShot(true);
+  connect(m_paragraphStyleDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingParagraphStyleIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingParagraphStyleContextGeneration;
+    const auto styleName = m_pendingParagraphStyle;
+    m_pendingParagraphStyleIntent =
+        m_pendingParagraphStyleContextGeneration = 0;
+    m_pendingParagraphStyle.clear();
+    m_paragraphStyleUpdateBlocked = true;
+    m_paragraphStyleUpdateError = m_error =
+        "Paragraph-style update timed out; unsaved state remains protected";
+    emit changed();
+    emit paragraphStyleUpdateFinished(epoch, generation, styleName, false,
+                                      m_paragraphStyleUpdateError);
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -480,6 +498,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingListActionCommand.clear();
             m_listActionBlocked = true;
             m_listActionError = error;
+            const auto paragraphStyleIntent =
+                m_pendingParagraphStyleIntent;
+            const auto paragraphStyleGeneration =
+                m_pendingParagraphStyleContextGeneration;
+            const auto paragraphStyleName = m_pendingParagraphStyle;
+            m_paragraphStyleDeadline->stop();
+            m_pendingParagraphStyleIntent =
+                m_pendingParagraphStyleContextGeneration = 0;
+            m_pendingParagraphStyle.clear();
+            m_paragraphStyleUpdateBlocked = true;
+            m_paragraphStyleUpdateError = error;
             const auto languageIntent = m_pendingLanguageIntent;
             const auto languageGeneration =
                 m_pendingLanguageContextGeneration;
@@ -644,6 +673,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (listActionIntent)
               emit listActionFinished(epoch, listActionGeneration,
                                       listActionCommand, false, error);
+            if (paragraphStyleIntent)
+              emit paragraphStyleUpdateFinished(
+                  epoch, paragraphStyleGeneration, paragraphStyleName, false,
+                  error);
             if (languageIntent)
               emit languageSelectionFinished(
                   epoch, languageGeneration, languageScope, languageName,
@@ -976,6 +1009,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit listActionFinished(epoch, generation, uno,
                                     applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::paragraphStyleUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &styleName, bool applied,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingParagraphStyleIntent ||
+                generation != m_pendingParagraphStyleContextGeneration ||
+                styleName != m_pendingParagraphStyle)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : QStringLiteral("Malformed paragraph-style update result");
+            m_paragraphStyleDeadline->stop();
+            m_pendingParagraphStyleIntent =
+                m_pendingParagraphStyleContextGeneration = 0;
+            m_pendingParagraphStyle.clear();
+            m_paragraphStyleUpdateError = m_error = problem;
+            m_paragraphStyleUpdateBlocked =
+                problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit paragraphStyleUpdateFinished(
+                epoch, generation, styleName,
+                applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::languageSelectionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1581,6 +1647,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_commentDeletionError = m_error = reason;
             if (intent == m_pendingRedlineDecisionIntent)
               m_redlineDecisionError = m_error = reason;
+            if (intent == m_pendingParagraphStyleIntent)
+              m_paragraphStyleUpdateError = m_error = reason;
             if (intent == m_literalReplaceIntent)
               m_literalReplaceError = m_error = reason;
             m_dirtyReason = reason;
@@ -2018,6 +2086,12 @@ void DocumentSession::resetDocument() {
   m_pendingListActionCommand.clear();
   m_listActionError.clear();
   m_listActionBlocked = false;
+  m_paragraphStyleDeadline->stop();
+  m_pendingParagraphStyleIntent =
+      m_pendingParagraphStyleContextGeneration = 0;
+  m_pendingParagraphStyle.clear();
+  m_paragraphStyleUpdateError.clear();
+  m_paragraphStyleUpdateBlocked = false;
   m_languageDeadline->stop();
   m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
   m_pendingLanguageScope.clear();
@@ -2107,7 +2181,8 @@ DocumentSession::commandSemantics(const QString &uno) {
       uno == ".uno:RightPara" || uno == ".uno:StyleApply" ||
       uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
       uno == ".uno:Color" || uno == ".uno:ChangeCaseToUpper" ||
-      uno == ".uno:ChangeCaseToLower")
+      uno == ".uno:ChangeCaseToLower" ||
+      uno == ".uno:StyleUpdateByExample")
     return Mutating;
   return Conditional;
 }
@@ -2504,6 +2579,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:JumpToNextTable" && !args.isEmpty()) {
     m_error = "Table navigation does not accept unverified arguments";
     emit changed(); return;
+  }
+  if (uno == ".uno:StyleUpdateByExample") {
+    m_paragraphStyleUpdateError = m_error =
+        "Paragraph-style update requires the typed API";
+    emit changed();
+    return;
   }
   if (isSplitTableCellCommand(uno)) {
     m_splitTableCellError = m_error =
@@ -3313,6 +3394,61 @@ bool DocumentSession::applyListAction(const QString &uno, quint64 expectedEpoch,
       [this, uno, context, cursor, anchor, generation, epoch, intent] {
         m_engine->applyListAction(uno, context, cursor, anchor, generation,
                                   epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::updateParagraphStyle(
+    const QString &styleName, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_paragraphStyleUpdateError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (styleName.isEmpty() || styleName.size() > 256 ||
+      styleName.contains(QChar::Null) || styleName.contains('\n') ||
+      styleName.contains('\r'))
+    return reject("Invalid paragraph style identity");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !paragraphStyleUpdateAvailable())
+    return reject(
+        "Update Style requires the current writable paragraph; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingParagraphStyleIntent = reservation;
+  m_pendingParagraphStyleContextGeneration = generation;
+  m_pendingParagraphStyle = styleName;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingParagraphStyleIntent != reservation)
+    return false;
+  m_pendingParagraphStyleIntent = intent;
+  m_paragraphStyleUpdateError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingParagraphStyleIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingParagraphStyleIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingParagraphStyleIntent =
+          m_pendingParagraphStyleContextGeneration = 0;
+      m_pendingParagraphStyle.clear();
+      m_paragraphStyleUpdateError = m_error =
+          "The paragraph context changed before Update Style was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_paragraphStyleDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, styleName, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->updateParagraphStyle(
+            styleName, context, cursor, anchor, generation, epoch, intent);
       });
   return true;
 }

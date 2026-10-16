@@ -488,6 +488,23 @@ void LibreOfficeEngine::applyListAction(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::updateParagraphStyle(
+    const QString &styleName, const QString &expectedText, int cursor,
+    int anchor, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style update rejected before mutation: stale document");
+    emit paragraphStyleUpdateResult(
+        epoch, intent, contextGeneration, styleName, false,
+        "The document changed before the paragraph style was updated");
+    return;
+  }
+  send(Message::UpdateParagraphStyle,
+       {{"styleName", styleName}, {"text", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::setLanguage(
     const QString &scope, const QString &language, const QString &expectedText,
     int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
@@ -874,6 +891,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                           p.value("uno").toString(),
                           p.value("applied").toBool(),
                           p.value("error").toString());
+    break;
+  case Message::ParagraphStyleUpdateResult:
+    emit paragraphStyleUpdateResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("styleName").toString(), p.value("applied").toBool(),
+        p.value("error").toString());
     break;
   case Message::LanguageSelectionResult:
     emit languageSelectionResult(

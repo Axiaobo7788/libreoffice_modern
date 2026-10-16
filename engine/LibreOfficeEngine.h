@@ -44,6 +44,10 @@ public:
   void applyListAction(const QString &uno, const QString &expectedText,
                        int cursor, int anchor, quint64 contextGeneration,
                        quint64 epoch, quint64 intent);
+  void updateParagraphStyle(const QString &styleName,
+                            const QString &expectedText, int cursor,
+                            int anchor, quint64 contextGeneration,
+                            quint64 epoch, quint64 intent);
   void setLanguage(const QString &scope, const QString &language,
                    const QString &expectedText, int cursor, int anchor,
                    quint64 contextGeneration, quint64 epoch, quint64 intent);
@@ -177,6 +181,10 @@ signals:
   void listActionResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, QString uno, bool applied,
                         QString error);
+  void paragraphStyleUpdateResult(quint64 epoch, quint64 intent,
+                                  quint64 contextGeneration,
+                                  QString styleName, bool applied,
+                                  QString error);
   void languageSelectionResult(quint64 epoch, quint64 intent,
                                quint64 contextGeneration, QString scope,
                                QString language, bool applied, QString error);

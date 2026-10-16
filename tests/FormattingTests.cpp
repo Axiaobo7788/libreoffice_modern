@@ -3166,6 +3166,155 @@ private slots:
     QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
     QVERIFY(!session->dirty());
   }
+  void paragraphStyleUpdateWorkflow() {
+    const auto verify = [&](const QString &mode, const QString &path) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS
+                                   "/verify_style_update.py"),
+                    mode, path});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto savePhase = [&](const QString &phase,
+                               const QString &mode) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto snapshot =
+          work.path() + "/style-update-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, snapshot));
+      verify(mode, snapshot);
+    };
+
+    open("style update validation.odt");
+    auto *style = commands->get("writer.paragraphStyle");
+    auto *update = commands->get("writer.updateParagraphStyle");
+    QVERIFY(style && update && !update->requiresValue &&
+            update->uno == ".uno:StyleUpdateByExample");
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_VERIFY(update->enabled && update->stateObserved &&
+                update->value == "LMBodyA" &&
+                session->paragraphStyleUpdateAvailable());
+    verify("direct", owned);
+
+    session->command(".uno:StyleUpdateByExample");
+    QTRY_VERIFY(session->error().contains("typed API"));
+    QTRY_VERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->updateParagraphStyle("LMBodyA", epoch - 1, generation));
+    QVERIFY(!session->updateParagraphStyle("LMBodyA", epoch, generation - 1));
+    QVERIFY(!session->updateParagraphStyle("", epoch, generation));
+
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::paragraphStyleUpdateFinished);
+    QVERIFY(commands->trigger(update->id));
+    QVERIFY(session->paragraphStyleUpdatePending() &&
+            !session->paragraphStyleUpdateAvailable() && !update->enabled);
+    QVERIFY(!session->updateParagraphStyle("LMBodyA", epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    barrier();
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    savePhase("applied", "updated");
+    const auto applied = work.path() + "/style-update-applied.odt";
+
+    key(1029 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    key(1028 | 0x2000);
+    key(1029 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("12"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    savePhase("undo", "direct");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    key(1028 | 0x2000);
+    key(1029 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    savePhase("redo", "updated");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    key(1029 | 0x2000);
+    QTRY_COMPARE(style->value, QString("LMBodyA"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(!session->dirty());
+    verify("updated", applied);
+
+    session->command(".uno:SelectAll");
+    barrier();
+    QTRY_VERIFY(!session->paragraphStyleUpdateAvailable() &&
+                !update->enabled);
+    QVERIFY(!session->updateParagraphStyle(
+        style->value, session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly style update.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(!update->enabled &&
+                !session->paragraphStyleUpdateAvailable());
+    QVERIFY(!session->updateParagraphStyle(
+        "LMBodyA", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    const auto recovery = work.path() + "/style-update-recovery.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(update->enabled);
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const auto failures = finished.size();
+    QVERIFY(commands->trigger(update->id));
+    QVERIFY(session->paragraphStyleUpdatePending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failures + 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty() &&
+            !session->paragraphStyleUpdatePending());
+    const auto fresh = work.path() + "/style-update-fresh.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("style update validation.odt"),
+        fresh));
+    session->open(QUrl::fromLocalFile(fresh), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(update->enabled && !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+#endif
+  }
   void nativeListContract() {
     open();
     QTRY_COMPARE(states.value(".uno:DefaultBullet"), QString("false"));

@@ -96,6 +96,8 @@ enum class Message : quint16 {
   SetTableCellBackgroundResult,
   SetTableCellVerticalAlignment,
   SetTableCellVerticalAlignmentResult,
+  UpdateParagraphStyle,
+  ParagraphStyleUpdateResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

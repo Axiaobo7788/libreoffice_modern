@@ -105,6 +105,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishListAction(
         "List action timed out; unsaved state remains protected");
   });
+  m_paragraphStyleDeadline = new QTimer(this);
+  m_paragraphStyleDeadline->setSingleShot(true);
+  connect(m_paragraphStyleDeadline, &QTimer::timeout, this, [this] {
+    finishParagraphStyleUpdate(
+        "Paragraph-style update timed out; unsaved state remains protected");
+  });
   m_languageDeadline = new QTimer(this);
   m_languageDeadline->setSingleShot(true);
   connect(m_languageDeadline, &QTimer::timeout, this, [this] {
@@ -525,6 +531,28 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_listActionIntent == intent)
                   worker->finishListAction();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_paragraphStyleIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:StyleUpdateByExample") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishParagraphStyleUpdate(
+            "LibreOffice returned a malformed paragraph-style receipt; unsaved state remains protected");
+      } else {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_paragraphStyleIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_paragraphStyleIntent == intent)
+                  worker->finishParagraphStyleUpdate();
               });
             });
       }
@@ -978,6 +1006,14 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         c->engine->m_listNumberingObserved = observed;
         c->engine->m_listNumbering = observed && value == "true";
       }
+    }
+    if (split > 0 && uno == ".uno:StyleApply") {
+      const auto value = QString::fromUtf8(bytes.mid(split + 1));
+      c->engine->m_nativeParagraphStyleObserved =
+          !value.isEmpty() && value != "enabled" && value != "disabled" &&
+          value.size() <= 256;
+      c->engine->m_nativeParagraphStyle =
+          c->engine->m_nativeParagraphStyleObserved ? value : QString();
     }
     if (split > 0 && (uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
@@ -1514,6 +1550,14 @@ void LibreOfficeWorker::close() {
   m_listActionParagraphBefore.clear();
   m_listBulletObserved = m_listNumberingObserved = false;
   m_listBullet = m_listNumbering = false;
+  m_paragraphStyleDeadline->stop();
+  m_nativeParagraphStyle.clear();
+  m_pendingParagraphStyle.clear();
+  m_nativeParagraphStyleObserved = false;
+  m_paragraphStyleIntent = m_paragraphStyleContextGeneration = 0;
+  m_paragraphStyleUndoBefore = m_paragraphStyleCursorBefore =
+      m_paragraphStyleSelectionBefore = -1;
+  m_paragraphStyleParagraphBefore.clear();
   m_languageDeadline->stop();
   m_languageScope.clear();
   m_languageName.clear();
@@ -1712,6 +1756,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isListActionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "List management requires the typed API");
+    return;
+  }
+  if (uno == ".uno:StyleUpdateByExample") {
+    emit editUnchanged(m_epoch, intent,
+                       "Paragraph-style update requires the typed API");
     return;
   }
   if (uno == ".uno:LanguageStatus") {
@@ -2193,6 +2242,87 @@ void LibreOfficeWorker::finishListAction(const QString &failure) {
       m_listActionSelectionBefore = -1;
   m_listActionParagraphBefore.clear();
   emit listActionResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::updateParagraphStyle(
+    const QString &styleName, const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph-style update rejected before mutation");
+    emit paragraphStyleUpdateResult(epoch, intent, contextGeneration,
+                                    styleName, false, reason);
+  };
+  if (!contextGeneration || !m_imageViewWritable ||
+      m_paragraphStyleIntent || styleName.isEmpty() ||
+      styleName.size() > 256 || styleName.contains(QChar::Null) ||
+      !m_nativeParagraphStyleObserved ||
+      m_nativeParagraphStyle != styleName) {
+    reject("Paragraph-style update is unavailable in the current native style context");
+    return;
+  }
+  if (const auto contextError =
+          textCaseContextError(expected, cursor, anchor, epoch);
+      !contextError.isEmpty()) {
+    reject("The text selection or paragraph style changed; choose Update Style again");
+    return;
+  }
+  auto *d = m_document.get();
+  if (!LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      d->pClass->getSelectionType(d) != LOK_SELTYPE_NONE) {
+    reject("Update Style v1 requires a collapsed caret in one paragraph");
+    return;
+  }
+  m_pendingParagraphStyle = styleName;
+  m_paragraphStyleContextGeneration = contextGeneration;
+  m_paragraphStyleIntent = intent;
+  m_paragraphStyleUndoBefore = historyCount(false);
+  m_paragraphStyleParagraphBefore = paragraphSnapshot();
+  m_paragraphStyleCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_paragraphStyleSelectionBefore = d->pClass->getSelectionType(d);
+  m_paragraphStyleDeadline->start(15000);
+  d->pClass->postUnoCommand(d, ".uno:StyleUpdateByExample", nullptr, true);
+}
+void LibreOfficeWorker::finishParagraphStyleUpdate(const QString &failure) {
+  if (!m_paragraphStyleIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_paragraphStyleIntent;
+  const auto generation = m_paragraphStyleContextGeneration;
+  const auto styleName = m_pendingParagraphStyle;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_paragraphStyleUndoBefore >= 0)
+    applied = historyCount(false) == m_paragraphStyleUndoBefore + 1;
+  if (!m_document && error.isEmpty())
+    error = "Paragraph-style context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged = historyCount(false) == m_paragraphStyleUndoBefore &&
+        paragraphSnapshot() == m_paragraphStyleParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_paragraphStyleCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_paragraphStyleSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the paragraph style unchanged");
+      if (error.isEmpty())
+        error = "The current paragraph style cannot be updated from this selection";
+    } else {
+      error = "LibreOffice did not confirm the paragraph-style update; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_paragraphStyleDeadline->stop();
+  m_pendingParagraphStyle.clear();
+  m_paragraphStyleIntent = m_paragraphStyleContextGeneration = 0;
+  m_paragraphStyleUndoBefore = m_paragraphStyleCursorBefore =
+      m_paragraphStyleSelectionBefore = -1;
+  m_paragraphStyleParagraphBefore.clear();
+  emit paragraphStyleUpdateResult(epoch, intent, generation, styleName,
+                                  applied, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::setLanguage(
