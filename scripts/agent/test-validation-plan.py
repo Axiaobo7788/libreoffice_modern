@@ -13,6 +13,15 @@ spec = importlib.util.spec_from_file_location('validation_plan', Path(__file__).
 planner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(planner)
 
+
+class VisualQualificationClassificationTests(unittest.TestCase):
+    def test_only_known_external_capture_tools_are_classified(self):
+        self.assertEqual(planner.VISUAL_QUALIFICATION_TOOLS, {
+            'scripts/ui/capture-lo-classic.py',
+            'scripts/ui/compare-classic-captures.py',
+        })
+        self.assertNotIn('scripts/ui/unknown.py', planner.VISUAL_QUALIFICATION_TOOLS)
+
 # Immutable historical changes, not expected-current HEADs.
 HISTORY = (
     ('Strikeout', 'c0d871e7471caf542484b6d3d18238c24d76a865', 'FEATURE', 'MEDIUM', 'classicStrikeoutWorkflow'),

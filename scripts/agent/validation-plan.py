@@ -11,6 +11,10 @@ import shlex
 import subprocess
 
 GATES = ("TASK", "FEATURE", "PRODUCT_BATCH", "MILESTONE_OR_HIGH_RISK")
+VISUAL_QUALIFICATION_TOOLS = {
+    "scripts/ui/capture-lo-classic.py",
+    "scripts/ui/compare-classic-captures.py",
+}
 # Budget rules, not a command registry. Only these already-tested, argument-free
 # bool additions can be proved local by removing their new predicates/entries.
 LOCAL_TOGGLES = {"writer.strikeout": ".uno:Strikeout", "writer.superscript": ".uno:SuperScript",
@@ -205,6 +209,9 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
                     'scripts/agent/check-handoff.py', 'scripts/agent/test-handoff.py',
                     'scripts/agent/check-mermaid.mjs', 'scripts/agent/run-core-smoke.py'):
             reasons.append('Validation/recovery tooling: its own tests + static handoff')
+            continue
+        if path in VISUAL_QUALIFICATION_TOOLS:
+            reasons.append('External Classic visual qualification tooling: syntax + controlled execution')
             continue
         if path == '.github/workflows/static-quality.yml':
             gate = max(gate, 1)

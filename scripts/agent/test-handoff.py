@@ -412,14 +412,18 @@ class ApplicationIdentityTests(unittest.TestCase):
             subprocess.run(['git','init','-q'],cwd=root,check=True)
             subprocess.run(['git','config','user.name','Recovery fixture'],cwd=root,check=True)
             subprocess.run(['git','config','user.email','fixture@example.invalid'],cwd=root,check=True)
-            for name in ('docs/ui/command-coverage.csv','qml/Main.qml','docs/ui/unknown.csv'):
+            names = ('docs/ui/command-coverage.csv', 'qml/Main.qml', 'docs/ui/unknown.csv',
+                     'scripts/ui/capture-lo-classic.py',
+                     'scripts/ui/compare-classic-captures.py', 'scripts/ui/unknown.py')
+            for name in names:
                 p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text('before')
             subprocess.run(['git','add','.'],cwd=root,check=True)
             subprocess.run(['git','commit','-qm','source'],cwd=root,check=True)
-            for name in ('docs/ui/command-coverage.csv','qml/Main.qml','docs/ui/unknown.csv'):
+            for name in names:
                 (root/name).write_text('after')
             changes=audit.git(root,'diff','--name-only','HEAD').splitlines()
-            self.assertEqual(audit.application_paths(changes),['docs/ui/unknown.csv','qml/Main.qml'])
+            self.assertEqual(audit.application_paths(changes),
+                             ['docs/ui/unknown.csv','qml/Main.qml','scripts/ui/unknown.py'])
 
     def test_split_harness_base_accepts_only_test_changes(self):
         with tempfile.TemporaryDirectory() as folder:

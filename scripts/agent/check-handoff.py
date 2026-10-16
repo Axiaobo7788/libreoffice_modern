@@ -33,6 +33,10 @@ REQUIRED = (
     'docs/integration-review-v2.md', 'docs/validation-development.md',
     'docs/ui/command-coverage.csv',
 )
+VISUAL_QUALIFICATION_TOOLS = {
+    'scripts/ui/capture-lo-classic.py',
+    'scripts/ui/compare-classic-captures.py',
+}
 
 
 def git(root, *args):
@@ -509,11 +513,14 @@ def check_assets(root, errors):
 
 def application_paths(paths):
     # This CSV is the human-readable coverage ledger, not generated QML or a
-    # runtime resource. Keep other CSVs and unknown files fail-closed.
+    # runtime resource. The two external visual qualification tools do not
+    # ship in or alter the Qt application. Keep other CSVs and unknown files
+    # fail-closed.
     return [p for p in paths if not (
         p.endswith('.md') or p.startswith('scripts/agent/') or
         p == '.github/workflows/static-quality.yml' or
-        p == 'docs/ui/command-coverage.csv')]
+        p == 'docs/ui/command-coverage.csv' or
+        p in VISUAL_QUALIFICATION_TOOLS)]
 
 
 def split_identity_base(root, source, evidence, errors):
