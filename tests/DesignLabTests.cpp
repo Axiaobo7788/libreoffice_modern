@@ -1849,10 +1849,12 @@ private slots:
       const auto bottom=item->mapToScene(QPointF(item->width(),item->height()));
       return top.x()>=0 && top.y()>=0 && bottom.x()<=window->width() && bottom.y()<=window->height();
     };
+    QVERIFY(!window->grabWindow().isNull());
     for(const auto &name:{"tableCellVerticalAlignment-top","tableCellVerticalAlignment-center",
                           "tableCellVerticalAlignment-bottom","tableCellBackgroundNone",
                           "tableCellBackgroundPicker","tablePropertiesCancel"}) {
       auto *item=findItem(name);QVERIFY2(item,name);QVERIFY2(item->isVisible(),name);QVERIFY2(item->isEnabled(),name);
+      item->ensurePolished();QTRY_VERIFY_WITH_TIMEOUT(insideWindow(item),1000);
       const auto top=item->mapToScene(QPointF(0,0));
       const auto bottom=item->mapToScene(QPointF(item->width(),item->height()));
       const auto geometry=QString("%1 top=(%2,%3) bottom=(%4,%5) window=(%6,%7)")
