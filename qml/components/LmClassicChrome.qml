@@ -62,10 +62,18 @@ Rectangle {
         for (const item of items) result.push(resolveEntry(item))
         return result
     }
+    function resetMenuViewport() {
+        Qt.callLater(function() {
+            menuList.currentIndex = 0
+            menuList.positionViewAtBeginning()
+            menuList.forceActiveFocus()
+        })
+    }
     function openMenu(items, title, anchor) {
         returnToDocument = false
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
+        resetMenuViewport()
     }
     function supported(entry) { return entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
     function available(entry) { return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready) }
@@ -75,7 +83,7 @@ Rectangle {
         return marks[entry.uno] || entry.label.replace(/[^A-Za-z]/g, "").slice(0,2)
     }
     function activate(entry) {
-        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; return }
+        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; resetMenuViewport(); return }
         if (entry.languageName !== undefined) {
             const epoch = documentSession.documentEpoch
             const generation = documentSession.textContextGeneration
@@ -227,7 +235,7 @@ Rectangle {
         y: Math.max(12, Math.min(parent.height - height - 12, root.mapToItem(parent,0,LmTheme.controlHeight + 8).y))
         padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
-        onOpened: menuList.forceActiveFocus()
+        onOpened: root.resetMenuViewport()
         onClosed: {
             // Closing restores menu focus. Dispatch only afterwards so a new
             // modal picker keeps its own keyboard focus and Escape handling.
@@ -241,7 +249,7 @@ Rectangle {
         contentItem: ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
-                LmButton { text: "‹"; Accessible.name: LmTheme.tr("Back", "返回"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title } }
+                LmButton { text: "‹"; Accessible.name: LmTheme.tr("Back", "返回"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport() } }
                 Text { Layout.fillWidth: true; text: root.menuTitle; font.bold: true; color: LmTheme.text; elide: Text.ElideRight }
                 LmButton { text: "×"; Accessible.name: LmTheme.tr("Close menu", "关闭菜单"); onClicked: referenceMenu.close() }
             }

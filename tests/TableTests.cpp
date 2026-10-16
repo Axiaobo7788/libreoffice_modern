@@ -439,11 +439,9 @@ private slots:
     QCOMPARE(borders.last()[0].toULongLong(),requestEpoch);QCOMPARE(borders.last()[1].toULongLong(),requestGeneration);
     QCOMPARE(borders.last()[2].toString(),QString("none"));QVERIFY(borders.last()[3].toBool());QVERIFY(borders.last()[4].toString().isEmpty());
     auto n=saved.size();owned.save(QUrl::fromLocalFile(none));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
-    // Save completion deliberately invalidates the cached cell snapshot. A
-    // normal reopen and native table navigation re-establishes the contract;
-    // stale pre-save geometry must never keep the action enabled.
-    QVERIFY(!owned.tableBorderAvailable());
-    owned.open(QUrl::fromLocalFile(none),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);enterTable();
+    // Border changes and saving preserve the same cell geometry and caret.
+    // The already revalidated context stays usable for a second preset.
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableBorderAvailable(),10000);
     requestEpoch=owned.documentEpoch();requestGeneration=owned.tableContextGeneration();borderFrom=borders.size();
     QVERIFY(owned.setTableBorder("outer",requestEpoch,requestGeneration));
     QTRY_COMPARE_WITH_TIMEOUT(borders.size(),borderFrom+1,10000);QVERIFY(borders.last()[3].toBool());

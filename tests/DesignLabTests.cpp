@@ -143,9 +143,11 @@ class DesignLabTests : public QObject {
       // before the first frame has laid them out. Click the rendered geometry.
       QVERIFY2(button, "Rendered button must exist before interaction");
       button->ensurePolished();
-      QVERIFY(!button->window()->grabWindow().isNull());
+      auto *surface=button->window();QVERIFY(surface);
+      QVERIFY(!surface->grabWindow().isNull());
+      QVERIFY(button->window()==surface);
       QVERIFY(button->width()>0 && button->height()>0);
-      QTest::mouseClick(button->window(),Qt::LeftButton,{},
+      QTest::mouseClick(surface,Qt::LeftButton,{},
                        button->mapToScene(QPointF(button->width()/2,button->height()/2)).toPoint());
   }
 
@@ -162,12 +164,20 @@ class DesignLabTests : public QObject {
   QQuickItem *findItem(const QString &name, QQuickItem *parent = nullptr) {
     if (!parent)
       parent = window->contentItem();
-    if (parent->objectName() == name)
-      return parent;
-    for (auto *child : parent->childItems())
-      if (auto *match = findItem(name, child))
-        return match;
-    return nullptr;
+    QQuickItem *first=nullptr,*attached=nullptr,*rendered=nullptr;
+    const auto visit=[&](auto &&self,QQuickItem *item)->void {
+      if(item->objectName()==name) {
+        if(!first)first=item;
+        if(item->window() && !attached)attached=item;
+        if(item->window() && item->isVisible() && !rendered)rendered=item;
+      }
+      for(auto *child:item->childItems())self(self,child);
+    };
+    // Reused ListView delegates can remain detached children with their old
+    // objectName. Prefer the currently rendered instance so adjacent menu
+    // workflows cannot click a stale delegate whose window is already null.
+    visit(visit,parent);
+    return rendered ? rendered : attached ? attached : first;
   }
   void revealFormatEntries(QQuickItem *increase, QQuickItem *decrease, QQuickItem *bar) {
     // Exercise actual horizontal input. Resize can leave a middle entry on
