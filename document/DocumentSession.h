@@ -31,6 +31,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
   Q_PROPERTY(bool textCasePending READ textCasePending NOTIFY changed)
   Q_PROPERTY(QString textCaseError READ textCaseError NOTIFY changed)
+  Q_PROPERTY(QString languageStatus READ languageStatus NOTIFY changed)
+  Q_PROPERTY(bool languageSelectionAvailable READ languageSelectionAvailable NOTIFY changed)
+  Q_PROPERTY(bool languageSelectionPending READ languageSelectionPending NOTIFY changed)
+  Q_PROPERTY(QString languageSelectionError READ languageSelectionError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -173,6 +177,15 @@ public:
   }
   bool textCasePending() const { return m_pendingTextCaseIntent != 0; }
   QString textCaseError() const { return m_textCaseError; }
+  QString languageStatus() const { return m_ready ? m_languageStatus : QString(); }
+  bool languageSelectionAvailable() const {
+    return textMutationContextAvailable() && !m_languageStatus.isEmpty() &&
+        !languageSelectionPending() && !m_languageSelectionBlocked;
+  }
+  bool languageSelectionPending() const {
+    return m_pendingLanguageIntent != 0;
+  }
+  QString languageSelectionError() const { return m_languageSelectionError; }
   bool listActionAvailable() const {
     return textMutationContextAvailable() && !listActionPending() &&
         !m_listActionBlocked;
@@ -340,6 +353,9 @@ public:
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool setLanguage(const QString &scope, const QString &language,
+                               quint64 expectedEpoch,
+                               quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -447,7 +463,8 @@ public:
   }
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
-        formulaObjectPending() || listActionPending();
+        formulaObjectPending() || listActionPending() ||
+        languageSelectionPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -537,6 +554,9 @@ signals:
                         bool applied, QString error);
   void listActionFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                           bool applied, QString error);
+  void languageSelectionFinished(quint64 epoch, quint64 contextGeneration,
+                                 QString scope, QString language, bool applied,
+                                 QString error);
   void specialCharacterFinished(quint64 epoch, quint64 contextGeneration,
                                 QString symbols, QString fontName,
                                 bool inserted, QString error);
@@ -580,6 +600,12 @@ private:
   QString m_pendingListActionCommand, m_listActionError;
   bool m_listActionBlocked = false;
   QTimer *m_listActionDeadline = nullptr;
+  quint64 m_pendingLanguageIntent = 0;
+  quint64 m_pendingLanguageContextGeneration = 0;
+  QString m_pendingLanguageScope, m_pendingLanguageName;
+  QString m_languageSelectionError;
+  bool m_languageSelectionBlocked = false;
+  QTimer *m_languageDeadline = nullptr;
   quint64 m_pendingSpecialCharacterIntent = 0;
   quint64 m_pendingSpecialCharacterContextGeneration = 0;
   QString m_pendingSpecialCharacterSymbols, m_pendingSpecialCharacterFontName;
@@ -738,7 +764,7 @@ private:
   quint64 m_textContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
-  QString m_pageStatus, m_wordCountStatus;
+  QString m_pageStatus, m_wordCountStatus, m_languageStatus;
   QString m_unconfirmedWrapNotice;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;

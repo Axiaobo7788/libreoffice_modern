@@ -13,6 +13,7 @@
 #include "ImageActions.h"
 #include "LiteralSearch.h"
 #include "ListActions.h"
+#include "LanguageSelection.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
@@ -103,6 +104,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_listActionDeadline, &QTimer::timeout, this, [this] {
     finishListAction(
         "List action timed out; unsaved state remains protected");
+  });
+  m_languageDeadline = new QTimer(this);
+  m_languageDeadline->setSingleShot(true);
+  connect(m_languageDeadline, &QTimer::timeout, this, [this] {
+    finishLanguageSelection(
+        "Language selection timed out; unsaved state remains protected");
   });
   m_specialCharacterDeadline = new QTimer(this);
   m_specialCharacterDeadline->setSingleShot(true);
@@ -258,6 +265,16 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
   auto *search = c->engine;
+  if (type == LOK_CALLBACK_STATE_CHANGED) {
+    const QByteArray state(payload ? payload : "");
+    static const QByteArray prefix(".uno:LanguageStatus=");
+    if (state.startsWith(prefix)) {
+      const auto value = QString::fromUtf8(state.mid(prefix.size()));
+      search->m_languageStatusObserved = true;
+      search->m_nativeLanguageStatus = isBoundedLanguageStatus(value)
+          ? value : QString();
+    }
+  }
   if (search->m_searchTicket) {
     const QByteArray bytes(payload ? payload : "");
     if (!search->m_literalReplaceAll &&
@@ -483,6 +500,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_listActionIntent == intent)
                   worker->finishListAction();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_languageIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:LanguageStatus") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishLanguageSelection(
+            "LibreOffice returned a malformed language-selection receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8.3.2 reports success=false for a real LanguageStatus
+        // mutation. Let native state/history settle before judging it.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_languageIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_languageIntent == intent)
+                  worker->finishLanguageSelection();
               });
             });
       }
@@ -1322,6 +1363,15 @@ void LibreOfficeWorker::close() {
   m_listActionParagraphBefore.clear();
   m_listBulletObserved = m_listNumberingObserved = false;
   m_listBullet = m_listNumbering = false;
+  m_languageDeadline->stop();
+  m_languageScope.clear();
+  m_languageName.clear();
+  m_nativeLanguageStatus.clear();
+  m_languageIntent = m_languageContextGeneration = 0;
+  m_languageUndoBefore = m_languageCursorBefore =
+      m_languageSelectionBefore = -1;
+  m_languageParagraphBefore.clear();
+  m_languageStatusObserved = false;
   m_specialCharacterDeadline->stop();
   m_specialCharacterSymbols.clear();
   m_specialCharacterFontName.clear();
@@ -1511,6 +1561,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isListActionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "List management requires the typed API");
+    return;
+  }
+  if (uno == ".uno:LanguageStatus") {
+    emit editUnchanged(m_epoch, intent,
+                       "Language selection requires the typed API");
     return;
   }
   if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
@@ -1971,6 +2026,97 @@ void LibreOfficeWorker::finishListAction(const QString &failure) {
       m_listActionSelectionBefore = -1;
   m_listActionParagraphBefore.clear();
   emit listActionResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::setLanguage(
+    const QString &scope, const QString &language, const QString &expected,
+    int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Language selection rejected before mutation");
+    emit languageSelectionResult(epoch, intent, contextGeneration, scope,
+                                 language, false, reason);
+  };
+  const auto argument = languageArgument(scope, language);
+  if (argument.isEmpty()) {
+    reject("Unsupported language selection");
+    return;
+  }
+  if (!contextGeneration || !m_imageViewWritable || m_languageIntent ||
+      !m_languageStatusObserved) {
+    reject("Language selection is unavailable in the current native context");
+    return;
+  }
+  if (scope == "Current" &&
+      m_nativeLanguageStatus == languageStatusForName(language)) {
+    reject("The current selection already uses this language");
+    return;
+  }
+  if (const auto contextError =
+          textCaseContextError(expected, cursor, anchor, epoch);
+      !contextError.isEmpty()) {
+    reject("The text selection changed before language selection; choose it again");
+    return;
+  }
+  auto *d = m_document.get();
+  m_languageScope = scope;
+  m_languageName = language;
+  m_languageContextGeneration = contextGeneration;
+  m_languageIntent = intent;
+  m_languageUndoBefore = historyCount(false);
+  m_languageParagraphBefore = paragraphSnapshot();
+  m_languageCursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_languageSelectionBefore = d->pClass->getSelectionType(d);
+  m_languageDeadline->start(15000);
+  const auto args = QJsonDocument(QJsonObject{
+      {"Language", QJsonObject{{"type", "string"},
+                               {"value", argument}}}})
+                        .toJson(QJsonDocument::Compact);
+  d->pClass->postUnoCommand(d, ".uno:LanguageStatus", args.constData(), true);
+}
+void LibreOfficeWorker::finishLanguageSelection(const QString &failure) {
+  if (!m_languageIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_languageIntent;
+  const auto generation = m_languageContextGeneration;
+  const auto scope = m_languageScope;
+  const auto language = m_languageName;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && m_languageUndoBefore >= 0)
+    applied = historyCount(false) == m_languageUndoBefore + 1;
+  if (!m_document && error.isEmpty())
+    error = "Language-selection document context disappeared; unsaved state remains protected";
+  if (!applied && m_document) {
+    const bool unchanged = historyCount(false) == m_languageUndoBefore &&
+        paragraphSnapshot() == m_languageParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_languageCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_languageSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the language unchanged");
+      if (error.isEmpty())
+        error = "The requested language is already effective or unavailable";
+    } else if (error.isEmpty()) {
+      error = "LibreOffice did not confirm language selection; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_languageDeadline->stop();
+  m_languageScope.clear();
+  m_languageName.clear();
+  m_languageIntent = m_languageContextGeneration = 0;
+  m_languageUndoBefore = m_languageCursorBefore =
+      m_languageSelectionBefore = -1;
+  m_languageParagraphBefore.clear();
+  emit languageSelectionResult(epoch, intent, generation, scope, language,
+                               applied, error);
   refreshTextContext();
 }
 QString LibreOfficeWorker::specialCharacterContextError(

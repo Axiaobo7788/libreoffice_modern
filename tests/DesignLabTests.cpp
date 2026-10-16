@@ -635,6 +635,120 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-status-bar-native-state");
   }
+  void classicLanguageStatusWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Language status owned.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("language selection.odt"), source));
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>("statusLanguagePopup"))
+        QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *language = findItem("statusBarLanguage");
+    QVERIFY(document && language);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    for (int i = 0; i < 5; ++i)
+      QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QTRY_VERIFY(language->isVisible() && language->isEnabled());
+    QCOMPARE(language->property("text").toString(), QString("English (USA)"));
+    auto *accessible = QAccessible::queryAccessibleInterface(language);
+    QVERIFY(accessible);
+    QVERIFY(accessible->text(QAccessible::Name).contains("English (USA)"));
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::languageSelectionFinished);
+    pressRenderedButton(language);
+    auto *popup = window->findChild<QObject *>("statusLanguagePopup");
+    QTRY_VERIFY(popup && popup->property("visible").toBool());
+    auto *french = findItem("statusLanguage-French-France");
+    QVERIFY(french && french->isVisible() && french->isEnabled());
+    pressRenderedButton(french);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QTRY_COMPARE(language->property("text").toString(),
+                 QString("French (France)"));
+    QVERIFY(session->dirty() && document->hasActiveFocus());
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QTRY_VERIFY(!session->dirty());
+    capture("classic-language-status");
+
+    // Exercise the original Tools > Language > For Selection hierarchy.  The
+    // parent menus are activated by mouse, then the bounded native language is
+    // chosen through the ListView keyboard path.
+    pressRenderedButton(findItem("classic-menu-8"));
+    auto *classicPopup =
+        window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(classicPopup && classicPopup->property("visible").toBool());
+    QQuickItem *languageMenu = nullptr;
+    QTRY_VERIFY((languageMenu = findItem(
+                     "classic-menu-entry-.uno:LanguageMenu")) &&
+                languageMenu->isVisible());
+    pressRenderedButton(languageMenu);
+    QQuickItem *selectionMenu = nullptr;
+    QTRY_VERIFY((selectionMenu = findItem(
+                     "classic-menu-entry-.uno:SetLanguageSelectionMenu")) &&
+                selectionMenu->isVisible());
+    pressRenderedButton(selectionMenu);
+    auto *entries = findItem("classicMenuEntries");
+    auto *englishEntry =
+        findItem("classic-menu-entry-language-Current-English-USA");
+    auto *frenchEntry =
+        findItem("classic-menu-entry-language-Current-French-France");
+    QVERIFY(entries && englishEntry && frenchEntry && frenchEntry->isEnabled());
+    auto *englishAccessible =
+        QAccessible::queryAccessibleInterface(englishEntry);
+    auto *frenchAccessible = QAccessible::queryAccessibleInterface(frenchEntry);
+    QVERIFY(englishAccessible && frenchAccessible);
+    QVERIFY(englishAccessible->state().checkable &&
+            englishAccessible->state().checked &&
+            frenchAccessible->state().checkable &&
+            !frenchAccessible->state().checked);
+    QCOMPARE(frenchAccessible->text(QAccessible::Name),
+             QString("French (France)"));
+    capture("classic-language-selection-menu");
+    const auto items = scriptVariant(
+        findItem("classicChrome")->property("currentItems")).toList();
+    int frenchIndex = -1;
+    for (int i = 0; i < items.size(); ++i)
+      if (items[i].toMap().value("languageName").toString() ==
+          "French (France)")
+        frenchIndex = i;
+    QVERIFY(frenchIndex >= 0);
+    entries->setProperty("currentIndex", frenchIndex);
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QTRY_VERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("readonly language selection.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!session->languageSelectionAvailable());
+    QTRY_VERIFY(!language->isEnabled());
+    capture("classic-language-status-readonly");
+  }
   void themesSizesAndContrast() {
     window->setProperty("designMode", true);
     window->setProperty("designScenario", 7);

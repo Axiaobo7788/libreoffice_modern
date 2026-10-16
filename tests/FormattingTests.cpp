@@ -5469,6 +5469,169 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void languageSelectionWorkflow() {
+    open("language selection.odt");
+    key(1028 | 0x2000); // Ctrl+Home.
+    for (int i = 0; i < 5; ++i)
+      key(1027 | 0x1000); // Shift+Right.
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QTRY_VERIFY(session->languageSelectionAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->setLanguage("Current", "Unknown", epoch, generation));
+    QVERIFY(!session->setLanguage("Current", "French (France)", epoch - 1,
+                                  generation));
+    QVERIFY(!session->setLanguage("Current", "French (France)", epoch,
+                                  generation - 1));
+    session->command(
+        ".uno:LanguageStatus",
+        R"json({"Language":{"type":"string","value":"Current_French (France)"}})json");
+    QVERIFY(session->error().contains("typed language-selection API"));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::languageSelectionFinished);
+    QVERIFY(session->setLanguage("Current", "French (France)", epoch,
+                                 generation));
+    QVERIFY(session->languageSelectionPending() && session->dirty());
+    QVERIFY(!session->setLanguage("Current", "English (USA)", epoch,
+                                  generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    barrier();
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                     "/verify_language_selection.py"),
+                  owned, "fr", "FR"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i)
+      key(1027 | 0x1000);
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->setLanguage("Current", "French (France)",
+                                  session->documentEpoch(),
+                                  session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly language selection.odt");
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto before = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->languageSelectionAvailable());
+    QVERIFY(!session->setLanguage("Current", "French (France)",
+                                  session->documentEpoch(),
+                                  session->textContextGeneration()));
+    session->command(".uno:LanguageStatus");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), before);
+  }
+  void languageSelectionScopes() {
+    open("language selection.odt");
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i)
+      key(1027 | 0x1000);
+    QTRY_VERIFY(session->languageSelectionAvailable());
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::languageSelectionFinished);
+    QVERIFY(session->setLanguage("Paragraph", "French (France)",
+                                 session->documentEpoch(),
+                                 session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(finished.last()[4].toBool());
+    barrier();
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QVERIFY(!session->dirty());
+
+    // Re-establish an exact current context after native Undo restores its own
+    // paragraph selection, then exercise the verified document-wide scope.
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i)
+      key(1027 | 0x1000);
+    QVERIFY(session->setLanguage("Default", "French (France)",
+                                 session->documentEpoch(),
+                                 session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(finished.last()[4].toBool());
+    barrier();
+    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QVERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QVERIFY(session->dirty());
+  }
+  void languageSelectionCrashRecovery() {
+    open("language selection.odt");
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i)
+      key(1027 | 0x1000);
+    QTRY_VERIFY(session->languageSelectionAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::languageSelectionFinished);
+    QVERIFY(session->setLanguage("Current", "French (France)",
+                                 session->documentEpoch(),
+                                 session->textContextGeneration()));
+    QVERIFY(session->languageSelectionPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool() &&
+            !finished.last()[5].toString().isEmpty());
+    QVERIFY(!session->languageSelectionPending() &&
+            !session->languageSelectionAvailable());
+    const auto recovered = work.path() + "/language recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(!session->languageStatus().isEmpty() &&
+                session->languageSelectionAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

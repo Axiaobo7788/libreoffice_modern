@@ -408,6 +408,24 @@ void LibreOfficeEngine::applyListAction(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::setLanguage(
+    const QString &scope, const QString &language, const QString &expectedText,
+    int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Language selection rejected before mutation: stale document");
+    emit languageSelectionResult(
+        epoch, intent, contextGeneration, scope, language, false,
+        "The document changed before language selection");
+    return;
+  }
+  send(Message::SetLanguage,
+       {{"scope", scope}, {"language", language}, {"text", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertSpecialCharacter(
     const QString &symbols, const QString &fontName,
     const QString &expectedText, int cursor, int anchor,
@@ -750,6 +768,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                           p.value("uno").toString(),
                           p.value("applied").toBool(),
                           p.value("error").toString());
+    break;
+  case Message::LanguageSelectionResult:
+    emit languageSelectionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("scope").toString(),
+        p.value("language").toString(), p.value("applied").toBool(),
+        p.value("error").toString());
     break;
   case Message::SpecialCharacterResult:
     emit specialCharacterResult(epoch, p.value("intent").toULongLong(),

@@ -12,6 +12,7 @@
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
 #include "engine/ListActions.h"
+#include "engine/LanguageSelection.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QFile>
@@ -108,6 +109,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit listActionFinished(epoch, generation, command, false,
                             m_listActionError);
+  });
+  m_languageDeadline = new QTimer(this);
+  m_languageDeadline->setSingleShot(true);
+  connect(m_languageDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingLanguageIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingLanguageContextGeneration;
+    const auto scope = m_pendingLanguageScope;
+    const auto language = m_pendingLanguageName;
+    m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
+    m_pendingLanguageScope.clear();
+    m_pendingLanguageName.clear();
+    m_languageSelectionBlocked = true;
+    m_languageSelectionError = m_error =
+        "Language selection timed out; unsaved state remains protected";
+    emit changed();
+    emit languageSelectionFinished(epoch, generation, scope, language, false,
+                                   m_languageSelectionError);
   });
   m_specialCharacterDeadline = new QTimer(this);
   m_specialCharacterDeadline->setSingleShot(true);
@@ -382,6 +402,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingListActionCommand.clear();
             m_listActionBlocked = true;
             m_listActionError = error;
+            const auto languageIntent = m_pendingLanguageIntent;
+            const auto languageGeneration =
+                m_pendingLanguageContextGeneration;
+            const auto languageScope = m_pendingLanguageScope;
+            const auto languageName = m_pendingLanguageName;
+            m_languageDeadline->stop();
+            m_pendingLanguageIntent =
+                m_pendingLanguageContextGeneration = 0;
+            m_pendingLanguageScope.clear();
+            m_pendingLanguageName.clear();
+            m_languageSelectionBlocked = true;
+            m_languageSelectionError = error;
             const auto specialCharacterIntent = m_pendingSpecialCharacterIntent;
             const auto specialCharacterGeneration =
                 m_pendingSpecialCharacterContextGeneration;
@@ -485,6 +517,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (listActionIntent)
               emit listActionFinished(epoch, listActionGeneration,
                                       listActionCommand, false, error);
+            if (languageIntent)
+              emit languageSelectionFinished(
+                  epoch, languageGeneration, languageScope, languageName,
+                  false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -798,6 +834,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit listActionFinished(epoch, generation, uno,
                                     applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::languageSelectionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &scope, const QString &language, bool applied,
+                 const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingLanguageIntent ||
+                generation != m_pendingLanguageContextGeneration ||
+                scope != m_pendingLanguageScope ||
+                language != m_pendingLanguageName)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed language-selection result");
+            m_languageDeadline->stop();
+            m_pendingLanguageIntent =
+                m_pendingLanguageContextGeneration = 0;
+            m_pendingLanguageScope.clear();
+            m_pendingLanguageName.clear();
+            m_languageSelectionError = m_error = problem;
+            m_languageSelectionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm");
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit languageSelectionFinished(
+                epoch, generation, scope, language,
+                applied && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -1592,6 +1660,7 @@ void DocumentSession::resetDocument() {
   m_caret = {};
   m_pageStatus.clear();
   m_wordCountStatus.clear();
+  m_languageStatus.clear();
   m_title.clear();
   m_path.clear();
   m_engineInitialized = false;
@@ -1679,6 +1748,12 @@ void DocumentSession::resetDocument() {
   m_pendingListActionCommand.clear();
   m_listActionError.clear();
   m_listActionBlocked = false;
+  m_languageDeadline->stop();
+  m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
+  m_pendingLanguageScope.clear();
+  m_pendingLanguageName.clear();
+  m_languageSelectionError.clear();
+  m_languageSelectionBlocked = false;
   m_specialCharacterDeadline->stop();
   m_pendingSpecialCharacterIntent =
       m_pendingSpecialCharacterContextGeneration = 0;
@@ -1965,6 +2040,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (isListActionCommand(uno)) {
     m_listActionError = m_error =
         "Use the typed list-action API; raw list mutation is unavailable";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:LanguageStatus") {
+    m_languageSelectionError = m_error =
+        "Use the typed language-selection API; raw mutation commands are unavailable";
     emit changed();
     return;
   }
@@ -2639,6 +2720,65 @@ bool DocumentSession::applyListAction(const QString &uno, quint64 expectedEpoch,
       [this, uno, context, cursor, anchor, generation, epoch, intent] {
         m_engine->applyListAction(uno, context, cursor, anchor, generation,
                                   epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::setLanguage(const QString &scope,
+                                  const QString &language,
+                                  quint64 expectedEpoch,
+                                  quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_languageSelectionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (languageArgument(scope, language).isEmpty())
+    return reject("Unsupported language selection");
+  if (scope == "Current" &&
+      m_languageStatus == languageStatusForName(language))
+    return reject("The current selection already uses this language");
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !languageSelectionAvailable())
+    return reject(
+        "Language selection requires the current writable text context; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor, anchor = m_contextAnchor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingLanguageIntent = reservation;
+  m_pendingLanguageContextGeneration = generation;
+  m_pendingLanguageScope = scope;
+  m_pendingLanguageName = language;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingLanguageIntent != reservation)
+    return false;
+  m_pendingLanguageIntent = intent;
+  m_languageSelectionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingLanguageIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingLanguageIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingLanguageIntent = m_pendingLanguageContextGeneration = 0;
+      m_pendingLanguageScope.clear();
+      m_pendingLanguageName.clear();
+      m_languageSelectionError = m_error =
+          "The document context changed before language selection was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_languageDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, scope, language, context, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->setLanguage(scope, language, context, cursor, anchor,
+                              generation, epoch, intent);
       });
   return true;
 }
@@ -3679,6 +3819,14 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
                                                    : m_wordCountStatus;
       if (next != status) {
         status = next;
+        emit changed();
+      }
+    }
+    if (i > 0 && uno == ".uno:LanguageStatus") {
+      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const auto next = isBoundedLanguageStatus(value) ? value : QString();
+      if (next != m_languageStatus) {
+        m_languageStatus = next;
         emit changed();
       }
     }

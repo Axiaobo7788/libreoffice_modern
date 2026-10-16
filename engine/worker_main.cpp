@@ -175,6 +175,16 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"uno", uno}, {"applied", applied}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::languageSelectionResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  const QString &scope, const QString &language, bool applied,
+                  const QString &error) {
+          send(lm::Message::LanguageSelectionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"scope", scope}, {"language", language},
+                {"applied", applied}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::specialCharacterResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &symbols, const QString &fontName,
@@ -486,6 +496,15 @@ int main(int argc, char **argv) {
                 worker->applyListAction(
                     data.value("uno").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::SetLanguage:
+                worker->setLanguage(
+                    data.value("scope").toString(),
+                    data.value("language").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

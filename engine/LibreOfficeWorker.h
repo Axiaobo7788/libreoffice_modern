@@ -44,6 +44,9 @@ public:
   void applyListAction(const QString &uno, const QString &expectedText,
                        int cursor, int anchor, quint64 contextGeneration,
                        quint64 epoch, quint64 intent);
+  void setLanguage(const QString &scope, const QString &language,
+                   const QString &expectedText, int cursor, int anchor,
+                   quint64 contextGeneration, quint64 epoch, quint64 intent);
   void insertSpecialCharacter(const QString &symbols, const QString &fontName,
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
@@ -144,6 +147,9 @@ signals:
   void listActionResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, QString uno, bool applied,
                         QString error);
+  void languageSelectionResult(quint64 epoch, quint64 intent,
+                               quint64 contextGeneration, QString scope,
+                               QString language, bool applied, QString error);
   void specialCharacterResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString symbols,
                               QString fontName, bool inserted, QString error);
@@ -251,6 +257,14 @@ private:
   bool m_listBulletObserved = false, m_listNumberingObserved = false;
   bool m_listBullet = false, m_listNumbering = false;
   QTimer *m_listActionDeadline = nullptr;
+  void finishLanguageSelection(const QString &error = {});
+  QString m_languageScope, m_languageName, m_nativeLanguageStatus;
+  quint64 m_languageIntent = 0, m_languageContextGeneration = 0;
+  int m_languageUndoBefore = -1, m_languageCursorBefore = -1;
+  int m_languageSelectionBefore = -1;
+  QByteArray m_languageParagraphBefore;
+  bool m_languageStatusObserved = false;
+  QTimer *m_languageDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

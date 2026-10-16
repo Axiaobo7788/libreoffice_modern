@@ -225,6 +225,26 @@ for name, readonly in [('text case validation.odt', False),
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# A bounded Latin/CJK language-selection fixture.  The Latin tokens do not
+# carry direct language formatting, so Writer's pinned en-US profile provides
+# an observable baseline while Paragraph_ and Default_ can still mutate the
+# surrounding text through the real LanguageStatus contract.
+language_content = format_content[:format_content.index('<office:body>')] + '''<office:body><office:text>
+<text:p text:style-name="Uniform">MiXeD 中文 LinkText SUF</text:p>
+<text:p text:style-name="Other">UNSELECTED SECOND 中文</text:p>
+</office:text></office:body></office:document-content>'''
+for name, readonly in [('language selection.odt', False),
+                       ('readonly language selection.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', language_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # A collapsed insertion paragraph followed by explicit outline headings proves
 # Writer's default Table of Contents contract without relying on UI fixtures or
 # user documents. text:outline-level is the ODF source of truth consumed by the

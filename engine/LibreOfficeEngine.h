@@ -44,6 +44,9 @@ public:
   void applyListAction(const QString &uno, const QString &expectedText,
                        int cursor, int anchor, quint64 contextGeneration,
                        quint64 epoch, quint64 intent);
+  void setLanguage(const QString &scope, const QString &language,
+                   const QString &expectedText, int cursor, int anchor,
+                   quint64 contextGeneration, quint64 epoch, quint64 intent);
   void insertSpecialCharacter(const QString &symbols, const QString &fontName,
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
@@ -144,6 +147,9 @@ signals:
   void listActionResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, QString uno, bool applied,
                         QString error);
+  void languageSelectionResult(quint64 epoch, quint64 intent,
+                               quint64 contextGeneration, QString scope,
+                               QString language, bool applied, QString error);
   void specialCharacterResult(quint64 epoch, quint64 intent,
                               quint64 contextGeneration, QString symbols,
                               QString fontName, bool inserted, QString error);

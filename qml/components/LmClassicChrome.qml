@@ -36,11 +36,26 @@ Rectangle {
         return result
     }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:SetLanguageSelectionMenu") return languageScopeEntry(entry, "Current")
+        if (entry.uno === ".uno:SetLanguageParagraphMenu") return languageScopeEntry(entry, "Paragraph")
+        if (entry.uno === ".uno:SetLanguageAllTextMenu") return languageScopeEntry(entry, "Default")
         if (entry.uno !== ".uno:InsertFieldCtrl") return entry
         return {uno: entry.uno, label: entry.label, separator: entry.separator,
                 visible: entry.visible, registryId: entry.registryId,
                 order: entry.order, attributes: entry.attributes,
                 children: FieldPopup.items}
+    }
+    function languageScopeEntry(entry, scope) {
+        return {uno: entry.uno, label: entry.label, separator: false,
+                visible: entry.visible, registryId: "", order: entry.order,
+                attributes: entry.attributes, children: languageEntries(scope)}
+    }
+    function languageEntries(scope) {
+        return [
+            {uno: ".uno:LanguageStatus", label: "English (USA)", visible: true, separator: false, registryId: "", menuId: "language-" + scope + "-English-USA", languageScope: scope, languageName: "English (USA)"},
+            {uno: ".uno:LanguageStatus", label: "French (France)", visible: true, separator: false, registryId: "", menuId: "language-" + scope + "-French-France", languageScope: scope, languageName: "French (France)"},
+            {uno: ".uno:LanguageStatus", label: "Chinese (simplified)", visible: true, separator: false, registryId: "", menuId: "language-" + scope + "-Chinese-simplified", languageScope: scope, languageName: "Chinese (simplified)"}
+        ]
     }
     function resolveEntries(items) {
         const result = []
@@ -52,8 +67,8 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
-    function available(entry) { return supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready) }
+    function supported(entry) { return entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
+    function available(entry) { return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready) }
     function glyph(entry) {
         if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
         const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
@@ -61,6 +76,17 @@ Rectangle {
     }
     function activate(entry) {
         if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; return }
+        if (entry.languageName !== undefined) {
+            const epoch = documentSession.documentEpoch
+            const generation = documentSession.textContextGeneration
+            returnToDocument = true
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch && documentSession.textContextGeneration === generation)
+                    documentSession.setLanguage(entry.languageScope, entry.languageName, epoch, generation)
+            }
+            referenceMenu.close()
+            return
+        }
         if (!referenceMenu.visible) {
             if (entry.registryId) commandRegistry.trigger(entry.registryId)
             else if (entry.uno === ".uno:AddDirect") newDocumentRequested()
@@ -227,11 +253,15 @@ Rectangle {
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     required property var modelData
-                    objectName: "classic-menu-entry-" + (modelData.registryId || modelData.uno)
+                    objectName: "classic-menu-entry-" + (modelData.menuId || modelData.registryId || modelData.uno)
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
-                    checked: command ? command.checked : false
-                    Accessible.checkable: command ? command.checkable : false
+                    checked: modelData.languageName !== undefined && modelData.languageScope === "Current"
+                        ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
+                        : command ? command.checked : false
+                    Accessible.checkable: modelData.languageName !== undefined
+                        ? modelData.languageScope === "Current"
+                        : command ? command.checkable : false
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activate(modelData)
