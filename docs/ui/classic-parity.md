@@ -328,6 +328,37 @@ This remains paragraph-style creation v1. Character/list/page style creation, Ed
 style manager, localized display mapping and complex/protected selections are **DEFERRED / PARTIAL**;
 complete Classic and Writer are not claimed.
 
+Source `5409161` completes a bounded real paragraph-family Styles sidebar and typed deletion slice.
+LibreOffice 25.8.3.2 `StyleList.cxx`, `templdlg.cxx`, `templatepanel.ui` and
+`stylecontextmenu.ui` establish family selection, list activation and the New/Edit/Hide/Show/Delete
+context-menu structure. Qt now shows the live paragraph-style catalogue rather than fixture rows;
+single-click selects, Enter/Space applies through the existing typed StyleApply path, and the row
+context menu exposes verified New and Delete while Edit remains disabled.
+
+The Delete path uses `.uno:DeleteStyle` with `Param:string` and paragraph `Family:short=2`, guarded
+by exact document epoch, catalogue generation, writable native context and one pending operation.
+Success requires the target to disappear from a fresh catalogue, native Undo history to advance and
+Redo to clear. The built-in `Title` no-op stays clean. Real tests cover raw/stale/missing/readonly
+rejection, Undo/Redo, dirty, save/reopen, helper disconnect/restart and an independent ODF oracle.
+The public catalogue does not expose `IsUserDefined` or `IsUsed`; the UI therefore confirms every
+deletion and warns that paragraphs may be reassigned instead of guessing metadata.
+
+Four related native style workflows pass **6/6**; four QML workflows pass separately **3/3** each;
+Shared Core Smoke passes **11/11**. The first full registered run was **21/22**, retaining an obsolete
+scale fixture assumption after production Styles replaced the fixture. Moving the 50,000-row fixture
+to Models & scale Lab then passed the target **3/3**, full Architecture Runtime **2/2**, and final
+Design Safety plus compiled smoke **3/3**. Three real 1440×900 software DPR1 application captures
+cover ready/deleted/readonly with zero reported QML warnings. Offscreen synthetic double-click did
+not reliably trigger the delegate; production double-tap remains present, while pointer selection +
+keyboard apply and the actual right-click deletion path are verified. This testing limitation is
+**DEFERRED P2** rather than presented as mouse-double-click proof.
+
+Edit Style opens Core's generic `TemplateDialog2`, but public LOK exposes no bounded property action
+transport that Qt can verify; it is **PARKED**. Other style families, filters, Hide/Show, preview,
+localized display mapping and the complete manager remain **PARTIAL / DEFERRED**. Select, Update,
+New, Delete and the real paragraph list form the bounded ordinary-user paragraph-style Product Batch;
+complete Classic and Writer remain **PARTIAL**.
+
 ### Native list-level indent slice — 2026-10-12
 
 Source `0a8c3b3` connects original IncrementIndent/DecrementIndent entries only when

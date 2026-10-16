@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `9bce4343fa28a6969c33986a8c460417c73ad6d3` |
+| origin/main | `7c7ace38cc32429d8ad4ca9954b0bf1759241c76` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,24 +22,24 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`0a61a16c3438df2c0dfaaee7fb73f96841cdc830`；产品实现提交为
+最新验证应用 source：`5409161cc7cc92b5d4067b6d23af7110ba2e2023`。它在原有 paragraph-style
+select/update/new typed workflow 上增加真实 Styles sidebar 与 typed Delete Style；详细产品、安全边界与
+官方依据见下方 Active Milestone。相关 native style workflow **6/6**，隔离 QML style workflow 四次各
+**3/3**，Shared Core Smoke **11/11**。首次 registered CTest **21/22** 保留旧 `stylesList` fixture location
+失败；修正 fixture 所属后目标 **3/3**、完整 Architecture Runtime **2/2**，最终 Design Safety + compiled
+smoke **3/3**。这套组合覆盖当前改动影响的注册 scope，但不是一次最终 source 的单体 **22/22**；旧失败
+没有被抹除。最新验证记录：
+`.local/style-manager-feature-2026-10-17/exact-5409161/verification.json`（SHA256
+`f78d7529f1db57561b1a050426b7a185fbfd9b309b908175b2edbc676e12a545`）。本 checkpoint hosted Static
+quality 在 push 前 **NOT RUN**；Repository Health 为 **HEALTHY**，历史 Save As 与 incubation warning
+qualification 均继续保留。
+
+上一验证应用 source：`0a61a16c3438df2c0dfaaee7fb73f96841cdc830`；产品实现提交为
 `fb5ccf4053ebb550835502d254810dc036a0b124`，后继只同步官方新增 slot 的焦点顺序测试。它把 paragraph-family
 `.uno:StyleNewByExample` 接入 typed application/helper API、原 Classic Formatting `New` 按钮、Styles
-menu 与有界名称对话框；参数固定为 `Param:string` + `Family:short=2`。只有 writable collapsed caret、
-observed native paragraph style、exact epoch/text generation、fresh unique catalogue name 和单一 pending
-满足时才发送；raw UNO、duplicate、stale、mixed 与 readonly 均拒绝且不污染 dirty/history。
-
-真实 Core 对创建返回 `success=false`，且受控 fixture 的 Undo count 增加 3；应用不猜单步内部实现，改以
-精确 live catalogue 名称、history 前进和 Redo 清零确认 mutation。真实创建、Undo/Redo、dirty、三阶段
-save/reopen、helper kill/restart 与独立 ODF oracle 通过。Writer Formatting **99/99**，Shared Core Smoke
-**11/11**。首次 exact registered CTest **21/22** 保留长期 PARKED Save As picker 和新增官方 New slot 后的
-旧焦点顺序断言；后者同步后受影响场景 **4/4**。一次有理由的 test-sync exact gate 随后自然通过
-CTest **22/22**（1101.39s）、Design Lab DPR1/DPR2 各 **126/126**、各 618 captures、零 QML warning；
-没有 retry-until-green，旧负例索引继续保留。最新验证记录：
+menu 与有界名称对话框；完整证据位于
 `.local/style-new-preflight-2026-10-16/exact-0a61a16/verification.json`（SHA256
-`5e9f93c515b1b261b0510b7e87e18e37f7743da9ec9f2639e0212aa47b01d042`）。本 checkpoint hosted
-Static quality 在 push 前 **NOT RUN**；Repository Health 为 **HEALTHY**，历史 Save As PARKED 状态不因
-本次未复现而清除。
+`5e9f93c515b1b261b0510b7e87e18e37f7743da9ec9f2639e0212aa47b01d042`）。
 
 上一验证应用 source：`11c40e49794368ceccf99a9f6f434158ec710334`；产品实现提交为
 `75886ab5a2f3e17f1438237bc5978cbca8772e46`，后继只同步原 Classic toolbar 的相邻焦点顺序测试。
@@ -239,6 +239,32 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer style management becomes genuinely usable（PARTIAL）。**
 
+**刚完成 Feature：Paragraph Styles sidebar + Delete Style bounded v1 DONE。** application source
+`5409161` 把 Classic Styles deck 从样例列表替换为真实 paragraph-style catalogue；单击选择、Enter/Space
+应用、右键菜单、确认对话框和 readonly disabled/Accessible 状态均连接现有 typed style workflow。新增
+`.uno:DeleteStyle` typed application/helper API 使用官方 `Param:string`、`Family:short=2`，以 exact epoch、
+catalogue generation、writable context、single pending、fresh catalogue 与 native history 防护；只有目标从
+新 catalogue 消失、Undo 前进且 Redo 清零才确认删除。内置 `Title` 的 native no-op 返回失败并保持 clean，
+helper disconnect/restart、caller/worker timeout、raw UNO 拒绝、Undo/Redo、dirty、save/reopen 和独立 ODF
+oracle 均通过。public LOK 不提供 `IsUserDefined` / `IsUsed`，因此 UI 对所有候选保守确认，并明确提示已使用
+样式可能使段落重新分配；没有把名字目录伪装成完整 metadata。
+
+相关四个 native style workflow **6/6**，四个 QML workflow 分别隔离运行均 **3/3** 且无 teardown
+warning；同进程组合 **6/6** 但保留一次既有 Qt incubation teardown warning。Shared Core Smoke
+**11/11**。首次 registered CTest **21/22** 的唯一失败是旧 `stylesList` fixture 仍假设它位于生产 Sidebar；
+该负例保留。fixture 移入 Models & scale Lab 后，目标函数 **3/3**、完整 Architecture Runtime **2/2**，最终
+Design Safety + compiled Design Lab smoke **3/3**。这组组合证据覆盖全部注册 scope，但没有把它写成一次
+最终 source 的单体 **22/22**。三张 1440×900 software DPR1 实际应用截图覆盖 ready/deleted/readonly，
+report 零 QML warning，Codex 已检查；合成 offscreen double-click 不可靠，生产 `TapHandler` 双击保留，
+mouse selection + keyboard apply 与实际 right-click deletion 已验证，synthetic double-click 记为 **DEFERRED P2**。
+
+固定 25.8.3.2 的 `StyleList.cxx`、`templdlg.cxx`、`templatepanel.ui` 与 `stylecontextmenu.ui` 证明官方
+paragraph family list、row activation、New/Update 与 New/Edit/Hide/Show/Delete context menu 结构。
+Edit Style 的真实命令只打开通用 `TemplateDialog2`，public LOK 没有可验证的 bounded property mutation/action
+transport，因此为 **PARKED**；character/list/frame/page/table families、filter、hide/show、preview、localized
+display mapping 与完整 manager 继续 **PARTIAL / DEFERRED**。select/update/new/delete 现在组成普通 paragraph
+style management v1 Product Batch；固定 Reviewer 复核为 **REVIEW_PENDING**，不阻塞独立 READY 工作。
+
 **刚完成 Feature：New Style from Selection bounded paragraph-style v1 DONE。** application source
 `fb5ccf4`、test sync `0a61a16` 使用官方 `.uno:StyleNewByExample` 的 `Param:string` 与
 `Family:short=2` contract，连接原 Formatting toolbar `New` 和 Styles menu。真实 Core 的命令回执
@@ -262,10 +288,9 @@ readonly、raw/stale/mixed rejection、helper kill/restart、mouse/Space/focus/A
 保留失败后排除该单函数的 qualified DPR2 **125/125**、615 captures、零 QML warning。targeted software
 DPR2 **3/3**、三张 2880×1800 capture、report 零 QML warning；Codex 已检查 applied 图。ignored
 verification SHA256 为 `ce264d3e8c8ba9e1e9d44fbaad7e7b6c4b1bb34ec1662f2a29347bb49fe1b364`。
-Paragraph style select/update/new 现组成 bounded ordinary-user Product Batch；完整 Style management 仍
-**PARTIAL**。下一 READY 是 `.uno:EditStyle` 的 official-source + pinned-runtime contract preflight；必须先
-证明 target、dialog/action transport、readonly/history/save 边界，不能从命令名称或 VCL dialog 猜 Qt API。
-该 Product Batch 的固定 Reviewer 复核为 **REVIEW_PENDING**；它不阻塞独立 machine-actionable 工作。
+Paragraph style select/update/new 已由上方真实 Sidebar/Delete 切片扩展为 bounded ordinary-user Product
+Batch；完整 Style management 仍 **PARTIAL**。Edit Style 的 official/native preflight 已完成并按上方理由
+**PARKED**，不能从命令名称或 VCL dialog 猜 Qt API。
 
 **刚完成 Milestone：Writer table formatting becomes genuinely usable（bounded current-cell machine v1 / complete PARTIAL）。**
 Borders、Cell Background 与 Vertical Alignment 已组成普通 current-cell Table Properties workflow；随后
@@ -699,9 +724,9 @@ Classic Table Properties 入口。当前 cell/mixed state 等 90→95 边界均�
 Classic visual-reference preflight 是 Human 插入的 maintenance；随后 Optimal/Minimal sizing、Number Format、
 Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker。继续深挖同一 table property 家族的
 收益低于新 workstream 0→70，因此 Table formatting bounded machine v1 在 current-cell Properties batch 后
-退出，切换到 **Writer style management**；paragraph style select/update/new bounded v1 已闭合，最高产品
-READY 为 Edit Style official/native contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+退出，切换到 **Writer style management**；paragraph style select/update/new/delete 与真实 Styles sidebar
+bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
-保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时继续 Style
-management READY，不阻塞产品开发。完整 Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
+保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
+独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。
