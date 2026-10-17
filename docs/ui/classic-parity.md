@@ -1519,8 +1519,34 @@ Formatting / Design Lab 分别 **5/5** / **5/5**。ignored 索引为
 `.local/toc-update-preflight-2026-10-17/exact-ad4c28a/verification.json`（SHA256
 `83c79bdf41adc7f37d8609979902ba638cf611830e278c7bf277c3955f7a81df`）。
 
-高级索引类型/选项、edit/removal 和复杂/保护上下文仍 **DEFERRED / PARTIAL**；
-本切片不宣称完整 index management、Classic 或 Writer。
+高级索引类型/选项、edit 和复杂/保护上下文仍 **DEFERRED / PARTIAL**；current removal 的独立有界实现
+见下文；本切片不宣称完整 index management、Classic 或 Writer。
+
+### Current Table of Contents removal — bounded v1（2026-10-17）
+
+产品 source `aab1307ce8a10f29f251c3b37fb4758ae9b42b81` 将官方 current-TOC text context menu
+中 Update/Edit 后的 `.uno:RemoveTableOf` 无参数命令接入 typed 删除 API。固定 25.8.3.2
+`swriter.sdi` 与 Writer handler 证明它删除 current TOX；该命令自身不发布 state，因此应用复用同一
+current-index context 的 `.uno:UpdateCurIndex` enabled state，并结合独立 paragraph/caret/collapsed
+selection/readonly identity。官方来源记录、命令顺序和 Registry identity 没有因呈现层实现而改写。
+
+session/helper 双层要求 current epoch/context generation、可写 native view、observed current-index state
+和单一 pending。Core 对真实 mutation 仍返回 `success=false`，command receipt 不是 authority；只有 callback
+退出后 exact Undo `+1` 才确认删除。unchanged rejection 撤回本操作预标记；歧义、timeout、transport loss
+与 late result 持续保护 dirty。generic raw UNO、readonly、stale context 和 duplicate request 均被拒绝，
+helper SIGKILL/restart 后 in-flight 状态可恢复。
+
+真实受控 ODT 的 live current TOC 已删除，独立 oracle 验证 removed/redone 文件无 TOC，baseline/undone
+文件仍有 TOC；Undo/Redo、dirty、save/reopen、readonly bytes unchanged 均通过。原 Classic context-menu
+mouse/keyboard、focus restore、Accessible name/state 和 readonly disabled 也已通过。registered CTest
+**22/23**，Writer Formatting **109/109**；唯一失败仍是长期 PARKED/HUMAN Save As picker。最终
+test-sync `ea8b461` 排除该单函数的完整 DPR1/DPR2 Design Lab 各 **136/136**、各 639 PNG；Shared
+Core Smoke 11 项全部通过。`DelegateModel::cancel` 销毁期 warning、较早的 palette-test 失败和两次
+DPR2 fixture 操作错误继续保留为负证据。ignored
+索引为 `.local/toc-removal-feature/exact-ea8b461/verification.json`（SHA256
+`29289b4eb6a2f67a0e47b70f42c24e12707762eac36b9d41ff8b2eda0a6a00c8`）。current TOC
+Edit/Rename、高级 index options/types 和复杂/保护上下文继续 **PARTIAL / DEFERRED**；本切片不宣称完整
+index management、Classic 或 Writer。
 
 ### Formula Object — bounded v1（2026-10-16）
 

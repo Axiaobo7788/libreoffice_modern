@@ -22,6 +22,30 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
+最新验证应用 source：`ea8b4618b838147adbe5c921b461a4519ee02bb1`；产品实现为
+`aab1307ce8a10f29f251c3b37fb4758ae9b42b81`，相邻 command-palette 精确匹配排序修复为
+`3ac8fe1e4195c8e99731244bb19bdfd858431d49`；其中应用实现 source 为
+`00c97de42454da0ce8dcd2f3981ffca0dd1f1d04`。官方 current-TOC context menu 的无参数
+`.uno:RemoveTableOf` 已接入 typed 删除 API：复用 `.uno:UpdateCurIndex` 的真实 current-index
+state，只允许 current epoch/context、可写 collapsed native cursor、observed enabled 和单一 pending。
+Core 对真实删除仍返回 `success=false`，因此只有 callback 退出后 exact Undo `+1` 才确认 mutation；
+generic raw UNO、readonly、stale/late、重复请求和 helper disconnect/restart 均不能越过双层 guard。
+真实受控 ODT 已验证 TOC 删除、Undo/Redo、dirty、save/reopen 和内容 oracle；原 Classic context-menu
+mouse/keyboard/focus/Accessible 及 readonly disabled 也已闭合。
+
+registered CTest **22/23**（1229.02s）；Writer Formatting **109/109**（738.52s），其余 21 suite
+通过，唯一长期已知失败仍是 PARKED/HUMAN Save As picker。该轮 Design Lab 使用旧 test binary 暴露
+palette 排序旧预期及其后续 picker 污染；在 test-only `ea8b461` 重新 build 后，排除同一已登记 Save As
+函数的完整 DPR1/DPR2 Design Lab 各 **136/136**（400.68s / 457.36s）、各 639 PNG。三张实际 TOC
+图片覆盖 mouse、keyboard 与 readonly；Shared Core Smoke **VERIFIED**（Foundation 5/5、Validation 3/3、
+Design 3/3）。首次 DPR2 漏传 fixture 与第二次误选非多页 fixture 的失败日志均保留；第三次使用受控多页
+fixture 后通过，没有覆盖前两次负证据。
+`DelegateModel::cancel` 销毁期 warning 继续保留，不能声称 warning-free。最新验证记录：
+`.local/toc-removal-feature/exact-ea8b461/verification.json`（SHA256
+`29289b4eb6a2f67a0e47b70f42c24e12707762eac36b9d41ff8b2eda0a6a00c8`）。完整 index
+management / Classic / Writer 继续 **PARTIAL**；hosted exact-head CI 在本状态提交 push 前
+**NOT RUN**。
+
 最新验证应用 source：`ad4c28ab99cba87c02fd482bd6e871528f7f0ae7`。它将官方
 Tools > Update > Update Index 的无参数 `.uno:UpdateCurIndex` 接入 typed current-TOC API；
 只有 current epoch/context、可写 collapsed native cursor、observed enabled 与 exact Undo `+1`
@@ -363,13 +387,15 @@ rollback、restart 和 packaged-runtime 证据时恢复。ignored 结果：
 `913842b88a6bfada7616b1dfad825684eccfc65863f0cace08916348012e769a`）。`SpellingAndGrammarDialog`
 的 JSDialog lifecycle/action 继续作为独立 **DEFERRED**，不与此 view toggle 混为一个 Feature。
 
-current TOC update bounded v1 已按上方 exact source 闭合。重新比较不依赖
-Human/device/external service 的 READY 后，下一最高价值方向为 **current TOC
-edit / removal official-native contract preflight**：先从固定 25.8.3.2 源码和实际 Classic context
-确定入口、真实 UNO identity、state 与 target 语义，再用受控 TOC 验证 history/
-readonly/save/reopen。不从名称猜命令，不用保存后 ODT parser 冒充 live target。若 edit
-仅能打开 VCL dialog 且无受支持的 action transport，精确 PARKED edit 而继续独立的
-removal 证据路径。
+current TOC update 与 removal bounded v1 已按上方 exact source 闭合。重新比较不依赖
+Human/device/external service 的 READY 后，下一最高价值方向为 **current TOC Edit/Rename bounded
+workflow**。既有 official/native preflight 已证明 `.uno:EditCurIndex` 打开真实 `TocDialog`；title
+输入事件是 `{"id":"title","type":"edit","cmd":"change","data":"Example Contents"}`，确认事件是
+`{"id":"ok","type":"responsebutton","cmd":"click","data":"1"}`。普通 writable current TOC 已观察到
+exact Undo `+1`、save/reopen 与 Undo/Redo；cancel 是 no-op，readonly 不开 dialog 且不修改。
+实现必须继续闭合 native dialog identity/lifecycle、epoch/context、timeout/cancel、helper failure、dirty/history
+和原 Classic 入口，不能把 dialog fixture 或保存后 ODT 解析冒充 live target。高级 index 类型、选项、
+protected/复杂上下文继续 **DEFERRED**。
 
 **刚完成 Milestone：Writer content import becomes genuinely usable（bounded ODT machine v1 / complete
 PARTIAL）。** `.uno:InsertDoc` 的官方 `Name:string`、私有 snapshot、安全输入边界、真实 content/history/
@@ -906,8 +932,9 @@ bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKE
 source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary paragraph layout typed contract，
 避免在相邻 view toggle 上形成 easy-task bias。Paragraph layout preflight 已因 current/mixed state 缺失
 PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
-`.uno:InsertDoc` bounded ODT import v1 也已闭合，当前转向 `.uno:SpellOnline` automatic spellcheck
-contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+`.uno:InsertDoc` bounded ODT import v1 也已闭合，`.uno:SpellOnline` preflight 已按上方进入 runtime-profile
+lifecycle PARKED。current TOC update/removal bounded v1 现已闭合，下一最高 machine-actionable READY 是
+current TOC Edit/Rename 的真实 native-dialog workflow。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
