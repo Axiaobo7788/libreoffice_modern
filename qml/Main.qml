@@ -27,6 +27,15 @@ LmApplicationWindow {
     property bool allowWindowClose: false
     property string protectionError: ""
     property double pendingNewFocusEpoch: -1
+    Component.onCompleted: LmTheme.language = uiLanguage.locale === "zh_CN" ? "zh" : "en"
+    Connections {
+        target: uiLanguage
+        function onLocaleChanged() {
+            // Compatibility bridge while older bounded bilingual call sites
+            // migrate to the Qt catalogue incrementally.
+            LmTheme.language = uiLanguage.locale === "zh_CN" ? "zh" : "en"
+        }
+    }
     property QtObject saveAsDialog: null
     readonly property bool saveAsOpen: saveAsDialog !== null && saveAsDialog.visible
     property QtObject pdfExportDialog: null
@@ -586,7 +595,7 @@ LmApplicationWindow {
                 Item { Layout.fillWidth: true }
                 LmButton { text: "⌕"; Accessible.name: LmTheme.tr("Command palette", "命令搜索"); onClicked: palette.open() }
                 LmButton { visible: !root.phone; text: "◐"; Accessible.name: LmTheme.tr("Toggle dark mode", "切换深色模式"); onClicked: { const targetDark = !LmTheme.effectiveDark; LmTheme.colorMode = targetDark ? 1 : 0; LmTheme.dark = targetDark } }
-                LmButton { text: "⚙"; Accessible.name: LmTheme.tr("Appearance", "外观"); onClicked: appearance.open() }
+                LmButton { objectName: "appearanceButton"; text: "⚙"; Accessible.name: qsTr("Appearance"); onClicked: appearance.open() }
             }
         }
         LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onCloseDocumentRequested: documentSession.close(); onFormattingCompleted: document.forceActiveFocus() }
@@ -599,7 +608,7 @@ LmApplicationWindow {
             LmButton { text: root.phone ? LmTheme.tr("Scale", "规模") : LmTheme.tr("Models & scale", "模型与规模"); checked: root.scaleMode; visible: !root.phone || !root.designMode; onClicked: { root.scaleMode = true; root.designMode = false } }
             Item { Layout.fillWidth: true }
             LmButton { text: root.phone ? "☰" : LmTheme.tr("Inspector", "检查器"); Accessible.name: LmTheme.tr("Inspector", "检查器"); checked: root.inspectorOpen; onClicked: { if (root.phone || root.tablet) inspectorDrawer.open(); else root.inspectorOpen = !root.inspectorOpen } }
-            LmButton { text: LmTheme.tr("About", "关于"); visible: !root.phone; onClicked: about.open() }
+            LmButton { objectName: "aboutButton"; text: qsTr("About"); visible: !root.phone; onClicked: about.open() }
         }
         Loader { Layout.fillWidth: true; active: root.layoutMode === 1; visible: active && !root.designMode && !root.scaleMode; sourceComponent: LmCommandBar { narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() } }
         LmNotification {
@@ -645,7 +654,7 @@ LmApplicationWindow {
         LmStatusBar {
             objectName: "statusBar"
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
-            status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : LmTheme.tr("Foundation validation", "基础验证")
+            status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : qsTr("Foundation validation")
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             languageStatus: documentSession.ready ? documentSession.languageStatus : ""
@@ -1874,7 +1883,7 @@ LmApplicationWindow {
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
     LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
-        id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: LmTheme.tr("Appearance", "外观"); width: Math.min(440, root.width - 32)
+        id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: qsTr("Appearance"); width: Math.min(440, root.width - 32); standardButtons: Dialog.NoButton
         ColumnLayout {
             width: parent.width
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Layout: ", "布局：") + (root.layoutMode === 0 ? "Classic Reference" : "Modern experiment"); onClicked: root.layoutMode = 1 - root.layoutMode }
@@ -1882,8 +1891,13 @@ LmApplicationWindow {
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Density: ", "密度：") + [LmTheme.tr("Compact", "紧凑"), LmTheme.tr("Standard", "标准"), LmTheme.tr("Touch", "触控")][LmTheme.density]; onClicked: LmTheme.density = (LmTheme.density + 1) % 3 }
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("Color: ", "配色：") + (LmTheme.colorMode === 2 ? LmTheme.tr("Follow system", "跟随系统") : LmTheme.effectiveDark ? LmTheme.tr("Dark", "深色") : LmTheme.tr("Light", "浅色")); onClicked: LmTheme.colorMode = (LmTheme.colorMode + 1) % 3 }
             LmButton { Layout.fillWidth: true; text: LmTheme.tr("High contrast", "高对比度"); checked: LmTheme.highContrast; onClicked: LmTheme.highContrast = !LmTheme.highContrast }
-            LmButton { Layout.fillWidth: true; text: "Language: " + (LmTheme.language === "en" ? "English" : "中文"); onClicked: LmTheme.language = LmTheme.language === "en" ? "zh" : "en" }
+            LmButton {
+                objectName: "uiLanguageButton"; Layout.fillWidth: true
+                text: qsTr("Language: %1").arg(uiLanguage.locale === "zh_CN" ? "中文" : "English")
+                onClicked: uiLanguage.setLocale(uiLanguage.locale === "zh_CN" ? "en" : "zh_CN")
+            }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; text: LmTheme.tr("System Native is a platform research target. This lab uses semantic skins on the Qt Basic foundation.", "System Native 是平台研究目标。本实验室在 Qt Basic 基础上切换语义皮肤。") }
+            LmButton { objectName: "appearanceAccept"; Layout.fillWidth: true; text: qsTr("OK"); onClicked: appearance.close() }
         }
     }
     LmDialog {

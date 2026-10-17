@@ -1,6 +1,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "ui/UiLanguageController.h"
 #include <QAccessible>
 #include <QClipboard>
 #include <QDBusInterface>
@@ -39,6 +40,7 @@ class ValidationTests : public QObject {
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
   std::unique_ptr<QQmlApplicationEngine> engine;
+  std::unique_ptr<lm::UiLanguageController> uiLanguage;
   QQuickWindow *window = nullptr;
   lm::ModernDocumentView *view = nullptr;
   QString document, evidence;
@@ -151,7 +153,9 @@ private slots:
     commands = std::make_unique<lm::CommandRegistry>(session.get());
     search = std::make_unique<lm::CommandSearchModel>(commands.get());
     engine = std::make_unique<QQmlApplicationEngine>();
+    uiLanguage = std::make_unique<lm::UiLanguageController>(engine.get());
     auto *c = engine->rootContext();
+    c->setContextProperty("uiLanguage", uiLanguage.get());
     c->setContextProperty("documentSession", session.get());
     c->setContextProperty("commandRegistry", commands.get());
     c->setContextProperty("commandSearchModel", search.get());
@@ -1074,6 +1078,7 @@ private slots:
     if (f.open(QIODevice::WriteOnly))
       f.write(QJsonDocument(metrics).toJson());
     engine.reset();
+    uiLanguage.reset();
     search.reset();
     commands.reset();
     session.reset();

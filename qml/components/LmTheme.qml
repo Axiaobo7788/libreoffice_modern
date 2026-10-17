@@ -36,6 +36,8 @@ QtObject {
     readonly property color warning: highContrast ? text : effectiveDark ? "#ffd994" : "#775000"
     readonly property color success: highContrast ? text : effectiveDark ? "#8dcbb0" : "#246c50"
     readonly property color onAccent: effectiveDark ? "#17201b" : "#ffffff"
+    // Legacy compatibility only. New application-owned UI strings use qsTr()
+    // and the embedded Qt translation catalogue.
     function tr(english: string, chinese: string): string { return language === "zh" ? chinese : english }
     function commandLabel(command: QtObject): string {
         if (!command) return ""

@@ -13,7 +13,12 @@ class PublisherTests(unittest.TestCase):
    image=Image.new('RGB',(200,100),'white');ImageDraw.Draw(image).text((10,10),'Owned UI fixture',fill='black');image.save(self.raw/'dpr-1'/(scenario+'.png'))
    self.report['images'].append(dict(file=scenario+'.png',scenario=scenario,layoutMode='classic-reference',skin='lo-modern',density='standard',colorMode='light',language='en',systemLocale='zh_CN',surfaceType='qt-file-dialog',viewportWidth=200,viewportHeight=100,actualDpr=1,qtVersion='6.11.2',documentKind='ui-fixture',platform='offscreen',renderer='software',pixelWidth=200,pixelHeight=100,privatePath='/home/private/document.odt'))
  def tearDown(self): self.temp.cleanup()
- def prepare(self): return m.prepare(self.raw,self.root/'selected',self.sha,'refactor/promote-qt-root',{'1':self.report,'2':self.report})
+ def prepare(self): return m.prepare(self.raw,self.root/'selected',self.sha,'main',{'1':self.report,'2':self.report},'example-org/libreoffice_modern')
+ def test_repository_identity_is_owner_neutral_and_bounded(self):
+  for remote in ('https://github.com/example-org/libreoffice_modern.git','git@github.com:sample-owner/libreoffice_modern.git','ssh://git@github.com/example/libreoffice_modern'):
+   self.assertEqual(m.parse_github_repository(remote).split('/')[1],'libreoffice_modern')
+  for remote in ('https://example.com/example/libreoffice_modern.git','https://github.com/example/other.git','file:///tmp/libreoffice_modern'):
+   with self.assertRaisesRegex(ValueError,'GitHub LibreOffice Modern'): m.parse_github_repository(remote)
  def test_dry_run_manifest_and_pngs(self):
   result=self.prepare();self.assertEqual(len(result['screenshots']),16)
   encoded=json.dumps(result);self.assertNotIn('/home/',encoded);self.assertNotIn('privatePath',encoded)

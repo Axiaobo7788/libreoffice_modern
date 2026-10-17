@@ -1,6 +1,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "ui/UiLanguageController.h"
 #include <QFile>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -23,6 +24,7 @@ class DesignSafetyTests : public QObject {
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
   std::unique_ptr<QQmlApplicationEngine> engine;
+  std::unique_ptr<lm::UiLanguageController> uiLanguage;
   QQuickWindow *window = nullptr;
   QString file;
   QStringList warnings;
@@ -77,12 +79,14 @@ private slots:
     qmlRegisterUncreatableType<lm::Command>("Lm.Native", 1, 0, "Command",
                                             "Owned by registry");
     engine = std::make_unique<QQmlApplicationEngine>();
+    uiLanguage = std::make_unique<lm::UiLanguageController>(engine.get());
     connect(engine.get(), &QQmlEngine::warnings, this,
             [this](const QList<QQmlError> &errors) {
               for (const auto &error : errors)
                 warnings.append(error.toString());
             });
     auto *context = engine->rootContext();
+    context->setContextProperty("uiLanguage", uiLanguage.get());
     context->setContextProperty("documentSession", session.get());
     context->setContextProperty("commandRegistry", commands.get());
     context->setContextProperty("commandSearchModel", search.get());
@@ -214,6 +218,7 @@ private slots:
     if (window)
       window->hide();
     engine.reset();
+    uiLanguage.reset();
     search.reset();
     commands.reset();
     session.reset();

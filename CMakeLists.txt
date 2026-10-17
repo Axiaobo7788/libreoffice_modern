@@ -7,7 +7,7 @@ if(NOT LM_SOURCE_COMMIT)
 endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network LinguistTools)
 # Unstable Kit struct offsets must match the validated runtime. The host's
 # 26.8 headers place a timezone function at 25.8's accessibility slot.
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
@@ -16,7 +16,8 @@ add_library(lm_backend STATIC
  engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
  document/DocumentSession.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
- commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp)
+ commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
+ ui/UiLanguageController.cpp)
 target_include_directories(lm_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm_backend PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm_backend PUBLIC Qt6::Quick PRIVATE Qt6::Network)
@@ -79,6 +80,7 @@ if(BUILD_TESTING)
  add_test(NAME validation-fixtures COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-fixtures.py" "${LM_TEST_ROOT}/fixtures")
  set_tests_properties(validation-fixtures PROPERTIES FIXTURES_SETUP documents)
  add_test(NAME ui-evidence-publisher COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/test-evidence-publisher.py")
+ add_test(NAME source-privacy COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/agent/check-source-privacy.py")
  add_test(NAME runtime-manifest-safety COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/runtime/test-runtime-tool.py")
  add_test(NAME architecture-runtime COMMAND validation-tests -o "${LM_TEST_ROOT}/results.txt,txt")
  set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_EVIDENCE=${LM_TEST_ROOT}/evidence;QT_QPA_PLATFORM=wayland;QT_QUICK_CONTROLS_STYLE=Basic")
@@ -138,6 +140,16 @@ if(BUILD_TESTING)
      writer-formatting design-safety compiled-design-lab-smoke PROPERTIES
      LABELS "CAN_PARALLEL;offscreen-private")
 endif()
+
+set(LM_TRANSLATION_TARGETS libreoffice-modern)
+if(BUILD_TESTING)
+ list(APPEND LM_TRANSLATION_TARGETS design-lab-tests design-safety-tests validation-tests)
+endif()
+qt_add_translations(
+ TARGETS ${LM_TRANSLATION_TARGETS}
+ SOURCE_TARGETS libreoffice-modern
+ TS_FILES translations/libreoffice_modern_zh_CN.ts
+ RESOURCE_PREFIX "/i18n")
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 

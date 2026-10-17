@@ -1,6 +1,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "ui/UiLanguageController.h"
 #include <QCommandLineParser>
 #include <QFile>
 #include <QFileInfo>
@@ -73,7 +74,9 @@ int main(int argc, char **argv) {
   lm::StressListModel styles("Style", 50000), properties("Property", 100000);
   lm::StressTreeModel navigator;
   QQmlApplicationEngine engine;
+  lm::UiLanguageController uiLanguage(&engine);
   auto *context = engine.rootContext();
+  context->setContextProperty("uiLanguage", &uiLanguage);
   context->setContextProperty("documentSession", &session);
   context->setContextProperty("commandRegistry", &commands);
   context->setContextProperty("commandSearchModel", &search);

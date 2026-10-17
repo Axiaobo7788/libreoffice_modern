@@ -16,7 +16,9 @@ jobs:
         with:
           node-version: '22'
       - name: Tracked documentation and pinned icons
-        run: python3 scripts/agent/check-handoff.py --static-only
+        run: |
+          python3 scripts/agent/check-handoff.py --static-only
+          python3 scripts/agent/check-source-privacy.py
       - name: Recovery failure paths and icon identity
         run: |
           python3 scripts/agent/test-handoff.py

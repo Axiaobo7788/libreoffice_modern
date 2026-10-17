@@ -24,7 +24,7 @@ Rectangle {
     Accessible.name: LmTheme.tr("Document status", "文档状态")
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: LmTheme.pageMargin; anchors.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
-        Text { text: root.status; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; elide: Text.ElideRight; Layout.fillWidth: true }
+        Text { objectName: "statusBarState"; text: root.status; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; elide: Text.ElideRight; Layout.fillWidth: true }
         Text { objectName: "statusBarPageDetail"; text: root.pageDetail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow && text.length > 0; Accessible.name: text }
         Text { objectName: "statusBarDetail"; text: root.detail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow; Accessible.name: text }
         LmButton {

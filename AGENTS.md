@@ -57,8 +57,15 @@ This cadence is not a per-Task, per-commit, or per-Feature approval gate. Review
 - Product evidence: [Classic parity](docs/ui/classic-parity.md), [official reference](docs/ui/classic-reference.md), [command coverage](docs/ui/command-coverage.csv), [layout/skin/density](docs/ui/layout-system.md).
 - Architecture: [ADR-001](docs/decisions/ADR-001-ui-framework.md), [ADR-002](docs/decisions/ADR-002-runtime-and-ui-boundaries.md), [v2 review](docs/integration-review-v2.md).
 - Validation: [development validation](docs/validation-development.md), [runtime contract](docs/runtime-contract.md), [helper lifecycle](docs/helper-lifecycle.md), [evidence publishing](docs/ui/evidence-publishing.md).
+- Localization and identity-neutral source: [localization contract](docs/ui/localization.md).
 
 Agents MUST update the existing STATE, ROADMAP, parity, and coverage sources. They MUST NOT create a parallel command registry, status ledger, or governance framework.
+
+Production source, tooling, and fixtures MUST be identity-neutral: no personal developer names,
+accounts, emails, hostnames, home paths, profile paths, or repository-owner constants. New
+application-owned user-facing strings MUST use the Qt translation pipeline; new
+`LmTheme.tr(english, chinese)` calls are prohibited. Machine identifiers are not translatable, and
+LibreOffice-originated localized strings retain official provenance.
 
 ## Git, evidence, and permission contract
 

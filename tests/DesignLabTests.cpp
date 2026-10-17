@@ -2,6 +2,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "ui/UiLanguageController.h"
 #include <QAccessible>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
@@ -42,6 +43,7 @@ class DesignLabTests : public QObject {
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
   std::unique_ptr<QQmlApplicationEngine> engine;
+  std::unique_ptr<lm::UiLanguageController> uiLanguage;
   std::unique_ptr<QObject> theme;
   QQuickWindow *window = nullptr;
   QString evidence;
@@ -154,6 +156,7 @@ class DesignLabTests : public QObject {
 
   void configure(int skin, int density, bool dark, bool contrast,
                  const QString &language, int mode = 0) {
+    QVERIFY(uiLanguage->setLocale(language == "zh" ? "zh_CN" : "en"));
     QVERIFY(QMetaObject::invokeMethod(
         theme.get(), "configure", Q_ARG(QVariant, skin),
         Q_ARG(QVariant, density), Q_ARG(QVariant, dark),
@@ -479,12 +482,14 @@ private slots:
     qmlRegisterUncreatableType<lm::Command>("Lm.Native", 1, 0, "Command",
                                             "Owned by registry");
     engine = std::make_unique<QQmlApplicationEngine>();
+    uiLanguage = std::make_unique<lm::UiLanguageController>(engine.get());
     connect(engine.get(), &QQmlEngine::warnings, this,
             [this](const QList<QQmlError> &errors) {
               for (const auto &e : errors)
                 warnings.append(e.toString());
             });
     auto *context = engine->rootContext();
+    context->setContextProperty("uiLanguage", uiLanguage.get());
     context->setContextProperty("documentSession", session.get());
     context->setContextProperty("commandRegistry", commands.get());
     context->setContextProperty("commandSearchModel", search.get());
@@ -601,6 +606,84 @@ private slots:
     window->setProperty("designScenario", 2);
     QTest::qWait(25);
     QVERIFY(!window->property("inspectorOpen").toBool());
+  }
+  void runtimeQtTranslationWorkflow() {
+    QVERIFY(uiLanguage->setLocale("en"));
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 820);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    auto cleanup = qScopeGuard([&] {
+      if (auto *dialog = window->findChild<QObject *>("appearanceDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      QVERIFY(uiLanguage->setLocale("en"));
+      configure(0, 0, false, false, "en");
+    });
+
+    auto *about = findItem("aboutButton");
+    auto *appearanceButton = findItem("appearanceButton");
+    auto *status = findItem("statusBarState");
+    auto *appearance = window->findChild<QObject *>("appearanceDialog");
+    QVERIFY(about && appearanceButton && status && appearance);
+    QCOMPARE(about->property("text").toString(), QString("About"));
+    QCOMPARE(status->property("text").toString(),
+             QString("Foundation validation"));
+    auto *accessible = QAccessible::queryAccessibleInterface(appearanceButton);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Appearance"));
+    pressRenderedButton(appearanceButton);
+    QTRY_VERIFY(appearance->property("visible").toBool());
+    auto *languageButton = findItem("uiLanguageButton");
+    auto *accept = findItem("appearanceAccept");
+    QVERIFY(languageButton && accept);
+    QCOMPARE(appearance->property("title").toString(), QString("Appearance"));
+    QCOMPARE(languageButton->property("text").toString(),
+             QString("Language: English"));
+    QCOMPARE(accept->property("text").toString(), QString("OK"));
+    capture("i18n-en-dialog");
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh"));
+    QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
+    QTRY_COMPARE(status->property("text").toString(),
+                 QString::fromUtf8("基础验证"));
+    QTRY_COMPARE(appearance->property("title").toString(),
+                 QString::fromUtf8("外观"));
+    QTRY_COMPARE(languageButton->property("text").toString(),
+                 QString::fromUtf8("语言：中文"));
+    QTRY_COMPARE(accept->property("text").toString(),
+                 QString::fromUtf8("确定"));
+    QCOMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("外观"));
+    QVERIFY(appearance->property("visible").toBool());
+    capture("i18n-zh-dialog");
+
+    QVERIFY(!uiLanguage->setLocale("unsupported_TEST"));
+    QTRY_COMPARE(uiLanguage->locale(), QString("en"));
+    QTRY_COMPARE(about->property("text").toString(), QString("About"));
+    QTRY_COMPARE(appearance->property("title").toString(),
+                 QString("Appearance"));
+    QTRY_COMPARE(accept->property("text").toString(), QString("OK"));
+    QMetaObject::invokeMethod(appearance, "close");
+
+    const auto source = temporary.path() + "/i18n content owned.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("mixed script formatting.odt"), source));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             30000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(!session->surroundingText().isEmpty());
+    const auto documentText = session->surroundingText();
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
+    QCOMPARE(session->surroundingText(), documentText);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
   }
   void classicStatusBarUsesNativeDocumentState() {
     configure(0, 1, false, false, "en");
@@ -7528,6 +7611,7 @@ private slots:
     if (!window) {
       theme.reset();
       engine.reset();
+      uiLanguage.reset();
       search.reset();
       commands.reset();
       session.reset();
@@ -7550,6 +7634,7 @@ private slots:
     window->hide();
     theme.reset();
     engine.reset();
+    uiLanguage.reset();
     search.reset();
     commands.reset();
     session.reset();

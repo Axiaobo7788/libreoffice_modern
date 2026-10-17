@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
-REPO = 'Axiaobo7788/libreoffice_modern'
+EXPECTED_REPOSITORY_NAME = 'libreoffice_modern'
 SELECTED = {
  'overview':'classic-skin-0-density-1-dark-0-1440x900-en',
  'classic-desktop':'classic-skin-0-density-0-dark-0-1280x800-en',
@@ -32,7 +32,16 @@ def validate_report(report, source):
   if entry['documentKind'] not in ('controlled-live-writer','ui-fixture'): raise ValueError('Personal/unknown document content is forbidden')
   if Path(entry['file']).name != entry['file'] or not entry['file'].endswith('.png'): raise ValueError('Unsafe screenshot filename')
   if entry['actualDpr'] <= 0 or entry['viewportWidth'] <= 0 or entry['viewportHeight'] <= 0: raise ValueError('Invalid viewport')
-def prepare(raw, output, source, branch, reports):
+def parse_github_repository(remote):
+ match=re.fullmatch(r'(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+)/([^/]+?)(?:\.git)?/?',remote.strip(),re.IGNORECASE)
+ if not match or match.group(2)!=EXPECTED_REPOSITORY_NAME:
+  raise ValueError('Origin must be a GitHub LibreOffice Modern repository')
+ return f'{match.group(1)}/{match.group(2)}'
+def repository_identity():
+ if Path(git('rev-parse','--show-toplevel')).resolve()!=ROOT.resolve():
+  raise ValueError('Evidence publisher is not running from its repository root')
+ return parse_github_repository(git('remote','get-url','origin'))
+def prepare(raw, output, source, branch, reports, repository):
  output.mkdir(parents=True,exist_ok=False)
  timestamp=datetime.now(timezone.utc).isoformat()
  images=[]
@@ -54,8 +63,8 @@ def prepare(raw, output, source, branch, reports):
     'sourcePngSha256':hashlib.sha256(src.read_bytes()).hexdigest(),
     'generatedAt':timestamp,'testResult':'PASS',
     'githubPath':f'{source}/{dest.name}',
-    'url':f'https://github.com/{REPO}/blob/ui-previews/{source}/{dest.name}',
-    'rawUrl':f'https://raw.githubusercontent.com/{REPO}/ui-previews/{source}/{dest.name}'})
+    'url':f'https://github.com/{repository}/blob/ui-previews/{source}/{dest.name}',
+    'rawUrl':f'https://raw.githubusercontent.com/{repository}/ui-previews/{source}/{dest.name}'})
    # Publish an allowlist of metadata, never raw paths or environment values.
    allowed=set(REQUIRED)|{'file','actualDpr','pixelWidth','pixelHeight','highContrast','systemLocale','surfaceType','publishedWidth','publishedHeight','bytes','sha256','sourcePngSha256','generatedAt','testResult','githubPath','url','rawUrl'}
    images.append({k:v for k,v in entry.items() if k in allowed})
@@ -89,7 +98,7 @@ def preview_worktree(path):
 def main():
  p=argparse.ArgumentParser();p.add_argument('--build-dir',type=Path,default=Path(os.environ.get('LM_BUILD_DIR','out/migration-verification')));p.add_argument('--dry-run',action='store_true');p.add_argument('--push',action='store_true');args=p.parse_args()
  if args.dry_run and args.push: p.error('--dry-run and --push are mutually exclusive')
- if REPO not in git('remote','get-url','origin'): raise ValueError('Origin is not the authorized repository')
+ repository=repository_identity()
  if git('status','--porcelain'): raise ValueError('Commit source changes before capture/publish')
  source=git('rev-parse','HEAD');branch=git('branch','--show-current')
  build=args.build_dir if args.build_dir.is_absolute() else ROOT/args.build_dir
@@ -110,7 +119,7 @@ def main():
   if not re.search(r'Totals: \d+ passed, 0 failed, 0 skipped',tests): raise ValueError('Screenshot tests failed or skipped')
   reports[dpr]=json.loads((folder/'report.json').read_text())
  if git('rev-parse','HEAD') != source or git('status','--porcelain'): raise ValueError('Source changed during capture; keep raw evidence and rerun')
- selected=raw/'selected';manifest=prepare(raw,selected,source,branch,reports)
+ selected=raw/'selected';manifest=prepare(raw,selected,source,branch,reports,repository)
  if not args.dry_run:
   preview=preview_worktree(ROOT/'.local/ui-previews-worktree');dest=preview/source
   if dest.exists():
@@ -128,8 +137,8 @@ def main():
    env=dict(os.environ,GIT_TERMINAL_PROMPT='0')
    print(run(['git','push','origin','ui-previews'],cwd=preview,env=env))
  print(json.dumps({'sourceCommit':source,'localRaw':str(raw),'selectedImages':len(manifest['screenshots']),
-  'published':args.push,'githubManifest':f'https://github.com/{REPO}/blob/ui-previews/{source}/manifest.json',
-  'githubDirectory':f'https://github.com/{REPO}/tree/ui-previews/{source}'},ensure_ascii=False,indent=2))
+  'published':args.push,'githubManifest':f'https://github.com/{repository}/blob/ui-previews/{source}/manifest.json',
+  'githubDirectory':f'https://github.com/{repository}/tree/ui-previews/{source}'},ensure_ascii=False,indent=2))
 if __name__=='__main__':
  try:
   (ROOT/'.local/ui-evidence').mkdir(parents=True,exist_ok=True)
