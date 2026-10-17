@@ -105,6 +105,20 @@ private slots:
                              15000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
   }
+  void commandPaletteRanksExactMatches() {
+    search->setQuery("Delete Table");
+    QCOMPARE(search->rowCount(), 2);
+    const auto first =
+        search->data(search->index(0, 0), lm::CommandRegistry::CommandRole)
+            .value<lm::Command *>();
+    const auto second =
+        search->data(search->index(1, 0), lm::CommandRegistry::CommandRole)
+            .value<lm::Command *>();
+    QVERIFY(first && second);
+    QCOMPARE(first->id, QString("writer.tableDeleteTable"));
+    QCOMPARE(second->id, QString("writer.removeTableOfContents"));
+    search->setQuery("");
+  }
   void noOpKeyboardDoesNotOpenProtection() {
     auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
     QVERIFY(view);

@@ -14,6 +14,8 @@ signals:
 
 protected:
   bool filterAcceptsRow(int row, const QModelIndex &parent) const override;
+  bool lessThan(const QModelIndex &left,
+                const QModelIndex &right) const override;
 
 private:
   QString m_query;
