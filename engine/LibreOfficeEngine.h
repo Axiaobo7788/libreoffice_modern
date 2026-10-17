@@ -34,6 +34,8 @@ public:
                               int cursor, quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &text, int cursor,
                       quint64 epoch, quint64 intent);
+  void goToBookmark(const QString &name, quint64 catalogueGeneration,
+                    quint64 epoch, quint64 ticket);
   void insertSection(const QString &name, const QString &text, int cursor,
                      quint64 epoch, quint64 intent);
   void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
@@ -206,6 +208,11 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void bookmarkCatalogue(quint64 epoch, quint64 generation,
+                         QStringList names, QString error);
+  void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
+                                quint64 generation, QString confirmation,
+                                int physicalPage, QRectF caret, QString error);
   void sectionInsertionResult(quint64 epoch, quint64 intent,
                               QString requestedName, QString actualName,
                               bool inserted, QString error);

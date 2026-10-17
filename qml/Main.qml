@@ -151,7 +151,12 @@ LmApplicationWindow {
         const command = commandRegistry.get("writer.insertBookmark")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         bookmarkDialog.requestEpoch = documentSession.documentEpoch
-        bookmarkDialog.waiting = false; bookmarkDialog.problem = ""
+        bookmarkDialog.requestCatalogueGeneration = documentSession.bookmarkCatalogueGeneration
+        bookmarkDialog.waiting = false
+        bookmarkDialog.navigationWaiting = false
+        bookmarkDialog.problem = ""
+        bookmarkDialog.notice = ""
+        bookmarkDialog.selectedBookmarkName = ""
         bookmarkName.text = ""
         bookmarkDialog.open()
     }
@@ -467,6 +472,20 @@ LmApplicationWindow {
             if (!bookmarkDialog.visible || !bookmarkDialog.waiting || epoch !== bookmarkDialog.requestEpoch || name !== bookmarkName.text) return
             bookmarkDialog.waiting = false; bookmarkDialog.problem = error
             if (inserted) bookmarkDialog.close()
+        }
+        function onBookmarkNavigationFinished(epoch, ticket, name,
+                                              catalogueGeneration,
+                                              confirmation, physicalPage,
+                                              caret, error) {
+            if (!bookmarkDialog.visible || !bookmarkDialog.navigationWaiting ||
+                    epoch !== bookmarkDialog.requestEpoch ||
+                    catalogueGeneration !== bookmarkDialog.requestCatalogueGeneration ||
+                    name !== bookmarkDialog.selectedBookmarkName) return
+            bookmarkDialog.navigationWaiting = false
+            bookmarkDialog.problem = error
+            bookmarkDialog.notice = error === ""
+                    ? bookmarkDialog.navigationMessage(name, confirmation,
+                                                       physicalPage) : ""
         }
         function onSectionInsertionFinished(epoch, requestedName, actualName,
                                             inserted, error) {
@@ -871,18 +890,99 @@ LmApplicationWindow {
     LmDialog {
         id: bookmarkDialog; objectName: "bookmarkInsertionDialog"; anchors.centerIn: parent
         property double requestEpoch: -1
+        property double requestCatalogueGeneration: 0
         property bool waiting: false
+        property bool navigationWaiting: false
         property string problem: ""
-        title: LmTheme.tr("Bookmark", "书签")
-        width: Math.min(440, root.width - 32); standardButtons: Dialog.NoButton
-        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: { bookmarkName.forceActiveFocus(); bookmarkName.selectAll() }
-        onClosed: root.restoreSaveAsFocus()
+        property string notice: ""
+        property string selectedBookmarkName: ""
+        readonly property bool busy: waiting || navigationWaiting
+        readonly property bool catalogueCurrent:
+            requestEpoch === documentSession.documentEpoch &&
+            requestCatalogueGeneration > 0 &&
+            requestCatalogueGeneration === documentSession.bookmarkCatalogueGeneration
+        title: qsTr("Bookmark")
+        width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton
+        closePolicy: busy ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: {
+            const previous = documentSession.selectedBookmarkName
+            const index = documentSession.bookmarks.indexOf(previous)
+            // Writer leaves every catalogue action disabled until the user
+            // selects a bookmark, unless Core supplied an exact current mark.
+            bookmarkCatalogue.currentIndex = index >= 0 ? index : -1
+            selectedBookmarkName = bookmarkCatalogue.currentIndex >= 0
+                    ? documentSession.bookmarks[bookmarkCatalogue.currentIndex] : ""
+            bookmarkName.forceActiveFocus()
+            bookmarkName.selectAll()
+        }
+        onClosed: {
+            waiting = false
+            navigationWaiting = false
+            problem = ""
+            notice = ""
+            selectedBookmarkName = ""
+            bookmarkCatalogue.currentIndex = -1
+            root.restoreSaveAsFocus()
+        }
         function submit() {
             if (!bookmarkAccept.enabled) return
             problem = ""
+            notice = ""
             waiting = documentSession.insertBookmark(bookmarkName.text, requestEpoch)
             if (!waiting) problem = documentSession.bookmarkInsertionError
+        }
+        function chooseBookmark(index) {
+            if (index < 0 || index >= documentSession.bookmarks.length) return
+            bookmarkCatalogue.currentIndex = index
+            selectedBookmarkName = documentSession.bookmarks[index]
+            problem = ""
+            notice = ""
+        }
+        function focusBookmark(index) {
+            if (bookmarkCatalogue.count <= 0) return
+            const bounded = Math.max(0, Math.min(bookmarkCatalogue.count - 1,
+                                                 index))
+            chooseBookmark(bounded)
+            bookmarkCatalogue.positionViewAtIndex(bounded, ListView.Contain)
+            Qt.callLater(function() { bookmarkCatalogue.forceActiveFocus() })
+        }
+        function focusAfterBookmarkCatalogue() {
+            if (bookmarkGoTo.enabled)
+                bookmarkGoTo.forceActiveFocus()
+            else if (bookmarkAccept.enabled)
+                bookmarkAccept.forceActiveFocus()
+            else
+                bookmarkInsertionCancel.forceActiveFocus()
+        }
+        function focusBookmarkCatalogueSelection() {
+            const selected = bookmarkCatalogue.itemAtIndex(
+                    bookmarkCatalogue.currentIndex)
+            if (selected && selected.enabled)
+                selected.forceActiveFocus()
+            else
+                bookmarkCatalogue.forceActiveFocus()
+        }
+        function goToSelectedBookmark() {
+            if (!bookmarkGoTo.enabled) return
+            problem = ""
+            notice = ""
+            navigationWaiting = documentSession.goToBookmark(
+                    selectedBookmarkName, requestCatalogueGeneration,
+                    requestEpoch)
+            if (!navigationWaiting)
+                problem = documentSession.bookmarkNavigationError
+        }
+        function navigationMessage(name, confirmation, physicalPage) {
+            if (confirmation === "exact")
+                return qsTr("Reached bookmark \"%1\" on page %2.")
+                        .arg(name).arg(physicalPage)
+            if (confirmation === "observed-movement")
+                return qsTr("Writer moved after requesting bookmark \"%1\" (now on page %2); exact bookmark identity is unavailable.")
+                        .arg(name).arg(physicalPage)
+            if (confirmation === "idempotent-unconfirmed")
+                return qsTr("Writer kept the current position; bookmark \"%1\" may already be here (page %2).")
+                        .arg(name).arg(physicalPage)
+            return ""
         }
         Shortcut {
             sequences: ["Return", "Enter"]
@@ -891,25 +991,210 @@ LmApplicationWindow {
         }
         ColumnLayout {
             width: parent.width; spacing: LmTheme.spacing
-            Text { text: LmTheme.tr("Name:", "名称："); color: LmTheme.text }
+            Text { text: qsTr("Name:"); color: LmTheme.text }
             TextField {
                 id: bookmarkName; objectName: "bookmarkInsertionName"
-                Layout.fillWidth: true; enabled: !bookmarkDialog.waiting
+                Layout.fillWidth: true; enabled: !bookmarkDialog.busy
                 maximumLength: 1024; selectByMouse: true
-                Accessible.name: LmTheme.tr("Bookmark name", "书签名称")
-                Accessible.description: LmTheme.tr("A unique bookmark name. Slash, backslash, at, star, question mark, quote, comma, number sign and semicolon are unavailable.", "唯一的书签名称。不可使用斜杠、反斜杠、@ 、星号、问号、引号、逗号、# 和分号。")
+                KeyNavigation.tab: bookmarkCatalogue.count > 0
+                                   ? bookmarkCatalogue : bookmarkAccept
+                KeyNavigation.backtab: bookmarkInsertionCancel
+                Accessible.name: qsTr("Bookmark name")
+                Accessible.description: qsTr("A unique bookmark name. Slash, backslash, at, star, question mark, quote, comma, number sign and semicolon are unavailable.")
             }
-            Text { Layout.fillWidth: true; visible: bookmarkDialog.problem !== ""; text: bookmarkDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
+            Text {
+                text: qsTr("Bookmarks:")
+                color: LmTheme.text
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 150
+                color: LmTheme.surface
+                border.color: bookmarkCatalogue.activeFocus ? LmTheme.accent
+                                                            : LmTheme.border
+                border.width: bookmarkCatalogue.activeFocus ? LmTheme.focusWidth : 1
+                radius: LmTheme.radius
+                ListView {
+                    id: bookmarkCatalogue
+                    objectName: "bookmarkCatalogueList"
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    clip: true
+                    model: documentSession.bookmarks
+                    reuseItems: true
+                    currentIndex: -1
+                    activeFocusOnTab: count > 0
+                    KeyNavigation.backtab: bookmarkName
+                    KeyNavigation.tab: bookmarkGoTo
+                    Accessible.role: Accessible.List
+                    Accessible.name: qsTr("Bookmarks")
+                    Accessible.description: qsTr("Existing Writer bookmarks available for navigation")
+                    delegate: LmButton {
+                        required property string modelData
+                        required property int index
+                        objectName: "bookmarkCatalogue-" + index
+                        width: ListView.view.width
+                        text: modelData
+                        checkable: true
+                        checked: bookmarkDialog.selectedBookmarkName === modelData
+                        enabled: !bookmarkDialog.busy && bookmarkDialog.catalogueCurrent
+                        Accessible.name: modelData
+                        Accessible.description: qsTr("Select this bookmark for navigation")
+                        Keys.priority: Keys.BeforeItem
+                        Keys.onTabPressed: function(event) {
+                            if (event.modifiers & Qt.ShiftModifier)
+                                bookmarkName.forceActiveFocus()
+                            else
+                                bookmarkDialog.focusAfterBookmarkCatalogue()
+                            event.accepted = true
+                        }
+                        Keys.onBacktabPressed: function(event) {
+                            bookmarkName.forceActiveFocus()
+                            event.accepted = true
+                        }
+                        onClicked: {
+                            bookmarkDialog.chooseBookmark(index)
+                            bookmarkCatalogue.forceActiveFocus()
+                        }
+                    }
+                    Keys.onUpPressed: function(event) {
+                        bookmarkDialog.focusBookmark(currentIndex - 1)
+                        event.accepted = true
+                    }
+                    Keys.onDownPressed: function(event) {
+                        bookmarkDialog.focusBookmark(currentIndex + 1)
+                        event.accepted = true
+                    }
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            bookmarkName.forceActiveFocus()
+                        else
+                            bookmarkDialog.focusAfterBookmarkCatalogue()
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: function(event) {
+                        bookmarkName.forceActiveFocus()
+                        event.accepted = true
+                    }
+                    Keys.onPressed: function(event) {
+                        if (event.key === Qt.Key_Home) {
+                            bookmarkDialog.focusBookmark(0)
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_End) {
+                            bookmarkDialog.focusBookmark(count - 1)
+                            event.accepted = true
+                        }
+                    }
+                    Keys.onReturnPressed: function(event) {
+                        bookmarkDialog.goToSelectedBookmark()
+                        event.accepted = true
+                    }
+                    Keys.onEnterPressed: function(event) {
+                        bookmarkDialog.goToSelectedBookmark()
+                        event.accepted = true
+                    }
+                    ScrollBar.vertical: ScrollBar {}
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: bookmarkCatalogue.count === 0
+                    text: documentSession.bookmarkCatalogueError !== ""
+                          ? documentSession.bookmarkCatalogueError
+                          : qsTr("No bookmarks in this document.")
+                    color: documentSession.bookmarkCatalogueError !== ""
+                           ? LmTheme.error : LmTheme.muted
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    width: parent.width - 2 * LmTheme.spacing
+                }
+            }
+            Text {
+                objectName: "bookmarkCatalogueStale"
+                Layout.fillWidth: true
+                visible: bookmarkDialog.requestCatalogueGeneration > 0 &&
+                         !bookmarkDialog.catalogueCurrent &&
+                         bookmarkDialog.problem === ""
+                text: qsTr("The bookmark list changed. Close and reopen the dialog before navigating.")
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+                Accessible.name: text
+                Accessible.role: Accessible.StaticText
+            }
+            Text {
+                objectName: "bookmarkNavigationProblem"
+                Layout.fillWidth: true
+                visible: bookmarkDialog.problem !== ""
+                text: bookmarkDialog.problem
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+                Accessible.name: text
+                Accessible.role: Accessible.StaticText
+            }
+            Text {
+                objectName: "bookmarkNavigationStatus"
+                Layout.fillWidth: true
+                visible: bookmarkDialog.notice !== ""
+                text: bookmarkDialog.notice
+                wrapMode: Text.WordWrap
+                color: LmTheme.muted
+                Accessible.name: text
+                Accessible.role: Accessible.StaticText
+            }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
-                    id: bookmarkAccept; objectName: "bookmarkInsertionAccept"; text: LmTheme.tr("Insert", "插入")
-                    enabled: !bookmarkDialog.waiting && bookmarkDialog.requestEpoch === documentSession.documentEpoch
+                    id: bookmarkGoTo
+                    objectName: "bookmarkGoTo"
+                    text: qsTr("Go to")
+                    enabled: !bookmarkDialog.busy && bookmarkDialog.catalogueCurrent &&
+                             documentSession.bookmarkNavigationAvailable &&
+                             bookmarkDialog.selectedBookmarkName !== "" &&
+                             documentSession.bookmarks.indexOf(
+                                 bookmarkDialog.selectedBookmarkName) >= 0
+                    Accessible.name: qsTr("Go to selected bookmark")
+                    Accessible.description: qsTr("Move the Writer cursor to the selected bookmark without changing the document")
+                    KeyNavigation.backtab: bookmarkCatalogue
+                    KeyNavigation.tab: bookmarkAccept
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onBacktabPressed: function(event) {
+                        bookmarkDialog.focusBookmarkCatalogueSelection()
+                        event.accepted = true
+                    }
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            bookmarkDialog.focusBookmarkCatalogueSelection()
+                        else if (bookmarkAccept.enabled)
+                            bookmarkAccept.forceActiveFocus()
+                        else
+                            bookmarkInsertionCancel.forceActiveFocus()
+                        event.accepted = true
+                    }
+                    onClicked: bookmarkDialog.goToSelectedBookmark()
+                }
+                LmButton {
+                    id: bookmarkAccept; objectName: "bookmarkInsertionAccept"; text: qsTr("Insert")
+                    enabled: !bookmarkDialog.busy && bookmarkDialog.requestEpoch === documentSession.documentEpoch
                              && documentSession.bookmarkInsertionAvailable && bookmarkName.text.length > 0
                              && !bookmarkName.inputMethodComposing
+                    Accessible.name: qsTr("Insert bookmark")
+                    Accessible.description: qsTr("Insert the named bookmark at the current Writer selection")
+                    KeyNavigation.backtab: bookmarkGoTo.enabled
+                                           ? bookmarkGoTo : bookmarkCatalogue
+                    KeyNavigation.tab: bookmarkInsertionCancel
                     onClicked: bookmarkDialog.submit()
                 }
-                LmButton { objectName: "bookmarkInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !bookmarkDialog.waiting; onClicked: bookmarkDialog.close() }
+                LmButton {
+                    id: bookmarkInsertionCancel
+                    objectName: "bookmarkInsertionCancel"
+                    text: qsTr("Cancel")
+                    enabled: !bookmarkDialog.busy
+                    KeyNavigation.backtab: bookmarkAccept.enabled
+                                           ? bookmarkAccept
+                                           : bookmarkGoTo.enabled
+                                             ? bookmarkGoTo : bookmarkCatalogue
+                    KeyNavigation.tab: bookmarkName
+                    onClicked: bookmarkDialog.close()
+                }
             }
         }
     }

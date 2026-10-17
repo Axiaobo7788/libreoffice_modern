@@ -44,6 +44,50 @@ with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('settings.xml', settings)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
 
+# Exact bookmark-navigation fixtures.  Range bookmarks expose their current
+# identity through the public .uno:Bookmark query; collapsed point bookmarks
+# deliberately exercise the weaker, movement-observed LOK postcondition used
+# by Writer 25.8.3.2.  Both remain controlled repository-owned content.
+bookmark_names = {
+    1: ('LM First α', 3),
+    4: ('LM Middle 中文', 13),
+    8: ('LM Last % mark', 26),
+}
+
+def bookmark_content(point):
+    marked = content
+    for page, (name, offset) in bookmark_names.items():
+        body = f'Architecture validation — page {page}'
+        needle = f'<text:p text:style-name="PageStart">{body}</text:p>'
+        if point:
+            replacement = (
+                f'<text:p text:style-name="PageStart">{body[:offset]}'
+                f'<text:bookmark text:name="{name}"/>{body[offset:]}</text:p>')
+        else:
+            replacement = (
+                f'<text:p text:style-name="PageStart">'
+                f'<text:bookmark-start text:name="{name}"/>{body}'
+                f'<text:bookmark-end text:name="{name}"/></text:p>')
+        if marked.count(needle) != 1:
+            raise RuntimeError(f'expected exactly one controlled page {page} heading')
+        marked = marked.replace(needle, replacement)
+    return marked
+
+for name, point, readonly in [
+        ('bookmark range navigation.odt', False, False),
+        ('bookmark point navigation.odt', True, False),
+        ('readonly bookmark point navigation.odt', True, True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', bookmark_content(point))
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = ('<manifest:file-entry manifest:full-path="settings.xml" '
+                 'manifest:media-type="text/xml"/>') if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # Latin-script formatting with explicit uniform paragraphs and a mixed selection.
 # Values are document content, not a font catalogue or a simulated native state.
 format_content = '''<?xml version="1.0" encoding="UTF-8"?>

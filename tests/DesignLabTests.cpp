@@ -3297,6 +3297,195 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicBookmarkNavigationWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("fixtureName");
+    QTest::addColumn<QString>("language");
+    QTest::addColumn<bool>("keyboard");
+    QTest::addColumn<QString>("firstConfirmation");
+    QTest::newRow("range-mouse-en")
+        << QString("range-mouse-en")
+        << QString("bookmark range navigation.odt") << QString("en")
+        << false << QString("exact");
+    QTest::newRow("point-keyboard-zh")
+        << QString("point-keyboard-zh")
+        << QString("bookmark point navigation.odt") << QString("zh")
+        << true << QString("observed-movement");
+  }
+  void classicBookmarkNavigationWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(QString, fixtureName);
+    QFETCH(QString, language);
+    QFETCH(bool, keyboard);
+    QFETCH(QString, firstConfirmation);
+    configure(0, 1, false, false, language);
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath(fixtureName);
+    const auto source = temporary.path() + "/UI bookmark navigation " +
+                        mode + " 中文.odt";
+    QVERIFY2(QFile::copy(fixture, source), qPrintable(fixture));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::bookmarkNavigationFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("bookmark-navigation-failure-" + mode);
+      if (auto *dialog = window->findChild<QObject *>(
+              "bookmarkInsertionDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QVERIFY(session->bookmarkCatalogueError().isEmpty());
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.insertBookmark");
+    auto *button = findItem("tool-writer.insertBookmark");
+    auto *bar = findItem("classicStandardToolbar");
+    QVERIFY(document && action && button && bar);
+    QTRY_VERIFY(action->enabled && button->isEnabled());
+    revealStandardToolbarButton(button, bar);
+    if (keyboard) {
+      button->forceActiveFocus();
+      QTRY_VERIFY(button->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+    } else {
+      pressRenderedButton(button);
+    }
+
+    auto *dialog = window->findChild<QObject *>("bookmarkInsertionDialog");
+    QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *nameField = findItem("bookmarkInsertionName");
+    auto *list = findItem("bookmarkCatalogueList");
+    auto *goTo = findItem("bookmarkGoTo");
+    QVERIFY(nameField && list && goTo);
+    QTRY_VERIFY(nameField->hasActiveFocus());
+    QTRY_COMPARE(list->property("count").toInt(), 3);
+    QCOMPARE(list->property("currentIndex").toInt(), -1);
+    QVERIFY(!goTo->isEnabled());
+    QCOMPARE(dialog->property("requestCatalogueGeneration").toULongLong(),
+             session->bookmarkCatalogueGeneration());
+    auto *listAccessible = QAccessible::queryAccessibleInterface(list);
+    auto *goToAccessible = QAccessible::queryAccessibleInterface(goTo);
+    QVERIFY(listAccessible && goToAccessible);
+    QCOMPARE(listAccessible->text(QAccessible::Name),
+             language == "zh" ? QString::fromUtf8("书签")
+                              : QString("Bookmarks"));
+    QCOMPARE(goToAccessible->text(QAccessible::Name),
+             language == "zh" ? QString::fromUtf8("转到所选书签")
+                              : QString("Go to selected bookmark"));
+
+    // The official dialog starts with no implicit first-row selection. Tab
+    // reaches the catalogue; only an explicit row choice enables Go to.
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(list->hasActiveFocus());
+
+    const auto middle = QStringLiteral("LM Middle 中文");
+    auto *selectedEntry = findItem("bookmarkCatalogue-1");
+    QVERIFY(selectedEntry);
+    if (keyboard) {
+      QTest::keyClick(window, Qt::Key_Home);
+      QTest::keyClick(window, Qt::Key_Down);
+    } else {
+      QVERIFY(selectedEntry->isVisible() && selectedEntry->isEnabled());
+      auto *entryAccessible =
+          QAccessible::queryAccessibleInterface(selectedEntry);
+      QVERIFY(entryAccessible);
+      QCOMPARE(entryAccessible->text(QAccessible::Name), middle);
+      pressRenderedButton(selectedEntry);
+    }
+    QTRY_COMPARE(dialog->property("selectedBookmarkName").toString(), middle);
+    QTRY_VERIFY(selectedEntry->hasActiveFocus());
+    QTRY_VERIFY(goTo->isEnabled());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(goTo->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(selectedEntry->hasActiveFocus());
+    QTRY_VERIFY(list->hasActiveFocus());
+    const auto navigate = [&](int page, const QString &expected) {
+      const auto count = navigated.size();
+      if (keyboard) {
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(goTo);
+      }
+      QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), count + 1, 12000);
+      QCOMPARE(navigated.last()[4].toString(), expected);
+      QCOMPARE(navigated.last()[5].toInt(), page);
+      QVERIFY2(navigated.last()[7].toString().isEmpty(),
+               qPrintable(navigated.last()[7].toString()));
+      QVERIFY(navigated.last()[6].toRectF().height() > 0);
+      QTRY_VERIFY(dialog->property("visible").toBool());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QCOMPARE(session->currentPhysicalPage(), page);
+      auto *status = findItem("bookmarkNavigationStatus");
+      QVERIFY(status && status->isVisible());
+      const auto message = status->property("text").toString();
+      QVERIFY(message.contains(QString::number(page)));
+      if (language == "zh")
+        QVERIFY(message.contains(QString::fromUtf8("第")));
+      if (expected == "observed-movement")
+        QVERIFY(language == "zh"
+                    ? message.contains(QString::fromUtf8("无法确认当前位置的书签标识"))
+                    : message.contains("exact bookmark identity is unavailable"));
+      auto *statusAccessible = QAccessible::queryAccessibleInterface(status);
+      QVERIFY(statusAccessible);
+      QCOMPARE(statusAccessible->text(QAccessible::Name), message);
+    };
+    navigate(4, firstConfirmation);
+    capture("classic-bookmark-navigation-middle-" + mode);
+
+    // Home/End and Return exercise the actual list keyboard path independent
+    // of how the dialog was opened. The official dialog stays open after Go to.
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End);
+    QTRY_COMPARE(dialog->property("selectedBookmarkName").toString(),
+                 QStringLiteral("LM Last % mark"));
+    const auto lastCount = navigated.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), lastCount + 1, 12000);
+    QCOMPARE(navigated.last()[4].toString(), firstConfirmation);
+    QCOMPARE(navigated.last()[5].toInt(), 8);
+    QVERIFY(navigated.last()[7].toString().isEmpty());
+
+    const auto repeatCount = navigated.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), repeatCount + 1, 12000);
+    QCOMPARE(navigated.last()[4].toString(),
+             firstConfirmation == "exact"
+                 ? QString("exact") : QString("idempotent-unconfirmed"));
+    QCOMPARE(navigated.last()[5].toInt(), 8);
+    QVERIFY(!session->dirty());
+    capture("classic-bookmark-navigation-repeat-" + mode);
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    if (firstConfirmation == "exact") {
+      QCOMPARE(session->selectedBookmarkName(), QStringLiteral("LM Last % mark"));
+      QTest::keyClick(window, Qt::Key_Right);
+      QTRY_VERIFY(session->selectedBookmarkName().isEmpty());
+    } else {
+      QVERIFY(session->selectedBookmarkName().isEmpty());
+    }
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(source), original);
+  }
   void classicSectionWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<int>("activation");

@@ -35,6 +35,8 @@ public:
                const QString &text = {}, int cursor = -1);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void goToBookmark(const QString &name, quint64 catalogueGeneration,
+                    quint64 epoch, quint64 ticket);
   void insertSection(const QString &name, const QString &expectedText,
                      int cursor, quint64 epoch, quint64 intent);
   void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
@@ -206,6 +208,11 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void bookmarkCatalogue(quint64 epoch, quint64 generation,
+                         QStringList names, QString error);
+  void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
+                                quint64 generation, QString confirmation,
+                                int physicalPage, QRectF caret, QString error);
   void sectionInsertionResult(quint64 epoch, quint64 intent,
                               QString requestedName, QString actualName,
                               bool inserted, QString error);
@@ -331,12 +338,31 @@ private:
   bool m_literalReplaceFinishQueued = false;
   QTimer *m_literalReplaceDeadline = nullptr;
   void finishBookmarkInsertion();
+  void scheduleBookmarkCatalogueRefresh();
+  void refreshBookmarkCatalogue();
+  void finishBookmarkNavigation(const QString &error = {});
+  bool bookmarkNavigationConflictPending() const;
   bool m_bookmarkEnabled = false, m_bookmarkReceiptPending = false;
   QString m_pendingBookmarkName;
   quint64 m_bookmarkIntent = 0;
   int m_bookmarkUndoBefore = -1, m_bookmarkCursorBefore = -1;
   int m_bookmarkSelectionBefore = -1;
   QByteArray m_bookmarkParagraphBefore;
+  QStringList m_bookmarkCatalogue;
+  quint64 m_bookmarkCatalogueGeneration = 0;
+  bool m_bookmarkCatalogueRefreshPending = false;
+  bool m_bookmarkCatalogueRefreshAgain = false;
+  quint64 m_bookmarkNavigationTicket = 0;
+  QString m_bookmarkNavigationName;
+  quint64 m_bookmarkNavigationGeneration = 0;
+  QByteArray m_bookmarkNavigationParagraphBefore;
+  int m_bookmarkNavigationCursorBefore = -1;
+  int m_bookmarkNavigationPageBefore = 0;
+  QRectF m_bookmarkNavigationCaretBefore;
+  int m_bookmarkNavigationUndoBefore = -1;
+  int m_bookmarkNavigationRedoBefore = -1;
+  bool m_bookmarkNavigationReceiptObserved = false;
+  QTimer *m_bookmarkNavigationDeadline = nullptr;
   void finishSectionInsertion();
   bool m_sectionEnabled = false, m_sectionReceiptPending = false;
   bool m_sectionReceiptSuccess = false;

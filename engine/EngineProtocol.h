@@ -123,6 +123,9 @@ enum class Message : quint16 {
   SectionRenameResult,
   RemoveOnlySection,
   SectionRemovalResult,
+  BookmarkCatalogue,
+  GoToBookmark,
+  BookmarkNavigationResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

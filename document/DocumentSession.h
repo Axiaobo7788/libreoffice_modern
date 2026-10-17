@@ -77,6 +77,15 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
+  Q_PROPERTY(QStringList bookmarks READ bookmarks NOTIFY changed)
+  Q_PROPERTY(quint64 bookmarkCatalogueGeneration READ bookmarkCatalogueGeneration NOTIFY changed)
+  Q_PROPERTY(QString bookmarkCatalogueError READ bookmarkCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool bookmarkNavigationAvailable READ bookmarkNavigationAvailable NOTIFY changed)
+  Q_PROPERTY(bool bookmarkNavigationPending READ bookmarkNavigationPending NOTIFY changed)
+  Q_PROPERTY(QString bookmarkNavigationError READ bookmarkNavigationError NOTIFY changed)
+  Q_PROPERTY(QString bookmarkNavigationConfirmation READ bookmarkNavigationConfirmation NOTIFY changed)
+  Q_PROPERTY(int bookmarkNavigationPage READ bookmarkNavigationPage NOTIFY changed)
+  Q_PROPERTY(QString selectedBookmarkName READ selectedBookmarkName NOTIFY changed)
   Q_PROPERTY(bool sectionInsertionAvailable READ sectionInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool sectionInsertionPending READ sectionInsertionPending NOTIFY changed)
   Q_PROPERTY(QString sectionInsertionError READ sectionInsertionError NOTIFY changed)
@@ -300,6 +309,7 @@ public:
         !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
+        !exclusiveDocumentOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && m_contextNoSelection &&
         textContextValid();
@@ -319,6 +329,7 @@ public:
         !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
+        !exclusiveDocumentOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && m_contextNoSelection &&
         textContextValid();
@@ -339,6 +350,7 @@ public:
         !textCasePending() && !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
+        !exclusiveDocumentOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && m_contextNoSelection &&
         textContextValid();
@@ -359,6 +371,7 @@ public:
         !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
+        !exclusiveDocumentOperationPending() &&
         !savePending() && !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && m_contextNoSelection &&
         textContextValid();
@@ -378,7 +391,8 @@ public:
         !tableOfContentsEditPending() &&
         !findPending() && !literalReplacePending() &&
         !pageNavigationPending() && !tableSelectionPending() &&
-        !reviewOperationPending() && !savePending() && !exportPending() &&
+        !reviewOperationPending() && !exclusiveDocumentOperationPending() &&
+        !savePending() && !exportPending() &&
         m_graphicSelectionKnown && !m_graphicSelectionActive &&
         m_contextNoSelection && textContextValid();
   }
@@ -458,6 +472,9 @@ public:
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
+  Q_INVOKABLE bool goToBookmark(const QString &name,
+                                quint64 expectedCatalogueGeneration,
+                                quint64 expectedEpoch);
   Q_INVOKABLE bool insertSection(const QString &name, quint64 expectedEpoch);
   Q_INVOKABLE bool renameOnlySection(const QString &name,
                                      quint64 expectedEpoch);
@@ -546,6 +563,41 @@ public:
   }
   bool bookmarkInsertionPending() const { return m_bookmarkPending; }
   QString bookmarkInsertionError() const { return m_bookmarkError; }
+  QStringList bookmarks() const {
+    return m_ready ? m_bookmarks : QStringList();
+  }
+  quint64 bookmarkCatalogueGeneration() const {
+    return m_ready ? m_bookmarkCatalogueGeneration : 0;
+  }
+  QString bookmarkCatalogueError() const {
+    return m_ready ? m_bookmarkCatalogueError : QString();
+  }
+  bool bookmarkNavigationAvailable() const {
+    return m_ready && !m_recoveryRequired && !savePending() &&
+        !exportPending() && !pageNavigationPending() && !findPending() &&
+        !literalReplacePending() && !tableSelectionPending() &&
+        !commentNavigationPending() && !redlineNavigationPending() &&
+        !bookmarkNavigationPending() && !m_bookmarkNavigationBlocked &&
+        !exclusiveDocumentOperationPending() &&
+        !bookmarkNavigationConflictPending() &&
+        m_bookmarkCatalogueError.isEmpty() &&
+        m_bookmarkCatalogueGeneration && !m_bookmarks.isEmpty();
+  }
+  bool bookmarkNavigationPending() const {
+    return m_bookmarkNavigationTicket != 0;
+  }
+  QString bookmarkNavigationError() const {
+    return m_bookmarkNavigationError;
+  }
+  QString bookmarkNavigationConfirmation() const {
+    return m_ready ? m_bookmarkNavigationConfirmation : QString();
+  }
+  int bookmarkNavigationPage() const {
+    return m_ready ? m_bookmarkNavigationPage : 0;
+  }
+  QString selectedBookmarkName() const {
+    return m_ready ? m_selectedBookmarkName : QString();
+  }
   bool sectionInsertionAvailable() const {
     return m_sectionEnabled && !m_sectionPending && !m_sectionBlocked &&
            imageInsertionAvailable();
@@ -579,7 +631,7 @@ public:
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
            !tableOfContentsRemovalPending() && !tableOfContentsEditPending() &&
-           !formulaObjectPending() &&
+           !formulaObjectPending() && !exclusiveDocumentOperationPending() &&
            m_ready && !m_readOnly &&
            !m_recoveryRequired && !savePending() &&
            !exportPending() && m_graphicSelectionKnown &&
@@ -707,7 +759,8 @@ public:
         trackedChangesVisibilityPending() || formattingMarksPending();
   }
   bool exclusiveDocumentOperationPending() const {
-    return reviewOperationPending() || tableOfContentsPending() ||
+    return bookmarkNavigationPending() || reviewOperationPending() ||
+        tableOfContentsPending() ||
         tableOfContentsUpdatePending() || tableOfContentsRemovalPending() ||
         tableOfContentsEditPending() || sectionRenamePending() ||
         sectionRemovalPending() ||
@@ -841,6 +894,10 @@ signals:
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
                                  QString error);
+  void bookmarkNavigationFinished(quint64 epoch, quint64 ticket,
+                                  QString name, quint64 catalogueGeneration,
+                                  QString confirmation, int physicalPage,
+                                  QRectF caret, QString error);
   void sectionInsertionFinished(quint64 epoch, QString requestedName,
                                 QString actualName, bool inserted,
                                 QString error);
@@ -1030,6 +1087,19 @@ private:
   QString m_commentNavigationError;
   QTimer *m_commentNavigationDeadline = nullptr;
   QString m_selectedCommentId;
+  QStringList m_bookmarks;
+  quint64 m_bookmarkCatalogueGeneration = 0;
+  QString m_bookmarkCatalogueError;
+  quint64 m_nextBookmarkNavigationTicket = 0;
+  quint64 m_bookmarkNavigationTicket = 0;
+  quint64 m_pendingBookmarkNavigationGeneration = 0;
+  QString m_pendingBookmarkNavigationName;
+  bool m_bookmarkNavigationBlocked = false;
+  QString m_bookmarkNavigationError;
+  QString m_bookmarkNavigationConfirmation;
+  int m_bookmarkNavigationPage = 0;
+  QString m_selectedBookmarkName;
+  QTimer *m_bookmarkNavigationDeadline = nullptr;
   quint64 m_pendingCommentDeletionIntent = 0;
   quint64 m_pendingCommentDeletionGeneration = 0;
   QString m_pendingCommentDeletionId;
@@ -1093,9 +1163,13 @@ private:
   QString localizedTableOfContentsUpdateError(const QString &message) const;
   QString localizedTableOfContentsRemovalError(const QString &message) const;
   QString localizedTableOfContentsEditError(const QString &message) const;
+  QString localizedBookmarkNavigationError(const QString &message) const;
   QString localizedSectionRenameError(const QString &message) const;
   QString localizedSectionRemovalError(const QString &message) const;
   void invalidateFindMatch();
+  void invalidateBookmarkNavigationSelection();
+  void quarantineBookmarkNavigation(const QString &problem);
+  bool bookmarkNavigationConflictPending() const;
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;

@@ -163,6 +163,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishLiteralReplace(
         "Literal replacement timed out; unsaved state remains protected");
   });
+  m_bookmarkNavigationDeadline = new QTimer(this);
+  m_bookmarkNavigationDeadline->setSingleShot(true);
+  connect(m_bookmarkNavigationDeadline, &QTimer::timeout, this, [this] {
+    finishBookmarkNavigation(
+        "Bookmark navigation timed out; reopen before retrying");
+  });
   m_textCaseDeadline = new QTimer(this);
   m_textCaseDeadline->setSingleShot(true);
   connect(m_textCaseDeadline, &QTimer::timeout, this, [this] {
@@ -617,6 +623,28 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             worker->finishBookmarkInsertion();
         });
       });
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_bookmarkNavigationTicket &&
+      !c->engine->m_bookmarkNavigationReceiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:GotoMark") {
+      // Writer 25.8.3.2 reports success=false even when exact bookmark
+      // navigation succeeds. The receipt is only a sequencing boundary; the
+      // postcondition below is established from native identity/geometry.
+      c->engine->m_bookmarkNavigationReceiptObserved = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           ticket = c->engine->m_bookmarkNavigationTicket] {
+            worker->enqueue([worker, epoch, ticket] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_bookmarkNavigationTicket == ticket)
+                worker->finishBookmarkNavigation();
+            });
+          });
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionIntent &&
@@ -1669,6 +1697,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     // authoritative trailing boundary; retain a second refresh when an early
     // callback refresh is already queued instead of coalescing it away.
     if (command == ".uno:Undo" || command == ".uno:Redo") {
+      c->engine->scheduleBookmarkCatalogueRefresh();
       c->engine->scheduleCommentCatalogueRefresh();
       c->engine->scheduleRedlineCatalogueRefresh();
       QMetaObject::invokeMethod(
@@ -2110,6 +2139,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
               fontFamilies, fontError, paragraphStyles, styleError);
   free(version);
+  refreshBookmarkCatalogue();
   refreshCommentCatalogue();
   refreshRedlineCatalogue();
   refreshTextContext();
@@ -2226,7 +2256,9 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
                                            quint64 intent) {
   auto *d = m_document.get();
   QString error;
-  if (m_contextNeedsParagraph) {
+  if (m_bookmarkNavigationTicket) {
+    error = "Bookmark navigation is still pending";
+  } else if (m_contextNeedsParagraph) {
     error = "Native paragraph context is unavailable after table navigation";
   } else if (!d || !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition) ||
@@ -2268,6 +2300,8 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
   refreshTextContext();
 }
 void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
+  if (m_bookmarkNavigationTicket)
+    return;
   invalidateGraphicContext();
   invalidateTableTextContext();
   if (auto *d = m_document.get())
@@ -2348,6 +2382,19 @@ void LibreOfficeWorker::close() {
   m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
+  m_bookmarkCatalogue.clear();
+  m_bookmarkCatalogueGeneration = 0;
+  m_bookmarkCatalogueRefreshPending = false;
+  m_bookmarkCatalogueRefreshAgain = false;
+  m_bookmarkNavigationDeadline->stop();
+  m_bookmarkNavigationTicket = m_bookmarkNavigationGeneration = 0;
+  m_bookmarkNavigationName.clear();
+  m_bookmarkNavigationParagraphBefore.clear();
+  m_bookmarkNavigationCursorBefore = -1;
+  m_bookmarkNavigationPageBefore = 0;
+  m_bookmarkNavigationCaretBefore = {};
+  m_bookmarkNavigationUndoBefore = m_bookmarkNavigationRedoBefore = -1;
+  m_bookmarkNavigationReceiptObserved = false;
   m_sectionEnabled = m_sectionReceiptPending = m_sectionReceiptSuccess = false;
   m_pendingSectionName.clear(); m_actualSectionName.clear();
   m_sectionIntent = 0;
@@ -2653,6 +2700,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor) {
+  if (m_bookmarkNavigationTicket) {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Bookmark navigation is still pending");
+    return;
+  }
   if (uno == ".uno:InsertDoc") {
     emit editUnchanged(m_epoch, intent,
                        "Text from File requires the typed API");
@@ -2722,6 +2775,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:InsertBookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark insertion requires the typed bookmark API");
+    return;
+  }
+  if (uno == ".uno:GotoMark") {
+    emit editUnchanged(m_epoch, intent,
+                       "Bookmark navigation requires the typed bookmark API");
     return;
   }
   if (uno == ".uno:InsertSection") {
@@ -2881,6 +2939,211 @@ void LibreOfficeWorker::finishBookmarkInsertion() {
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
   emit bookmarkInsertionResult(epoch, intent, name, inserted, error);
+  if (inserted)
+    scheduleBookmarkCatalogueRefresh();
+}
+
+void LibreOfficeWorker::refreshBookmarkCatalogue() {
+  if (!m_document)
+    return;
+  const auto parsed = parseBookmarkCatalogue(commandCatalogue(
+      m_document.get(), bookmarkCatalogueCommand().constData()));
+  m_bookmarkCatalogue = parsed.error.isEmpty() ? parsed.names : QStringList();
+  ++m_bookmarkCatalogueGeneration;
+  emit bookmarkCatalogue(m_epoch, m_bookmarkCatalogueGeneration,
+                         m_bookmarkCatalogue, parsed.error);
+}
+
+void LibreOfficeWorker::scheduleBookmarkCatalogueRefresh() {
+  if (m_bookmarkCatalogueRefreshPending) {
+    m_bookmarkCatalogueRefreshAgain = true;
+    return;
+  }
+  const auto epoch = m_epoch;
+  m_bookmarkCatalogueRefreshPending = true;
+  QMetaObject::invokeMethod(this, [this, epoch] {
+    enqueue([this, epoch] {
+      m_bookmarkCatalogueRefreshPending = false;
+      if (m_epoch == epoch)
+        refreshBookmarkCatalogue();
+      if (!m_bookmarkCatalogueRefreshAgain)
+        return;
+      m_bookmarkCatalogueRefreshAgain = false;
+      if (m_epoch == epoch)
+        scheduleBookmarkCatalogueRefresh();
+    });
+  });
+}
+
+bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
+  return m_bookmarkIntent || m_pageTicket || m_searchTicket ||
+      m_literalReplaceIntent || m_tableSelectionTicket ||
+      m_commentNavigationTicket || m_redlineNavigationTicket || m_composing ||
+      m_noteIntent || m_sectionIntent || m_sectionRenameIntent ||
+      m_sectionRemovalIntent || m_hyperlinkIntent || m_textCaseIntent ||
+      m_listActionIntent || m_paragraphStyleIntent ||
+      m_paragraphStyleCreationIntent || m_paragraphStyleDeletionIntent ||
+      m_languageIntent || m_splitCellIntent || m_tableBorderIntent ||
+      m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
+      m_specialCharacterIntent || m_insertDocumentIntent ||
+      m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
+      m_commentDeletionIntent || m_redlineDecisionIntent ||
+      m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
+      m_formatPaintbrushTicket || m_formatPaintbrushIntent;
+}
+
+void LibreOfficeWorker::goToBookmark(const QString &name,
+                                     quint64 catalogueGeneration,
+                                     quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit bookmarkNavigationResult(epoch, ticket, name, catalogueGeneration,
+                                  {}, 0, {}, error);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !ticket ||
+      !bookmarkIdentityError(name).isEmpty() || !catalogueGeneration ||
+      catalogueGeneration != m_bookmarkCatalogueGeneration ||
+      m_bookmarkNavigationTicket || bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getPartPageRectangles) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition)) {
+    reject("Bookmark navigation requires the current bookmark list and native document context");
+    return;
+  }
+
+  const auto current = parseBookmarkCatalogue(commandCatalogue(
+      document, bookmarkCatalogueCommand().constData()));
+  if (!current.error.isEmpty() || current.names != m_bookmarkCatalogue) {
+    reject("The bookmark list changed; choose the bookmark again");
+    // Keep the terminal receipt ahead of its refreshed catalogue. The GUI can
+    // then distinguish a safe pre-dispatch rejection from an unexplained
+    // catalogue replacement after native navigation may have started.
+    refreshBookmarkCatalogue();
+    return;
+  }
+  if (!current.names.contains(name)) {
+    reject("The selected bookmark is no longer available");
+    return;
+  }
+
+  m_bookmarkNavigationTicket = ticket;
+  m_bookmarkNavigationName = name;
+  m_bookmarkNavigationGeneration = catalogueGeneration;
+  char *paragraphRaw =
+      document->pClass->getA11yFocusedParagraph(document);
+  m_bookmarkNavigationParagraphBefore =
+      QByteArray(paragraphRaw ? paragraphRaw : "");
+  free(paragraphRaw);
+  m_bookmarkNavigationCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_bookmarkNavigationCaretBefore = m_nativeCaret;
+  char *pagesRaw = document->pClass->getPartPageRectangles(document);
+  m_bookmarkNavigationPageBefore = physicalPageForCaret(
+      QByteArray(pagesRaw ? pagesRaw : ""), document->pClass->getParts(document),
+      m_nativeCaret);
+  free(pagesRaw);
+  m_bookmarkNavigationUndoBefore = historyCount(false);
+  m_bookmarkNavigationRedoBefore = historyCount(true);
+  m_bookmarkNavigationReceiptObserved = false;
+  m_bookmarkNavigationDeadline->start(10000);
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  const auto arguments = goToBookmarkArguments(name);
+  document->pClass->postUnoCommand(document, ".uno:GotoMark",
+                                   arguments.constData(), true);
+}
+
+void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
+  if (!m_bookmarkNavigationTicket)
+    return;
+
+  auto *document = m_document.get();
+  const auto epoch = m_epoch;
+  const auto ticket = m_bookmarkNavigationTicket;
+  const auto name = m_bookmarkNavigationName;
+  const auto generation = m_bookmarkNavigationGeneration;
+  QString error = failure;
+  QString confirmation;
+  QRectF caret;
+  int physicalPage = 0;
+  bool refreshCatalogueAfterResult = false;
+
+  if (error.isEmpty()) {
+    if (!document || generation != m_bookmarkCatalogueGeneration ||
+        !m_bookmarkNavigationReceiptObserved ||
+        m_bookmarkNavigationUndoBefore < 0 ||
+        m_bookmarkNavigationRedoBefore < 0 ||
+        historyCount(false) != m_bookmarkNavigationUndoBefore ||
+        historyCount(true) != m_bookmarkNavigationRedoBefore) {
+      error = "Bookmark navigation changed history unexpectedly or lost native context";
+    } else {
+      const auto fresh = parseBookmarkCatalogue(commandCatalogue(
+          document, bookmarkCatalogueCommand().constData()));
+      if (!fresh.error.isEmpty() || fresh.names != m_bookmarkCatalogue ||
+          !fresh.names.contains(name)) {
+        refreshCatalogueAfterResult = true;
+        error = "The bookmark list changed during navigation";
+      }
+    }
+  }
+
+  if (error.isEmpty()) {
+    const auto bookmark = parseCurrentBookmark(commandCatalogue(
+        document, currentBookmarkCommand(name).constData()));
+    if (!bookmark.error.isEmpty()) {
+      error = bookmark.error;
+    } else {
+      caret = m_nativeCaret;
+      char *pagesRaw = document->pClass->getPartPageRectangles(document);
+      physicalPage = physicalPageForCaret(
+          QByteArray(pagesRaw ? pagesRaw : ""), document->pClass->getParts(document),
+          caret);
+      free(pagesRaw);
+      if (caret.height() <= 0 || !physicalPage) {
+        error = "LibreOffice did not expose bookmark navigation geometry";
+      } else if (bookmark.name == name) {
+        confirmation = "exact";
+      } else if (!bookmark.name.isEmpty()) {
+        error = "LibreOffice moved to a different bookmark";
+      } else {
+        char *paragraphRaw =
+            document->pClass->getA11yFocusedParagraph(document);
+        const QByteArray paragraphAfter(paragraphRaw ? paragraphRaw : "");
+        free(paragraphRaw);
+        const int cursorAfter =
+            document->pClass->getA11yCaretPosition(document);
+        const bool moved = paragraphAfter != m_bookmarkNavigationParagraphBefore ||
+            cursorAfter != m_bookmarkNavigationCursorBefore ||
+            caret != m_bookmarkNavigationCaretBefore ||
+            physicalPage != m_bookmarkNavigationPageBefore;
+        // Writer's public current-bookmark query deliberately returns no
+        // identity for collapsed point bookmarks. The official exact-name
+        // handler plus changed native location is bounded movement evidence;
+        // a no-move result remains explicitly weaker and never claims exact
+        // target identity.
+        confirmation = moved ? "observed-movement" : "idempotent-unconfirmed";
+      }
+    }
+  }
+
+  m_bookmarkNavigationDeadline->stop();
+  m_bookmarkNavigationTicket = m_bookmarkNavigationGeneration = 0;
+  m_bookmarkNavigationName.clear();
+  m_bookmarkNavigationParagraphBefore.clear();
+  m_bookmarkNavigationCursorBefore = -1;
+  m_bookmarkNavigationPageBefore = 0;
+  m_bookmarkNavigationCaretBefore = {};
+  m_bookmarkNavigationUndoBefore = m_bookmarkNavigationRedoBefore = -1;
+  m_bookmarkNavigationReceiptObserved = false;
+  refreshTextContext();
+  emit bookmarkNavigationResult(
+      epoch, ticket, name, generation, error.isEmpty() ? confirmation : QString(),
+      error.isEmpty() ? physicalPage : 0, error.isEmpty() ? caret : QRectF(),
+      error);
+  if (refreshCatalogueAfterResult)
+    refreshBookmarkCatalogue();
 }
 void LibreOfficeWorker::insertSection(const QString &name,
                                       const QString &expected, int cursor,
@@ -3256,7 +3519,7 @@ void LibreOfficeWorker::insertHyperlink(const QString &text, const QString &url,
     reject(error); return;
   }
   if (!contextGeneration || !m_hyperlinkEnabled || !m_imageViewWritable ||
-      m_hyperlinkIntent) {
+      m_hyperlinkIntent || m_bookmarkNavigationTicket) {
     reject("Hyperlink insertion is unavailable in the current native context");
     return;
   }
@@ -4050,7 +4313,7 @@ void LibreOfficeWorker::insertTableOfContents(
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
-      m_tableOfContentsEditIntent) {
+      m_tableOfContentsEditIntent || m_bookmarkNavigationTicket) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -4155,7 +4418,8 @@ void LibreOfficeWorker::updateTableOfContents(
   if (!contextGeneration || !m_imageViewWritable ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
-      m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent) {
+      m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent ||
+      m_bookmarkNavigationTicket) {
     reject(
         "Table-of-contents update is unavailable in the current native context");
     return;
@@ -4238,7 +4502,8 @@ void LibreOfficeWorker::removeTableOfContents(
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
       m_formulaObjectIntent ||
-      m_specialCharacterIntent || m_textCaseIntent) {
+      m_specialCharacterIntent || m_textCaseIntent ||
+      m_bookmarkNavigationTicket) {
     reject(
         "Table-of-contents removal is unavailable in the current native context");
     return;
@@ -4321,7 +4586,8 @@ void LibreOfficeWorker::editTableOfContents(
       !m_imageViewWritable || m_tableOfContentsEditIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsIntent || m_formulaObjectIntent ||
-      m_specialCharacterIntent || m_textCaseIntent) {
+      m_specialCharacterIntent || m_textCaseIntent ||
+      m_bookmarkNavigationTicket) {
     reject(
         "Table-of-contents edit is unavailable in the current native context");
     return;
@@ -4422,7 +4688,8 @@ void LibreOfficeWorker::insertFormulaObject(
   if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
-      m_specialCharacterIntent || m_textCaseIntent) {
+      m_specialCharacterIntent || m_textCaseIntent ||
+      m_bookmarkNavigationTicket) {
     reject("Formula Object insertion is unavailable in the current native context");
     return;
   }
@@ -6622,6 +6889,12 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
 }
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
                             quint64 navigationTicket, quint64 expectedEpoch) {
+  if (m_bookmarkNavigationTicket) {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Bookmark navigation is still pending");
+    return;
+  }
   if (navigationTicket && (expectedEpoch != m_epoch ||
       type != LOK_KEYEVENT_KEYINPUT || character || (code & 0x0fff) < 1024 || (code & 0x0fff) > 1031 || (code & 0xc000))) return;
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
@@ -6661,6 +6934,13 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
                               int modifiers,
                               quint64 formatPaintbrushIntent) {
+  if (m_bookmarkNavigationTicket) {
+    if (formatPaintbrushIntent)
+      emit formatPaintbrushApplyResult(
+          m_epoch, formatPaintbrushIntent, false, true,
+          "Bookmark navigation is still pending");
+    return;
+  }
   if (formatPaintbrushIntent && type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN) {
     const int undoBefore = historyCount(false);
     const int redoBefore = historyCount(true);
@@ -6703,6 +6983,8 @@ void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
   }
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
+  if (m_bookmarkNavigationTicket)
+    return;
   invalidateGraphicContext();
   m_composing = type != LOK_EXT_TEXTINPUT_END;
   if (auto *d = m_document.get();
@@ -6712,6 +6994,11 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
 }
 void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
                               quint64 intent) {
+  if (m_bookmarkNavigationTicket) {
+    emit pasteResult(m_epoch, intent, false,
+                     "Bookmark navigation is still pending");
+    return;
+  }
   invalidateGraphicContext();
   auto *d = m_document.get();
   const bool accepted = d &&
@@ -6731,6 +7018,12 @@ void LibreOfficeWorker::selection() {
   }
 }
 void LibreOfficeWorker::copy(bool cut, quint64 intent) {
+  if (m_bookmarkNavigationTicket) {
+    if (cut && intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Bookmark navigation is still pending");
+    return;
+  }
   if (cut) invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     char *plain =

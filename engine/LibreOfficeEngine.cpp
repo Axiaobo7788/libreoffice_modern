@@ -439,6 +439,20 @@ void LibreOfficeEngine::insertBookmark(const QString &name, const QString &text,
        {{"name", name}, {"text", text}, {"cursor", cursor},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::goToBookmark(const QString &name,
+                                     quint64 catalogueGeneration,
+                                     quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit bookmarkNavigationResult(
+        epoch, ticket, name, catalogueGeneration, {}, 0, {},
+        "The document changed before bookmark navigation");
+    return;
+  }
+  send(Message::GoToBookmark,
+       {{"name", name},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertSection(const QString &name, const QString &text,
                                       int cursor, quint64 epoch,
                                       quint64 intent) {
@@ -1061,6 +1075,18 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                  p.value("name").toString(),
                                  p.value("inserted").toBool(),
                                  p.value("error").toString());
+    break;
+  case Message::BookmarkCatalogue:
+    emit bookmarkCatalogue(epoch, p.value("generation").toULongLong(),
+                           p.value("names").toStringList(),
+                           p.value("error").toString());
+    break;
+  case Message::BookmarkNavigationResult:
+    emit bookmarkNavigationResult(
+        epoch, p.value("ticket").toULongLong(), p.value("name").toString(),
+        p.value("generation").toULongLong(),
+        p.value("confirmation").toString(), p.value("physicalPage").toInt(),
+        p.value("caret").toRectF(), p.value("error").toString());
     break;
   case Message::SectionInsertionResult:
     emit sectionInsertionResult(epoch, p.value("intent").toULongLong(),

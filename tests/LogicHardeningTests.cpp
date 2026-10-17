@@ -265,6 +265,221 @@ private slots:
     QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
 #endif
   }
+  void bookmarkNavigationAmbiguousReceiptQuarantinesSession_data() {
+    QTest::addColumn<bool>("dirtyBefore");
+    QTest::newRow("clean") << false;
+    QTest::newRow("confirmed-dirty") << true;
+  }
+  void bookmarkNavigationAmbiguousReceiptQuarantinesSession() {
+#ifdef Q_OS_UNIX
+    QFETCH(bool, dirtyBefore);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    if (dirtyBefore) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 'D', 0);
+      barrier();
+      QTRY_VERIFY(session->dirty());
+    }
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+
+    const auto url = session->documentUrl();
+    QFile source(url.toLocalFile());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto diskBytes = source.readAll();
+    source.close();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto target = QStringLiteral("LM Last % mark");
+    const auto context = session->surroundingText();
+    const auto cursor = session->cursorPosition();
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([oldPid] { ::kill(oldPid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished),
+        raw(session->m_engine,
+            &lm::LibreOfficeEngine::bookmarkNavigationResult),
+        saved(session.get(), &lm::DocumentSession::saved);
+
+    QVERIFY(session->goToBookmark(target, generation, epoch));
+    const auto ticket = session->m_bookmarkNavigationTicket;
+    QVERIFY(ticket);
+    emit session->m_engine->bookmarkNavigationResult(
+        epoch, ticket, target, generation, {}, 0, {},
+        QStringLiteral("Bookmark navigation timed out; reopen before retrying"));
+
+    QTRY_COMPARE(finished.size(), 1);
+    QCOMPARE(raw.size(), 1);
+    QVERIFY(finished.last()[7].toString().contains("timed out"));
+    QVERIFY(session->error().contains("timed out"));
+    QVERIFY(!session->bookmarkNavigationPending() && !session->ready());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->recoveryRequired(), dirtyBefore);
+    QVERIFY(!session->bookmarkNavigationAvailable());
+
+    QVERIFY(!session->replaceTextContext(
+        context, cursor, 0, 0, QStringLiteral("must remain blocked")));
+    session->key(LOK_KEYEVENT_KEYINPUT, 'X', 0);
+    session->paste(QStringLiteral("must remain blocked"));
+    QCOMPARE(session->dirty(), dirtyBefore);
+    const auto saveCount = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+
+    // The old helper still owns the real queued request. Its late terminal
+    // receipt must not release the quarantine or reach the UI a second time.
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(raw.size() >= 2, 12000);
+    QTest::qWait(50);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->ready());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->recoveryRequired(), dirtyBefore);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+#else
+    QSKIP("Helper suspension fault injection is Unix-specific");
+#endif
+  }
+  void bookmarkCatalogueRefreshBeforeSafeRejectionIsRetryable() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto names = session->bookmarks();
+    const auto target = QStringLiteral("LM Last % mark");
+
+    // markEdited() is the common reservation path for typed mutations. It
+    // must clear an exact bookmark-location claim even when a particular API
+    // has no separate cursor invalidation call.
+    session->m_selectedBookmarkName = target;
+    session->m_bookmarkNavigationConfirmation = QStringLiteral("exact");
+    session->m_bookmarkNavigationPage = 8;
+    const auto editIntent = session->markEdited();
+    QVERIFY(session->selectedBookmarkName().isEmpty());
+    QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
+    QCOMPARE(session->bookmarkNavigationPage(), 0);
+    emit session->m_engine->editUnchanged(
+        epoch, editIntent, QStringLiteral("Deterministic unchanged edit"));
+    QTRY_VERIFY(!session->dirty());
+
+    const auto ticket = ++session->m_nextBookmarkNavigationTicket;
+    session->m_bookmarkNavigationTicket = ticket;
+    session->m_pendingBookmarkNavigationGeneration = generation;
+    session->m_pendingBookmarkNavigationName = target;
+    session->m_bookmarkNavigationDeadline->start(60000);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
+
+    // A catalogue refresh already in flight before Go To is not evidence that
+    // native navigation ran. Preserve the ticket and its edit fence until the
+    // worker's owned terminal result arrives.
+    emit session->m_engine->bookmarkCatalogue(
+        epoch, generation + 1, names, {});
+    QVERIFY(session->ready() && session->bookmarkNavigationPending());
+    QVERIFY(finished.isEmpty());
+    emit session->m_engine->bookmarkNavigationResult(
+        epoch, ticket, target, generation, {}, 0, {},
+        QStringLiteral(
+            "The bookmark list changed; choose the bookmark again"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!session->bookmarkNavigationPending() && session->ready());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::DocumentOpen);
+    QCOMPARE(session->bookmarkCatalogueGeneration(), generation + 1);
+    QVERIFY(session->bookmarkNavigationAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+  }
+  void bookmarkCatalogueReplacementQuarantinesAmbiguousNavigation() {
+#ifdef Q_OS_UNIX
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto names = session->bookmarks();
+    const auto target = QStringLiteral("LM Last % mark");
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([oldPid] { ::kill(oldPid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished),
+        raw(session->m_engine,
+            &lm::LibreOfficeEngine::bookmarkNavigationResult);
+
+    QVERIFY(session->goToBookmark(target, generation, epoch));
+    const auto ticket = session->m_bookmarkNavigationTicket;
+    QVERIFY(ticket);
+    emit session->m_engine->bookmarkCatalogue(
+        epoch, generation + 1, names, {});
+    QVERIFY(session->bookmarkNavigationPending() && session->ready());
+    QVERIFY(finished.isEmpty());
+
+    // A success against the superseded generation cannot prove where the
+    // native cursor ended. It is malformed for current state and must fence
+    // the helper until reopen.
+    emit session->m_engine->bookmarkNavigationResult(
+        epoch, ticket, target, generation, QStringLiteral("exact"), 8,
+        QRectF(1418, 114286, 0, 276), {});
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(finished.last()[7].toString().contains("Malformed"));
+    QVERIFY(session->error().contains("Malformed"));
+    QVERIFY(!session->bookmarkNavigationPending() && !session->ready());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->selectedBookmarkName().isEmpty());
+    QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
+    QCOMPARE(session->bookmarkNavigationPage(), 0);
+
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(raw.size() >= 2, 12000);
+    QTest::qWait(50);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->ready());
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+#else
+    QSKIP("Helper suspension fault injection is Unix-specific");
+#endif
+  }
   void literalSearchContractBounds() {
     QVERIFY(lm::validLiteralSearch("中文 alpha")); QVERIFY(lm::validLiteralSearch(" "));
     for (const auto &text : {QString(), QString(1025, 'x'), QString("a\nb"), QString("a\rb"), QString(QChar(0)), QString(QChar(0xd800))})

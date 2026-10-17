@@ -168,6 +168,58 @@ QString DocumentSession::localizedTableOfContentsEditError(
     return tr("Table-of-contents edit timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedBookmarkNavigationError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "The document changed before bookmark navigation"))
+    return tr("The document changed before bookmark navigation");
+  if (message == QStringLiteral(
+                     "Bookmark navigation requires the current bookmark list and native document context"))
+    return tr("Bookmark navigation requires the current bookmark list and native document context");
+  if (message == QStringLiteral(
+                     "The bookmark list changed; choose the bookmark again"))
+    return tr("The bookmark list changed; choose the bookmark again");
+  if (message == QStringLiteral(
+                     "The selected bookmark is no longer available"))
+    return tr("The selected bookmark is no longer available");
+  if (message == QStringLiteral(
+                     "Bookmark navigation changed history unexpectedly or lost native context"))
+    return tr("Bookmark navigation changed history unexpectedly or lost native context");
+  if (message == QStringLiteral(
+                     "The bookmark list changed during navigation"))
+    return tr("The bookmark list changed during navigation");
+  if (message == QStringLiteral(
+                     "LibreOffice did not expose bookmark navigation geometry"))
+    return tr("LibreOffice did not expose bookmark navigation geometry");
+  if (message == QStringLiteral(
+                     "LibreOffice moved to a different bookmark"))
+    return tr("LibreOffice moved to a different bookmark");
+  if (message == QStringLiteral(
+                     "Bookmark navigation timed out; reopen before retrying"))
+    return tr("Bookmark navigation timed out; reopen before retrying");
+  if (message == QStringLiteral(
+                     "LibreOffice returned an unavailable bookmark catalogue"))
+    return tr("LibreOffice returned an unavailable bookmark catalogue");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed bookmark catalogue"))
+    return tr("LibreOffice returned a malformed bookmark catalogue");
+  if (message == QStringLiteral(
+                     "LibreOffice bookmark catalogue exceeds the entry budget"))
+    return tr("LibreOffice bookmark catalogue exceeds the entry budget");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed bookmark identity"))
+    return tr("LibreOffice returned a malformed bookmark identity");
+  if (message == QStringLiteral(
+                     "LibreOffice returned an unavailable current bookmark"))
+    return tr("LibreOffice returned an unavailable current bookmark");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed current bookmark"))
+    return tr("LibreOffice returned a malformed current bookmark");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed current bookmark identity"))
+    return tr("LibreOffice returned a malformed current bookmark identity");
+  return message;
+}
 QString DocumentSession::localizedSectionRenameError(
     const QString &message) const {
   return localizedSectionError(message);
@@ -586,6 +638,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       emit commentNavigationFinished(epoch, ticket, id, {},
                                      m_commentNavigationError);
   });
+  m_bookmarkNavigationDeadline = new QTimer(this);
+  m_bookmarkNavigationDeadline->setSingleShot(true);
+  connect(m_bookmarkNavigationDeadline, &QTimer::timeout, this, [this] {
+    if (!m_bookmarkNavigationTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_bookmarkNavigationTicket;
+    const auto generation = m_pendingBookmarkNavigationGeneration;
+    const auto name = m_pendingBookmarkNavigationName;
+    // The helper may still execute the queued exact-name navigation after the
+    // GUI deadline.  Its cursor is therefore unknowable until bounded helper
+    // teardown/reopen; do not accept an edit that could land at that late
+    // target.  Existing dirty state remains protected by the recovery gate.
+    quarantineBookmarkNavigation(
+        tr("Bookmark navigation timed out; reopen before retrying"));
+    emit changed();
+    if (epoch == m_epoch)
+      emit bookmarkNavigationFinished(
+          epoch, ticket, name, generation, {}, 0, {},
+          m_bookmarkNavigationError);
+  });
   m_redlineNavigationDeadline = new QTimer(this);
   m_redlineNavigationDeadline->setSingleShot(true);
   connect(m_redlineNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -722,6 +795,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
             m_tableSelectionCommand.clear();
             m_tableSelectionBlocked = true; m_tableSelectionError = error;
+            const auto bookmarkNavigationTicket =
+                m_bookmarkNavigationTicket;
+            const auto bookmarkNavigationGeneration =
+                m_pendingBookmarkNavigationGeneration;
+            const auto bookmarkNavigationName =
+                m_pendingBookmarkNavigationName;
+            m_bookmarkNavigationDeadline->stop();
+            m_bookmarkNavigationTicket = 0;
+            m_pendingBookmarkNavigationGeneration = 0;
+            m_pendingBookmarkNavigationName.clear();
+            m_bookmarkNavigationBlocked = true;
+            m_bookmarkNavigationError = error;
+            m_bookmarkNavigationConfirmation.clear();
+            m_bookmarkNavigationPage = 0;
+            m_selectedBookmarkName.clear();
+            m_bookmarks.clear();
+            m_bookmarkCatalogueGeneration = 0;
+            m_bookmarkCatalogueError = error;
             const auto commentNavigationTicket = m_commentNavigationTicket;
             const auto commentNavigationId = m_pendingCommentNavigationId;
             m_commentNavigationDeadline->stop();
@@ -1066,6 +1157,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                            false, false, {}, {}, error);
             if (tableSelectionTicket)
               emit tableSelectionFinished(epoch, tableSelectionTicket, false, error);
+            if (bookmarkNavigationTicket)
+              emit bookmarkNavigationFinished(
+                  epoch, bookmarkNavigationTicket, bookmarkNavigationName,
+                  bookmarkNavigationGeneration, {}, 0, {}, error);
             if (commentNavigationTicket)
               emit commentNavigationFinished(epoch, commentNavigationTicket,
                                               commentNavigationId, {}, error);
@@ -1397,6 +1492,131 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_error = error;
             emit changed();
             emit bookmarkInsertionFinished(epoch, name, inserted, error);
+          });
+  connect(m_engine, &LibreOfficeEngine::bookmarkCatalogue, this,
+          [this](quint64 epoch, quint64 generation,
+                 const QStringList &bookmarks, const QString &error) {
+            if (epoch != m_epoch || !generation ||
+                generation <= m_bookmarkCatalogueGeneration)
+              return;
+            bool identitiesValid = bookmarks.size() <= 16384;
+            QSet<QString> identities;
+            if (identitiesValid && error.isEmpty()) {
+              for (const auto &name : bookmarks) {
+                const bool hasControl = std::any_of(
+                    name.cbegin(), name.cend(), [](QChar character) {
+                      const auto code = character.unicode();
+                      return code < 0x20 || code == 0x7f;
+                    });
+                if (name.isEmpty() || name.toUtf8().size() > 4096 ||
+                    hasControl || identities.contains(name)) {
+                  identitiesValid = false;
+                  break;
+                }
+                identities.insert(name);
+              }
+            }
+            const bool valid = error.size() <= 4096 &&
+                (error.isEmpty() ? identitiesValid : bookmarks.isEmpty());
+            m_bookmarks = valid && error.isEmpty() ? bookmarks : QStringList();
+            m_bookmarkCatalogueGeneration = generation;
+            m_bookmarkCatalogueError = valid
+                ? localizedBookmarkNavigationError(error)
+                : tr("Malformed bookmark catalogue");
+            if (!m_bookmarkCatalogueError.isEmpty()) {
+              m_bookmarkNavigationBlocked = true;
+            } else if (!m_bookmarkNavigationTicket) {
+              m_bookmarkNavigationBlocked = false;
+            }
+            // A new catalogue generation can reflect a moved, inserted or
+            // removed mark. Do not carry a prior exact-location claim across
+            // that identity boundary, even when the same name still exists.
+            m_selectedBookmarkName.clear();
+            m_bookmarkNavigationConfirmation.clear();
+            m_bookmarkNavigationPage = 0;
+            // Keep an owned navigation ticket fenced across a newer catalogue.
+            // The refresh may have been queued before Go To and can therefore
+            // precede a safe pre-dispatch rejection. The owned result decides:
+            // a safe rejection releases the fence, while an old-generation
+            // success or any ambiguous error quarantines the helper. If no
+            // result follows, the existing deadline provides the same fence.
+            emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::bookmarkNavigationResult, this,
+          [this](quint64 epoch, quint64 ticket, const QString &name,
+                 quint64 generation, const QString &confirmation,
+                 int physicalPage, const QRectF &caret,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_bookmarkNavigationTicket ||
+                name != m_pendingBookmarkNavigationName ||
+                generation != m_pendingBookmarkNavigationGeneration)
+              return;
+            const bool geometryValid = std::isfinite(caret.x()) &&
+                std::isfinite(caret.y()) && std::isfinite(caret.width()) &&
+                std::isfinite(caret.height()) && caret.x() >= 0 &&
+                caret.y() >= 0 && caret.width() >= 0 &&
+                caret.height() > 0 && caret.right() <= m_size.width() + 1 &&
+                caret.bottom() <= m_size.height() + 1;
+            const bool confirmationValid =
+                confirmation == QStringLiteral("exact") ||
+                confirmation == QStringLiteral("observed-movement") ||
+                confirmation == QStringLiteral("idempotent-unconfirmed");
+            const bool successPayloadValid = generation ==
+                    m_bookmarkCatalogueGeneration &&
+                generation == m_pendingBookmarkNavigationGeneration &&
+                m_bookmarks.contains(name) && confirmationValid &&
+                physicalPage >= 1 && physicalPage <= m_physicalPageCount &&
+                geometryValid;
+            const bool valid = error.size() <= 4096 &&
+                (error.isEmpty()
+                     ? successPayloadValid
+                     : confirmation.isEmpty() && physicalPage == 0 &&
+                         caret.isEmpty());
+            const auto problem = valid
+                ? localizedBookmarkNavigationError(error)
+                : tr("Malformed bookmark navigation result");
+            const bool safePreDispatchFailure = valid &&
+                (error == QStringLiteral(
+                              "The document changed before bookmark navigation") ||
+                 error == QStringLiteral(
+                              "Bookmark navigation requires the current bookmark list and native document context") ||
+                 error == QStringLiteral(
+                              "The bookmark list changed; choose the bookmark again") ||
+                 error == QStringLiteral(
+                              "The selected bookmark is no longer available"));
+            const bool ambiguousPostDispatchFailure =
+                !valid || (!error.isEmpty() && !safePreDispatchFailure);
+            m_bookmarkNavigationDeadline->stop();
+            m_bookmarkNavigationTicket = 0;
+            m_pendingBookmarkNavigationGeneration = 0;
+            m_pendingBookmarkNavigationName.clear();
+            m_bookmarkNavigationError = problem;
+            if (ambiguousPostDispatchFailure) {
+              // Any owned failure outside the exact pre-dispatch set can
+              // arrive after .uno:GotoMark moved the native cursor. Keep the
+              // old helper quarantined until bounded teardown/reopen.
+              quarantineBookmarkNavigation(problem);
+            } else {
+              m_bookmarkNavigationBlocked = false;
+            }
+            m_bookmarkNavigationConfirmation =
+                problem.isEmpty() ? confirmation : QString();
+            m_bookmarkNavigationPage =
+                problem.isEmpty() ? physicalPage : 0;
+            m_selectedBookmarkName =
+                problem.isEmpty() && confirmation == QStringLiteral("exact")
+                ? name
+                : QString();
+            if (problem.isEmpty())
+              m_currentPhysicalPage = physicalPage;
+            emit changed();
+            if (epoch == m_epoch)
+              emit bookmarkNavigationFinished(
+                  epoch, ticket, name, generation,
+                  problem.isEmpty() ? confirmation : QString(),
+                  problem.isEmpty() ? physicalPage : 0,
+                  problem.isEmpty() ? caret : QRectF(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::sectionInsertionResult, this,
           [this](quint64 epoch, quint64 intent,
@@ -3048,6 +3268,11 @@ void DocumentSession::stop(bool discardChanges) {
 void DocumentSession::resetDocument() {
   const bool interruptedExport = exportPending();
   const auto interruptedTarget = QUrl::fromLocalFile(m_exportPath);
+  const auto interruptedBookmarkEpoch = m_epoch;
+  const auto interruptedBookmarkTicket = m_bookmarkNavigationTicket;
+  const auto interruptedBookmarkGeneration =
+      m_pendingBookmarkNavigationGeneration;
+  const auto interruptedBookmarkName = m_pendingBookmarkNavigationName;
   m_exportRequest = 0;
   ++m_epoch;
   ++*m_latest;
@@ -3082,6 +3307,18 @@ void DocumentSession::resetDocument() {
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
   m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
+  m_bookmarkNavigationDeadline->stop();
+  m_bookmarks.clear();
+  m_bookmarkCatalogueGeneration = 0;
+  m_bookmarkCatalogueError.clear();
+  m_bookmarkNavigationTicket = 0;
+  m_pendingBookmarkNavigationGeneration = 0;
+  m_pendingBookmarkNavigationName.clear();
+  m_bookmarkNavigationBlocked = false;
+  m_bookmarkNavigationError.clear();
+  m_bookmarkNavigationConfirmation.clear();
+  m_bookmarkNavigationPage = 0;
+  m_selectedBookmarkName.clear();
   m_sectionEnabled = m_sectionPending = m_sectionBlocked = false;
   m_pendingSectionIntent = 0;
   m_pendingSectionName.clear(); m_sectionError.clear();
@@ -3292,6 +3529,11 @@ void DocumentSession::resetDocument() {
                             [this, epoch] { m_engine->close(epoch); });
   emit changed();
   emit caretChanged();
+  if (interruptedBookmarkTicket)
+    emit bookmarkNavigationFinished(
+        interruptedBookmarkEpoch, interruptedBookmarkTicket,
+        interruptedBookmarkName, interruptedBookmarkGeneration, {}, 0, {},
+        tr("Bookmark navigation cancelled because the document changed"));
   if (interruptedExport) emit exportedPdf(false, interruptedTarget);
 }
 DocumentSession::CommandSemantics
@@ -3315,6 +3557,12 @@ DocumentSession::commandSemantics(const QString &uno) {
 }
 quint64 DocumentSession::markEdited() {
   const auto intent = ++m_editGeneration;
+  // Any accepted edit can move or replace the caret context. Do not retain an
+  // exact bookmark-location claim across a mutation reservation, including
+  // typed APIs that do not pass through key()/paste()/command().
+  m_selectedBookmarkName.clear();
+  m_bookmarkNavigationConfirmation.clear();
+  m_bookmarkNavigationPage = 0;
   m_validatedHistoryBoundary = false;
   m_unconfirmedEdits.insert(intent);
   m_visualEditPending = true;
@@ -3333,7 +3581,9 @@ quint64 DocumentSession::markEdited() {
 bool DocumentSession::replaceTextContext(const QString &expectedText,
                                          int expectedCursor, int from,
                                          int length, const QString &commit) {
-  if (m_readOnly || !textContextValid() || expectedText != m_contextText ||
+  if (!m_ready || m_readOnly || exclusiveDocumentOperationPending() ||
+      literalReplacePending() || !textContextValid() ||
+      expectedText != m_contextText ||
       expectedCursor != m_contextCursor) {
     emit replacementRejected(
         "Current document context is unavailable or stale");
@@ -3347,11 +3597,15 @@ bool DocumentSession::replaceTextContext(const QString &expectedText,
   return true;
 }
 void DocumentSession::setSelectionHandle(bool start, QPoint twips) {
+  if (exclusiveDocumentOperationPending() || literalReplacePending())
+    return;
   invalidateFindMatch();
   invalidateGraphicContext();
-  if (m_ready)
+  if (m_ready) {
+    invalidateBookmarkNavigationSelection();
     QMetaObject::invokeMethod(
         m_engine, [=, this] { m_engine->setSelectionHandle(start, twips); });
+  }
 }
 void DocumentSession::invalidate(const QByteArray &payload) {
   ++m_revision;
@@ -3504,7 +3758,49 @@ void DocumentSession::invalidateGraphicContext() {
   if (m_writerGraphicId.isEmpty()) return;
   m_writerGraphicId.clear(); emit changed();
 }
+void DocumentSession::invalidateBookmarkNavigationSelection() {
+  if (m_selectedBookmarkName.isEmpty() &&
+      m_bookmarkNavigationConfirmation.isEmpty() &&
+      !m_bookmarkNavigationPage)
+    return;
+  m_selectedBookmarkName.clear();
+  m_bookmarkNavigationConfirmation.clear();
+  m_bookmarkNavigationPage = 0;
+  emit changed();
+}
+void DocumentSession::quarantineBookmarkNavigation(const QString &problem) {
+  m_bookmarkNavigationDeadline->stop();
+  m_bookmarkNavigationTicket = 0;
+  m_pendingBookmarkNavigationGeneration = 0;
+  m_pendingBookmarkNavigationName.clear();
+  m_bookmarkNavigationBlocked = true;
+  m_bookmarkNavigationError = m_error = problem;
+  m_bookmarkNavigationConfirmation.clear();
+  m_bookmarkNavigationPage = 0;
+  m_selectedBookmarkName.clear();
+  m_ready = false;
+  m_recoveryRequired = m_dirty;
+  m_lifecycle = TimedOut;
+}
+bool DocumentSession::bookmarkNavigationConflictPending() const {
+  // These operations predate the global exclusive-operation fence or finish
+  // from native callbacks without a dedicated public pending API.  Bookmark
+  // navigation must not capture a cursor while any of them is unresolved.
+  return m_visualEditPending || textCasePending() ||
+      specialCharacterPending() || m_pageBreakPending || m_notePending ||
+      bookmarkInsertionPending() || sectionInsertionPending() ||
+      hyperlinkInsertionPending() || referenceInsertionPending() ||
+      commentInsertionPending() || !m_pendingWrapCommand.isEmpty() ||
+      m_pendingWrapIntent || !m_pendingTableCommand.isEmpty() ||
+      m_pendingTableIntent;
+}
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (bookmarkNavigationPending()) {
+    m_bookmarkNavigationError = m_error =
+        tr("Wait for bookmark navigation to finish before another document action");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:InsertDoc") {
     m_documentInsertionError = m_error =
         tr("Use the typed Text from File API; raw file arguments are unavailable.");
@@ -3645,6 +3941,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:GotoPage") {
     m_pageError = "Use the typed physical page API; the native UNO command opens a dialog";
     emit changed(); return;
+  }
+  if (uno == ".uno:GotoMark") {
+    m_bookmarkNavigationError = m_error = tr(
+        "Use the typed bookmark navigation API; raw bookmark arguments are unavailable");
+    emit changed();
+    return;
   }
   if (uno == ".uno:InsertPagebreak") {
     if (args.isEmpty()) insertPageBreak(m_epoch);
@@ -3845,6 +4147,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   const auto semantics = commandSemantics(uno);
   if (m_readOnly && semantics != ReadOnly && semantics != Navigation)
     return;
+  if (semantics != ReadOnly)
+    invalidateBookmarkNavigationSelection();
   const bool trackedCommentHistory =
       (uno == ".uno:Undo" || uno == ".uno:Redo") &&
       m_validatedHistoryBoundary && m_unconfirmedEdits.isEmpty();
@@ -3859,6 +4163,8 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
   if (!m_ready || exclusiveDocumentOperationPending() || literalReplacePending())
     return;
   invalidateFindMatch();
+  if (type == LOK_KEYEVENT_KEYINPUT)
+    invalidateBookmarkNavigationSelection();
   if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
   if (navigationTicket && (type != LOK_KEYEVENT_KEYINPUT || character || base < 1024 || base > 1031 || (code & 0xc000))) return;
@@ -3886,6 +4192,8 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
   invalidateFindMatch();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
+  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN)
+    invalidateBookmarkNavigationSelection();
   quint64 intent = m_formatPaintbrushMouseIntent;
   if (m_ready && !m_readOnly && m_formatPaintbrushActive &&
       type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN && (buttons & 1)) {
@@ -3908,8 +4216,10 @@ void DocumentSession::composition(int type, const QString &text) {
   invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
-    if (!text.isEmpty())
+    if (!text.isEmpty()) {
+      invalidateBookmarkNavigationSelection();
       markEdited();
+    }
     QMetaObject::invokeMethod(
         m_engine, [this, type, text] { m_engine->composition(type, text); });
   }
@@ -3920,6 +4230,7 @@ void DocumentSession::paste(const QString &text) {
   invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
+    invalidateBookmarkNavigationSelection();
     const auto intent = markEdited();
     const auto epoch = m_epoch;
     QMetaObject::invokeMethod(m_engine, [this, text, epoch, intent] {
@@ -3942,6 +4253,7 @@ void DocumentSession::pasteClipboard() {
   const auto bytes = (data->hasHtml() ? data->html() : data->text()).toUtf8();
   if (bytes.isEmpty())
     return;
+  invalidateBookmarkNavigationSelection();
   const auto intent = markEdited();
   const auto epoch = m_epoch;
   QMetaObject::invokeMethod(
@@ -3961,6 +4273,7 @@ bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
     return false;
   invalidateFindMatch();
   invalidateGraphicContext();
+  invalidateBookmarkNavigationSelection();
   const auto intent = markEdited();
   QMetaObject::invokeMethod(m_engine, [this, bytes, expectedEpoch, intent] {
     m_engine->paste(bytes, "text/plain;charset=utf-8", expectedEpoch, intent);
@@ -3972,6 +4285,7 @@ void DocumentSession::copy(bool cut) {
     return;
   if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
+  if (cut) invalidateBookmarkNavigationSelection();
   if (m_ready && (!cut || !m_readOnly)) {
     const auto intent = cut ? markEdited() : 0;
     QMetaObject::invokeMethod(
@@ -4345,6 +4659,7 @@ bool DocumentSession::selectTableSelection(const QString &uno, quint64 expectedE
     return reject("The document changed; choose the table selection again");
   if (!tableSelectionAvailable() || m_contextText.size() > 65536)
     return reject("Table selection requires the current single-level table cell");
+  invalidateBookmarkNavigationSelection();
   const auto epoch = m_epoch, ticket = ++m_nextTableSelectionTicket;
   const auto text = m_contextText; const int cursor = m_contextCursor;
   const int row = m_tableRow, column = m_tableColumn;
@@ -4362,10 +4677,65 @@ bool DocumentSession::selectTableSelection(const QString &uno, quint64 expectedE
       });
   return true;
 }
+bool DocumentSession::goToBookmark(
+    const QString &name, quint64 expectedCatalogueGeneration,
+    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_bookmarkNavigationError = reason;
+    emit changed();
+    return false;
+  };
+  const bool hasControl = std::any_of(
+      name.cbegin(), name.cend(), [](QChar character) {
+        const auto code = character.unicode();
+        return code < 0x20 || code == 0x7f;
+      });
+  if (name.isEmpty() || name.toUtf8().size() > 4096 || hasControl)
+    return reject(tr("Invalid bookmark identity"));
+  if (expectedEpoch != m_epoch || !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_bookmarkCatalogueGeneration ||
+      !bookmarkNavigationAvailable())
+    return reject(tr(
+        "Bookmark navigation requires the current bookmark list"));
+  if (!m_bookmarks.contains(name))
+    return reject(tr("The selected bookmark is no longer available"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_bookmarkCatalogueGeneration;
+  const auto ticket = ++m_nextBookmarkNavigationTicket;
+  m_bookmarkNavigationTicket = ticket;
+  m_pendingBookmarkNavigationGeneration = generation;
+  m_pendingBookmarkNavigationName = name;
+  m_bookmarkNavigationError.clear();
+  m_bookmarkNavigationConfirmation.clear();
+  m_bookmarkNavigationPage = 0;
+  m_selectedBookmarkName.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_bookmarkCatalogueGeneration ||
+      ticket != m_bookmarkNavigationTicket || !m_ready) {
+    // resetDocument/catalogue replacement owns cancellation and its terminal
+    // signal. Only clear a still-owned reservation here.
+    if (epoch == m_epoch && ticket == m_bookmarkNavigationTicket) {
+      m_bookmarkNavigationTicket = 0;
+      m_pendingBookmarkNavigationGeneration = 0;
+      m_pendingBookmarkNavigationName.clear();
+      return reject(tr(
+          "The document changed before bookmark navigation"));
+    }
+    return false;
+  }
+  m_bookmarkNavigationDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, name, generation, epoch, ticket] {
+        m_engine->goToBookmark(name, generation, epoch, ticket);
+      });
+  return true;
+}
 bool DocumentSession::goToPage(int page, quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !pageNavigationAvailable() || page < 1 || page > physicalPageCount()) {
     m_pageError = "Choose a physical page in the current available text document"; emit changed(); return false;
   }
+  invalidateBookmarkNavigationSelection();
   const auto epoch = m_epoch, ticket = ++m_nextPageTicket;
   const auto text = m_contextText; const auto cursor = m_contextCursor, anchor = m_contextAnchor; const auto caret = m_caret;
   m_pageTicket = ticket; m_requestedPage = page; m_pageError.clear();
@@ -4416,6 +4786,8 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
     m_findError = "Find requires a current text document and a bounded nonempty literal query";
     emit changed(); return false;
   }
+  // Find moves the native selection without creating an edit intent.
+  invalidateBookmarkNavigationSelection();
   const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
   m_findTicket = ticket; m_pendingFindText = text;
   m_pendingFindBackward = backward; m_pendingFindCase = matchCase;
@@ -5617,6 +5989,7 @@ bool DocumentSession::goToComment(const QString &id,
       });
   if (!commentIdentityError(id).isEmpty() || found == m_comments.cend())
     return reject("The selected comment is no longer available");
+  invalidateBookmarkNavigationSelection();
   const auto epoch = m_epoch;
   const auto generation = m_commentCatalogueGeneration;
   const auto ticket = ++m_nextCommentNavigationTicket;
@@ -5745,6 +6118,7 @@ bool DocumentSession::goToRedline(const QString &id,
       });
   if (!redlineIdentityError(id).isEmpty() || found == m_redlines.cend())
     return reject("The selected tracked change is no longer available");
+  invalidateBookmarkNavigationSelection();
   const auto epoch = m_epoch;
   const auto generation = m_redlineCatalogueGeneration;
   const auto ticket = ++m_nextRedlineNavigationTicket;
@@ -6096,6 +6470,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending() || literalReplacePending()) return;
+  if (bookmarkNavigationPending()) {
+    reject(tr("Wait for bookmark navigation to finish before PDF export"));
+    return;
+  }
   if (tableOfContentsPending()) {
     reject("Wait for table-of-contents insertion to finish before PDF export");
     return;
@@ -6159,6 +6537,12 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending() || literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (bookmarkNavigationPending()) {
+    m_error = tr("Wait for bookmark navigation to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (tableOfContentsPending()) {
     m_error = "Wait for table-of-contents insertion to finish before saving";
     emit changed();
@@ -6225,6 +6609,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 void DocumentSession::save(const QUrl &url) {
   if (savePending() || exportPending() || literalReplacePending())
     return;
+  if (bookmarkNavigationPending()) {
+    m_error = tr("Wait for bookmark navigation to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (tableOfContentsPending()) {
     m_error = "Wait for table-of-contents insertion to finish before saving";
     emit changed();

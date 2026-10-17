@@ -198,6 +198,25 @@ int main(int argc, char **argv) {
                {{"intent", QVariant::fromValue(intent)}, {"name", name},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkCatalogue, &app,
+        [&](quint64 e, quint64 generation, const QStringList &names,
+            const QString &error) {
+          send(lm::Message::BookmarkCatalogue, e,
+               {{"generation", QVariant::fromValue(generation)},
+                {"names", names}, {"error", error}});
+        });
+    QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkNavigationResult,
+        &app, [&](quint64 e, quint64 ticket, const QString &name,
+                  quint64 generation, const QString &confirmation,
+                  int physicalPage, const QRectF &caret,
+                  const QString &error) {
+          send(lm::Message::BookmarkNavigationResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"name", name},
+                {"generation", QVariant::fromValue(generation)},
+                {"confirmation", confirmation},
+                {"physicalPage", physicalPage}, {"caret", caret},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::sectionInsertionResult,
         &app, [&](quint64 e, quint64 intent, const QString &requestedName,
                   const QString &actualName, bool inserted,
@@ -697,6 +716,12 @@ int main(int argc, char **argv) {
                                        data.value("text").toString(),
                                        data.value("cursor").toInt(), e,
                                        data.value("intent").toULongLong());
+                break;
+              case Message::GoToBookmark:
+                worker->goToBookmark(
+                    data.value("name").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::InsertSection:
                 worker->insertSection(data.value("name").toString(),

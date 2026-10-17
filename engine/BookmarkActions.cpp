@@ -2,6 +2,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QUrl>
 
 namespace lm {
@@ -19,14 +20,40 @@ QString bookmarkNameError(const QString &name) {
   return {};
 }
 
+QString bookmarkIdentityError(const QString &name) {
+  if (name.isEmpty())
+    return "Bookmark identity is empty";
+  if (name.toUtf8().size() > 4096)
+    return "Bookmark identity exceeds the 4096-byte catalogue budget";
+  for (const auto character : name) {
+    if (character == QChar::Null || character.unicode() < 0x20 ||
+        character == QChar(0x7f))
+      return "Bookmark identity contains control characters";
+  }
+  return {};
+}
+
 QByteArray bookmarkArguments(const QString &name) {
   return QJsonDocument(QJsonObject{
       {"Bookmark", QJsonObject{{"type", "string"}, {"value", name}}}})
       .toJson(QJsonDocument::Compact);
 }
 
+QByteArray goToBookmarkArguments(const QString &name) {
+  return QJsonDocument(QJsonObject{
+      {"GotoMark", QJsonObject{{"type", "string"}, {"value", name}}}})
+      .toJson(QJsonDocument::Compact);
+}
+
 QByteArray bookmarkCatalogueCommand(const QString &name) {
   QByteArray command(".uno:Bookmarks");
+  if (!name.isEmpty())
+    command += "?namePrefix=" + QUrl::toPercentEncoding(name);
+  return command;
+}
+
+QByteArray currentBookmarkCommand(const QString &name) {
+  QByteArray command(".uno:Bookmark");
   if (!name.isEmpty())
     command += "?namePrefix=" + QUrl::toPercentEncoding(name);
   return command;
@@ -52,16 +79,52 @@ BookmarkCatalogue parseBookmarkCatalogue(const QByteArray &payload) {
     return result;
   }
   result.names.reserve(bookmarks.size());
+  QSet<QString> identities;
   for (const auto &entry : bookmarks) {
     const auto object = entry.toObject();
     const auto name = object.value("name");
-    if (!entry.isObject() || !name.isString() || name.toString().toUtf8().size() > 4096) {
+    if (!entry.isObject() || !name.isString() ||
+        !bookmarkIdentityError(name.toString()).isEmpty() ||
+        identities.contains(name.toString())) {
       result.names.clear();
       result.error = "LibreOffice returned a malformed bookmark identity";
       return result;
     }
+    identities.insert(name.toString());
     result.names.append(name.toString());
   }
+  return result;
+}
+
+CurrentBookmark parseCurrentBookmark(const QByteArray &payload) {
+  CurrentBookmark result;
+  if (payload.isEmpty() || payload.size() > MaximumBookmarkCatalogueBytes) {
+    result.error = "LibreOffice returned an unavailable current bookmark";
+    return result;
+  }
+  QJsonParseError parseError;
+  const auto document = QJsonDocument::fromJson(payload, &parseError);
+  const auto root = document.object();
+  if (parseError.error != QJsonParseError::NoError || !document.isObject() ||
+      !root.value("bookmark").isObject()) {
+    result.error = "LibreOffice returned a malformed current bookmark";
+    return result;
+  }
+  const auto name = root.value("bookmark").toObject().value("name");
+  // Collapsed point bookmarks are deliberately reported as an empty object by
+  // Writer 25.8.3.2. An absent name is therefore a valid, bounded result.
+  if (name.isUndefined() || name.isNull())
+    return result;
+  if (!name.isString() || name.toString().toUtf8().size() > 4096) {
+    result.error = "LibreOffice returned a malformed current bookmark identity";
+    return result;
+  }
+  if (const auto error = bookmarkIdentityError(name.toString());
+      !error.isEmpty()) {
+    result.error = "LibreOffice returned a malformed current bookmark identity";
+    return result;
+  }
+  result.name = name.toString();
   return result;
 }
 } // namespace lm

@@ -19,6 +19,7 @@
 #include <QJsonObject>
 #include <QMimeData>
 #include <QProcess>
+#include <QSet>
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QTemporaryDir>
@@ -1425,6 +1426,9 @@ private slots:
   void bookmarkActionsValidation() {
     using namespace lm;
     QVERIFY(bookmarkNameError(QStringLiteral("LM_Bookmark_中文")).isEmpty());
+    QVERIFY(bookmarkIdentityError(
+                QStringLiteral("Existing /,@; bookmark % 中文"))
+                .isEmpty());
     for (const auto &name : {QString(), QStringLiteral("Bad/Name"),
                              QStringLiteral("Bad\\Name"), QStringLiteral("Bad@Name"),
                              QStringLiteral("Bad*Name"), QStringLiteral("Bad?Name"),
@@ -1433,21 +1437,60 @@ private slots:
                              QStringLiteral("Bad\nName")})
       QVERIFY2(!bookmarkNameError(name).isEmpty(), qPrintable(name));
     QVERIFY(!bookmarkNameError(QString(1025, QLatin1Char('a'))).isEmpty());
+    for (const auto &identity : {QString(), QStringLiteral("Bad\nIdentity"),
+                                 QStringLiteral("Bad\x7fIdentity")})
+      QVERIFY2(!bookmarkIdentityError(identity).isEmpty(),
+               qPrintable(identity));
+    QVERIFY(!bookmarkIdentityError(QString(4097, QLatin1Char('a'))).isEmpty());
     const auto arguments = QJsonDocument::fromJson(
         bookmarkArguments(QStringLiteral("LM_Bookmark_中文"))).object();
     QCOMPARE(arguments.value("Bookmark").toObject().value("type"), QJsonValue("string"));
     QCOMPARE(arguments.value("Bookmark").toObject().value("value"),
              QJsonValue(QStringLiteral("LM_Bookmark_中文")));
+    const auto navigationArguments = QJsonDocument::fromJson(
+        goToBookmarkArguments(
+            QStringLiteral("Existing /,@; bookmark % 中文")))
+                                         .object();
+    QCOMPARE(navigationArguments.size(), 1);
+    QCOMPARE(navigationArguments.value("GotoMark").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(navigationArguments.value("GotoMark").toObject().value("value"),
+             QJsonValue(QStringLiteral("Existing /,@; bookmark % 中文")));
     QCOMPARE(bookmarkCatalogueCommand(QStringLiteral("space 中文")),
              QByteArray(".uno:Bookmarks?namePrefix=space%20%E4%B8%AD%E6%96%87"));
+    QCOMPARE(currentBookmarkCommand(QStringLiteral("space % 中文")),
+             QByteArray(".uno:Bookmark?namePrefix=space%20%25%20%E4%B8%AD%E6%96%87"));
     auto catalogue = parseBookmarkCatalogue(
         R"({"bookmarks":[{"name":"LM_Bookmark_中文"},{"name":"other"}]})");
     QVERIFY(catalogue.error.isEmpty());
     QCOMPARE(catalogue.names, QStringList({QStringLiteral("LM_Bookmark_中文"), "other"}));
     for (const auto &payload : {QByteArray(), QByteArray("{}"),
                                 QByteArray(R"({"bookmarks":[{}]})"),
-                                QByteArray(R"({"bookmarks":"wrong"})")})
+                                QByteArray(R"({"bookmarks":"wrong"})"),
+                                QByteArray(R"({"bookmarks":[{"name":"same"},{"name":"same"}]})"),
+                                QByteArray("{\"bookmarks\":[{\"name\":\"bad\\nidentity\"}]}")})
       QVERIFY(!parseBookmarkCatalogue(payload).error.isEmpty());
+    QVERIFY(!parseBookmarkCatalogue(
+                 QByteArray(MaximumBookmarkCatalogueBytes + 1, 'x'))
+                 .error.isEmpty());
+
+    auto current = parseCurrentBookmark(
+        R"({"bookmark":{"name":"Existing /,@; bookmark % 中文"}})");
+    QVERIFY(current.error.isEmpty());
+    QCOMPARE(current.name,
+             QStringLiteral("Existing /,@; bookmark % 中文"));
+    current = parseCurrentBookmark(R"({"bookmark":{}})");
+    QVERIFY(current.error.isEmpty());
+    QVERIFY(current.name.isEmpty());
+    for (const auto &payload : {
+             QByteArray(), QByteArray("{}"),
+             QByteArray(R"({"bookmark":"wrong"})"),
+             QByteArray("{\"bookmark\":{\"name\":\"bad\\nidentity\"}}")})
+      QVERIFY(!parseCurrentBookmark(payload).error.isEmpty());
+    const auto oversizedIdentity = QJsonDocument(QJsonObject{
+        {"bookmark", QJsonObject{{"name", QString(4097, QLatin1Char('a'))}}}})
+                                       .toJson(QJsonDocument::Compact);
+    QVERIFY(!parseCurrentBookmark(oversizedIdentity).error.isEmpty());
   }
   void sectionActionsValidation() {
     using namespace lm;
@@ -2873,6 +2916,276 @@ private slots:
     QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
     session->close(true); QCOMPARE(bytes(source), original);
   }
+  void bookmarkNavigationWorkflow() {
+    const QString first = QStringLiteral("LM First α");
+    const QString middle = QStringLiteral("LM Middle 中文");
+    const QString last = QStringLiteral("LM Last % mark");
+    const QStringList expectedNames{first, middle, last};
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto waitForCatalogue = [&] {
+      QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+      const auto names = session->bookmarks();
+      const QSet<QString> actual(names.cbegin(), names.cend());
+      const QSet<QString> expected(expectedNames.cbegin(),
+                                   expectedNames.cend());
+      QVERIFY(actual == expected);
+      QVERIFY(session->bookmarkCatalogueGeneration() > 0);
+      QVERIFY2(session->bookmarkCatalogueError().isEmpty(),
+               qPrintable(session->bookmarkCatalogueError()));
+      QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    };
+    const auto openFixture = [&](const QString &fixtureName,
+                                 const QString &ownedName) {
+      const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                               .dir().filePath(fixtureName);
+      const auto target = work.path() + "/" + ownedName;
+      QVERIFY(QFileInfo::exists(fixture));
+      QVERIFY(!QFile::exists(target) || QFile::remove(target));
+      QVERIFY(QFile::copy(fixture, target));
+      owned = target;
+      // The preceding history-preservation slice deliberately leaves one
+      // controlled edit redone; switching fixtures discards only that owned
+      // temporary document.
+      session->open(QUrl::fromLocalFile(owned), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      waitForCatalogue();
+    };
+
+    open("bookmark range navigation.odt");
+    waitForCatalogue();
+    QCOMPARE(session->physicalPageCount(), 8);
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::bookmarkNavigationFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    // An edit dispatched immediately before navigation remains fenced even
+    // before its native callback arrives.  Once that one real edit is undone,
+    // the read-only navigation workflow becomes available again.
+    session->paste(QStringLiteral("Q"));
+    QVERIFY(session->dirty());
+    QVERIFY(!session->goToBookmark(first,
+                                   session->bookmarkCatalogueGeneration(),
+                                   session->documentEpoch()));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+    waitForCatalogue();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto rejectedCount = finished.size();
+    QVERIFY(!session->goToBookmark(first, generation, epoch - 1));
+    QVERIFY(!session->goToBookmark(first, generation - 1, epoch));
+    QVERIFY(!session->goToBookmark(QStringLiteral("missing"), generation,
+                                   epoch));
+    QVERIFY(!session->goToBookmark(QStringLiteral("bad\nidentity"),
+                                   generation, epoch));
+    QCOMPARE(finished.size(), rejectedCount);
+    QVERIFY(!session->bookmarkNavigationPending() && !session->dirty());
+    session->command(".uno:GotoMark", lm::goToBookmarkArguments(last));
+    QVERIFY(!session->bookmarkNavigationPending() && !session->dirty());
+    QVERIFY(!session->bookmarkNavigationError().isEmpty());
+
+    const auto navigate = [&](const QString &name, int page,
+                              const QString &confirmation, int cursor = -1,
+                              bool expectedDirty = false) {
+      QTRY_VERIFY(session->bookmarkNavigationAvailable());
+      const auto currentEpoch = session->documentEpoch();
+      const auto currentGeneration = session->bookmarkCatalogueGeneration();
+      const auto count = finished.size();
+      QVERIFY(session->goToBookmark(name, currentGeneration, currentEpoch));
+      QVERIFY(session->bookmarkNavigationPending());
+      QVERIFY(!session->goToBookmark(name, currentGeneration, currentEpoch));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 12000);
+      const auto result = finished.last();
+      QCOMPARE(result[0].toULongLong(), currentEpoch);
+      QVERIFY(result[1].toULongLong() > 0);
+      QCOMPARE(result[2].toString(), name);
+      QCOMPARE(result[3].toULongLong(), currentGeneration);
+      QCOMPARE(result[4].toString(), confirmation);
+      QCOMPARE(result[5].toInt(), page);
+      const auto caret = result[6].toRectF();
+      QVERIFY(caret.height() > 0 && caret.width() >= 0);
+      QVERIFY(caret.y() >= 284 + (page - 1) * 16124);
+      QVERIFY(caret.bottom() <= 16124 + (page - 1) * 16124);
+      QVERIFY2(result[7].toString().isEmpty(),
+               qPrintable(result[7].toString()));
+      QVERIFY(!session->bookmarkNavigationPending());
+      QCOMPARE(session->bookmarkNavigationConfirmation(), confirmation);
+      QCOMPARE(session->bookmarkNavigationPage(), page);
+      QTRY_COMPARE(session->currentPhysicalPage(), page);
+      QTRY_VERIFY(session->surroundingText().contains(
+          QString("page %1").arg(page), Qt::CaseInsensitive));
+      if (cursor >= 0)
+        QTRY_COMPARE(session->cursorPosition(), cursor);
+      QCOMPARE(session->dirty(), expectedDirty);
+    };
+
+    // Range marks expose their exact identity through Writer's public query,
+    // including the no-movement repeat case.
+    navigate(first, 1, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), first);
+    navigate(middle, 4, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), middle);
+    navigate(last, 8, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), last);
+    navigate(last, 8, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), last);
+    // The earlier controlled edit was undone. Navigation must preserve that
+    // exact history state: no Undo entry of its own, while the real edit
+    // remains available through Redo.
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("edit.undo")->enabled &&
+                                 commands->get("edit.redo")->enabled,
+                             10000);
+
+    // A real edit reservation immediately invalidates the exact-location
+    // claim, including typed APIs that bypass key()/paste()/command().
+    session->paste(QStringLiteral("I"));
+    QVERIFY(session->selectedBookmarkName().isEmpty());
+    QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
+    QCOMPARE(session->bookmarkNavigationPage(), 0);
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+    navigate(last, 8, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), last);
+
+    // Find is read-only history-wise but moves the native selection. It must
+    // clear the prior exact bookmark claim before dispatch.
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral(QStringLiteral("page 1"), false, false,
+                                 session->documentEpoch()));
+    QVERIFY(session->selectedBookmarkName().isEmpty());
+    QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
+    QCOMPARE(session->bookmarkNavigationPage(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    QVERIFY(!session->dirty());
+    navigate(last, 8, QStringLiteral("exact"));
+    QCOMPARE(session->selectedBookmarkName(), last);
+
+    // Any subsequent real cursor navigation invalidates the exact-location
+    // claim while retaining the fresh catalogue.
+    const auto navigationGeneration =
+        session->bookmarkCatalogueGeneration();
+    key(1029);
+    QVERIFY(session->selectedBookmarkName().isEmpty());
+    QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
+    QCOMPARE(session->bookmarkNavigationPage(), 0);
+    QCOMPARE(session->bookmarkCatalogueGeneration(), navigationGeneration);
+    QVERIFY(session->bookmarkNavigationAvailable());
+
+    // A clean Save after navigation must not create edit history. Writer may
+    // legitimately refresh package metadata, so persistence is verified by
+    // reopening the saved document and exercising its native catalogue.
+    auto saveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QVERIFY(!bytes(owned).isEmpty());
+    navigate(first, 1, QStringLiteral("exact"));
+    saveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    waitForCatalogue();
+    QVERIFY(session->documentEpoch() != epoch);
+    QVERIFY(session->bookmarkCatalogueGeneration() > 0);
+    QVERIFY(!session->dirty());
+
+    // Navigation preserves one existing edit as exactly one Undo/Redo entry;
+    // it does not insert a hidden history action of its own.
+    key(1029 | 0x2000);
+    session->key(LOK_KEYEVENT_KEYINPUT, 'Z', 0);
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    navigate(middle, 4, QStringLiteral("exact"), -1, true);
+    QVERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+
+    // Point marks cannot expose their current identity through public LOK.
+    // Movement remains observable; a repeat at the same location is kept as
+    // an explicitly weaker, non-exact terminal confirmation.
+    openFixture("bookmark point navigation.odt",
+                "bookmark point navigation owned.odt");
+    QSignalSpy pointFinished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
+    const auto navigatePoint = [&](const QString &name, int page, int cursor,
+                                   const QString &confirmation) {
+      QTRY_VERIFY(session->bookmarkNavigationAvailable());
+      const auto currentEpoch = session->documentEpoch();
+      const auto currentGeneration = session->bookmarkCatalogueGeneration();
+      const auto count = pointFinished.size();
+      QVERIFY(session->goToBookmark(name, currentGeneration, currentEpoch));
+      QTRY_COMPARE_WITH_TIMEOUT(pointFinished.size(), count + 1, 12000);
+      const auto result = pointFinished.last();
+      QCOMPARE(result[0].toULongLong(), currentEpoch);
+      QCOMPARE(result[2].toString(), name);
+      QCOMPARE(result[3].toULongLong(), currentGeneration);
+      QCOMPARE(result[4].toString(), confirmation);
+      QCOMPARE(result[5].toInt(), page);
+      QVERIFY(result[6].toRectF().height() > 0);
+      QVERIFY2(result[7].toString().isEmpty(),
+               qPrintable(result[7].toString()));
+      QTRY_COMPARE(session->currentPhysicalPage(), page);
+      QTRY_COMPARE(session->cursorPosition(), cursor);
+      QTRY_VERIFY(session->surroundingText().contains(
+          QString("page %1").arg(page), Qt::CaseInsensitive));
+      QVERIFY(session->selectedBookmarkName().isEmpty());
+      QVERIFY(!session->dirty());
+    };
+    navigatePoint(last, 8, 26, QStringLiteral("observed-movement"));
+    navigatePoint(first, 1, 3, QStringLiteral("observed-movement"));
+    navigatePoint(middle, 4, 13, QStringLiteral("observed-movement"));
+    navigatePoint(last, 8, 26, QStringLiteral("observed-movement"));
+    navigatePoint(last, 8, 26, QStringLiteral("idempotent-unconfirmed"));
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openFixture("readonly bookmark point navigation.odt",
+                "readonly bookmark point navigation owned.odt");
+    QVERIFY(session->readOnly());
+    const auto readonlyBytes = bytes(owned);
+    QVERIFY(!readonlyBytes.isEmpty());
+    QSignalSpy readonlyFinished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
+    const auto readonlyGeneration = session->bookmarkCatalogueGeneration();
+    QVERIFY(session->goToBookmark(last, readonlyGeneration,
+                                  session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(readonlyFinished.size(), 1, 12000);
+    QCOMPARE(readonlyFinished.last()[4].toString(),
+             QStringLiteral("observed-movement"));
+    QCOMPARE(readonlyFinished.last()[5].toInt(), 8);
+    QVERIFY(readonlyFinished.last()[7].toString().isEmpty());
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    QVERIFY(session->goToBookmark(last, readonlyGeneration,
+                                  session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(readonlyFinished.size(), 2, 12000);
+    QCOMPARE(readonlyFinished.last()[4].toString(),
+             QStringLiteral("idempotent-unconfirmed"));
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QCOMPARE(bytes(owned), readonlyBytes);
+  }
   void sectionWorkflow() {
     open("mixed script formatting.odt"); key(1028 | 0x2000);
     const auto source = owned;
@@ -3671,8 +3984,11 @@ private slots:
         callbacks(&native, &lm::LibreOfficeEngine::callback),
         unchanged(&native, &lm::LibreOfficeEngine::editUnchanged),
         inserted(&native, &lm::LibreOfficeEngine::bookmarkInsertionResult),
+        catalogues(&native, &lm::LibreOfficeEngine::bookmarkCatalogue),
+        navigated(&native, &lm::LibreOfficeEngine::bookmarkNavigationResult),
         shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
-    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("bookmark range navigation.odt");
     const auto source = work.path() + "/bookmark native source.odt"; QVERIFY(QFile::copy(fixture, source));
     native.open(source, 77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000); QTRY_VERIFY(!context.isEmpty());
     const auto enabled = [&] { for (const auto &row : callbacks)
@@ -3693,6 +4009,48 @@ private slots:
     native.insertBookmark("wrong cursor", text, cursor + 1, 77, 995);
     QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 5, 10000); QTRY_COMPARE(inserted.size(), 3);
     for (int i = 0; i < inserted.size(); ++i) QVERIFY(!inserted[i][3].toBool());
+
+    QTRY_VERIFY_WITH_TIMEOUT(!catalogues.isEmpty(), 10000);
+    const auto catalogue = catalogues.last();
+    QCOMPARE(catalogue[0].toULongLong(), quint64(77));
+    const auto generation = catalogue[1].toULongLong();
+    QVERIFY(generation > 0);
+    QCOMPARE(catalogue[2].toStringList().size(), 3);
+    QVERIFY(catalogue[3].toString().isEmpty());
+    const auto target = QStringLiteral("LM Last % mark");
+    native.command(".uno:GotoMark", lm::goToBookmarkArguments(target), 996);
+    QTRY_COMPARE(unchanged.size(), 6);
+    const auto assertRejected = [&](const QString &name,
+                                    quint64 requestedGeneration,
+                                    quint64 requestedEpoch, quint64 ticket) {
+      const auto count = navigated.size();
+      native.goToBookmark(name, requestedGeneration, requestedEpoch, ticket);
+      QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), count + 1, 10000);
+      const auto result = navigated.last();
+      QCOMPARE(result[0].toULongLong(), requestedEpoch);
+      QCOMPARE(result[1].toULongLong(), ticket);
+      QCOMPARE(result[2].toString(), name);
+      QCOMPARE(result[3].toULongLong(), requestedGeneration);
+      QVERIFY(result[4].toString().isEmpty());
+      QCOMPARE(result[5].toInt(), 0);
+      QVERIFY(result[6].toRectF().isEmpty());
+      QVERIFY(!result[7].toString().isEmpty());
+    };
+    assertRejected(target, generation, 76, 1001);
+    assertRejected(target, generation - 1, 77, 1002);
+    assertRejected(QStringLiteral("missing"), generation, 77, 1003);
+    const auto navigationCount = navigated.size();
+    native.goToBookmark(target, generation, 77, 1004);
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), navigationCount + 1, 12000);
+    const auto result = navigated.last();
+    QCOMPARE(result[0].toULongLong(), quint64(77));
+    QCOMPARE(result[1].toULongLong(), quint64(1004));
+    QCOMPARE(result[2].toString(), target);
+    QCOMPARE(result[3].toULongLong(), generation);
+    QCOMPARE(result[4].toString(), QStringLiteral("exact"));
+    QCOMPARE(result[5].toInt(), 8);
+    QVERIFY(result[6].toRectF().height() > 0);
+    QVERIFY2(result[7].toString().isEmpty(), qPrintable(result[7].toString()));
     native.shutdown(); QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000); QVERIFY(shutdown.last()[0].toBool());
   }
   void bookmarkCrashRecovery() {
@@ -3718,6 +4076,142 @@ private slots:
     QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != firstPid);
     QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly)); QCOMPARE(after.readAll(), sourceBytes);
     session->close(true);
+#endif
+  }
+  void bookmarkNavigationLifecycle() {
+    open("bookmark range navigation.odt");
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
+#ifdef Q_OS_UNIX
+    const auto target = QStringLiteral("LM Last % mark");
+    QTRY_VERIFY(session->hyperlinkInsertionAvailable());
+    const auto contextText = session->surroundingText();
+    const auto contextCursor = session->cursorPosition();
+    const auto contextGeneration = session->textContextGeneration();
+
+    // The GUI-side deadline is authoritative when the helper is stalled. A
+    // later worker deadline/result must not produce a second terminal signal.
+    const auto timeoutPid = session->engineProcessId();
+    QVERIFY(timeoutPid > 0 && ::kill(timeoutPid, SIGSTOP) == 0);
+    auto timeoutResume = qScopeGuard(
+        [timeoutPid] { ::kill(timeoutPid, SIGCONT); });
+    QVERIFY(session->goToBookmark(target,
+                                  session->bookmarkCatalogueGeneration(),
+                                  session->documentEpoch()));
+    QVERIFY(session->bookmarkNavigationPending());
+    // While the exact-name request owns the native cursor, no typed or direct
+    // edit may be queued behind it against a stale paragraph position.
+    QVERIFY(!session->replaceTextContext(contextText, contextCursor, 0, 0,
+                                         QStringLiteral("BLOCKED")));
+    QVERIFY(!session->insertHyperlink(
+        QStringLiteral("blocked"), QStringLiteral("https://example.com"),
+        session->documentEpoch(), contextGeneration));
+    session->key(LOK_KEYEVENT_KEYINPUT, 'X', 0);
+    session->paste(QStringLiteral("BLOCKED"));
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->bookmarkNavigationPending(), 18000);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[7].toString().isEmpty());
+    QVERIFY(!session->ready());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(!session->bookmarkNavigationAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    // The old helper remains stopped here.  The timeout fence must continue
+    // rejecting work until bounded teardown/reopen replaces that process.
+    QVERIFY(!session->replaceTextContext(contextText, contextCursor, 0, 0,
+                                         QStringLiteral("BLOCKED LATE")));
+    QVERIFY(!session->insertHyperlink(
+        QStringLiteral("blocked late"),
+        QStringLiteral("https://example.com/late"),
+        session->documentEpoch(), contextGeneration));
+    session->key(LOK_KEYEVENT_KEYINPUT, 'Y', 0);
+    session->paste(QStringLiteral("BLOCKED LATE"));
+    QVERIFY(!session->dirty());
+    QVERIFY(::kill(timeoutPid, SIGCONT) == 0);
+    timeoutResume.dismiss();
+    QTest::qWait(1000);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->bookmarkNavigationAvailable());
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != timeoutPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    QVERIFY(session->goToBookmark(QStringLiteral("LM Middle 中文"),
+                                  session->bookmarkCatalogueGeneration(),
+                                  session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 12000);
+    QVERIFY(finished.last()[7].toString().isEmpty());
+    QCOMPARE(finished.last()[4].toString(), QStringLiteral("exact"));
+
+    // Changing the document owns cancellation and emits exactly one bounded
+    // terminal result for the old ticket. The helper's late reply is stale.
+    const auto closePid = session->engineProcessId();
+    QVERIFY(closePid > 0 && ::kill(closePid, SIGSTOP) == 0);
+    auto closeResume =
+        qScopeGuard([closePid] { ::kill(closePid, SIGCONT); });
+    QVERIFY(session->goToBookmark(target,
+                                  session->bookmarkCatalogueGeneration(),
+                                  session->documentEpoch()));
+    QVERIFY(session->bookmarkNavigationPending());
+    session->close(true);
+    QCOMPARE(finished.size(), 3);
+    QVERIFY(!finished.last()[7].toString().isEmpty());
+    QVERIFY(!session->bookmarkNavigationPending() && !session->ready());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(::kill(closePid, SIGCONT) == 0);
+    closeResume.dismiss();
+    QTest::qWait(1000);
+    QCOMPARE(finished.size(), 3);
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+
+    // Helper loss during this read-only operation must not request recovery or
+    // manufacture dirty state. Reopening a fresh controlled copy restores it.
+    const auto crashPid = session->engineProcessId();
+    QVERIFY(crashPid > 0 && ::kill(crashPid, SIGSTOP) == 0);
+    auto crashResume =
+        qScopeGuard([crashPid] { ::kill(crashPid, SIGCONT); });
+    QVERIFY(session->goToBookmark(target,
+                                  session->bookmarkCatalogueGeneration(),
+                                  session->documentEpoch()));
+    QVERIFY(session->bookmarkNavigationPending());
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    crashResume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 !session->bookmarkNavigationPending(),
+                             10000);
+    QCOMPARE(finished.size(), 4);
+    QVERIFY(!finished.last()[7].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->bookmarks().isEmpty());
+    QCOMPARE(session->bookmarkCatalogueGeneration(), quint64(0));
+
+    const auto recovered = work.path() + "/bookmark navigation recovered.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != crashPid);
+    QVERIFY(session->goToBookmark(target,
+                                  session->bookmarkCatalogueGeneration(),
+                                  session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 5, 12000);
+    QCOMPARE(finished.last()[4].toString(), QStringLiteral("exact"));
+    QVERIFY(finished.last()[7].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
   void pageBreakWorkflow_data() {
