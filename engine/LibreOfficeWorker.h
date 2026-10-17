@@ -15,6 +15,7 @@
 struct _LibreOfficeKit;
 struct _LibreOfficeKitDocument;
 class QTimer;
+class QTemporaryFile;
 namespace lm {
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
@@ -125,6 +126,10 @@ public:
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void insertDocument(const QString &path, const QString &sourceName,
+                      const QByteArray &expectedSha256,
+                      const QString &expectedText, int cursor,
+                      quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
                  quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
@@ -166,6 +171,9 @@ signals:
   void pasteResult(quint64 epoch, quint64 intent, bool accepted,
                    QString error);
   void imageInsertionRejected(quint64 epoch, QString reason);
+  void documentInsertionResult(quint64 epoch, quint64 intent,
+                               QString sourceName, bool inserted,
+                               QString errorCode);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void splitTableCellResult(quint64 epoch, quint64 intent,
@@ -409,6 +417,17 @@ private:
   QByteArray m_specialCharacterParagraphBefore;
   bool m_specialCharacterFinishQueued = false;
   QTimer *m_specialCharacterDeadline = nullptr;
+  void finishDocumentInsertion(const QString &errorCode = {});
+  QString m_insertDocumentSourceName;
+  quint64 m_insertDocumentIntent = 0;
+  int m_insertDocumentUndoBefore = -1;
+  int m_insertDocumentRedoBefore = -1;
+  int m_insertDocumentCursorBefore = -1;
+  int m_insertDocumentSelectionBefore = -1;
+  QByteArray m_insertDocumentParagraphBefore;
+  bool m_insertDocumentFinishQueued = false;
+  std::unique_ptr<QTemporaryFile> m_insertDocumentSnapshot;
+  QTimer *m_insertDocumentDeadline = nullptr;
   void finishTableOfContents(const QString &error = {});
   void cancelTableOfContentsDialog();
   bool m_tableOfContentsEnabled = false;

@@ -534,6 +534,275 @@ private slots:
     owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);QVERIFY(!owned.dirty());
 #endif
   }
+  void documentInsertionApiWorkflow() {
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto blankFixture = fixtureDir.filePath("mixed script formatting.odt");
+    const auto importFixture =
+        fixtureDir.filePath("formatting validation.odt");
+    QVERIFY(QFileInfo::exists(blankFixture));
+    QVERIFY(QFileInfo::exists(importFixture));
+    const auto target = work.path() + "/insert document target 中文.odt";
+    const auto imported = work.path() + "/import source 中文.odt";
+    QVERIFY(QFile::copy(blankFixture, target));
+    QVERIFY(QFile::copy(importFixture, imported));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto targetOriginal = bytes(target);
+    const auto importedOriginal = bytes(imported);
+    QVERIFY(!targetOriginal.isEmpty() && !importedOriginal.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/insert-document-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy inserted(&owned,
+                        &lm::DocumentSession::documentInsertionFinished);
+    QSignalSpy selected(&owned, &lm::DocumentSession::selectionReady);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy invalidations(&owned, &lm::DocumentSession::invalidated);
+    const auto receipt = [&](const QString &command, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == command)
+          return true;
+      return false;
+    };
+    const auto selectAll = [&] {
+      const auto from = selected.size();
+      auto fromResult = results.size();
+      owned.command(".uno:GoToStartOfDoc");
+      QTRY_VERIFY_WITH_TIMEOUT(
+          receipt(".uno:GoToStartOfDoc", fromResult), 10000);
+      fromResult = results.size();
+      owned.command(".uno:SelectAll");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:SelectAll", fromResult), 10000);
+      owned.requestSelection();
+      QTRY_COMPARE_WITH_TIMEOUT(selected.size(), from + 1, 10000);
+    };
+    const auto saveTo = [&](const QString &path) {
+      const auto from = saved.size();
+      owned.save(QUrl::fromLocalFile(path));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), from + 1, 10000);
+      QVERIFY(saved.last()[0].toBool());
+    };
+
+    QVERIFY(!owned.insertDocument(QUrl::fromLocalFile(imported),
+                                  owned.documentEpoch()));
+    QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() &&
+                                 owned.documentInsertionAvailable(),
+                             20000);
+    auto *action = registry.get("writer.insertDocument");
+    QVERIFY(action && action->enabled);
+    QCOMPARE(action->uno, QString(".uno:InsertDoc"));
+    QCOMPARE(action->label, QString("Text from File..."));
+    const auto epoch = owned.documentEpoch();
+
+    for (const auto &url : QList<QUrl>{
+             {}, QUrl("https://example.invalid/sample.odt"),
+             QUrl::fromLocalFile(work.path() + "/missing.odt"),
+             QUrl::fromLocalFile(work.path())}) {
+      QVERIFY(!owned.insertDocument(url, epoch));
+      QVERIFY(!owned.dirty());
+      QCOMPARE(bytes(target), targetOriginal);
+    }
+    QVERIFY(!owned.insertDocument(QUrl::fromLocalFile(imported), epoch - 1));
+    QVERIFY(!owned.dirty());
+    const auto wrongExtension = work.path() + "/valid package.docx";
+    QVERIFY(QFile::copy(imported, wrongExtension));
+    QVERIFY(!owned.insertDocument(QUrl::fromLocalFile(wrongExtension), epoch));
+    QVERIFY(!owned.dirty());
+    QFile oversized(work.path() + "/oversized.odt");
+    QVERIFY(oversized.open(QIODevice::WriteOnly));
+    QVERIFY(oversized.resize(32 * 1024 * 1024 + 1));
+    oversized.close();
+    QVERIFY(!owned.insertDocument(QUrl::fromLocalFile(oversized.fileName()),
+                                  epoch));
+    QVERIFY(!owned.dirty());
+
+    const auto rawResults = results.size();
+    owned.command(".uno:InsertDoc", "{}");
+    QCOMPARE(results.size(), rawResults);
+    QVERIFY(!owned.dirty());
+    QVERIFY(owned.error().contains("typed Text from File API"));
+
+    QFile malformed(work.path() + "/malformed.odt");
+    QVERIFY(malformed.open(QIODevice::WriteOnly));
+    malformed.write("Controlled non-ODT bytes");
+    malformed.close();
+    auto fromInsertion = inserted.size();
+    QVERIFY(owned.insertDocument(QUrl::fromLocalFile(malformed.fileName()),
+                                 epoch));
+    QVERIFY(owned.documentInsertionPending());
+    QVERIFY(!owned.documentInsertionAvailable());
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), fromInsertion + 1, 10000);
+    QVERIFY(!inserted.last()[2].toBool());
+    QVERIFY(inserted.last()[3].toString().contains("valid local"));
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(), 10000);
+    QVERIFY(owned.ready() && owned.documentInsertionAvailable());
+    QCOMPARE(bytes(target), targetOriginal);
+
+#ifdef Q_OS_UNIX
+    auto pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([&] {
+      if (owned.engineProcessId() == pid)
+        ::kill(pid, SIGCONT);
+    });
+    fromInsertion = inserted.size();
+    QVERIFY(owned.insertDocument(QUrl::fromLocalFile(imported),
+                                 owned.documentEpoch()));
+    QFile changed(imported);
+    QVERIFY(changed.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    changed.write("Source changed after UI validation");
+    changed.close();
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), fromInsertion + 1, 10000);
+    QVERIFY(!inserted.last()[2].toBool());
+    QVERIFY(inserted.last()[3].toString().contains("changed before"));
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(), 10000);
+    QVERIFY(QFile::remove(imported));
+    QVERIFY(QFile::copy(importFixture, imported));
+    QCOMPARE(bytes(imported), importedOriginal);
+
+    owned.open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() &&
+                                 owned.documentInsertionAvailable(),
+                             20000);
+    pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resumeStale = qScopeGuard([&] {
+      if (owned.engineProcessId() == pid)
+        ::kill(pid, SIGCONT);
+    });
+    owned.command(".uno:GoToEndOfDoc");
+    fromInsertion = inserted.size();
+    QVERIFY(owned.insertDocument(QUrl::fromLocalFile(imported),
+                                 owned.documentEpoch()));
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resumeStale.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), fromInsertion + 1, 10000);
+    QVERIFY(!inserted.last()[2].toBool());
+    QVERIFY(inserted.last()[3].toString().contains("changed"));
+    // The rejected typed insertion removes its own edit intent. The raw
+    // navigation command is conservatively classified and may retain an
+    // unrelated unknown-dirty fence until the controlled document is reopened.
+#endif
+
+    owned.open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() &&
+                                 owned.documentInsertionAvailable(),
+                             20000);
+    fromInsertion = inserted.size();
+    QVERIFY(owned.insertDocument(QUrl::fromLocalFile(imported),
+                                 owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), fromInsertion + 1, 20000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QCOMPARE(inserted.last()[1].toString(), QFileInfo(imported).fileName());
+    QVERIFY(!owned.documentInsertionPending());
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    selectAll();
+    const auto importedText = selected.last()[0].toString();
+    QVERIFY(importedText.contains("Alpha formatting sample."));
+    QVERIFY(importedText.contains("Beta formatting sample."));
+    QCOMPARE(bytes(target), targetOriginal);
+    QCOMPARE(bytes(imported), importedOriginal);
+
+    const auto insertedPath = work.path() + "/document inserted.odt";
+    const auto undoPath = work.path() + "/document insertion undo.odt";
+    const auto redoPath = work.path() + "/document insertion redo.odt";
+    const auto reopenedPath = work.path() + "/document insertion reopened.odt";
+    saveTo(insertedPath);
+    QVERIFY(!owned.dirty());
+    auto fromResult = results.size();
+    auto fromInvalidation = invalidations.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", fromResult), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(invalidations.size() > fromInvalidation, 10000);
+    QTest::qWait(1000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    // Writer can retain the pre-Undo text selection object after removing the
+    // imported range. Verify the serialized package below instead of treating
+    // getTextSelection() as document-content truth across this boundary.
+    saveTo(undoPath);
+    fromResult = results.size();
+    fromInvalidation = invalidations.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", fromResult), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(invalidations.size() > fromInvalidation, 10000);
+    QTest::qWait(1000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty(), 10000);
+    selectAll();
+    QVERIFY(selected.last()[0].toString().contains("Alpha formatting sample."));
+    saveTo(redoPath);
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    owned.open(QUrl::fromLocalFile(redoPath));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    selectAll();
+    QVERIFY(selected.last()[0].toString().contains("Beta formatting sample."));
+    saveTo(reopenedPath);
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_document_insertion.py"),
+                  blankFixture, importFixture, insertedPath, undoPath,
+                  redoPath, reopenedPath});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly =
+        fixtureDir.filePath("readonly mixed script.odt");
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !owned.documentInsertionAvailable());
+    QVERIFY(!owned.insertDocument(QUrl::fromLocalFile(imported),
+                                  owned.documentEpoch()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
+#ifdef Q_OS_UNIX
+    owned.open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() &&
+                                 owned.documentInsertionAvailable(),
+                             20000);
+    const auto crashPid = pid_t(owned.engineProcessId());
+    QVERIFY(crashPid > 0 && ::kill(crashPid, SIGSTOP) == 0);
+    auto crashResume = qScopeGuard([&] {
+      if (owned.engineProcessId() == crashPid)
+        ::kill(crashPid, SIGCONT);
+    });
+    fromInsertion = inserted.size();
+    QVERIFY(owned.insertDocument(QUrl::fromLocalFile(imported),
+                                 owned.documentEpoch()));
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    crashResume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), fromInsertion + 1, 10000);
+    QVERIFY(!inserted.last()[2].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(owned.recoveryRequired() && !owned.ready(),
+                             10000);
+    QVERIFY(owned.dirty() && !owned.documentInsertionPending());
+    QCOMPARE(bytes(target), targetOriginal);
+    QCOMPARE(bytes(imported), importedOriginal);
+    owned.open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() &&
+                                 owned.documentInsertionAvailable(),
+                             20000);
+    QVERIFY(!owned.dirty());
+#endif
+  }
   void embeddedImageApiWorkflow() {
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture = dir.filePath("mixed script formatting.odt");

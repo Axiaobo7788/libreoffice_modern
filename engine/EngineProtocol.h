@@ -109,6 +109,8 @@ enum class Message : quint16 {
   SetFormatPaintbrush,
   FormatPaintbrushStateResult,
   FormatPaintbrushApplyResult,
+  InsertDocument,
+  InsertDocumentResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

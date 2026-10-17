@@ -54,6 +54,7 @@ signals:
   void saveAsRequested();
   void exportPdfRequested();
   void insertImageRequested();
+  void insertDocumentRequested();
   void insertTableRequested();
   void splitTableCellRequested();
   void tablePropertiesRequested();

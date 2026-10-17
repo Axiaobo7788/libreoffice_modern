@@ -760,6 +760,24 @@ void LibreOfficeEngine::insertImage(const QString &path, const QString &expected
   send(Message::InsertImage, {{"path", path}, {"text", expectedText}, {"cursor", cursor},
                              {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertDocument(
+    const QString &path, const QString &sourceName,
+    const QByteArray &expectedSha256, const QString &expectedText, int cursor,
+    quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Document insertion rejected before mutation: stale document");
+    emit documentInsertionResult(epoch, intent, sourceName, false,
+                                 "stale-context");
+    return;
+  }
+  send(Message::InsertDocument,
+       {{"path", path}, {"sourceName", sourceName},
+        {"sha256", expectedSha256},
+        {"text", expectedText}, {"cursor", cursor},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::imageWrap(const QString &uno, const QString &id, quint64 generation,
                                  quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -1109,6 +1127,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ImageInsertionRejected:
     emit imageInsertionRejected(epoch, p.value("reason").toString());
+    break;
+  case Message::InsertDocumentResult:
+    emit documentInsertionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("sourceName").toString(), p.value("inserted").toBool(),
+        p.value("errorCode").toString());
     break;
   case Message::Closed:
     emit closed(epoch);

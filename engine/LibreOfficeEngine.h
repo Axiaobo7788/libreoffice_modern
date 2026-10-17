@@ -125,6 +125,10 @@ public:
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void insertDocument(const QString &path, const QString &sourceName,
+                      const QByteArray &expectedSha256,
+                      const QString &expectedText, int cursor,
+                      quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
                  quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
@@ -167,6 +171,9 @@ signals:
   void pasteResult(quint64 epoch, quint64 intent, bool accepted,
                    QString error);
   void imageInsertionRejected(quint64 epoch, QString reason);
+  void documentInsertionResult(quint64 epoch, quint64 intent,
+                               QString sourceName, bool inserted,
+                               QString errorCode);
   void tableInsertionRejected(quint64 epoch, QString reason);
   void tableStructureRejected(quint64 epoch, quint64 intent, QString reason);
   void splitTableCellResult(quint64 epoch, quint64 intent,

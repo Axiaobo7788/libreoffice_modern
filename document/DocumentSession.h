@@ -62,6 +62,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableSelectionPending READ tableSelectionPending NOTIFY changed)
   Q_PROPERTY(QString tableSelectionError READ tableSelectionError NOTIFY changed)
   Q_PROPERTY(bool imageInsertionAvailable READ imageInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool documentInsertionAvailable READ documentInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool documentInsertionPending READ documentInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString documentInsertionError READ documentInsertionError NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
@@ -580,7 +583,8 @@ public:
   }
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
-        formulaObjectPending() || listActionPending() ||
+        formulaObjectPending() || documentInsertionPending() ||
+        listActionPending() ||
         paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
         paragraphStyleDeletionPending() ||
         languageSelectionPending() ||
@@ -642,6 +646,17 @@ public:
   QString tableSelectionError() const { return m_tableSelectionError; }
   bool tableInsertionAvailable() const { return imageInsertionAvailable(); }
   Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE bool insertDocument(const QUrl &url, quint64 expectedEpoch);
+  bool documentInsertionAvailable() const {
+    return !m_documentInsertionBlocked && !documentInsertionPending() &&
+        imageInsertionAvailable();
+  }
+  bool documentInsertionPending() const {
+    return m_pendingDocumentInsertionIntent != 0;
+  }
+  QString documentInsertionError() const {
+    return m_documentInsertionError;
+  }
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
   bool imageWrapAvailable(const QString &uno) const;
   bool imageInsertionAvailable() const {
@@ -679,6 +694,8 @@ signals:
   void textContextChanged();
   void replacementRejected(QString error);
   void imageInsertionRejected(QString error);
+  void documentInsertionFinished(quint64 epoch, QString sourceName,
+                                 bool inserted, QString error);
   void tableInsertionRejected(QString error);
   void tableStructureRejected(QString error);
   void splitTableCellFinished(quint64 epoch, quint64 contextGeneration,
@@ -911,6 +928,10 @@ private:
   QString m_writerGraphicId, m_pendingWrapCommand;
   quint64 m_graphicGeneration = 0, m_pendingWrapIntent = 0;
   QSet<QString> m_imageWrapEnabled;
+  quint64 m_pendingDocumentInsertionIntent = 0;
+  QString m_pendingDocumentInsertionName;
+  QString m_documentInsertionError;
+  bool m_documentInsertionBlocked = false;
   bool m_pageBreakEnabled = false, m_pageBreakPending = false;
   quint64 m_pendingPageBreakIntent = 0;
   bool m_pageNumberFieldEnabled = false, m_pageCountFieldEnabled = false,

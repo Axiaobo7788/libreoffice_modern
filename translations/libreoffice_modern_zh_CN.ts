@@ -4,28 +4,33 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="611"/>
+        <location filename="../qml/Main.qml" line="626"/>
         <source>About</source>
         <translation>关于</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="598"/>
-        <location filename="../qml/Main.qml" line="1886"/>
+        <location filename="../qml/Main.qml" line="613"/>
+        <location filename="../qml/Main.qml" line="1916"/>
         <source>Appearance</source>
         <translation>外观</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="657"/>
+        <location filename="../qml/Main.qml" line="672"/>
         <source>Foundation validation</source>
         <translation>基础验证</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1896"/>
+        <location filename="../qml/Main.qml" line="1818"/>
+        <source>OpenDocument Text (*.odt)</source>
+        <translation>OpenDocument 文本 (*.odt)</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1926"/>
         <source>Language: %1</source>
         <translation>语言：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1900"/>
+        <location filename="../qml/Main.qml" line="1930"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -61,85 +66,165 @@
 <context>
     <name>lm::DocumentSession</name>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="35"/>
+        <location filename="../document/DocumentSession.cpp" line="36"/>
         <source>The document changed before Clone Formatting was updated</source>
         <translation>文档在更新格式刷前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="38"/>
+        <location filename="../document/DocumentSession.cpp" line="39"/>
         <source>Clone Formatting target rejected before mutation: stale document</source>
         <translation>格式刷目标因文档已过期而在修改前被拒绝</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="41"/>
+        <location filename="../document/DocumentSession.cpp" line="42"/>
         <source>Clone Formatting requires the typed state API</source>
         <translation>格式刷需要类型安全的状态 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="44"/>
+        <location filename="../document/DocumentSession.cpp" line="45"/>
         <source>Clone Formatting requires an available writable native state</source>
         <translation>格式刷需要可用且可写的原生状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="47"/>
+        <location filename="../document/DocumentSession.cpp" line="48"/>
         <source>Clone Formatting requires observable document history</source>
         <translation>格式刷需要可观察的文档历史</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="50"/>
+        <location filename="../document/DocumentSession.cpp" line="51"/>
         <source>Clone Formatting activation unexpectedly changed document history</source>
         <translation>激活格式刷意外改变了文档历史</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="53"/>
+        <location filename="../document/DocumentSession.cpp" line="54"/>
         <source>Clone Formatting did not change the selected target</source>
         <translation>格式刷未更改所选目标</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="56"/>
+        <location filename="../document/DocumentSession.cpp" line="57"/>
         <source>Clone Formatting target was rejected before mutation</source>
         <translation>格式刷目标在修改前被拒绝</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="58"/>
+        <location filename="../document/DocumentSession.cpp" line="59"/>
         <source>Clone Formatting pointer sequence is stale</source>
         <translation>格式刷指针序列已过期</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="61"/>
-        <location filename="../document/DocumentSession.cpp" line="444"/>
+        <location filename="../document/DocumentSession.cpp" line="62"/>
+        <location filename="../document/DocumentSession.cpp" line="445"/>
         <source>Clone Formatting state update timed out; reopen before retrying</source>
         <translation>格式刷状态更新超时；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="64"/>
+        <location filename="../document/DocumentSession.cpp" line="65"/>
         <source>Clone Formatting application timed out; unsaved state remains protected</source>
         <translation>格式刷应用超时；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1943"/>
+        <location filename="../document/DocumentSession.cpp" line="1955"/>
         <source>Malformed Clone Formatting state result</source>
         <translation>格式刷状态结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1972"/>
+        <location filename="../document/DocumentSession.cpp" line="1984"/>
         <source>Malformed Clone Formatting apply result</source>
         <translation>格式刷应用结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2819"/>
+        <location filename="../document/DocumentSession.cpp" line="2269"/>
+        <source>The document changed; choose Text from File again.</source>
+        <translation>文档已发生变化；请重新选择“文件中的文本”。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2271"/>
+        <source>Text from File is unavailable in the current document context.</source>
+        <translation>当前文档上下文中不可用“文件中的文本”。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2273"/>
+        <source>Choose a valid local OpenDocument Text file within 32 MiB.</source>
+        <translation>请选择有效的本地 OpenDocument 文本文件，且大小不超过 32 MiB。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2275"/>
+        <source>The selected document changed before it could be imported. Choose it again.</source>
+        <translation>所选文档在导入前已发生变化。请重新选择。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2277"/>
+        <source>The selected document could not be copied into the isolated import profile.</source>
+        <translation>无法将所选文档复制到隔离的导入配置文件中。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2279"/>
+        <source>LibreOffice rejected the selected document without changing the current document.</source>
+        <translation>LibreOffice 已拒绝所选文档，当前文档未发生变化。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2281"/>
+        <source>LibreOffice did not confirm document insertion; unsaved state remains protected.</source>
+        <translation>LibreOffice 未确认文档插入；未保存状态仍受保护。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2283"/>
+        <source>Document insertion timed out; unsaved state remains protected.</source>
+        <translation>文档插入超时；未保存状态仍受保护。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2285"/>
+        <source>LibreOffice returned an invalid document insertion result; unsaved state remains protected.</source>
+        <translation>LibreOffice 返回了无效的文档插入结果；未保存状态仍受保护。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2287"/>
+        <source>The document session ended during insertion; unsaved state remains protected.</source>
+        <translation>文档会话在插入期间结束；未保存状态仍受保护。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2881"/>
+        <source>Use the typed Text from File API; raw file arguments are unavailable.</source>
+        <translation>请使用类型安全的“文件中的文本” API；原始文件参数不可用。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2903"/>
         <source>Wait for Clone Formatting to finish before another document action</source>
         <translation>请等待格式刷完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2825"/>
+        <location filename="../document/DocumentSession.cpp" line="2909"/>
         <source>Use the typed Clone Formatting API; raw arguments are unavailable</source>
         <translation>请使用类型安全的格式刷 API；原始参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4814"/>
+        <location filename="../document/DocumentSession.cpp" line="4898"/>
         <source>Clone Formatting requires the current writable native state</source>
         <translation>格式刷需要当前可写的原生状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5072"/>
+        <source>Text from File requires the current writable text cursor.</source>
+        <translation>“文件中的文本”需要当前可写的文本光标。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5080"/>
+        <source>Choose a local OpenDocument Text file within 32 MiB.</source>
+        <translation>请选择大小不超过 32 MiB 的本地 OpenDocument 文本文件。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5083"/>
+        <source>The selected document cannot be read.</source>
+        <translation>无法读取所选文档。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5086"/>
+        <source>The selected document changed while it was being read.</source>
+        <translation>所选文档在读取期间已发生变化。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5095"/>
+        <source>The document changed before insertion.</source>
+        <translation>文档在插入前已发生变化。</translation>
     </message>
 </context>
 </TS>

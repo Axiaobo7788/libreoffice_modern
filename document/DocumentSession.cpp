@@ -15,6 +15,7 @@
 #include "engine/LanguageSelection.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -706,6 +707,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingFormulaObjectContextGeneration = 0;
             m_formulaObjectBlocked = true;
             m_formulaObjectError = error;
+            const auto documentInsertionIntent =
+                m_pendingDocumentInsertionIntent;
+            const auto documentInsertionName =
+                m_pendingDocumentInsertionName;
+            m_pendingDocumentInsertionIntent = 0;
+            m_pendingDocumentInsertionName.clear();
+            m_documentInsertionBlocked = true;
+            m_documentInsertionError = error;
             const auto referenceIntent = m_pendingReferenceIntent;
             const auto referenceGeneration = m_pendingReferenceContextGeneration;
             const auto referenceTarget = m_pendingReferenceTarget;
@@ -878,6 +887,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (formulaObjectIntent)
               emit formulaObjectFinished(epoch, formulaObjectGeneration,
                                          false, error);
+            if (documentInsertionIntent)
+              emit documentInsertionFinished(epoch, documentInsertionName,
+                                             false, error);
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
@@ -2231,6 +2243,68 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch != m_epoch) return;
             m_error = reason; emit changed(); emit imageInsertionRejected(reason);
           });
+  connect(m_engine, &LibreOfficeEngine::documentInsertionResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &sourceName,
+                 bool inserted, const QString &errorCode) {
+            if (epoch != m_epoch ||
+                intent != m_pendingDocumentInsertionIntent ||
+                sourceName != m_pendingDocumentInsertionName)
+              return;
+            const bool validCode = errorCode.isEmpty() ||
+                errorCode == "stale-context" || errorCode == "unavailable" ||
+                errorCode == "invalid-source" ||
+                errorCode == "source-changed" ||
+                errorCode == "snapshot-failed" ||
+                errorCode == "native-rejected" ||
+                errorCode == "unconfirmed" || errorCode == "timeout" ||
+                errorCode == "malformed-receipt" ||
+                errorCode == "document-lost";
+            const bool validShape = validCode &&
+                ((inserted && errorCode.isEmpty()) ||
+                 (!inserted && !errorCode.isEmpty()));
+            const QString code = validShape
+                ? errorCode : QStringLiteral("malformed-receipt");
+            QString problem;
+            if (code == "stale-context")
+              problem = tr("The document changed; choose Text from File again.");
+            else if (code == "unavailable")
+              problem = tr("Text from File is unavailable in the current document context.");
+            else if (code == "invalid-source")
+              problem = tr("Choose a valid local OpenDocument Text file within 32 MiB.");
+            else if (code == "source-changed")
+              problem = tr("The selected document changed before it could be imported. Choose it again.");
+            else if (code == "snapshot-failed")
+              problem = tr("The selected document could not be copied into the isolated import profile.");
+            else if (code == "native-rejected")
+              problem = tr("LibreOffice rejected the selected document without changing the current document.");
+            else if (code == "unconfirmed")
+              problem = tr("LibreOffice did not confirm document insertion; unsaved state remains protected.");
+            else if (code == "timeout")
+              problem = tr("Document insertion timed out; unsaved state remains protected.");
+            else if (code == "malformed-receipt")
+              problem = tr("LibreOffice returned an invalid document insertion result; unsaved state remains protected.");
+            else if (code == "document-lost")
+              problem = tr("The document session ended during insertion; unsaved state remains protected.");
+            m_pendingDocumentInsertionIntent = 0;
+            m_pendingDocumentInsertionName.clear();
+            m_documentInsertionError = m_error = problem;
+            m_documentInsertionBlocked =
+                code == "unconfirmed" || code == "timeout" ||
+                code == "malformed-receipt" || code == "document-lost";
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native history confirms unsaved document insertion";
+              if (!savePending())
+                m_lifecycle = Editing;
+            }
+            emit changed();
+            emit documentInsertionFinished(epoch, sourceName,
+                                           inserted && problem.isEmpty(),
+                                           problem);
+          });
   connect(m_engine, &LibreOfficeEngine::replacementResult, this,
           [this](quint64 e, const QString &error) {
             if (e == m_epoch && !error.isEmpty())
@@ -2535,6 +2609,10 @@ void DocumentSession::resetDocument() {
       m_pendingFormulaObjectContextGeneration = 0;
   m_formulaObjectError.clear();
   m_formulaObjectBlocked = false;
+  m_pendingDocumentInsertionIntent = 0;
+  m_pendingDocumentInsertionName.clear();
+  m_documentInsertionError.clear();
+  m_documentInsertionBlocked = false;
   m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0; m_tableSelectionCommand.clear();
   m_tableSelectionBlocked = false; m_tableSelectionError.clear();
   m_splitTableCellDeadline->stop();
@@ -2798,6 +2876,12 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (uno == ".uno:InsertDoc") {
+    m_documentInsertionError = m_error =
+        tr("Use the typed Text from File API; raw file arguments are unavailable.");
+    emit changed();
+    return;
+  }
   if (formulaObjectPending()) {
     m_error =
         "Wait for Formula Object insertion to finish before another document action";
@@ -4975,6 +5059,52 @@ bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
   QMetaObject::invokeMethod(m_engine, [this, path=file.absoluteFilePath(), text, cursor, epoch, intent] {
     m_engine->insertImage(path, text, cursor, epoch, intent);
   });
+  return true;
+}
+bool DocumentSession::insertDocument(const QUrl &url,
+                                     quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_documentInsertionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !documentInsertionAvailable())
+    return reject(tr("Text from File requires the current writable text cursor."));
+  const QFileInfo file(url.toLocalFile());
+  if (url.isEmpty() || !url.isLocalFile() || !file.isAbsolute() ||
+      !file.isFile() || !file.isReadable() || file.size() < 1 ||
+      file.size() > 32 * 1024 * 1024 ||
+      file.suffix().compare("odt", Qt::CaseInsensitive) ||
+      m_contextText.size() > 65536)
+    return reject(
+        tr("Choose a local OpenDocument Text file within 32 MiB."));
+  QFile source(file.absoluteFilePath());
+  if (!source.open(QIODevice::ReadOnly))
+    return reject(tr("The selected document cannot be read."));
+  const QByteArray bytes = source.readAll();
+  if (bytes.size() != file.size())
+    return reject(tr("The selected document changed while it was being read."));
+  const QByteArray sha256 =
+      QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  const auto sourceName = file.fileName();
+  const auto intent = markEdited();
+  if (epoch != m_epoch)
+    return reject(tr("The document changed before insertion."));
+  m_pendingDocumentInsertionIntent = intent;
+  m_pendingDocumentInsertionName = sourceName;
+  m_documentInsertionError.clear();
+  m_error.clear();
+  emit changed();
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, path = file.absoluteFilePath(), sourceName, sha256, text, cursor,
+       epoch, intent] {
+        m_engine->insertDocument(path, sourceName, sha256, text, cursor, epoch,
+                                 intent);
+      });
   return true;
 }
 void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {

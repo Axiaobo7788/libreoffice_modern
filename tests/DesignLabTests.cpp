@@ -690,6 +690,10 @@ private slots:
         true, false, session->documentEpoch() - 1));
     QCOMPARE(session->error(),
              QString::fromUtf8("格式刷需要当前可写的原生状态"));
+    QVERIFY(!session->insertDocument(QUrl::fromLocalFile(source),
+                                     session->documentEpoch() - 1));
+    QCOMPARE(session->documentInsertionError(),
+             QString::fromUtf8("“文件中的文本”需要当前可写的文本光标。"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
   }
   void classicStatusBarUsesNativeDocumentState() {
@@ -5084,6 +5088,181 @@ private slots:
     session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !action->enabled && !tool->isEnabled());emit session->commandState(".uno:InsertGraphic","enabled");QVERIFY(!action->enabled && !commands->trigger("writer.insertImage"));
     QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-image-readonly");
+  }
+  void classicDocumentInsertionWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto target = temporary.path() + "/Text from File target 中文.odt";
+    const auto imported = temporary.path() + "/Imported document 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        target));
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"),
+                        imported));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(target);
+    QVERIFY(!original.isEmpty());
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->ready() && session->documentInsertionAvailable(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    auto *action = commands->get("writer.insertDocument");
+    QVERIFY(action && action->enabled);
+    QCOMPARE(action->uno, QString(".uno:InsertDoc"));
+    QCOMPARE(action->label, QString("Text from File..."));
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::documentInsertionFinished);
+    QPointer<QObject> picker;
+    const auto currentPicker = [&] {
+      return window->property("documentInsertionDialog").value<QObject *>();
+    };
+    const auto renderedList = [&]() -> QQuickItem * {
+      for (auto *item : window->findChildren<QQuickItem *>(
+               "fileDialogListView")) {
+        if (item->isVisible() && item->window() == window) {
+          waitForFilePickerModel(item);
+          return item;
+        }
+      }
+      return nullptr;
+    };
+    const auto rowNamed = [&](QQuickItem *list,
+                              const QString &name) -> QQuickItem * {
+      const auto visit = [&](auto &&self, QQuickItem *item) -> QQuickItem * {
+        if (item->isVisible() &&
+            item->objectName().startsWith("fileDialogDelegate") &&
+            item->property("fileName").toString() == name)
+          return item;
+        for (auto *child : item->childItems())
+          if (auto *found = self(self, child))
+            return found;
+        return nullptr;
+      };
+      return visit(visit, list);
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-document-insertion-failure");
+      if (auto *dialog = currentPicker())
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      QCoreApplication::processEvents();
+    });
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    const auto menus = scriptVariant(chrome->property("menus")).toList();
+    int insertIndex = -1;
+    for (int i = 0; i < menus.size(); ++i)
+      if (menus[i].toMap()["uno"] == QString(".uno:InsertMenu"))
+        insertIndex = i;
+    QVERIFY(insertIndex >= 0);
+    auto *insertMenu = findItem(QString("classic-menu-%1").arg(insertIndex));
+    QVERIFY(insertMenu);
+    pressRenderedButton(insertMenu);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertDocument")) &&
+                entry->isVisible());
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Text from File..."));
+    QVERIFY(!accessible->state().disabled);
+    capture("classic-document-insertion-menu");
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    const auto currentItems =
+        scriptVariant(chrome->property("currentItems")).toList();
+    int documentIndex = -1;
+    for (int i = 0; i < currentItems.size(); ++i)
+      if (currentItems[i].toMap()["registryId"] ==
+          QString("writer.insertDocument"))
+        documentIndex = i;
+    QVERIFY(documentIndex >= 0);
+    menuList->setProperty("currentIndex", documentIndex);
+    QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                      Q_ARG(int, documentIndex),
+                                      Q_ARG(int, 0)));
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>(),
+                 entry);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QCOMPARE(picker->property("fileMode").toInt(), 0);
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{"OpenDocument Text (*.odt)"});
+    QCOMPARE(picker->property("title").toString(),
+             QString("Text from File..."));
+    QQuickItem *fileList = nullptr;
+    QTRY_VERIFY((fileList = renderedList()));
+    QQuickItem *row = nullptr;
+    QTRY_VERIFY((row = rowNamed(fileList, QFileInfo(imported).fileName())));
+    pressRenderedButton(row);
+    QTRY_COMPARE(picker->property("selectedFile").toUrl(),
+                 QUrl::fromLocalFile(imported));
+    capture("classic-document-insertion-picker", true);
+    auto *accept = standardRoleButton(window->contentItem(), 0);
+    QVERIFY(accept);
+    for (int i = 0; i < 8 && !accept->hasActiveFocus(); ++i)
+      QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 20000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(bytes(target), original);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-document-insertion-applied");
+
+    const auto epoch = session->documentEpoch();
+    QVERIFY(commands->trigger("writer.insertDocument"));
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    session->open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->documentEpoch() != epoch);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(inserted.size(), 1);
+
+    const auto readonly = temporary.path() + "/readonly Text from File.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonly));
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(!action->enabled &&
+            !commands->trigger("writer.insertDocument"));
+    pressRenderedButton(insertMenu);
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertDocument")) &&
+                entry->isVisible());
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    pressRenderedButton(entry);
+    menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->setProperty("currentIndex", documentIndex);
+    menuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(!currentPicker());
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-document-insertion-readonly");
   }
   void classicPdfExportWorkflow() {
     configure(0,0,false,false,"en");window->resize(1440,900);

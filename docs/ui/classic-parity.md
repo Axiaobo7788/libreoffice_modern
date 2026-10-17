@@ -1805,3 +1805,25 @@ checked 和布局，修改语义由上述 native workflow 证明。
 save/reopen 不保留目标字符格式。该负证据没有被最终 PASS 覆盖；v1 改用单词内真实字符
 target。persistent double-click、段首边界以及复杂/表格/保护/嵌套上下文保持 **DEFERRED**；
 完整 Formatting、Classic 与 Writer 继续 **PARTIAL**。
+
+### Text from File — bounded ODT import v1（2026-10-17）
+
+LibreOffice `libreoffice-25.8.3.2` 将 `.uno:InsertDoc` 放在 Insert 菜单 order 10，官方
+label 为 `Text from File...`。`sfx2/sdi/sfx.sdi` 定义可选的 `Name:string` 和
+`Filter:string`；Writer 的 `sw/source/uibase/uiview/view2.cxx` 把 `Name` 作为 file URL 读取，
+未提供 `Filter` 时自行识别。上游 `sw/qa/extras/uiwriter/uiwriter4.cxx` 测试也只发送
+`Name`。因此应用不猜测 filter，也不允许 raw UNO 任意传入文件参数。
+
+v1 只接受一个可读的本地 ODT，上限 32 MiB，且必须处于当前可写、无选区的
+文本光标。GUI 与 helper 分别重验 epoch、原生 paragraph/caret/selection context 和文件
+identity。helper 重新核对 UI 端 SHA-256，验证 ODT ZIP `mimetype` 条目，再将字节复制到
+隔离 profile 的私有 snapshot 并 dispatch snapshot URL。原生成功回执不足以确认修改；
+只有 exact Undo `+1` 与 Redo 清空才确认 mutation。UI 验证后、helper 读取前替换
+源文件会被拒绝，而 snapshot 防止后续路径变化与原生导入竞争。
+
+原 Classic 菜单入口打开有界 ODT picker，并覆盖 mouse、keyboard、focus 和 Accessible
+state。真实 Writer 测试覆盖内容插入、单步 Undo/Redo、dirty、save/reopen、readonly、
+stale context、源文件变化以及 helper disconnect/restart；独立 oracle 读取实际 ODT
+`content.xml`，不依赖 Writer 在 Undo 边界可能保留的旧 selection object。raw
+`.uno:InsertDoc` 继续拒绝。DOCX/plain text/filter choice、linked sections 和复杂/保护上下文
+保持 **DEFERRED**；该 bounded slice 不声称完整 LibreOffice import dialog 或完整 Writer。

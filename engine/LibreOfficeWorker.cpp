@@ -19,7 +19,9 @@
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <QAbstractEventDispatcher>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QCryptographicHash>
 #include <QImageReader>
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -27,6 +29,7 @@
 #include <QJsonObject>
 #include <QScopedValueRollback>
 #include <QTimer>
+#include <QTemporaryFile>
 #include <QUrl>
 #include <cstdlib>
 namespace lm {
@@ -134,6 +137,11 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_specialCharacterDeadline, &QTimer::timeout, this, [this] {
     finishSpecialCharacter(
         "Special-character insertion timed out; unsaved state remains protected");
+  });
+  m_insertDocumentDeadline = new QTimer(this);
+  m_insertDocumentDeadline->setSingleShot(true);
+  connect(m_insertDocumentDeadline, &QTimer::timeout, this, [this] {
+    finishDocumentInsertion("timeout");
   });
   m_tableOfContentsDeadline = new QTimer(this);
   m_tableOfContentsDeadline->setSingleShot(true);
@@ -794,6 +802,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_specialCharacterIntent == intent)
                   worker->finishSpecialCharacter();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_insertDocumentIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertDoc") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishDocumentInsertion("malformed-receipt");
+      } else if (!result.value("success").toBool()) {
+        c->engine->finishDocumentInsertion("native-rejected");
+      } else if (!c->engine->m_insertDocumentFinishQueued) {
+        c->engine->m_insertDocumentFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_insertDocumentIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_insertDocumentIntent == intent)
+                  worker->finishDocumentInsertion();
               });
             });
       }
@@ -1729,6 +1761,14 @@ void LibreOfficeWorker::close() {
       m_specialCharacterSelectionBefore = -1;
   m_specialCharacterParagraphBefore.clear();
   m_specialCharacterFinishQueued = false;
+  m_insertDocumentDeadline->stop();
+  m_insertDocumentSourceName.clear();
+  m_insertDocumentIntent = 0;
+  m_insertDocumentUndoBefore = m_insertDocumentRedoBefore =
+      m_insertDocumentCursorBefore = m_insertDocumentSelectionBefore = -1;
+  m_insertDocumentParagraphBefore.clear();
+  m_insertDocumentFinishQueued = false;
+  m_insertDocumentSnapshot.reset();
   m_tableOfContentsDeadline->stop();
   m_tableOfContentsEnabled = false;
   m_tableOfContentsIntent = m_tableOfContentsContextGeneration = 0;
@@ -1911,6 +1951,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor) {
+  if (uno == ".uno:InsertDoc") {
+    emit editUnchanged(m_epoch, intent,
+                       "Text from File requires the typed API");
+    return;
+  }
   if (uno == ".uno:FormatPaintbrush") {
     emit editUnchanged(m_epoch, intent,
                        "Clone Formatting requires the typed state API");
@@ -5081,6 +5126,138 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
       {"FileName", QJsonObject{{"type", "string"}, {"value", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded)}}},
       {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}}).toJson(QJsonDocument::Compact);
   d->pClass->postUnoCommand(d, ".uno:InsertGraphic", args.constData(), true);
+}
+void LibreOfficeWorker::insertDocument(
+    const QString &path, const QString &sourceName,
+    const QByteArray &expectedSha256, const QString &expected, int cursor,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &errorCode) {
+    emit editUnchanged(epoch, intent,
+                       "Document insertion rejected before mutation");
+    emit documentInsertionResult(epoch, intent, sourceName, false, errorCode);
+  };
+  if (!intent || m_insertDocumentIntent) {
+    reject("unavailable");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject("stale-context");
+    return;
+  }
+  QFile source(path);
+  const QFileInfo info(source);
+  if (!info.isAbsolute() || !info.isFile() || !info.isReadable() ||
+      info.suffix().compare("odt", Qt::CaseInsensitive) ||
+      info.size() < 1 || info.size() > 32 * 1024 * 1024 ||
+      !source.open(QIODevice::ReadOnly)) {
+    reject("invalid-source");
+    return;
+  }
+  const QByteArray bytes = source.readAll();
+  source.close();
+  if (bytes.size() != info.size() || expectedSha256.size() != 32 ||
+      QCryptographicHash::hash(bytes, QCryptographicHash::Sha256) !=
+          expectedSha256) {
+    reject("source-changed");
+    return;
+  }
+  const auto little16 = [&](qsizetype offset) -> int {
+    return offset + 1 < bytes.size()
+        ? int(quint8(bytes.at(offset))) |
+              (int(quint8(bytes.at(offset + 1))) << 8)
+        : -1;
+  };
+  const int nameLength = little16(26);
+  const int extraLength = little16(28);
+  const int method = little16(8);
+  const qsizetype payload = 30 + nameLength + extraLength;
+  constexpr char Mime[] = "application/vnd.oasis.opendocument.text";
+  if (bytes.size() < 30 || bytes.left(4) != QByteArray("PK\x03\x04", 4) ||
+      method != 0 || nameLength != 8 || extraLength < 0 ||
+      bytes.mid(30, nameLength) != "mimetype" || payload < 30 ||
+      bytes.mid(payload, int(sizeof(Mime) - 1)) !=
+          QByteArray(Mime, int(sizeof(Mime) - 1))) {
+    reject("invalid-source");
+    return;
+  }
+  auto snapshot = std::make_unique<QTemporaryFile>(
+      QDir(m_config.profile).filePath("insert-document-XXXXXX.odt"));
+  if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
+      !snapshot->flush()) {
+    reject("snapshot-failed");
+    return;
+  }
+  snapshot->close();
+  auto *document = m_document.get();
+  m_insertDocumentSourceName = sourceName;
+  m_insertDocumentIntent = intent;
+  m_insertDocumentUndoBefore = historyCount(false);
+  m_insertDocumentRedoBefore = historyCount(true);
+  m_insertDocumentParagraphBefore = paragraphSnapshot();
+  m_insertDocumentCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_insertDocumentSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_insertDocumentFinishQueued = false;
+  m_insertDocumentSnapshot = std::move(snapshot);
+  m_insertDocumentDeadline->start(20000);
+  invalidateTableTextContext();
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Name", QJsonObject{
+                   {"type", "string"},
+                   {"value", QUrl::fromLocalFile(
+                                 m_insertDocumentSnapshot->fileName())
+                                 .toString(QUrl::FullyEncoded)}}}})
+                             .toJson(QJsonDocument::Compact);
+  document->pClass->postUnoCommand(document, ".uno:InsertDoc",
+                                   arguments.constData(), true);
+}
+void LibreOfficeWorker::finishDocumentInsertion(const QString &failure) {
+  if (!m_insertDocumentIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_insertDocumentIntent;
+  const auto sourceName = m_insertDocumentSourceName;
+  QString errorCode = failure;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const bool inserted = m_document && m_insertDocumentUndoBefore >= 0 &&
+      undoAfter == m_insertDocumentUndoBefore + 1 && redoAfter == 0;
+  if (inserted) {
+    errorCode.clear();
+  } else if (!m_document) {
+    if (errorCode.isEmpty())
+      errorCode = "document-lost";
+  } else {
+    const bool unchanged = undoAfter == m_insertDocumentUndoBefore &&
+        redoAfter == m_insertDocumentRedoBefore &&
+        paragraphSnapshot() == m_insertDocumentParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_insertDocumentCursorBefore &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_insertDocumentSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected document insertion without changing the document");
+      if (errorCode.isEmpty())
+        errorCode = "native-rejected";
+    } else {
+      errorCode = "unconfirmed";
+    }
+  }
+  m_insertDocumentDeadline->stop();
+  m_insertDocumentSourceName.clear();
+  m_insertDocumentIntent = 0;
+  m_insertDocumentUndoBefore = m_insertDocumentRedoBefore =
+      m_insertDocumentCursorBefore = m_insertDocumentSelectionBefore = -1;
+  m_insertDocumentParagraphBefore.clear();
+  m_insertDocumentFinishQueued = false;
+  m_insertDocumentSnapshot.reset();
+  emit documentInsertionResult(epoch, intent, sourceName, inserted,
+                               errorCode);
+  refreshTextContext();
 }
 void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64 generation,
                                   quint64 epoch, quint64 intent) {

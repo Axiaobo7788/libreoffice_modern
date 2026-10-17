@@ -407,6 +407,14 @@ int main(int argc, char **argv) {
         [&](quint64 e, const QString &reason) {
           send(lm::Message::ImageInsertionRejected, e, {{"reason", reason}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::documentInsertionResult,
+        &app, [&](quint64 e, quint64 intent, const QString &sourceName,
+                  bool inserted, const QString &errorCode) {
+          send(lm::Message::InsertDocumentResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"sourceName", sourceName}, {"inserted", inserted},
+                {"errorCode", errorCode}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::exportedPdf, &app,
         [&](quint64 e, quint64 request, bool ok) {
           send(lm::Message::ExportedPdf, e,
@@ -769,6 +777,14 @@ int main(int argc, char **argv) {
               case Message::InsertImage:
                 worker->insertImage(data.value("path").toString(), data.value("text").toString(),
                                     data.value("cursor").toInt(), e, data.value("intent").toULongLong());
+                break;
+              case Message::InsertDocument:
+                worker->insertDocument(
+                    data.value("path").toString(),
+                    data.value("sourceName").toString(),
+                    data.value("sha256").toByteArray(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    e, data.value("intent").toULongLong());
                 break;
               case Message::ExportPdf:
                 worker->exportPdf(data.value("path").toString(), e,
