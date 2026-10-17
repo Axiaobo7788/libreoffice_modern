@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `f7bf6accbc2d289869da13687b9fa751c91b5aec` |
+| origin/main | `761f20d4f3a0f2dcdf61d93421820eacb658d683` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,7 +22,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`15cdfe272346385d0bb310c148a2ada5d3b6c797`；产品实现提交为
+最新验证应用 source：`f5e7aab64fcc963d8e7b25381fe3522e3440e0a6`；产品实现提交为
+`761f20d4f3a0f2dcdf61d93421820eacb658d683`，相邻 A11y 修复为 `f5e7aab`。它把官方
+`Edit > Paste Special > Paste Unformatted Text` 接到有界 typed plain-text clipboard API；rich clipboard
+来源只发送 `text/plain;charset=utf-8`，不会把 HTML、hyperlink 或 bold 交给 helper。`PasteResult`
+以 epoch/edit-intent 确认 LOK 同步接受结果，修复普通 Paste / Undo 无法回到 clean save boundary 的真实
+dirty/history 缺口；stale、native rejection 或 helper 在确认前退出仍保守保留未确认编辑。
+
+最终 exact-source Paste workflow **3/3**、Shared Core Smoke **11/11**、Foundation **19/19**；完整
+Writer Formatting **102/102**。首次注册强门禁 **20/22** 暴露四个本次菜单 Accessible name 回归和一条
+陈旧 New Writer dirty 断言；修复后完整 Design Lab **129/130**，唯一失败是长期 PARKED 的 Save As picker，
+627 captures、零 QML warning，Foundation 在原 120 秒 deadline 内 **19/19**。最终注册 CTest
+**21/22**，唯一失败仍是同一 Save As picker；完整 DPR2 排除该已覆盖 picker 后 **129/129**、626 captures、
+零场景 QML warning。完整 Architecture Runtime **14/14** 继续通过。最新验证记录：
+`.local/paste-unformatted-feature/exact-f5e7aab/verification.json`（SHA256
+`6cccc09d12c5c038c7aa2942c572d4024f8ceae875aa78562f525708ab935f85`）。完整 Paste Special、非文本格式、
+系统级 Wayland clipboard ownership、Classic / Writer 仍 **PARTIAL**；固定 Reviewer 为
+**REVIEW_PENDING**。
+
+上一验证应用 source：`15cdfe272346385d0bb310c148a2ada5d3b6c797`；产品实现提交为
 `91b05bae366a1420a994c17cd17233bbdc1fdeb4`。它把官方 Writer
 `.uno:ControlCodes` 接入 typed boolean API、原 Standard toolbar / View menu 与 `Ctrl+F10`，闭合
 native state、epoch/ticket、history/dirty、显式 tile invalidation、save/reopen、readonly fail-closed、
@@ -250,7 +268,20 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer clipboard editing becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer formatting transfer becomes genuinely usable（PARTIAL）。**
+
+**刚完成 Product Batch：common clipboard editing bounded machine v1 DONE。** 原有 rich Paste 与本次
+Paste Unformatted Text 已组成普通 Writer clipboard 工作流；真实 plain/rich source、Undo/Redo、dirty、
+save/reopen、readonly、stale/helper、原 Classic menu、mouse/keyboard/focus/Accessible 和 semantic ODF
+均已闭合。完整 Paste Special dialog、非文本格式和系统 Wayland ownership 保持 **PARTIAL / PARKED**，
+不再以 clipboard 90→95 阻塞新的 0→70 能力。固定 Reviewer 按 Product Batch cadence
+**REVIEW_PENDING**，不会阻塞独立 READY。
+
+重新盘点官方 Standard toolbar 后，最高 machine-actionable READY 是 order 22 / Format menu order 4 的
+`.uno:FormatPaintbrush`（Clone Formatting）official/native contract preflight。它是当前未连接的高频格式
+迁移能力，已有官方 Colibre 图标与明确 Classic 入口，用户收益高于继续扩展 Paste Special 边缘格式。
+先用固定 25.8.3.2 source 和真实 runtime 固定 state、一次/持续模式、source/target selection、readonly、
+history/dirty/save 契约；证据不足时 PARKED，不从命令名称猜参数或用 fixture 冒充。
 
 **刚完成 Feature：Formatting Marks bounded Writer view-state v1 DONE。** source `91b05ba` 使用
 官方 `.uno:ControlCodes` boolean state 与原 Classic 入口；真实 tile、history/dirty、save/reopen、
@@ -271,8 +302,8 @@ Registry/API/UI。ignored mutation/state 结果 SHA256 分别为
 `03feb94d951b717d2cc09e8f754a626faf9ecb27c1969916b15cac106512a39b` 与
 `65aff961670cd48ea33b55a77284ca85d1f23e27326c37938582da61cf0ff707`。获得可刷新、可区分 mixed 的 public
 LOK state/query 契约，或 Human 明确接受不显示当前值的 set-only 产品形态时恢复。普通 paragraph layout
-保持 **PARTIAL / PARKED**；下一项 0→70 READY 转为原 `Edit > Paste Special > Paste Unformatted Text` 的
-有界 clipboard workflow，先复用现有 plain-text paste transport，不用 raw UNO 或 rich HTML 冒充。
+保持 **PARTIAL / PARKED**；随后转入的 `Edit > Paste Special > Paste Unformatted Text` 有界 clipboard
+workflow 已按上方 Product Batch checkpoint 闭合，没有用 raw UNO 或 rich HTML 冒充 plain-text paste。
 
 **刚完成 Feature：Paragraph Styles sidebar + Delete Style bounded v1 DONE。** application source
 `5409161` 把 Classic Styles deck 从样例列表替换为真实 paragraph-style catalogue；单击选择、Enter/Space
@@ -764,7 +795,9 @@ Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker�
 退出，切换到 **Writer style management**；paragraph style select/update/new/delete 与真实 Styles sidebar
 bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Formatting Marks 又以
 source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary paragraph layout typed contract，
-避免在相邻 view toggle 上形成 easy-task bias。Merge Undo 格式丢失、Print stall、Save As picker、
+避免在相邻 view toggle 上形成 easy-task bias。Paragraph layout preflight 已因 current/mixed state 缺失
+PARKED，common clipboard bounded v1 已闭合；当前转向 `.uno:FormatPaintbrush` formatting transfer
+contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
