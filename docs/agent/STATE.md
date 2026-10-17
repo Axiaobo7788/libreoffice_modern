@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `761f20d4f3a0f2dcdf61d93421820eacb658d683` |
+| origin/main | `5f7da076e2bff0e3b389d93ed90da9e89771baa7` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,7 +22,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`f5e7aab64fcc963d8e7b25381fe3522e3440e0a6`；产品实现提交为
+最新验证应用 source：`5f7da076e2bff0e3b389d93ed90da9e89771baa7`。bounded privacy-neutrality +
+Qt i18n foundation maintenance **DONE**：production/tooling/fixtures 不再依赖已知个人开发者身份；evidence
+publisher 从受约束的当前 GitHub `origin` 推导 owner，同时继续要求项目 basename、repository root、专用
+`ui-previews` worktree、clean 与 fast-forward。English source fallback 与内嵌 `zh_CN` `.qm` 已接入
+`QTranslator`/QML retranslation；运行时切换真实更新 shell button、打开中的 dialog、Accessible name 与
+status，并保持受控 Writer 文本和 dirty 不变。unsupported locale 安全回退 English。现存 **342** 个
+`LmTheme.tr` 是明确 legacy debt，静态 guard 禁止增长；官方 LibreOffice labels 继续等待有来源的 localized
+metadata，不另造完整翻译表。
+
+exact-source CTest **22/23**（1125.48s），唯一失败仍是 PARKED/HUMAN Save As picker；其中新 i18n
+workflow PASS、Writer Formatting PASS、Architecture 14/14、Foundation 19/19。DPR1 除该已知失败外
+**130/130**，629 captures、零 QML warning；排除该单函数的 DPR2 **130/130**，628 captures、零 QML
+warning。英／中实际对话框 PNG 已人工检查；首轮英文 OK 随 host locale 变中文的失败已修复并保留。
+ignored evidence：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
+`a08366cd8e794ced50763024531149fb37346e013026d97603e1a106b10d5caa`）。hosted exact-head CI 在状态
+提交 push 前 **NOT RUN**。这只是 infrastructure maintenance；Active Milestone 与最高 READY 仍是下方
+`.uno:FormatPaintbrush` preflight。
+
+上一验证应用 source：`f5e7aab64fcc963d8e7b25381fe3522e3440e0a6`；产品实现提交为
 `761f20d4f3a0f2dcdf61d93421820eacb658d683`，相邻 A11y 修复为 `f5e7aab`。它把官方
 `Edit > Paste Special > Paste Unformatted Text` 接到有界 typed plain-text clipboard API；rich clipboard
 来源只发送 `text/plain;charset=utf-8`，不会把 HTML、hyperlink 或 bold 交给 helper。`PasteResult`
