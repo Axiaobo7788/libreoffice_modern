@@ -189,8 +189,10 @@ def latest_evidence(root, state, source, errors, required):
     checked = 0
     repository_health = 'HEALTHY'
     known_failure_ids = []
-    match = re.search(r'最新验证记录：\s*`([^`\n]+)`', state)
-    if not match:
+    matches = re.findall(r'^最新验证记录：\s*`([^`\n]+)`', state, re.M)
+    if len(matches) != 1:
+        if len(matches) > 1:
+            errors.append('STATE has ambiguous current evidence pointers')
         if source != ICON_SOURCE:
             errors.append('New application source requires a current evidence index in STATE')
         return {'status': 'NOT RUN', 'checkedScreenshotHashes': 0, 'missing': []}
@@ -211,17 +213,122 @@ def latest_evidence(root, state, source, errors, required):
         path = path_for(base, record['file'])
         return path if verify_file(root, path, record['sha256'], errors, missing, required) else None
 
-    index = path_for(root, match[1])
+    index = path_for(root, matches[0])
     if not index.is_file():
         missing.append(str(index.relative_to(root)))
         if required:
             errors.append('Required current evidence index missing')
     else:
         data = json.loads(index.read_text())
+        # Compact forensic indexes use ``schema`` plus top-level results/files;
+        # the older exhaustive format uses ``schemaVersion`` and remains on
+        # the unchanged legacy validation path below.
+        compact_schema = (data.get('schema') == 1 and 'schemaVersion' not in data and
+                          'workingPatchSha256' in data and isinstance(data.get('runtime'), dict) and
+                          isinstance(data.get('results'), dict) and
+                          isinstance(data.get('files'), list) and
+                          isinstance(data.get('negativeEvidence'), list) and
+                          isinstance(data.get('notClaimed'), list))
         schema_two = data.get('schema') == 2
         split_identity = schema_two and 'applicationSource' in data
         known_failures = data.get('knownUnrelatedFailures', [])
         degraded = False
+        if compact_schema:
+            empty_patch = hashlib.sha256(b'').hexdigest()
+            results = data['results']
+            if (data.get('sourceCommit') != source or
+                    data.get('status') != 'VERIFIED_WITH_KNOWN_QUALIFICATION' or
+                    data.get('workingPatchSha256') != empty_patch or
+                    not isinstance(data.get('scope'), str) or not data.get('scope')):
+                errors.append('Current compact evidence source/result/patch mismatch')
+            runtime = data.get('runtime', {})
+            if (not isinstance(runtime.get('version'), str) or
+                    not isinstance(runtime.get('sourceTag'), str) or
+                    not re.fullmatch(r'[a-f0-9]{40}', str(runtime.get('sourceCommit', ''))) or
+                    not re.fullmatch(r'[a-f0-9]{64}', str(runtime.get('manifestSha256', '')))):
+                errors.append('Current compact evidence runtime identity is incomplete')
+            build = results.get('configureBuild', {})
+            if build.get('status') != 'PASS' or build.get('binarySourceIdentity') != source:
+                errors.append('Current compact evidence build identity mismatch')
+
+            for name, record in results.items():
+                if name in ('configureBuild', 'ctest', 'dpr2DesignLab'):
+                    continue
+                if (not isinstance(record, dict) or record.get('status') != 'PASS' or
+                        not isinstance(record.get('passed'), int) or
+                        record.get('passed') < 1 or record.get('passed') != record.get('total')):
+                    errors.append(f'Current compact evidence {name} result is missing or failed')
+            ctest = results.get('ctest', {})
+            failure = ctest.get('onlyFailure', {})
+            if (ctest.get('status') != 'QUALIFIED' or
+                    not isinstance(ctest.get('passed'), int) or
+                    not isinstance(ctest.get('total'), int) or
+                    ctest.get('passed') + 1 != ctest.get('total') or
+                    failure.get('test') != 'design-lab' or
+                    failure.get('case') != 'classicSaveAsPickerWorkflow' or
+                    'PARKED/HUMAN' not in str(failure.get('classification', ''))):
+                errors.append('Current compact CTest qualification mismatch')
+            dpr2 = results.get('dpr2DesignLab', {})
+            if (dpr2.get('status') != 'QUALIFIED' or
+                    not isinstance(dpr2.get('passed'), int) or
+                    not isinstance(dpr2.get('total'), int) or
+                    dpr2.get('passed') + 1 != dpr2.get('total') or
+                    dpr2.get('scaleFactor') != 2 or
+                    not isinstance(dpr2.get('pngCount'), int) or dpr2.get('pngCount') < 1 or
+                    dpr2.get('onlyFailure') != 'same registered Save As fingerprint'):
+                errors.append('Current compact DPR2 qualification mismatch')
+
+            seen = set()
+            compact_files = {}
+            for record in data['files']:
+                if (not isinstance(record, dict) or not isinstance(record.get('path'), str) or
+                        not re.fullmatch(r'[a-f0-9]{64}', str(record.get('sha256', ''))) or
+                        not isinstance(record.get('bytes'), int) or record.get('bytes') < 0):
+                    errors.append('Malformed compact evidence file record')
+                    continue
+                path = path_for(root, record['path'])
+                if path in seen:
+                    errors.append('Duplicate compact evidence file record')
+                    continue
+                seen.add(path)
+                if verify_file(root, path, record['sha256'], errors, missing, required):
+                    compact_files[record['path']] = path
+                    if path.stat().st_size != record['bytes']:
+                        errors.append('Compact evidence file size mismatch: ' + record['path'])
+                    if path.suffix == '.png':
+                        checked += 1
+                        if not path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
+                            errors.append('Compact evidence screenshot is not a PNG')
+            if not compact_files or checked == 0:
+                errors.append('Current compact evidence lacks verified files/screenshots')
+
+            negative = data.get('negativeEvidence', [])
+            if not isinstance(negative, list) or not negative:
+                errors.append('Current compact evidence lacks preserved negative evidence')
+            else:
+                for record in negative:
+                    if (not isinstance(record, dict) or
+                            not isinstance(record.get('path'), str) or not record.get('path') or
+                            not str(record.get('status', '')).startswith('REJECTED') or
+                            not isinstance(record.get('reason'), str) or not record.get('reason')):
+                        errors.append('Malformed compact negative evidence record')
+                        continue
+                    path = path_for(root, record.get('path', ''))
+                    if not path.exists():
+                        missing.append(str(path.relative_to(root)))
+                        if required:
+                            errors.append('Required compact negative evidence missing')
+            not_claimed = data.get('notClaimed', [])
+            if (not isinstance(not_claimed, list) or not not_claimed or
+                    not all(isinstance(item, str) and item for item in not_claimed)):
+                errors.append('Current compact evidence lacks explicit non-claims')
+            status = ('BLOCKED' if len(errors) > initial_error_count else
+                      ('PARTIAL' if missing else 'VERIFIED'))
+            return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+                    'visualBaselineSource': source, 'visualEvidenceReused': False,
+                    'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
+                    'knownUnrelatedFailures': ['save-as-picker-selected-file'],
+                    'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
         if split_identity:
             strong_gate = data.get('strongGate', {})
             application_source = data.get('applicationSource')
@@ -574,10 +681,10 @@ def main():
     fast_forwards = []
     refs = check_snapshot(ROOT, state, errors, fast_forwards)
     # This is the verified application source, not the current documentation commit.
-    match = re.search(r'最新验证应用 source：`([a-f0-9]{40})`', state)
-    if not match:
+    matches = re.findall(r'^最新验证应用 source：`([a-f0-9]{40})`', state, re.M)
+    if len(matches) != 1:
         raise ValueError('STATE lacks exact verified application source SHA')
-    source = match[1]
+    source = matches[0]
     ancestor = subprocess.run(['git', 'merge-base', '--is-ancestor', source, 'HEAD'], cwd=ROOT).returncode == 0
     if not ancestor:
         errors.append('Verified application source is not in current HEAD ancestry')

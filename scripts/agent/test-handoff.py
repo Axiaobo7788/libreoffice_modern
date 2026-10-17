@@ -111,6 +111,108 @@ class EvidenceTests(unittest.TestCase):
         data['strongGate']['dpr2']['qmlWarnings'] = 1
         self.check(data)
 
+    def compact_schema(self):
+        def compact_record(name, value):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            value = value.encode() if isinstance(value, str) else value
+            path.write_bytes(value)
+            return {'path': name, 'sha256': hashlib.sha256(value).hexdigest(),
+                    'bytes': len(value)}
+
+        png = b'\x89PNG\r\n\x1a\n' + b'compact recovery fixture'
+        files = [
+            compact_record('compact/ctest.txt', 'qualified CTest evidence'),
+            compact_record('compact/formatting.txt', 'all formatting tests passed'),
+            compact_record('compact/targeted.txt', 'all targeted tests passed'),
+            compact_record('compact/core-smoke.json', '{"status":"VERIFIED"}'),
+            compact_record('compact/dpr2.txt', 'qualified DPR2 evidence'),
+            compact_record('compact/report.json', '{"captures":1}'),
+            compact_record('compact/artifact.odt', b'controlled ODT fixture'),
+            compact_record('compact/representative.png', png),
+        ]
+        for name in ('compact/rejected-gate', 'compact/rejected-runner'):
+            (self.root / name).mkdir(parents=True)
+        return {
+            'schema': 1,
+            'status': 'VERIFIED_WITH_KNOWN_QUALIFICATION',
+            'scope': 'bounded feature; broader product remains PARTIAL',
+            'sourceCommit': self.source,
+            'workingPatchSha256': hashlib.sha256(b'').hexdigest(),
+            'runtime': {
+                'version': '25.8.3.2.0',
+                'sourceTag': 'libreoffice-25.8.3.2',
+                'sourceCommit': 'b' * 40,
+                'manifestSha256': 'c' * 64,
+            },
+            'results': {
+                'configureBuild': {'status': 'PASS', 'binarySourceIdentity': self.source},
+                'ctest': {
+                    'status': 'QUALIFIED', 'passed': 22, 'total': 23,
+                    'onlyFailure': {
+                        'test': 'design-lab', 'case': 'classicSaveAsPickerWorkflow',
+                        'classification': 'PARKED/HUMAN known unrelated failure',
+                    },
+                },
+                'writerFormatting': {'status': 'PASS', 'passed': 118, 'total': 118},
+                'sectionTargetedEvidence': {'status': 'PASS', 'passed': 8, 'total': 8},
+                'sharedCoreSmoke': {'status': 'PASS', 'passed': 11, 'total': 11},
+                'dpr2DesignLab': {
+                    'status': 'QUALIFIED', 'passed': 140, 'total': 141,
+                    'pngCount': 658, 'scaleFactor': 2,
+                    'onlyFailure': 'same registered Save As fingerprint',
+                },
+            },
+            'negativeEvidence': [
+                {'path': 'compact/rejected-gate', 'status': 'REJECTED',
+                 'reason': 'invalid test registration'},
+                {'path': 'compact/rejected-runner', 'status': 'REJECTED_RUNNER_CONFIGURATION',
+                 'reason': 'invalid runner configuration'},
+            ],
+            'notClaimed': ['full product acceptance'],
+            'files': files,
+        }
+
+    def test_compact_checkpoint_preserves_qualification_and_negative_evidence(self):
+        result = self.check(self.compact_schema(), expected='VERIFIED')
+        self.assertEqual(result['repositoryHealth'], 'DEGRADED')
+        self.assertEqual(result['checkedScreenshotHashes'], 1)
+        self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
+
+    def test_compact_checkpoint_rejects_changed_file(self):
+        data = self.compact_schema()
+        (self.root / data['files'][0]['path']).write_text('changed after indexing')
+        self.check(data)
+
+    def test_compact_checkpoint_rejects_stale_source(self):
+        data = self.compact_schema()
+        data['sourceCommit'] = 'd' * 40
+        self.check(data)
+
+    def test_compact_checkpoint_rejects_lost_qualification(self):
+        data = self.compact_schema()
+        data['results']['ctest']['onlyFailure']['classification'] = 'unclassified'
+        self.check(data)
+
+    def test_compact_checkpoint_rejects_empty_negative_path(self):
+        data = self.compact_schema()
+        data['negativeEvidence'][0]['path'] = ''
+        self.check(data)
+
+    def test_schema_number_alone_does_not_select_compact_format(self):
+        data = copy.deepcopy(self.data)
+        data['schema'] = 1
+        self.check(data, expected='VERIFIED')
+
+    def test_current_evidence_pointer_must_be_unique(self):
+        errors = []
+        result = audit.latest_evidence(
+            self.root,
+            '最新验证记录：`index.json`\n最新验证记录：`other.json`',
+            self.source, errors, True)
+        self.assertEqual(result['status'], 'NOT RUN')
+        self.assertIn('STATE has ambiguous current evidence pointers', errors)
+
     def test_strong_gate_schema_two_accepts_exact_known_failures(self):
         data = self.schema_two()
         names = sorted(audit.BASE_CTEST)
