@@ -236,6 +236,15 @@ int main(int argc, char **argv) {
                 {"removed", removed},
                 {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableOfContentsEditResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &title, bool edited, const QString &error) {
+          send(lm::Message::TableOfContentsEditResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"title", title}, {"edited", edited}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::listActionResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation,
             const QString &uno, bool applied, const QString &error) {
@@ -685,6 +694,14 @@ int main(int argc, char **argv) {
                 break;
               case Message::RemoveTableOfContents:
                 worker->removeTableOfContents(
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::EditTableOfContents:
+                worker->editTableOfContents(
+                    data.value("title").toString(),
                     data.value("text").toString(),
                     data.value("cursor").toInt(),
                     data.value("generation").toULongLong(), e,

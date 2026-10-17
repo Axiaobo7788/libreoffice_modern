@@ -62,7 +62,9 @@ LmApplicationWindow {
     property alias specialCharacterDialog: specialDialog
     readonly property bool specialCharacterOpen: specialDialog.visible
     property alias tableOfContentsDialog: tocDialog
-    readonly property bool tableOfContentsOpen: tocDialog.visible
+    property alias tableOfContentsEditDialog: tocEditDialog
+    readonly property bool tableOfContentsOpen: tocDialog.visible || tocEditDialog.visible
+    readonly property bool tableOfContentsEditOpen: tocEditDialog.visible
     property alias paragraphStyleCreationDialog: styleCreationDialog
     readonly property bool paragraphStyleCreationOpen: styleCreationDialog.visible
     property alias paragraphStyleDeletionDialog: styleDeletionDialog
@@ -237,6 +239,16 @@ LmApplicationWindow {
         tableOfContentsDialog.problem = ""
         tableOfContentsDialog.open()
     }
+    function requestTableOfContentsEdit() {
+        const command = commandRegistry.get("writer.editTableOfContents")
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        tocEditDialog.requestEpoch = documentSession.documentEpoch
+        tocEditDialog.requestContextGeneration = documentSession.textContextGeneration
+        tocEditDialog.waiting = false
+        tocEditDialog.problem = ""
+        tocEditTitle.text = ""
+        tocEditDialog.open()
+    }
     function requestCommentInsertion() {
         const command = commandRegistry.get("writer.insertComment")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.bookmarkInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
@@ -359,6 +371,7 @@ LmApplicationWindow {
         function onInsertReferenceRequested() { root.requestReferenceInsertion() }
         function onInsertSpecialCharacterRequested() { root.requestSpecialCharacterInsertion() }
         function onInsertTableOfContentsRequested() { root.requestTableOfContentsInsertion() }
+        function onEditTableOfContentsRequested() { root.requestTableOfContentsEdit() }
         function onInsertCommentRequested() { root.requestCommentInsertion() }
         function onInsertImageRequested() { root.requestImageInsertion() }
         function onInsertDocumentRequested() { root.requestDocumentInsertion() }
@@ -466,6 +479,15 @@ LmApplicationWindow {
             tableOfContentsDialog.problem = error
             if (inserted) tableOfContentsDialog.close()
         }
+        function onTableOfContentsEditFinished(epoch, contextGeneration, title, edited, error) {
+            if (!tocEditDialog.visible || !tocEditDialog.waiting
+                    || epoch !== tocEditDialog.requestEpoch
+                    || contextGeneration !== tocEditDialog.requestContextGeneration
+                    || title !== tocEditTitle.text.trim()) return
+            tocEditDialog.waiting = false
+            tocEditDialog.problem = error
+            if (edited) tocEditDialog.close()
+        }
         function onSplitTableCellFinished(epoch, contextGeneration, amount,
                                           horizontal, proportional, applied,
                                           error) {
@@ -545,7 +567,8 @@ LmApplicationWindow {
             if (root.hyperlinkInsertionOpen && (!documentSession.ready || hyperlinkDialog.requestEpoch !== documentSession.documentEpoch || hyperlinkDialog.requestContextGeneration !== documentSession.textContextGeneration)) hyperlinkDialog.close()
             if (root.referenceInsertionOpen && (!documentSession.ready || referenceDialog.requestEpoch !== documentSession.documentEpoch || referenceDialog.requestContextGeneration !== documentSession.textContextGeneration)) referenceDialog.close()
             if (root.specialCharacterOpen && (!documentSession.ready || specialCharacterDialog.requestEpoch !== documentSession.documentEpoch || specialCharacterDialog.requestContextGeneration !== documentSession.textContextGeneration)) specialCharacterDialog.close()
-            if (root.tableOfContentsOpen && (!documentSession.ready || tableOfContentsDialog.requestEpoch !== documentSession.documentEpoch || tableOfContentsDialog.requestContextGeneration !== documentSession.textContextGeneration)) tableOfContentsDialog.close()
+            if (tocDialog.visible && (!documentSession.ready || tableOfContentsDialog.requestEpoch !== documentSession.documentEpoch || tableOfContentsDialog.requestContextGeneration !== documentSession.textContextGeneration)) tableOfContentsDialog.close()
+            if (tocEditDialog.visible && (!documentSession.ready || (!tocEditDialog.waiting && (tocEditDialog.requestEpoch !== documentSession.documentEpoch || tocEditDialog.requestContextGeneration !== documentSession.textContextGeneration)))) tocEditDialog.close()
             if (root.paragraphStyleCreationOpen &&
                     (!documentSession.ready ||
                      (!styleCreationDialog.waiting &&
@@ -649,7 +672,7 @@ LmApplicationWindow {
                     LmMenu {
                         id: contextMenu
                         objectName: "documentContextMenu"
-                        commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
+                        commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.editTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
                         onClosed: document.forceActiveFocus()
                     }
                 }
@@ -1183,6 +1206,76 @@ LmApplicationWindow {
                     text: LmTheme.tr("Cancel", "取消")
                     enabled: !tableOfContentsDialog.waiting
                     onClicked: tableOfContentsDialog.close()
+                }
+            }
+        }
+    }
+    LmDialog {
+        id: tocEditDialog; objectName: "tableOfContentsEditDialog"; anchors.centerIn: parent
+        property double requestEpoch: -1
+        property double requestContextGeneration: -1
+        property bool waiting: false
+        property string problem: ""
+        title: qsTr("Edit Table of Contents")
+        width: Math.min(520, root.width - 32); standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        // The context menu finishes closing after this dialog opens. Defer
+        // focus so the menu cannot reclaim it from the title field.
+        onOpened: Qt.callLater(function() { tocEditTitle.forceActiveFocus() })
+        onClosed: root.restoreSaveAsFocus()
+        function submit() {
+            if (!tocEditAccept.enabled) return
+            problem = ""
+            waiting = documentSession.editTableOfContents(
+                        tocEditTitle.text.trim(), requestEpoch,
+                        requestContextGeneration)
+            if (!waiting) problem = documentSession.tableOfContentsEditError
+        }
+        Shortcut {
+            sequences: ["Ctrl+Return", "Ctrl+Enter"]
+            enabled: tocEditDialog.visible && tocEditAccept.enabled
+                     && root.activeFocusItem === tocEditTitle
+            onActivated: tocEditDialog.submit()
+        }
+        ColumnLayout {
+            width: parent.width; spacing: LmTheme.spacing
+            Text { text: qsTr("New title:"); color: LmTheme.text }
+            TextField {
+                id: tocEditTitle; objectName: "tableOfContentsEditTitle"
+                Layout.fillWidth: true; enabled: !tocEditDialog.waiting
+                maximumLength: 256; selectByMouse: true
+                Accessible.name: qsTr("Table of contents title")
+                Accessible.description: qsTr("Enter a new title for the current table of contents")
+            }
+            Text {
+                Layout.fillWidth: true; color: LmTheme.muted; wrapMode: Text.WordWrap
+                text: qsTr("This bounded workflow changes only the current table of contents title. Advanced index options remain available in LibreOffice's full dialog.")
+            }
+            Text {
+                Layout.fillWidth: true; visible: tocEditDialog.problem !== ""
+                text: tocEditDialog.problem; wrapMode: Text.WordWrap
+                color: LmTheme.error
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
+                LmButton {
+                    id: tocEditAccept; objectName: "tableOfContentsEditAccept"
+                    text: qsTr("Apply")
+                    enabled: !tocEditDialog.waiting
+                             && tocEditDialog.requestEpoch === documentSession.documentEpoch
+                             && tocEditDialog.requestContextGeneration === documentSession.textContextGeneration
+                             && documentSession.tableOfContentsEditAvailable
+                             && tocEditTitle.text.trim().length > 0
+                             && !tocEditTitle.inputMethodComposing
+                    Accessible.name: qsTr("Apply table of contents title")
+                    Accessible.description: qsTr("Change the title of the current table of contents")
+                    onClicked: tocEditDialog.submit()
+                }
+                LmButton {
+                    objectName: "tableOfContentsEditCancel"
+                    text: qsTr("Cancel")
+                    enabled: !tocEditDialog.waiting
+                    onClicked: tocEditDialog.close()
                 }
             }
         }

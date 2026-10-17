@@ -33,6 +33,25 @@
 #include <QUrl>
 #include <cstdlib>
 namespace lm {
+static bool findEnabledDialogControl(const QJsonValue &value,
+                                     const QString &id,
+                                     const QString &type) {
+  if (value.isObject()) {
+    const auto object = value.toObject();
+    if (object.value("id").toString() == id &&
+        object.value("type").toString() == type &&
+        object.value("enabled").toBool())
+      return true;
+    for (auto it = object.begin(); it != object.end(); ++it)
+      if (findEnabledDialogControl(it.value(), id, type))
+        return true;
+  } else if (value.isArray()) {
+    for (const auto &child : value.toArray())
+      if (findEnabledDialogControl(child, id, type))
+        return true;
+  }
+  return false;
+}
 static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char *uno) {
   char *raw = document->pClass->getCommandValues(document, uno);
   int size = 0;
@@ -161,6 +180,13 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableOfContentsRemovalDeadline, &QTimer::timeout, this, [this] {
     finishTableOfContentsRemoval(
         "Table-of-contents removal timed out; unsaved state remains protected");
+  });
+  m_tableOfContentsEditDeadline = new QTimer(this);
+  m_tableOfContentsEditDeadline->setSingleShot(true);
+  connect(m_tableOfContentsEditDeadline, &QTimer::timeout, this, [this] {
+    cancelTableOfContentsEditDialog();
+    finishTableOfContentsEdit(
+        "Table-of-contents edit timed out; unsaved state remains protected");
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -951,6 +977,97 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      c->engine->m_tableOfContentsEditIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (object.value("dialogid") == "TocDialog" &&
+        object.value("jsontype") == "dialog" &&
+        !c->engine->m_tableOfContentsEditResponseSent) {
+      const auto windowId = object.value("id").toVariant().toULongLong();
+      bool okResponse = false, cancelResponse = false;
+      for (const auto value : object.value("responses").toArray()) {
+        const auto response = value.toObject();
+        if (response.value("id") == "ok" &&
+            response.value("response").toInt() == 1)
+          okResponse = true;
+        if (response.value("id") == "cancel" &&
+            response.value("response").toInt() == 0)
+          cancelResponse = true;
+      }
+      const bool titleControl =
+          findEnabledDialogControl(object, "title", "edit");
+      if (!windowId || !okResponse || !cancelResponse || !titleControl ||
+          !c->engine->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                       sendDialogEvent)) {
+        if (!c->engine->m_tableOfContentsEditFinishQueued) {
+          c->engine->m_tableOfContentsEditWindowId = windowId;
+          c->engine->m_tableOfContentsEditFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_tableOfContentsEditIntent] {
+                worker->enqueue([worker, epoch, intent] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_tableOfContentsEditIntent != intent)
+                    return;
+                  worker->cancelTableOfContentsEditDialog();
+                  worker->finishTableOfContentsEdit(
+                      "LibreOffice returned an unsupported table-of-contents edit dialog contract");
+                });
+              });
+        }
+      } else {
+        c->engine->m_tableOfContentsEditWindowId = windowId;
+        c->engine->m_tableOfContentsEditResponseSent = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableOfContentsEditIntent, windowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_tableOfContentsEditIntent != intent ||
+                    worker->m_tableOfContentsEditWindowId != windowId ||
+                    !worker->m_document)
+                  return;
+                const QByteArray titleArguments =
+                    QJsonDocument(QJsonObject{
+                        {"id", "title"}, {"type", "edit"},
+                        {"cmd", "change"},
+                        {"data", worker->m_tableOfContentsEditTitle}})
+                        .toJson(QJsonDocument::Compact);
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    titleArguments.constData());
+                const QByteArray okArguments =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    okArguments.constData());
+              });
+            });
+      }
+    } else if (!c->engine->m_tableOfContentsEditFinishQueued &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_tableOfContentsEditWindowId &&
+               c->engine->m_tableOfContentsEditResponseSent) {
+      c->engine->m_tableOfContentsEditDialogClosed = true;
+      c->engine->m_tableOfContentsEditFinishQueued = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_tableOfContentsEditIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_tableOfContentsEditIntent == intent)
+                worker->finishTableOfContentsEdit();
+            });
+          });
+    }
+  }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_tableOfContentsUpdateIntent) {
     const auto result = QJsonDocument::fromJson(
@@ -1700,6 +1817,7 @@ void LibreOfficeWorker::close() {
   // The bounded TOC adapter owns an asynchronous native dialog. Close it
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
+  cancelTableOfContentsEditDialog();
   m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
   m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
@@ -1859,6 +1977,16 @@ void LibreOfficeWorker::close() {
           m_tableOfContentsRemovalSelectionBefore = -1;
   m_tableOfContentsRemovalParagraphBefore.clear();
   m_tableOfContentsRemovalFinishQueued = false;
+  m_tableOfContentsEditDeadline->stop();
+  m_tableOfContentsEditTitle.clear();
+  m_tableOfContentsEditIntent =
+      m_tableOfContentsEditContextGeneration = 0;
+  m_tableOfContentsEditWindowId = 0;
+  m_tableOfContentsEditUndoBefore = m_tableOfContentsEditCursorBefore =
+      m_tableOfContentsEditSelectionBefore = -1;
+  m_tableOfContentsEditParagraphBefore.clear();
+  m_tableOfContentsEditResponseSent = m_tableOfContentsEditDialogClosed =
+      m_tableOfContentsEditFinishQueued = false;
   m_formulaObjectDeadline->stop();
   m_formulaObjectIntent = m_formulaObjectContextGeneration = 0;
   m_formulaObjectUndoBefore = m_formulaObjectCursorBefore =
@@ -2084,6 +2212,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents removal requires the typed current-index API");
+    return;
+  }
+  if (uno == ".uno:EditCurIndex") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table-of-contents edit requires the typed current-index API");
     return;
   }
   if (uno == ".uno:GotoPage") {
@@ -3089,7 +3223,8 @@ void LibreOfficeWorker::insertTableOfContents(
   };
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
-      m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent) {
+      m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
+      m_tableOfContentsEditIntent) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -3193,7 +3328,7 @@ void LibreOfficeWorker::updateTableOfContents(
   };
   if (!contextGeneration || !m_imageViewWritable ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
-      m_tableOfContentsIntent ||
+      m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
       m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent) {
     reject(
         "Table-of-contents update is unavailable in the current native context");
@@ -3275,7 +3410,8 @@ void LibreOfficeWorker::removeTableOfContents(
   };
   if (!contextGeneration || !m_imageViewWritable ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
-      m_tableOfContentsIntent || m_formulaObjectIntent ||
+      m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
+      m_formulaObjectIntent ||
       m_specialCharacterIntent || m_textCaseIntent) {
     reject(
         "Table-of-contents removal is unavailable in the current native context");
@@ -3346,6 +3482,109 @@ void LibreOfficeWorker::finishTableOfContentsRemoval(const QString &failure) {
   emit tableOfContentsRemovalResult(epoch, intent, generation, removed, error);
   refreshTextContext();
 }
+void LibreOfficeWorker::editTableOfContents(
+    const QString &title, const QString &expectedText, int cursor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table-of-contents edit rejected before mutation");
+    emit tableOfContentsEditResult(epoch, intent, contextGeneration, title,
+                                   false, reason);
+  };
+  if (!contextGeneration || title.isEmpty() || title.size() > 256 ||
+      !m_imageViewWritable || m_tableOfContentsEditIntent ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsIntent || m_formulaObjectIntent ||
+      m_specialCharacterIntent || m_textCaseIntent) {
+    reject(
+        "Table-of-contents edit is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = tableOfContentsUpdateContextError(
+          expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *document = m_document.get();
+  m_tableOfContentsEditTitle = title;
+  m_tableOfContentsEditIntent = intent;
+  m_tableOfContentsEditContextGeneration = contextGeneration;
+  m_tableOfContentsEditUndoBefore = historyCount(false);
+  m_tableOfContentsEditParagraphBefore = paragraphSnapshot();
+  m_tableOfContentsEditCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_tableOfContentsEditSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_tableOfContentsEditWindowId = 0;
+  m_tableOfContentsEditResponseSent = false;
+  m_tableOfContentsEditDialogClosed = false;
+  m_tableOfContentsEditFinishQueued = false;
+  m_tableOfContentsEditDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(document, ".uno:EditCurIndex", nullptr,
+                                   true);
+}
+void LibreOfficeWorker::cancelTableOfContentsEditDialog() {
+  if (!m_document || !m_tableOfContentsEditWindowId ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray arguments =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(
+      m_document.get(), m_tableOfContentsEditWindowId, arguments.constData());
+}
+void LibreOfficeWorker::finishTableOfContentsEdit(const QString &failure) {
+  if (!m_tableOfContentsEditIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableOfContentsEditIntent;
+  const auto generation = m_tableOfContentsEditContextGeneration;
+  const auto title = m_tableOfContentsEditTitle;
+  QString error = failure;
+  const bool edited = m_document && m_tableOfContentsEditResponseSent &&
+      m_tableOfContentsEditDialogClosed &&
+      m_tableOfContentsEditUndoBefore >= 0 &&
+      historyCount(false) == m_tableOfContentsEditUndoBefore + 1;
+  if (edited) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Table-of-contents document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableOfContentsEditUndoBefore &&
+        paragraphSnapshot() == m_tableOfContentsEditParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableOfContentsEditCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableOfContentsEditSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected table-of-contents edit without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected table-of-contents edit";
+    } else {
+      error =
+          "LibreOffice did not confirm table-of-contents edit; unsaved state remains protected";
+    }
+  }
+  m_tableOfContentsEditDeadline->stop();
+  m_tableOfContentsEditTitle.clear();
+  m_tableOfContentsEditIntent =
+      m_tableOfContentsEditContextGeneration = 0;
+  m_tableOfContentsEditWindowId = 0;
+  m_tableOfContentsEditUndoBefore = m_tableOfContentsEditCursorBefore =
+      m_tableOfContentsEditSelectionBefore = -1;
+  m_tableOfContentsEditParagraphBefore.clear();
+  m_tableOfContentsEditResponseSent = m_tableOfContentsEditDialogClosed =
+      m_tableOfContentsEditFinishQueued = false;
+  emit tableOfContentsEditResult(epoch, intent, generation, title, edited,
+                                 error);
+  refreshTextContext();
+}
 void LibreOfficeWorker::insertFormulaObject(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -3356,7 +3595,7 @@ void LibreOfficeWorker::insertFormulaObject(
   };
   if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
-      m_tableOfContentsRemovalIntent ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_specialCharacterIntent || m_textCaseIntent) {
     reject("Formula Object insertion is unavailable in the current native context");
     return;

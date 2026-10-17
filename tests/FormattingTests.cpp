@@ -6296,6 +6296,248 @@ private slots:
     session->close(true);
 #endif
   }
+  void tableOfContentsEditWorkflow() {
+    open("table of contents validation.odt");
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000); // Ctrl+Home enters the current table of contents.
+
+    auto *action = commands->get("writer.editTableOfContents");
+    QVERIFY(action && action->uno == ".uno:EditCurIndex" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->tableOfContentsEditAvailable() && action->enabled);
+    QVERIFY(!action->stateObserved && !action->checked &&
+            action->value.isEmpty());
+
+    session->command(".uno:EditCurIndex");
+    QVERIFY(session->error().contains("typed table-of-contents edit API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->editTableOfContents("", epoch, generation));
+    QVERIFY(!session->editTableOfContents(QString(257, 'A'), epoch,
+                                          generation));
+    QVERIFY(!session->editTableOfContents("Line\nBreak", epoch, generation));
+    QVERIFY(!session->editTableOfContents("Example", epoch - 1, generation));
+    QVERIFY(!session->editTableOfContents("Example", epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    const QString title = QString::fromUtf8("Example \"Contents\" \\ 中文");
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsEditFinished);
+    QVERIFY(session->editTableOfContents(title, epoch, generation));
+    QVERIFY(session->tableOfContentsEditPending() && session->dirty());
+    QVERIFY(!session->editTableOfContents("Duplicate", epoch, generation));
+    QVERIFY(!action->enabled);
+    QVERIFY(!commands->get("file.save")->enabled &&
+            !commands->get("file.saveAs")->enabled &&
+            !commands->get("file.exportPdf")->enabled);
+    session->command(".uno:Undo");
+    QVERIFY(session->error().contains("Wait for table-of-contents edit"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QCOMPARE(finished.last()[2].toString(), title);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    barrier();
+    QTRY_VERIFY(!session->tableOfContentsEditPending() && session->dirty() &&
+                !session->dirtyStateUnknown());
+
+    QStringList snapshots;
+    const auto baseline = work.path() + "/toc-edit-baseline.odt";
+    // The on-disk document is still the saved pre-edit baseline.
+    QVERIFY(QFile::copy(owned, baseline));
+    snapshots.append(baseline);
+    const auto snapshot = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/toc-edit-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+    };
+    snapshot("edited");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    snapshot("undone");
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    snapshot("redone");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/toc-edit-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    snapshots.append(reopened);
+
+    QProcess oracle;
+    QStringList oracleArguments{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_table_of_contents_edit.py")};
+    oracleArguments.append(snapshots);
+    oracleArguments << "--expected" << title;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), oracleArguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    key(1027 | 0x2000); // Ctrl+End leaves the table of contents.
+    QTRY_VERIFY(!session->tableOfContentsEditAvailable() && !action->enabled);
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->tableOfContentsEditAvailable() && action->enabled);
+
+    const auto readonly = work.path() + "/readonly toc edit.odt";
+    QProcess copy;
+    copy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", snapshots.at(3), readonly});
+    QVERIFY(copy.waitForFinished(10000));
+    QVERIFY2(copy.exitCode() == 0, copy.readAllStandardError().constData());
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(!session->tableOfContentsEditAvailable() && !action->enabled);
+    QVERIFY(!session->editTableOfContents(
+        "Readonly", session->documentEpoch(),
+        session->textContextGeneration()));
+    session->command(".uno:EditCurIndex");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void tableOfContentsEditCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("table of contents validation.odt");
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY(inserted.last()[2].toBool());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->tableOfContentsEditAvailable());
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsEditFinished);
+    QVERIFY(session->editTableOfContents(
+        "Crash fenced title", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->tableOfContentsEditPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->tableOfContentsEditPending() &&
+            !session->tableOfContentsEditAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/toc edit recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->tableOfContentsEditAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void tableOfContentsEditLateResult() {
+#ifdef Q_OS_UNIX
+    open("table of contents validation.odt");
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY(inserted.last()[2].toBool());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->tableOfContentsEditAvailable());
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsEditFinished);
+    QVERIFY(session->editTableOfContents(
+        "Late fenced title", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->tableOfContentsEditPending() && session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tableOfContentsEditPending(), 18000);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool() &&
+            finished.last()[4].toString().contains("timed out"));
+    QVERIFY(session->dirty() && session->dirtyStateUnknown() &&
+            !session->tableOfContentsEditAvailable());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    QTest::qWait(3000);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->dirty() && !session->tableOfContentsEditAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    QSignalSpy protectedClose(session.get(),
+                              &lm::DocumentSession::protectedAction);
+    session->close();
+    QCOMPARE(protectedClose.size(), 1);
+    session->close(true);
+#endif
+  }
   void tableOfContentsRemovalWorkflow() {
     open("table of contents validation.odt");
     QTRY_VERIFY(session->tableOfContentsAvailable());

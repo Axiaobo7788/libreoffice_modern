@@ -508,6 +508,25 @@ void LibreOfficeEngine::removeTableOfContents(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::editTableOfContents(
+    const QString &title, const QString &expectedText, int cursor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Table-of-contents edit rejected before mutation: stale document");
+    emit tableOfContentsEditResult(
+        epoch, intent, contextGeneration, title, false,
+        "The document changed before the table of contents was edited");
+    return;
+  }
+  send(Message::EditTableOfContents,
+       {{"title", title},
+        {"text", expectedText},
+        {"cursor", cursor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::applyListAction(
     const QString &uno, const QString &expectedText, int cursor, int anchor,
     quint64 contextGeneration, quint64 epoch, quint64 intent) {
@@ -1030,6 +1049,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("removed").toBool(),
         p.value("error").toString());
+    break;
+  case Message::TableOfContentsEditResult:
+    emit tableOfContentsEditResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("title").toString(),
+        p.value("edited").toBool(), p.value("error").toString());
     break;
   case Message::ListActionResult:
     emit listActionResult(epoch, p.value("intent").toULongLong(),

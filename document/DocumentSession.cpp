@@ -133,6 +133,40 @@ QString DocumentSession::localizedTableOfContentsRemovalError(
     return tr("Table-of-contents removal timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedTableOfContentsEditError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "The document changed before the table of contents was edited"))
+    return tr("The document changed before the table of contents was edited");
+  if (message == QStringLiteral(
+                     "Table-of-contents edit rejected before mutation"))
+    return tr("Table-of-contents edit rejected before mutation");
+  if (message == QStringLiteral(
+                     "Table-of-contents edit rejected before mutation: stale document"))
+    return tr("Table-of-contents edit rejected before mutation: stale document");
+  if (message == QStringLiteral(
+                     "Table-of-contents edit is unavailable in the current native context"))
+    return tr("Table-of-contents edit is unavailable in the current native context");
+  if (message == QStringLiteral(
+                     "The cursor is no longer inside the current table of contents"))
+    return tr("The cursor is no longer inside the current table of contents");
+  if (message == QStringLiteral(
+                     "LibreOffice returned an unsupported table-of-contents edit dialog contract"))
+    return tr("LibreOffice returned an unsupported table-of-contents edit dialog contract");
+  if (message == QStringLiteral(
+                     "Table-of-contents document context disappeared; unsaved state remains protected"))
+    return tr("Table-of-contents document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice rejected table-of-contents edit"))
+    return tr("LibreOffice rejected table-of-contents edit");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm table-of-contents edit; unsaved state remains protected"))
+    return tr("LibreOffice did not confirm table-of-contents edit; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Table-of-contents edit timed out; unsaved state remains protected"))
+    return tr("Table-of-contents edit timed out; unsaved state remains protected");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_pageDeadline = new QTimer(this);
@@ -358,6 +392,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit tableOfContentsRemovalFinished(epoch, generation, false,
                                         m_tableOfContentsRemovalError);
+  });
+  m_tableOfContentsEditDeadline = new QTimer(this);
+  m_tableOfContentsEditDeadline->setSingleShot(true);
+  connect(m_tableOfContentsEditDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableOfContentsEditIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableOfContentsEditContextGeneration;
+    const auto title = m_pendingTableOfContentsEditTitle;
+    m_pendingTableOfContentsEditIntent =
+        m_pendingTableOfContentsEditContextGeneration = 0;
+    m_pendingTableOfContentsEditTitle.clear();
+    m_tableOfContentsEditBlocked = true;
+    m_tableOfContentsEditError = m_error = tr(
+        "Table-of-contents edit timed out; reopen before retrying. Unsaved state remains protected");
+    emit changed();
+    emit tableOfContentsEditFinished(epoch, generation, title, false,
+                                    m_tableOfContentsEditError);
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -820,6 +872,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsRemovalContextGeneration = 0;
             m_tableOfContentsRemovalBlocked = true;
             m_tableOfContentsRemovalError = error;
+            const auto tableOfContentsEditIntent =
+                m_pendingTableOfContentsEditIntent;
+            const auto tableOfContentsEditGeneration =
+                m_pendingTableOfContentsEditContextGeneration;
+            const auto tableOfContentsEditTitle =
+                m_pendingTableOfContentsEditTitle;
+            m_tableOfContentsEditDeadline->stop();
+            m_pendingTableOfContentsEditIntent =
+                m_pendingTableOfContentsEditContextGeneration = 0;
+            m_pendingTableOfContentsEditTitle.clear();
+            m_tableOfContentsEditBlocked = true;
+            m_tableOfContentsEditError = error;
             const auto formulaObjectIntent = m_pendingFormulaObjectIntent;
             const auto formulaObjectGeneration =
                 m_pendingFormulaObjectContextGeneration;
@@ -1011,6 +1075,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsRemovalIntent)
               emit tableOfContentsRemovalFinished(
                   epoch, tableOfContentsRemovalGeneration, false, error);
+            if (tableOfContentsEditIntent)
+              emit tableOfContentsEditFinished(
+                  epoch, tableOfContentsEditGeneration,
+                  tableOfContentsEditTitle, false, error);
             if (formulaObjectIntent)
               emit formulaObjectFinished(epoch, formulaObjectGeneration,
                                          false, error);
@@ -1743,6 +1811,41 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit tableOfContentsRemovalFinished(
                 epoch, generation, removed && problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::tableOfContentsEditResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &title, bool edited, const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingTableOfContentsEditIntent ||
+                generation != m_pendingTableOfContentsEditContextGeneration ||
+                title != m_pendingTableOfContentsEditTitle)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((edited && error.isEmpty()) ||
+                 (!edited && !error.isEmpty()));
+            const QString rawProblem = valid
+                ? error
+                : QStringLiteral("Malformed table-of-contents edit result");
+            const bool blocked = rawProblem.startsWith("Malformed") ||
+                rawProblem.contains("timed out") ||
+                rawProblem.contains("did not confirm") ||
+                rawProblem.contains("unsupported");
+            const QString problem = valid
+                ? localizedTableOfContentsEditError(rawProblem)
+                : tr("Malformed table-of-contents edit result");
+            m_tableOfContentsEditDeadline->stop();
+            m_pendingTableOfContentsEditIntent =
+                m_pendingTableOfContentsEditContextGeneration = 0;
+            m_pendingTableOfContentsEditTitle.clear();
+            m_tableOfContentsEditError = m_error = problem;
+            m_tableOfContentsEditBlocked = blocked;
+            if (edited && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableOfContentsEditFinished(
+                epoch, generation, title, edited && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::formulaObjectResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  bool inserted, const QString &error) {
@@ -2208,6 +2311,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedTableOfContentsUpdateError(reason)
                 : intent == m_pendingTableOfContentsRemovalIntent
                 ? localizedTableOfContentsRemovalError(reason)
+                : intent == m_pendingTableOfContentsEditIntent
+                ? localizedTableOfContentsEditError(reason)
                 : reason;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             if (intent == m_pendingNoteIntent) {
@@ -2237,6 +2342,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsUpdateError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsRemovalIntent)
               m_tableOfContentsRemovalError = m_error = displayReason;
+            if (intent == m_pendingTableOfContentsEditIntent)
+              m_tableOfContentsEditError = m_error = displayReason;
             m_dirtyReason = displayReason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
@@ -2818,6 +2925,12 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsRemovalContextGeneration = 0;
   m_tableOfContentsRemovalError.clear();
   m_tableOfContentsRemovalBlocked = false;
+  m_tableOfContentsEditDeadline->stop();
+  m_pendingTableOfContentsEditIntent =
+      m_pendingTableOfContentsEditContextGeneration = 0;
+  m_pendingTableOfContentsEditTitle.clear();
+  m_tableOfContentsEditError.clear();
+  m_tableOfContentsEditBlocked = false;
   m_formulaObjectDeadline->stop();
   m_pendingFormulaObjectIntent =
       m_pendingFormulaObjectContextGeneration = 0;
@@ -3108,6 +3221,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (tableOfContentsEditPending()) {
+    m_error = tr(
+        "Wait for table-of-contents edit to finish before another document action");
+    emit changed();
+    return;
+  }
   if (formulaObjectPending()) {
     m_error =
         "Wait for Formula Object insertion to finish before another document action";
@@ -3181,6 +3300,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:RemoveTableOf") {
     m_tableOfContentsRemovalError = m_error = tr(
         "Use the typed table-of-contents removal API");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:EditCurIndex") {
+    m_tableOfContentsEditError = m_error = tr(
+        "Use the typed table-of-contents edit API");
     emit changed();
     return;
   }
@@ -4665,6 +4790,74 @@ bool DocumentSession::removeTableOfContents(
       });
   return true;
 }
+bool DocumentSession::editTableOfContents(
+    const QString &title, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableOfContentsEditError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto normalized = title.trimmed();
+  bool validTitle = !normalized.isEmpty() && normalized.size() <= 256;
+  for (qsizetype i = 0; validTitle && i < normalized.size(); ++i) {
+    const auto character = normalized.at(i);
+    if (character.category() == QChar::Other_Control ||
+        character == QChar::LineSeparator ||
+        character == QChar::ParagraphSeparator ||
+        (character.isHighSurrogate() &&
+         (i + 1 >= normalized.size() ||
+          !normalized.at(++i).isLowSurrogate())) ||
+        character.isLowSurrogate())
+      validTitle = false;
+  }
+  if (!validTitle)
+    return reject(tr(
+        "Enter a single non-empty table-of-contents title of at most 256 characters"));
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !tableOfContentsEditAvailable())
+    return reject(tr(
+        "Table-of-contents edit requires the current writable index cursor; choose the action again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableOfContentsEditIntent = reservation;
+  m_pendingTableOfContentsEditContextGeneration = generation;
+  m_pendingTableOfContentsEditTitle = normalized;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTableOfContentsEditIntent != reservation)
+    return false;
+  m_pendingTableOfContentsEditIntent = intent;
+  m_tableOfContentsEditError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingTableOfContentsEditIntent || !m_ready ||
+      m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingTableOfContentsEditIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableOfContentsEditIntent =
+          m_pendingTableOfContentsEditContextGeneration = 0;
+      m_pendingTableOfContentsEditTitle.clear();
+      m_tableOfContentsEditError = m_error = tr(
+          "The document changed before the table of contents was edited");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableOfContentsEditDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, normalized, context, cursor, generation, epoch, intent] {
+        m_engine->editTableOfContents(normalized, context, cursor, generation,
+                                     epoch, intent);
+      });
+  return true;
+}
 bool DocumentSession::insertFormulaObject(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
@@ -5464,6 +5657,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject(tr("Wait for table-of-contents removal to finish before PDF export"));
     return;
   }
+  if (tableOfContentsEditPending()) {
+    reject(tr("Wait for table-of-contents edit to finish before PDF export"));
+    return;
+  }
   if (formulaObjectPending()) {
     reject("Wait for Formula Object insertion to finish before PDF export");
     return;
@@ -5521,6 +5718,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (tableOfContentsEditPending()) {
+    m_error = tr("Wait for table-of-contents edit to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (formulaObjectPending()) {
     m_error = "Wait for Formula Object insertion to finish before saving";
     emit changed();
@@ -5565,6 +5768,12 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (tableOfContentsRemovalPending()) {
     m_error = tr("Wait for table-of-contents removal to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (tableOfContentsEditPending()) {
+    m_error = tr("Wait for table-of-contents edit to finish before saving");
     emit changed();
     emit saved(false);
     return;

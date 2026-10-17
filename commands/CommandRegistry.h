@@ -64,6 +64,7 @@ signals:
   void insertReferenceRequested();
   void insertSpecialCharacterRequested();
   void insertTableOfContentsRequested();
+  void editTableOfContentsRequested();
   void insertCommentRequested();
   void goToPageRequested();
   void findRequested();

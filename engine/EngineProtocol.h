@@ -115,6 +115,8 @@ enum class Message : quint16 {
   TableOfContentsUpdateResult,
   RemoveTableOfContents,
   TableOfContentsRemovalResult,
+  EditTableOfContents,
+  TableOfContentsEditResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

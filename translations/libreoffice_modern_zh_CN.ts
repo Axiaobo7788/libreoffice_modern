@@ -4,33 +4,78 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="626"/>
+        <location filename="../qml/Main.qml" line="649"/>
         <source>About</source>
         <translation>关于</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="613"/>
-        <location filename="../qml/Main.qml" line="1916"/>
+        <location filename="../qml/Main.qml" line="636"/>
+        <location filename="../qml/Main.qml" line="2012"/>
         <source>Appearance</source>
         <translation>外观</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="672"/>
+        <location filename="../qml/Main.qml" line="700"/>
         <source>Foundation validation</source>
         <translation>基础验证</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1818"/>
+        <location filename="../qml/Main.qml" line="1219"/>
+        <source>Edit Table of Contents</source>
+        <translation>编辑目录</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1240"/>
+        <source>New title:</source>
+        <translation>新标题：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1245"/>
+        <source>Table of contents title</source>
+        <translation>目录标题</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1246"/>
+        <source>Enter a new title for the current table of contents</source>
+        <translation>为当前目录输入新标题</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1250"/>
+        <source>This bounded workflow changes only the current table of contents title. Advanced index options remain available in LibreOffice&apos;s full dialog.</source>
+        <translation>此有界工作流只修改当前目录标题。高级索引选项仍可在 LibreOffice 完整对话框中使用。</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1261"/>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1268"/>
+        <source>Apply table of contents title</source>
+        <translation>应用目录标题</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1269"/>
+        <source>Change the title of the current table of contents</source>
+        <translation>修改当前目录的标题</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1274"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1914"/>
         <source>OpenDocument Text (*.odt)</source>
         <translation>OpenDocument 文本 (*.odt)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1926"/>
+        <location filename="../qml/Main.qml" line="2022"/>
         <source>Language: %1</source>
         <translation>语言：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1930"/>
+        <location filename="../qml/Main.qml" line="2026"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -112,7 +157,7 @@
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="62"/>
-        <location filename="../document/DocumentSession.cpp" line="547"/>
+        <location filename="../document/DocumentSession.cpp" line="599"/>
         <source>Clone Formatting state update timed out; reopen before retrying</source>
         <translation>格式刷状态更新超时；请重新打开文档后重试</translation>
     </message>
@@ -144,6 +189,7 @@
     <message>
         <location filename="../document/DocumentSession.cpp" line="84"/>
         <location filename="../document/DocumentSession.cpp" line="118"/>
+        <location filename="../document/DocumentSession.cpp" line="152"/>
         <source>The cursor is no longer inside the current table of contents</source>
         <translation>光标已不在当前目录内</translation>
     </message>
@@ -155,6 +201,7 @@
     <message>
         <location filename="../document/DocumentSession.cpp" line="90"/>
         <location filename="../document/DocumentSession.cpp" line="124"/>
+        <location filename="../document/DocumentSession.cpp" line="158"/>
         <source>Table-of-contents document context disappeared; unsaved state remains protected</source>
         <translation>目录所在的文档上下文已消失；未保存状态仍受保护</translation>
     </message>
@@ -214,191 +261,273 @@
         <translation>目录删除超时；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="339"/>
+        <location filename="../document/DocumentSession.cpp" line="140"/>
+        <location filename="../document/DocumentSession.cpp" line="4845"/>
+        <source>The document changed before the table of contents was edited</source>
+        <translation>编辑目录前文档已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="143"/>
+        <source>Table-of-contents edit rejected before mutation</source>
+        <translation>目录编辑在修改前被拒绝</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="146"/>
+        <source>Table-of-contents edit rejected before mutation: stale document</source>
+        <translation>目录编辑在修改前被拒绝：文档已过期</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="149"/>
+        <source>Table-of-contents edit is unavailable in the current native context</source>
+        <translation>当前原生上下文无法编辑目录</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="155"/>
+        <source>LibreOffice returned an unsupported table-of-contents edit dialog contract</source>
+        <translation>LibreOffice 返回了不受支持的目录编辑对话框契约</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="161"/>
+        <source>LibreOffice rejected table-of-contents edit</source>
+        <translation>LibreOffice 拒绝了目录编辑</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="164"/>
+        <source>LibreOffice did not confirm table-of-contents edit; unsaved state remains protected</source>
+        <translation>LibreOffice 未确认目录编辑；仍会保护未保存状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="167"/>
+        <source>Table-of-contents edit timed out; unsaved state remains protected</source>
+        <translation>目录编辑超时；仍会保护未保存状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="373"/>
         <source>Table-of-contents update timed out; reopen before retrying. Unsaved state remains protected</source>
         <translation>目录更新超时；请重新打开文档后重试。未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="356"/>
+        <location filename="../document/DocumentSession.cpp" line="390"/>
         <source>Table-of-contents removal timed out; reopen before retrying. Unsaved state remains protected</source>
         <translation>目录删除超时；请重新打开后重试。未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1699"/>
+        <location filename="../document/DocumentSession.cpp" line="408"/>
+        <source>Table-of-contents edit timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>目录编辑超时；请重新打开文档后重试。仍会保护未保存状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1767"/>
         <source>Malformed table-of-contents update result</source>
         <translation>目录更新结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1732"/>
+        <location filename="../document/DocumentSession.cpp" line="1800"/>
         <source>Malformed table-of-contents removal result</source>
         <translation>目录删除结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2148"/>
+        <location filename="../document/DocumentSession.cpp" line="1834"/>
+        <source>Malformed table-of-contents edit result</source>
+        <translation>目录编辑结果格式错误</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2251"/>
         <source>Malformed Clone Formatting state result</source>
         <translation>格式刷状态结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2177"/>
+        <location filename="../document/DocumentSession.cpp" line="2280"/>
         <source>Malformed Clone Formatting apply result</source>
         <translation>格式刷应用结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2472"/>
+        <location filename="../document/DocumentSession.cpp" line="2579"/>
         <source>The document changed; choose Text from File again.</source>
         <translation>文档已发生变化；请重新选择“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2474"/>
+        <location filename="../document/DocumentSession.cpp" line="2581"/>
         <source>Text from File is unavailable in the current document context.</source>
         <translation>当前文档上下文中不可用“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2476"/>
+        <location filename="../document/DocumentSession.cpp" line="2583"/>
         <source>Choose a valid local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择有效的本地 OpenDocument 文本文件，且大小不超过 32 MiB。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2478"/>
+        <location filename="../document/DocumentSession.cpp" line="2585"/>
         <source>The selected document changed before it could be imported. Choose it again.</source>
         <translation>所选文档在导入前已发生变化。请重新选择。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2480"/>
+        <location filename="../document/DocumentSession.cpp" line="2587"/>
         <source>The selected document could not be copied into the isolated import profile.</source>
         <translation>无法将所选文档复制到隔离的导入配置文件中。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2482"/>
+        <location filename="../document/DocumentSession.cpp" line="2589"/>
         <source>LibreOffice rejected the selected document without changing the current document.</source>
         <translation>LibreOffice 已拒绝所选文档，当前文档未发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2484"/>
+        <location filename="../document/DocumentSession.cpp" line="2591"/>
         <source>LibreOffice did not confirm document insertion; unsaved state remains protected.</source>
         <translation>LibreOffice 未确认文档插入；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2486"/>
+        <location filename="../document/DocumentSession.cpp" line="2593"/>
         <source>Document insertion timed out; unsaved state remains protected.</source>
         <translation>文档插入超时；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2488"/>
+        <location filename="../document/DocumentSession.cpp" line="2595"/>
         <source>LibreOffice returned an invalid document insertion result; unsaved state remains protected.</source>
         <translation>LibreOffice 返回了无效的文档插入结果；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2490"/>
+        <location filename="../document/DocumentSession.cpp" line="2597"/>
         <source>The document session ended during insertion; unsaved state remains protected.</source>
         <translation>文档会话在插入期间结束；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3095"/>
+        <location filename="../document/DocumentSession.cpp" line="3208"/>
         <source>Use the typed Text from File API; raw file arguments are unavailable.</source>
         <translation>请使用类型安全的“文件中的文本” API；原始文件参数不可用。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3100"/>
+        <location filename="../document/DocumentSession.cpp" line="3213"/>
         <source>Wait for table-of-contents update to finish before another document action</source>
         <translation>请等待目录更新完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3106"/>
+        <location filename="../document/DocumentSession.cpp" line="3219"/>
         <source>Wait for table-of-contents removal to finish before another document action</source>
         <translation>请等待目录删除完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3129"/>
+        <location filename="../document/DocumentSession.cpp" line="3225"/>
+        <source>Wait for table-of-contents edit to finish before another document action</source>
+        <translation>请等待目录编辑完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3248"/>
         <source>Wait for Clone Formatting to finish before another document action</source>
         <translation>请等待格式刷完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3135"/>
+        <location filename="../document/DocumentSession.cpp" line="3254"/>
         <source>Use the typed Clone Formatting API; raw arguments are unavailable</source>
         <translation>请使用类型安全的格式刷 API；原始参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3176"/>
+        <location filename="../document/DocumentSession.cpp" line="3295"/>
         <source>Use the typed table-of-contents update API; the raw command is unavailable</source>
         <translation>请使用类型安全的目录更新 API；原始命令不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3182"/>
+        <location filename="../document/DocumentSession.cpp" line="3301"/>
         <source>Use the typed table-of-contents removal API</source>
         <translation>请使用类型安全的目录删除 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4576"/>
+        <location filename="../document/DocumentSession.cpp" line="3307"/>
+        <source>Use the typed table-of-contents edit API</source>
+        <translation>请使用有类型的目录编辑 API</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4701"/>
         <source>Table-of-contents update requires the current writable index cursor; choose the action again</source>
         <translation>目录更新需要当前可写的目录光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4601"/>
+        <location filename="../document/DocumentSession.cpp" line="4726"/>
         <source>The document context changed before the table of contents was updated</source>
         <translation>文档上下文在更新目录前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4627"/>
+        <location filename="../document/DocumentSession.cpp" line="4752"/>
         <source>Table-of-contents removal requires the current writable index cursor; choose the action again</source>
         <translation>删除目录需要当前可写目录中的光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4652"/>
+        <location filename="../document/DocumentSession.cpp" line="4777"/>
         <source>The document context changed before the table of contents was removed</source>
         <translation>删除目录前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5238"/>
+        <location filename="../document/DocumentSession.cpp" line="4815"/>
+        <source>Enter a single non-empty table-of-contents title of at most 256 characters</source>
+        <translation>请输入不超过 256 个字符的单行非空目录标题</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4820"/>
+        <source>Table-of-contents edit requires the current writable index cursor; choose the action again</source>
+        <translation>目录编辑需要当前可写目录光标；请重新选择此操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5431"/>
         <source>Clone Formatting requires the current writable native state</source>
         <translation>格式刷需要当前可写的原生状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5412"/>
+        <location filename="../document/DocumentSession.cpp" line="5605"/>
         <source>Text from File requires the current writable text cursor.</source>
         <translation>“文件中的文本”需要当前可写的文本光标。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5420"/>
+        <location filename="../document/DocumentSession.cpp" line="5613"/>
         <source>Choose a local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择大小不超过 32 MiB 的本地 OpenDocument 文本文件。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5423"/>
+        <location filename="../document/DocumentSession.cpp" line="5616"/>
         <source>The selected document cannot be read.</source>
         <translation>无法读取所选文档。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5426"/>
+        <location filename="../document/DocumentSession.cpp" line="5619"/>
         <source>The selected document changed while it was being read.</source>
         <translation>所选文档在读取期间已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5435"/>
+        <location filename="../document/DocumentSession.cpp" line="5628"/>
         <source>The document changed before insertion.</source>
         <translation>文档在插入前已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5460"/>
+        <location filename="../document/DocumentSession.cpp" line="5653"/>
         <source>Wait for table-of-contents update to finish before PDF export</source>
         <translation>请等待目录更新完成后再导出 PDF</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5464"/>
+        <location filename="../document/DocumentSession.cpp" line="5657"/>
         <source>Wait for table-of-contents removal to finish before PDF export</source>
         <translation>请等待目录删除完成后再导出 PDF</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5513"/>
-        <location filename="../document/DocumentSession.cpp" line="5561"/>
+        <location filename="../document/DocumentSession.cpp" line="5661"/>
+        <source>Wait for table-of-contents edit to finish before PDF export</source>
+        <translation>请等待目录编辑完成后再导出 PDF</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5710"/>
+        <location filename="../document/DocumentSession.cpp" line="5764"/>
         <source>Wait for table-of-contents update to finish before saving</source>
         <translation>请等待目录更新完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5519"/>
-        <location filename="../document/DocumentSession.cpp" line="5567"/>
+        <location filename="../document/DocumentSession.cpp" line="5716"/>
+        <location filename="../document/DocumentSession.cpp" line="5770"/>
         <source>Wait for table-of-contents removal to finish before saving</source>
         <translation>请等待目录删除完成后再保存</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5722"/>
+        <location filename="../document/DocumentSession.cpp" line="5776"/>
+        <source>Wait for table-of-contents edit to finish before saving</source>
+        <translation>请等待目录编辑完成后再保存</translation>
     </message>
 </context>
 </TS>

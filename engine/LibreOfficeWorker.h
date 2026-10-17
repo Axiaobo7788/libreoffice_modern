@@ -72,6 +72,9 @@ public:
   void removeTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void editTableOfContents(const QString &title, const QString &expectedText,
+                           int cursor, quint64 contextGeneration,
+                           quint64 epoch, quint64 intent);
   void insertFormulaObject(const QString &expectedText, int cursor,
                            quint64 contextGeneration, quint64 epoch,
                            quint64 intent);
@@ -238,6 +241,9 @@ signals:
   void tableOfContentsRemovalResult(quint64 epoch, quint64 intent,
                                     quint64 contextGeneration, bool removed,
                                     QString error);
+  void tableOfContentsEditResult(quint64 epoch, quint64 intent,
+                                 quint64 contextGeneration, QString title,
+                                 bool edited, QString error);
   void formulaObjectResult(quint64 epoch, quint64 intent,
                            quint64 contextGeneration, bool inserted,
                            QString error);
@@ -476,6 +482,20 @@ private:
   QByteArray m_tableOfContentsRemovalParagraphBefore;
   bool m_tableOfContentsRemovalFinishQueued = false;
   QTimer *m_tableOfContentsRemovalDeadline = nullptr;
+  void finishTableOfContentsEdit(const QString &error = {});
+  void cancelTableOfContentsEditDialog();
+  QString m_tableOfContentsEditTitle;
+  quint64 m_tableOfContentsEditIntent = 0;
+  quint64 m_tableOfContentsEditContextGeneration = 0;
+  quint64 m_tableOfContentsEditWindowId = 0;
+  int m_tableOfContentsEditUndoBefore = -1;
+  int m_tableOfContentsEditCursorBefore = -1;
+  int m_tableOfContentsEditSelectionBefore = -1;
+  QByteArray m_tableOfContentsEditParagraphBefore;
+  bool m_tableOfContentsEditResponseSent = false;
+  bool m_tableOfContentsEditDialogClosed = false;
+  bool m_tableOfContentsEditFinishQueued = false;
+  QTimer *m_tableOfContentsEditDeadline = nullptr;
   void finishFormulaObject(const QString &error = {});
   quint64 m_formulaObjectIntent = 0;
   quint64 m_formulaObjectContextGeneration = 0;

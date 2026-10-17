@@ -3987,6 +3987,172 @@ private slots:
       capture("classic-table-of-contents-update-readonly");
     }
   }
+  void classicTableOfContentsEditWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("toc-edit-context-mouse") << QString("mouse") << false;
+    QTest::newRow("toc-edit-context-keyboard") << QString("keyboard") << true;
+  }
+  void classicTableOfContentsEditWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("table of contents validation.odt");
+    const auto source = temporary.path() + "/UI toc edit " + mode +
+                        " source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("table-of-contents-edit-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("documentContextMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>(
+              "tableOfContentsEditDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    auto *action = commands->get("writer.editTableOfContents");
+    QTRY_VERIFY(action && action->enabled &&
+                session->tableOfContentsEditAvailable());
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsEditFinished);
+
+    const auto openContextMenu = [&] {
+      document->forceActiveFocus();
+      if (keyboard) {
+        QTest::keyClick(window, Qt::Key_Menu);
+      } else {
+        const auto caret =
+            document->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+        QVERIFY(!caret.isEmpty());
+        const auto point = document->mapToScene(
+            caret.center() + QPointF(8, 0)).toPoint();
+        QTest::mouseClick(window, Qt::RightButton, {}, point);
+      }
+    };
+    openContextMenu();
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("menu-writer.editTableOfContents")) &&
+                entry->isVisible() && entry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             QString("Edit Table of Contents..."));
+    if (keyboard) {
+      entry->forceActiveFocus();
+      QTRY_VERIFY(entry->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(entry);
+    }
+
+    auto *dialog = window->findChild<QObject *>(
+        "tableOfContentsEditDialog");
+    auto *title = window->findChild<QQuickItem *>(
+        "tableOfContentsEditTitle");
+    auto *accept = window->findChild<QQuickItem *>(
+        "tableOfContentsEditAccept");
+    QVERIFY(dialog && title && accept);
+    QTRY_VERIFY(dialog->property("visible").toBool() && title->hasActiveFocus());
+    auto *titleAccessible = QAccessible::queryAccessibleInterface(title);
+    QVERIFY(titleAccessible);
+    QCOMPARE(titleAccessible->text(QAccessible::Name),
+             QString("Table of contents title"));
+    QCOMPARE(titleAccessible->text(QAccessible::Description),
+             QString("Enter a new title for the current table of contents"));
+    if (!keyboard) {
+      configure(0, 0, false, false, "zh");
+      QTRY_COMPARE(dialog->property("title").toString(), QString("编辑目录"));
+      QTRY_COMPARE(titleAccessible->text(QAccessible::Name),
+                   QString("目录标题"));
+      QTRY_COMPARE(titleAccessible->text(QAccessible::Description),
+                   QString("为当前目录输入新标题"));
+      configure(0, 0, false, false, "en");
+      QTRY_COMPARE(dialog->property("title").toString(),
+                   QString("Edit Table of Contents"));
+      QTRY_COMPARE(titleAccessible->text(QAccessible::Name),
+                   QString("Table of contents title"));
+    }
+    title->setProperty("text", QString("UI Example Contents 中文"));
+    QTRY_VERIFY(accept->isEnabled());
+    capture("classic-table-of-contents-edit-dialog-" + mode);
+    if (keyboard)
+      QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    else
+      pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.size(), 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.editTableOfContents"));
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-table-of-contents-edit-applied-" + mode);
+
+    if (!keyboard) {
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto readonly = temporary.path() + "/UI readonly toc edit.odt";
+      QProcess copy;
+      copy.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+           "--readonly-copy", source, readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTRY_VERIFY(!action->enabled &&
+                  !session->tableOfContentsEditAvailable());
+      QTest::keyClick(window, Qt::Key_Menu);
+      QTRY_VERIFY((entry = findItem("menu-writer.editTableOfContents")) &&
+                  entry->isVisible() && !entry->isEnabled());
+      entryAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-table-of-contents-edit-readonly");
+    }
+  }
   void classicTableOfContentsRemovalWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<bool>("keyboard");
