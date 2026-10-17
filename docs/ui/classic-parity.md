@@ -1907,3 +1907,22 @@ stale context、源文件变化以及 helper disconnect/restart；独立 oracle 
 `content.xml`，不依赖 Writer 在 Undo 边界可能保留的旧 selection object。raw
 `.uno:InsertDoc` 继续拒绝。DOCX/plain text/filter choice、linked sections 和复杂/保护上下文
 保持 **DEFERRED**；该 bounded slice 不声称完整 LibreOffice import dialog 或完整 Writer。
+
+### Insert Section — bounded named ordinary-section v1（2026-10-17）
+
+官方 `libreoffice-25.8.3.2` Writer Insert 菜单把 `.uno:InsertSection` 放在 order 9，label 为
+`Section...`；SDI 定义 `RegionName:string`。无参数入口打开完整 native dialog，而参数化入口可插入
+普通命名内容 section。本实现保留原菜单 identity/order，但只暴露明确说明范围的 Qt 对话框，不把
+link、hidden、condition、protection 或 columns 伪装成已实现。
+
+typed API 同时校验 current document epoch、原生 paragraph text、caret、collapsed selection、readonly、
+recovery/save/export/exclusive operation 与单一 pending ticket；helper 在 dispatch 前重复校验。只有 native
+结果包含有效实际 section name、Undo 精确 `+1` 且 Redo 清空时才确认 mutation。raw UNO、stale/late、
+重复请求、超时及 helper disconnect/restart 都不能越过边界；不确定的 native mutation保守保留 dirty。
+
+真实 ODT workflow 验证插入、Undo、Redo、dirty、保存重开和 readonly bytes 不变；独立 ODF oracle 证明
+insert/redo 含命名 `text:section`，undo/readonly 不含。原 Classic 入口覆盖 mouse、Return、focus、
+Accessible、English/`zh_CN` 与 DPR2。source `4d05f4f` 的定向 Formatting **6/6**、DPR2 Design Lab
+**4/4**、Shared Core Smoke **11/11**；注册 CTest **22/23** 的唯一失败仍是既有 PARKED/HUMAN Save As
+picker。完整 Sections management 以及 linked/protected/hidden/conditional/column options 保持
+**PARTIAL/DEFERRED**，不扩大本 v1 的验收结论。

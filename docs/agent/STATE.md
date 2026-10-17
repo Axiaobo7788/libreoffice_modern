@@ -22,6 +22,22 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
+最新验证应用 source：`4d05f4f42847f414bdb3ea4500ac34054419ae4a`。它将官方 Insert >
+`Section...` 的 `.uno:InsertSection` 接入有界 named ordinary-section typed API：固定
+`RegionName:string`，以 current epoch、原生 paragraph/caret/collapsed-selection、readonly、edit intent
+和 exact history fence 双层约束；raw UNO、stale/late、重复请求及 helper disconnect/restart 均 fail closed。
+真实 ODT 已验证插入、单步 Undo/Redo、dirty、保存重开与 readonly bytes 不变；独立 ODF oracle 证明
+insert/redo 存在目标 `text:section`，undo/readonly 不存在。原 Classic 菜单 order 9 的 mouse/Return、focus、
+Accessible、English/`zh_CN` 与 DPR2 均已闭合。
+
+exact-source 定向 Formatting **6/6**、Design Lab DPR2 **4/4**、Shared Core Smoke **11/11**；注册
+CTest **22/23**，唯一失败仍是长期 PARKED/HUMAN 的 Qt Quick Save As picker。忽略证据索引
+`.local/section-feature-4d05f4f/verification.json`（SHA256
+`e79ec678cdf53e45f6e6b54950c0c80f66c203fa67131542c1a4b1716f2ae0ab`）保留首次遗漏 runtime 的
+harness 失败和在已有 section 内 native disabled 的错误测试假设。linked/protected/hidden/conditional/columns、
+完整 Sections 管理和 Human Classic 视觉验收保持 **DEFERRED/PARTIAL**；hosted exact-head CI 在状态提交
+push 前 **NOT RUN**。
+
 最新验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
 闭合 current epoch/context、readonly、raw/stale/duplicate rejection、timeout/late、helper restart、
@@ -389,11 +405,11 @@ state/dialog/history/save/readonly/helper 边界和原 Classic 入口。public s
 Edit dialog 不伪造预填；advanced index options/types、protected/complex contexts 和完整 VCL dialog
 fidelity 继续 PARTIAL/DEFERRED。固定 Reviewer 本轮 **REVIEW_PENDING**，不阻塞新的 0→70 能力。
 
-重新比较官方 inventory、已登记 blocker 与不依赖 Human/device/external service 的工作后，下一最高价值
-machine-actionable READY 为 **Insert Section typed/native contract preflight**。官方 Insert > Section 是尚未实现的
-独立 Writer 结构能力，现有 runtime 已观察到 `.uno:InsertSection` enabled state，但不得由此猜测
-dialog 或 mutation 参数。先固定 25.8.3.2 source、真实 JSDialog/native event、history/readonly/save 和 ODF
-contract；只有能形成有界 typed API 才进入产品实现，否则 PARKED 并转向其它 READY。
+当前 Product Batch 的第一项能力 **Insert Section bounded named-section v1 DONE**。它只声称普通命名内容
+section，不伪装官方完整 Section dialog。下一最高价值 machine-actionable READY 为 **Sections management
+`.uno:EditRegion` official/native action-transport preflight**：先固定 25.8.3.2 handler、可达的 native
+context/action、history/readonly/save 与 ODF contract；只有 public LOK 能形成有界 typed workflow 才进入产品，
+否则记录 PARKED 并对当前 Sections Milestone 做退出复盘，不用 fixture 或 ODF parser 补造管理能力。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -951,7 +967,10 @@ source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary 
 PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
 `.uno:InsertDoc` bounded ODT import v1 也已闭合，`.uno:SpellOnline` preflight 已按上方进入 runtime-profile
 lifecycle PARKED。current TOC update/edit-title/removal bounded v1 现已闭合，default insertion 与当前目录管理形成
-bounded machine v1。下一最高 machine-actionable READY 是 Insert Section typed/native contract preflight。
+bounded machine v1。Named ordinary Section 又以 source `4d05f4f` 闭合 typed 参数、原生 context、
+Undo/Redo、dirty、save/reopen、readonly、helper restart、原 Classic 入口和 ODF oracle。下一最高
+machine-actionable READY 是 `.uno:EditRegion` Sections management action-transport preflight；完整
+linked/protected/hidden/conditional/column sections 保持 PARTIAL/DEFERRED。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome 在文件选择
