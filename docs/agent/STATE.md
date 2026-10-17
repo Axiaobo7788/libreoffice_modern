@@ -33,8 +33,8 @@ mouse target、Undo/Redo、dirty、save/reopen、readonly、stale、raw UNO reje
 PARKED/HUMAN Save As picker。完整 DPR1 Design Lab **131/132**，同一已知失败；排除该一项后的 DPR2
 **131/131**、629 captures、零 QML warning。commit 后重新 configure 的 exact-source Format Paintbrush
 **3/3**、i18n/Classic/A11y 相邻回归 **5/5**，6 张代表图的 report source 为 `a2f0677` 且零 QML warning。
-验证记录：`.local/format-paintbrush-preflight/exact-a2f0677/verification.json`（SHA256
-`ae3ea6faec22dbd9d917b0be2a5d429f70b9bae6cca7e65d5c5515857f51caa6`）。paragraph-start 插入边界、
+最新验证记录：`.local/format-paintbrush-preflight/exact-a2f0677/verification.json`（SHA256
+`d4ffdf4ba682cc08300d23bcccfd00dc88db39dc857dfda44693b183b3550d0e`）。paragraph-start 插入边界、
 persistent double-click、复杂/表格/保护上下文保持 **DEFERRED**；完整 Formatting/Classic/Writer 仍
 **PARTIAL**。hosted exact-head CI 在状态提交 push 前 **NOT RUN**。
 
