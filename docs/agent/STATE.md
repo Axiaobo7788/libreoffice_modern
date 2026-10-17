@@ -22,27 +22,33 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`36756e01391973c57d5bb395fe950d3b25891f51`；Section Rename 产品实现为
-`7fc315cba13cbdbd9c4ce2b915f5d66e8707f6c0`，后继仅修复 CTest 中两个 Wayland table suite 的共享会话锁注册。
-它在 `4d05f4f` 的 named ordinary-section insertion 上，把官方 Format 菜单 order 20 的
-`.uno:EditRegion` 接到 bounded exact-one ordinary-section rename API。只有 pinned runtime 返回 exact
-`EditSectionDialog`、唯一 selected tree entry、匹配 `curname`、受支持的未链接/未保护/未隐藏/无条件属性和
-numeric OK/Cancel response 时才发送 native rename；exact close 与 Undo `+1`/Redo `0` 才确认 mutation。
-same-name no-op、multiple/protected/hidden/conditional/nested、readonly、stale epoch、helper crash/restart、
-malformed result、worker/application timeout 和 late result 均有 fail-closed 边界；歧义结果会隔离整个会话、保留
-dirty unknown，直到新 helper 恢复。
+最新验证应用 source：`aa6b98dbd1e13b4b2a855a4b896388267edd440c`；Section Removal 产品 source 为
+`9226859302963032c8e76253fbfd037e8c557539`，后继只同步 late-result 测试与 exact binary source identity。
+它在 named ordinary-section insertion 与 exact-one rename 上，把官方 Format 菜单 order 20 的
+`.uno:EditRegion` 接到 bounded exact-one ordinary-section remove API。只有 pinned runtime 返回 exact
+`EditSectionDialog`、唯一 selected 普通 section、受支持属性和唯一 numeric `remove=102` / `ok=1` /
+`cancel=0` response 时，才先移除 wrapper、观察空 tree，再发送 OK。native dialog close、真实
+`.uno:EditRegion=disabled` state 和 Undo `+1` / Redo `0` 共同确认 mutation，避免在 Core state 尚未收敛时
+抢跑 Save/Undo。Qt 对话框采用两步确认，不改变官方命令 identity、顺序或 Registry state 来源。
 
-exact-source Writer Formatting **118/118**（其中 Section 证据定向 **8/8**）、Shared Core Smoke
-**11/11**、注册 CTest **22/23**；仅失败为相同的长期 PARKED/HUMAN Qt Quick Save As
-post-Ready `profile.odt` 回落。串行 DPR2 Design Lab **140/141**（474.41s）也只复现该指纹，
-其余生成 658 张 PNG；销毁期 pending-item warning 与 staged runtime `libcurl` warning 继续保留。
-真实 ODT baseline/applied/undo/redo/reopened 及原 Classic mouse/Return/focus/Accessible/en/`zh_CN`
-均有 exact-source 证据。
-最新验证记录：`.local/section-rename-feature/exact-36756e0/verification.json`
-（SHA256 `8735e6ce4ba6fafc1dd7e669ae242ca2b4425aaae61e12a5a7addeea533c1d28`）同时保留漏锁的非合格
-CTest 候选与过长 XDG runtime socket 路径的 rejected runner 证据。linked 真实 fixture、column metadata、
-多 Section 目标选择/删除/options 和 Human Classic 视觉验收保持 **NOT RUN/PARTIAL**；hosted
-exact-head CI 在状态提交 push 前 **NOT RUN**。
+真实 ODT baseline/removed/undo/redo/reopened 已证明只移除 section wrapper，正文以及代表性粗体、斜体、
+下划线、颜色、字体、段落属性、语言和 hyperlink 语义保持不变；Undo/Redo、dirty、save/reopen、readonly、
+stale/late、helper disconnect/restart 和原 Classic mouse/keyboard/focus/Accessible 均在 bounded v1 内。
+安全拒绝保持 session 可用；任何 staged/malformed/timeout 歧义结果均 fail closed，隔离 session、保留
+dirty unknown，直到重开启动新 helper。
+
+当前 source 的 Writer Formatting **120/120**、Logic Hardening **39/39**、targeted Design Lab DPR1/DPR2
+各 **4/4**、Shared Core Smoke **VERIFIED**。exact registered CTest **22/23**；唯一失败严格复现既有
+PARKED/HUMAN Qt Quick Save As post-Ready `profile.odt` fingerprint，其余 22 suite 通过。排除该已登记
+单函数后的 owned software DPR1/DPR2 各 **140/140**、各 **661 PNG**、零 report QML warning；DPR2
+原始日志保留一次已知 `DelegateModel::cancel` teardown warning，未写成 warning-free。
+最新验证记录：`.local/section-remove-feature/exact-aa6b98d/verification.json`（SHA256
+`5f5fcf209ba36ba1f588151f0087897c9a703c10fd6a3f3e98885670132ab2f1`）。完整 Sections management、
+multi-target、Options、linked/protected/hidden/conditional/column sections 与 Human Classic 视觉验收继续
+**PARTIAL/DEFERRED/NOT RUN**。固定 Reviewer 本 Product Batch 为 **REVIEW_PENDING**：Chrome
+provider 3 仍能看到 Human 指定的固定对话，但两次取得该 tab 都在
+`Emulation.setFocusEmulationEnabled` 超时，本轮未发送消息或图片；在现有固定 tab 能被控制层
+成功取得后恢复。exact-head hosted CI 在状态提交 push 前 **NOT RUN**。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -411,13 +417,17 @@ state/dialog/history/save/readonly/helper 边界和原 Classic 入口。public s
 Edit dialog 不伪造预填；advanced index options/types、protected/complex contexts 和完整 VCL dialog
 fidelity 继续 PARTIAL/DEFERRED。固定 Reviewer 本轮 **REVIEW_PENDING**，不阻塞新的 0→70 能力。
 
-当前 Product Batch 的 **named ordinary-section insertion + exact-one rename bounded v1 DONE / complete
-PARTIAL**。它只声称普通命名内容 section 的创建与改名，不伪装官方完整 Section dialog。
-下一最高价值 machine-actionable READY 为 **Remove the only ordinary section native preflight**：先固定
-`EditSectionDialog` numeric `remove=102` 的两阶段 action transport，证明去除 wrapper 但保留内容、单步
-history、dirty、save/reopen、readonly、ODF 与 timeout/helper 边界。若 public LOK 不能形成安全契约，
-记录 PARKED 后执行 Sections Milestone 退出复盘。固定 Reviewer 在这一两项能力 Product Batch 边界为
-**REVIEW_PENDING**，不阻塞 remove preflight。
+当前 Product Batch 的 **named ordinary-section insertion + exact-one rename/remove bounded v1 DONE /
+complete PARTIAL**。它只声称普通命名内容 section 的创建、改名，以及 exact-one wrapper 删除，不伪装
+官方完整 Section dialog。Remove 复用 exact native `EditSectionDialog` 的 `remove=102` → empty tree →
+`ok=1` transport，并以 native disabled/close/history 收敛作为成功边界；正文和代表性格式 ODF oracle、
+Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart/quarantine 及原 Classic 入口已经闭合。
+
+exact `aa6b98d` 机器验证与 Sections bounded Product Batch 自审已经闭合；固定 Reviewer 尝试因
+Chrome control tab acquire timeout 保持 **REVIEW_PENDING**，不阻塞独立 READY。Sections Milestone 退出复盘后，
+新的 0→70 Writer READY 候选首位为 Chart insertion native contract preflight。
+multi-target、Options、linked/protected/hidden/conditional/column sections 记录为 **DEFERRED**，不以
+90→95 边界阻塞新的产品能力。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -975,14 +985,17 @@ source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary 
 PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
 `.uno:InsertDoc` bounded ODT import v1 也已闭合，`.uno:SpellOnline` preflight 已按上方进入 runtime-profile
 lifecycle PARKED。current TOC update/edit-title/removal bounded v1 现已闭合，default insertion 与当前目录管理形成
-bounded machine v1。Named ordinary Section 以 source `4d05f4f` 闭合插入，并以产品 source
-`7fc315c` / exact validation source `36756e0` 闭合 exact-one ordinary-section rename 的 native dialog identity、
-history/dirty/save/readonly/helper/quarantine、原 Classic 入口和 ODF oracle。下一最高
-machine-actionable READY 是 `EditSectionDialog` `remove=102` 的有界 native preflight；完整 multi/linked/
-protected/hidden/conditional/column section management 保持 PARTIAL/DEFERRED。
+bounded machine v1。Named ordinary Section 以 source `4d05f4f` 闭合插入，以产品 source `7fc315c` / exact validation
+source `36756e0` 闭合 exact-one rename，并以产品 source
+`9226859302963032c8e76253fbfd037e8c557539` / test sync `aa6b98d` 闭合 exact-one removal 的 native dialog
+identity、wrapper-only mutation、format-preserving ODF oracle、history/dirty/save/readonly/helper/quarantine 和
+原 Classic 入口。完整 multi-target/Options/linked/protected/hidden/conditional/column section management
+保持 PARTIAL/DEFERRED；exact CTest 已以 **22/23 + 已登记 Save As qualification** 终态完成，排除该单项的
+DPR1/DPR2 各 **140/140**；本 Product Batch Reviewer 复核仍待完成。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
-保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome 在文件选择
-前失去连接，没有发送图片或文字。暂不可用时重新选择其它
+保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到
+Human 指定的固定对话，但两次取得该 tab 均在 `Emulation.setFocusEmulationEnabled` 超时，没有发送图片或文字。
+暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。

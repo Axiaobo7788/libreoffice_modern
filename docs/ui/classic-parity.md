@@ -1950,3 +1950,27 @@ Save As picker fingerprint。证据索引为 `.local/section-rename-feature/exac
 （SHA256 `8735e6ce4ba6fafc1dd7e669ae242ca2b4425aaae61e12a5a7addeea533c1d28`）。当前 Qt 对话框不预填
 现名；真实 linked fixture、column metadata、multi-section 目标选择、删除、Options、link/protect/hide/
 condition/columns 与 Human Classic 视觉验收仍为 **NOT RUN/PARTIAL/DEFERRED**。
+
+### Remove Section — bounded exact-one ordinary-section removal v1（2026-10-18）
+
+官方 `Sections...` 继续使用 `.uno:EditRegion` / exact `EditSectionDialog`。pinned runtime 实证 numeric
+`remove=102`、`ok=1`、`cancel=0`：Remove 先在 dialog 内暂存 wrapper 删除，tree 变空但 history/dirty
+尚未提交；随后 OK 才生成一条 Undo。实现因此只接受唯一 selected 普通 section 与受支持属性，发送 Remove、
+观察空 tree、发送 OK，并等待 native `.uno:EditRegion=disabled`、dialog close、Undo `+1` / Redo `0`
+全部收敛后才报告成功。Qt 对话框要求二次确认；raw `.uno:EditRegion` 仍不能绕过 typed API。
+
+真实 ODT workflow 覆盖 removed/undo/redo/reopened；独立 oracle 证明 section wrapper 只在 baseline/undo
+存在，而正文以及代表性粗体、斜体、下划线、颜色、字体、段落属性、语言与 hyperlink 语义在五个阶段一致。
+readonly 保持磁盘 bytes 不变；stale epoch、重复请求、safe rejection、helper disconnect/restart、timeout、
+malformed/late result 均有 fail-closed 边界。staged 或歧义失败会隔离 session 并保留 dirty unknown，不能由
+迟到结果重新恢复 ready。
+
+产品 source `9226859302963032c8e76253fbfd037e8c557539`、test sync
+`aa6b98dbd1e13b4b2a855a4b896388267edd440c`：Writer Formatting **120/120**、Logic Hardening
+**39/39**、targeted Design Lab DPR1/DPR2 各 **4/4**、Shared Core Smoke **VERIFIED**。exact registered
+CTest **22/23**，唯一失败为已登记 PARKED/HUMAN Save As picker；排除该单函数后的 owned DPR1/DPR2
+各 **140/140**、各 661 captures、零 report QML warning，DPR2 保留一次已知 DelegateModel teardown
+warning。验证索引为 `.local/section-remove-feature/exact-aa6b98d/verification.json`（SHA256
+`5f5fcf209ba36ba1f588151f0087897c9a703c10fd6a3f3e98885670132ab2f1`）。固定 Reviewer 为
+**REVIEW_PENDING**，未将本轮实现冒充独立复核。完整 multi-target、Options、linked/protected/hidden/
+conditional/column section management 继续 **PARTIAL/DEFERRED**。
