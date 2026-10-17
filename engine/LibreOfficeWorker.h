@@ -37,6 +37,7 @@ public:
                       quint64 epoch, quint64 intent);
   void insertSection(const QString &name, const QString &expectedText,
                      int cursor, quint64 epoch, quint64 intent);
+  void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
@@ -207,6 +208,9 @@ signals:
   void sectionInsertionResult(quint64 epoch, quint64 intent,
                               QString requestedName, QString actualName,
                               bool inserted, QString error);
+  void sectionRenameResult(quint64 epoch, quint64 intent,
+                           QString previousName, QString requestedName,
+                           bool renamed, QString error);
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
@@ -337,6 +341,18 @@ private:
   int m_sectionUndoBefore = -1, m_sectionRedoBefore = -1;
   int m_sectionCursorBefore = -1, m_sectionSelectionBefore = -1;
   QByteArray m_sectionParagraphBefore;
+  void finishSectionRename(const QString &error = {});
+  void cancelSectionRenameDialog();
+  bool m_sectionRenameEnabled = false;
+  QString m_sectionRenamePreviousName, m_sectionRenameRequestedName;
+  quint64 m_sectionRenameIntent = 0, m_sectionRenameWindowId = 0;
+  int m_sectionRenameUndoBefore = -1, m_sectionRenameRedoBefore = -1;
+  int m_sectionRenameCursorBefore = -1, m_sectionRenameSelectionBefore = -1;
+  QByteArray m_sectionRenameParagraphBefore;
+  bool m_sectionRenameResponseSent = false;
+  bool m_sectionRenameDialogClosed = false;
+  bool m_sectionRenameFinishQueued = false;
+  QTimer *m_sectionRenameDeadline = nullptr;
   void finishHyperlinkInsertion();
   QString hyperlinkContextError(const QString &expected, int cursor, int anchor,
                                 quint64 epoch) const;

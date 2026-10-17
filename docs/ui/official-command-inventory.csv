@@ -355,7 +355,7 @@ menu,/.uno:FormatMenu,16,menuitem,.uno:FormatAllNotes,Comments...,True,,not-impl
 menu,/.uno:FormatMenu,17,menuitem,.uno:RubyDialog,Asian Phonetic Guide...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RubyDialog"", ""style"": ""text""}"
 menu,/.uno:FormatMenu,18,menuitem,.uno:FormatColumns,Columns...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatColumns""}"
 menu,/.uno:FormatMenu,19,menuitem,.uno:Watermark,Watermark...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Watermark"", ""style"": ""text""}"
-menu,/.uno:FormatMenu,20,menuitem,.uno:EditRegion,Sections...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EditRegion"", ""style"": ""text""}"
+menu,/.uno:FormatMenu,20,menuitem,.uno:EditRegion,Sections...,True,writer.editSections,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EditRegion"", ""style"": ""text""}"
 menu,/.uno:FormatMenu,21,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,0,menuitem,.uno:Crop,Crop,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Crop""}"
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

@@ -56,7 +56,8 @@ LmApplicationWindow {
     property alias bookmarkInsertionDialog: bookmarkDialog
     readonly property bool bookmarkInsertionOpen: bookmarkDialog.visible
     property alias sectionInsertionDialog: sectionDialog
-    readonly property bool sectionInsertionOpen: sectionDialog.visible
+    property alias sectionRenameDialog: sectionRenamePopup
+    readonly property bool sectionInsertionOpen: sectionDialog.visible || sectionRenamePopup.visible
     property alias hyperlinkInsertionDialog: hyperlinkDialog
     readonly property bool hyperlinkInsertionOpen: hyperlinkDialog.visible
     property alias referenceInsertionDialog: referenceDialog
@@ -171,6 +172,24 @@ LmApplicationWindow {
         sectionDialog.problem = ""
         sectionName.text = ""
         sectionDialog.open()
+    }
+    function requestSectionRename() {
+        const command = commandRegistry.get("writer.editSections")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.pdfExportOpen
+                || root.documentInsertionOpen || root.imageInsertionOpen
+                || root.tableInsertionOpen || root.splitTableCellOpen
+                || root.tablePropertiesOpen || root.bookmarkInsertionOpen
+                || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
+                || root.referenceInsertionOpen || root.commentInsertionOpen
+                || root.goToPageOpen || root.literalReplaceOpen
+                || root.specialCharacterOpen || root.tableOfContentsOpen
+                || foreignFormat.visible || unsaved.visible) return
+        sectionRenamePopup.requestEpoch = documentSession.documentEpoch
+        sectionRenamePopup.waiting = false
+        sectionRenamePopup.problem = ""
+        sectionRenameName.text = ""
+        sectionRenamePopup.open()
     }
     function requestParagraphStyleCreation() {
         const command = commandRegistry.get("writer.createParagraphStyle")
@@ -388,6 +407,7 @@ LmApplicationWindow {
         function onCreateParagraphStyleRequested() { root.requestParagraphStyleCreation() }
         function onInsertBookmarkRequested() { root.requestBookmarkInsertion() }
         function onInsertSectionRequested() { root.requestSectionInsertion() }
+        function onEditSectionsRequested() { root.requestSectionRename() }
         function onInsertHyperlinkRequested() { root.requestHyperlinkInsertion() }
         function onInsertReferenceRequested() { root.requestReferenceInsertion() }
         function onInsertSpecialCharacterRequested() { root.requestSpecialCharacterInsertion() }
@@ -456,6 +476,16 @@ LmApplicationWindow {
             sectionDialog.waiting = false
             sectionDialog.problem = error
             if (inserted) sectionDialog.close()
+        }
+        function onSectionRenameFinished(epoch, previousName, requestedName,
+                                         renamed, error) {
+            if (!sectionRenamePopup.visible ||
+                    !sectionRenamePopup.waiting ||
+                    epoch !== sectionRenamePopup.requestEpoch ||
+                    requestedName !== sectionRenameName.text) return
+            sectionRenamePopup.waiting = false
+            sectionRenamePopup.problem = error
+            if (renamed) sectionRenamePopup.close()
         }
         function onParagraphStyleCreationFinished(epoch, contextGeneration,
                                                   styleName, created, error) {
@@ -949,6 +979,94 @@ LmApplicationWindow {
                     text: qsTr("Cancel")
                     enabled: !sectionDialog.waiting
                     onClicked: sectionDialog.close()
+                }
+            }
+        }
+    }
+    LmDialog {
+        id: sectionRenamePopup
+        objectName: "sectionRenameDialog"
+        anchors.centerIn: parent
+        property double requestEpoch: -1
+        property bool waiting: false
+        property string problem: ""
+        title: qsTr("Sections")
+        width: Math.min(480, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: {
+            sectionRenameName.forceActiveFocus()
+            sectionRenameName.selectAll()
+        }
+        onClosed: {
+            waiting = false
+            problem = ""
+            root.restoreSaveAsFocus()
+        }
+        function submit() {
+            if (!sectionRenameAccept.enabled) return
+            problem = ""
+            waiting = documentSession.renameOnlySection(
+                        sectionRenameName.text, requestEpoch)
+            if (!waiting) problem = documentSession.sectionRenameError
+        }
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: sectionRenamePopup.visible &&
+                     sectionRenameAccept.enabled &&
+                     root.activeFocusItem === sectionRenameName
+            onActivated: sectionRenamePopup.submit()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text { text: qsTr("New name:"); color: LmTheme.text }
+            TextField {
+                id: sectionRenameName
+                objectName: "sectionRenameName"
+                Layout.fillWidth: true
+                enabled: !sectionRenamePopup.waiting
+                maximumLength: 1024
+                selectByMouse: true
+                Accessible.name: qsTr("New section name")
+                Accessible.description: qsTr("Rename the document's only section")
+            }
+            Text {
+                objectName: "sectionRenameExplanation"
+                Layout.fillWidth: true
+                text: qsTr("This bounded workflow renames a document only when LibreOffice reports exactly one ordinary section. Documents with multiple or unsupported section configurations remain unchanged.")
+                wrapMode: Text.WordWrap
+                color: LmTheme.muted
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: sectionRenamePopup.problem !== ""
+                text: sectionRenamePopup.problem
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: sectionRenameAccept
+                    objectName: "sectionRenameAccept"
+                    text: qsTr("Rename")
+                    Accessible.name: qsTr("Rename document section")
+                    Accessible.description: qsTr("Apply the new name to the document's only section")
+                    enabled: !sectionRenamePopup.waiting &&
+                             sectionRenamePopup.requestEpoch === documentSession.documentEpoch &&
+                             documentSession.sectionRenameAvailable &&
+                             sectionRenameName.text.length > 0 &&
+                             sectionRenameName.text === sectionRenameName.text.trim() &&
+                             !sectionRenameName.inputMethodComposing
+                    onClicked: sectionRenamePopup.submit()
+                }
+                LmButton {
+                    objectName: "sectionRenameCancel"
+                    text: qsTr("Cancel")
+                    enabled: !sectionRenamePopup.waiting
+                    onClicked: sectionRenamePopup.close()
                 }
             }
         }

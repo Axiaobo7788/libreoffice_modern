@@ -53,6 +53,53 @@ static bool findEnabledDialogControl(const QJsonValue &value,
   }
   return false;
 }
+static QJsonObject findDialogControl(const QJsonValue &value,
+                                     const QString &id,
+                                     const QString &type) {
+  if (value.isObject()) {
+    const auto object = value.toObject();
+    if (object.value("id").toString() == id &&
+        object.value("type").toString() == type)
+      return object;
+    for (auto it = object.begin(); it != object.end(); ++it) {
+      const auto control = findDialogControl(it.value(), id, type);
+      if (!control.isEmpty())
+        return control;
+    }
+  } else if (value.isArray()) {
+    for (const auto &child : value.toArray()) {
+      const auto control = findDialogControl(child, id, type);
+      if (!control.isEmpty())
+        return control;
+    }
+  }
+  return {};
+}
+static int sectionTreeEntryCount(const QJsonArray &entries) {
+  int count = 0;
+  for (const auto &value : entries) {
+    if (!value.isObject())
+      return -1;
+    ++count;
+    const auto entry = value.toObject();
+    for (const auto *key : {"children", "entries"}) {
+      if (!entry.contains(QLatin1StringView(key)))
+        continue;
+      if (!entry.value(QLatin1StringView(key)).isArray())
+        return -1;
+      const int nested = sectionTreeEntryCount(
+          entry.value(QLatin1StringView(key)).toArray());
+      if (nested < 0)
+        return -1;
+      count += nested;
+    }
+  }
+  return count;
+}
+static bool uncheckedDialogCheckbox(const QJsonObject &control) {
+  return !control.isEmpty() && control.value("checked").isBool() &&
+      !control.value("checked").toBool();
+}
 static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char *uno) {
   char *raw = document->pClass->getCommandValues(document, uno);
   int size = 0;
@@ -188,6 +235,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     cancelTableOfContentsEditDialog();
     finishTableOfContentsEdit(
         "Table-of-contents edit timed out; unsaved state remains protected");
+  });
+  m_sectionRenameDeadline = new QTimer(this);
+  m_sectionRenameDeadline->setSingleShot(true);
+  connect(m_sectionRenameDeadline, &QTimer::timeout, this, [this] {
+    cancelSectionRenameDialog();
+    finishSectionRename(
+        "Section rename timed out; unsaved state remains protected");
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -1093,6 +1147,139 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionRenameIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (object.value("dialogid") == "EditSectionDialog" &&
+        object.value("jsontype") == "dialog" &&
+        !c->engine->m_sectionRenameResponseSent) {
+      const auto windowId = object.value("id").isDouble()
+          ? object.value("id").toVariant().toULongLong()
+          : 0;
+      bool okResponse = false, cancelResponse = false;
+      for (const auto value : object.value("responses").toArray()) {
+        const auto response = value.toObject();
+        if (response.value("id") == "ok" &&
+            response.value("response").isDouble() &&
+            response.value("response").toInt() == 1)
+          okResponse = true;
+        if (response.value("id") == "cancel" &&
+            response.value("response").isDouble() &&
+            response.value("response").toInt() == 0)
+          cancelResponse = true;
+      }
+      const auto tree = findDialogControl(object, "tree", "treelistbox");
+      const auto currentName = findDialogControl(object, "curname", "edit");
+      const auto link = findDialogControl(object, "link", "checkbox");
+      const auto protect = findDialogControl(object, "protect", "checkbox");
+      const auto withPassword =
+          findDialogControl(object, "withpassword", "checkbox");
+      const auto hide = findDialogControl(object, "hide", "checkbox");
+      const auto condition = findDialogControl(object, "condition", "edit");
+      const auto editableInReadOnly =
+          findDialogControl(object, "editinro", "checkbox");
+      const auto entries = tree.value("entries").toArray();
+      const auto entry = entries.size() == 1 ? entries.first().toObject()
+                                             : QJsonObject();
+      const QString previousName = entry.value("text").toString();
+      const bool ordinarySection =
+          sectionTreeEntryCount(entries) == 1 &&
+          uncheckedDialogCheckbox(link) &&
+          uncheckedDialogCheckbox(protect) &&
+          uncheckedDialogCheckbox(withPassword) &&
+          uncheckedDialogCheckbox(hide) &&
+          condition.value("text").isString() &&
+          condition.value("text").toString().isEmpty() &&
+          uncheckedDialogCheckbox(editableInReadOnly);
+      const bool exactSingleSection =
+          tree.value("enabled").toBool() && entries.size() == 1 &&
+          entry.value("selected").toBool() && !previousName.isEmpty() &&
+          currentName.value("enabled").toBool() &&
+          currentName.value("text").toString() == previousName &&
+          ordinarySection;
+      QString failure;
+      if (!windowId || !okResponse || !cancelResponse ||
+          !findEnabledDialogControl(object, "curname", "edit") ||
+          !c->engine->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                       sendDialogEvent)) {
+        failure =
+            "LibreOffice returned an unsupported section-management dialog contract";
+      } else if (!exactSingleSection) {
+        failure =
+            "This bounded workflow can rename only a document with one ordinary section";
+      } else if (previousName == c->engine->m_sectionRenameRequestedName) {
+        failure = "Enter a different section name";
+      }
+      c->engine->m_sectionRenameWindowId = windowId;
+      c->engine->m_sectionRenamePreviousName = previousName;
+      if (!failure.isEmpty()) {
+        if (!c->engine->m_sectionRenameFinishQueued) {
+          c->engine->m_sectionRenameFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_sectionRenameIntent,
+               failure] {
+                worker->enqueue([worker, epoch, intent, failure] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_sectionRenameIntent != intent)
+                    return;
+                  worker->cancelSectionRenameDialog();
+                  worker->finishSectionRename(failure);
+                });
+              });
+        }
+      } else {
+        c->engine->m_sectionRenameResponseSent = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_sectionRenameIntent, windowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_sectionRenameIntent != intent ||
+                    worker->m_sectionRenameWindowId != windowId ||
+                    !worker->m_document)
+                  return;
+                const QByteArray nameArguments =
+                    QJsonDocument(QJsonObject{
+                        {"id", "curname"}, {"type", "edit"},
+                        {"cmd", "change"},
+                        {"data", worker->m_sectionRenameRequestedName}})
+                        .toJson(QJsonDocument::Compact);
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    nameArguments.constData());
+                const QByteArray okArguments =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    okArguments.constData());
+              });
+            });
+      }
+    } else if (!c->engine->m_sectionRenameFinishQueued &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").isDouble() &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_sectionRenameWindowId &&
+               c->engine->m_sectionRenameResponseSent) {
+      c->engine->m_sectionRenameDialogClosed = true;
+      c->engine->m_sectionRenameFinishQueued = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_sectionRenameIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_sectionRenameIntent == intent)
+                worker->finishSectionRename();
+            });
+          });
+    }
+  }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_tableOfContentsUpdateIntent) {
     const auto result = QJsonDocument::fromJson(
@@ -1348,6 +1535,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertSection")
       c->engine->m_sectionEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:EditRegion")
+      c->engine->m_sectionRenameEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:HyperlinkDialog")
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
@@ -1845,6 +2034,7 @@ void LibreOfficeWorker::close() {
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
   cancelTableOfContentsEditDialog();
+  cancelSectionRenameDialog();
   m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
   m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
@@ -1917,6 +2107,16 @@ void LibreOfficeWorker::close() {
   m_sectionUndoBefore = m_sectionRedoBefore = m_sectionCursorBefore =
       m_sectionSelectionBefore = -1;
   m_sectionParagraphBefore.clear();
+  m_sectionRenameDeadline->stop();
+  m_sectionRenameEnabled = false;
+  m_sectionRenamePreviousName.clear();
+  m_sectionRenameRequestedName.clear();
+  m_sectionRenameIntent = m_sectionRenameWindowId = 0;
+  m_sectionRenameUndoBefore = m_sectionRenameRedoBefore =
+      m_sectionRenameCursorBefore = m_sectionRenameSelectionBefore = -1;
+  m_sectionRenameParagraphBefore.clear();
+  m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
+      m_sectionRenameFinishQueued = false;
   m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
@@ -2269,6 +2469,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Section insertion requires the typed section API");
     return;
   }
+  if (uno == ".uno:EditRegion" || uno == ".uno:EditCurrentRegion") {
+    emit editUnchanged(m_epoch, intent,
+                       "Section management requires the typed section API");
+    return;
+  }
   if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
     emit editUnchanged(m_epoch, intent,
                        "Hyperlink insertion requires the typed hyperlink API");
@@ -2429,7 +2634,8 @@ void LibreOfficeWorker::insertSection(const QString &name,
     reject(error);
     return;
   }
-  if (!m_sectionEnabled || !m_imageViewWritable || m_sectionIntent) {
+  if (!m_sectionEnabled || !m_imageViewWritable || m_sectionIntent ||
+      m_sectionRenameIntent) {
     reject("Section insertion is unavailable in the current native context");
     return;
   }
@@ -2486,6 +2692,15 @@ void LibreOfficeWorker::finishSectionInsertion() {
       emit editUnchanged(
           epoch, intent,
           "LibreOffice rejected section insertion without changing the document");
+  } else {
+    // Core 25.8 does not always publish a fresh EditRegion state callback
+    // after a typed InsertSection dispatch. A confirmed insertion establishes
+    // the same native precondition directly: this writable document now has
+    // a section that Edit Sections can inspect. The dialog contract remains
+    // the final authority and still fails closed for zero/multiple entries.
+    m_sectionRenameEnabled = true;
+    emit callback(epoch, LOK_CALLBACK_STATE_CHANGED,
+                  QByteArrayLiteral(".uno:EditRegion=enabled"));
   }
   m_pendingSectionName.clear();
   m_actualSectionName.clear();
@@ -2496,6 +2711,108 @@ void LibreOfficeWorker::finishSectionInsertion() {
   m_sectionParagraphBefore.clear();
   emit sectionInsertionResult(epoch, intent, requested, actual, inserted,
                               error);
+}
+void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
+                                          quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Section rename rejected before mutation");
+    emit sectionRenameResult(epoch, intent, {}, name, false, reason);
+  };
+  if (const auto error = sectionNameError(name); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  if (epoch != m_epoch || !m_document || !m_sectionRenameEnabled ||
+      !m_imageViewWritable || m_sectionRenameIntent || m_sectionIntent ||
+      m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_formulaObjectIntent || m_insertDocumentIntent) {
+    reject("Section rename is unavailable in the current native context");
+    return;
+  }
+  m_sectionRenamePreviousName.clear();
+  m_sectionRenameRequestedName = name;
+  m_sectionRenameIntent = intent;
+  m_sectionRenameWindowId = 0;
+  m_sectionRenameUndoBefore = historyCount(false);
+  m_sectionRenameRedoBefore = historyCount(true);
+  m_sectionRenameParagraphBefore = paragraphSnapshot();
+  m_sectionRenameCursorBefore =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  m_sectionRenameSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1;
+  m_sectionRenameResponseSent = false;
+  m_sectionRenameDialogClosed = false;
+  m_sectionRenameFinishQueued = false;
+  m_sectionRenameDeadline->start(15000);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:EditRegion",
+                                     nullptr, true);
+}
+void LibreOfficeWorker::cancelSectionRenameDialog() {
+  if (!m_document || !m_sectionRenameWindowId ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray arguments =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(
+      m_document.get(), m_sectionRenameWindowId, arguments.constData());
+}
+void LibreOfficeWorker::finishSectionRename(const QString &failure) {
+  if (!m_sectionRenameIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_sectionRenameIntent;
+  const auto previous = m_sectionRenamePreviousName;
+  const auto requested = m_sectionRenameRequestedName;
+  QString error = failure;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool renamed = m_document && m_sectionRenameResponseSent &&
+      m_sectionRenameDialogClosed && m_sectionRenameUndoBefore >= 0 &&
+      undoAfter == m_sectionRenameUndoBefore + 1 &&
+      m_sectionRenameRedoBefore >= 0 && redoAfter == 0;
+  if (renamed) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Section document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged = !m_sectionRenameResponseSent &&
+        m_sectionRenameUndoBefore >= 0 &&
+        undoAfter == m_sectionRenameUndoBefore &&
+        m_sectionRenameRedoBefore >= 0 &&
+        redoAfter == m_sectionRenameRedoBefore &&
+        paragraphSnapshot() == m_sectionRenameParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_sectionRenameCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_sectionRenameSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected section rename without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected section rename";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm section rename; unsaved state remains protected";
+    }
+  }
+  m_sectionRenameDeadline->stop();
+  m_sectionRenamePreviousName.clear();
+  m_sectionRenameRequestedName.clear();
+  m_sectionRenameIntent = m_sectionRenameWindowId = 0;
+  m_sectionRenameUndoBefore = m_sectionRenameRedoBefore =
+      m_sectionRenameCursorBefore = m_sectionRenameSelectionBefore = -1;
+  m_sectionRenameParagraphBefore.clear();
+  m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
+      m_sectionRenameFinishQueued = false;
+  emit sectionRenameResult(epoch, intent, previous, requested, renamed, error);
+  refreshTextContext();
 }
 QString LibreOfficeWorker::hyperlinkContextError(const QString &expected,
                                                  int cursor, int anchor,

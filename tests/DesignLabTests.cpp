@@ -3327,13 +3327,16 @@ private slots:
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved),
         triggered(commands.get(), &lm::CommandRegistry::triggered),
         finished(session.get(),
-                 &lm::DocumentSession::sectionInsertionFinished);
+                 &lm::DocumentSession::sectionInsertionFinished),
+        renamed(session.get(), &lm::DocumentSession::sectionRenameFinished);
     auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed()) capture("section-failure-" + mode);
       if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
         QMetaObject::invokeMethod(menu, "close");
       if (auto *dialog =
               window->findChild<QObject *>("sectionInsertionDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      if (auto *dialog = window->findChild<QObject *>("sectionRenameDialog"))
         QMetaObject::invokeMethod(dialog, "close");
       session->close(true);
       configure(0, 0, false, false, "en");
@@ -3432,6 +3435,141 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount + 1, 10000);
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
 
+    // Writer's original Format > Sections entry remains the only production
+    // surface for this bounded v1. Mouse and keyboard activation must expose
+    // the typed dialog, not the raw native command.
+    auto *renameAction = commands->get("writer.editSections");
+    QVERIFY(renameAction && renameAction->uno == ".uno:EditRegion" &&
+            !renameAction->checkable && !renameAction->requiresValue);
+    QTRY_VERIFY(renameAction->enabled && session->sectionRenameAvailable());
+    const auto openRenameEntry = [&](QQuickItem *&renameEntry) {
+      if (auto *top = findItem("classic-menu-4"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *format = nullptr;
+        QTRY_VERIFY((format = findItem(
+                         "classic-menu-entry-.uno:FormatMenu")) &&
+                    format->isVisible());
+        pressRenderedButton(format);
+      }
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      renameEntry = nullptr;
+      int renameIndex = -1;
+      for (int i = 0; i < list->property("count").toInt() && renameIndex < 0;
+           ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate =
+            list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() ==
+                             "classic-menu-entry-writer.editSections")
+          renameIndex = i;
+      }
+      QVERIFY(renameIndex >= 0);
+      // currentIndex keeps the delegate alive, but Qt 6.11's offscreen
+      // ListView does not always scroll the final delegate fully above the
+      // popup footer.  Put the last command at the bottom of the actual
+      // viewport before reacquiring and exercising the delegate: changing
+      // contentY may recycle the previous currentItem synchronously.
+      const auto bottomContentY = qMax(
+          0.0, list->property("contentHeight").toDouble() - list->height());
+      renameEntry = nullptr;
+      list->setProperty("contentY", bottomContentY);
+      list->setProperty("currentIndex", renameIndex);
+      QCoreApplication::processEvents();
+      QVERIFY(!window->grabWindow().isNull());
+      QTRY_VERIFY((renameEntry =
+                       list->property("currentItem").value<QQuickItem *>()) &&
+                  renameEntry->objectName() ==
+                      "classic-menu-entry-writer.editSections");
+      QTRY_VERIFY(!list->property("moving").toBool());
+      QTest::qWait(50);
+      const auto item = scriptVariant(renameEntry->property("modelData")).toMap();
+      QCOMPARE(item.value("uno").toString(), QString(".uno:EditRegion"));
+      QCOMPARE(item.value("order").toInt(), 20);
+    };
+    QQuickItem *renameEntry = nullptr;
+    openRenameEntry(renameEntry);
+    auto *renameEntryAccessible =
+        QAccessible::queryAccessibleInterface(renameEntry);
+    QVERIFY(renameEntryAccessible && !renameEntryAccessible->state().disabled);
+    capture("classic-section-rename-entry-" + mode);
+    const auto renameTriggerCount = triggered.size();
+    if (activation == 0) {
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      // ListView delegates use content coordinates. Qt 6.11's offscreen
+      // mapToScene/accessibility rect does not subtract contentY for this
+      // scrolled popup, so address the visible rendered center explicitly.
+      const auto point = list->mapToScene(QPointF(
+          renameEntry->x() + renameEntry->width() / 2,
+          renameEntry->y() - list->property("contentY").toDouble() +
+              renameEntry->height() / 2)).toPoint();
+      QTest::mousePress(window, Qt::LeftButton, {}, point);
+      QTest::qWait(30);
+      QTest::mouseRelease(window, Qt::LeftButton, {}, point);
+    } else {
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      list->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
+    }
+    QTRY_COMPARE(triggered.size(), renameTriggerCount + 1);
+    auto *renameDialog =
+        window->findChild<QObject *>("sectionRenameDialog");
+    QVERIFY(renameDialog);
+    QTRY_VERIFY(renameDialog->property("visible").toBool());
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.editSections"));
+    QCOMPARE(renameDialog->property("title").toString(),
+             language == "zh" ? QStringLiteral("区域")
+                                : QStringLiteral("Sections"));
+    auto *renameField = findItem("sectionRenameName"); QVERIFY(renameField);
+    QTRY_VERIFY(renameField->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(renameField);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("新区域名称")
+                                : QStringLiteral("New section name"));
+    auto *renameExplanation = findItem("sectionRenameExplanation");
+    QVERIFY(renameExplanation);
+    QCOMPARE(
+        renameExplanation->property("text").toString(),
+        language == "zh"
+            ? QStringLiteral(
+                  "此受限工作流仅在 LibreOffice 报告文档恰好包含一个普通区域时重命名。"
+                  "包含多个区域或不受支持区域配置的文档将保持不变。")
+            : QStringLiteral(
+                  "This bounded workflow renames a document only when "
+                  "LibreOffice reports exactly one ordinary section. "
+                  "Documents with multiple or unsupported section "
+                  "configurations remain unchanged."));
+    const auto renamedName = QStringLiteral("UI Renamed Section 中文 ") + mode;
+    QGuiApplication::clipboard()->setText(renamedName);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(renameField->property("text").toString(), renamedName);
+    auto *renameAccept = findItem("sectionRenameAccept"); QVERIFY(renameAccept);
+    accessible = QAccessible::queryAccessibleInterface(renameAccept);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("重命名文档区域")
+                                : QStringLiteral("Rename document section"));
+    capture("classic-section-rename-dialog-" + mode);
+    const auto renameCount = renamed.size();
+    if (activation == 0)
+      pressRenderedButton(renameAccept);
+    else
+      QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(renamed.size(), renameCount + 1, 20000);
+    QVERIFY2(renamed.last()[3].toBool(),
+             qPrintable(renamed.last()[4].toString()));
+    QCOMPARE(renamed.last()[1].toString(), name);
+    QCOMPARE(renamed.last()[2].toString(), renamedName);
+    QTRY_VERIFY(!renameDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-section-renamed-" + mode);
+    const auto renameSaveCount = saved.size(); session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), renameSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
     if (activation == 1) {
       // Deferred menu dispatch remains bound to the document epoch that
       // opened the popup; a later document cannot inherit the action.
@@ -3457,13 +3595,31 @@ private slots:
       session->open(QUrl::fromLocalFile(readonly));
       QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
       QTRY_VERIFY(!action->enabled);
-      openEntry(entry); QVERIFY(!entry->isEnabled());
+      QTRY_VERIFY(!renameAction->enabled);
+      openEntry(entry); QVERIFY(entry); QVERIFY(!entry->isEnabled());
       entryAccessible = QAccessible::queryAccessibleInterface(entry);
       QVERIFY(entryAccessible && entryAccessible->state().disabled);
       auto *list = findItem("classicMenuEntries"); QVERIFY(list);
       list->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
       QTest::keyClick(window, Qt::Key_Space);
       QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      // A disabled entry intentionally leaves the Insert popup open. Close it
+      // before exercising Format > Sections; otherwise the first Format click
+      // only dismisses the existing popup and a recycled ListView delegate can
+      // leave the test holding a stale QQuickItem pointer.
+      auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+      QVERIFY(menu);
+      QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+      QTRY_VERIFY(!menu->property("visible").toBool());
+      entry = nullptr;
+      renameEntry = nullptr;
+      openRenameEntry(renameEntry); QVERIFY(renameEntry);
+      QVERIFY(!renameEntry->isEnabled());
+      renameEntryAccessible = QAccessible::queryAccessibleInterface(renameEntry);
+      QVERIFY(renameEntryAccessible && renameEntryAccessible->state().disabled);
+      auto *renameList = findItem("classicMenuEntries"); QVERIFY(renameList);
+      renameList->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
+      QVERIFY(!renameDialog->property("visible").toBool() && !session->dirty());
       QCOMPARE(bytes(readonly), readonlyBytes);
       capture("classic-section-readonly");
     }

@@ -55,6 +55,38 @@ QString localizedSectionError(const QString &error) {
           "LibreOffice did not confirm one inserted section; unsaved state remains protected"),
       QT_TRANSLATE_NOOP(
           "SectionActions", "Section insertion rejected before mutation"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions", "Section rename rejected before mutation"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section rename rejected before mutation: stale document"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "The document changed before the section was renamed"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section rename is unavailable in the current native context"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "This bounded workflow can rename only a document with one ordinary section"),
+      QT_TRANSLATE_NOOP("SectionActions", "Enter a different section name"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice returned an unsupported section-management dialog contract"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice rejected section rename without changing the document"),
+      QT_TRANSLATE_NOOP("SectionActions",
+                        "LibreOffice rejected section rename"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice did not confirm section rename; unsaved state remains protected"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section document context disappeared; unsaved state remains protected"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section rename timed out; unsaved state remains protected"),
   };
   for (const auto *source : known)
     if (error == QLatin1StringView(source))

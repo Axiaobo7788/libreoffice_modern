@@ -168,6 +168,10 @@ QString DocumentSession::localizedTableOfContentsEditError(
     return tr("Table-of-contents edit timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedSectionRenameError(
+    const QString &message) const {
+  return localizedSectionError(message);
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_pageDeadline = new QTimer(this);
@@ -411,6 +415,30 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit tableOfContentsEditFinished(epoch, generation, title, false,
                                     m_tableOfContentsEditError);
+  });
+  m_sectionRenameDeadline = new QTimer(this);
+  m_sectionRenameDeadline->setSingleShot(true);
+  connect(m_sectionRenameDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSectionRenameIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto name = m_pendingSectionRenameName;
+    m_pendingSectionRenameIntent = 0;
+    m_pendingSectionRenameName.clear();
+    m_sectionRenameBlocked = true;
+    // The helper owns a later operation deadline.  A request can therefore
+    // still be queued or have an open native dialog when this UI deadline
+    // expires.  Quarantine the entire session before releasing the visible
+    // pending state: reopening goes through the bounded stop/restart path and
+    // cannot race a late rename with Save or another edit.
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    m_sectionRenameError = m_error = localizedSectionRenameError(
+        "Section rename timed out; unsaved state remains protected");
+    emit changed();
+    emit sectionRenameFinished(epoch, {}, name, false, m_sectionRenameError);
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -765,6 +793,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingSectionIntent = 0;
             m_pendingSectionName.clear();
             m_sectionError = error;
+            const auto sectionRenameIntent = m_pendingSectionRenameIntent;
+            const auto sectionRenameName = m_pendingSectionRenameName;
+            m_sectionRenameDeadline->stop();
+            m_sectionRenameEnabled = false;
+            m_pendingSectionRenameIntent = 0;
+            m_pendingSectionRenameName.clear();
+            m_sectionRenameBlocked = true;
+            m_sectionRenameError = error;
             const auto hyperlinkIntent = m_pendingHyperlinkIntent;
             const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
             const auto hyperlinkText = m_pendingHyperlinkText;
@@ -1032,6 +1068,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (sectionIntent)
               emit sectionInsertionFinished(epoch, sectionName, {}, false,
                                             error);
+            if (sectionRenameIntent)
+              emit sectionRenameFinished(epoch, {}, sectionRenameName, false,
+                                         error);
             if (hyperlinkIntent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
@@ -1363,6 +1402,64 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit sectionInsertionFinished(epoch, requestedName, actualName,
                                           inserted && valid, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::sectionRenameResult, this,
+          [this](quint64 epoch, quint64 intent,
+                 const QString &previousName, const QString &requestedName,
+                 bool renamed, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingSectionRenameIntent ||
+                requestedName != m_pendingSectionRenameName)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((renamed && error.isEmpty() &&
+                  sectionNameError(previousName).isEmpty() &&
+                  previousName != requestedName) ||
+                 (!renamed && !error.isEmpty()));
+            const QString problem = valid
+                ? localizedSectionRenameError(error)
+                : tr("Malformed section rename result");
+            const bool accepted = renamed && valid;
+            const bool protocolRequiresReopen =
+                !valid ||
+                error == QStringLiteral(
+                    "LibreOffice returned an unsupported section-management dialog contract") ||
+                error == QStringLiteral(
+                    "LibreOffice did not confirm section rename; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "Section document context disappeared; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "Section rename timed out; unsaved state remains protected");
+            m_sectionRenameDeadline->stop();
+            m_pendingSectionRenameIntent = 0;
+            m_pendingSectionRenameName.clear();
+            m_sectionRenameError = m_error = problem;
+            // Protocol state is derived from the canonical worker payload,
+            // never from translated display text.  An unresolved edit intent
+            // also keeps retry blocked even for an unfamiliar future error.
+            m_sectionRenameBlocked = !accepted &&
+                (protocolRequiresReopen || m_unconfirmedEdits.contains(intent));
+            if (m_sectionRenameBlocked) {
+              // The native dialog may already have accepted a mutation even
+              // when its close/history receipt is missing or malformed. Stop
+              // all document use until a bounded helper restart establishes a
+              // new epoch; a rename-only block would still permit Save or a
+              // later edit to race a delayed native completion.
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            } else if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            }
+            emit changed();
+            emit sectionRenameFinished(epoch, previousName, requestedName,
+                                       accepted, problem);
           });
   connect(m_engine, &LibreOfficeEngine::hyperlinkInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -2360,6 +2457,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedTableOfContentsRemovalError(reason)
                 : intent == m_pendingTableOfContentsEditIntent
                 ? localizedTableOfContentsEditError(reason)
+                : intent == m_pendingSectionRenameIntent
+                ? localizedSectionRenameError(reason)
                 : intent == m_pendingSectionIntent
                 ? localizedSectionError(reason)
                 : reason;
@@ -2371,6 +2470,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_bookmarkError = m_error = reason;
             if (intent == m_pendingSectionIntent)
               m_sectionError = m_error = displayReason;
+            if (intent == m_pendingSectionRenameIntent)
+              m_sectionRenameError = m_error = displayReason;
             if (intent == m_pendingHyperlinkIntent)
               m_hyperlinkError = m_error = reason;
             if (intent == m_pendingReferenceIntent)
@@ -2724,7 +2825,8 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     m_restartCreateWriter = false;
     return;
   }
-  const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
+  const bool recovering = m_recoveryRequired || m_lifecycle == Crashed ||
+      m_lifecycle == TimedOut;
   if (recovering) {
     // A timeout can leave the old helper alive or stopped. Reuse the bounded
     // stop/restart path; sending Open to that old socket is not recovery.
@@ -2758,7 +2860,8 @@ void DocumentSession::createWriter(bool discardChanges) {
     m_restartCreateWriter = true;
     return;
   }
-  const bool recovering = m_lifecycle == Crashed || m_lifecycle == TimedOut;
+  const bool recovering = m_recoveryRequired || m_lifecycle == Crashed ||
+      m_lifecycle == TimedOut;
   if (recovering) {
     stop(true);
     m_restartAfterStop.clear();
@@ -2782,6 +2885,14 @@ void DocumentSession::createWriter(bool discardChanges) {
 void DocumentSession::close(bool discardChanges) {
   if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
     emit protectedAction("close", {});
+    return;
+  }
+  if (m_recoveryRequired || m_lifecycle == Crashed ||
+      m_lifecycle == TimedOut) {
+    // A timed-out native operation may still own a live or stopped helper.
+    // Use bounded transport teardown instead of queueing an ordinary Close
+    // behind that unknown operation.
+    stop(discardChanges);
     return;
   }
   m_restartAfterStop.clear();
@@ -2846,6 +2957,11 @@ void DocumentSession::resetDocument() {
   m_sectionEnabled = m_sectionPending = m_sectionBlocked = false;
   m_pendingSectionIntent = 0;
   m_pendingSectionName.clear(); m_sectionError.clear();
+  m_sectionRenameDeadline->stop();
+  m_sectionRenameEnabled = m_sectionRenameBlocked = false;
+  m_pendingSectionRenameIntent = 0;
+  m_pendingSectionRenameName.clear();
+  m_sectionRenameError.clear();
   m_hyperlinkEnabled = m_hyperlinkPending = m_hyperlinkBlocked = false;
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
@@ -3281,6 +3397,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (sectionRenamePending()) {
+    m_error = tr(
+        "Wait for section rename to finish before another document action");
+    emit changed();
+    return;
+  }
   if (formulaObjectPending()) {
     m_error =
         "Wait for Formula Object insertion to finish before another document action";
@@ -3435,6 +3557,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   if (uno == ".uno:InsertSection") {
     m_error = tr("Section insertion requires the typed section API");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:EditRegion" || uno == ".uno:EditCurrentRegion") {
+    m_error = tr("Section management requires the typed section API");
     emit changed();
     return;
   }
@@ -5084,6 +5211,50 @@ bool DocumentSession::insertSection(const QString &name,
   });
   return true;
 }
+bool DocumentSession::renameOnlySection(const QString &name,
+                                        quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_sectionRenameError = m_error = localizedSectionRenameError(reason);
+    emit changed();
+    return false;
+  };
+  if (const auto error = sectionNameError(name); !error.isEmpty())
+    return reject(error);
+  if (expectedEpoch != m_epoch || !sectionRenameAvailable())
+    return reject(
+        "Section rename is unavailable in the current native context");
+  const auto epoch = m_epoch;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingSectionRenameIntent = reservation;
+  m_pendingSectionRenameName = name;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSectionRenameIntent != reservation)
+    return false;
+  m_pendingSectionRenameIntent = intent;
+  m_sectionRenameError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || intent != m_pendingSectionRenameIntent ||
+      !m_ready || m_readOnly || !m_sectionRenameEnabled) {
+    if (epoch == m_epoch && intent == m_pendingSectionRenameIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingSectionRenameIntent = 0;
+      m_pendingSectionRenameName.clear();
+      m_sectionRenameError = m_error = localizedSectionRenameError(
+          "The document changed before the section was renamed");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      emit changed();
+    }
+    return false;
+  }
+  m_sectionRenameDeadline->start(16000);
+  QMetaObject::invokeMethod(m_engine, [this, name, epoch, intent] {
+    m_engine->renameOnlySection(name, epoch, intent);
+  });
+  return true;
+}
 bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
                                       quint64 expectedEpoch,
                                       quint64 expectedContextGeneration) {
@@ -5761,6 +5932,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject(tr("Wait for table-of-contents edit to finish before PDF export"));
     return;
   }
+  if (sectionRenamePending()) {
+    reject(tr("Wait for section rename to finish before PDF export"));
+    return;
+  }
   if (formulaObjectPending()) {
     reject("Wait for Formula Object insertion to finish before PDF export");
     return;
@@ -5824,6 +5999,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (sectionRenamePending()) {
+    m_error = tr("Wait for section rename to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (formulaObjectPending()) {
     m_error = "Wait for Formula Object insertion to finish before saving";
     emit changed();
@@ -5874,6 +6055,12 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (tableOfContentsEditPending()) {
     m_error = tr("Wait for table-of-contents edit to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (sectionRenamePending()) {
+    m_error = tr("Wait for section rename to finish before saving");
     emit changed();
     emit saved(false);
     return;
@@ -6042,6 +6229,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertSection") { m_sectionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:EditRegion") { m_sectionRenameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

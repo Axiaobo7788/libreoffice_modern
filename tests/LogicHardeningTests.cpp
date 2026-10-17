@@ -411,6 +411,165 @@ private slots:
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), original);
   }
+  void sectionRenameAmbiguousResultQuarantinesSession_data() {
+    QTest::addColumn<bool>("renamed");
+    QTest::addColumn<QString>("previousName");
+    QTest::addColumn<QString>("error");
+    QTest::newRow("malformed-success")
+        << true << QStringLiteral("Requested Section") << QString();
+    QTest::newRow("worker-timeout")
+        << false << QString()
+        << QStringLiteral(
+               "Section rename timed out; unsaved state remains protected");
+  }
+  void sectionRenameAmbiguousResultQuarantinesSession() {
+    QFETCH(bool, renamed);
+    QFETCH(QString, previousName);
+    QFETCH(QString, error);
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("mixed script formatting.odt"));
+    const auto url = session->documentUrl();
+    QFile file(url.toLocalFile());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto diskBytes = file.readAll();
+    file.close();
+    const auto oldPid = session->engineProcessId();
+    const auto epoch = session->documentEpoch();
+    const auto requested = QStringLiteral("Requested Section");
+    const auto intent = session->markEdited();
+    session->m_pendingSectionRenameIntent = intent;
+    session->m_pendingSectionRenameName = requested;
+    session->m_sectionRenameDeadline->start(60000);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::sectionRenameFinished),
+        saved(session.get(), &lm::DocumentSession::saved);
+
+    // Deterministic transport fault: accepted-looking malformed success and a
+    // worker timeout are both inconclusive mutation boundaries. Neither may
+    // leave Save or later commands available on the same helper.
+    emit session->m_engine->sectionRenameResult(
+        epoch, intent, previousName, requested, renamed, error);
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(session->m_sectionRenameBlocked);
+    QVERIFY(!session->sectionRenamePending() &&
+            !session->sectionRenameAvailable());
+    const auto saveCount = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->recoveryRequired() && !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+    session->close(true);
+  }
+  void sectionRenameTimeoutQuarantinesLateWorker() {
+#ifdef Q_OS_UNIX
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("mixed script formatting.odt"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    QTRY_VERIFY(session->sectionInsertionAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::sectionInsertionFinished),
+        finished(session.get(), &lm::DocumentSession::sectionRenameFinished),
+        saved(session.get(), &lm::DocumentSession::saved),
+        commands(session.get(), &lm::DocumentSession::commandResult),
+        rawResult(session->m_engine,
+                  &lm::LibreOfficeEngine::sectionRenameResult);
+    const auto originalName = QStringLiteral("Timeout Section 中文");
+    QVERIFY(session->insertSection(originalName, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 10000);
+    QVERIFY2(inserted.last()[3].toBool(),
+             qPrintable(inserted.last()[4].toString()));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto url = session->documentUrl();
+    QFile file(url.toLocalFile());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto diskBytes = file.readAll();
+    file.close();
+
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto cleanup = qScopeGuard([this, oldPid] {
+      if (session && session->engineProcessId() == oldPid) {
+        ::kill(oldPid, SIGCONT);
+        ::kill(oldPid, SIGKILL);
+      }
+    });
+    const auto epoch = session->documentEpoch();
+    const auto requested = QStringLiteral("Late Rename Must Be Quarantined");
+    QVERIFY(session->renameOnlySection(requested, epoch));
+    const auto intent = session->m_pendingSectionRenameIntent;
+    QVERIFY(intent && session->sectionRenamePending());
+    // Exercise the real application timeout handler without spending the
+    // production 16-second budget.  The stopped helper cannot have completed.
+    session->m_sectionRenameDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 2000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("timed out"));
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(!session->sectionRenamePending());
+
+    const auto savedBefore = saved.size();
+    const auto commandsBefore = commands.size();
+    session->save();
+    QCOMPARE(saved.size(), savedBefore + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    session->command(".uno:Undo");
+    session->command(".uno:Redo");
+    session->paste("must not dispatch while quarantined");
+    QTest::qWait(50);
+    QCOMPARE(commands.size(), commandsBefore);
+    QVERIFY(!session->renameOnlySection(QStringLiteral("second"), epoch));
+
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(rawResult.size(), 1, 20000);
+    QCOMPARE(rawResult.last()[0].toULongLong(), epoch);
+    QCOMPARE(rawResult.last()[1].toULongLong(), intent);
+    QCOMPARE(rawResult.last()[3].toString(), requested);
+    QVERIFY2(rawResult.last()[4].toBool(),
+             qPrintable(rawResult.last()[5].toString()));
+    QTest::qWait(100);
+    QCOMPARE(finished.size(), 1); // Late result is not a second UI receipt.
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->recoveryRequired() && !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+    cleanup.dismiss();
+    session->close(true);
+#else
+    QSKIP("Actual helper delay/recovery signals require Unix");
+#endif
+  }
   void initTestCase() {
     auto config = lm::RuntimeConfig::discover();
     config.profile = work.path() + "/profile";

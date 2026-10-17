@@ -452,6 +452,18 @@ void LibreOfficeEngine::insertSection(const QString &name, const QString &text,
        {{"name", name}, {"text", text}, {"cursor", cursor},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::renameOnlySection(const QString &name, quint64 epoch,
+                                          quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Section rename rejected before mutation: stale document");
+    emit sectionRenameResult(epoch, intent, {}, name, false,
+                             "The document changed before the section was renamed");
+    return;
+  }
+  send(Message::RenameOnlySection,
+       {{"name", name}, {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertHyperlink(const QString &text, const QString &url,
                                         const QString &expectedText, int cursor,
                                         int anchor, quint64 contextGeneration,
@@ -1043,6 +1055,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                 p.value("actualName").toString(),
                                 p.value("inserted").toBool(),
                                 p.value("error").toString());
+    break;
+  case Message::SectionRenameResult:
+    emit sectionRenameResult(epoch, p.value("intent").toULongLong(),
+                             p.value("previousName").toString(),
+                             p.value("requestedName").toString(),
+                             p.value("renamed").toBool(),
+                             p.value("error").toString());
     break;
   case Message::HyperlinkInsertionResult:
     emit hyperlinkInsertionResult(epoch, p.value("intent").toULongLong(),

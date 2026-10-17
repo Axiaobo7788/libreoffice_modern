@@ -61,6 +61,7 @@ signals:
   void createParagraphStyleRequested();
   void insertBookmarkRequested();
   void insertSectionRequested();
+  void editSectionsRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();
   void insertSpecialCharacterRequested();
