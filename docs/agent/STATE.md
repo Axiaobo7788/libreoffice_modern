@@ -22,6 +22,24 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
+最新验证应用 source：`c6f75d2f69d07c70566bbf2696894236ed76e0eb`；产品实现提交为
+`8fef2709aeb9f58b36bb2001032f7b39d9015ccb`，后继两笔只同步 FileDialog 的目录记忆与虚拟化测试。
+官方 Insert > `Text from File...` 的 `.uno:InsertDoc` 已接入 bounded ODT import v1：只接受不超过
+32 MiB 的本地 ODT，以 SHA-256、stored `mimetype`、current epoch/native text context/edit intent 和
+private snapshot 双层约束；官方 `Name:string` 被证实，`Filter` 留给 Writer 自行识别。真实内容插入、单步
+Undo/Redo、dirty、save/reopen、readonly、source TOCTOU、stale context、helper disconnect/restart、原
+Classic mouse/keyboard/focus/Accessible 与 English/`zh_CN` 错误状态均已闭合。
+
+产品 source 的注册 CTest **22/23**（1144.32s）；Architecture Runtime、Foundation、Writer Formatting
+等 22 suite 全部通过，Design Lab 同时保留长期 PARKED/HUMAN Save As picker 和本次新用例的
+ListView 虚拟化负例。后者不改产品，通过 FolderListModel `fileName` role 定位并滚动真实 delegate 后，
+exact `c6f75d2` 的 qualified DPR1/DPR2 各 **132/132**、各 633 captures、零 QML warning。直接写已打开
+FileDialog `currentFolder` 触发 Qt 6.11.2 SIGSEGV 的失败也保留，没有作为修复。最新验证记录：
+`.local/insert-doc-preflight-2026-10-17/exact-c6f75d2/verification.json`（SHA256
+`c04f886c769c331bf8b9125daf02c6c89fb61b470c8b630c66b6c7035ab86340`）。DOCX/plain text/filter choice、
+linked sections、复杂/保护上下文与 Human Classic 视觉验收为 **DEFERRED**；完整 content import、Classic、
+Writer 继续 **PARTIAL**。hosted exact-head CI 在状态提交 push 前 **NOT RUN**。
+
 最新验证应用 source：`a2f06779f12f04f6172d1d9bb9b3138cd03dd597`。官方 Standard order 22 / Format
 menu order 4 的 `.uno:FormatPaintbrush` 已接入 typed one-shot Clone Formatting v1：使用固定
 `PersistentCopy:boolean=false`、native boolean state、current epoch 与 edit intent/history fence；真实
@@ -302,15 +320,20 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer content import becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL）。**
+
+**刚完成 Milestone：Writer content import becomes genuinely usable（bounded ODT machine v1 / complete
+PARTIAL）。** `.uno:InsertDoc` 的官方 `Name:string`、私有 snapshot、安全输入边界、真实 content/history/
+save/readonly/helper 和原 Classic 入口已经闭合普通 ODT 路径。DOCX/plain text/filter choice、linked sections
+和复杂上下文是后续高级范围，不用同一 Feature 的 70→90 阻塞新的 0→70 能力。重新比较 READY 后，最高
+价值方向是官方 Standard/Tools 的 `.uno:SpellOnline` automatic spellcheck contract preflight：先用固定
+25.8.3.2 source、manifest-bound runtime 和受控拼写错误文档确认 native checked state、词典可用性、实际
+拼写标记、readonly/history/dirty 与 helper restart；不能用静态词表或 QML fixture 冒充 Writer 拼写结果。
 
 **刚完成 Feature：Clone Formatting one-shot bounded v1 DONE。** 一次激活、真实目标应用、原生状态、
 history/save/readonly/helper 和原 Classic 入口已经闭合普通用户路径；persistent double-click 与高级上下文
 是 90→95 的 **DEFERRED**，不继续阻塞新的 0→70 能力。Formatting transfer 完整范围保持 PARTIAL，
-但当前 common v1 已退出。下一最高 machine-actionable READY 是官方 Insert menu order 10 的
-`.uno:InsertDoc` / `Text from File...` contract preflight：先用固定 25.8.3.2 source 与 pinned runtime 固定
-typed file identity、current caret/context、history/dirty、save/reopen、readonly 和 helper failure 契约；
-未确认参数或 file-picker 边界不得猜测。它比继续深挖 persistent paintbrush 更直接增加常用内容导入能力。
+当前 common v1 已退出。
 
 **刚完成 Product Batch：common clipboard editing bounded machine v1 DONE。** 原有 rich Paste 与本次
 Paste Unformatted Text 已组成普通 Writer clipboard 工作流；真实 plain/rich source、Undo/Redo、dirty、
@@ -832,8 +855,9 @@ Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker�
 bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Formatting Marks 又以
 source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary paragraph layout typed contract，
 避免在相邻 view toggle 上形成 easy-task bias。Paragraph layout preflight 已因 current/mixed state 缺失
-PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 也已
-闭合，当前转向 `.uno:InsertDoc` / Text from File content-import contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
+`.uno:InsertDoc` bounded ODT import v1 也已闭合，当前转向 `.uno:SpellOnline` automatic spellcheck
+contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
