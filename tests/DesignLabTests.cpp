@@ -5228,12 +5228,11 @@ private slots:
       QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
       QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
       QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
-      // "Through" also matches the disabled "Strikethrough" result. Choose
-      // the actual rendered second row; Return must not assume search ranking.
+      // "Through" also matches the disabled "Strikethrough" result. Exact
+      // labels rank first so Return activates the intended enabled command.
       auto *palette=window->findChild<QObject *>("commandPalette");QVERIFY(palette);
       auto *list=palette->property("commandList").value<QQuickItem *>();QVERIFY(list);
-      QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),QString("palette-writer.strikeout"));
-      QTest::keyClick(window,Qt::Key_Down);QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"palette-"+id);
+      QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"palette-"+id);
       QTest::keyClick(window,Qt::Key_Return);
     }
     QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,n),10000); QTRY_VERIFY(document->hasActiveFocus());
