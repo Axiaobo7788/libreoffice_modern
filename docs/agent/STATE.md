@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-17**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-18**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `4d66f4a38eb0f9726992ee3d316052be84b6d099` |
+| origin/main | `8f4f3c16864f962188485513d62f16e928190990` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,23 +22,29 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`4d05f4f42847f414bdb3ea4500ac34054419ae4a`。它将官方 Insert >
-`Section...` 的 `.uno:InsertSection` 接入有界 named ordinary-section typed API：固定
-`RegionName:string`，以 current epoch、原生 paragraph/caret/collapsed-selection、readonly、edit intent
-和 exact history fence 双层约束；raw UNO、stale/late、重复请求及 helper disconnect/restart 均 fail closed。
-真实 ODT 已验证插入、单步 Undo/Redo、dirty、保存重开与 readonly bytes 不变；独立 ODF oracle 证明
-insert/redo 存在目标 `text:section`，undo/readonly 不存在。原 Classic 菜单 order 9 的 mouse/Return、focus、
-Accessible、English/`zh_CN` 与 DPR2 均已闭合。
+最新验证应用 source：`36756e01391973c57d5bb395fe950d3b25891f51`；Section Rename 产品实现为
+`7fc315cba13cbdbd9c4ce2b915f5d66e8707f6c0`，后继仅修复 CTest 中两个 Wayland table suite 的共享会话锁注册。
+它在 `4d05f4f` 的 named ordinary-section insertion 上，把官方 Format 菜单 order 20 的
+`.uno:EditRegion` 接到 bounded exact-one ordinary-section rename API。只有 pinned runtime 返回 exact
+`EditSectionDialog`、唯一 selected tree entry、匹配 `curname`、受支持的未链接/未保护/未隐藏/无条件属性和
+numeric OK/Cancel response 时才发送 native rename；exact close 与 Undo `+1`/Redo `0` 才确认 mutation。
+same-name no-op、multiple/protected/hidden/conditional/nested、readonly、stale epoch、helper crash/restart、
+malformed result、worker/application timeout 和 late result 均有 fail-closed 边界；歧义结果会隔离整个会话、保留
+dirty unknown，直到新 helper 恢复。
 
-exact-source 定向 Formatting **6/6**、Design Lab DPR2 **4/4**、Shared Core Smoke **11/11**；注册
-CTest **22/23**，唯一失败仍是长期 PARKED/HUMAN 的 Qt Quick Save As picker。忽略证据索引
-`.local/section-feature-4d05f4f/verification.json`（SHA256
-`e79ec678cdf53e45f6e6b54950c0c80f66c203fa67131542c1a4b1716f2ae0ab`）保留首次遗漏 runtime 的
-harness 失败和在已有 section 内 native disabled 的错误测试假设。linked/protected/hidden/conditional/columns、
-完整 Sections 管理和 Human Classic 视觉验收保持 **DEFERRED/PARTIAL**；hosted exact-head CI 在状态提交
-push 前 **NOT RUN**。
+exact-source Writer Formatting **118/118**（其中 Section 证据定向 **8/8**）、Shared Core Smoke
+**11/11**、注册 CTest **22/23**；仅失败为相同的长期 PARKED/HUMAN Qt Quick Save As
+post-Ready `profile.odt` 回落。串行 DPR2 Design Lab **140/141**（474.41s）也只复现该指纹，
+其余生成 658 张 PNG；销毁期 pending-item warning 与 staged runtime `libcurl` warning 继续保留。
+真实 ODT baseline/applied/undo/redo/reopened 及原 Classic mouse/Return/focus/Accessible/en/`zh_CN`
+均有 exact-source 证据。
+最新验证记录：`.local/section-rename-feature/exact-36756e0/verification.json`
+（SHA256 `8735e6ce4ba6fafc1dd7e669ae242ca2b4425aaae61e12a5a7addeea533c1d28`）同时保留漏锁的非合格
+CTest 候选与过长 XDG runtime socket 路径的 rejected runner 证据。linked 真实 fixture、column metadata、
+多 Section 目标选择/删除/options 和 Human Classic 视觉验收保持 **NOT RUN/PARTIAL**；hosted
+exact-head CI 在状态提交 push 前 **NOT RUN**。
 
-最新验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
+历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
 闭合 current epoch/context、readonly、raw/stale/duplicate rejection、timeout/late、helper restart、
 Undo/Redo、dirty、save/reopen、ODF title oracle 以及原 Classic mouse/keyboard/focus/Accessible。内容等同
@@ -47,13 +53,13 @@ Undo/Redo、dirty、save/reopen、ODF title oracle 以及原 Classic mouse/keybo
 排除该单项的 exact-source DPR1/DPR2 Design Lab 各 **138/138**、各 644 captures、零 report QML
 warning。一次不完整 DPR2 fixture 失败、一次 QtTest selector 语法失败、已登记
 `DelegateModel::cancel`/销毁 pending-item warning 与 Save As 失败均继续保留，没有被后来 PASS 覆盖。
-最新验证记录：`.local/toc-edit-feature/exact-aee417b/verification.json`（SHA256
+历史 checkpoint 验证记录：`.local/toc-edit-feature/exact-aee417b/verification.json`（SHA256
 `2af4bd4a8da9b8f052425723fbb280fcd5ee077ca249ca696f09fda0c5f50081`）。固定 Reviewer 通道在文件选择前
 失去 Chrome 控制连接，没有发送消息/图片，因此本 Product Batch 为 **REVIEW_PENDING**。
 完整 index management / Classic / Writer 仍 **PARTIAL**；exact-head hosted CI 在本状态提交 push 前
 **NOT RUN**。
 
-最新验证应用 source：`ea8b4618b838147adbe5c921b461a4519ee02bb1`；产品实现为
+历史 checkpoint 验证应用 source：`ea8b4618b838147adbe5c921b461a4519ee02bb1`；产品实现为
 `aab1307ce8a10f29f251c3b37fb4758ae9b42b81`，相邻 command-palette 精确匹配排序修复为
 `3ac8fe1e4195c8e99731244bb19bdfd858431d49`；其中应用实现 source 为
 `00c97de42454da0ce8dcd2f3981ffca0dd1f1d04`。官方 current-TOC context menu 的无参数
@@ -71,13 +77,13 @@ palette 排序旧预期及其后续 picker 污染；在 test-only `ea8b461` 重�
 图片覆盖 mouse、keyboard 与 readonly；Shared Core Smoke **VERIFIED**（Foundation 5/5、Validation 3/3、
 Design 3/3）。首次 DPR2 漏传 fixture 与第二次误选非多页 fixture 的失败日志均保留；第三次使用受控多页
 fixture 后通过，没有覆盖前两次负证据。
-`DelegateModel::cancel` 销毁期 warning 继续保留，不能声称 warning-free。最新验证记录：
+`DelegateModel::cancel` 销毁期 warning 继续保留，不能声称 warning-free。历史 checkpoint 验证记录：
 `.local/toc-removal-feature/exact-ea8b461/verification.json`（SHA256
 `29289b4eb6a2f67a0e47b70f42c24e12707762eac36b9d41ff8b2eda0a6a00c8`）。完整 index
 management / Classic / Writer 继续 **PARTIAL**；hosted exact-head CI 在本状态提交 push 前
 **NOT RUN**。
 
-最新验证应用 source：`ad4c28ab99cba87c02fd482bd6e871528f7f0ae7`。它将官方
+历史 checkpoint 验证应用 source：`ad4c28ab99cba87c02fd482bd6e871528f7f0ae7`。它将官方
 Tools > Update > Update Index 的无参数 `.uno:UpdateCurIndex` 接入 typed current-TOC API；
 只有 current epoch/context、可写 collapsed native cursor、observed enabled 与 exact Undo `+1`
 共同成立才确认更新。真实 stale TOC 已验证 Gamma→Delta、Undo/Redo、dirty、
@@ -91,14 +97,14 @@ save/reopen、readonly、raw/stale/duplicate reject、helper kill/restart 与 ti
 DPR1/DPR2 Design Lab 各 **134/134**、各 636 captures；两轮都保留已登记的
 `DelegateModel` 销毁期 warning。Shared Core Smoke **VERIFIED**。commit 后重新 configure
 的 exact-source Formatting **5/5**、i18n/Classic 定向 Design Lab **5/5**，三张 TOC 图片
-report 的 source 为 `ad4c28a`。最新验证记录：
+report 的 source 为 `ad4c28a`。历史 checkpoint 验证记录：
 `.local/toc-update-preflight-2026-10-17/exact-ad4c28a/verification.json`（SHA256
 `83c79bdf41adc7f37d8609979902ba638cf611830e278c7bf277c3955f7a81df`）。原生 probe 在
 poll callback 外销毁 document 的两次 core dump、首次缺 fixture 的操作失败、Save As 与
 DelegateModel 负例都未被后续 PASS 覆盖。完整 index management / Classic / Writer 继续
 **PARTIAL**；hosted exact-head CI 在本状态提交 push 前 **NOT RUN**。
 
-最新验证应用 source：`c6f75d2f69d07c70566bbf2696894236ed76e0eb`；产品实现提交为
+历史 checkpoint 验证应用 source：`c6f75d2f69d07c70566bbf2696894236ed76e0eb`；产品实现提交为
 `8fef2709aeb9f58b36bb2001032f7b39d9015ccb`，后继两笔只同步 FileDialog 的目录记忆与虚拟化测试。
 官方 Insert > `Text from File...` 的 `.uno:InsertDoc` 已接入 bounded ODT import v1：只接受不超过
 32 MiB 的本地 ODT，以 SHA-256、stored `mimetype`、current epoch/native text context/edit intent 和
@@ -110,14 +116,14 @@ Classic mouse/keyboard/focus/Accessible 与 English/`zh_CN` 错误状态均已�
 等 22 suite 全部通过，Design Lab 同时保留长期 PARKED/HUMAN Save As picker 和本次新用例的
 ListView 虚拟化负例。后者不改产品，通过 FolderListModel `fileName` role 定位并滚动真实 delegate 后，
 exact `c6f75d2` 的 qualified DPR1/DPR2 各 **132/132**、各 633 captures、零 QML warning。直接写已打开
-FileDialog `currentFolder` 触发 Qt 6.11.2 SIGSEGV 的失败也保留，没有作为修复。最新验证记录：
+FileDialog `currentFolder` 触发 Qt 6.11.2 SIGSEGV 的失败也保留，没有作为修复。历史 checkpoint 验证记录：
 `.local/insert-doc-preflight-2026-10-17/exact-c6f75d2/verification.json`（SHA256
 `c04f886c769c331bf8b9125daf02c6c89fb61b470c8b630c66b6c7035ab86340`）。DOCX/plain text/filter choice、
 linked sections、复杂/保护上下文与 Human Classic 视觉验收为 **DEFERRED**；完整 content import、Classic、
 Writer 继续 **PARTIAL**。hosted exact-head Static quality run `39009741839` 已对
 `b588a9fea931e42c4c083671b577dc5f41ed3e6b` 达到 **SUCCESS**。
 
-最新验证应用 source：`a2f06779f12f04f6172d1d9bb9b3138cd03dd597`。官方 Standard order 22 / Format
+历史 checkpoint 验证应用 source：`a2f06779f12f04f6172d1d9bb9b3138cd03dd597`。官方 Standard order 22 / Format
 menu order 4 的 `.uno:FormatPaintbrush` 已接入 typed one-shot Clone Formatting v1：使用固定
 `PersistentCopy:boolean=false`、native boolean state、current epoch 与 edit intent/history fence；真实
 mouse target、Undo/Redo、dirty、save/reopen、readonly、stale、raw UNO reject、helper disconnect/restart
@@ -128,7 +134,7 @@ mouse target、Undo/Redo、dirty、save/reopen、readonly、stale、raw UNO reje
 PARKED/HUMAN Save As picker。完整 DPR1 Design Lab **131/132**，同一已知失败；排除该一项后的 DPR2
 **131/131**、629 captures、零 QML warning。commit 后重新 configure 的 exact-source Format Paintbrush
 **3/3**、i18n/Classic/A11y 相邻回归 **5/5**，6 张代表图的 report source 为 `a2f0677` 且零 QML warning。
-最新验证记录：`.local/format-paintbrush-preflight/exact-a2f0677/verification.json`（SHA256
+历史 checkpoint 验证记录：`.local/format-paintbrush-preflight/exact-a2f0677/verification.json`（SHA256
 `d4ffdf4ba682cc08300d23bcccfd00dc88db39dc857dfda44693b183b3550d0e`）。paragraph-start 插入边界、
 persistent double-click、复杂/表格/保护上下文保持 **DEFERRED**；完整 Formatting/Classic/Writer 仍
 **PARTIAL**。hosted exact-head CI 在状态提交 push 前 **NOT RUN**。
@@ -146,7 +152,7 @@ exact-source CTest **22/23**（1125.48s），唯一失败仍是 PARKED/HUMAN Sav
 workflow PASS、Writer Formatting PASS、Architecture 14/14、Foundation 19/19。DPR1 除该已知失败外
 **130/130**，629 captures、零 QML warning；排除该单函数的 DPR2 **130/130**，628 captures、零 QML
 warning。英／中实际对话框 PNG 已人工检查；首轮英文 OK 随 host locale 变中文的失败已修复并保留。
-最新验证记录：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
+历史 checkpoint 验证记录：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
 `c5b36405248983de533018e2db9b9da7e65b3246f571fca6a63a01ba83342058`）。hosted exact-head CI 在状态
 提交 push 前 **NOT RUN**。这只是 infrastructure maintenance；Active Milestone 随后已恢复并完成上方
 Clone Formatting 的 bounded common v1。
@@ -163,7 +169,7 @@ Writer Formatting **102/102**。首次注册强门禁 **20/22** 暴露四个本�
 陈旧 New Writer dirty 断言；修复后完整 Design Lab **129/130**，唯一失败是长期 PARKED 的 Save As picker，
 627 captures、零 QML warning，Foundation 在原 120 秒 deadline 内 **19/19**。最终注册 CTest
 **21/22**，唯一失败仍是同一 Save As picker；完整 DPR2 排除该已覆盖 picker 后 **129/129**、626 captures、
-零场景 QML warning。完整 Architecture Runtime **14/14** 继续通过。最新验证记录：
+零场景 QML warning。完整 Architecture Runtime **14/14** 继续通过。历史 checkpoint 验证记录：
 `.local/paste-unformatted-feature/exact-f5e7aab/verification.json`（SHA256
 `6cccc09d12c5c038c7aa2942c572d4024f8ceae875aa78562f525708ab935f85`）。完整 Paste Special、非文本格式、
 系统级 Wayland clipboard ownership、Classic / Writer 仍 **PARTIAL**；固定 Reviewer 为
@@ -175,7 +181,7 @@ Writer Formatting **102/102**。首次注册强门禁 **20/22** 暴露四个本�
 native state、epoch/ticket、history/dirty、显式 tile invalidation、save/reopen、readonly fail-closed、
 helper restart、mouse/keyboard/focus/Accessible。Writer Formatting **101/101**，software DPR1 完整矩阵 **128/129**、DPR2 排除既有 Save As 后 **128/128**，共 1,247 张截图且
 零 QML warning；Shared Core Smoke **11/11**。私有强门禁 exact-source **21/22**，唯一失败是长期
-PARKED 的 Save As picker；Architecture Runtime **14/14**、Writer Formatting **101/101**。最新验证记录：
+PARKED 的 Save As picker；Architecture Runtime **14/14**、Writer Formatting **101/101**。历史 checkpoint 验证记录：
 `.local/formatting-marks-feature/exact-15cdfe/verification.json`（SHA256
 `22c8753bc712d57a084585a6a1b086e3b0f0979194a273b322df43b808d4d9a7`）。
 完整 Classic / Writer 仍为 **PARTIAL**；固定 Reviewer 继续 **REVIEW_PENDING**。
@@ -188,7 +194,7 @@ select/update/new typed workflow 上增加真实 Styles sidebar 与 typed Delete
 `classicSaveAsPickerWorkflow` post-Ready selection；其它 21 suite 包括 Writer Formatting 与 Architecture
 Runtime 全部通过。排除该 PARKED/HUMAN 单函数的 software DPR1/DPR2 Design Lab 各 **127/127**、
 各 621 captures，report 零 QML warning；stdout 分别保留 6/5 个 incubation cleanup warning。
-最新验证记录：
+历史 checkpoint 验证记录：
 `.local/style-manager-feature-2026-10-17/exact-d49c9c5/verification.json`（SHA256
 `3b5494b1b3d1b048066fb92722bf2a7aa841fcaf9d6cfedec4d9dcd0c700b67b`）。本 checkpoint hosted Static
 quality 在 push 前 **NOT RUN**；Repository Health 为 **DEGRADED / KNOWN QUALIFICATIONS**，既有 Save As、
@@ -206,7 +212,7 @@ menu 与有界名称对话框；完整证据位于
 它把官方 current named paragraph style 的 Update by Example 接入 typed API、原 Formatting toolbar 与
 Styles menu。exact local CTest **22/22**，Writer Formatting **98/98**，Design Lab DPR1 **126/126**；
 DPR2 broad **125/126** 只复现长期 PARKED 的 Qt Quick Save As picker，保留后排除该单函数的 qualified
-DPR2 **125/125**。最新验证记录：
+DPR2 **125/125**。历史 checkpoint 验证记录：
 `.local/style-management-feature-2026-10-16/exact-11c40e4/verification.json`（SHA256
 `ce264d3e8c8ba9e1e9d44fbaad7e7b6c4b1bb34ec1662f2a29347bb49fe1b364`）。该 source 的 hosted
 Static quality 在本状态提交 push 前 **NOT RUN**。
@@ -215,7 +221,7 @@ Static quality 在本状态提交 push 前 **NOT RUN**。
 `98c9ad6c4b456b6b9a5208118339e588d2f80280`，后继只同步同一场景的 bounded layout settle。
 它在原 Classic
 `Table > Table Properties...` 的有界 dialog 中接通 current-cell Top / Center / Bottom 垂直对齐。
-最新验证记录：`.local/table-formatting-preflight-2026-10-16/vertical-alignment/exact-e15389a/verification.json`
+历史 checkpoint 验证记录：`.local/table-formatting-preflight-2026-10-16/vertical-alignment/exact-e15389a/verification.json`
 （SHA256 `67f90eca4b0fdbdecd2be50fcc0d8046e95864bf921b05e74fab4e58ac209e83`）；代表 ODF oracle 位于
 同目录 `odf-oracle.json`。
 
@@ -405,11 +411,13 @@ state/dialog/history/save/readonly/helper 边界和原 Classic 入口。public s
 Edit dialog 不伪造预填；advanced index options/types、protected/complex contexts 和完整 VCL dialog
 fidelity 继续 PARTIAL/DEFERRED。固定 Reviewer 本轮 **REVIEW_PENDING**，不阻塞新的 0→70 能力。
 
-当前 Product Batch 的第一项能力 **Insert Section bounded named-section v1 DONE**。它只声称普通命名内容
-section，不伪装官方完整 Section dialog。下一最高价值 machine-actionable READY 为 **Sections management
-`.uno:EditRegion` official/native action-transport preflight**：先固定 25.8.3.2 handler、可达的 native
-context/action、history/readonly/save 与 ODF contract；只有 public LOK 能形成有界 typed workflow 才进入产品，
-否则记录 PARKED 并对当前 Sections Milestone 做退出复盘，不用 fixture 或 ODF parser 补造管理能力。
+当前 Product Batch 的 **named ordinary-section insertion + exact-one rename bounded v1 DONE / complete
+PARTIAL**。它只声称普通命名内容 section 的创建与改名，不伪装官方完整 Section dialog。
+下一最高价值 machine-actionable READY 为 **Remove the only ordinary section native preflight**：先固定
+`EditSectionDialog` numeric `remove=102` 的两阶段 action transport，证明去除 wrapper 但保留内容、单步
+history、dirty、save/reopen、readonly、ODF 与 timeout/helper 边界。若 public LOK 不能形成安全契约，
+记录 PARKED 后执行 Sections Milestone 退出复盘。固定 Reviewer 在这一两项能力 Product Batch 边界为
+**REVIEW_PENDING**，不阻塞 remove preflight。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -967,10 +975,11 @@ source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary 
 PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
 `.uno:InsertDoc` bounded ODT import v1 也已闭合，`.uno:SpellOnline` preflight 已按上方进入 runtime-profile
 lifecycle PARKED。current TOC update/edit-title/removal bounded v1 现已闭合，default insertion 与当前目录管理形成
-bounded machine v1。Named ordinary Section 又以 source `4d05f4f` 闭合 typed 参数、原生 context、
-Undo/Redo、dirty、save/reopen、readonly、helper restart、原 Classic 入口和 ODF oracle。下一最高
-machine-actionable READY 是 `.uno:EditRegion` Sections management action-transport preflight；完整
-linked/protected/hidden/conditional/column sections 保持 PARTIAL/DEFERRED。
+bounded machine v1。Named ordinary Section 以 source `4d05f4f` 闭合插入，并以产品 source
+`7fc315c` / exact validation source `36756e0` 闭合 exact-one ordinary-section rename 的 native dialog identity、
+history/dirty/save/readonly/helper/quarantine、原 Classic 入口和 ODF oracle。下一最高
+machine-actionable READY 是 `EditSectionDialog` `remove=102` 的有界 native preflight；完整 multi/linked/
+protected/hidden/conditional/column section management 保持 PARTIAL/DEFERRED。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome 在文件选择

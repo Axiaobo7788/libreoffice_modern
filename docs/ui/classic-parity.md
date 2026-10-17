@@ -1926,3 +1926,27 @@ Accessible、English/`zh_CN` 与 DPR2。source `4d05f4f` 的定向 Formatting **
 **4/4**、Shared Core Smoke **11/11**；注册 CTest **22/23** 的唯一失败仍是既有 PARKED/HUMAN Save As
 picker。完整 Sections management 以及 linked/protected/hidden/conditional/column options 保持
 **PARTIAL/DEFERRED**，不扩大本 v1 的验收结论。
+
+### Edit Sections — bounded exact-one ordinary-section rename v1（2026-10-18）
+
+官方 `libreoffice-25.8.3.2` Writer Format 菜单把 `.uno:EditRegion` 放在 order 20，label 为
+`Sections...`。pinned runtime 实际打开 exact `EditSectionDialog`，并发布 native `tree`、
+`curname`、section property controls 及 numeric `ok=1` / `cancel=0`。实现只在 tree 含一个已选中的
+普通 section、`curname` 与该条目匹配，且 link/protect/password/hide/condition/edit-in-readonly 均符合
+bounded contract 时，发送新 `curname` 与 numeric OK。raw `.uno:EditRegion` /
+`.uno:EditCurrentRegion` 仍拒绝，不允许绕过 typed API。
+
+native dialog close 加 exact Undo `+1` / Redo `0` 才确认改名；same-name 是 clean no-op，multiple、
+protected、hidden、conditional 和 nested 真实 fixture 均 fail closed。malformed result、worker timeout 或
+application timeout 会把整个 session 隔离为 recovery-required/dirty-unknown，迟到 native result 不能恢复
+ready 或生成第二个 UI completion；重开必须启动新 helper。真实 ODT 已验证
+baseline/applied/undo/redo/reopened，原 Classic Format 菜单的 mouse/Return、focus、Accessible、readonly 及
+English/`zh_CN` 对话框均有实际 QML 证据。
+
+产品 source `7fc315c`、exact validation source `36756e0`：Writer Formatting **118/118**，Section
+证据定向 **8/8**，Shared Core Smoke **11/11**，registered CTest **22/23**，DPR2 Design Lab
+**140/141** 与 658 PNG。两个完整门禁的唯一失败都是相同的长期 PARKED/HUMAN
+Save As picker fingerprint。证据索引为 `.local/section-rename-feature/exact-36756e0/verification.json`
+（SHA256 `8735e6ce4ba6fafc1dd7e669ae242ca2b4425aaae61e12a5a7addeea533c1d28`）。当前 Qt 对话框不预填
+现名；真实 linked fixture、column metadata、multi-section 目标选择、删除、Options、link/protect/hide/
+condition/columns 与 Human Classic 视觉验收仍为 **NOT RUN/PARTIAL/DEFERRED**。
