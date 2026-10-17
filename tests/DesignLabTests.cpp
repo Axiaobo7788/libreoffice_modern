@@ -5097,11 +5097,17 @@ private slots:
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto target = temporary.path() + "/Text from File target 中文.odt";
-    const auto imported = temporary.path() + "/Imported document 中文.odt";
+    const auto importedName = QStringLiteral("Imported document 中文.odt");
+    const auto imported = temporary.path() + "/" + importedName;
+    const auto rememberedFolder = temporary.path() + "/profile";
+    const auto rememberedImported = rememberedFolder + "/" + importedName;
+    QVERIFY(QDir().mkpath(rememberedFolder));
     QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
                         target));
     QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"),
                         imported));
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"),
+                        rememberedImported));
     const auto bytes = [](const QString &path) {
       QFile file(path);
       return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -5205,13 +5211,22 @@ private slots:
              QStringList{"OpenDocument Text (*.odt)"});
     QCOMPARE(picker->property("title").toString(),
              QString("Text from File..."));
+    // Qt's FileDialog remembers the last folder used by a previous chooser.
+    // Keep an identical controlled ODT in both valid starting folders so this
+    // workflow can test the rendered row without writing currentFolder on an
+    // already-open dialog (unsupported and crash-prone in Qt 6.11.2).
+    const auto currentFolder = QDir::cleanPath(
+        picker->property("currentFolder").toUrl().toLocalFile());
+    QVERIFY(currentFolder == QDir::cleanPath(temporary.path()) ||
+            currentFolder == QDir::cleanPath(rememberedFolder));
+    const auto selectedImport = QDir(currentFolder).filePath(importedName);
     QQuickItem *fileList = nullptr;
     QTRY_VERIFY((fileList = renderedList()));
     QQuickItem *row = nullptr;
-    QTRY_VERIFY((row = rowNamed(fileList, QFileInfo(imported).fileName())));
+    QTRY_VERIFY((row = rowNamed(fileList, importedName)));
     pressRenderedButton(row);
     QTRY_COMPARE(picker->property("selectedFile").toUrl(),
-                 QUrl::fromLocalFile(imported));
+                 QUrl::fromLocalFile(selectedImport));
     capture("classic-document-insertion-picker", true);
     auto *accept = standardRoleButton(window->contentItem(), 0);
     QVERIFY(accept);
