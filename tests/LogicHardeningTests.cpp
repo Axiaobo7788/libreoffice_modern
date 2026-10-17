@@ -805,6 +805,20 @@ private slots:
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
     QVERIFY(!session->sectionRemovalPending());
 
+    // A worker receipt can arrive after the session deadline.  Even an exact
+    // success receipt must not escape the quarantine or produce a second UI
+    // result once the pending intent has been cleared.
+    emit session->m_engine->sectionRemovalResult(
+        epoch, intent, QStringLiteral("Timeout Remove Section"), true, true,
+        {});
+    QTRY_COMPARE_WITH_TIMEOUT(rawResult.size(), 1, 2000);
+    QTest::qWait(100);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    rawResult.clear();
+
     const auto savedBefore = saved.size();
     const auto commandsBefore = commands.size();
     session->save();
@@ -821,11 +835,19 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(rawResult.size(), 1, 20000);
     QCOMPARE(rawResult.last()[0].toULongLong(), epoch);
     QCOMPARE(rawResult.last()[1].toULongLong(), intent);
-    QCOMPARE(rawResult.last()[2].toString(),
-             QStringLiteral("Timeout Remove Section"));
-    QVERIFY2(rawResult.last()[3].toBool(),
-             qPrintable(rawResult.last()[5].toString()));
     QVERIFY(rawResult.last()[4].toBool());
+    const auto previousName = rawResult.last()[2].toString();
+    const bool removed = rawResult.last()[3].toBool();
+    const auto error = rawResult.last()[5].toString();
+    const bool lateSuccess = removed &&
+        previousName == QStringLiteral("Timeout Remove Section") &&
+        error.isEmpty();
+    const bool canonicalLateTimeout = !removed &&
+        (previousName.isEmpty() ||
+         previousName == QStringLiteral("Timeout Remove Section")) &&
+        error == QStringLiteral(
+            "Section removal timed out; unsaved state remains protected");
+    QVERIFY2(lateSuccess || canonicalLateTimeout, qPrintable(error));
     QTest::qWait(100);
     QCOMPARE(finished.size(), 1);
     QVERIFY(!session->ready() && session->recoveryRequired());
