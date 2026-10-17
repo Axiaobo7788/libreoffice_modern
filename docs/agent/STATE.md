@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5f7da076e2bff0e3b389d93ed90da9e89771baa7` |
+| origin/main | `365e51b6da83b72124d6875b01a5beb1dde2c5d5` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -35,8 +35,8 @@ exact-source CTest **22/23**（1125.48s），唯一失败仍是 PARKED/HUMAN Sav
 workflow PASS、Writer Formatting PASS、Architecture 14/14、Foundation 19/19。DPR1 除该已知失败外
 **130/130**，629 captures、零 QML warning；排除该单函数的 DPR2 **130/130**，628 captures、零 QML
 warning。英／中实际对话框 PNG 已人工检查；首轮英文 OK 随 host locale 变中文的失败已修复并保留。
-ignored evidence：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
-`a08366cd8e794ced50763024531149fb37346e013026d97603e1a106b10d5caa`）。hosted exact-head CI 在状态
+最新验证记录：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
+`c5b36405248983de533018e2db9b9da7e65b3246f571fca6a63a01ba83342058`）。hosted exact-head CI 在状态
 提交 push 前 **NOT RUN**。这只是 infrastructure maintenance；Active Milestone 与最高 READY 仍是下方
 `.uno:FormatPaintbrush` preflight。
 
