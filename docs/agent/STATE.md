@@ -22,6 +22,21 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
+最新验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
+`.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
+闭合 current epoch/context、readonly、raw/stale/duplicate rejection、timeout/late、helper restart、
+Undo/Redo、dirty、save/reopen、ODF title oracle 以及原 Classic mouse/keyboard/focus/Accessible。内容等同
+候选 Formatting **112/112**、Shared Core Smoke **11/11**、registered CTest **22/23**，唯一失败是
+已登记 PARKED/HUMAN Save As picker。commit 后 exact-source Formatting **5/5**、Design Lab **9/9**、13 captures；
+排除该单项的 exact-source DPR1/DPR2 Design Lab 各 **138/138**、各 644 captures、零 report QML
+warning。一次不完整 DPR2 fixture 失败、一次 QtTest selector 语法失败、已登记
+`DelegateModel::cancel`/销毁 pending-item warning 与 Save As 失败均继续保留，没有被后来 PASS 覆盖。
+最新验证记录：`.local/toc-edit-feature/exact-aee417b/verification.json`（SHA256
+`2af4bd4a8da9b8f052425723fbb280fcd5ee077ca249ca696f09fda0c5f50081`）。固定 Reviewer 通道在文件选择前
+失去 Chrome 控制连接，没有发送消息/图片，因此本 Product Batch 为 **REVIEW_PENDING**。
+完整 index management / Classic / Writer 仍 **PARTIAL**；exact-head hosted CI 在本状态提交 push 前
+**NOT RUN**。
+
 最新验证应用 source：`ea8b4618b838147adbe5c921b461a4519ee02bb1`；产品实现为
 `aab1307ce8a10f29f251c3b37fb4758ae9b42b81`，相邻 command-palette 精确匹配排序修复为
 `3ac8fe1e4195c8e99731244bb19bdfd858431d49`；其中应用实现 source 为
@@ -366,7 +381,19 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer table-of-contents management becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer document sections become genuinely usable（PARTIAL）。**
+
+**刚完成 Product Batch：Writer table-of-contents management bounded machine v1 DONE / complete
+PARTIAL。** default insertion 与 current update/title edit/removal 已闭合普通受控 Writer 文档的 typed
+state/dialog/history/save/readonly/helper 边界和原 Classic 入口。public state 不发布当前 title，所以
+Edit dialog 不伪造预填；advanced index options/types、protected/complex contexts 和完整 VCL dialog
+fidelity 继续 PARTIAL/DEFERRED。固定 Reviewer 本轮 **REVIEW_PENDING**，不阻塞新的 0→70 能力。
+
+重新比较官方 inventory、已登记 blocker 与不依赖 Human/device/external service 的工作后，下一最高价值
+machine-actionable READY 为 **Insert Section typed/native contract preflight**。官方 Insert > Section 是尚未实现的
+独立 Writer 结构能力，现有 runtime 已观察到 `.uno:InsertSection` enabled state，但不得由此猜测
+dialog 或 mutation 参数。先固定 25.8.3.2 source、真实 JSDialog/native event、history/readonly/save 和 ODF
+contract；只有能形成有界 typed API 才进入产品实现，否则 PARKED 并转向其它 READY。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -386,16 +413,6 @@ rollback、restart 和 packaged-runtime 证据时恢复。ignored 结果：
 `.local/spell-online-preflight-2026-10-17/verification.json`（SHA256
 `913842b88a6bfada7616b1dfad825684eccfc65863f0cace08916348012e769a`）。`SpellingAndGrammarDialog`
 的 JSDialog lifecycle/action 继续作为独立 **DEFERRED**，不与此 view toggle 混为一个 Feature。
-
-current TOC update 与 removal bounded v1 已按上方 exact source 闭合。重新比较不依赖
-Human/device/external service 的 READY 后，下一最高价值方向为 **current TOC Edit/Rename bounded
-workflow**。既有 official/native preflight 已证明 `.uno:EditCurIndex` 打开真实 `TocDialog`；title
-输入事件是 `{"id":"title","type":"edit","cmd":"change","data":"Example Contents"}`，确认事件是
-`{"id":"ok","type":"responsebutton","cmd":"click","data":"1"}`。普通 writable current TOC 已观察到
-exact Undo `+1`、save/reopen 与 Undo/Redo；cancel 是 no-op，readonly 不开 dialog 且不修改。
-实现必须继续闭合 native dialog identity/lifecycle、epoch/context、timeout/cancel、helper failure、dirty/history
-和原 Classic 入口，不能把 dialog fixture 或保存后 ODT 解析冒充 live target。高级 index 类型、选项、
-protected/复杂上下文继续 **DEFERRED**。
 
 **刚完成 Milestone：Writer content import becomes genuinely usable（bounded ODT machine v1 / complete
 PARTIAL）。** `.uno:InsertDoc` 的官方 `Name:string`、私有 snapshot、安全输入边界、真实 content/history/
@@ -933,9 +950,11 @@ source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary 
 避免在相邻 view toggle 上形成 easy-task bias。Paragraph layout preflight 已因 current/mixed state 缺失
 PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 与
 `.uno:InsertDoc` bounded ODT import v1 也已闭合，`.uno:SpellOnline` preflight 已按上方进入 runtime-profile
-lifecycle PARKED。current TOC update/removal bounded v1 现已闭合，下一最高 machine-actionable READY 是
-current TOC Edit/Rename 的真实 native-dialog workflow。Merge Undo 格式丢失、Print stall、Save As picker、
+lifecycle PARKED。current TOC update/edit-title/removal bounded v1 现已闭合，default insertion 与当前目录管理形成
+bounded machine v1。下一最高 machine-actionable READY 是 Insert Section typed/native contract preflight。
+Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
-保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
+保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome 在文件选择
+前失去连接，没有发送图片或文字。暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。

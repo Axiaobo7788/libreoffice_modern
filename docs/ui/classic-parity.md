@@ -1548,6 +1548,33 @@ DPR2 fixture 操作错误继续保留为负证据。ignored
 Edit/Rename、高级 index options/types 和复杂/保护上下文继续 **PARTIAL / DEFERRED**；本切片不宣称完整
 index management、Classic 或 Writer。
 
+### Current Table of Contents title edit — bounded v1（2026-10-17）
+
+产品 source `aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356` 将官方 current-TOC text context menu 中
+Update 与 Delete 之间的 `.uno:EditCurIndex` 连到 typed title-edit API。固定 25.8.3.2 source 和真实
+runtime 证明该命令打开精确 `TocDialog`；worker 只向已验证的 `title` edit control 发送
+JSON-escaped change event，再发送 exact `ok=1` response。generic raw UNO 和任意 dialog/control 输入均不暴露。
+
+session/helper 双层要求 current epoch/context generation、可写 native view、fresh paragraph/caret/collapsed
+selection、observed current-index state 与单一 pending。标题输入使用 trim 后 1–256 UTF-16 units、单行、
+无 C0/C1 control 且 surrogate well-formed 的严格边界。成功只在 dialog 关闭且 exact Undo `+1` 后确认；
+cancel/no-op 撤回本次预标记，timeout、transport loss、helper crash 和 late result 继续保护 dirty/recovery。
+
+真实受控 ODT 已验证 Unicode title、Undo/Redo、dirty、save/reopen、readonly bytes unchanged、raw/stale/
+duplicate rejection 与 helper restart；独立 ODF oracle 检查 baseline/edited/undone/redone/reopened title。原 Classic
+context-menu mouse/keyboard、focus restore、Accessible name/description、readonly disabled 以及已打开 dialog 的
+English/简体中文 runtime retranslation 均通过。内容等同候选 Writer Formatting **112/112**；
+registered CTest **22/23** 只保留已登记 Save As picker；Shared Core Smoke **11/11**。commit 后 exact-source
+定向 Formatting **5/5**、Design Lab **9/9**，13 captures；排除该单项的 exact-source DPR1/DPR2
+Design Lab 各 **138/138**、各 644 captures、零 report QML warning。ignored 索引：
+`.local/toc-edit-feature/exact-aee417b/verification.json`（SHA256
+`2af4bd4a8da9b8f052425723fbb280fcd5ee077ca249ca696f09fda0c5f50081`）。
+
+public state 没有可靠当前 title，所以 Qt dialog 明确请求“new title”，不伪造预填值。高级 index
+options/types、protected/complex contexts 和完整 VCL dialog 视觉 fidelity 继续 **PARTIAL / NOT RUN**。
+固定 Reviewer 附件尝试在文件选择前失去 Chrome 控制连接，没有发送消息或图片；本批外部复核
+标记 **REVIEW_PENDING**，不冒充视觉验收。
+
 ### Formula Object — bounded v1（2026-10-16）
 
 产品 source `01ec7e15e9156384bf6ad7359767f70513207a36` 将官方 Insert > Object > Formula Object 的
