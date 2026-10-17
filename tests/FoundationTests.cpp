@@ -98,9 +98,10 @@ private slots:
     auto from = results.size();
     owned.command(".uno:Undo");
     QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
-    // Core reports clean here, but the pre-existing conservative intent fence
-    // deliberately keeps this unsaved untitled document protected.
-    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && owned.dirtyStateUnknown(), 10000);
+    // The synchronous paste result now proves this edit entered native history,
+    // so Undo may trust Core's clean boundary instead of retaining an unknown
+    // intent fence.
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty() && !owned.dirtyStateUnknown(), 10000);
     selectAll();
     QCOMPARE(selected.last()[0].toString(), QString());
     from = results.size();

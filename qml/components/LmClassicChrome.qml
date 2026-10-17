@@ -271,7 +271,7 @@ Rectangle {
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activate(modelData)
-                    Accessible.name: (command ? LmTheme.commandLabel(command) : modelData.label) + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
+                    Accessible.name: (command && command.id === "edit.pasteUnformatted" ? LmTheme.commandLabel(command) : modelData.label) + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
                     contentItem: Text { text: (parent.checked ? "✓ " : "") + (command ? LmTheme.commandLabel(command) : modelData.label) + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
