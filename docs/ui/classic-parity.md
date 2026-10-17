@@ -1778,3 +1778,30 @@ HTML-only no-op 已验证。原 Classic 菜单覆盖 mouse、Return、focus rest
 Accessible name、窄屏 Touch/dark/high-contrast readonly disabled。完整 Paste Special dialog、非文本格式、
 超大 clipboard 和系统级 Wayland clipboard ownership 继续 **PARTIAL / PARKED**；它们不扩大本 v1 的
 机器验收边界。
+
+### Clone Formatting — bounded one-shot v1（2026-10-17）
+
+官方 `libreoffice-25.8.3.2` 把 `.uno:FormatPaintbrush` 放在 Standard toolbar order 22 和
+Format menu order 4。`sfx.sdi` 定义 `PersistentCopy:boolean`，官方 toolbar controller 明确区分单击
+`false` 与双击 `true`；本 v1 只连接常用的 one-shot 单击路径，没有根据命令名称猜参数。
+
+source `a2f06779f12f04f6172d1d9bb9b3138cd03dd597` 使用 native boolean callback 同步 checked/
+available，并在 session、engine 和 helper 中保留 document epoch、typed ticket、实际 pointer edit intent、
+history 与 timeout 边界。激活本身不得改变 Undo/Redo 或 dirty；只有真实目标产生一个新
+Undo entry 才确认修改。raw UNO、readonly、stale epoch、并发文档动作与 helper 断开都 fail
+closed；传输结果不确定时保守保留未确认 dirty，避免丢失可能的编辑。
+
+真实 Writer 工作流程从 12 pt Liberation Serif source 复制到普通字符 target，验证 18 pt
+Liberation Sans、Undo/Redo、dirty、save/reopen、readonly bytes 不变和 helper kill/restart。原
+Classic toolbar 与 Format menu 覆盖 mouse、Return、focus restore、checked 和 Accessible name/state。
+最终内容候选 CTest **22/23**，Writer Formatting **103/103**；唯一失败是长期 PARKED 的
+Save As picker。DPR1 **131/132** 同一已知失败；排除该单函数后 DPR2 **131/131**、
+629 captures、零 QML warning。exact-source 代表截图
+`.local/format-paintbrush-preflight/exact-a2f0677/evidence/classic-clone-formatting-active.png` 的 SHA256 为
+`81a651e15b73bd44d22db8ed16fe110cba03f344f13139ed17f220423b831f45`；它只证明 Classic 入口、
+checked 和布局，修改语义由上述 native workflow 证明。
+
+一次早期 preflight 把 target 放在段首插入边界：Core 产生 history/state 变化，但 Redo 与
+save/reopen 不保留目标字符格式。该负证据没有被最终 PASS 覆盖；v1 改用单词内真实字符
+target。persistent double-click、段首边界以及复杂/表格/保护/嵌套上下文保持 **DEFERRED**；
+完整 Formatting、Classic 与 Writer 继续 **PARTIAL**。

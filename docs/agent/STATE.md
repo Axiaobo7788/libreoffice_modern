@@ -22,7 +22,23 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`5f7da076e2bff0e3b389d93ed90da9e89771baa7`。bounded privacy-neutrality +
+最新验证应用 source：`a2f06779f12f04f6172d1d9bb9b3138cd03dd597`。官方 Standard order 22 / Format
+menu order 4 的 `.uno:FormatPaintbrush` 已接入 typed one-shot Clone Formatting v1：使用固定
+`PersistentCopy:boolean=false`、native boolean state、current epoch 与 edit intent/history fence；真实
+mouse target、Undo/Redo、dirty、save/reopen、readonly、stale、raw UNO reject、helper disconnect/restart
+和原 Classic mouse/keyboard/focus/Accessible 均已闭合。C++ 错误也进入现有 Qt 翻译目录，English /
+`zh_CN` 热切换不会改变阻断语义或文档状态。
+
+内容等同最终候选的注册 CTest **22/23**（1143.34s），Writer Formatting **103/103**；唯一失败仍是
+PARKED/HUMAN Save As picker。完整 DPR1 Design Lab **131/132**，同一已知失败；排除该一项后的 DPR2
+**131/131**、629 captures、零 QML warning。commit 后重新 configure 的 exact-source Format Paintbrush
+**3/3**、i18n/Classic/A11y 相邻回归 **5/5**，6 张代表图的 report source 为 `a2f0677` 且零 QML warning。
+验证记录：`.local/format-paintbrush-preflight/exact-a2f0677/verification.json`（SHA256
+`ae3ea6faec22dbd9d917b0be2a5d429f70b9bae6cca7e65d5c5515857f51caa6`）。paragraph-start 插入边界、
+persistent double-click、复杂/表格/保护上下文保持 **DEFERRED**；完整 Formatting/Classic/Writer 仍
+**PARTIAL**。hosted exact-head CI 在状态提交 push 前 **NOT RUN**。
+
+上一验证应用 source：`5f7da076e2bff0e3b389d93ed90da9e89771baa7`。bounded privacy-neutrality +
 Qt i18n foundation maintenance **DONE**：production/tooling/fixtures 不再依赖已知个人开发者身份；evidence
 publisher 从受约束的当前 GitHub `origin` 推导 owner，同时继续要求项目 basename、repository root、专用
 `ui-previews` worktree、clean 与 fast-forward。English source fallback 与内嵌 `zh_CN` `.qm` 已接入
@@ -37,8 +53,8 @@ workflow PASS、Writer Formatting PASS、Architecture 14/14、Foundation 19/19�
 warning。英／中实际对话框 PNG 已人工检查；首轮英文 OK 随 host locale 变中文的失败已修复并保留。
 最新验证记录：`.local/privacy-i18n-foundation/exact-5f7da07/verification.json`（SHA256
 `c5b36405248983de533018e2db9b9da7e65b3246f571fca6a63a01ba83342058`）。hosted exact-head CI 在状态
-提交 push 前 **NOT RUN**。这只是 infrastructure maintenance；Active Milestone 与最高 READY 仍是下方
-`.uno:FormatPaintbrush` preflight。
+提交 push 前 **NOT RUN**。这只是 infrastructure maintenance；Active Milestone 随后已恢复并完成上方
+Clone Formatting 的 bounded common v1。
 
 上一验证应用 source：`f5e7aab64fcc963d8e7b25381fe3522e3440e0a6`；产品实现提交为
 `761f20d4f3a0f2dcdf61d93421820eacb658d683`，相邻 A11y 修复为 `f5e7aab`。它把官方
@@ -286,7 +302,15 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer formatting transfer becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer content import becomes genuinely usable（PARTIAL）。**
+
+**刚完成 Feature：Clone Formatting one-shot bounded v1 DONE。** 一次激活、真实目标应用、原生状态、
+history/save/readonly/helper 和原 Classic 入口已经闭合普通用户路径；persistent double-click 与高级上下文
+是 90→95 的 **DEFERRED**，不继续阻塞新的 0→70 能力。Formatting transfer 完整范围保持 PARTIAL，
+但当前 common v1 已退出。下一最高 machine-actionable READY 是官方 Insert menu order 10 的
+`.uno:InsertDoc` / `Text from File...` contract preflight：先用固定 25.8.3.2 source 与 pinned runtime 固定
+typed file identity、current caret/context、history/dirty、save/reopen、readonly 和 helper failure 契约；
+未确认参数或 file-picker 边界不得猜测。它比继续深挖 persistent paintbrush 更直接增加常用内容导入能力。
 
 **刚完成 Product Batch：common clipboard editing bounded machine v1 DONE。** 原有 rich Paste 与本次
 Paste Unformatted Text 已组成普通 Writer clipboard 工作流；真实 plain/rich source、Undo/Redo、dirty、
@@ -294,12 +318,6 @@ save/reopen、readonly、stale/helper、原 Classic menu、mouse/keyboard/focus/
 均已闭合。完整 Paste Special dialog、非文本格式和系统 Wayland ownership 保持 **PARTIAL / PARKED**，
 不再以 clipboard 90→95 阻塞新的 0→70 能力。固定 Reviewer 按 Product Batch cadence
 **REVIEW_PENDING**，不会阻塞独立 READY。
-
-重新盘点官方 Standard toolbar 后，最高 machine-actionable READY 是 order 22 / Format menu order 4 的
-`.uno:FormatPaintbrush`（Clone Formatting）official/native contract preflight。它是当前未连接的高频格式
-迁移能力，已有官方 Colibre 图标与明确 Classic 入口，用户收益高于继续扩展 Paste Special 边缘格式。
-先用固定 25.8.3.2 source 和真实 runtime 固定 state、一次/持续模式、source/target selection、readonly、
-history/dirty/save 契约；证据不足时 PARKED，不从命令名称猜参数或用 fixture 冒充。
 
 **刚完成 Feature：Formatting Marks bounded Writer view-state v1 DONE。** source `91b05ba` 使用
 官方 `.uno:ControlCodes` boolean state 与原 Classic 入口；真实 tile、history/dirty、save/reopen、
@@ -814,8 +832,8 @@ Protect/Unprotect 与 Row Split/Header Repeat 均取得可复现 native blocker�
 bounded v1 已闭合，Edit Style 因 public action transport 缺失进入 PARKED。Formatting Marks 又以
 source `91b05ba` 闭合真实 view-state；当前转向更高价值的 ordinary paragraph layout typed contract，
 避免在相邻 view toggle 上形成 easy-task bias。Paragraph layout preflight 已因 current/mixed state 缺失
-PARKED，common clipboard bounded v1 已闭合；当前转向 `.uno:FormatPaintbrush` formatting transfer
-contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
+PARKED，common clipboard bounded v1 已闭合；`.uno:FormatPaintbrush` one-shot formatting transfer v1 也已
+闭合，当前转向 `.uno:InsertDoc` / Text from File content-import contract preflight。Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；暂不可用时重新选择其它
 独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
