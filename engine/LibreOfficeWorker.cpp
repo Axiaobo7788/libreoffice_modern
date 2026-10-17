@@ -1,5 +1,6 @@
 #include "LibreOfficeWorker.h"
 #include "BookmarkActions.h"
+#include "SectionActions.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
@@ -554,6 +555,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             worker->finishBookmarkInsertion();
         });
       });
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionIntent &&
+      !c->engine->m_sectionReceiptPending) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertSection") {
+      c->engine->m_sectionReceiptPending = true;
+      c->engine->m_sectionReceiptSuccess = result.value("success") == true;
+      const auto nativeResult = result.value("result").toObject();
+      c->engine->m_actualSectionName =
+          nativeResult.value("type") == "string"
+              ? nativeResult.value("value").toString()
+              : QString();
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_sectionIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_sectionIntent == intent)
+                worker->finishSectionInsertion();
+            });
+          });
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_hyperlinkIntent &&
@@ -1321,6 +1346,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
     if (split > 0 && uno == ".uno:InsertBookmark")
       c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertSection")
+      c->engine->m_sectionEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:HyperlinkDialog")
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
@@ -1884,6 +1911,12 @@ void LibreOfficeWorker::close() {
   m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
+  m_sectionEnabled = m_sectionReceiptPending = m_sectionReceiptSuccess = false;
+  m_pendingSectionName.clear(); m_actualSectionName.clear();
+  m_sectionIntent = 0;
+  m_sectionUndoBefore = m_sectionRedoBefore = m_sectionCursorBefore =
+      m_sectionSelectionBefore = -1;
+  m_sectionParagraphBefore.clear();
   m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
@@ -2231,6 +2264,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Bookmark insertion requires the typed bookmark API");
     return;
   }
+  if (uno == ".uno:InsertSection") {
+    emit editUnchanged(m_epoch, intent,
+                       "Section insertion requires the typed section API");
+    return;
+  }
   if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
     emit editUnchanged(m_epoch, intent,
                        "Hyperlink insertion requires the typed hyperlink API");
@@ -2378,6 +2416,86 @@ void LibreOfficeWorker::finishBookmarkInsertion() {
   m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
   m_bookmarkParagraphBefore.clear();
   emit bookmarkInsertionResult(epoch, intent, name, inserted, error);
+}
+void LibreOfficeWorker::insertSection(const QString &name,
+                                      const QString &expected, int cursor,
+                                      quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Section insertion rejected before mutation");
+    emit sectionInsertionResult(epoch, intent, name, {}, false, reason);
+  };
+  if (const auto error = sectionNameError(name); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  if (!m_sectionEnabled || !m_imageViewWritable || m_sectionIntent) {
+    reject("Section insertion is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  m_pendingSectionName = name;
+  m_actualSectionName.clear();
+  m_sectionIntent = intent;
+  m_sectionReceiptPending = m_sectionReceiptSuccess = false;
+  m_sectionUndoBefore = historyCount(false);
+  m_sectionRedoBefore = historyCount(true);
+  m_sectionParagraphBefore = paragraphSnapshot();
+  m_sectionCursorBefore =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  m_sectionSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1;
+  invalidateTableTextContext();
+  const auto arguments = sectionArguments(name);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:InsertSection",
+                                     arguments.constData(), true);
+}
+void LibreOfficeWorker::finishSectionInsertion() {
+  if (!m_sectionIntent || !m_document)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_sectionIntent;
+  const auto requested = m_pendingSectionName;
+  const auto actual = m_actualSectionName;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const bool inserted = m_sectionReceiptSuccess &&
+      sectionNameError(actual).isEmpty() &&
+      m_sectionUndoBefore >= 0 && undoAfter == m_sectionUndoBefore + 1 &&
+      m_sectionRedoBefore >= 0 && redoAfter == 0;
+  QString error;
+  if (!inserted)
+    error = "LibreOffice did not confirm one inserted section; unsaved state remains protected";
+  if (!inserted) {
+    const bool unchanged = m_sectionUndoBefore >= 0 &&
+        undoAfter == m_sectionUndoBefore &&
+        m_sectionRedoBefore >= 0 && redoAfter == m_sectionRedoBefore &&
+        paragraphSnapshot() == m_sectionParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_sectionCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_sectionSelectionBefore;
+    if (unchanged)
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected section insertion without changing the document");
+  }
+  m_pendingSectionName.clear();
+  m_actualSectionName.clear();
+  m_sectionIntent = 0;
+  m_sectionReceiptPending = m_sectionReceiptSuccess = false;
+  m_sectionUndoBefore = m_sectionRedoBefore = m_sectionCursorBefore =
+      m_sectionSelectionBefore = -1;
+  m_sectionParagraphBefore.clear();
+  emit sectionInsertionResult(epoch, intent, requested, actual, inserted,
+                              error);
 }
 QString LibreOfficeWorker::hyperlinkContextError(const QString &expected,
                                                  int cursor, int anchor,

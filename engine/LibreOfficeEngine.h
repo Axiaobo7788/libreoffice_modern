@@ -34,6 +34,8 @@ public:
                               int cursor, quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &text, int cursor,
                       quint64 epoch, quint64 intent);
+  void insertSection(const QString &name, const QString &text, int cursor,
+                     quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
@@ -202,6 +204,9 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void sectionInsertionResult(quint64 epoch, quint64 intent,
+                              QString requestedName, QString actualName,
+                              bool inserted, QString error);
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);

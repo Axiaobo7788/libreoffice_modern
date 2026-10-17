@@ -438,6 +438,20 @@ void LibreOfficeEngine::insertBookmark(const QString &name, const QString &text,
        {{"name", name}, {"text", text}, {"cursor", cursor},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertSection(const QString &name, const QString &text,
+                                      int cursor, quint64 epoch,
+                                      quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Section insertion rejected before mutation: stale document");
+    emit sectionInsertionResult(epoch, intent, name, {}, false,
+                                "The document changed before section insertion");
+    return;
+  }
+  send(Message::InsertSection,
+       {{"name", name}, {"text", text}, {"cursor", cursor},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertHyperlink(const QString &text, const QString &url,
                                         const QString &expectedText, int cursor,
                                         int anchor, quint64 contextGeneration,
@@ -1022,6 +1036,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                  p.value("name").toString(),
                                  p.value("inserted").toBool(),
                                  p.value("error").toString());
+    break;
+  case Message::SectionInsertionResult:
+    emit sectionInsertionResult(epoch, p.value("intent").toULongLong(),
+                                p.value("requestedName").toString(),
+                                p.value("actualName").toString(),
+                                p.value("inserted").toBool(),
+                                p.value("error").toString());
     break;
   case Message::HyperlinkInsertionResult:
     emit hyperlinkInsertionResult(epoch, p.value("intent").toULongLong(),

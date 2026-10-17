@@ -60,6 +60,7 @@ signals:
   void tablePropertiesRequested();
   void createParagraphStyleRequested();
   void insertBookmarkRequested();
+  void insertSectionRequested();
   void insertHyperlinkRequested();
   void insertReferenceRequested();
   void insertSpecialCharacterRequested();

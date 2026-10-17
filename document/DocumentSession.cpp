@@ -1,5 +1,6 @@
 #include "DocumentSession.h"
 #include "engine/BookmarkActions.h"
+#include "engine/SectionActions.h"
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
@@ -757,6 +758,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_bookmarkBlocked = true;
             m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear();
             m_bookmarkError = error;
+            const auto sectionIntent = m_pendingSectionIntent;
+            const auto sectionName = m_pendingSectionName;
+            m_sectionEnabled = m_sectionPending = false;
+            m_sectionBlocked = true;
+            m_pendingSectionIntent = 0;
+            m_pendingSectionName.clear();
+            m_sectionError = error;
             const auto hyperlinkIntent = m_pendingHyperlinkIntent;
             const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
             const auto hyperlinkText = m_pendingHyperlinkText;
@@ -1021,6 +1029,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit formatPaintbrushApplyFinished(epoch, false, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
+            if (sectionIntent)
+              emit sectionInsertionFinished(epoch, sectionName, {}, false,
+                                            error);
             if (hyperlinkIntent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
@@ -1316,6 +1327,42 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_error = error;
             emit changed();
             emit bookmarkInsertionFinished(epoch, name, inserted, error);
+          });
+  connect(m_engine, &LibreOfficeEngine::sectionInsertionResult, this,
+          [this](quint64 epoch, quint64 intent,
+                 const QString &requestedName, const QString &actualName,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingSectionIntent ||
+                requestedName != m_pendingSectionName)
+              return;
+            m_sectionPending = false;
+            m_pendingSectionIntent = 0;
+            m_pendingSectionName.clear();
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty() &&
+                  sectionNameError(actualName).isEmpty()) ||
+                 (!inserted && !error.isEmpty() && actualName.isEmpty()));
+            const QString problem = valid
+                ? localizedSectionError(error)
+                : tr("Malformed section insertion result");
+            m_sectionError = problem;
+            m_sectionBlocked = !inserted &&
+                (problem.startsWith("Malformed") ||
+                 problem.contains("timed out") ||
+                 problem.contains("did not confirm"));
+            m_error = problem;
+            if (inserted && valid) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            }
+            emit changed();
+            emit sectionInsertionFinished(epoch, requestedName, actualName,
+                                          inserted && valid, problem);
           });
   connect(m_engine, &LibreOfficeEngine::hyperlinkInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -2313,6 +2360,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedTableOfContentsRemovalError(reason)
                 : intent == m_pendingTableOfContentsEditIntent
                 ? localizedTableOfContentsEditError(reason)
+                : intent == m_pendingSectionIntent
+                ? localizedSectionError(reason)
                 : reason;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             if (intent == m_pendingNoteIntent) {
@@ -2320,6 +2369,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             if (intent == m_pendingBookmarkIntent)
               m_bookmarkError = m_error = reason;
+            if (intent == m_pendingSectionIntent)
+              m_sectionError = m_error = displayReason;
             if (intent == m_pendingHyperlinkIntent)
               m_hyperlinkError = m_error = reason;
             if (intent == m_pendingReferenceIntent)
@@ -2792,6 +2843,9 @@ void DocumentSession::resetDocument() {
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
   m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
+  m_sectionEnabled = m_sectionPending = m_sectionBlocked = false;
+  m_pendingSectionIntent = 0;
+  m_pendingSectionName.clear(); m_sectionError.clear();
   m_hyperlinkEnabled = m_hyperlinkPending = m_hyperlinkBlocked = false;
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
@@ -3377,6 +3431,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (isTableSelectionCommand(uno)) {
     if (args.isEmpty()) selectTableSelection(uno, m_epoch);
     else { m_error = "Table selection does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertSection") {
+    m_error = tr("Section insertion requires the typed section API");
+    emit changed();
     return;
   }
   if (uno == ".uno:InsertAnnotation") {
@@ -4984,6 +5043,47 @@ bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch)
   });
   return true;
 }
+bool DocumentSession::insertSection(const QString &name,
+                                    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_sectionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !sectionInsertionAvailable())
+    return reject(tr("Section insertion requires an available writable text cursor; choose the action again"));
+  if (const auto error = sectionNameError(name); !error.isEmpty())
+    return reject(error);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto epoch = m_epoch;
+  m_sectionPending = true;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || !m_sectionPending || !m_ready || m_readOnly)
+    return false;
+  m_pendingSectionIntent = intent;
+  m_pendingSectionName = name;
+  m_sectionError.clear(); m_error.clear(); emit changed();
+  QMetaObject::invokeMethod(
+      m_engine, [this, name, text, cursor, epoch, intent] {
+        m_engine->insertSection(name, text, cursor, epoch, intent);
+      });
+  QTimer::singleShot(15000, this, [this, epoch, intent, name] {
+    if (epoch != m_epoch || intent != m_pendingSectionIntent ||
+        name != m_pendingSectionName)
+      return;
+    m_sectionPending = false;
+    m_sectionBlocked = true;
+    m_pendingSectionIntent = 0;
+    m_pendingSectionName.clear();
+    m_sectionError =
+        tr("Section insertion timed out; reopen before retrying");
+    m_error = m_sectionError;
+    emit changed();
+    emit sectionInsertionFinished(epoch, name, {}, false, m_sectionError);
+  });
+  return true;
+}
 bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
                                       quint64 expectedEpoch,
                                       quint64 expectedContextGeneration) {
@@ -5941,6 +6041,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertSection") { m_sectionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

@@ -219,7 +219,7 @@ menu,/.uno:InsertMenu/.uno:ShapesMenu,5,menuitem,.uno:CalloutShapes,Callout Shap
 menu,/.uno:InsertMenu/.uno:ShapesMenu,6,menuitem,.uno:FlowChartShapes,Flowchart Shapes,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FlowChartShapes""}"
 menu,/.uno:InsertMenu,7,menu,.uno:ShapesMenu,Shape,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShapesMenu""}"
 menu,/.uno:InsertMenu,8,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:InsertMenu,9,menuitem,.uno:InsertSection,Section...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertSection"", ""style"": ""text""}"
+menu,/.uno:InsertMenu,9,menuitem,.uno:InsertSection,Section...,True,writer.insertSection,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertSection"", ""style"": ""text""}"
 menu,/.uno:InsertMenu,10,menuitem,.uno:InsertDoc,Text from File...,True,writer.insertDocument,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertDoc"", ""style"": ""text""}"
 menu,/.uno:InsertMenu,11,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,12,menuitem,.uno:DrawText,Text Box,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DrawText""}"

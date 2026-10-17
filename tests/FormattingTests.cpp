@@ -1,6 +1,7 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandRegistry.h"
 #include "engine/BookmarkActions.h"
+#include "engine/SectionActions.h"
 #include "engine/HyperlinkActions.h"
 #include "engine/ReferenceActions.h"
 #include "engine/CommentActions.h"
@@ -1447,6 +1448,25 @@ private slots:
                                 QByteArray(R"({"bookmarks":"wrong"})")})
       QVERIFY(!parseBookmarkCatalogue(payload).error.isEmpty());
   }
+  void sectionActionsValidation() {
+    using namespace lm;
+    const auto name = QStringLiteral("Example Section 中文");
+    QVERIFY(sectionNameError(name).isEmpty());
+    for (const auto &invalid : {QString(), QStringLiteral(" leading"),
+                                QStringLiteral("trailing "),
+                                QStringLiteral("line\nbreak")})
+      QVERIFY2(!sectionNameError(invalid).isEmpty(), qPrintable(invalid));
+    QVERIFY(!sectionNameError(
+                 QString(MaximumSectionNameBytes + 1, QLatin1Char('a')))
+                 .isEmpty());
+    const auto arguments =
+        QJsonDocument::fromJson(sectionArguments(name)).object();
+    QCOMPARE(arguments.size(), 1);
+    QCOMPARE(arguments.value("RegionName").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(arguments.value("RegionName").toObject().value("value"),
+             QJsonValue(name));
+  }
   void hyperlinkActionsValidation() {
     using namespace lm;
     QVERIFY(hyperlinkInputError(QStringLiteral("LM Link 中文"),
@@ -2851,6 +2871,110 @@ private slots:
     QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
     session->close(true); QCOMPARE(bytes(source), original);
   }
+  void sectionWorkflow() {
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    auto *action = commands->get("writer.insertSection");
+    QVERIFY(action && action->uno == ".uno:InsertSection" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:InsertSection"), QString("enabled"));
+    QTRY_VERIFY(action->enabled && session->sectionInsertionAvailable());
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::sectionInsertionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/section workflow owned 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool()); owned = target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/section-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->insertSection(QStringLiteral("stale"), epoch - 1));
+    for (const auto &name : {QString(), QStringLiteral(" leading"),
+                             QStringLiteral("trailing "),
+                             QStringLiteral("line\nbreak")})
+      QVERIFY(!session->insertSection(name, epoch));
+    session->command(".uno:InsertSection");
+    session->command(".uno:InsertSection", lm::sectionArguments("raw"));
+    QVERIFY(!session->dirty() && !session->sectionInsertionPending());
+
+    const auto name = QStringLiteral("Example Section 中文");
+    const auto count = finished.size();
+    const auto receiptCount = results.size();
+    QVERIFY(session->insertSection(name, epoch));
+    QVERIFY(session->sectionInsertionPending() && !action->enabled);
+    QVERIFY(!session->insertSection(QStringLiteral("second"), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 10000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toString(), name);
+    QCOMPARE(finished.last()[2].toString(), name);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt =
+        QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:InsertSection"));
+    QCOMPARE(receipt.value("success"), QJsonValue(true));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier(); savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier(); savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty()); savePhase("reopened");
+
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_section.py"),
+                     name};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/section readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(".uno:InsertSection"), QString("disabled"));
+    emit session->commandState(".uno:InsertSection", "enabled");
+    QVERIFY(!action->enabled && !session->sectionInsertionAvailable());
+    QVERIFY(!session->insertSection(QStringLiteral("readonly"),
+                                    session->documentEpoch()));
+    session->command(".uno:InsertSection", lm::sectionArguments("raw"));
+    barrier(); QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
   void referenceWorkflow() {
     open("mixed script formatting.odt"); key(1028 | 0x2000);
     const auto bytes = [](const QString &path) {
@@ -3003,6 +3127,89 @@ private slots:
     session->open(QUrl::fromLocalFile(recovered), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QTRY_VERIFY(session->referenceInsertionAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
+  }
+  void sectionNativeGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/section-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+        context(&native, &lm::LibreOfficeEngine::textContext),
+        callbacks(&native, &lm::LibreOfficeEngine::callback),
+        unchanged(&native, &lm::LibreOfficeEngine::editUnchanged),
+        inserted(&native, &lm::LibreOfficeEngine::sectionInsertionResult),
+        shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/section native source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    native.open(source, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QTRY_VERIFY(!context.isEmpty());
+    const auto enabled = [&] {
+      for (const auto &row : callbacks)
+        if (row[1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+            row[2].toByteArray() == ".uno:InsertSection=enabled")
+          return true;
+      return false;
+    };
+    QTRY_VERIFY(enabled());
+    const auto row = context.last();
+    const auto text = QJsonDocument::fromJson(row[1].toByteArray())
+                          .object()
+                          .value("content")
+                          .toString();
+    const int cursor = row[2].toInt();
+    native.command(".uno:InsertSection", {}, 991);
+    QTRY_COMPARE(unchanged.size(), 1);
+    native.command(".uno:InsertSection", lm::sectionArguments("raw"), 992);
+    QTRY_COMPARE(unchanged.size(), 2);
+    native.insertSection("stale", text, cursor, 76, 993);
+    QTRY_COMPARE(unchanged.size(), 3); QTRY_COMPARE(inserted.size(), 1);
+    native.insertSection("wrong text", text + "stale", cursor, 77, 994);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 4, 10000);
+    QTRY_COMPARE(inserted.size(), 2);
+    native.insertSection("wrong cursor", text, cursor + 1, 77, 995);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 5, 10000);
+    QTRY_COMPARE(inserted.size(), 3);
+    for (int i = 0; i < inserted.size(); ++i)
+      QVERIFY(!inserted[i][4].toBool());
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
+  void sectionCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QTRY_VERIFY(session->sectionInsertionAvailable());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::sectionInsertionFinished);
+    QVERIFY(session->insertSection("Crash Section", session->documentEpoch()));
+    QVERIFY(session->sectionInsertionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(finished.size(), 1); QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->sectionInsertionPending() &&
+            !session->sectionInsertionAvailable());
+    const auto recovered = work.path() + "/fresh section recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->sectionInsertionAvailable());
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     QVERIFY(session->engineProcessId() > 0 &&
             session->engineProcessId() != firstPid);

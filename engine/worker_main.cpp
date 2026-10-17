@@ -198,6 +198,16 @@ int main(int argc, char **argv) {
                {{"intent", QVariant::fromValue(intent)}, {"name", name},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::sectionInsertionResult,
+        &app, [&](quint64 e, quint64 intent, const QString &requestedName,
+                  const QString &actualName, bool inserted,
+                  const QString &error) {
+          send(lm::Message::SectionInsertionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"requestedName", requestedName},
+                {"actualName", actualName}, {"inserted", inserted},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::hyperlinkInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &text, const QString &url, bool inserted,
@@ -669,6 +679,12 @@ int main(int argc, char **argv) {
                                        data.value("text").toString(),
                                        data.value("cursor").toInt(), e,
                                        data.value("intent").toULongLong());
+                break;
+              case Message::InsertSection:
+                worker->insertSection(data.value("name").toString(),
+                                      data.value("text").toString(),
+                                      data.value("cursor").toInt(), e,
+                                      data.value("intent").toULongLong());
                 break;
               case Message::InsertHyperlink:
                 worker->insertHyperlink(

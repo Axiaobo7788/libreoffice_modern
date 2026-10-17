@@ -35,6 +35,8 @@ public:
                const QString &text = {}, int cursor = -1);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
+  void insertSection(const QString &name, const QString &expectedText,
+                     int cursor, quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
@@ -202,6 +204,9 @@ signals:
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
                                bool inserted, QString error);
+  void sectionInsertionResult(quint64 epoch, quint64 intent,
+                              QString requestedName, QString actualName,
+                              bool inserted, QString error);
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
@@ -324,6 +329,14 @@ private:
   int m_bookmarkUndoBefore = -1, m_bookmarkCursorBefore = -1;
   int m_bookmarkSelectionBefore = -1;
   QByteArray m_bookmarkParagraphBefore;
+  void finishSectionInsertion();
+  bool m_sectionEnabled = false, m_sectionReceiptPending = false;
+  bool m_sectionReceiptSuccess = false;
+  QString m_pendingSectionName, m_actualSectionName;
+  quint64 m_sectionIntent = 0;
+  int m_sectionUndoBefore = -1, m_sectionRedoBefore = -1;
+  int m_sectionCursorBefore = -1, m_sectionSelectionBefore = -1;
+  QByteArray m_sectionParagraphBefore;
   void finishHyperlinkInsertion();
   QString hyperlinkContextError(const QString &expected, int cursor, int anchor,
                                 quint64 epoch) const;

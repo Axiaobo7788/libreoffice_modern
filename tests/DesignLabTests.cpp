@@ -3297,6 +3297,178 @@ private slots:
     }
     QCOMPARE(bytes(source),original);
   }
+  void classicSectionWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<int>("activation");
+    QTest::addColumn<QString>("language");
+    QTest::newRow("menu-mouse-en") << QString("menu-mouse-en") << 0
+                                    << QString("en");
+    QTest::newRow("menu-return-zh") << QString("menu-return-zh") << 1
+                                     << QString("zh");
+  }
+  void classicSectionWorkflow() {
+    QFETCH(QString, mode); QFETCH(int, activation); QFETCH(QString, language);
+    configure(0, activation, false, false, language);
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto prefix = temporary.path() + "/UI section " + mode;
+    const auto source = prefix + " source 中文.odt";
+    const auto target = prefix + " owned 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved),
+        triggered(commands.get(), &lm::CommandRegistry::triggered),
+        finished(session.get(),
+                 &lm::DocumentSession::sectionInsertionFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed()) capture("section-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("sectionInsertionDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    auto *document = findItem("documentView"); QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    auto *action = commands->get("writer.insertSection");
+    QVERIFY(action && action->uno == ".uno:InsertSection" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(action->enabled && session->sectionInsertionAvailable());
+    const auto openEntry = [&](QQuickItem *&entry) {
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *insert = nullptr;
+        QTRY_VERIFY((insert = findItem("classic-menu-entry-.uno:InsertMenu")) &&
+                    insert->isVisible());
+        pressRenderedButton(insert);
+      }
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      entry = nullptr;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() ==
+                             "classic-menu-entry-writer.insertSection")
+          entry = candidate;
+      }
+      QVERIFY(entry);
+      const auto item = scriptVariant(entry->property("modelData")).toMap();
+      QCOMPARE(item.value("uno").toString(), QString(".uno:InsertSection"));
+      QCOMPARE(item.value("order").toInt(), 9);
+    };
+    QQuickItem *entry = nullptr;
+    openEntry(entry);
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    capture("classic-section-entry-" + mode);
+    const auto triggerCount = triggered.size();
+    if (activation == 0)
+      pressRenderedButton(entry);
+    else {
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      list->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
+    }
+    auto *dialog = window->findChild<QObject *>("sectionInsertionDialog");
+    QVERIFY(dialog); QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.insertSection"));
+    QCOMPARE(dialog->property("title").toString(),
+             language == "zh" ? QStringLiteral("插入区域")
+                                : QStringLiteral("Insert Section"));
+    auto *nameField = findItem("sectionInsertionName"); QVERIFY(nameField);
+    QTRY_VERIFY(nameField->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(nameField);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("区域名称")
+                                : QStringLiteral("Section name"));
+    const auto name = QStringLiteral("UI Section 中文 ") + mode;
+    QGuiApplication::clipboard()->setText(name);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(nameField->property("text").toString(), name);
+    auto *accept = findItem("sectionInsertionAccept"); QVERIFY(accept);
+    accessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("插入文档区域")
+                                : QStringLiteral("Insert document section"));
+    capture("classic-section-dialog-" + mode);
+    const auto count = finished.size();
+    if (activation == 0)
+      pressRenderedButton(accept);
+    else
+      QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(finished.last()[1].toString(), name);
+    QCOMPARE(finished.last()[2].toString(), name);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-section-applied-" + mode);
+    const auto saveCount = saved.size(); session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    if (activation == 1) {
+      // Deferred menu dispatch remains bound to the document epoch that
+      // opened the popup; a later document cannot inherit the action.
+      document->forceActiveFocus(); openEntry(entry);
+      auto *chrome = findItem("classicChrome"); QVERIFY(chrome);
+      const auto before = triggered.size();
+      const auto item = scriptVariant(entry->property("modelData"));
+      QVERIFY(QMetaObject::invokeMethod(chrome, "activate",
+                                        Q_ARG(QVariant, item)));
+      session->open(QUrl::fromLocalFile(source), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      QTest::qWait(50); QCOMPARE(triggered.size(), before);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      document->forceActiveFocus();
+    } else {
+      const auto readonly = prefix + " readonly.odt";
+      QProcess copy;
+      copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                  "--readonly-copy", target, readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      QTRY_VERIFY(!action->enabled);
+      openEntry(entry); QVERIFY(!entry->isEnabled());
+      entryAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+      list->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-section-readonly");
+    }
+    QCOMPARE(bytes(source), original);
+  }
   void classicHyperlinkWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::addColumn<bool>("selected");

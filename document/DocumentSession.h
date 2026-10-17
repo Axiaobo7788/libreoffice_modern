@@ -77,6 +77,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
+  Q_PROPERTY(bool sectionInsertionAvailable READ sectionInsertionAvailable NOTIFY changed)
+  Q_PROPERTY(bool sectionInsertionPending READ sectionInsertionPending NOTIFY changed)
+  Q_PROPERTY(QString sectionInsertionError READ sectionInsertionError NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionAvailable READ hyperlinkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionPending READ hyperlinkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString hyperlinkInsertionError READ hyperlinkInsertionError NOTIFY changed)
@@ -449,6 +452,7 @@ public:
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
+  Q_INVOKABLE bool insertSection(const QString &name, quint64 expectedEpoch);
   Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
@@ -533,6 +537,12 @@ public:
   }
   bool bookmarkInsertionPending() const { return m_bookmarkPending; }
   QString bookmarkInsertionError() const { return m_bookmarkError; }
+  bool sectionInsertionAvailable() const {
+    return m_sectionEnabled && !m_sectionPending && !m_sectionBlocked &&
+           imageInsertionAvailable();
+  }
+  bool sectionInsertionPending() const { return m_sectionPending; }
+  QString sectionInsertionError() const { return m_sectionError; }
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
@@ -798,6 +808,9 @@ signals:
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
                                  QString error);
+  void sectionInsertionFinished(quint64 epoch, QString requestedName,
+                                QString actualName, bool inserted,
+                                QString error);
   void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString text, QString url, bool inserted,
                                   QString error);
@@ -1057,6 +1070,10 @@ private:
   bool m_bookmarkEnabled = false, m_bookmarkPending = false, m_bookmarkBlocked = false;
   quint64 m_pendingBookmarkIntent = 0;
   QString m_pendingBookmarkName, m_bookmarkError;
+  bool m_sectionEnabled = false, m_sectionPending = false;
+  bool m_sectionBlocked = false;
+  quint64 m_pendingSectionIntent = 0;
+  QString m_pendingSectionName, m_sectionError;
   bool m_hyperlinkEnabled = false, m_hyperlinkPending = false;
   bool m_hyperlinkBlocked = false;
   quint64 m_pendingHyperlinkIntent = 0;
