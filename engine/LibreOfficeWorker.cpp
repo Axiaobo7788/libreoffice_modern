@@ -156,6 +156,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableOfContentsUpdate(
         "Table-of-contents update timed out; unsaved state remains protected");
   });
+  m_tableOfContentsRemovalDeadline = new QTimer(this);
+  m_tableOfContentsRemovalDeadline->setSingleShot(true);
+  connect(m_tableOfContentsRemovalDeadline, &QTimer::timeout, this, [this] {
+    finishTableOfContentsRemoval(
+        "Table-of-contents removal timed out; unsaved state remains protected");
+  });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
   connect(m_formulaObjectDeadline, &QTimer::timeout, this, [this] {
@@ -965,6 +971,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableOfContentsUpdateIntent == intent)
                   worker->finishTableOfContentsUpdate();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableOfContentsRemovalIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:RemoveTableOf") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishTableOfContentsRemoval(
+            "LibreOffice returned a malformed table-of-contents removal receipt; unsaved state remains protected");
+      } else if (!c->engine->m_tableOfContentsRemovalFinishQueued) {
+        // Core reports success=false for this real mutation. Exact native Undo
+        // history, rather than the receipt, is the mutation authority.
+        c->engine->m_tableOfContentsRemovalFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableOfContentsRemovalIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableOfContentsRemovalIntent == intent)
+                  worker->finishTableOfContentsRemoval();
               });
             });
       }
@@ -1820,6 +1851,14 @@ void LibreOfficeWorker::close() {
       m_tableOfContentsUpdateSelectionBefore = -1;
   m_tableOfContentsUpdateParagraphBefore.clear();
   m_tableOfContentsUpdateFinishQueued = false;
+  m_tableOfContentsRemovalDeadline->stop();
+  m_tableOfContentsRemovalIntent =
+      m_tableOfContentsRemovalContextGeneration = 0;
+  m_tableOfContentsRemovalUndoBefore =
+      m_tableOfContentsRemovalCursorBefore =
+          m_tableOfContentsRemovalSelectionBefore = -1;
+  m_tableOfContentsRemovalParagraphBefore.clear();
+  m_tableOfContentsRemovalFinishQueued = false;
   m_formulaObjectDeadline->stop();
   m_formulaObjectIntent = m_formulaObjectContextGeneration = 0;
   m_formulaObjectUndoBefore = m_formulaObjectCursorBefore =
@@ -2039,6 +2078,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents update requires the typed current-index API");
+    return;
+  }
+  if (uno == ".uno:RemoveTableOf") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table-of-contents removal requires the typed current-index API");
     return;
   }
   if (uno == ".uno:GotoPage") {
@@ -3044,7 +3089,7 @@ void LibreOfficeWorker::insertTableOfContents(
   };
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
-      m_tableOfContentsUpdateIntent) {
+      m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -3147,7 +3192,8 @@ void LibreOfficeWorker::updateTableOfContents(
                                      reason);
   };
   if (!contextGeneration || !m_imageViewWritable ||
-      m_tableOfContentsUpdateIntent || m_tableOfContentsIntent ||
+      m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
+      m_tableOfContentsIntent ||
       m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent) {
     reject(
         "Table-of-contents update is unavailable in the current native context");
@@ -3218,6 +3264,88 @@ void LibreOfficeWorker::finishTableOfContentsUpdate(const QString &failure) {
   emit tableOfContentsUpdateResult(epoch, intent, generation, updated, error);
   refreshTextContext();
 }
+void LibreOfficeWorker::removeTableOfContents(
+    const QString &expectedText, int cursor, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table-of-contents removal rejected before mutation");
+    emit tableOfContentsRemovalResult(epoch, intent, contextGeneration, false,
+                                      reason);
+  };
+  if (!contextGeneration || !m_imageViewWritable ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsIntent || m_formulaObjectIntent ||
+      m_specialCharacterIntent || m_textCaseIntent) {
+    reject(
+        "Table-of-contents removal is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = tableOfContentsUpdateContextError(
+          expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *document = m_document.get();
+  m_tableOfContentsRemovalIntent = intent;
+  m_tableOfContentsRemovalContextGeneration = contextGeneration;
+  m_tableOfContentsRemovalUndoBefore = historyCount(false);
+  m_tableOfContentsRemovalParagraphBefore = paragraphSnapshot();
+  m_tableOfContentsRemovalCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_tableOfContentsRemovalSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_tableOfContentsRemovalFinishQueued = false;
+  m_tableOfContentsRemovalDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(document, ".uno:RemoveTableOf", nullptr,
+                                   true);
+}
+void LibreOfficeWorker::finishTableOfContentsRemoval(const QString &failure) {
+  if (!m_tableOfContentsRemovalIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableOfContentsRemovalIntent;
+  const auto generation = m_tableOfContentsRemovalContextGeneration;
+  QString error = failure;
+  const bool removed = m_document && m_tableOfContentsRemovalUndoBefore >= 0 &&
+      historyCount(false) == m_tableOfContentsRemovalUndoBefore + 1;
+  if (removed) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Table-of-contents document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableOfContentsRemovalUndoBefore &&
+        paragraphSnapshot() == m_tableOfContentsRemovalParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableOfContentsRemovalCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableOfContentsRemovalSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected table-of-contents removal without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected table-of-contents removal";
+    } else {
+      error =
+          "LibreOffice did not confirm table-of-contents removal; unsaved state remains protected";
+    }
+  }
+  m_tableOfContentsRemovalDeadline->stop();
+  m_tableOfContentsRemovalIntent =
+      m_tableOfContentsRemovalContextGeneration = 0;
+  m_tableOfContentsRemovalUndoBefore = m_tableOfContentsRemovalCursorBefore =
+      m_tableOfContentsRemovalSelectionBefore = -1;
+  m_tableOfContentsRemovalParagraphBefore.clear();
+  m_tableOfContentsRemovalFinishQueued = false;
+  emit tableOfContentsRemovalResult(epoch, intent, generation, removed, error);
+  refreshTextContext();
+}
 void LibreOfficeWorker::insertFormulaObject(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -3228,6 +3356,7 @@ void LibreOfficeWorker::insertFormulaObject(
   };
   if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsRemovalIntent ||
       m_specialCharacterIntent || m_textCaseIntent) {
     reject("Formula Object insertion is unavailable in the current native context");
     return;

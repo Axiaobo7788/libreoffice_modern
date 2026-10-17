@@ -68,6 +68,9 @@ public:
   void updateTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void removeTableOfContents(const QString &expectedText, int cursor,
+                             quint64 contextGeneration, quint64 epoch,
+                             quint64 intent);
   void insertFormulaObject(const QString &expectedText, int cursor,
                            quint64 contextGeneration, quint64 epoch,
                            quint64 intent);
@@ -232,6 +235,9 @@ signals:
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);
+  void tableOfContentsRemovalResult(quint64 epoch, quint64 intent,
+                                    quint64 contextGeneration, bool removed,
+                                    QString error);
   void formulaObjectResult(quint64 epoch, quint64 intent,
                            quint64 contextGeneration, bool inserted,
                            QString error);

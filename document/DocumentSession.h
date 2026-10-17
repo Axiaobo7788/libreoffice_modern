@@ -57,6 +57,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableOfContentsUpdateAvailable READ tableOfContentsUpdateAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsUpdatePending READ tableOfContentsUpdatePending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsUpdateError READ tableOfContentsUpdateError NOTIFY changed)
+  Q_PROPERTY(bool tableOfContentsRemovalAvailable READ tableOfContentsRemovalAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableOfContentsRemovalPending READ tableOfContentsRemovalPending NOTIFY changed)
+  Q_PROPERTY(QString tableOfContentsRemovalError READ tableOfContentsRemovalError NOTIFY changed)
   Q_PROPERTY(bool formulaObjectAvailable READ formulaObjectAvailable NOTIFY changed)
   Q_PROPERTY(bool formulaObjectPending READ formulaObjectPending NOTIFY changed)
   Q_PROPERTY(QString formulaObjectError READ formulaObjectError NOTIFY changed)
@@ -279,7 +282,8 @@ public:
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && m_tableOfContentsEnabled &&
         !m_tableOfContentsBlocked && !tableOfContentsPending() &&
-        !tableOfContentsUpdatePending() && !formulaObjectPending() && !textCasePending() &&
+        !tableOfContentsUpdatePending() && !tableOfContentsRemovalPending() &&
+        !formulaObjectPending() && !textCasePending() &&
         !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
         !tableSelectionPending() && !reviewOperationPending() &&
@@ -295,7 +299,8 @@ public:
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
         m_tableOfContentsUpdateEnabled && !m_tableOfContentsUpdateBlocked &&
-        !tableOfContentsUpdatePending() && !tableOfContentsPending() &&
+        !tableOfContentsUpdatePending() && !tableOfContentsRemovalPending() &&
+        !tableOfContentsPending() &&
         !formulaObjectPending() && !textCasePending() &&
         !specialCharacterPending() && !findPending() &&
         !literalReplacePending() && !pageNavigationPending() &&
@@ -310,12 +315,32 @@ public:
   QString tableOfContentsUpdateError() const {
     return m_tableOfContentsUpdateError;
   }
+  bool tableOfContentsRemovalAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired &&
+        m_tableOfContentsUpdateEnabled && !m_tableOfContentsRemovalBlocked &&
+        !tableOfContentsRemovalPending() && !tableOfContentsUpdatePending() &&
+        !tableOfContentsPending() && !formulaObjectPending() &&
+        !textCasePending() && !specialCharacterPending() && !findPending() &&
+        !literalReplacePending() && !pageNavigationPending() &&
+        !tableSelectionPending() && !reviewOperationPending() &&
+        !savePending() && !exportPending() && m_graphicSelectionKnown &&
+        !m_graphicSelectionActive && m_contextNoSelection &&
+        textContextValid();
+  }
+  bool tableOfContentsRemovalPending() const {
+    return m_pendingTableOfContentsRemovalIntent != 0;
+  }
+  QString tableOfContentsRemovalError() const {
+    return m_tableOfContentsRemovalError;
+  }
   bool formulaObjectAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && !m_formulaObjectBlocked &&
         !formulaObjectPending() && !textCasePending() &&
         !specialCharacterPending() && !tableOfContentsPending() &&
-        !tableOfContentsUpdatePending() && !findPending() && !literalReplacePending() &&
+        !tableOfContentsUpdatePending() && !tableOfContentsRemovalPending() &&
+        !findPending() && !literalReplacePending() &&
         !pageNavigationPending() && !tableSelectionPending() &&
         !reviewOperationPending() && !savePending() && !exportPending() &&
         m_graphicSelectionKnown && !m_graphicSelectionActive &&
@@ -407,6 +432,8 @@ public:
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool removeTableOfContents(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertFormulaObject(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
@@ -479,6 +506,7 @@ public:
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
+           !tableOfContentsRemovalPending() &&
            !formulaObjectPending() &&
            m_ready && !m_readOnly &&
            !m_recoveryRequired && !savePending() &&
@@ -608,7 +636,8 @@ public:
   }
   bool exclusiveDocumentOperationPending() const {
     return reviewOperationPending() || tableOfContentsPending() ||
-        tableOfContentsUpdatePending() || formulaObjectPending() || documentInsertionPending() ||
+        tableOfContentsUpdatePending() || tableOfContentsRemovalPending() ||
+        formulaObjectPending() || documentInsertionPending() ||
         listActionPending() ||
         paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
         paragraphStyleDeletionPending() ||
@@ -799,6 +828,9 @@ signals:
   void tableOfContentsUpdateFinished(quint64 epoch,
                                      quint64 contextGeneration,
                                      bool updated, QString error);
+  void tableOfContentsRemovalFinished(quint64 epoch,
+                                      quint64 contextGeneration,
+                                      bool removed, QString error);
   void formulaObjectFinished(quint64 epoch, quint64 contextGeneration,
                              bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
@@ -876,6 +908,11 @@ private:
   QString m_tableOfContentsUpdateError;
   bool m_tableOfContentsUpdateBlocked = false;
   QTimer *m_tableOfContentsUpdateDeadline = nullptr;
+  quint64 m_pendingTableOfContentsRemovalIntent = 0;
+  quint64 m_pendingTableOfContentsRemovalContextGeneration = 0;
+  QString m_tableOfContentsRemovalError;
+  bool m_tableOfContentsRemovalBlocked = false;
+  QTimer *m_tableOfContentsRemovalDeadline = nullptr;
   quint64 m_pendingFormulaObjectIntent = 0;
   quint64 m_pendingFormulaObjectContextGeneration = 0;
   QString m_formulaObjectError;
@@ -955,6 +992,7 @@ private:
   QString currentTextSelection() const;
   QString localizedFormatPaintbrushError(const QString &message) const;
   QString localizedTableOfContentsUpdateError(const QString &message) const;
+  QString localizedTableOfContentsRemovalError(const QString &message) const;
   void invalidateFindMatch();
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();

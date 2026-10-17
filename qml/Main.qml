@@ -646,7 +646,12 @@ LmApplicationWindow {
                         position: document.scrollY / Math.max(1, document.contentHeight)
                         onPositionChanged: if (pressed) document.scrollY = position * document.contentHeight
                     }
-                    LmMenu { id: contextMenu; objectName: "documentContextMenu"; onClosed: document.forceActiveFocus() }
+                    LmMenu {
+                        id: contextMenu
+                        objectName: "documentContextMenu"
+                        commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
+                        onClosed: document.forceActiveFocus()
+                    }
                 }
                 Text {
                     anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap

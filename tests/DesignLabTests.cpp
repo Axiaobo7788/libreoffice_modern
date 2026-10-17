@@ -3987,6 +3987,147 @@ private slots:
       capture("classic-table-of-contents-update-readonly");
     }
   }
+  void classicTableOfContentsRemovalWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("toc-context-mouse") << QString("mouse") << false;
+    QTest::newRow("toc-context-keyboard") << QString("keyboard") << true;
+  }
+  void classicTableOfContentsRemovalWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("table of contents validation.odt");
+    const auto source = temporary.path() + "/UI toc removal " + mode +
+                        " source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("table-of-contents-removal-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("documentContextMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    auto *action = commands->get("writer.removeTableOfContents");
+    QTRY_VERIFY(action && action->enabled &&
+                session->tableOfContentsRemovalAvailable());
+    if (!keyboard) {
+      configure(0, 0, false, false, "zh");
+      QVERIFY(!session->removeTableOfContents(
+          session->documentEpoch(), session->textContextGeneration() - 1));
+      QVERIFY(session->error().contains(QStringLiteral("删除目录需要当前可写目录")));
+      QVERIFY(!session->dirty());
+      configure(0, 0, false, false, "en");
+    }
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsRemovalFinished);
+
+    const auto openContextMenu = [&] {
+      document->forceActiveFocus();
+      if (keyboard) {
+        QTest::keyClick(window, Qt::Key_Menu);
+      } else {
+        const auto caret =
+            document->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+        QVERIFY(!caret.isEmpty());
+        const auto point = document->mapToScene(
+            caret.center() + QPointF(8, 0)).toPoint();
+        QTest::mouseClick(window, Qt::RightButton, {}, point);
+      }
+    };
+    openContextMenu();
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("menu-writer.removeTableOfContents")) &&
+                entry->isVisible() && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Delete Table of Contents"));
+    capture("classic-table-of-contents-removal-" + mode);
+    if (keyboard) {
+      entry->forceActiveFocus();
+      QTRY_VERIFY(entry->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(entry);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(triggered.size(), 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.removeTableOfContents"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!action->enabled &&
+                !session->tableOfContentsRemovalAvailable());
+
+    if (!keyboard) {
+      QTRY_VERIFY(commands->get("edit.undo")->enabled);
+      QVERIFY(commands->trigger("edit.undo"));
+      QTRY_VERIFY(session->dirty());
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto readonly =
+          temporary.path() + "/UI readonly toc removal.odt";
+      QProcess copy;
+      copy.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+           "--readonly-copy", source, readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTRY_VERIFY(!action->enabled &&
+                  !session->tableOfContentsRemovalAvailable());
+      QTest::keyClick(window, Qt::Key_Menu);
+      QTRY_VERIFY((entry = findItem("menu-writer.removeTableOfContents")) &&
+                  entry->isVisible() && !entry->isEnabled());
+      accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-table-of-contents-removal-readonly");
+    }
+  }
   void classicFormulaObjectWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<bool>("keyboard");

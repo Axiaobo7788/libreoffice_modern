@@ -69,6 +69,9 @@ public:
   void updateTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void removeTableOfContents(const QString &expectedText, int cursor,
+                             quint64 contextGeneration, quint64 epoch,
+                             quint64 intent);
   void insertFormulaObject(const QString &expectedText, int cursor,
                            quint64 contextGeneration, quint64 epoch,
                            quint64 intent);
@@ -232,6 +235,9 @@ signals:
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);
+  void tableOfContentsRemovalResult(quint64 epoch, quint64 intent,
+                                    quint64 contextGeneration, bool removed,
+                                    QString error);
   void formulaObjectResult(quint64 epoch, quint64 intent,
                            quint64 contextGeneration, bool inserted,
                            QString error);
@@ -461,6 +467,15 @@ private:
   QByteArray m_tableOfContentsUpdateParagraphBefore;
   bool m_tableOfContentsUpdateFinishQueued = false;
   QTimer *m_tableOfContentsUpdateDeadline = nullptr;
+  void finishTableOfContentsRemoval(const QString &error = {});
+  quint64 m_tableOfContentsRemovalIntent = 0;
+  quint64 m_tableOfContentsRemovalContextGeneration = 0;
+  int m_tableOfContentsRemovalUndoBefore = -1;
+  int m_tableOfContentsRemovalCursorBefore = -1;
+  int m_tableOfContentsRemovalSelectionBefore = -1;
+  QByteArray m_tableOfContentsRemovalParagraphBefore;
+  bool m_tableOfContentsRemovalFinishQueued = false;
+  QTimer *m_tableOfContentsRemovalDeadline = nullptr;
   void finishFormulaObject(const QString &error = {});
   quint64 m_formulaObjectIntent = 0;
   quint64 m_formulaObjectContextGeneration = 0;

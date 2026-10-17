@@ -113,6 +113,8 @@ enum class Message : quint16 {
   InsertDocumentResult,
   UpdateTableOfContents,
   TableOfContentsUpdateResult,
+  RemoveTableOfContents,
+  TableOfContentsRemovalResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {
