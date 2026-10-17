@@ -106,6 +106,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool formattingMarksAvailable READ formattingMarksAvailable NOTIFY changed)
   Q_PROPERTY(bool formattingMarksPending READ formattingMarksPending NOTIFY changed)
   Q_PROPERTY(QString formattingMarksError READ formattingMarksError NOTIFY changed)
+  Q_PROPERTY(bool formatPaintbrushKnown READ formatPaintbrushKnown NOTIFY changed)
+  Q_PROPERTY(bool formatPaintbrushActive READ formatPaintbrushActive NOTIFY changed)
+  Q_PROPERTY(bool formatPaintbrushAvailable READ formatPaintbrushAvailable NOTIFY changed)
+  Q_PROPERTY(bool formatPaintbrushPending READ formatPaintbrushPending NOTIFY changed)
+  Q_PROPERTY(QString formatPaintbrushError READ formatPaintbrushError NOTIFY changed)
   Q_PROPERTY(QString hyperlinkSelectionText READ hyperlinkSelectionText NOTIFY textContextChanged)
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
@@ -405,6 +410,8 @@ public:
                                             quint64 expectedEpoch);
   Q_INVOKABLE bool setFormattingMarksVisible(bool visible,
                                              quint64 expectedEpoch);
+  Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
+                                             quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
   Q_INVOKABLE bool replaceCurrentLiteral(
@@ -548,6 +555,25 @@ public:
         !redlineNavigationPending() && !exclusiveDocumentOperationPending();
   }
   QString formattingMarksError() const { return m_formattingMarksError; }
+  bool formatPaintbrushKnown() const {
+    return m_ready && m_formatPaintbrushKnown;
+  }
+  bool formatPaintbrushActive() const {
+    return formatPaintbrushKnown() && m_formatPaintbrushActive;
+  }
+  bool formatPaintbrushPending() const {
+    return m_formatPaintbrushTicket != 0 || m_formatPaintbrushMouseIntent != 0;
+  }
+  bool formatPaintbrushAvailable() const {
+    return m_ready && !m_readOnly && !m_viewReadOnly && !m_recoveryRequired &&
+        m_formatPaintbrushKnown && !m_formatPaintbrushBlocked &&
+        !formatPaintbrushPending() && !m_formatPaintbrushMouseIntent &&
+        !savePending() && !exportPending() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending();
+  }
+  QString formatPaintbrushError() const { return m_formatPaintbrushError; }
   bool reviewOperationPending() const {
     return commentDeletionPending() || redlineDecisionPending() ||
         trackedChangesVisibilityPending() || formattingMarksPending();
@@ -560,7 +586,7 @@ public:
         languageSelectionPending() ||
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
-        tableCellVerticalAlignmentPending();
+        tableCellVerticalAlignmentPending() || formatPaintbrushPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -692,6 +718,10 @@ signals:
                                         bool visible, QString error);
   void formattingMarksFinished(quint64 epoch, quint64 ticket, bool visible,
                                QString error);
+  void formatPaintbrushStateFinished(quint64 epoch, quint64 ticket,
+                                     bool active, QString error);
+  void formatPaintbrushApplyFinished(quint64 epoch, bool applied,
+                                     QString error);
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -851,6 +881,15 @@ private:
   bool m_formattingMarksBlocked = false;
   QString m_formattingMarksError;
   QTimer *m_formattingMarksDeadline = nullptr;
+  quint64 m_nextFormatPaintbrushTicket = 0;
+  quint64 m_formatPaintbrushTicket = 0;
+  quint64 m_formatPaintbrushMouseIntent = 0;
+  bool m_formatPaintbrushKnown = false;
+  bool m_formatPaintbrushActive = false;
+  bool m_formatPaintbrushTarget = false;
+  bool m_formatPaintbrushBlocked = false;
+  QString m_formatPaintbrushError;
+  QTimer *m_formatPaintbrushDeadline = nullptr;
   bool startRedlineDecision(const QString &id, bool accept, bool bulk,
                             bool moveToNext,
                             quint64 expectedCatalogueGeneration,
@@ -863,6 +902,7 @@ private:
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
   QString currentTextSelection() const;
+  QString localizedFormatPaintbrushError(const QString &message) const;
   void invalidateFindMatch();
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();

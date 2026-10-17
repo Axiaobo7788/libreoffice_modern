@@ -684,6 +684,13 @@ private slots:
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QCOMPARE(session->surroundingText(), documentText);
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->formatPaintbrushKnown(), 10000);
+    QVERIFY(session->documentEpoch() > 0);
+    QVERIFY(!session->setFormatPaintbrushActive(
+        true, false, session->documentEpoch() - 1));
+    QCOMPARE(session->error(),
+             QString::fromUtf8("格式刷需要当前可写的原生状态"));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
   }
   void classicStatusBarUsesNativeDocumentState() {
     configure(0, 1, false, false, "en");
@@ -4215,6 +4222,109 @@ private slots:
     QTRY_COMPARE(session->formattingMarksVisible(), !initial);
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(!session->dirty());
+  }
+  void classicFormatPaintbrushEntryWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = temporary.path() +
+        "/UI clone formatting source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::formatPaintbrushStateFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("clone-formatting-entry-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *bar = findItem("classicStandardToolbar");
+    auto *button = findItem("tool-writer.formatPaintbrush");
+    auto *action = commands->get("writer.formatPaintbrush");
+    QVERIFY(document && bar && button && action);
+    QVERIFY(action->uno == ".uno:FormatPaintbrush" && action->checkable &&
+            !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(action->stateObserved && action->enabled &&
+                                 button->isEnabled() &&
+                                 session->formatPaintbrushAvailable(),
+                             10000);
+    revealStandardToolbarButton(button, bar);
+    auto *accessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable &&
+            !accessible->state().checked);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Clone Formatting"));
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    auto count = finished.size();
+    pressRenderedButton(button);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_VERIFY(session->formatPaintbrushActive() &&
+                button->property("checked").toBool());
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.formatPaintbrush"));
+    QVERIFY(document->hasActiveFocus() && !session->dirty());
+    capture("classic-clone-formatting-active");
+
+    button->forceActiveFocus();
+    QTRY_VERIFY(button->hasActiveFocus());
+    count = finished.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 12000);
+    QTRY_VERIFY(!session->formatPaintbrushActive() &&
+                !button->property("checked").toBool());
+
+    pressRenderedButton(findItem("classic-menu-4"));
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(popup && popup->property("visible").toBool());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Format"));
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    int actionIndex = -1;
+    const auto items = scriptVariant(chrome->property("currentItems")).toList();
+    for (int i = 0; i < items.size(); ++i)
+      if (items[i].toMap().value("registryId").toString() ==
+          "writer.formatPaintbrush") {
+        actionIndex = i;
+        break;
+      }
+    QVERIFY(actionIndex >= 0);
+    list->setProperty("currentIndex", actionIndex);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                entry->objectName() ==
+                    "classic-menu-entry-writer.formatPaintbrush");
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Clone Formatting"));
+    count = finished.size();
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), count + 1, 12000);
+    QTRY_VERIFY(session->formatPaintbrushActive());
+    QTRY_VERIFY(!popup->property("visible").toBool() &&
+                document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+    QVERIFY(session->setFormatPaintbrushActive(
+        false, false, session->documentEpoch()));
+    QTRY_VERIFY(!session->formatPaintbrushActive());
   }
   void classicTrackedChangesVisibilityWorkflow() {
     configure(0, 1, false, false, "en");

@@ -316,7 +316,7 @@ menu,/.uno:FormatMenu/.uno:TextAlign,6,menuitem,.uno:CommonAlignVerticalCenter,C
 menu,/.uno:FormatMenu/.uno:TextAlign,7,menuitem,.uno:CommonAlignBottom,Bottom,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CommonAlignBottom"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu,2,menu,.uno:TextAlign,Align Text,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TextAlign""}"
 menu,/.uno:FormatMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu,4,menuitem,.uno:FormatPaintbrush,Clone,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatPaintbrush""}"
+menu,/.uno:FormatMenu,4,menuitem,.uno:FormatPaintbrush,Clone,True,writer.formatPaintbrush,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatPaintbrush""}"
 menu,/.uno:FormatMenu,5,menuitem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ResetAttributes""}"
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,0,menuitem,.uno:HighlightCharDF,Spotlight Character Direct Formatting,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HighlightCharDF""}"
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,1,menuitem,.uno:SpotlightParaStyles,Spotlight Paragraph Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightParaStyles""}"
@@ -680,7 +680,7 @@ standard,,18,toolbaritem,.uno:Cut,Cut,True,edit.cut,connected,sw/uiconfig/swrite
 standard,,19,toolbaritem,.uno:Copy,Copy,True,edit.copy,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Copy""}"
 standard,,20,toolbaritem,.uno:Paste,Paste,True,edit.paste,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Paste""}"
 standard,,21,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
-standard,,22,toolbaritem,.uno:FormatPaintbrush,Clone,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:FormatPaintbrush""}"
+standard,,22,toolbaritem,.uno:FormatPaintbrush,Clone,True,writer.formatPaintbrush,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:FormatPaintbrush""}"
 standard,,23,toolbaritem,.uno:ResetAttributes,Clear,False,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ResetAttributes"", ""visible"": ""false""}"
 standard,,24,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,25,toolbaritem,.uno:Undo,Undo,True,edit.undo,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Undo""}"

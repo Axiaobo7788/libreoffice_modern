@@ -727,6 +727,19 @@ void LibreOfficeEngine::setFormattingMarks(bool visible, quint64 epoch,
   send(Message::SetFormattingMarks,
        {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setFormatPaintbrush(bool active, bool persistent,
+                                             quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit formatPaintbrushStateResult(
+        epoch, ticket, active,
+        "The document changed before Clone Formatting was updated");
+    return;
+  }
+  send(Message::SetFormatPaintbrush,
+       {{"active", active},
+        {"persistent", persistent},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
@@ -765,13 +778,23 @@ void LibreOfficeEngine::key(int t, int c, int k, quint64 intent,
                       {"intent", QVariant::fromValue(intent)},
                       {"navigationTicket", QVariant::fromValue(navigationTicket)}});
 }
-void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m) {
+void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m,
+                              quint64 expectedEpoch,
+                              quint64 formatPaintbrushIntent) {
+  if (formatPaintbrushIntent && expectedEpoch != m_epoch) {
+    emit formatPaintbrushApplyResult(
+        expectedEpoch, formatPaintbrushIntent, false, true,
+        "Clone Formatting target rejected before mutation: stale document");
+    return;
+  }
   send(Message::Mouse, {{"type", t},
                         {"x", x},
                         {"y", y},
                         {"count", n},
                         {"buttons", b},
-                        {"modifiers", m}});
+                        {"modifiers", m},
+                        {"formatPaintbrushIntent",
+                         QVariant::fromValue(formatPaintbrushIntent)}});
 }
 void LibreOfficeEngine::composition(int type, const QString &text) {
   send(Message::Composition, {{"type", type}, {"text", text}});
@@ -1069,6 +1092,17 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit formattingMarksResult(epoch, p.value("ticket").toULongLong(),
                                p.value("visible").toBool(),
                                p.value("error").toString());
+    break;
+  case Message::FormatPaintbrushStateResult:
+    emit formatPaintbrushStateResult(
+        epoch, p.value("ticket").toULongLong(), p.value("active").toBool(),
+        p.value("error").toString());
+    break;
+  case Message::FormatPaintbrushApplyResult:
+    emit formatPaintbrushApplyResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("applied").toBool(), p.value("unchanged").toBool(),
+        p.value("error").toString());
     break;
   case Message::TableInsertionRejected:
     emit tableInsertionRejected(epoch, p.value("reason").toString());

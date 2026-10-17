@@ -85,6 +85,8 @@ public:
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
+  void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
+                           quint64 ticket);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
@@ -127,7 +129,8 @@ public:
                  quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
-  void mouse(int type, int x, int y, int count, int buttons, int modifiers);
+  void mouse(int type, int x, int y, int count, int buttons, int modifiers,
+             quint64 expectedEpoch = 0, quint64 formatPaintbrushIntent = 0);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime,
              quint64 expectedEpoch, quint64 intent = 0);
@@ -244,6 +247,10 @@ signals:
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
                              QString error);
+  void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,
+                                   QString error);
+  void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
+                                   bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);

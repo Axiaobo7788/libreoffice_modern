@@ -147,7 +147,7 @@ if(BUILD_TESTING)
 endif()
 qt_add_translations(
  TARGETS ${LM_TRANSLATION_TARGETS}
- SOURCE_TARGETS libreoffice-modern
+ SOURCE_TARGETS libreoffice-modern lm_backend
  TS_FILES translations/libreoffice_modern_zh_CN.ts
  RESOURCE_PREFIX "/i18n")
 

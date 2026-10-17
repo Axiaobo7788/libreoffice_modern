@@ -85,6 +85,8 @@ public:
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
+  void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
+                           quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -127,7 +129,8 @@ public:
                  quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
-  void mouse(int type, int x, int y, int count, int buttons, int modifiers);
+  void mouse(int type, int x, int y, int count, int buttons, int modifiers,
+             quint64 formatPaintbrushIntent = 0);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime, quint64 intent);
   void copy(bool cut, quint64 intent = 0);
@@ -243,6 +246,10 @@ signals:
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
                              QString error);
+  void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,
+                                   QString error);
+  void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
+                                   bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
@@ -511,6 +518,19 @@ private:
   int m_formattingMarksUndoBefore = -1;
   int m_formattingMarksRedoBefore = -1;
   QTimer *m_formattingMarksDeadline = nullptr;
+  void finishFormatPaintbrushState(const QString &error = {});
+  void finishFormatPaintbrushApply(const QString &error = {},
+                                   bool deadline = false);
+  quint64 m_formatPaintbrushTicket = 0;
+  quint64 m_formatPaintbrushIntent = 0;
+  bool m_formatPaintbrushKnown = false;
+  bool m_formatPaintbrushActive = false;
+  bool m_formatPaintbrushTarget = false;
+  bool m_formatPaintbrushMouseReleased = false;
+  int m_formatPaintbrushUndoBefore = -1;
+  int m_formatPaintbrushRedoBefore = -1;
+  QTimer *m_formatPaintbrushStateDeadline = nullptr;
+  QTimer *m_formatPaintbrushApplyDeadline = nullptr;
   void updateTableContext(const QByteArray &payload);
   void finishTableSelection(const QString &error = {});
   quint64 m_tableSelectionTicket = 0;

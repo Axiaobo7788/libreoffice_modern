@@ -383,6 +383,22 @@ int main(int argc, char **argv) {
                {{"ticket", QVariant::fromValue(ticket)},
                 {"visible", visible}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::formatPaintbrushStateResult, &app,
+        [&](quint64 e, quint64 ticket, bool active, const QString &error) {
+          send(lm::Message::FormatPaintbrushStateResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"active", active}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::formatPaintbrushApplyResult, &app,
+        [&](quint64 e, quint64 intent, bool applied, bool unchanged,
+            const QString &error) {
+          send(lm::Message::FormatPaintbrushApplyResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"applied", applied}, {"unchanged", unchanged},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableInsertionRejected, &app,
         [&](quint64 e, const QString &reason) {
           send(lm::Message::TableInsertionRejected, e, {{"reason", reason}});
@@ -526,7 +542,8 @@ int main(int argc, char **argv) {
                               data.value("x").toInt(), data.value("y").toInt(),
                               data.value("count").toInt(),
                               data.value("buttons").toInt(),
-                              data.value("modifiers").toInt());
+                              data.value("modifiers").toInt(),
+                              data.value("formatPaintbrushIntent").toULongLong());
                 break;
               case Message::Composition:
                 worker->composition(data.value("type").toInt(),
@@ -741,6 +758,12 @@ int main(int argc, char **argv) {
               case Message::SetFormattingMarks:
                 worker->setFormattingMarks(
                     data.value("visible").toBool(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetFormatPaintbrush:
+                worker->setFormatPaintbrush(
+                    data.value("active").toBool(),
+                    data.value("persistent").toBool(), e,
                     data.value("ticket").toULongLong());
                 break;
               case Message::InsertImage:

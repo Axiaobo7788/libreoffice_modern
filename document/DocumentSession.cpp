@@ -28,6 +28,42 @@
 #include <cmath>
 #include <limits>
 namespace lm {
+QString DocumentSession::localizedFormatPaintbrushError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "The document changed before Clone Formatting was updated"))
+    return tr("The document changed before Clone Formatting was updated");
+  if (message == QStringLiteral(
+                     "Clone Formatting target rejected before mutation: stale document"))
+    return tr("Clone Formatting target rejected before mutation: stale document");
+  if (message == QStringLiteral(
+                     "Clone Formatting requires the typed state API"))
+    return tr("Clone Formatting requires the typed state API");
+  if (message == QStringLiteral(
+                     "Clone Formatting requires an available writable native state"))
+    return tr("Clone Formatting requires an available writable native state");
+  if (message == QStringLiteral(
+                     "Clone Formatting requires observable document history"))
+    return tr("Clone Formatting requires observable document history");
+  if (message == QStringLiteral(
+                     "Clone Formatting activation unexpectedly changed document history"))
+    return tr("Clone Formatting activation unexpectedly changed document history");
+  if (message == QStringLiteral(
+                     "Clone Formatting did not change the selected target"))
+    return tr("Clone Formatting did not change the selected target");
+  if (message == QStringLiteral(
+                     "Clone Formatting target was rejected before mutation"))
+    return tr("Clone Formatting target was rejected before mutation");
+  if (message == QStringLiteral("Clone Formatting pointer sequence is stale"))
+    return tr("Clone Formatting pointer sequence is stale");
+  if (message == QStringLiteral(
+                     "Clone Formatting state update timed out; reopen before retrying"))
+    return tr("Clone Formatting state update timed out; reopen before retrying");
+  if (message == QStringLiteral(
+                     "Clone Formatting application timed out; unsaved state remains protected"))
+    return tr("Clone Formatting application timed out; unsaved state remains protected");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_pageDeadline = new QTimer(this);
@@ -394,6 +430,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit formattingMarksFinished(epoch, ticket, target,
                                  m_formattingMarksError);
   });
+  m_formatPaintbrushDeadline = new QTimer(this);
+  m_formatPaintbrushDeadline->setSingleShot(true);
+  connect(m_formatPaintbrushDeadline, &QTimer::timeout, this, [this] {
+    if (!m_formatPaintbrushTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_formatPaintbrushTicket;
+    const bool target = m_formatPaintbrushTarget;
+    m_formatPaintbrushTicket = 0;
+    m_formatPaintbrushTarget = false;
+    m_formatPaintbrushBlocked = true;
+    m_formatPaintbrushError = tr(
+        "Clone Formatting state update timed out; reopen before retrying");
+    m_error = m_formatPaintbrushError;
+    emit changed();
+    emit formatPaintbrushStateFinished(epoch, ticket, target,
+                                       m_formatPaintbrushError);
+  });
   qRegisterMetaType<TileBatch>();
   m_engine = new LibreOfficeEngine(std::move(config), m_latest);
   m_engine->moveToThread(&m_thread);
@@ -524,6 +578,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_formattingMarksTarget = false;
             m_formattingMarksBlocked = true;
             m_formattingMarksError = error;
+            const auto formatPaintbrushTicket = m_formatPaintbrushTicket;
+            const bool formatPaintbrushTarget = m_formatPaintbrushTarget;
+            const auto formatPaintbrushIntent =
+                m_formatPaintbrushMouseIntent;
+            m_formatPaintbrushDeadline->stop();
+            m_formatPaintbrushTicket = 0;
+            m_formatPaintbrushMouseIntent = 0;
+            m_formatPaintbrushKnown = false;
+            m_formatPaintbrushActive = false;
+            m_formatPaintbrushTarget = false;
+            m_formatPaintbrushBlocked = true;
+            m_formatPaintbrushError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -753,6 +819,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (formattingMarksTicket)
               emit formattingMarksFinished(epoch, formattingMarksTicket,
                                            formattingMarksTarget, error);
+            if (formatPaintbrushTicket)
+              emit formatPaintbrushStateFinished(
+                  epoch, formatPaintbrushTicket, formatPaintbrushTarget,
+                  error);
+            if (formatPaintbrushIntent)
+              emit formatPaintbrushApplyFinished(epoch, false, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (hyperlinkIntent)
@@ -1857,6 +1929,71 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit formattingMarksFinished(epoch, ticket, visible, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::formatPaintbrushStateResult, this,
+          [this](quint64 epoch, quint64 ticket, bool active,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_formatPaintbrushTicket ||
+                active != m_formatPaintbrushTarget)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((error.isEmpty() && m_ready) || !error.isEmpty());
+            const auto problem = valid
+                ? localizedFormatPaintbrushError(error)
+                : tr("Malformed Clone Formatting state result");
+            const bool blocked = !valid || error.contains("timed out") ||
+                error.contains("unexpectedly");
+            m_formatPaintbrushDeadline->stop();
+            m_formatPaintbrushTicket = 0;
+            m_formatPaintbrushTarget = false;
+            m_formatPaintbrushError = problem;
+            m_formatPaintbrushBlocked = blocked;
+            if (problem.isEmpty()) {
+              m_formatPaintbrushKnown = true;
+              m_formatPaintbrushActive = active;
+            }
+            m_error = problem;
+            emit changed();
+            emit formatPaintbrushStateFinished(epoch, ticket, active,
+                                                problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::formatPaintbrushApplyResult, this,
+          [this](quint64 epoch, quint64 intent, bool applied,
+                 bool unchanged, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_formatPaintbrushMouseIntent)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((applied && !unchanged && error.isEmpty()) ||
+                 (!applied && unchanged && !error.isEmpty()) ||
+                 (!applied && !unchanged && !error.isEmpty()));
+            const auto problem = valid
+                ? localizedFormatPaintbrushError(error)
+                : tr("Malformed Clone Formatting apply result");
+            m_formatPaintbrushMouseIntent = 0;
+            if (applied && valid) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_formatPaintbrushError.clear();
+              m_error.clear();
+            } else if (unchanged && valid) {
+              m_unconfirmedEdits.remove(intent);
+              m_formatPaintbrushError = m_error = problem;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              // An inconclusive native boundary deliberately retains the
+              // edit intent so save/close cannot lose a possible mutation.
+              m_formatPaintbrushBlocked = true;
+              m_formatPaintbrushError = m_error = problem;
+            }
+            emit changed();
+            emit formatPaintbrushApplyFinished(epoch, applied && valid,
+                                                problem);
+          });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
@@ -2326,6 +2463,12 @@ void DocumentSession::resetDocument() {
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksBlocked = false;
   m_formattingMarksError.clear();
+  m_formatPaintbrushDeadline->stop();
+  m_formatPaintbrushTicket = m_formatPaintbrushMouseIntent = 0;
+  m_formatPaintbrushKnown = m_formatPaintbrushActive =
+      m_formatPaintbrushTarget = false;
+  m_formatPaintbrushBlocked = false;
+  m_formatPaintbrushError.clear();
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
@@ -2672,6 +2815,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (formatPaintbrushPending()) {
+    m_formatPaintbrushError = m_error = tr(
+        "Wait for Clone Formatting to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:FormatPaintbrush") {
+    m_formatPaintbrushError = m_error = tr(
+        "Use the typed Clone Formatting API; raw arguments are unavailable");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:ExecuteSearch") {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
@@ -2950,14 +3105,30 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
-  if (exclusiveDocumentOperationPending() || literalReplacePending())
+  const bool continuingFormatPaintbrush =
+      m_formatPaintbrushMouseIntent &&
+      type != LOK_MOUSEEVENT_MOUSEBUTTONDOWN;
+  if ((exclusiveDocumentOperationPending() &&
+       !continuingFormatPaintbrush) ||
+      literalReplacePending())
     return;
   invalidateFindMatch();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
+  quint64 intent = m_formatPaintbrushMouseIntent;
+  if (m_ready && !m_readOnly && m_formatPaintbrushActive &&
+      type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN && (buttons & 1)) {
+    intent = markEdited();
+    m_formatPaintbrushMouseIntent = intent;
+    m_formatPaintbrushError.clear();
+    m_error.clear();
+    emit changed();
+  }
+  const auto epoch = m_epoch;
   if (m_ready)
     QMetaObject::invokeMethod(m_engine, [=, this] {
-      m_engine->mouse(type, p.x(), p.y(), count, buttons, modifiers);
+      m_engine->mouse(type, p.x(), p.y(), count, buttons, modifiers,
+                      intent ? epoch : 0, intent);
     });
 }
 void DocumentSession::composition(int type, const QString &text) {
@@ -4632,6 +4803,36 @@ bool DocumentSession::setFormattingMarksVisible(bool visible,
   });
   return true;
 }
+bool DocumentSession::setFormatPaintbrushActive(bool active, bool persistent,
+                                                quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_formatPaintbrushError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !formatPaintbrushAvailable())
+    return reject(tr(
+        "Clone Formatting requires the current writable native state"));
+  if (active == m_formatPaintbrushActive) {
+    m_formatPaintbrushError.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = ++m_nextFormatPaintbrushTicket;
+  m_formatPaintbrushTicket = ticket;
+  m_formatPaintbrushTarget = active;
+  m_formatPaintbrushError.clear();
+  m_error.clear();
+  emit changed();
+  m_formatPaintbrushDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, active, persistent, epoch, ticket] {
+        m_engine->setFormatPaintbrush(active, persistent, epoch, ticket);
+      });
+  return true;
+}
 bool DocumentSession::startRedlineDecision(
     const QString &id, bool accept, bool bulk, bool moveToNext,
     quint64 expectedCatalogueGeneration, quint64 expectedEpoch) {
@@ -5056,6 +5257,17 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       if (payload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
       else m_tableCommandsEnabled.remove(uno);
       emit changed();
+    }
+    if (i > 0 && uno == ".uno:FormatPaintbrush") {
+      const auto value = payload.mid(i + 1);
+      const bool known = value == "true" || value == "false";
+      const bool active = value == "true";
+      if (m_formatPaintbrushKnown != known ||
+          m_formatPaintbrushActive != active) {
+        m_formatPaintbrushKnown = known;
+        m_formatPaintbrushActive = known && active;
+        emit changed();
+      }
     }
     if (i > 0)
       emit commandState(QString::fromUtf8(payload.left(i)),

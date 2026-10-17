@@ -4482,6 +4482,159 @@ private slots:
     QTRY_COMPARE(states.value(".uno:CharFontName"), QString("Liberation Mono"));
     QVERIFY(!session->dirty());
   }
+  void formatPaintbrushWorkflow() {
+    open();
+    auto *action = commands->get("writer.formatPaintbrush");
+    QVERIFY(action && action->uno == ".uno:FormatPaintbrush" &&
+            action->checkable && !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(session->formatPaintbrushKnown() &&
+                                 session->formatPaintbrushAvailable() &&
+                                 action->stateObserved && action->enabled &&
+                                 !action->checked,
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:FontHeight"), QString("12"),
+                              10000);
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Serif"));
+    for (int i = 0; i < 3; ++i)
+      key(1027);
+    const QPoint target(qRound(session->caret().x()),
+                        qRound(session->caret().y() +
+                               session->caret().height() / 2.0));
+    key(1029 | 0x2000); // Native document end, 18 pt Liberation Sans.
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("18"));
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Sans"));
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->setFormatPaintbrushActive(true, false, epoch - 1));
+    QVERIFY(!session->dirty());
+    session->command(
+        ".uno:FormatPaintbrush",
+        R"({"PersistentCopy":{"type":"boolean","value":false}})");
+    QVERIFY(session->error().contains("typed Clone Formatting"));
+    QVERIFY(!session->dirty());
+    QSignalSpy stateFinished(
+        session.get(), &lm::DocumentSession::formatPaintbrushStateFinished);
+    QSignalSpy applied(
+        session.get(), &lm::DocumentSession::formatPaintbrushApplyFinished);
+    QVERIFY(commands->trigger("writer.formatPaintbrush"));
+    QVERIFY(session->formatPaintbrushPending() && !action->enabled);
+    QTRY_COMPARE_WITH_TIMEOUT(stateFinished.size(), 1, 10000);
+    QVERIFY2(stateFinished.last()[3].toString().isEmpty(),
+             qPrintable(stateFinished.last()[3].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:FormatPaintbrush"),
+                              QString("true"), 10000);
+    QTRY_VERIFY(session->formatPaintbrushActive() && action->checked &&
+                action->enabled);
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, target, 1, 1, 0);
+    QVERIFY(session->formatPaintbrushPending() && !action->enabled);
+    session->command(".uno:Bold", {});
+    QVERIFY(session->error().contains("Wait for Clone Formatting"));
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, target, 1, 1, 0);
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 10000);
+    QVERIFY2(applied.last()[1].toBool(),
+             qPrintable(applied.last()[2].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:FormatPaintbrush"),
+                              QString("false"), 10000);
+    barrier();
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("18"));
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Sans"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+                commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("12"));
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Serif"));
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QSignalSpy commandResults(session.get(),
+                              &lm::DocumentSession::commandResult);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(!commandResults.isEmpty(), 10000);
+    QCOMPARE(QJsonDocument::fromJson(commandResults.last()[0].toByteArray())
+                 .object().value("commandName").toString(),
+             QString(".uno:Redo"));
+    barrier();
+    key(1029 | 0x2000);
+    key(1028 | 0x2000);
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("18"));
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Sans"));
+    QTRY_VERIFY(session->dirty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    for (int i = 0; i < 3; ++i)
+      key(1027);
+    QTRY_COMPARE(states.value(".uno:FontHeight"), QString("18"));
+    QTRY_COMPARE(states.value(".uno:CharFontName"),
+                 QString("Liberation Sans"));
+    QVERIFY(!session->dirty());
+
+    const auto readonly = work.path() + "/clone formatting readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formatPaintbrushKnown());
+    QVERIFY(!session->formatPaintbrushAvailable() && !action->enabled &&
+            !commands->trigger("writer.formatPaintbrush"));
+    QVERIFY(!session->setFormatPaintbrushActive(
+        true, false, session->documentEpoch()));
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    QTRY_VERIFY(session->formatPaintbrushAvailable());
+    QVERIFY(commands->trigger("writer.formatPaintbrush"));
+    QTRY_VERIFY(session->formatPaintbrushActive());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    const auto beforeFailure = applied.size();
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, target, 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, target, 1, 1, 0);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), beforeFailure + 1, 10000);
+    QVERIFY(!applied.last()[1].toBool() &&
+            !applied.last()[2].toString().isEmpty());
+    const auto recovery = work.path() + "/clone formatting recovery.odt";
+    QVERIFY(QFile::copy(owned, recovery));
+    session->open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->formatPaintbrushAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid && !session->dirty() &&
+            !session->recoveryRequired());
+#endif
+  }
   void mixedScriptFontWorkflow() {
     open("mixed script formatting.odt");
     auto *family = commands->get("writer.fontName"), *size = commands->get("writer.fontSize");

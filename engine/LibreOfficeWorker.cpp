@@ -220,6 +220,19 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishFormattingMarks(
         "Formatting-marks update timed out; reopen before retrying");
   });
+  m_formatPaintbrushStateDeadline = new QTimer(this);
+  m_formatPaintbrushStateDeadline->setSingleShot(true);
+  connect(m_formatPaintbrushStateDeadline, &QTimer::timeout, this, [this] {
+    finishFormatPaintbrushState(
+        "Clone Formatting state update timed out; reopen before retrying");
+  });
+  m_formatPaintbrushApplyDeadline = new QTimer(this);
+  m_formatPaintbrushApplyDeadline->setSingleShot(true);
+  connect(m_formatPaintbrushApplyDeadline, &QTimer::timeout, this, [this] {
+    finishFormatPaintbrushApply(
+        "Clone Formatting application timed out; unsaved state remains protected",
+        true);
+  });
 }
 LibreOfficeWorker::~LibreOfficeWorker() { shutdown(); }
 void LibreOfficeWorker::shutdown() {
@@ -1144,6 +1157,40 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
     }
+    if (split > 0 && uno == ".uno:FormatPaintbrush") {
+      const auto value = bytes.mid(split + 1);
+      c->engine->m_formatPaintbrushKnown =
+          value == "true" || value == "false";
+      c->engine->m_formatPaintbrushActive = value == "true";
+      if (c->engine->m_formatPaintbrushTicket &&
+          c->engine->m_formatPaintbrushKnown &&
+          c->engine->m_formatPaintbrushActive ==
+              c->engine->m_formatPaintbrushTarget)
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             ticket = c->engine->m_formatPaintbrushTicket] {
+              worker->enqueue([worker, epoch, ticket] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_formatPaintbrushTicket == ticket)
+                  worker->finishFormatPaintbrushState();
+              });
+            });
+    }
+    if (c->engine->m_formatPaintbrushIntent &&
+        c->engine->m_formatPaintbrushMouseReleased &&
+        (uno == ".uno:FormatPaintbrush" ||
+         uno == ".uno:ModifiedStatus"))
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_formatPaintbrushIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_formatPaintbrushIntent == intent)
+                worker->finishFormatPaintbrushApply();
+            });
+          });
     if (split > 0 && uno == ".uno:CurrentTrackedChangeId") {
       c->engine->m_currentRedlineId = QString::fromUtf8(bytes.mid(split + 1));
       if (c->engine->m_redlineNavigationTicket &&
@@ -1764,6 +1811,12 @@ void LibreOfficeWorker::close() {
   m_formattingMarksKnown = false;
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
+  m_formatPaintbrushStateDeadline->stop();
+  m_formatPaintbrushApplyDeadline->stop();
+  m_formatPaintbrushTicket = m_formatPaintbrushIntent = 0;
+  m_formatPaintbrushKnown = m_formatPaintbrushActive =
+      m_formatPaintbrushTarget = m_formatPaintbrushMouseReleased = false;
+  m_formatPaintbrushUndoBefore = m_formatPaintbrushRedoBefore = -1;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
@@ -1858,6 +1911,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor) {
+  if (uno == ".uno:FormatPaintbrush") {
+    emit editUnchanged(m_epoch, intent,
+                       "Clone Formatting requires the typed state API");
+    return;
+  }
   if (uno == ".uno:ChangeCaseToUpper" ||
       uno == ".uno:ChangeCaseToLower") {
     emit editUnchanged(m_epoch, intent,
@@ -3996,6 +4054,88 @@ void LibreOfficeWorker::finishFormattingMarks(const QString &failure) {
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   emit formattingMarksResult(epoch, ticket, target, error);
 }
+void LibreOfficeWorker::setFormatPaintbrush(bool active, bool persistent,
+                                             quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit formatPaintbrushStateResult(epoch, ticket, active, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket ||
+      !m_formatPaintbrushKnown || m_formatPaintbrushTicket ||
+      m_formatPaintbrushIntent || !m_imageViewWritable) {
+    reject("Clone Formatting requires an available writable native state");
+    return;
+  }
+  if (active == m_formatPaintbrushActive) {
+    reject({});
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Clone Formatting requires observable document history");
+    return;
+  }
+  m_formatPaintbrushTicket = ticket;
+  m_formatPaintbrushTarget = active;
+  m_formatPaintbrushUndoBefore = undoBefore;
+  m_formatPaintbrushRedoBefore = redoBefore;
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"PersistentCopy",
+       QJsonObject{{"type", "boolean"}, {"value", active && persistent}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:FormatPaintbrush", arguments.constData(), true);
+  m_formatPaintbrushStateDeadline->start(10000);
+}
+void LibreOfficeWorker::finishFormatPaintbrushState(const QString &failure) {
+  if (!m_formatPaintbrushTicket)
+    return;
+  QString error = failure;
+  if (error.isEmpty()) {
+    if (!m_document || !m_formatPaintbrushKnown ||
+        m_formatPaintbrushActive != m_formatPaintbrushTarget)
+      return;
+    if (historyCount(false) != m_formatPaintbrushUndoBefore ||
+        historyCount(true) != m_formatPaintbrushRedoBefore)
+      error = "Clone Formatting activation unexpectedly changed document history";
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = m_formatPaintbrushTicket;
+  const bool target = m_formatPaintbrushTarget;
+  m_formatPaintbrushStateDeadline->stop();
+  m_formatPaintbrushTicket = 0;
+  m_formatPaintbrushTarget = false;
+  m_formatPaintbrushUndoBefore = m_formatPaintbrushRedoBefore = -1;
+  emit formatPaintbrushStateResult(epoch, ticket, target, error);
+}
+void LibreOfficeWorker::finishFormatPaintbrushApply(const QString &failure,
+                                                     bool deadline) {
+  if (!m_formatPaintbrushIntent || !m_formatPaintbrushMouseReleased)
+    return;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const bool applied = m_document && m_formatPaintbrushUndoBefore >= 0 &&
+      undoAfter == m_formatPaintbrushUndoBefore + 1 && redoAfter == 0;
+  const bool unchanged = m_document && !applied &&
+      m_formatPaintbrushUndoBefore >= 0 && m_formatPaintbrushRedoBefore >= 0 &&
+      undoAfter == m_formatPaintbrushUndoBefore &&
+      redoAfter == m_formatPaintbrushRedoBefore &&
+      (deadline || (m_formatPaintbrushKnown && !m_formatPaintbrushActive));
+  if (!applied && !unchanged && failure.isEmpty())
+    return;
+  QString error = failure;
+  if (applied)
+    error.clear();
+  else if (unchanged && error.isEmpty())
+    error = "Clone Formatting did not change the selected target";
+  const auto epoch = m_epoch;
+  const auto intent = m_formatPaintbrushIntent;
+  m_formatPaintbrushApplyDeadline->stop();
+  m_formatPaintbrushIntent = 0;
+  m_formatPaintbrushMouseReleased = false;
+  m_formatPaintbrushUndoBefore = m_formatPaintbrushRedoBefore = -1;
+  emit formatPaintbrushApplyResult(epoch, intent, applied, unchanged, error);
+}
 void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
                                  QRectF caret, quint64 epoch, quint64 ticket, int anchor) {
   auto *d = m_document.get();
@@ -5007,13 +5147,48 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
   }
 }
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
-                              int modifiers) {
+                              int modifiers,
+                              quint64 formatPaintbrushIntent) {
+  if (formatPaintbrushIntent && type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN) {
+    const int undoBefore = historyCount(false);
+    const int redoBefore = historyCount(true);
+    if (!m_document || !m_imageViewWritable || !m_formatPaintbrushKnown ||
+        !m_formatPaintbrushActive || m_formatPaintbrushTicket ||
+        m_formatPaintbrushIntent || undoBefore < 0 || redoBefore < 0) {
+      emit formatPaintbrushApplyResult(
+          m_epoch, formatPaintbrushIntent, false, true,
+          "Clone Formatting target was rejected before mutation");
+      return;
+    }
+    m_formatPaintbrushIntent = formatPaintbrushIntent;
+    m_formatPaintbrushMouseReleased = false;
+    m_formatPaintbrushUndoBefore = undoBefore;
+    m_formatPaintbrushRedoBefore = redoBefore;
+  } else if (formatPaintbrushIntent &&
+             formatPaintbrushIntent != m_formatPaintbrushIntent) {
+    emit formatPaintbrushApplyResult(
+        m_epoch, formatPaintbrushIntent, false, true,
+        "Clone Formatting pointer sequence is stale");
+    return;
+  }
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN)
     invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
+  if (formatPaintbrushIntent && type == LOK_MOUSEEVENT_MOUSEBUTTONUP) {
+    m_formatPaintbrushMouseReleased = true;
+    m_formatPaintbrushApplyDeadline->start(10000);
+    QTimer::singleShot(0, this,
+                       [this, epoch = m_epoch,
+                        intent = formatPaintbrushIntent] {
+      enqueue([this, epoch, intent] {
+        if (m_epoch == epoch && m_formatPaintbrushIntent == intent)
+          finishFormatPaintbrushApply();
+      });
+    });
+  }
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
   invalidateGraphicContext();
