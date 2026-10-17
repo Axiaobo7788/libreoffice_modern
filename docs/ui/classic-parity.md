@@ -1492,8 +1492,35 @@ targeted Formatting（含 Special Character 回归）**6/6**，Shared Core Smoke
 既有 PARKED 的 Qt Quick Save As picker；TOC 两行与完整 writer-formatting 均通过。ignored evidence：
 `.local/toc-feature-2026-10-16/final/verification.json`（SHA256
 `84a372cfb2ad86124f4bc28e44cf6cda7ee1e1662b31a6bc870f1f01014d304f`）。当前只插入默认 heading
-levels 1–10 且 protected 的目录；高级类型/选项、编辑、更新、删除及保护/复杂插入上下文继续
-**DEFERRED / NOT IMPLEMENTED**，不宣称完整索引管理或完整 Writer。
+levels 1–10 且 protected 的目录；高级类型/选项、编辑、删除及保护/复杂插入上下文继续
+**DEFERRED / NOT IMPLEMENTED**，current TOC update 的独立有界实现见下文；不宣称完整索引管理
+或完整 Writer。
+
+### Current Table of Contents update — bounded v1（2026-10-17）
+
+产品 source `ad4c28ab99cba87c02fd482bd6e871528f7f0ae7` 将官方 Tools > Update >
+Update Index 的 `.uno:UpdateCurIndex` 接入 typed current-TOC API。固定 25.8.3.2
+Writer source 证明该命令无参数，state 只在当前光标可更新所在 TOX 时 enabled，
+handler 更新 current TOX；应用没有猜 index name/part/JSON，generic raw UNO 继续拒绝。
+
+session/helper 双层要求 current epoch/context generation、可写 native view、fresh paragraph/
+caret/collapsed-selection identity、observed enabled state 与单一 pending。Core 的 command receipt
+不是 mutation authority；只有 callback 退出后 exact Undo `+1` 才确认更新。即使目录已是
+最新，固定 runtime 仍产生一条可撤销记录。unchanged rejection 撤回本操作的预标记；
+歧义变化、timeout、transport loss 与 late result 持续保护 dirty/recovery，不会二次完成。
+
+真实 stale TOC 从 Gamma 更新为 Delta，并通过 Undo/Redo、dirty、save/reopen、readonly
+bytes unchanged、raw/stale/duplicate rejection 和 helper SIGKILL/restart。原 Classic 入口覆盖
+mouse、Return、focus restore、Accessible name/state 与 readonly disabled；English/`zh_CN` 运行时
+错误切换也已验证。内容候选 CTest **22/23**，Writer Formatting **105/105**，唯一失败
+为长期 PARKED/HUMAN Save As picker。排除该单函数的 DPR1/DPR2 各 **134/134**、
+636 captures；两轮的已知 `DelegateModel` 销毁 warning 继续保留。exact-source 定向
+Formatting / Design Lab 分别 **5/5** / **5/5**。ignored 索引为
+`.local/toc-update-preflight-2026-10-17/exact-ad4c28a/verification.json`（SHA256
+`83c79bdf41adc7f37d8609979902ba638cf611830e278c7bf277c3955f7a81df`）。
+
+高级索引类型/选项、edit/removal 和复杂/保护上下文仍 **DEFERRED / PARTIAL**；
+本切片不宣称完整 index management、Classic 或 Writer。
 
 ### Formula Object — bounded v1（2026-10-16）
 

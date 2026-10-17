@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `b588a9fea931e42c4c083671b577dc5f41ed3e6b` |
+| origin/main | `4d66f4a38eb0f9726992ee3d316052be84b6d099` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -21,6 +21,27 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
 ## 当前身份与仓库健康
+
+最新验证应用 source：`ad4c28ab99cba87c02fd482bd6e871528f7f0ae7`。它将官方
+Tools > Update > Update Index 的无参数 `.uno:UpdateCurIndex` 接入 typed current-TOC API；
+只有 current epoch/context、可写 collapsed native cursor、observed enabled 与 exact Undo `+1`
+共同成立才确认更新。真实 stale TOC 已验证 Gamma→Delta、Undo/Redo、dirty、
+save/reopen、readonly、raw/stale/duplicate reject、helper kill/restart 与 timeout/late-result 隔离；
+目录已最新时 Core 仍产生一条 Undo，因此应用不用文本差分或 command receipt
+代替 native history authority。原 Classic 鼠标／键盘入口、focus、Accessible、readonly disabled
+及 English/`zh_CN` 错误状态已通过。
+
+内容等同最终候选的完整 CTest **22/23**（1181.42s），Writer Formatting
+**105/105**；唯一失败是长期 PARKED/HUMAN Save As picker。排除该已登记单函数后，
+DPR1/DPR2 Design Lab 各 **134/134**、各 636 captures；两轮都保留已登记的
+`DelegateModel` 销毁期 warning。Shared Core Smoke **VERIFIED**。commit 后重新 configure
+的 exact-source Formatting **5/5**、i18n/Classic 定向 Design Lab **5/5**，三张 TOC 图片
+report 的 source 为 `ad4c28a`。最新验证记录：
+`.local/toc-update-preflight-2026-10-17/exact-ad4c28a/verification.json`（SHA256
+`83c79bdf41adc7f37d8609979902ba638cf611830e278c7bf277c3955f7a81df`）。原生 probe 在
+poll callback 外销毁 document 的两次 core dump、首次缺 fixture 的操作失败、Save As 与
+DelegateModel 负例都未被后续 PASS 覆盖。完整 index management / Classic / Writer 继续
+**PARTIAL**；hosted exact-head CI 在本状态提交 push 前 **NOT RUN**。
 
 最新验证应用 source：`c6f75d2f69d07c70566bbf2696894236ed76e0eb`；产品实现提交为
 `8fef2709aeb9f58b36bb2001032f7b39d9015ccb`，后继两笔只同步 FileDialog 的目录记忆与虚拟化测试。
@@ -342,11 +363,13 @@ rollback、restart 和 packaged-runtime 证据时恢复。ignored 结果：
 `913842b88a6bfada7616b1dfad825684eccfc65863f0cace08916348012e769a`）。`SpellingAndGrammarDialog`
 的 JSDialog lifecycle/action 继续作为独立 **DEFERRED**，不与此 view toggle 混为一个 Feature。
 
-重新比较不依赖 Human/device/external service 的 READY 后，下一最高价值方向为已有 default
-Table of Contents insertion 之上的 **current TOC update** contract preflight：固定官方
-`.uno:UpdateCurIndex` 的 context/state/dispatch，用真实目录文档验证更新、history/dirty、
-save/reopen、readonly 和 stale/helper 边界；如 public LOK 仅支持 VCL context，精确 PARKED
-后再重排，不用无效 receipt 或保存后 ODT parser 冒充 live action。
+current TOC update bounded v1 已按上方 exact source 闭合。重新比较不依赖
+Human/device/external service 的 READY 后，下一最高价值方向为 **current TOC
+edit / removal official-native contract preflight**：先从固定 25.8.3.2 源码和实际 Classic context
+确定入口、真实 UNO identity、state 与 target 语义，再用受控 TOC 验证 history/
+readonly/save/reopen。不从名称猜命令，不用保存后 ODT parser 冒充 live target。若 edit
+仅能打开 VCL dialog 且无受支持的 action transport，精确 PARKED edit 而继续独立的
+removal 证据路径。
 
 **刚完成 Milestone：Writer content import becomes genuinely usable（bounded ODT machine v1 / complete
 PARTIAL）。** `.uno:InsertDoc` 的官方 `Name:string`、私有 snapshot、安全输入边界、真实 content/history/
