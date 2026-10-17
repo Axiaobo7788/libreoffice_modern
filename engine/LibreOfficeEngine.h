@@ -37,6 +37,7 @@ public:
   void insertSection(const QString &name, const QString &text, int cursor,
                      quint64 epoch, quint64 intent);
   void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
+  void removeOnlySection(quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
@@ -211,6 +212,9 @@ signals:
   void sectionRenameResult(quint64 epoch, quint64 intent,
                            QString previousName, QString requestedName,
                            bool renamed, QString error);
+  void sectionRemovalResult(quint64 epoch, quint64 intent,
+                            QString previousName, bool removed,
+                            bool mutationStarted, QString error);
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);

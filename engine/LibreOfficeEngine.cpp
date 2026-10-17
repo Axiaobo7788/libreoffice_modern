@@ -1,4 +1,5 @@
 #include "LibreOfficeEngine.h"
+#include "SectionActions.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
@@ -463,6 +464,18 @@ void LibreOfficeEngine::renameOnlySection(const QString &name, quint64 epoch,
   }
   send(Message::RenameOnlySection,
        {{"name", name}, {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::removeOnlySection(quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Section removal rejected before mutation: stale document");
+    emit sectionRemovalResult(
+        epoch, intent, {}, false, false,
+        "The document changed before the section was removed");
+    return;
+  }
+  send(Message::RemoveOnlySection,
+       {{"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertHyperlink(const QString &text, const QString &url,
                                         const QString &expectedText, int cursor,
@@ -1062,6 +1075,19 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                              p.value("requestedName").toString(),
                              p.value("renamed").toBool(),
                              p.value("error").toString());
+    break;
+  case Message::SectionRemovalResult:
+    if (!sectionRemovalResultPayloadValid(p)) {
+      emit sectionRemovalResult(
+          epoch, p.value("intent").toULongLong(), {}, false, true,
+          "LibreOffice did not confirm section removal; unsaved state remains protected");
+      break;
+    }
+    emit sectionRemovalResult(epoch, p.value("intent").toULongLong(),
+                              p.value("previousName").toString(),
+                              p.value("removed").toBool(),
+                              p.value("mutationStarted").toBool(),
+                              p.value("error").toString());
     break;
   case Message::HyperlinkInsertionResult:
     emit hyperlinkInsertionResult(epoch, p.value("intent").toULongLong(),

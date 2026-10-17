@@ -243,6 +243,14 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishSectionRename(
         "Section rename timed out; unsaved state remains protected");
   });
+  m_sectionRemovalDeadline = new QTimer(this);
+  m_sectionRemovalDeadline->setSingleShot(true);
+  connect(m_sectionRemovalDeadline, &QTimer::timeout, this, [this] {
+    if (!m_sectionRemovalCancelSent)
+      cancelSectionRemovalDialog();
+    finishSectionRemoval(
+        "Section removal timed out; unsaved state remains protected");
+  });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
   connect(m_formulaObjectDeadline, &QTimer::timeout, this, [this] {
@@ -1193,7 +1201,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           uncheckedDialogCheckbox(editableInReadOnly);
       const bool exactSingleSection =
           tree.value("enabled").toBool() && entries.size() == 1 &&
-          entry.value("selected").toBool() && !previousName.isEmpty() &&
+          entry.value("selected").toBool() &&
+          sectionNameError(previousName).isEmpty() &&
           currentName.value("enabled").toBool() &&
           currentName.value("text").toString() == previousName &&
           ordinarySection;
@@ -1278,6 +1287,221 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->finishSectionRename();
             });
           });
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionRemovalIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (object.value("dialogid") == "EditSectionDialog" &&
+        object.value("jsontype") == "dialog" &&
+        !c->engine->m_sectionRemovalRemoveSent &&
+        !c->engine->m_sectionRemovalCancelSent) {
+      const auto windowId = object.value("id").isDouble()
+          ? object.value("id").toVariant().toULongLong()
+          : 0;
+      int okIds = 0, cancelIds = 0, removeIds = 0;
+      int okResponses = 0, cancelResponses = 0, removeResponses = 0;
+      for (const auto value : object.value("responses").toArray()) {
+        const auto response = value.toObject();
+        if (response.value("id") == "ok") {
+          ++okIds;
+          if (response.value("response").isDouble() &&
+              response.value("response").toInt() == 1)
+            ++okResponses;
+        }
+        if (response.value("id") == "cancel") {
+          ++cancelIds;
+          if (response.value("response").isDouble() &&
+              response.value("response").toInt() == 0)
+            ++cancelResponses;
+        }
+        if (response.value("id") == "remove") {
+          ++removeIds;
+          if (response.value("response").isDouble() &&
+              response.value("response").toInt() == 102)
+            ++removeResponses;
+        }
+      }
+      const auto tree = findDialogControl(object, "tree", "treelistbox");
+      const auto currentName = findDialogControl(object, "curname", "edit");
+      const auto link = findDialogControl(object, "link", "checkbox");
+      const auto protect = findDialogControl(object, "protect", "checkbox");
+      const auto withPassword =
+          findDialogControl(object, "withpassword", "checkbox");
+      const auto hide = findDialogControl(object, "hide", "checkbox");
+      const auto condition = findDialogControl(object, "condition", "edit");
+      const auto editableInReadOnly =
+          findDialogControl(object, "editinro", "checkbox");
+      const auto entries = tree.value("entries").toArray();
+      const auto entry = entries.size() == 1 ? entries.first().toObject()
+                                             : QJsonObject();
+      const QString previousName = entry.value("text").toString();
+      const bool ordinarySection =
+          sectionTreeEntryCount(entries) == 1 &&
+          uncheckedDialogCheckbox(link) &&
+          uncheckedDialogCheckbox(protect) &&
+          uncheckedDialogCheckbox(withPassword) &&
+          uncheckedDialogCheckbox(hide) &&
+          condition.value("text").isString() &&
+          condition.value("text").toString().isEmpty() &&
+          uncheckedDialogCheckbox(editableInReadOnly);
+      const bool exactSingleSection =
+          tree.value("enabled").toBool() && entries.size() == 1 &&
+          entry.value("selected").toBool() &&
+          sectionNameError(previousName).isEmpty() &&
+          currentName.value("enabled").toBool() &&
+          currentName.value("text").toString() == previousName &&
+          ordinarySection;
+      QString failure;
+      if (!windowId || okIds != 1 || cancelIds != 1 || removeIds != 1 ||
+          okResponses != 1 || cancelResponses != 1 || removeResponses != 1 ||
+          !findEnabledDialogControl(object, "remove", "pushbutton") ||
+          !c->engine->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                       sendDialogEvent)) {
+        failure =
+            "LibreOffice returned an unsupported section-removal dialog contract";
+      } else if (!exactSingleSection) {
+        failure =
+            "This bounded workflow can remove only a document with one ordinary section";
+      }
+      c->engine->m_sectionRemovalWindowId = windowId;
+      c->engine->m_sectionRemovalPreviousName = previousName;
+      if (!failure.isEmpty()) {
+        const bool canConfirmCancel = windowId && cancelIds == 1 &&
+            cancelResponses == 1 && c->engine->m_document &&
+            LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                        sendDialogEvent);
+        if (canConfirmCancel) {
+          c->engine->m_sectionRemovalCancelSent = true;
+          c->engine->m_sectionRemovalRejection = failure;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_sectionRemovalIntent] {
+                worker->enqueue([worker, epoch, intent] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_sectionRemovalIntent != intent)
+                    return;
+                  worker->cancelSectionRemovalDialog();
+                });
+              });
+        } else if (!c->engine->m_sectionRemovalFinishQueued) {
+          // A posted modal command without a usable Cancel/close contract can
+          // complete late. It is not a safe unchanged rejection even before
+          // the destructive Remove response has been sent.
+          c->engine->m_sectionRemovalPhaseAmbiguous = true;
+          c->engine->m_sectionRemovalFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_sectionRemovalIntent, failure] {
+                worker->enqueue([worker, epoch, intent, failure] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_sectionRemovalIntent != intent)
+                    return;
+                  worker->finishSectionRemoval(failure);
+                });
+              });
+        }
+      } else {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_sectionRemovalIntent, windowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_sectionRemovalIntent != intent ||
+                    worker->m_sectionRemovalWindowId != windowId ||
+                    worker->m_sectionRemovalRemoveSent ||
+                    !worker->m_document)
+                  return;
+                worker->m_sectionRemovalRemoveSent = true;
+                const QByteArray removeArguments =
+                    R"({"id":"remove","type":"responsebutton","cmd":"click","data":"102"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    removeArguments.constData());
+              });
+            });
+      }
+    } else if (c->engine->m_sectionRemovalRemoveSent &&
+               !c->engine->m_sectionRemovalOkSent &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "update" &&
+               object.value("id").isDouble() &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_sectionRemovalWindowId) {
+      const auto control = object.value("control").toObject();
+      if (control.value("id") == "tree" &&
+          control.value("type") == "treelistbox" &&
+          control.value("enabled").toBool() &&
+          control.value("entries").isArray() &&
+          control.value("entries").toArray().isEmpty()) {
+        c->engine->m_sectionRemovalEmptyTreeObserved = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_sectionRemovalIntent,
+             windowId = c->engine->m_sectionRemovalWindowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_sectionRemovalIntent != intent ||
+                    worker->m_sectionRemovalWindowId != windowId ||
+                    !worker->m_sectionRemovalRemoveSent ||
+                    !worker->m_sectionRemovalEmptyTreeObserved ||
+                    worker->m_sectionRemovalOkSent || !worker->m_document)
+                  return;
+                worker->m_sectionRemovalOkSent = true;
+                const QByteArray okArguments =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    okArguments.constData());
+              });
+            });
+      }
+    } else if (!c->engine->m_sectionRemovalFinishQueued &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").isDouble() &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_sectionRemovalWindowId) {
+      c->engine->m_sectionRemovalDialogClosed = true;
+      const bool cancelled = c->engine->m_sectionRemovalCancelSent &&
+          !c->engine->m_sectionRemovalRemoveSent;
+      const bool committed = c->engine->m_sectionRemovalRemoveSent &&
+          c->engine->m_sectionRemovalEmptyTreeObserved &&
+          c->engine->m_sectionRemovalOkSent;
+      // Do not expose completion until Core has published the authoritative
+      // disabled transition. Otherwise an immediate Save/Undo can overtake
+      // native state settlement and leave Edit Sections stale.
+      if (cancelled || !committed ||
+          c->engine->m_sectionRemovalNativeDisabledObserved) {
+        c->engine->m_sectionRemovalFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_sectionRemovalIntent,
+             rejection = c->engine->m_sectionRemovalRejection] {
+              worker->enqueue([worker, epoch, intent, rejection] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_sectionRemovalIntent == intent) {
+                  if (worker->m_sectionRemovalCancelSent &&
+                      !worker->m_sectionRemovalRemoveSent)
+                    worker->finishSectionRemoval(rejection);
+                  else if (worker->m_sectionRemovalRemoveSent &&
+                           worker->m_sectionRemovalEmptyTreeObserved &&
+                           worker->m_sectionRemovalOkSent &&
+                           worker->m_sectionRemovalNativeDisabledObserved)
+                    worker->finishSectionRemoval();
+                  else
+                    worker->finishSectionRemoval(
+                        "LibreOffice did not confirm section removal; unsaved state remains protected");
+                }
+              });
+            });
+      }
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
@@ -1535,8 +1759,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertSection")
       c->engine->m_sectionEnabled = bytes.mid(split + 1) == "enabled";
-    if (split > 0 && uno == ".uno:EditRegion")
+    if (split > 0 && uno == ".uno:EditRegion") {
       c->engine->m_sectionRenameEnabled = bytes.mid(split + 1) == "enabled";
+      if (c->engine->m_sectionRemovalIntent &&
+          c->engine->m_sectionRemovalRemoveSent &&
+          c->engine->m_sectionRemovalEmptyTreeObserved &&
+          c->engine->m_sectionRemovalOkSent &&
+          bytes.mid(split + 1) == "disabled") {
+        c->engine->m_sectionRemovalNativeDisabledObserved = true;
+        if (c->engine->m_sectionRemovalDialogClosed &&
+            !c->engine->m_sectionRemovalFinishQueued) {
+          c->engine->m_sectionRemovalFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_sectionRemovalIntent] {
+                worker->enqueue([worker, epoch, intent] {
+                  if (worker->m_epoch == epoch &&
+                      worker->m_sectionRemovalIntent == intent)
+                    worker->finishSectionRemoval();
+                });
+              });
+        }
+      }
+    }
     if (split > 0 && uno == ".uno:HyperlinkDialog")
       c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
@@ -2035,6 +2281,7 @@ void LibreOfficeWorker::close() {
   cancelTableOfContentsDialog();
   cancelTableOfContentsEditDialog();
   cancelSectionRenameDialog();
+  cancelSectionRemovalDialog();
   m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
   m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
@@ -2117,6 +2364,19 @@ void LibreOfficeWorker::close() {
   m_sectionRenameParagraphBefore.clear();
   m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
       m_sectionRenameFinishQueued = false;
+  m_sectionRemovalDeadline->stop();
+  m_sectionRemovalPreviousName.clear();
+  m_sectionRemovalRejection.clear();
+  m_sectionRemovalIntent = m_sectionRemovalWindowId = 0;
+  m_sectionRemovalUndoBefore = m_sectionRemovalRedoBefore =
+      m_sectionRemovalCursorBefore = m_sectionRemovalSelectionBefore = -1;
+  m_sectionRemovalParagraphBefore.clear();
+  m_sectionRemovalRemoveSent = m_sectionRemovalCancelSent =
+      m_sectionRemovalEmptyTreeObserved =
+      m_sectionRemovalOkSent = m_sectionRemovalDialogClosed =
+          m_sectionRemovalNativeDisabledObserved =
+              m_sectionRemovalFinishQueued = false;
+  m_sectionRemovalPhaseAmbiguous = false;
   m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
@@ -2635,7 +2895,7 @@ void LibreOfficeWorker::insertSection(const QString &name,
     return;
   }
   if (!m_sectionEnabled || !m_imageViewWritable || m_sectionIntent ||
-      m_sectionRenameIntent) {
+      m_sectionRenameIntent || m_sectionRemovalIntent) {
     reject("Section insertion is unavailable in the current native context");
     return;
   }
@@ -2724,7 +2984,8 @@ void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
     return;
   }
   if (epoch != m_epoch || !m_document || !m_sectionRenameEnabled ||
-      !m_imageViewWritable || m_sectionRenameIntent || m_sectionIntent ||
+      !m_imageViewWritable || m_sectionRenameIntent ||
+      m_sectionRemovalIntent || m_sectionIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_formulaObjectIntent || m_insertDocumentIntent) {
@@ -2812,6 +3073,136 @@ void LibreOfficeWorker::finishSectionRename(const QString &failure) {
   m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
       m_sectionRenameFinishQueued = false;
   emit sectionRenameResult(epoch, intent, previous, requested, renamed, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Section removal rejected before mutation");
+    emit sectionRemovalResult(epoch, intent, {}, false, false, reason);
+  };
+  if (epoch != m_epoch || !m_document || !m_sectionRenameEnabled ||
+      !m_imageViewWritable || !intent || m_sectionRemovalIntent ||
+      m_sectionRenameIntent || m_sectionIntent ||
+      m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_formulaObjectIntent || m_insertDocumentIntent) {
+    reject("Section removal is unavailable in the current native context");
+    return;
+  }
+  m_sectionRemovalPreviousName.clear();
+  m_sectionRemovalRejection.clear();
+  m_sectionRemovalIntent = intent;
+  m_sectionRemovalWindowId = 0;
+  m_sectionRemovalUndoBefore = historyCount(false);
+  m_sectionRemovalRedoBefore = historyCount(true);
+  m_sectionRemovalParagraphBefore = paragraphSnapshot();
+  m_sectionRemovalCursorBefore =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  m_sectionRemovalSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1;
+  m_sectionRemovalRemoveSent = false;
+  m_sectionRemovalCancelSent = false;
+  m_sectionRemovalEmptyTreeObserved = false;
+  m_sectionRemovalOkSent = false;
+  m_sectionRemovalDialogClosed = false;
+  m_sectionRemovalNativeDisabledObserved = false;
+  m_sectionRemovalFinishQueued = false;
+  m_sectionRemovalPhaseAmbiguous = false;
+  m_sectionRemovalDeadline->start(15000);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:EditRegion",
+                                     nullptr, true);
+}
+void LibreOfficeWorker::cancelSectionRemovalDialog() {
+  if (!m_document || !m_sectionRemovalWindowId ||
+      m_sectionRemovalDialogClosed ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray arguments =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(
+      m_document.get(), m_sectionRemovalWindowId, arguments.constData());
+}
+void LibreOfficeWorker::finishSectionRemoval(const QString &failure) {
+  if (!m_sectionRemovalIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_sectionRemovalIntent;
+  const auto previous = m_sectionRemovalPreviousName;
+  QString error = failure;
+  const bool deadlineExpired = failure == QStringLiteral(
+      "Section removal timed out; unsaved state remains protected");
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool removed = m_document && m_sectionRemovalRemoveSent &&
+      m_sectionRemovalEmptyTreeObserved && m_sectionRemovalOkSent &&
+      m_sectionRemovalDialogClosed &&
+      m_sectionRemovalNativeDisabledObserved &&
+      m_sectionRemovalUndoBefore >= 0 &&
+      undoAfter == m_sectionRemovalUndoBefore + 1 &&
+      m_sectionRemovalRedoBefore >= 0 && redoAfter == 0;
+  // A deadline can expire before EditSectionDialog publishes its first
+  // window id. The already-posted UNO command may still open that dialog
+  // later, so the missing window cannot be cancelled or classified as a safe
+  // pre-mutation rejection.
+  bool mutationStarted = m_sectionRemovalRemoveSent || deadlineExpired ||
+      m_sectionRemovalPhaseAmbiguous;
+  if (removed) {
+    error.clear();
+    m_sectionRenameEnabled = false;
+  } else if (!m_document) {
+    mutationStarted = true;
+    if (error.isEmpty())
+      error =
+          "Section document context disappeared during removal; unsaved state remains protected";
+  } else {
+    const bool unchanged = !deadlineExpired &&
+        !m_sectionRemovalPhaseAmbiguous && !m_sectionRemovalRemoveSent &&
+        (!m_sectionRemovalCancelSent || m_sectionRemovalDialogClosed) &&
+        m_sectionRemovalUndoBefore >= 0 &&
+        undoAfter == m_sectionRemovalUndoBefore &&
+        m_sectionRemovalRedoBefore >= 0 &&
+        redoAfter == m_sectionRemovalRedoBefore &&
+        paragraphSnapshot() == m_sectionRemovalParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_sectionRemovalCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_sectionRemovalSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected section removal without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected section removal";
+    } else {
+      // Once the native Remove response is sent, or if the before/after
+      // snapshots unexpectedly differ, only a new document epoch can prove
+      // what Core committed. Surface that ambiguity instead of permitting a
+      // retry against potentially delayed dialog work.
+      mutationStarted = true;
+      if (error.isEmpty())
+        error =
+            "LibreOffice did not confirm section removal; unsaved state remains protected";
+    }
+  }
+  m_sectionRemovalDeadline->stop();
+  m_sectionRemovalPreviousName.clear();
+  m_sectionRemovalRejection.clear();
+  m_sectionRemovalIntent = m_sectionRemovalWindowId = 0;
+  m_sectionRemovalUndoBefore = m_sectionRemovalRedoBefore =
+      m_sectionRemovalCursorBefore = m_sectionRemovalSelectionBefore = -1;
+  m_sectionRemovalParagraphBefore.clear();
+  m_sectionRemovalRemoveSent = m_sectionRemovalCancelSent =
+      m_sectionRemovalEmptyTreeObserved =
+      m_sectionRemovalOkSent = m_sectionRemovalDialogClosed =
+          m_sectionRemovalNativeDisabledObserved =
+              m_sectionRemovalFinishQueued = false;
+  m_sectionRemovalPhaseAmbiguous = false;
+  emit sectionRemovalResult(epoch, intent, previous, removed,
+                            mutationStarted, error);
   refreshTextContext();
 }
 QString LibreOfficeWorker::hyperlinkContextError(const QString &expected,

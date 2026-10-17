@@ -83,6 +83,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool sectionRenameAvailable READ sectionRenameAvailable NOTIFY changed)
   Q_PROPERTY(bool sectionRenamePending READ sectionRenamePending NOTIFY changed)
   Q_PROPERTY(QString sectionRenameError READ sectionRenameError NOTIFY changed)
+  Q_PROPERTY(bool sectionRemovalAvailable READ sectionRemovalAvailable NOTIFY changed)
+  Q_PROPERTY(bool sectionRemovalPending READ sectionRemovalPending NOTIFY changed)
+  Q_PROPERTY(QString sectionRemovalError READ sectionRemovalError NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionAvailable READ hyperlinkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionPending READ hyperlinkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString hyperlinkInsertionError READ hyperlinkInsertionError NOTIFY changed)
@@ -458,6 +461,7 @@ public:
   Q_INVOKABLE bool insertSection(const QString &name, quint64 expectedEpoch);
   Q_INVOKABLE bool renameOnlySection(const QString &name,
                                      quint64 expectedEpoch);
+  Q_INVOKABLE bool removeOnlySection(quint64 expectedEpoch);
   Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
@@ -557,6 +561,20 @@ public:
   }
   bool sectionRenamePending() const { return m_pendingSectionRenameIntent != 0; }
   QString sectionRenameError() const { return m_sectionRenameError; }
+  bool sectionRemovalAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && m_sectionRenameEnabled &&
+        !m_sectionRemovalBlocked && !sectionRemovalPending() &&
+        m_unconfirmedEdits.isEmpty() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending() &&
+        !savePending() && !exportPending();
+  }
+  bool sectionRemovalPending() const {
+    return m_pendingSectionRemovalIntent != 0;
+  }
+  QString sectionRemovalError() const { return m_sectionRemovalError; }
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
@@ -692,6 +710,7 @@ public:
     return reviewOperationPending() || tableOfContentsPending() ||
         tableOfContentsUpdatePending() || tableOfContentsRemovalPending() ||
         tableOfContentsEditPending() || sectionRenamePending() ||
+        sectionRemovalPending() ||
         formulaObjectPending() || documentInsertionPending() ||
         listActionPending() ||
         paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
@@ -828,6 +847,7 @@ signals:
   void sectionRenameFinished(quint64 epoch, QString previousName,
                              QString requestedName, bool renamed,
                              QString error);
+  void sectionRemovalFinished(quint64 epoch, bool removed, QString error);
   void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString text, QString url, bool inserted,
                                   QString error);
@@ -988,6 +1008,10 @@ private:
   QString m_pendingSectionRenameName, m_sectionRenameError;
   bool m_sectionRenameBlocked = false;
   QTimer *m_sectionRenameDeadline = nullptr;
+  quint64 m_pendingSectionRemovalIntent = 0;
+  QString m_sectionRemovalError;
+  bool m_sectionRemovalBlocked = false;
+  QTimer *m_sectionRemovalDeadline = nullptr;
   quint64 m_pendingFormulaObjectIntent = 0;
   quint64 m_pendingFormulaObjectContextGeneration = 0;
   QString m_formulaObjectError;
@@ -1070,6 +1094,7 @@ private:
   QString localizedTableOfContentsRemovalError(const QString &message) const;
   QString localizedTableOfContentsEditError(const QString &message) const;
   QString localizedSectionRenameError(const QString &message) const;
+  QString localizedSectionRemovalError(const QString &message) const;
   void invalidateFindMatch();
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();

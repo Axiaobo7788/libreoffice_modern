@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify bounded Writer named-section insertion/rename and persistence."""
+"""Verify bounded Writer section insertion, rename, removal, and persistence."""
 import argparse
 import hashlib
 import html
@@ -12,13 +12,16 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
 XLINK = "http://www.w3.org/1999/xlink"
 
 
 def inspect(path: Path) -> dict:
     with zipfile.ZipFile(path) as archive:
         content = archive.read("content.xml")
+        styles = archive.read("styles.xml")
     root = ET.fromstring(content)
+    styles_root = ET.fromstring(styles)
     sections = []
 
     def walk(node: ET.Element, section_depth: int = 0) -> None:
@@ -39,11 +42,95 @@ def inspect(path: Path) -> dict:
             walk(child, depth)
 
     walk(root)
+
+    # Removal is allowed to discard the section wrapper and its automatic
+    # section style, but it must not rewrite the Writer content held by that
+    # wrapper.  Keep a toolkit-independent semantic fingerprint of document
+    # text, paragraph/text style references and definitions, and hyperlinks.
+    # This deliberately excludes section-family styles because LibreOffice may
+    # regenerate their implementation-only names after Undo.
+    def local_name(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    catalogue = {}
+    for style_root in (root, styles_root):
+        for node in style_root.iter(f"{{{STYLE}}}style"):
+            family = node.attrib.get(f"{{{STYLE}}}family", "")
+            name = node.attrib.get(f"{{{STYLE}}}name", "")
+            if family not in ("paragraph", "text") or not name:
+                continue
+            properties = {}
+            for child in node:
+                for key, value in child.attrib.items():
+                    properties[f"{local_name(child.tag)}.{local_name(key)}"] = value
+            catalogue[(family, name)] = {
+                "parent": node.attrib.get(f"{{{STYLE}}}parent-style-name", ""),
+                "properties": properties,
+            }
+
+    def effective_properties(family: str, name: str,
+                             seen: frozenset[str] = frozenset()) -> dict:
+        if not name or name in seen or (family, name) not in catalogue:
+            return {}
+        entry = catalogue[(family, name)]
+        result = effective_properties(family, entry["parent"],
+                                      seen | frozenset((name,)))
+        result.update(entry["properties"])
+        return result
+
+    def formatting_runs(paragraph: ET.Element) -> list[dict]:
+        runs = []
+
+        def append(text: str, properties: dict[str, str]) -> None:
+            if not text:
+                return
+            fact = {"text": text, "properties": properties}
+            if runs and runs[-1]["properties"] == properties:
+                runs[-1]["text"] += text
+            else:
+                runs.append(fact)
+
+        def walk(node: ET.Element, inherited: dict[str, str]) -> None:
+            family = "paragraph" if node.tag in (
+                f"{{{TEXT}}}p", f"{{{TEXT}}}h") else "text"
+            local = dict(inherited)
+            local.update({key: value for key, value in effective_properties(
+                family, node.attrib.get(f"{{{TEXT}}}style-name", "")).items()
+                if key.startswith("text-properties.")})
+            append(node.text or "", local)
+            for child in node:
+                walk(child, local)
+                append(child.tail or "", local)
+
+        walk(paragraph, {})
+        return runs
+
+    paragraphs = []
+    for node in root.iter():
+        if node.tag in (f"{{{TEXT}}}p", f"{{{TEXT}}}h"):
+            style_name = node.attrib.get(f"{{{TEXT}}}style-name", "")
+            paragraphs.append({
+                "kind": local_name(node.tag),
+                "style": style_name,
+                "properties": effective_properties("paragraph", style_name),
+                "text": "".join(node.itertext()),
+                "formattingRuns": formatting_runs(node),
+            })
+    links = [{
+        "href": node.attrib.get(f"{{{XLINK}}}href", ""),
+        "type": node.attrib.get(f"{{{XLINK}}}type", "simple"),
+        "text": "".join(node.itertext()),
+    } for node in root.iter(f"{{{TEXT}}}a")]
+
     return {
         "file": path.name,
         "contentSha256": hashlib.sha256(content).hexdigest(),
         "sections": [section["name"] for section in sections],
         "sectionDetails": sections,
+        "semanticContent": {
+            "paragraphs": paragraphs,
+            "links": links,
+        },
     }
 
 
@@ -69,7 +156,94 @@ def rewrite_content(source_path: Path, output_path: Path, transform) -> dict:
     return inspect(output_path)
 
 
+def assert_representative_formatting(document: dict) -> None:
+    runs = [run for paragraph in document["semanticContent"]["paragraphs"]
+            for run in paragraph["formattingRuns"]]
+    required = {
+        "text-properties.font-weight": "bold",
+        "text-properties.font-style": "italic",
+        "text-properties.text-underline-style": "solid",
+        "text-properties.color": "#336699",
+    }
+    for key, value in required.items():
+        assert any(run["properties"].get(key) == value for run in runs), {
+            "missingFormatting": {key: value},
+            "runs": runs,
+        }
+    # The fixture names the generic Sans face. LibreOffice resolves that name
+    # to the installed Liberation Sans family when it rewrites the ODT. Both
+    # are authoritative representations of the same explicit font run.
+    assert any(
+        "font" in run["text"] and (
+            run["properties"].get("text-properties.font-name") == "Sans"
+            or "Sans" in run["properties"].get(
+                "text-properties.font-family", "")
+        )
+        for run in runs
+    ), {"missingFormatting": "explicit Sans font run", "runs": runs}
+
+
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "--removal-fixture":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--removal-fixture", action="store_true")
+        parser.add_argument("source", type=Path)
+        parser.add_argument("output", type=Path)
+        parser.add_argument("name")
+        args = parser.parse_args()
+
+        def wrap_first_paragraph(content: bytes) -> bytes:
+            assert b"<text:section" not in content, (
+                "removal fixture source already contains a section")
+            paragraph = re.search(rb"<text:p\b.*?</text:p>", content, re.S)
+            assert paragraph, "removal fixture source has no paragraph"
+            escaped = html.escape(args.name, quote=True).encode()
+            formatting_paragraph = (
+                b'<text:p>Preserve '
+                b'<text:span text:style-name="LMRemoveBold">bold</text:span> '
+                b'<text:span text:style-name="LMRemoveItalic">italic</text:span> '
+                b'<text:span text:style-name="LMRemoveUnderline">underline</text:span> '
+                b'<text:span text:style-name="LMRemoveColor">color</text:span> '
+                b'<text:span text:style-name="LMRemoveFont">font</text:span>.'
+                b'</text:p>')
+            wrapped = (b'<text:section text:style-name="LMRemoveSection" '
+                       b'text:name="' + escaped + b'">' +
+                       paragraph.group(0) + formatting_paragraph +
+                       b"</text:section>")
+            styles = (
+                b'<style:style style:name="LMRemoveSection" '
+                b'style:family="section"><style:section-properties/>'
+                b'</style:style>'
+                b'<style:style style:name="LMRemoveBold" style:family="text">'
+                b'<style:text-properties fo:font-weight="bold"/>'
+                b'</style:style>'
+                b'<style:style style:name="LMRemoveItalic" style:family="text">'
+                b'<style:text-properties fo:font-style="italic"/>'
+                b'</style:style>'
+                b'<style:style style:name="LMRemoveUnderline" style:family="text">'
+                b'<style:text-properties style:text-underline-style="solid" '
+                b'style:text-underline-width="auto"/>'
+                b'</style:style>'
+                b'<style:style style:name="LMRemoveColor" style:family="text">'
+                b'<style:text-properties fo:color="#336699"/>'
+                b'</style:style>'
+                b'<style:style style:name="LMRemoveFont" style:family="text">'
+                b'<style:text-properties style:font-name="Sans"/>'
+                b'</style:style>')
+            assert b"</office:automatic-styles>" in content, (
+                "removal fixture source has no automatic style container")
+            content = (content[:paragraph.start()] + wrapped +
+                       content[paragraph.end():])
+            return content.replace(
+                b"</office:automatic-styles>",
+                styles + b"</office:automatic-styles>", 1)
+
+        result = rewrite_content(args.source, args.output,
+                                 wrap_first_paragraph)
+        assert result["sections"] == [args.name], result
+        assert_representative_formatting(result)
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "--duplicate":
         parser = argparse.ArgumentParser()
         parser.add_argument("--duplicate", action="store_true")
@@ -185,6 +359,33 @@ def main() -> None:
             assert result[phase]["sections"] == [args.new_name], result[phase]
         assert result["baseline"]["contentSha256"] == result["undo"]["contentSha256"]
         assert result["applied"]["contentSha256"] == result["redo"]["contentSha256"]
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "--remove":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--remove", action="store_true")
+        parser.add_argument("name")
+        parser.add_argument("baseline", type=Path)
+        parser.add_argument("removed", type=Path)
+        parser.add_argument("undo", type=Path)
+        parser.add_argument("redo", type=Path)
+        parser.add_argument("reopened", type=Path)
+        args = parser.parse_args()
+        result = {phase: inspect(getattr(args, phase))
+                  for phase in ("baseline", "removed", "undo", "redo",
+                                "reopened")}
+        for phase in ("baseline", "undo"):
+            assert result[phase]["sections"] == [args.name], result[phase]
+        for phase in ("removed", "redo", "reopened"):
+            assert result[phase]["sections"] == [], result[phase]
+        baseline_content = result["baseline"]["semanticContent"]
+        assert_representative_formatting(result["baseline"])
+        for phase in ("removed", "undo", "redo", "reopened"):
+            assert result[phase]["semanticContent"] == baseline_content, {
+                "phase": phase,
+                "expected": baseline_content,
+                "actual": result[phase]["semanticContent"],
+            }
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return
     parser = argparse.ArgumentParser()

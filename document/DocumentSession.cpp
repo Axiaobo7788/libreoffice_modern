@@ -172,6 +172,10 @@ QString DocumentSession::localizedSectionRenameError(
     const QString &message) const {
   return localizedSectionError(message);
 }
+QString DocumentSession::localizedSectionRemovalError(
+    const QString &message) const {
+  return localizedSectionError(message);
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_pageDeadline = new QTimer(this);
@@ -439,6 +443,26 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         "Section rename timed out; unsaved state remains protected");
     emit changed();
     emit sectionRenameFinished(epoch, {}, name, false, m_sectionRenameError);
+  });
+  m_sectionRemovalDeadline = new QTimer(this);
+  m_sectionRemovalDeadline->setSingleShot(true);
+  connect(m_sectionRemovalDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSectionRemovalIntent)
+      return;
+    const auto epoch = m_epoch;
+    m_pendingSectionRemovalIntent = 0;
+    m_sectionRemovalBlocked = true;
+    // The native dialog may already have staged removal before either the
+    // commit or history receipt reaches this process.  Do not permit Save or
+    // another edit to race a late completion from the helper.
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    m_sectionRemovalError = m_error = localizedSectionRemovalError(
+        "Section removal timed out; unsaved state remains protected");
+    emit changed();
+    emit sectionRemovalFinished(epoch, false, m_sectionRemovalError);
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -801,6 +825,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingSectionRenameName.clear();
             m_sectionRenameBlocked = true;
             m_sectionRenameError = error;
+            const auto sectionRemovalIntent = m_pendingSectionRemovalIntent;
+            m_sectionRemovalDeadline->stop();
+            m_pendingSectionRemovalIntent = 0;
+            m_sectionRemovalBlocked = true;
+            m_sectionRemovalError = error;
             const auto hyperlinkIntent = m_pendingHyperlinkIntent;
             const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
             const auto hyperlinkText = m_pendingHyperlinkText;
@@ -1071,6 +1100,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (sectionRenameIntent)
               emit sectionRenameFinished(epoch, {}, sectionRenameName, false,
                                          error);
+            if (sectionRemovalIntent)
+              emit sectionRemovalFinished(epoch, false, error);
             if (hyperlinkIntent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
@@ -1460,6 +1491,92 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit sectionRenameFinished(epoch, previousName, requestedName,
                                        accepted, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::sectionRemovalResult, this,
+          [this](quint64 epoch, quint64 intent,
+                 const QString &previousName, bool removed,
+                 bool mutationStarted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingSectionRemovalIntent)
+              return;
+            const bool canonicalFailure =
+                error == QStringLiteral(
+                    "The document changed before the section was removed") ||
+                error == QStringLiteral(
+                    "Section removal is unavailable in the current native context") ||
+                error == QStringLiteral(
+                    "LibreOffice returned an unsupported section-removal dialog contract") ||
+                error == QStringLiteral(
+                    "This bounded workflow can remove only a document with one ordinary section") ||
+                error == QStringLiteral(
+                    "LibreOffice rejected section removal") ||
+                error == QStringLiteral(
+                    "Section removal timed out; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "LibreOffice did not confirm section removal; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "Section document context disappeared during removal; unsaved state remains protected");
+            const bool previousNameValid = previousName.isEmpty() ||
+                sectionNameError(previousName).isEmpty();
+            const bool valid = error.size() <= 4096 && previousNameValid &&
+                ((removed && mutationStarted && error.isEmpty() &&
+                  !previousName.isEmpty()) ||
+                 (!removed && canonicalFailure));
+            const bool accepted = removed && valid;
+            const bool protocolRequiresReopen = mutationStarted ||
+                error == QStringLiteral(
+                    "Section removal timed out; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "LibreOffice did not confirm section removal; unsaved state remains protected") ||
+                error == QStringLiteral(
+                    "Section document context disappeared during removal; unsaved state remains protected");
+            const bool safeUnchanged = !removed && valid &&
+                !protocolRequiresReopen;
+            const QString problem = valid
+                ? localizedSectionRemovalError(error)
+                : tr("Malformed section removal result");
+            m_sectionRemovalDeadline->stop();
+            m_pendingSectionRemovalIntent = 0;
+            m_sectionRemovalError = m_error = problem;
+            if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_sectionRemovalBlocked = false;
+              // The bounded v1 removes the only ordinary section.  Native
+              // state callbacks may repeat this transition and will restore
+              // it after Undo.
+              m_sectionRenameEnabled = false;
+              m_validatedHistoryBoundary = true;
+              // The result is emitted only after native history grows by one.
+              // Treat that bounded receipt as authoritative dirty evidence so
+              // a delayed ModifiedStatus callback cannot expose a false-clean
+              // Save/close window.
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native section removal history confirms unsaved removal";
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_sectionRemovalBlocked = false;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              // A staged removal, or a malformed receipt whose phase cannot
+              // be trusted, may still complete in the helper.  Keep the edit
+              // intent protected and quarantine all document use until a new
+              // epoch is established through bounded recovery.
+              m_sectionRemovalBlocked = true;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            emit changed();
+            emit sectionRemovalFinished(epoch, accepted, problem);
           });
   connect(m_engine, &LibreOfficeEngine::hyperlinkInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -2459,6 +2576,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedTableOfContentsEditError(reason)
                 : intent == m_pendingSectionRenameIntent
                 ? localizedSectionRenameError(reason)
+                : intent == m_pendingSectionRemovalIntent
+                ? localizedSectionRemovalError(reason)
                 : intent == m_pendingSectionIntent
                 ? localizedSectionError(reason)
                 : reason;
@@ -2472,6 +2591,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_sectionError = m_error = displayReason;
             if (intent == m_pendingSectionRenameIntent)
               m_sectionRenameError = m_error = displayReason;
+            if (intent == m_pendingSectionRemovalIntent)
+              m_sectionRemovalError = m_error = displayReason;
             if (intent == m_pendingHyperlinkIntent)
               m_hyperlinkError = m_error = reason;
             if (intent == m_pendingReferenceIntent)
@@ -2558,9 +2679,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_path = m_savePath;
               m_title = QFileInfo(m_path).fileName();
               if (m_editGeneration == m_saveGeneration) {
+                const bool keepValidatedHistory =
+                    m_validatedHistoryBoundary && m_unconfirmedEdits.isEmpty();
                 m_dirty = m_confirmedDirty = false;
                 m_unconfirmedEdits.clear();
-                m_validatedHistoryBoundary = false;
+                // Save changes the clean baseline but does not erase Core's
+                // Undo/Redo stack. Preserve an already validated typed
+                // history boundary; generic/unresolved edits clear it in
+                // markEdited() before reaching this acknowledgement.
+                m_validatedHistoryBoundary = keepValidatedHistory;
                 m_dirtyReason.clear();
               }
             } else {
@@ -2825,11 +2952,12 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
     m_restartCreateWriter = false;
     return;
   }
-  const bool recovering = m_recoveryRequired || m_lifecycle == Crashed ||
-      m_lifecycle == TimedOut;
+  const bool recovering = m_recoveryRequired || sectionRemovalPending() ||
+      m_lifecycle == Crashed || m_lifecycle == TimedOut;
   if (recovering) {
-    // A timeout can leave the old helper alive or stopped. Reuse the bounded
-    // stop/restart path; sending Open to that old socket is not recovery.
+    // An in-flight native dialog or timeout can leave the old helper busy,
+    // alive, or stopped. Reuse the bounded stop/restart path; sending Open to
+    // that old socket is not recovery.
     stop(true);
     if (m_restartAfterStop.isEmpty()) m_restartAfterStop = url;
     return;
@@ -2860,8 +2988,8 @@ void DocumentSession::createWriter(bool discardChanges) {
     m_restartCreateWriter = true;
     return;
   }
-  const bool recovering = m_recoveryRequired || m_lifecycle == Crashed ||
-      m_lifecycle == TimedOut;
+  const bool recovering = m_recoveryRequired || sectionRemovalPending() ||
+      m_lifecycle == Crashed || m_lifecycle == TimedOut;
   if (recovering) {
     stop(true);
     m_restartAfterStop.clear();
@@ -2887,11 +3015,11 @@ void DocumentSession::close(bool discardChanges) {
     emit protectedAction("close", {});
     return;
   }
-  if (m_recoveryRequired || m_lifecycle == Crashed ||
-      m_lifecycle == TimedOut) {
-    // A timed-out native operation may still own a live or stopped helper.
-    // Use bounded transport teardown instead of queueing an ordinary Close
-    // behind that unknown operation.
+  if (m_recoveryRequired || sectionRemovalPending() ||
+      m_lifecycle == Crashed || m_lifecycle == TimedOut) {
+    // An in-flight or timed-out native operation may still own a live or
+    // stopped helper. Use bounded transport teardown instead of queueing an
+    // ordinary Close behind that unknown operation.
     stop(discardChanges);
     return;
   }
@@ -2962,6 +3090,10 @@ void DocumentSession::resetDocument() {
   m_pendingSectionRenameIntent = 0;
   m_pendingSectionRenameName.clear();
   m_sectionRenameError.clear();
+  m_sectionRemovalDeadline->stop();
+  m_pendingSectionRemovalIntent = 0;
+  m_sectionRemovalBlocked = false;
+  m_sectionRemovalError.clear();
   m_hyperlinkEnabled = m_hyperlinkPending = m_hyperlinkBlocked = false;
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
@@ -3400,6 +3532,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (sectionRenamePending()) {
     m_error = tr(
         "Wait for section rename to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (sectionRemovalPending()) {
+    m_error = tr(
+        "Wait for section removal to finish before another document action");
     emit changed();
     return;
   }
@@ -5255,6 +5393,48 @@ bool DocumentSession::renameOnlySection(const QString &name,
   });
   return true;
 }
+bool DocumentSession::removeOnlySection(quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_sectionRemovalError = m_error = localizedSectionRemovalError(reason);
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !sectionRemovalAvailable())
+    return reject(
+        "Section removal is unavailable in the current native context");
+  const auto epoch = m_epoch;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingSectionRemovalIntent = reservation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSectionRemovalIntent != reservation)
+    return false;
+  m_pendingSectionRemovalIntent = intent;
+  m_sectionRemovalError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || intent != m_pendingSectionRemovalIntent ||
+      !m_ready || m_readOnly || m_viewReadOnly || m_recoveryRequired ||
+      !m_nativeEditStateKnown || !m_sectionRenameEnabled) {
+    if (epoch == m_epoch && intent == m_pendingSectionRemovalIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingSectionRemovalIntent = 0;
+      m_sectionRemovalError = m_error = localizedSectionRemovalError(
+          "The document changed before the section was removed");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_sectionRemovalDeadline->start(16000);
+  QMetaObject::invokeMethod(m_engine, [this, epoch, intent] {
+    m_engine->removeOnlySection(epoch, intent);
+  });
+  return true;
+}
 bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
                                       quint64 expectedEpoch,
                                       quint64 expectedContextGeneration) {
@@ -5936,6 +6116,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject(tr("Wait for section rename to finish before PDF export"));
     return;
   }
+  if (sectionRemovalPending()) {
+    reject(tr("Wait for section removal to finish before PDF export"));
+    return;
+  }
   if (formulaObjectPending()) {
     reject("Wait for Formula Object insertion to finish before PDF export");
     return;
@@ -6005,6 +6189,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (sectionRemovalPending()) {
+    m_error = tr("Wait for section removal to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (formulaObjectPending()) {
     m_error = "Wait for Formula Object insertion to finish before saving";
     emit changed();
@@ -6061,6 +6251,12 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (sectionRenamePending()) {
     m_error = tr("Wait for section rename to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (sectionRemovalPending()) {
+    m_error = tr("Wait for section removal to finish before saving");
     emit changed();
     emit saved(false);
     return;

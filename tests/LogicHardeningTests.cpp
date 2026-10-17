@@ -4,6 +4,7 @@
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
 #include "engine/PageNavigation.h"
+#include "engine/SectionActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QJsonDocument>
@@ -40,6 +41,63 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void sectionRemovalReceiptSchemaRejectsCoercion() {
+    QVariantMap payload{
+        {"intent", QVariant::fromValue<quint64>(42)},
+        {"previousName", QStringLiteral("Example Section")},
+        {"removed", false},
+        {"mutationStarted", false},
+        {"error", QStringLiteral(
+             "This bounded workflow can remove only a document with one ordinary section")}};
+    QVERIFY(lm::sectionRemovalResultPayloadValid(payload));
+    for (const auto &key : {"intent", "previousName", "removed",
+                            "mutationStarted", "error"}) {
+      auto missing = payload;
+      missing.remove(key);
+      QVERIFY(!lm::sectionRemovalResultPayloadValid(missing));
+    }
+    for (const auto &[key, value] :
+         std::initializer_list<std::pair<QString, QVariant>>{
+             {"intent", QStringLiteral("42")},
+             {"previousName", QByteArray("Example Section")},
+             {"removed", 0},
+             {"mutationStarted", 0},
+             {"error", QByteArray("failure")}}) {
+      auto wrongType = payload;
+      wrongType.insert(key, value);
+      QVERIFY(!lm::sectionRemovalResultPayloadValid(wrongType));
+    }
+  }
+  void validatedHistorySurvivesSaveWithoutBlessingUnknownEdits() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    const auto path = session->documentUrl().toLocalFile();
+
+    session->m_dirty = session->m_confirmedDirty = true;
+    session->m_unconfirmedEdits.clear();
+    session->m_validatedHistoryBoundary = true;
+    session->m_saveRequest = 41;
+    session->m_saveGeneration = session->m_editGeneration;
+    session->m_savePath = path;
+    emit session->m_engine->saved(session->documentEpoch(), 41, true);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->m_unconfirmedEdits.isEmpty());
+    QVERIFY(session->m_validatedHistoryBoundary);
+
+    session->m_validatedHistoryBoundary = true;
+    const auto intent = session->markEdited();
+    QVERIFY(intent && !session->m_validatedHistoryBoundary);
+    // Even a stale/incorrectly retained history bit must not turn an
+    // unresolved edit into trusted history when Save acknowledges it.
+    session->m_validatedHistoryBoundary = true;
+    session->m_saveRequest = 42;
+    session->m_saveGeneration = session->m_editGeneration;
+    session->m_savePath = path;
+    emit session->m_engine->saved(session->documentEpoch(), 42, true);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->m_unconfirmedEdits.isEmpty());
+    QVERIFY(!session->m_validatedHistoryBoundary);
+  }
   void documentStatusStateIsBoundedAndDocumentLocal() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));
@@ -568,6 +626,225 @@ private slots:
     session->close(true);
 #else
     QSKIP("Actual helper delay/recovery signals require Unix");
+#endif
+  }
+  void sectionRemovalAmbiguousResultQuarantinesSession_data() {
+    QTest::addColumn<QString>("previousName");
+    QTest::addColumn<bool>("removed");
+    QTest::addColumn<bool>("mutationStarted");
+    QTest::addColumn<QString>("error");
+    QTest::addColumn<QString>("expectedProblem");
+    QTest::addColumn<bool>("quarantined");
+    QTest::newRow("malformed-success")
+        << QString() << true << true << QString()
+        << QStringLiteral("Malformed section removal result") << true;
+    QTest::newRow("staged-failure")
+        << QStringLiteral("Requested Section") << false << true
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << true;
+    QTest::newRow("timeout-before-native-phase-known")
+        << QString() << false << false
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << true;
+    QTest::newRow("timeout-after-mutation-without-name")
+        << QString() << false << true
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << QStringLiteral(
+               "Section removal timed out; unsaved state remains protected")
+        << true;
+    QTest::newRow("unsupported-dialog-contract-confirmed-unchanged")
+        << QString() << false << false
+        << QStringLiteral(
+               "LibreOffice returned an unsupported section-removal dialog contract")
+        << QStringLiteral(
+               "LibreOffice returned an unsupported section-removal dialog contract")
+        << false;
+    QTest::newRow("unsupported-dialog-contract-ambiguous")
+        << QString() << false << true
+        << QStringLiteral(
+               "LibreOffice returned an unsupported section-removal dialog contract")
+        << QStringLiteral(
+               "LibreOffice returned an unsupported section-removal dialog contract")
+        << true;
+    QTest::newRow("ambiguous-missing-context")
+        << QString() << false << true << QStringLiteral("Arbitrary failure")
+        << QStringLiteral("Malformed section removal result") << true;
+    QTest::newRow("arbitrary-safe-flag-must-not-fail-open")
+        << QString() << false << false << QStringLiteral("Arbitrary failure")
+        << QStringLiteral("Malformed section removal result") << true;
+  }
+  void sectionRemovalAmbiguousResultQuarantinesSession() {
+    QFETCH(QString, previousName);
+    QFETCH(bool, removed);
+    QFETCH(bool, mutationStarted);
+    QFETCH(QString, error);
+    QFETCH(QString, expectedProblem);
+    QFETCH(bool, quarantined);
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("mixed script formatting.odt"));
+    const auto url = session->documentUrl();
+    QFile file(url.toLocalFile());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto diskBytes = file.readAll();
+    file.close();
+    const auto oldPid = session->engineProcessId();
+    const auto epoch = session->documentEpoch();
+    const auto intent = session->markEdited();
+    session->m_pendingSectionRemovalIntent = intent;
+    session->m_sectionRemovalDeadline->start(60000);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::sectionRemovalFinished),
+        saved(session.get(), &lm::DocumentSession::saved);
+
+    emit session->m_engine->sectionRemovalResult(
+        epoch - 1, intent, QStringLiteral("Stale Section"), true, true, {});
+    emit session->m_engine->sectionRemovalResult(
+        epoch, intent + 1, QStringLiteral("Late Section"), true, true, {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->sectionRemovalPending());
+    emit session->m_engine->sectionRemovalResult(
+        epoch, intent, previousName, removed, mutationStarted, error);
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[1].toBool());
+    QCOMPARE(finished.last()[2].toString(), expectedProblem);
+    if (!quarantined) {
+      QVERIFY(session->ready() && !session->recoveryRequired());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QVERIFY(!session->m_sectionRemovalBlocked &&
+              !session->sectionRemovalPending());
+      QVERIFY(file.open(QIODevice::ReadOnly));
+      QCOMPARE(file.readAll(), diskBytes);
+      file.close();
+      const auto saveCount = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      session->close(true);
+      return;
+    }
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(session->m_sectionRemovalBlocked);
+    QVERIFY(!session->sectionRemovalPending() &&
+            !session->sectionRemovalAvailable());
+    const auto saveCount = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->recoveryRequired() && !session->dirty());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+    session->close(true);
+  }
+  void sectionRemovalTimeoutQuarantinesLateWorker() {
+#ifdef Q_OS_UNIX
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("mixed script formatting.odt"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    QTRY_VERIFY(session->sectionInsertionAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::sectionInsertionFinished),
+        finished(session.get(), &lm::DocumentSession::sectionRemovalFinished),
+        saved(session.get(), &lm::DocumentSession::saved),
+        commands(session.get(), &lm::DocumentSession::commandResult),
+        rawResult(session->m_engine,
+                  &lm::LibreOfficeEngine::sectionRemovalResult);
+    QVERIFY(session->insertSection(QStringLiteral("Timeout Remove Section"),
+                                   session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 10000);
+    QVERIFY2(inserted.last()[3].toBool(),
+             qPrintable(inserted.last()[4].toString()));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(session->sectionRemovalAvailable());
+    const auto url = session->documentUrl();
+    QFile file(url.toLocalFile());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto diskBytes = file.readAll();
+    file.close();
+
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto cleanup = qScopeGuard([this, oldPid] {
+      if (session && session->engineProcessId() == oldPid) {
+        ::kill(oldPid, SIGCONT);
+        ::kill(oldPid, SIGKILL);
+      }
+    });
+    const auto epoch = session->documentEpoch();
+    QVERIFY(session->removeOnlySection(epoch));
+    const auto intent = session->m_pendingSectionRemovalIntent;
+    QVERIFY(intent && session->sectionRemovalPending());
+    session->m_sectionRemovalDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 2000);
+    QVERIFY(!finished.last()[1].toBool());
+    QVERIFY(finished.last()[2].toString().contains("timed out"));
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(!session->sectionRemovalPending());
+
+    const auto savedBefore = saved.size();
+    const auto commandsBefore = commands.size();
+    session->save();
+    QCOMPARE(saved.size(), savedBefore + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    session->command(".uno:Undo");
+    session->command(".uno:Redo");
+    session->paste("must not dispatch while quarantined");
+    QTest::qWait(50);
+    QCOMPARE(commands.size(), commandsBefore);
+    QVERIFY(!session->removeOnlySection(epoch));
+
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(rawResult.size(), 1, 20000);
+    QCOMPARE(rawResult.last()[0].toULongLong(), epoch);
+    QCOMPARE(rawResult.last()[1].toULongLong(), intent);
+    QCOMPARE(rawResult.last()[2].toString(),
+             QStringLiteral("Timeout Remove Section"));
+    QVERIFY2(rawResult.last()[3].toBool(),
+             qPrintable(rawResult.last()[5].toString()));
+    QVERIFY(rawResult.last()[4].toBool());
+    QTest::qWait(100);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->recoveryRequired() && !session->dirty());
+    QTRY_VERIFY(session->sectionRemovalAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), diskBytes);
+    file.close();
+    cleanup.dismiss();
+    session->close(true);
 #endif
   }
   void initTestCase() {

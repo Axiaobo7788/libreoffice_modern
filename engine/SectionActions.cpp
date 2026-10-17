@@ -87,6 +87,37 @@ QString localizedSectionError(const QString &error) {
       QT_TRANSLATE_NOOP(
           "SectionActions",
           "Section rename timed out; unsaved state remains protected"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions", "Section removal rejected before mutation"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section removal rejected before mutation: stale document"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "The document changed before the section was removed"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section removal is unavailable in the current native context"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice returned an unsupported section-removal dialog contract"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "This bounded workflow can remove only a document with one ordinary section"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice rejected section removal without changing the document"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions", "LibreOffice rejected section removal"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "LibreOffice did not confirm section removal; unsaved state remains protected"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section document context disappeared during removal; unsaved state remains protected"),
+      QT_TRANSLATE_NOOP(
+          "SectionActions",
+          "Section removal timed out; unsaved state remains protected"),
   };
   for (const auto *source : known)
     if (error == QLatin1StringView(source))
@@ -98,5 +129,16 @@ QByteArray sectionArguments(const QString &name) {
   return QJsonDocument(QJsonObject{
       {"RegionName", QJsonObject{{"type", "string"}, {"value", name}}}})
       .toJson(QJsonDocument::Compact);
+}
+
+bool sectionRemovalResultPayloadValid(const QVariantMap &payload) {
+  return payload.value("intent").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("previousName").metaType() ==
+          QMetaType::fromType<QString>() &&
+      payload.value("removed").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
 }
 } // namespace lm

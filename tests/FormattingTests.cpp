@@ -62,6 +62,7 @@ class FormattingTests : public QObject {
                   uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" ||
                   uno == ".uno:SuperScript" || uno == ".uno:SubScript" ||
                   uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" ||
+                  uno == ".uno:EditRegion" ||
                   uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
@@ -3185,6 +3186,157 @@ private slots:
     QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
     session->close(true); QCOMPARE(bytes(source), original);
   }
+  void sectionRemovalWorkflow() {
+    open("mixed script formatting.odt");
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source); QVERIFY(!original.isEmpty());
+    const auto sectionName = QStringLiteral("Remove Me Section 中文");
+    const auto baselineDocument =
+        work.path() + "/section removal controlled baseline 中文.odt";
+    QProcess fixture;
+    fixture.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_section.py"),
+         "--removal-fixture", source, baselineDocument, sectionName});
+    QVERIFY(fixture.waitForFinished(10000));
+    QVERIFY2(fixture.exitStatus() == QProcess::NormalExit &&
+                 fixture.exitCode() == 0,
+             fixture.readAllStandardError().constData());
+    session->open(QUrl::fromLocalFile(baselineDocument));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    owned = baselineDocument;
+
+    auto *action = commands->get("writer.editSections");
+    QVERIFY(action && action->uno == ".uno:EditRegion" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("enabled"));
+    QTRY_VERIFY(action->enabled && session->sectionRemovalAvailable());
+    QSignalSpy removed(session.get(),
+                       &lm::DocumentSession::sectionRemovalFinished),
+        saved(session.get(), &lm::DocumentSession::saved);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size(); session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/section-remove-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path)); snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->removeOnlySection(epoch - 1));
+    session->command(".uno:EditRegion");
+    session->command(".uno:EditCurrentRegion");
+    QVERIFY(!session->dirty() && !session->sectionRemovalPending());
+
+    auto count = removed.size();
+    QVERIFY(session->removeOnlySection(epoch));
+    QVERIFY(session->sectionRemovalPending() && session->dirty() &&
+            !action->enabled && !session->sectionRemovalAvailable());
+    QVERIFY(!session->removeOnlySection(epoch));
+    QVERIFY(!session->renameOnlySection(QStringLiteral("must not race"),
+                                        epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(removed.size(), count + 1, 20000);
+    QCOMPARE(removed.last()[0].toULongLong(), epoch);
+    QVERIFY2(removed.last()[1].toBool(),
+             qPrintable(removed.last()[2].toString()));
+    QVERIFY(!session->sectionRemovalPending() && session->dirty() &&
+            !session->dirtyStateUnknown());
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("disabled"));
+    QVERIFY(!action->enabled && !session->sectionRemovalAvailable());
+    savePhase("removed");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("enabled"));
+    barrier();
+    QCOMPARE(states.value(".uno:EditRegion"), QString("enabled"));
+    QTRY_VERIFY(action->enabled && session->sectionRemovalAvailable());
+    savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("disabled"));
+    QVERIFY(!action->enabled && !session->sectionRemovalAvailable());
+    savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(!session->dirty());
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("disabled"));
+    QVERIFY(!action->enabled && !session->sectionRemovalAvailable());
+    savePhase("reopened");
+
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_section.py"),
+                     "--remove", sectionName};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // Documents with more than one section are outside this bounded v1 and
+    // must fail before the native dialog stages a mutation.
+    const auto secondName = QStringLiteral("Second Section 中文");
+    const auto multiPath = work.path() + "/section removal multi 中文.odt";
+    QProcess duplicate;
+    duplicate.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_section.py"), "--duplicate",
+         snapshots.first(), multiPath, secondName});
+    QVERIFY(duplicate.waitForFinished(10000));
+    QVERIFY2(duplicate.exitStatus() == QProcess::NormalExit &&
+                 duplicate.exitCode() == 0,
+             duplicate.readAllStandardError().constData());
+    session->open(QUrl::fromLocalFile(multiPath));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    owned = multiPath;
+    QTRY_VERIFY(session->sectionRemovalAvailable());
+    count = removed.size();
+    QVERIFY(session->removeOnlySection(session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(removed.size(), count + 1, 20000);
+    QVERIFY(!removed.last()[1].toBool());
+    QVERIFY(removed.last()[2].toString().contains("one ordinary section"));
+    QVERIFY(session->ready() && !session->recoveryRequired() &&
+            !session->sectionRemovalPending() && !session->dirty());
+    QProcess multiOracle;
+    multiOracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_section.py"), "--expect",
+         multiPath, sectionName, secondName});
+    QVERIFY(multiOracle.waitForFinished(10000));
+    QVERIFY2(multiOracle.exitStatus() == QProcess::NormalExit &&
+                 multiOracle.exitCode() == 0,
+             multiOracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/section removal readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly); QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(".uno:EditRegion"), QString("disabled"));
+    emit session->commandState(".uno:EditRegion", "enabled");
+    QVERIFY(!action->enabled && !session->sectionRemovalAvailable());
+    QVERIFY(!session->removeOnlySection(session->documentEpoch()));
+    session->command(".uno:EditRegion");
+    QVERIFY(!session->dirty()); QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true); QCOMPARE(bytes(source), original);
+  }
   void referenceWorkflow() {
     open("mixed script formatting.odt"); key(1028 | 0x2000);
     const auto bytes = [](const QString &path) {
@@ -3462,6 +3614,47 @@ private slots:
     session->open(QUrl::fromLocalFile(recovered), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QTRY_VERIFY(session->sectionRenameAvailable());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QFile after(owned); QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), sourceBytes);
+    session->close(true);
+#endif
+  }
+  void sectionRemovalCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt"); key(1028 | 0x2000);
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::sectionInsertionFinished),
+        removed(session.get(), &lm::DocumentSession::sectionRemovalFinished),
+        saved(session.get(), &lm::DocumentSession::saved);
+    QTRY_VERIFY(session->sectionInsertionAvailable());
+    QVERIFY(session->insertSection(QStringLiteral("Crash Remove Section"),
+                                   session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 10000);
+    QVERIFY(inserted.last()[3].toBool());
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    QTRY_VERIFY(session->sectionRemovalAvailable());
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QVERIFY(session->removeOnlySection(session->documentEpoch()));
+    QVERIFY(session->sectionRemovalPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(removed.size(), 1); QVERIFY(!removed.last()[1].toBool());
+    QVERIFY(!session->sectionRemovalPending() &&
+            !session->sectionRemovalAvailable());
+    const auto recovered = work.path() + "/fresh section remove recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QTRY_VERIFY(session->sectionRemovalAvailable());
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     QVERIFY(session->engineProcessId() > 0 &&
             session->engineProcessId() != firstPid);

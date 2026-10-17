@@ -218,6 +218,14 @@ int main(int argc, char **argv) {
                 {"requestedName", requestedName}, {"renamed", renamed},
                 {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::sectionRemovalResult,
+        &app, [&](quint64 e, quint64 intent, const QString &previousName,
+                  bool removed, bool mutationStarted, const QString &error) {
+          send(lm::Message::SectionRemovalResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"previousName", previousName}, {"removed", removed},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::hyperlinkInsertionResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   const QString &text, const QString &url, bool inserted,
@@ -698,6 +706,10 @@ int main(int argc, char **argv) {
                 break;
               case Message::RenameOnlySection:
                 worker->renameOnlySection(data.value("name").toString(), e,
+                                          data.value("intent").toULongLong());
+                break;
+              case Message::RemoveOnlySection:
+                worker->removeOnlySection(e,
                                           data.value("intent").toULongLong());
                 break;
               case Message::InsertHyperlink:

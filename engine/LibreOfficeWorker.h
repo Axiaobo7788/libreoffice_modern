@@ -38,6 +38,7 @@ public:
   void insertSection(const QString &name, const QString &expectedText,
                      int cursor, quint64 epoch, quint64 intent);
   void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
+  void removeOnlySection(quint64 epoch, quint64 intent);
   void insertHyperlink(const QString &text, const QString &url,
                        const QString &expectedText, int cursor, int anchor,
                        quint64 contextGeneration, quint64 epoch,
@@ -211,6 +212,9 @@ signals:
   void sectionRenameResult(quint64 epoch, quint64 intent,
                            QString previousName, QString requestedName,
                            bool renamed, QString error);
+  void sectionRemovalResult(quint64 epoch, quint64 intent,
+                            QString previousName, bool removed,
+                            bool mutationStarted, QString error);
   void hyperlinkInsertionResult(quint64 epoch, quint64 intent,
                                 quint64 contextGeneration, QString text,
                                 QString url, bool inserted, QString error);
@@ -353,6 +357,22 @@ private:
   bool m_sectionRenameDialogClosed = false;
   bool m_sectionRenameFinishQueued = false;
   QTimer *m_sectionRenameDeadline = nullptr;
+  void finishSectionRemoval(const QString &error = {});
+  void cancelSectionRemovalDialog();
+  QString m_sectionRemovalPreviousName, m_sectionRemovalRejection;
+  quint64 m_sectionRemovalIntent = 0, m_sectionRemovalWindowId = 0;
+  int m_sectionRemovalUndoBefore = -1, m_sectionRemovalRedoBefore = -1;
+  int m_sectionRemovalCursorBefore = -1, m_sectionRemovalSelectionBefore = -1;
+  QByteArray m_sectionRemovalParagraphBefore;
+  bool m_sectionRemovalRemoveSent = false;
+  bool m_sectionRemovalCancelSent = false;
+  bool m_sectionRemovalEmptyTreeObserved = false;
+  bool m_sectionRemovalOkSent = false;
+  bool m_sectionRemovalDialogClosed = false;
+  bool m_sectionRemovalNativeDisabledObserved = false;
+  bool m_sectionRemovalFinishQueued = false;
+  bool m_sectionRemovalPhaseAmbiguous = false;
+  QTimer *m_sectionRemovalDeadline = nullptr;
   void finishHyperlinkInsertion();
   QString hyperlinkContextError(const QString &expected, int cursor, int anchor,
                                 quint64 epoch) const;

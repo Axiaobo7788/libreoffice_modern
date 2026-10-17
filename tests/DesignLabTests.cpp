@@ -3328,7 +3328,8 @@ private slots:
         triggered(commands.get(), &lm::CommandRegistry::triggered),
         finished(session.get(),
                  &lm::DocumentSession::sectionInsertionFinished),
-        renamed(session.get(), &lm::DocumentSession::sectionRenameFinished);
+        renamed(session.get(), &lm::DocumentSession::sectionRenameFinished),
+        removed(session.get(), &lm::DocumentSession::sectionRemovalFinished);
     auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed()) capture("section-failure-" + mode);
       if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
@@ -3534,11 +3535,13 @@ private slots:
         renameExplanation->property("text").toString(),
         language == "zh"
             ? QStringLiteral(
-                  "此受限工作流仅在 LibreOffice 报告文档恰好包含一个普通区域时重命名。"
+                  "此受限工作流仅在 LibreOffice 报告文档恰好包含一个普通区域时，才会重命名或移除该区域。"
+                  "移除区域后，其内容仍保留在文档中。"
                   "包含多个区域或不受支持区域配置的文档将保持不变。")
             : QStringLiteral(
-                  "This bounded workflow renames a document only when "
-                  "LibreOffice reports exactly one ordinary section. "
+                  "This bounded workflow renames or removes a section only "
+                  "when LibreOffice reports exactly one ordinary section. "
+                  "Removing the section keeps its content in the document. "
                   "Documents with multiple or unsupported section "
                   "configurations remain unchanged."));
     const auto renamedName = QStringLiteral("UI Renamed Section 中文 ") + mode;
@@ -3568,6 +3571,124 @@ private slots:
     capture("classic-section-renamed-" + mode);
     const auto renameSaveCount = saved.size(); session->save();
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), renameSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    // Removal shares Writer's original Format > Sections entry.  The first
+    // activation is a UI-only warning and Escape must leave native state and
+    // history unchanged.  Only the second explicit activation may dispatch
+    // the typed removal request.
+    auto openRemovalDialog = [&] {
+      QQuickItem *removeEntry = nullptr;
+      openRenameEntry(removeEntry);
+      const auto before = triggered.size();
+      if (activation == 0) {
+        auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+        const auto point = list->mapToScene(QPointF(
+            removeEntry->x() + removeEntry->width() / 2,
+            removeEntry->y() - list->property("contentY").toDouble() +
+                removeEntry->height() / 2)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, point);
+        QTest::qWait(30);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, point);
+      } else {
+        auto *list = findItem("classicMenuEntries"); QVERIFY(list);
+        list->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Return);
+      }
+      QTRY_COMPARE(triggered.size(), before + 1);
+      QCOMPARE(triggered.last()[0].toString(),
+               QString("writer.editSections"));
+      QTRY_VERIFY(renameDialog->property("visible").toBool());
+    };
+    openRemovalDialog();
+    auto *removeButton = findItem("sectionRemoveButton"); QVERIFY(removeButton);
+    auto *removeConfirmation = findItem("sectionRemoveConfirmation");
+    QVERIFY(removeConfirmation);
+    QVERIFY(!removeConfirmation->isVisible());
+    QCOMPARE(removeButton->property("text").toString(),
+             language == "zh" ? QStringLiteral("移除")
+                                : QStringLiteral("Remove"));
+    accessible = QAccessible::queryAccessibleInterface(removeButton);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("移除文档区域")
+                                : QStringLiteral("Remove document section"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             language == "zh"
+                 ? QStringLiteral("准备移除文档中唯一的区域，同时保留其中的内容")
+                 : QStringLiteral(
+                       "Prepare to remove the document's only section while "
+                       "retaining its content"));
+    if (activation == 1) {
+      QVERIFY(renameField->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Tab);
+      QTRY_VERIFY(removeButton->hasActiveFocus());
+    }
+    const auto removalCount = removed.size();
+    if (activation == 0)
+      pressRenderedButton(removeButton);
+    else {
+      removeButton->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    }
+    QTRY_VERIFY(removeConfirmation->isVisible());
+    QCOMPARE(removed.size(), removalCount);
+    QVERIFY(!session->dirty() && !session->sectionRemovalPending());
+    QCOMPARE(removeConfirmation->property("text").toString(),
+             language == "zh"
+                 ? QStringLiteral(
+                       "移除区域后，其内容仍保留在文档中。选择“应用移除”以继续。")
+                 : QStringLiteral(
+                       "Removing the section keeps its content in the "
+                       "document. Choose Apply removal to continue."));
+    QCOMPARE(removeButton->property("text").toString(),
+             language == "zh" ? QStringLiteral("应用移除")
+                                : QStringLiteral("Apply removal"));
+    accessible = QAccessible::queryAccessibleInterface(removeButton);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             language == "zh" ? QStringLiteral("应用区域移除")
+                                : QStringLiteral("Apply section removal"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             language == "zh" ? QStringLiteral("移除区域结构并保留其中的内容")
+                                : QStringLiteral(
+                                      "Remove the section wrapper and retain "
+                                      "its content"));
+    capture("classic-section-remove-confirmation-" + mode);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!renameDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(removed.size(), removalCount);
+    QVERIFY(!session->dirty() && !session->sectionRemovalPending());
+
+    openRemovalDialog();
+    removeButton = findItem("sectionRemoveButton"); QVERIFY(removeButton);
+    if (activation == 1) {
+      QVERIFY(renameField->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Tab);
+      QTRY_VERIFY(removeButton->hasActiveFocus());
+    }
+    if (activation == 0)
+      pressRenderedButton(removeButton);
+    else {
+      removeButton->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    }
+    QTRY_VERIFY(removeConfirmation->isVisible());
+    if (activation == 0)
+      pressRenderedButton(removeButton);
+    else
+      QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(removed.size(), removalCount + 1, 20000);
+    QVERIFY2(removed.last()[1].toBool(),
+             qPrintable(removed.last()[2].toString()));
+    QTRY_VERIFY(!renameDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!renameAction->enabled &&
+                !session->sectionRemovalAvailable());
+    capture("classic-section-removed-" + mode);
+    const auto removeSaveCount = saved.size(); session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), removeSaveCount + 1, 10000);
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
 
     if (activation == 1) {
