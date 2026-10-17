@@ -151,6 +151,31 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])
         self.assertNotIn('open', targets['formatting-tests']['functions'])
 
+    def test_every_wayland_test_uses_the_shared_session_lock(self):
+        text = (ROOT/'CMakeLists.txt').read_text()
+        block = re.search(r'set\(LM_WAYLAND_SHARED_TESTS(.*?)\)', text, re.DOTALL)
+        self.assertIsNotNone(block)
+        shared = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
+        wayland = set()
+        for line in text.splitlines():
+            if 'set_tests_properties(' not in line or 'QT_QPA_PLATFORM=wayland' not in line:
+                continue
+            name = re.search(r'set_tests_properties\(([^ )]+)', line)
+            self.assertIsNotNone(name)
+            if name[1] == 'foundation-${suite}':
+                wayland.update({'foundation-input', 'foundation-accessibility'})
+            else:
+                wayland.add(name[1])
+        self.assertTrue(wayland)
+        self.assertEqual(wayland - shared, set(),
+                         f'Wayland tests missing the shared-session lock: {sorted(wayland - shared)}')
+        properties = re.search(
+            r'set_tests_properties\(\$\{LM_WAYLAND_SHARED_TESTS\} PROPERTIES(.*?)\)',
+            text, re.DOTALL)
+        self.assertIsNotNone(properties)
+        self.assertIn('PROCESSORS 4', properties[1])
+        self.assertIn('RESOURCE_LOCK lm_wayland_session', properties[1])
+
     def test_direct_function_and_shared_helper(self):
         old = 'class T {\n  void helper() {\n  }\nprivate slots:\n  void first() {\n    QVERIFY(true);\n  }\n  void second() {\n    QVERIFY(true);\n  }\n};'
         functions, shared = planner.affected_slots(old, old.replace('QVERIFY(true);', 'QVERIFY(false);', 1))

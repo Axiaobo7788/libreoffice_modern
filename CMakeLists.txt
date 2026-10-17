@@ -131,7 +131,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 FIXTURES_REQUIRED 
  # display state.  Wayland/DBus/Fcitx clients share the host session and remain
  # mutually exclusive without globally blocking private offscreen suites.
  set(LM_WAYLAND_SHARED_TESTS architecture-runtime foundation-safety image-wrap
-     table-structure table-delete table-select table-cell-background
+     table-structure table-delete table-select table-split table-borders table-cell-background
      table-cell-vertical-alignment foundation-input
      foundation-accessibility compiled-app-smoke)
  set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
