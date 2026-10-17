@@ -65,6 +65,40 @@ QString DocumentSession::localizedFormatPaintbrushError(
     return tr("Clone Formatting application timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedTableOfContentsUpdateError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "The document changed before the table of contents was updated"))
+    return tr("The document changed before the table of contents was updated");
+  if (message == QStringLiteral(
+                     "Table-of-contents update rejected before mutation"))
+    return tr("Table-of-contents update rejected before mutation");
+  if (message == QStringLiteral(
+                     "Table-of-contents update rejected before mutation: stale document"))
+    return tr("Table-of-contents update rejected before mutation: stale document");
+  if (message == QStringLiteral(
+                     "Table-of-contents update is unavailable in the current native context"))
+    return tr("Table-of-contents update is unavailable in the current native context");
+  if (message == QStringLiteral(
+                     "The cursor is no longer inside the current table of contents"))
+    return tr("The cursor is no longer inside the current table of contents");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed table-of-contents update receipt; unsaved state remains protected"))
+    return tr("LibreOffice returned a malformed table-of-contents update receipt; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Table-of-contents document context disappeared; unsaved state remains protected"))
+    return tr("Table-of-contents document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice rejected table-of-contents update"))
+    return tr("LibreOffice rejected table-of-contents update");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm table-of-contents update; unsaved state remains protected"))
+    return tr("LibreOffice did not confirm table-of-contents update; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Table-of-contents update timed out; unsaved state remains protected"))
+    return tr("Table-of-contents update timed out; unsaved state remains protected");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_pageDeadline = new QTimer(this);
@@ -256,6 +290,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit tableOfContentsFinished(epoch, generation, false,
                                  m_tableOfContentsError);
+  });
+  m_tableOfContentsUpdateDeadline = new QTimer(this);
+  m_tableOfContentsUpdateDeadline->setSingleShot(true);
+  connect(m_tableOfContentsUpdateDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableOfContentsUpdateIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation =
+        m_pendingTableOfContentsUpdateContextGeneration;
+    m_pendingTableOfContentsUpdateIntent =
+        m_pendingTableOfContentsUpdateContextGeneration = 0;
+    m_tableOfContentsUpdateBlocked = true;
+    m_tableOfContentsUpdateError = m_error = tr(
+        "Table-of-contents update timed out; reopen before retrying. Unsaved state remains protected");
+    emit changed();
+    emit tableOfContentsUpdateFinished(epoch, generation, false,
+                                       m_tableOfContentsUpdateError);
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -699,6 +750,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsContextGeneration = 0;
             m_tableOfContentsBlocked = true;
             m_tableOfContentsError = error;
+            const auto tableOfContentsUpdateIntent =
+                m_pendingTableOfContentsUpdateIntent;
+            const auto tableOfContentsUpdateGeneration =
+                m_pendingTableOfContentsUpdateContextGeneration;
+            m_tableOfContentsUpdateDeadline->stop();
+            m_tableOfContentsUpdateEnabled = false;
+            m_pendingTableOfContentsUpdateIntent =
+                m_pendingTableOfContentsUpdateContextGeneration = 0;
+            m_tableOfContentsUpdateBlocked = true;
+            m_tableOfContentsUpdateError = error;
             const auto formulaObjectIntent = m_pendingFormulaObjectIntent;
             const auto formulaObjectGeneration =
                 m_pendingFormulaObjectContextGeneration;
@@ -884,6 +945,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsIntent)
               emit tableOfContentsFinished(epoch, tableOfContentsGeneration,
                                             false, error);
+            if (tableOfContentsUpdateIntent)
+              emit tableOfContentsUpdateFinished(
+                  epoch, tableOfContentsUpdateGeneration, false, error);
             if (formulaObjectIntent)
               emit formulaObjectFinished(epoch, formulaObjectGeneration,
                                          false, error);
@@ -1550,6 +1614,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                          inserted && problem.isEmpty(),
                                          problem);
           });
+  connect(m_engine, &LibreOfficeEngine::tableOfContentsUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 bool updated, const QString &error) {
+            if (epoch != m_epoch ||
+                intent != m_pendingTableOfContentsUpdateIntent ||
+                generation !=
+                    m_pendingTableOfContentsUpdateContextGeneration)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((updated && error.isEmpty()) ||
+                 (!updated && !error.isEmpty()));
+            const QString rawProblem = valid
+                ? error
+                : QStringLiteral("Malformed table-of-contents update result");
+            const bool blocked = rawProblem.startsWith("Malformed") ||
+                rawProblem.contains("timed out") ||
+                rawProblem.contains("did not confirm");
+            const QString problem = valid
+                ? localizedTableOfContentsUpdateError(rawProblem)
+                : tr("Malformed table-of-contents update result");
+            m_tableOfContentsUpdateDeadline->stop();
+            m_pendingTableOfContentsUpdateIntent =
+                m_pendingTableOfContentsUpdateContextGeneration = 0;
+            m_tableOfContentsUpdateError = m_error = problem;
+            m_tableOfContentsUpdateBlocked = blocked;
+            if (updated && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableOfContentsUpdateFinished(
+                epoch, generation, updated && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::formulaObjectResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  bool inserted, const QString &error) {
@@ -2010,6 +2107,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
               return;
+            const QString displayReason =
+                intent == m_pendingTableOfContentsUpdateIntent
+                ? localizedTableOfContentsUpdateError(reason)
+                : reason;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             if (intent == m_pendingNoteIntent) {
               m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear(); m_error = reason;
@@ -2034,7 +2135,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_paragraphStyleDeletionError = m_error = reason;
             if (intent == m_literalReplaceIntent)
               m_literalReplaceError = m_error = reason;
-            m_dirtyReason = reason;
+            if (intent == m_pendingTableOfContentsUpdateIntent)
+              m_tableOfContentsUpdateError = m_error = displayReason;
+            m_dirtyReason = displayReason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
             // remain protected, regardless of acknowledgment order.
@@ -2604,6 +2707,12 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsContextGeneration = 0;
   m_tableOfContentsError.clear();
   m_tableOfContentsBlocked = false;
+  m_tableOfContentsUpdateDeadline->stop();
+  m_tableOfContentsUpdateEnabled = false;
+  m_pendingTableOfContentsUpdateIntent =
+      m_pendingTableOfContentsUpdateContextGeneration = 0;
+  m_tableOfContentsUpdateError.clear();
+  m_tableOfContentsUpdateBlocked = false;
   m_formulaObjectDeadline->stop();
   m_pendingFormulaObjectIntent =
       m_pendingFormulaObjectContextGeneration = 0;
@@ -2882,6 +2991,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (tableOfContentsUpdatePending()) {
+    m_error = tr(
+        "Wait for table-of-contents update to finish before another document action");
+    emit changed();
+    return;
+  }
   if (formulaObjectPending()) {
     m_error =
         "Wait for Formula Object insertion to finish before another document action";
@@ -2943,6 +3058,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertMultiIndex") {
     m_tableOfContentsError = m_error =
         "Use the typed table-of-contents API; the native dialog command is unavailable directly";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:UpdateCurIndex") {
+    m_tableOfContentsUpdateError = m_error = tr(
+        "Use the typed table-of-contents update API; the raw command is unavailable");
     emit changed();
     return;
   }
@@ -4325,6 +4446,57 @@ bool DocumentSession::insertTableOfContents(
       });
   return true;
 }
+bool DocumentSession::updateTableOfContents(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableOfContentsUpdateError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !tableOfContentsUpdateAvailable())
+    return reject(tr(
+        "Table-of-contents update requires the current writable index cursor; choose the action again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableOfContentsUpdateIntent = reservation;
+  m_pendingTableOfContentsUpdateContextGeneration = generation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingTableOfContentsUpdateIntent != reservation)
+    return false;
+  m_pendingTableOfContentsUpdateIntent = intent;
+  m_tableOfContentsUpdateError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingTableOfContentsUpdateIntent || !m_ready ||
+      m_readOnly) {
+    if (epoch == m_epoch &&
+        intent == m_pendingTableOfContentsUpdateIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableOfContentsUpdateIntent =
+          m_pendingTableOfContentsUpdateContextGeneration = 0;
+      m_tableOfContentsUpdateError = m_error = tr(
+          "The document context changed before the table of contents was updated");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableOfContentsUpdateDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, context, cursor, generation, epoch, intent] {
+        m_engine->updateTableOfContents(context, cursor, generation, epoch,
+                                        intent);
+      });
+  return true;
+}
 bool DocumentSession::insertFormulaObject(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
@@ -5116,6 +5288,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject("Wait for table-of-contents insertion to finish before PDF export");
     return;
   }
+  if (tableOfContentsUpdatePending()) {
+    reject(tr("Wait for table-of-contents update to finish before PDF export"));
+    return;
+  }
   if (formulaObjectPending()) {
     reject("Wait for Formula Object insertion to finish before PDF export");
     return;
@@ -5161,6 +5337,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (tableOfContentsUpdatePending()) {
+    m_error = tr("Wait for table-of-contents update to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (formulaObjectPending()) {
     m_error = "Wait for Formula Object insertion to finish before saving";
     emit changed();
@@ -5193,6 +5375,12 @@ void DocumentSession::save(const QUrl &url) {
     return;
   if (tableOfContentsPending()) {
     m_error = "Wait for table-of-contents insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (tableOfContentsUpdatePending()) {
+    m_error = tr("Wait for table-of-contents update to finish before saving");
     emit changed();
     emit saved(false);
     return;
@@ -5363,6 +5551,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:ShowTrackedChanges" &&
         (payload.mid(i + 1) == "true" ||

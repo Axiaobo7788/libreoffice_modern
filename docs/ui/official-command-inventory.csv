@@ -610,7 +610,7 @@ menu,/.uno:ToolsMenu/.uno:UpdateMenu,3,menuitem,.uno:UpdateSelectedField,Update 
 menu,/.uno:ToolsMenu/.uno:UpdateMenu,4,menuitem,.uno:ConvertSelectedField,Convert Field To Text,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ConvertSelectedField""}"
 menu,/.uno:ToolsMenu/.uno:UpdateMenu,5,menuitem,.uno:UpdateFields,Fields,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateFields""}"
 menu,/.uno:ToolsMenu/.uno:UpdateMenu,6,menuitem,.uno:UpdateAllIndexes,Update All,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateAllIndexes""}"
-menu,/.uno:ToolsMenu/.uno:UpdateMenu,7,menuitem,.uno:UpdateCurIndex,Update Index,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateCurIndex""}"
+menu,/.uno:ToolsMenu/.uno:UpdateMenu,7,menuitem,.uno:UpdateCurIndex,Update Index,True,writer.updateTableOfContents,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateCurIndex""}"
 menu,/.uno:ToolsMenu/.uno:UpdateMenu,8,menuitem,.uno:UpdateAllLinks,Links,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateAllLinks""}"
 menu,/.uno:ToolsMenu/.uno:UpdateMenu,9,menuitem,.uno:UpdateCharts,Charts,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateCharts""}"
 menu,/.uno:ToolsMenu,25,menu,.uno:UpdateMenu,Update,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UpdateMenu""}"

@@ -667,7 +667,28 @@ observed enabled state 和单一 pending。原生 dialog 回调先退出再排�
 
 真实测试覆盖默认 heading levels 1–10、protected TOC、三条显式 ODF headings、取消、Undo/Redo、dirty、
 save/reopen、readonly、stale/duplicate、helper disconnect/restart 及实际 Classic mouse/keyboard/focus/A11y。
-高级索引类型和选项、编辑、更新、删除与复杂/保护上下文不在此 contract 内。
+高级索引类型和选项、编辑、删除与复杂/保护上下文不在此插入 contract 内。
+
+### Guarded current table-of-contents update
+
+`updateTableOfContents(expectedEpoch, expectedContextGeneration)` 是当前 Writer 目录的唯一
+应用更新路径。LibreOffice Writer 25.8.3.2 源码将无参数 `.uno:UpdateCurIndex`
+限定为 current TOX：状态只在光标位于当前目录且文档可写时 enabled，handler 只调用
+`UpdateTableOf(*pBase)`。generic command 路径拒绝该 UNO identity，应用不传递猜测的 index
+名称、part 或 JSON 参数。
+
+session 和 helper 分别要求 current epoch/context generation、writable native view、fresh
+paragraph/caret/collapsed-selection identity、observed enabled state 与单一 pending。helper 在
+LibreOffice callback 退出后再查询 history；只有 Undo count 精确增加一条才确认修改。即使
+目录已是最新，固定 runtime 仍会产生一条可撤销记录，所以 receipt 或文本对比都不代替
+native history authority。unchanged 拒绝撤回对应预标记；歧义变化、timeout 或 transport loss
+保守保留 unsaved/recovery 保护。late result 受 epoch/intent/generation 隔离且不能二次完成。
+
+真实回归使用由 Writer 生成的 protected TOC，只修改 body heading 构造 stale 文档，
+验证 Gamma→Delta 更新、Undo/Redo、dirty、save/reopen、readonly、raw/stale/duplicate
+拒绝、timeout/late receipt 与 helper disconnect/restart。ODF oracle 只验证目录与 body heading
+语义，不从保存后文件反推 live availability。其它 index 类型、编辑选项、删除与复杂/
+保护上下文仍为 PARTIAL / DEFERRED。
 
 ### Guarded Formula Object insertion
 

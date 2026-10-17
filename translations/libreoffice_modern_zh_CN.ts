@@ -112,7 +112,7 @@
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="62"/>
-        <location filename="../document/DocumentSession.cpp" line="445"/>
+        <location filename="../document/DocumentSession.cpp" line="496"/>
         <source>Clone Formatting state update timed out; reopen before retrying</source>
         <translation>格式刷状态更新超时；请重新打开文档后重试</translation>
     </message>
@@ -122,109 +122,200 @@
         <translation>格式刷应用超时；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1955"/>
+        <location filename="../document/DocumentSession.cpp" line="72"/>
+        <source>The document changed before the table of contents was updated</source>
+        <translation>文档在更新目录前已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="75"/>
+        <source>Table-of-contents update rejected before mutation</source>
+        <translation>目录更新在修改前被拒绝</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="78"/>
+        <source>Table-of-contents update rejected before mutation: stale document</source>
+        <translation>目录更新因文档已过期而在修改前被拒绝</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="81"/>
+        <source>Table-of-contents update is unavailable in the current native context</source>
+        <translation>当前原生上下文中不可更新目录</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="84"/>
+        <source>The cursor is no longer inside the current table of contents</source>
+        <translation>光标已不在当前目录内</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="87"/>
+        <source>LibreOffice returned a malformed table-of-contents update receipt; unsaved state remains protected</source>
+        <translation>LibreOffice 返回了格式无效的目录更新回执；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="90"/>
+        <source>Table-of-contents document context disappeared; unsaved state remains protected</source>
+        <translation>目录所在的文档上下文已消失；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="93"/>
+        <source>LibreOffice rejected table-of-contents update</source>
+        <translation>LibreOffice 拒绝了目录更新</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="96"/>
+        <source>LibreOffice did not confirm table-of-contents update; unsaved state remains protected</source>
+        <translation>LibreOffice 未确认目录更新；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="99"/>
+        <source>Table-of-contents update timed out; unsaved state remains protected</source>
+        <translation>目录更新超时；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="305"/>
+        <source>Table-of-contents update timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>目录更新超时；请重新打开文档后重试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1636"/>
+        <source>Malformed table-of-contents update result</source>
+        <translation>目录更新结果格式无效</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2052"/>
         <source>Malformed Clone Formatting state result</source>
         <translation>格式刷状态结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1984"/>
+        <location filename="../document/DocumentSession.cpp" line="2081"/>
         <source>Malformed Clone Formatting apply result</source>
         <translation>格式刷应用结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2269"/>
+        <location filename="../document/DocumentSession.cpp" line="2372"/>
         <source>The document changed; choose Text from File again.</source>
         <translation>文档已发生变化；请重新选择“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2271"/>
+        <location filename="../document/DocumentSession.cpp" line="2374"/>
         <source>Text from File is unavailable in the current document context.</source>
         <translation>当前文档上下文中不可用“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2273"/>
+        <location filename="../document/DocumentSession.cpp" line="2376"/>
         <source>Choose a valid local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择有效的本地 OpenDocument 文本文件，且大小不超过 32 MiB。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2275"/>
+        <location filename="../document/DocumentSession.cpp" line="2378"/>
         <source>The selected document changed before it could be imported. Choose it again.</source>
         <translation>所选文档在导入前已发生变化。请重新选择。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2277"/>
+        <location filename="../document/DocumentSession.cpp" line="2380"/>
         <source>The selected document could not be copied into the isolated import profile.</source>
         <translation>无法将所选文档复制到隔离的导入配置文件中。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2279"/>
+        <location filename="../document/DocumentSession.cpp" line="2382"/>
         <source>LibreOffice rejected the selected document without changing the current document.</source>
         <translation>LibreOffice 已拒绝所选文档，当前文档未发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2281"/>
+        <location filename="../document/DocumentSession.cpp" line="2384"/>
         <source>LibreOffice did not confirm document insertion; unsaved state remains protected.</source>
         <translation>LibreOffice 未确认文档插入；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2283"/>
+        <location filename="../document/DocumentSession.cpp" line="2386"/>
         <source>Document insertion timed out; unsaved state remains protected.</source>
         <translation>文档插入超时；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2285"/>
+        <location filename="../document/DocumentSession.cpp" line="2388"/>
         <source>LibreOffice returned an invalid document insertion result; unsaved state remains protected.</source>
         <translation>LibreOffice 返回了无效的文档插入结果；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2287"/>
+        <location filename="../document/DocumentSession.cpp" line="2390"/>
         <source>The document session ended during insertion; unsaved state remains protected.</source>
         <translation>文档会话在插入期间结束；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2881"/>
+        <location filename="../document/DocumentSession.cpp" line="2990"/>
         <source>Use the typed Text from File API; raw file arguments are unavailable.</source>
         <translation>请使用类型安全的“文件中的文本” API；原始文件参数不可用。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2903"/>
+        <location filename="../document/DocumentSession.cpp" line="2995"/>
+        <source>Wait for table-of-contents update to finish before another document action</source>
+        <translation>请等待目录更新完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3018"/>
         <source>Wait for Clone Formatting to finish before another document action</source>
         <translation>请等待格式刷完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2909"/>
+        <location filename="../document/DocumentSession.cpp" line="3024"/>
         <source>Use the typed Clone Formatting API; raw arguments are unavailable</source>
         <translation>请使用类型安全的格式刷 API；原始参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4898"/>
+        <location filename="../document/DocumentSession.cpp" line="3065"/>
+        <source>Use the typed table-of-contents update API; the raw command is unavailable</source>
+        <translation>请使用类型安全的目录更新 API；原始命令不可用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4459"/>
+        <source>Table-of-contents update requires the current writable index cursor; choose the action again</source>
+        <translation>目录更新需要当前可写的目录光标；请重新选择此操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4484"/>
+        <source>The document context changed before the table of contents was updated</source>
+        <translation>文档上下文在更新目录前已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5070"/>
         <source>Clone Formatting requires the current writable native state</source>
         <translation>格式刷需要当前可写的原生状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5072"/>
+        <location filename="../document/DocumentSession.cpp" line="5244"/>
         <source>Text from File requires the current writable text cursor.</source>
         <translation>“文件中的文本”需要当前可写的文本光标。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5080"/>
+        <location filename="../document/DocumentSession.cpp" line="5252"/>
         <source>Choose a local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择大小不超过 32 MiB 的本地 OpenDocument 文本文件。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5083"/>
+        <location filename="../document/DocumentSession.cpp" line="5255"/>
         <source>The selected document cannot be read.</source>
         <translation>无法读取所选文档。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5086"/>
+        <location filename="../document/DocumentSession.cpp" line="5258"/>
         <source>The selected document changed while it was being read.</source>
         <translation>所选文档在读取期间已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5095"/>
+        <location filename="../document/DocumentSession.cpp" line="5267"/>
         <source>The document changed before insertion.</source>
         <translation>文档在插入前已发生变化。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5292"/>
+        <source>Wait for table-of-contents update to finish before PDF export</source>
+        <translation>请等待目录更新完成后再导出 PDF</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5341"/>
+        <location filename="../document/DocumentSession.cpp" line="5383"/>
+        <source>Wait for table-of-contents update to finish before saving</source>
+        <translation>请等待目录更新完成后再保存</translation>
     </message>
 </context>
 </TS>

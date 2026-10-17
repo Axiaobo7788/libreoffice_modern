@@ -66,6 +66,9 @@ public:
   void insertTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void updateTableOfContents(const QString &expectedText, int cursor,
+                             quint64 contextGeneration, quint64 epoch,
+                             quint64 intent);
   void insertFormulaObject(const QString &expectedText, int cursor,
                            quint64 contextGeneration, quint64 epoch,
                            quint64 intent);
@@ -226,6 +229,9 @@ signals:
   void tableOfContentsResult(quint64 epoch, quint64 intent,
                              quint64 contextGeneration, bool inserted,
                              QString error);
+  void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
+                                   quint64 contextGeneration, bool updated,
+                                   QString error);
   void formulaObjectResult(quint64 epoch, quint64 intent,
                            quint64 contextGeneration, bool inserted,
                            QString error);
@@ -442,6 +448,19 @@ private:
   bool m_tableOfContentsDialogClosed = false;
   bool m_tableOfContentsFinishQueued = false;
   QTimer *m_tableOfContentsDeadline = nullptr;
+  void finishTableOfContentsUpdate(const QString &error = {});
+  QString tableOfContentsUpdateContextError(const QString &expected,
+                                            int cursor,
+                                            quint64 epoch) const;
+  bool m_tableOfContentsUpdateEnabled = false;
+  quint64 m_tableOfContentsUpdateIntent = 0;
+  quint64 m_tableOfContentsUpdateContextGeneration = 0;
+  int m_tableOfContentsUpdateUndoBefore = -1;
+  int m_tableOfContentsUpdateCursorBefore = -1;
+  int m_tableOfContentsUpdateSelectionBefore = -1;
+  QByteArray m_tableOfContentsUpdateParagraphBefore;
+  bool m_tableOfContentsUpdateFinishQueued = false;
+  QTimer *m_tableOfContentsUpdateDeadline = nullptr;
   void finishFormulaObject(const QString &error = {});
   quint64 m_formulaObjectIntent = 0;
   quint64 m_formulaObjectContextGeneration = 0;

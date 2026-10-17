@@ -73,6 +73,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertReference", "Cross-reference...", "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
       {"writer.insertSpecialCharacter", "Special Character...", "charmapcontrol", ".uno:InsertSymbol", "", "Insert"},
       {"writer.insertTableOfContents", "Table of Contents...", "insertmultiindex", ".uno:InsertMultiIndex", "", "Insert"},
+      {"writer.updateTableOfContents", "Update Index", "",
+       ".uno:UpdateCurIndex", "", "Tools"},
       {"writer.insertFormulaObject", "Formula Object...", "insertobjectstarmath", ".uno:InsertObjectStarMath", "", "Insert"},
       {"writer.insertComment", "Comment", "insertannotation", ".uno:InsertAnnotation", "", "Insert"},
       {"writer.deleteComment", "Delete Comment", "delete", ".uno:DeleteComment", "", "Edit"},
@@ -183,7 +185,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -490,6 +492,16 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  if (auto *action = get("writer.updateTableOfContents")) {
+    const bool enabled = m_session->tableOfContentsUpdateAvailable();
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   if (auto *action = get("writer.insertFormulaObject")) {
     const bool enabled = m_session->formulaObjectAvailable();
     if (action->enabled != enabled || action->stateObserved ||
@@ -665,6 +677,9 @@ void CommandRegistry::execute(Command *c) {
     emit insertSpecialCharacterRequested();
   else if (id == "writer.insertTableOfContents")
     emit insertTableOfContentsRequested();
+  else if (id == "writer.updateTableOfContents")
+    m_session->updateTableOfContents(m_session->documentEpoch(),
+                                     m_session->textContextGeneration());
   else if (id == "writer.insertFormulaObject")
     m_session->insertFormulaObject(m_session->documentEpoch(),
                                    m_session->textContextGeneration());

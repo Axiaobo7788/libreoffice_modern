@@ -216,6 +216,16 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"uno", uno}, {"applied", applied}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableOfContentsUpdateResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, bool updated,
+            const QString &error) {
+          send(lm::Message::TableOfContentsUpdateResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"updated", updated},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::listActionResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation,
             const QString &uno, bool applied, const QString &error) {
@@ -653,6 +663,13 @@ int main(int argc, char **argv) {
                 worker->changeTextCase(
                     data.value("uno").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::UpdateTableOfContents:
+                worker->updateTableOfContents(
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

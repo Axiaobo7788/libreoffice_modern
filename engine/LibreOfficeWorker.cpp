@@ -150,6 +150,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableOfContents(
         "Table-of-contents insertion timed out; unsaved state remains protected");
   });
+  m_tableOfContentsUpdateDeadline = new QTimer(this);
+  m_tableOfContentsUpdateDeadline->setSingleShot(true);
+  connect(m_tableOfContentsUpdateDeadline, &QTimer::timeout, this, [this] {
+    finishTableOfContentsUpdate(
+        "Table-of-contents update timed out; unsaved state remains protected");
+  });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
   connect(m_formulaObjectDeadline, &QTimer::timeout, this, [this] {
@@ -939,6 +945,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableOfContentsUpdateIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:UpdateCurIndex") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishTableOfContentsUpdate(
+            "LibreOffice returned a malformed table-of-contents update receipt; unsaved state remains protected");
+      } else if (!c->engine->m_tableOfContentsUpdateFinishQueued) {
+        // Writer creates one undo entry even when the generated contents are
+        // already current. The receipt alone is not the mutation authority.
+        c->engine->m_tableOfContentsUpdateFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableOfContentsUpdateIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableOfContentsUpdateIntent == intent)
+                  worker->finishTableOfContentsUpdate();
+              });
+            });
+      }
+    }
+  }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
       !c->engine->m_referenceReceiptPending) {
     const auto result = QJsonDocument::fromJson(
@@ -1148,6 +1179,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertMultiIndex")
       c->engine->m_tableOfContentsEnabled =
+          bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:UpdateCurIndex")
+      c->engine->m_tableOfContentsUpdateEnabled =
           bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertAnnotation")
       c->engine->m_commentEnabled = bytes.mid(split + 1) == "enabled";
@@ -1778,6 +1812,14 @@ void LibreOfficeWorker::close() {
   m_tableOfContentsParagraphBefore.clear();
   m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
       m_tableOfContentsFinishQueued = false;
+  m_tableOfContentsUpdateDeadline->stop();
+  m_tableOfContentsUpdateEnabled = false;
+  m_tableOfContentsUpdateIntent =
+      m_tableOfContentsUpdateContextGeneration = 0;
+  m_tableOfContentsUpdateUndoBefore = m_tableOfContentsUpdateCursorBefore =
+      m_tableOfContentsUpdateSelectionBefore = -1;
+  m_tableOfContentsUpdateParagraphBefore.clear();
+  m_tableOfContentsUpdateFinishQueued = false;
   m_formulaObjectDeadline->stop();
   m_formulaObjectIntent = m_formulaObjectContextGeneration = 0;
   m_formulaObjectUndoBefore = m_formulaObjectCursorBefore =
@@ -1991,6 +2033,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents insertion requires the typed dialog adapter");
+    return;
+  }
+  if (uno == ".uno:UpdateCurIndex") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table-of-contents update requires the typed current-index API");
     return;
   }
   if (uno == ".uno:GotoPage") {
@@ -2995,7 +3043,8 @@ void LibreOfficeWorker::insertTableOfContents(
                                reason);
   };
   if (!contextGeneration || !m_tableOfContentsEnabled ||
-      !m_imageViewWritable || m_tableOfContentsIntent) {
+      !m_imageViewWritable || m_tableOfContentsIntent ||
+      m_tableOfContentsUpdateIntent) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -3078,6 +3127,97 @@ void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
   emit tableOfContentsResult(epoch, intent, generation, inserted, error);
   refreshTextContext();
 }
+QString LibreOfficeWorker::tableOfContentsUpdateContextError(
+    const QString &expected, int cursor, quint64 epoch) const {
+  const auto error = insertionContextError(expected, cursor, epoch);
+  if (!error.isEmpty())
+    return error;
+  return m_tableOfContentsUpdateEnabled
+      ? QString()
+      : QStringLiteral(
+            "The cursor is no longer inside the current table of contents");
+}
+void LibreOfficeWorker::updateTableOfContents(
+    const QString &expectedText, int cursor, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table-of-contents update rejected before mutation");
+    emit tableOfContentsUpdateResult(epoch, intent, contextGeneration, false,
+                                     reason);
+  };
+  if (!contextGeneration || !m_imageViewWritable ||
+      m_tableOfContentsUpdateIntent || m_tableOfContentsIntent ||
+      m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent) {
+    reject(
+        "Table-of-contents update is unavailable in the current native context");
+    return;
+  }
+  if (const auto error = tableOfContentsUpdateContextError(
+          expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  auto *document = m_document.get();
+  m_tableOfContentsUpdateIntent = intent;
+  m_tableOfContentsUpdateContextGeneration = contextGeneration;
+  m_tableOfContentsUpdateUndoBefore = historyCount(false);
+  m_tableOfContentsUpdateParagraphBefore = paragraphSnapshot();
+  m_tableOfContentsUpdateCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_tableOfContentsUpdateSelectionBefore =
+      document->pClass->getSelectionType(document);
+  m_tableOfContentsUpdateFinishQueued = false;
+  m_tableOfContentsUpdateDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(document, ".uno:UpdateCurIndex", nullptr,
+                                   true);
+}
+void LibreOfficeWorker::finishTableOfContentsUpdate(const QString &failure) {
+  if (!m_tableOfContentsUpdateIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableOfContentsUpdateIntent;
+  const auto generation = m_tableOfContentsUpdateContextGeneration;
+  QString error = failure;
+  const bool updated = m_document && m_tableOfContentsUpdateUndoBefore >= 0 &&
+      historyCount(false) == m_tableOfContentsUpdateUndoBefore + 1;
+  if (updated) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Table-of-contents document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged =
+        historyCount(false) == m_tableOfContentsUpdateUndoBefore &&
+        paragraphSnapshot() == m_tableOfContentsUpdateParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableOfContentsUpdateCursorBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableOfContentsUpdateSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected table-of-contents update without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected table-of-contents update";
+    } else {
+      error =
+          "LibreOffice did not confirm table-of-contents update; unsaved state remains protected";
+    }
+  }
+  m_tableOfContentsUpdateDeadline->stop();
+  m_tableOfContentsUpdateIntent =
+      m_tableOfContentsUpdateContextGeneration = 0;
+  m_tableOfContentsUpdateUndoBefore = m_tableOfContentsUpdateCursorBefore =
+      m_tableOfContentsUpdateSelectionBefore = -1;
+  m_tableOfContentsUpdateParagraphBefore.clear();
+  m_tableOfContentsUpdateFinishQueued = false;
+  emit tableOfContentsUpdateResult(epoch, intent, generation, updated, error);
+  refreshTextContext();
+}
 void LibreOfficeWorker::insertFormulaObject(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -3087,7 +3227,8 @@ void LibreOfficeWorker::insertFormulaObject(
     emit formulaObjectResult(epoch, intent, contextGeneration, false, reason);
   };
   if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
-      m_tableOfContentsIntent || m_specialCharacterIntent || m_textCaseIntent) {
+      m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_specialCharacterIntent || m_textCaseIntent) {
     reject("Formula Object insertion is unavailable in the current native context");
     return;
   }

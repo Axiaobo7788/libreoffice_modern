@@ -695,6 +695,11 @@ private slots:
                                      session->documentEpoch() - 1));
     QCOMPARE(session->documentInsertionError(),
              QString::fromUtf8("“文件中的文本”需要当前可写的文本光标。"));
+    QVERIFY(!session->updateTableOfContents(
+        session->documentEpoch() - 1, session->textContextGeneration()));
+    QCOMPARE(session->tableOfContentsUpdateError(),
+             QString::fromUtf8(
+                 "目录更新需要当前可写的目录光标；请重新选择此操作"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
   }
   void classicStatusBarUsesNativeDocumentState() {
@@ -3830,6 +3835,157 @@ private slots:
       capture("classic-table-of-contents-readonly");
     }
     QCOMPARE(bytes(source), original);
+  }
+  void classicTableOfContentsUpdateWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("update-menu-mouse") << QString("menu-mouse") << false;
+    QTest::newRow("update-menu-keyboard") << QString("menu-keyboard") << true;
+  }
+  void classicTableOfContentsUpdateWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("table of contents validation.odt");
+    const auto source = temporary.path() + "/UI toc update " + mode +
+                        " source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("table-of-contents-update-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->tableOfContentsAvailable());
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::tableOfContentsFinished);
+    QVERIFY(session->insertTableOfContents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 15000);
+    QVERIFY2(inserted.last()[2].toBool(),
+             qPrintable(inserted.last()[3].toString()));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+
+    auto *action = commands->get("writer.updateTableOfContents");
+    QTRY_VERIFY(action && action->uno == ".uno:UpdateCurIndex" &&
+                action->enabled &&
+                session->tableOfContentsUpdateAvailable());
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::tableOfContentsUpdateFinished);
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openUpdateMenu = [&](QQuickItem *&entry) {
+      if (auto *top = findItem("classic-menu-8"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *tools = nullptr;
+        QTRY_VERIFY((tools = findItem(
+                         "classic-menu-entry-.uno:ToolsMenu")) &&
+                    tools->isVisible());
+        pressRenderedButton(tools);
+      }
+      auto *submenu = findCurrentEntry("classic-menu-entry-.uno:UpdateMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      entry = nullptr;
+      QTRY_VERIFY((entry = findCurrentEntry(
+                       "classic-menu-entry-writer.updateTableOfContents")) &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    openUpdateMenu(entry);
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Update Index"));
+    capture("classic-table-of-contents-update-" + mode);
+    const auto triggerCount = triggered.size();
+    if (keyboard) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(entry);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.updateTableOfContents"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    if (!keyboard) {
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto readonly = temporary.path() + "/UI readonly toc update.odt";
+      QProcess copy;
+      copy.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+           "--readonly-copy", source, readonly});
+      QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTRY_VERIFY(!action->enabled &&
+                  !session->tableOfContentsUpdateAvailable());
+      openUpdateMenu(entry);
+      QVERIFY(!entry->isEnabled());
+      accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-table-of-contents-update-readonly");
+    }
   }
   void classicFormulaObjectWorkflow_data() {
     QTest::addColumn<QString>("mode");
