@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `365e51b6da83b72124d6875b01a5beb1dde2c5d5` |
+| origin/main | `b588a9fea931e42c4c083671b577dc5f41ed3e6b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -38,7 +38,8 @@ FileDialog `currentFolder` 触发 Qt 6.11.2 SIGSEGV 的失败也保留，没有�
 `.local/insert-doc-preflight-2026-10-17/exact-c6f75d2/verification.json`（SHA256
 `c04f886c769c331bf8b9125daf02c6c89fb61b470c8b630c66b6c7035ab86340`）。DOCX/plain text/filter choice、
 linked sections、复杂/保护上下文与 Human Classic 视觉验收为 **DEFERRED**；完整 content import、Classic、
-Writer 继续 **PARTIAL**。hosted exact-head CI 在状态提交 push 前 **NOT RUN**。
+Writer 继续 **PARTIAL**。hosted exact-head Static quality run `39009741839` 已对
+`b588a9fea931e42c4c083671b577dc5f41ed3e6b` 达到 **SUCCESS**。
 
 最新验证应用 source：`a2f06779f12f04f6172d1d9bb9b3138cd03dd597`。官方 Standard order 22 / Format
 menu order 4 的 `.uno:FormatPaintbrush` 已接入 typed one-shot Clone Formatting v1：使用固定
@@ -320,7 +321,32 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL）。**
+**Active Milestone：Writer table-of-contents management becomes genuinely usable（PARTIAL）。**
+
+**上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
+`.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
+`true/false` state、readonly 可用、不增加 dirty/Undo/Redo；Core receipt 的 `success=false`
+不是成功判据，desktop LOK 还必须显式设置 `LOK_ALLOWLIST_LANGUAGES`。使用官方
+`libreoffice-25-8-3` dictionaries commit `9b79e75` 构造的 English extension，经 `unopkg`
+注册到隔离 user profile 后，受控 en-US Writer 文档的 off/on tile SHA256 真实不同，
+光标进入 `qqqspellerror` 时 native visible-cursor 回调为 `mispelledWord: 1`，dirty 与
+history 保持不变。
+
+产品仍未接入 toggle：默认 manifest-bound runtime 不含 dictionary；仅解压到 bundled
+extensions 或用 `unopkg --shared` 虽会得到 registered cache，pinned LOK 中仍无下划线、
+tile 差异或 misspelled cursor state。只暴露 boolean 开关会造成默认无效的假功能。因此
+automatic spellcheck 为 **PARKED / HIGH runtime-profile lifecycle**；在可许可的受控词典
+artifact 能在 Office 初始化前受支持地安装到每个隔离 LOK user profile，并有 availability、
+rollback、restart 和 packaged-runtime 证据时恢复。ignored 结果：
+`.local/spell-online-preflight-2026-10-17/verification.json`（SHA256
+`913842b88a6bfada7616b1dfad825684eccfc65863f0cace08916348012e769a`）。`SpellingAndGrammarDialog`
+的 JSDialog lifecycle/action 继续作为独立 **DEFERRED**，不与此 view toggle 混为一个 Feature。
+
+重新比较不依赖 Human/device/external service 的 READY 后，下一最高价值方向为已有 default
+Table of Contents insertion 之上的 **current TOC update** contract preflight：固定官方
+`.uno:UpdateCurIndex` 的 context/state/dispatch，用真实目录文档验证更新、history/dirty、
+save/reopen、readonly 和 stale/helper 边界；如 public LOK 仅支持 VCL context，精确 PARKED
+后再重排，不用无效 receipt 或保存后 ODT parser 冒充 live action。
 
 **刚完成 Milestone：Writer content import becomes genuinely usable（bounded ODT machine v1 / complete
 PARTIAL）。** `.uno:InsertDoc` 的官方 `Name:string`、私有 snapshot、安全输入边界、真实 content/history/
@@ -760,6 +786,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
 | DEFERRED | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，但 runtime 无 dictionary，仓库无 lifecycle/action adapter；盲目第二次 toggle 会使 Core 崩溃；具备受控字典包和有界 JSDialog transport 后恢复 |
+| PARKED / HIGH runtime-profile lifecycle | Automatic spell checking | `.uno:SpellOnline` typed state/history/readonly 与 user-profile dictionary 下的真实拼写标记已验证；默认 runtime 无词典，bundled/shared 注册在 pinned LOK 中不产生拼写结果。待可许可 dictionary artifact 能在 office init 前受支持地安装到每个隔离 user profile，并有 availability/rollback/restart/package 证据时恢复；不暴露 state-only 假开关 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
