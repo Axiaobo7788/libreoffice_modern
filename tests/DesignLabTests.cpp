@@ -3,6 +3,7 @@
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
 #include "ui/UiLanguageController.h"
+#include <QAbstractItemModel>
 #include <QAccessible>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
@@ -5155,6 +5156,33 @@ private slots:
       };
       return visit(visit, list);
     };
+    const auto positionRowNamed = [&](QQuickItem *list,
+                                      const QString &name) {
+      auto *model = qobject_cast<QAbstractItemModel *>(
+          list->property("model").value<QObject *>());
+      QVERIFY(model);
+      int fileNameRole = -1;
+      const auto roles = model->roleNames();
+      for (auto it = roles.cbegin(); it != roles.cend(); ++it) {
+        if (it.value() == QByteArrayLiteral("fileName")) {
+          fileNameRole = it.key();
+          break;
+        }
+      }
+      QVERIFY(fileNameRole >= 0);
+      int targetIndex = -1;
+      for (int row = 0; row < model->rowCount(); ++row) {
+        if (model->data(model->index(row, 0), fileNameRole).toString() ==
+            name) {
+          targetIndex = row;
+          break;
+        }
+      }
+      QVERIFY(targetIndex >= 0);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                        Q_ARG(int, targetIndex),
+                                        Q_ARG(int, 0)));
+    };
     const auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
         capture("classic-document-insertion-failure");
@@ -5222,6 +5250,7 @@ private slots:
     const auto selectedImport = QDir(currentFolder).filePath(importedName);
     QQuickItem *fileList = nullptr;
     QTRY_VERIFY((fileList = renderedList()));
+    positionRowNamed(fileList, importedName);
     QQuickItem *row = nullptr;
     QTRY_VERIFY((row = rowNamed(fileList, importedName)));
     pressRenderedButton(row);
