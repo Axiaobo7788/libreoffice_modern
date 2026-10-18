@@ -814,19 +814,50 @@ def split_identity_base(root, source, evidence, errors):
 
 
 def formatting_timeout_only(old, new):
-    """Recognize only a non-shortening writer-formatting watchdog/comment diff."""
+    """Recognize only non-shortening registered CTest watchdog/comment diffs."""
     if old == new:
         return False
 
-    def strip(text):
-        text = re.sub(r'^\s*#.*\n', '', text, flags=re.M)
-        return re.sub(r'(set_tests_properties\(writer-formatting PROPERTIES TIMEOUT) \d+',
-                      r'\1 <timeout>', text)
+    blocks = re.compile(
+        r'set_tests_properties\(\s*([^()]*?)\s+PROPERTIES\s+([^()]*)\)',
+        re.DOTALL)
+    timeout = re.compile(r'(?<!\S)TIMEOUT\s+(\d+)(?!\S)')
 
-    pattern = r'set_tests_properties\(writer-formatting PROPERTIES TIMEOUT (\d+)'
-    before, after = re.search(pattern, old), re.search(pattern, new)
-    return bool(before and after and int(after[1]) >= int(before[1]) and
-                strip(old) == strip(new))
+    def normalize(text):
+        text = re.sub(r'^\s*#.*(?:\n|$)', '', text, flags=re.M)
+        registered = set(re.findall(
+            r'add_test\(\s*NAME\s+([^\s)]+)', text))
+        watchdogs = []
+
+        def replace(block):
+            targets = tuple(block.group(1).split())
+            matches = list(timeout.finditer(block.group(2)))
+            if not matches:
+                return block.group(0)
+            if (len(matches) != 1 or not targets or
+                    any(target not in registered for target in targets)):
+                raise ValueError('Unregistered or ambiguous CTest watchdog')
+            match = matches[0]
+            watchdogs.append((targets, int(match.group(1))))
+            start = block.start(2) - block.start(0) + match.start(1)
+            end = block.start(2) - block.start(0) + match.end(1)
+            original = block.group(0)
+            return original[:start] + '<timeout>' + original[end:]
+
+        normalized = blocks.sub(replace, text)
+        if not watchdogs:
+            raise ValueError('No registered CTest watchdog')
+        return normalized, watchdogs
+
+    try:
+        before_text, before = normalize(old)
+        after_text, after = normalize(new)
+    except ValueError:
+        return False
+    return (before_text == after_text and len(before) == len(after) and
+            all(old_targets == new_targets and new_timeout >= old_timeout
+                for (old_targets, old_timeout), (new_targets, new_timeout)
+                in zip(before, after)))
 
 
 def validation_registration_base(root, source, evidence, errors):
@@ -849,7 +880,7 @@ def validation_registration_base(root, source, evidence, errors):
     before = git(root, 'show', f'{source}:CMakeLists.txt')
     after = git(root, 'show', f'{head}:CMakeLists.txt')
     if not formatting_timeout_only(before, after):
-        errors.append('Verified validation registration changes more than the non-shortening formatting watchdog')
+        errors.append('Verified validation registration changes more than registered non-shortening CTest watchdogs/comments')
         return source
     return head
 

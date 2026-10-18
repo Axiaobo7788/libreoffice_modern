@@ -142,16 +142,51 @@ def theme_labels_only(old, new):
 
 
 def formatting_timeout_only(old, new):
-    # This exception classifies a real diff, not an unchanged CMake input.
+    # Historical name retained for callers.  This exception classifies only a
+    # real comment/watchdog diff for already registered CTest entries.
     if old == new:
         return False
-    def strip(text):
-        text = re.sub(r'^\s*#.*\n', '', text, flags=re.M)
-        return re.sub(r'(set_tests_properties\(writer-formatting PROPERTIES TIMEOUT) \d+',
-                      r'\1 <timeout>', text)
-    pattern = r'set_tests_properties\(writer-formatting PROPERTIES TIMEOUT (\d+)'
-    before, after = re.search(pattern, old), re.search(pattern, new)
-    return bool(before and after and int(after[1]) >= int(before[1]) and strip(old) == strip(new))
+
+    blocks = re.compile(
+        r'set_tests_properties\(\s*([^()]*?)\s+PROPERTIES\s+([^()]*)\)',
+        re.DOTALL)
+    timeout = re.compile(r'(?<!\S)TIMEOUT\s+(\d+)(?!\S)')
+
+    def normalize(text):
+        text = re.sub(r'^\s*#.*(?:\n|$)', '', text, flags=re.M)
+        registered = set(re.findall(
+            r'add_test\(\s*NAME\s+([^\s)]+)', text))
+        watchdogs = []
+
+        def replace(block):
+            targets = tuple(block.group(1).split())
+            matches = list(timeout.finditer(block.group(2)))
+            if not matches:
+                return block.group(0)
+            if (len(matches) != 1 or not targets or
+                    any(target not in registered for target in targets)):
+                raise ValueError('Unregistered or ambiguous CTest watchdog')
+            match = matches[0]
+            watchdogs.append((targets, int(match.group(1))))
+            start = block.start(2) - block.start(0) + match.start(1)
+            end = block.start(2) - block.start(0) + match.end(1)
+            original = block.group(0)
+            return original[:start] + '<timeout>' + original[end:]
+
+        normalized = blocks.sub(replace, text)
+        if not watchdogs:
+            raise ValueError('No registered CTest watchdog')
+        return normalized, watchdogs
+
+    try:
+        before_text, before = normalize(old)
+        after_text, after = normalize(new)
+    except ValueError:
+        return False
+    return (before_text == after_text and len(before) == len(after) and
+            all(old_targets == new_targets and new_timeout >= old_timeout
+                for (old_targets, old_timeout), (new_targets, new_timeout)
+                in zip(before, after)))
 
 
 def inventory(cmake, reader):
@@ -222,7 +257,7 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             if formatting_timeout_only(old, new):
                 gate = max(gate, 1)
                 require('formatting-tests')
-                reasons.append('Only formatting suite timeout/comment changed; registration/environment unchanged')
+                reasons.append('Only registered CTest timeout/comment changed; registration/environment unchanged')
             else:
                 high.append('Build/target/test registration or dependency discovery changed')
         elif path == 'commands/CommandRegistry.cpp' and local_registry(old, new):

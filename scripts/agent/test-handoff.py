@@ -734,15 +734,25 @@ class ApplicationIdentityTests(unittest.TestCase):
     def test_formatting_registration_allows_only_non_shortening_timeout(self):
         text = ('add_test(NAME writer-formatting COMMAND formatting-tests)\n'
                 'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 '
-                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
+                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n'
+                'add_test(NAME foundation-safety COMMAND foundation-tests)\n'
+                'set_tests_properties(foundation-safety PROPERTIES TIMEOUT 120 '
+                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=wayland")\n')
         increased = text.replace('TIMEOUT 900', 'TIMEOUT 1080') + '# measured watchdog\n'
         self.assertTrue(audit.formatting_timeout_only(text, increased))
         self.assertTrue(audit.formatting_timeout_only(text, text + '# same watchdog\n'))
         self.assertFalse(audit.formatting_timeout_only(text, text))
         self.assertFalse(audit.formatting_timeout_only(text, text.replace('TIMEOUT 900', 'TIMEOUT 899')))
+        foundation_increased = text.replace('TIMEOUT 120', 'TIMEOUT 180')
+        self.assertTrue(audit.formatting_timeout_only(text, foundation_increased))
+        self.assertFalse(audit.formatting_timeout_only(
+            text, text.replace('TIMEOUT 120', 'TIMEOUT 119')))
+        self.assertTrue(audit.formatting_timeout_only(
+            text, foundation_increased.replace('TIMEOUT 900', 'TIMEOUT 1080')))
         for before, after in (
             ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other'),
             ('QT_QPA_PLATFORM=offscreen', 'QT_QPA_PLATFORM=wayland'),
+            ('NAME writer-formatting', 'NAME renamed-writer-formatting'),
             ('COMMAND formatting-tests', 'COMMAND other-tests'),
         ):
             changed = text.replace(before, after).replace('TIMEOUT 900', 'TIMEOUT 1080')
@@ -757,6 +767,7 @@ class ApplicationIdentityTests(unittest.TestCase):
             subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
             subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
             (root / 'CMakeLists.txt').write_text(
+                'add_test(NAME writer-formatting COMMAND formatting-tests)\n'
                 'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 '
                 'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
             subprocess.run(['git', 'add', '.'], cwd=root, check=True)
@@ -764,6 +775,7 @@ class ApplicationIdentityTests(unittest.TestCase):
             source = audit.git(root, 'rev-parse', 'HEAD')
             (root / 'CMakeLists.txt').write_text(
                 '# measured complete-suite watchdog\n'
+                'add_test(NAME writer-formatting COMMAND formatting-tests)\n'
                 'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 '
                 'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
             (root / 'scripts/agent').mkdir(parents=True)

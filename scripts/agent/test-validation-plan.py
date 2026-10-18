@@ -110,15 +110,41 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(text, increased_with_run_serial))
         self.assertFalse(planner.formatting_timeout_only(with_run_serial, text))
 
+        foundation = re.search(r'foundation-safety PROPERTIES TIMEOUT (\d+)', text)
+        self.assertIsNotNone(foundation)
+        foundation_deadline = int(foundation[1])
+        self.assertGreater(foundation_deadline, 1)
+        increased_foundation = (text[:foundation.start(1)] +
+                                str(foundation_deadline + 10) +
+                                text[foundation.end(1):])
+        shortened_foundation = (text[:foundation.start(1)] +
+                                str(foundation_deadline - 1) +
+                                text[foundation.end(1):])
+        self.assertTrue(planner.formatting_timeout_only(
+            text, increased_foundation))
+        self.assertFalse(planner.formatting_timeout_only(
+            text, shortened_foundation))
+
+        increased_both = increased_foundation.replace(
+            match[0],
+            'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
+        self.assertTrue(planner.formatting_timeout_only(
+            text, increased_both + '\n# Two measured watchdog increases.\n'))
+
         design = re.search(r'design-lab PROPERTIES TIMEOUT (\d+)', text)
         self.assertIsNotNone(design)
-        changed = text[:design.start(1)] + str(int(design[1]) + 10) + text[design.end(1):]
-        self.assertNotEqual(changed, text)
-        self.assertFalse(planner.formatting_timeout_only(text, changed))
+        increased_design = (text[:design.start(1)] +
+                            str(int(design[1]) + 10) + text[design.end(1):])
+        shortened_design = (text[:design.start(1)] +
+                            str(int(design[1]) - 1) + text[design.end(1):])
+        self.assertTrue(planner.formatting_timeout_only(text, increased_design))
+        self.assertFalse(planner.formatting_timeout_only(text, shortened_design))
         for before, after in (
             ('RESOURCE_LOCK lm_wayland_session', 'RESOURCE_LOCK other_session'),
             ('PROCESSORS 4', 'PROCESSORS 3'),
             ('QT_QUICK_BACKEND=software', 'QT_QUICK_BACKEND=other'),
+            ('add_test(NAME writer-formatting',
+             'add_test(NAME renamed-writer-formatting'),
             ('add_test(NAME writer-formatting COMMAND formatting-tests',
              'add_test(NAME writer-formatting COMMAND other-tests'),
             ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other-documents'),
