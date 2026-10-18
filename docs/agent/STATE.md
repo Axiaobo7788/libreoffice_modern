@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `8f4f3c16864f962188485513d62f16e928190990` |
+| origin/main | `ee0e61af114ac5afca83b8c2724f7942cd897e5d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,33 +22,33 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`aa6b98dbd1e13b4b2a855a4b896388267edd440c`；Section Removal 产品 source 为
-`9226859302963032c8e76253fbfd037e8c557539`，后继只同步 late-result 测试与 exact binary source identity。
-它在 named ordinary-section insertion 与 exact-one rename 上，把官方 Format 菜单 order 20 的
-`.uno:EditRegion` 接到 bounded exact-one ordinary-section remove API。只有 pinned runtime 返回 exact
-`EditSectionDialog`、唯一 selected 普通 section、受支持属性和唯一 numeric `remove=102` / `ok=1` /
-`cancel=0` response 时，才先移除 wrapper、观察空 tree，再发送 OK。native dialog close、真实
-`.uno:EditRegion=disabled` state 和 Undo `+1` / Redo `0` 共同确认 mutation，避免在 Core state 尚未收敛时
-抢跑 Save/Undo。Qt 对话框采用两步确认，不改变官方命令 identity、顺序或 Registry state 来源。
+最新验证应用 source：`08e1dbce1abb7822507346bca9ec541c15b63384`；Bookmark catalogue/navigation
+产品提交为 `d961b0af1e42c900600a647e17124fdc48a23bc1`，pending-navigation safety 修复为
+`31d53ac`，相邻 shared-toolbar test isolation 为 `08e1dbc`。Writer 25.8.3.2 的
+`insertbookmark.ui`、`GotoSelectedBookmark()` 与 pinned runtime 共同证明
+`.uno:GotoMark` 使用 `GotoMark:string`；现有 Classic Bookmark dialog 从实时
+`.uno:Bookmarks?namePrefix=` catalogue 选择 exact 名称，不新增替代入口或猜测分页参数。
 
-真实 ODT baseline/removed/undo/redo/reopened 已证明只移除 section wrapper，正文以及代表性粗体、斜体、
-下划线、颜色、字体、段落属性、语言和 hyperlink 语义保持不变；Undo/Redo、dirty、save/reopen、readonly、
-stale/late、helper disconnect/restart 和原 Classic mouse/keyboard/focus/Accessible 均在 bounded v1 内。
-安全拒绝保持 session 可用；任何 staged/malformed/timeout 歧义结果均 fail closed，隔离 session、保留
-dirty unknown，直到重开启动新 helper。
+session/helper 双层核对 document epoch、catalogue generation、ticket、immutable pending target、
+native context、caret/page geometry 与 Undo/Redo history。range bookmark 可确认 exact current-bookmark
+identity；point bookmark 只报告 observed movement 或 idempotent-unconfirmed，不伪造 exact identity。
+readonly 导航、selection/catalogue invalidation、stale/late result、helper disconnect/restart、timeout
+quarantine、dirty/history 不变，以及 dialog mouse/keyboard/focus/Accessible 均已验证。完整 bookmark
+rename/delete/protection 与其它管理继续 **PARTIAL**；下一个最高 machine-actionable **READY** 是
+**exact Delete Bookmark native contract preflight**。
 
-当前 source 的 Writer Formatting **120/120**、Logic Hardening **39/39**、targeted Design Lab DPR1/DPR2
-各 **4/4**、Shared Core Smoke **VERIFIED**。exact registered CTest **22/23**；唯一失败严格复现既有
-PARKED/HUMAN Qt Quick Save As post-Ready `profile.odt` fingerprint，其余 22 suite 通过。排除该已登记
-单函数后的 owned software DPR1/DPR2 各 **140/140**、各 **661 PNG**、零 report QML warning；DPR2
-原始日志保留一次已知 `DelegateModel::cancel` teardown warning，未写成 warning-free。
-最新验证记录：`.local/section-remove-feature/exact-aa6b98d/verification.json`（SHA256
-`5f5fcf209ba36ba1f588151f0087897c9a703c10fd6a3f3e98885670132ab2f1`）。完整 Sections management、
-multi-target、Options、linked/protected/hidden/conditional/column sections 与 Human Classic 视觉验收继续
-**PARTIAL/DEFERRED/NOT RUN**。固定 Reviewer 本 Product Batch 为 **REVIEW_PENDING**：Chrome
-provider 3 仍能看到 Human 指定的固定对话，但两次取得该 tab 都在
-`Emulation.setFocusEmulationEnabled` 超时，本轮未发送消息或图片；在现有固定 tab 能被控制层
-成功取得后恢复。exact-head hosted CI 在状态提交 push 前 **NOT RUN**。
+exact-source Writer Formatting **122/122**、Logic Hardening **43/43**、Shared Core Smoke **11/11**。
+raw registered CTest **22/23 suites**，Design Lab **142 passed / 1 failed**；唯一失败严格复现既有
+PARKED/HUMAN Qt Quick Save As post-Ready `profile.odt` fingerprint，其余 suite 通过。只排除这一
+已登记且未改动的函数后，owned software DPR1/DPR2 各 **142/142**、各 **665 captures**，两份 report
+的 `qmlWarnings` 均为空。raw logs 中既有 `DelegateModel::cancel` 与 engine-destruction teardown
+warning、Save As 负例均保留，不能由 qualified PASS 覆盖。证据目录：
+`.local/bookmark-navigation-feature-2026-10-18/exact-08e1dbc/`。exact-head hosted CI 在 push 前
+**NOT RUN（等待 push 后核对）**。Repository Health 继续 **DEGRADED / KNOWN UNRELATED FAILURE**，没有把
+Save As 重新归因于 Bookmark。
+
+最新验证记录：`.local/bookmark-navigation-feature-2026-10-18/exact-08e1dbc/verification.json`（SHA256
+`90da62b1a42ad48b393c6e0c50d6847c2ae1266cfbf0f8b87fb369ab030a4e39`）。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -409,25 +409,22 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer document sections become genuinely usable（PARTIAL）。**
+**Active Milestone：Writer bookmarks and internal references become genuinely usable（PARTIAL）。**
 
-**刚完成 Product Batch：Writer table-of-contents management bounded machine v1 DONE / complete
-PARTIAL。** default insertion 与 current update/title edit/removal 已闭合普通受控 Writer 文档的 typed
-state/dialog/history/save/readonly/helper 边界和原 Classic 入口。public state 不发布当前 title，所以
-Edit dialog 不伪造预填；advanced index options/types、protected/complex contexts 和完整 VCL dialog
-fidelity 继续 PARTIAL/DEFERRED。固定 Reviewer 本轮 **REVIEW_PENDING**，不阻塞新的 0→70 能力。
+**刚完成 Feature：Bookmark live catalogue + exact Go To bounded v1 DONE。** 原 Standard / Insert
+Bookmark 入口保留官方位置与 identity；现有 typed dialog 增加实时 catalogue、明确选择和 `Go to`，
+并以 current epoch/catalogue generation/ticket 与 native geometry/history 证明只读导航没有污染
+dirty 或 Undo/Redo。range target 使用 exact identity；point target 的 weaker confirmation 明示给用户。
+产品 `d961b0a`、safety `31d53ac` 与 test-isolation `08e1dbc` 已通过上述 exact-source strong gate。
 
-当前 Product Batch 的 **named ordinary-section insertion + exact-one rename/remove bounded v1 DONE /
-complete PARTIAL**。它只声称普通命名内容 section 的创建、改名，以及 exact-one wrapper 删除，不伪装
-官方完整 Section dialog。Remove 复用 exact native `EditSectionDialog` 的 `remove=102` → empty tree →
-`ok=1` transport，并以 native disabled/close/history 收敛作为成功边界；正文和代表性格式 ODF oracle、
-Undo/Redo、dirty、save/reopen、readonly、stale/late、helper restart/quarantine 及原 Classic 入口已经闭合。
-
-exact `aa6b98d` 机器验证与 Sections bounded Product Batch 自审已经闭合；固定 Reviewer 尝试因
-Chrome control tab acquire timeout 保持 **REVIEW_PENDING**，不阻塞独立 READY。Sections Milestone 退出复盘后，
-新的 0→70 Writer READY 候选首位为 Chart insertion native contract preflight。
-multi-target、Options、linked/protected/hidden/conditional/column sections 记录为 **DEFERRED**，不以
-90→95 边界阻塞新的产品能力。
+完整 Bookmark management 仍为 **PARTIAL**。当前最高 machine-actionable **READY** 是
+**exact Delete Bookmark native contract preflight**：先固定官方 source、真实 native state/参数、
+history/readonly/save contract，再决定是否接入原 Classic dialog；不根据命令名称猜实现。rename、
+protection、复杂/隐藏 target 与完整 VCL fidelity 继续 DEFERRED。最近的 Rich Text Content Control、
+Chart、Frame、Text Box native probes 均没有获得可安全接入的 public mutation/state contract；
+Image Crop 还保留可复现 teardown crash，全部维持下方 **PARKED**，不会阻塞 Delete Bookmark。
+上一 Sections Product Batch 的 insert/rename/remove bounded v1 保持 DONE / complete PARTIAL，
+Reviewer **REVIEW_PENDING**，不阻塞当前 READY。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -881,6 +878,8 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Image anchor state | runtime command-values 没有可用状态契约；获得可靠 native state contract 时恢复 |
 | PARKED | Ordinary paragraph indent / spacing current state | `LRSpace.*` / `ULSpacing.*` mutation、Undo/Redo 与 ODF 已验证；public LOK 只发布一次陈旧 LR 零值、没有 UL state，两个 command-values 为空。获得可刷新 uniform/mixed current-state query，或 Human 明确接受 set-only UI 时恢复 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 两次完整并发与一次串行 fallback 暴露间歇 `DelegateModel::cancel` warning；先定位该 warning 并取得可重复零 warning 证据再恢复，不阻塞串行强门禁或产品开发 |
+| PARKED / P0 native crash | Image Crop mode teardown | pinned 25.8.3.2 进入 crop mode 后销毁文档即使发送 Escape 仍 3/3 SIGSEGV；public LOK 能确定退出 crop mode 且 teardown 不崩溃后恢复，当前入口保持禁用 |
+| PARKED | Rich Text Content Control / Chart / Frame / Text Box native insertion | 受控 preflight 分别得到 stable disabled/no-op、无 mutation 或未拥有的 interactive lifecycle；获得可验证 state、真实 mutation、history/readonly/save 与安全 teardown contract 后逐项恢复，不能强制 dispatch 或伪造 UI |
 | DEFERRED P3 | Bookmark duplicate error 同时出现在 dialog 与全局 banner | 不影响操作和数据；相关 dialog UX batch 再处理 |
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
@@ -899,7 +898,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
-| DEFERRED | Bookmark management/protection、Reference target browser/其它格式与 note 手动 anchor/font | 普通 page-number v1 已闭合；对应能力收益超过新 0→70 工作时重新预检 |
+| DEFERRED | Bookmark rename/protection、Reference target browser/其它格式与 note 手动 anchor/font | Bookmark live catalogue/Go To bounded v1 已闭合；exact Delete Bookmark native preflight 是当前 READY，其余管理与引用能力在收益超过新的 0→70 工作时重新预检 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
 | DEFERRED P2 | Table cell background current-color state | direct mutation state 可观察，但 Redo/reopen 后 pinned LOK 回报 `-1` 且 command-values 为空；获得可复现 selection/current-color state 后再增加 checked/current-color UI，当前 action-only v1 不受阻 |
@@ -990,8 +989,10 @@ source `36756e0` 闭合 exact-one rename，并以产品 source
 `9226859302963032c8e76253fbfd037e8c557539` / test sync `aa6b98d` 闭合 exact-one removal 的 native dialog
 identity、wrapper-only mutation、format-preserving ODF oracle、history/dirty/save/readonly/helper/quarantine 和
 原 Classic 入口。完整 multi-target/Options/linked/protected/hidden/conditional/column section management
-保持 PARTIAL/DEFERRED；exact CTest 已以 **22/23 + 已登记 Save As qualification** 终态完成，排除该单项的
-DPR1/DPR2 各 **140/140**；本 Product Batch Reviewer 复核仍待完成。
+保持 PARTIAL/DEFERRED。Bookmark live catalogue/Go To 又以产品 `d961b0a`、safety `31d53ac` 和
+exact application `08e1dbc` 闭合 bounded v1；Formatting **122/122**、Logic **43/43**、Shared Core
+Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，qualified DPR1/DPR2 各 **142/142**。
+当前转入 exact Delete Bookmark native preflight；完整 Bookmark management 继续 PARTIAL。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到

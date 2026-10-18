@@ -1002,6 +1002,34 @@ HIGH-RISK 执行完整 CTest 17/18；唯一失败是未改动并已 PARKED 的 Q
 Repository DEGRADED 分开记录。duplicate error 同时显示 dialog/banner 为 P3 DEFERRED；bookmark
 管理、保护、cross-reference 与 Human 视觉仍未验收，完整 Classic/Writer 继续 PARTIAL。
 
+### Bookmark live catalogue and Go To v1 — 2026-10-18
+
+Writer 25.8.3.2 的 `insertbookmark.ui` 在原 Bookmark 对话框内提供已有书签列表和 `Go to` 动作；
+固定源码中的 `GotoSelectedBookmark()` 与 pinned runtime 共同证明实际导航参数为
+`.uno:GotoMark` 的 `GotoMark:string`。应用没有新增另一个 Bookmark 入口，也没有猜测通用分页参数：
+Standard 顺序 48 与 Insert 菜单仍打开原有 typed dialog，该 dialog 现显示实时
+`.uno:Bookmarks?namePrefix=` catalogue，并只向当前 catalogue 中的 exact 名称发起 typed navigation。
+初次打开不隐式选择第一项，插入与导航继续共享清楚的功能边界。
+
+session/helper 双层核对 document epoch、catalogue generation、ticket、目标名称、native text context 与
+单 pending fence。导航前后必须保持 Undo/Redo history 和 dirty 不变，并从真实 caret geometry 推导物理页；
+readonly 文档允许导航。catalogue replacement、selection invalidation、stale/late result、helper disconnect/
+restart 与 timeout quarantine 均有确定性路径。真实 range bookmark 可以通过 current-bookmark 查询确认
+exact identity；Writer 对 collapsed point bookmark 不暴露该 identity，因此应用只报告
+`observed-movement` 或 `idempotent-unconfirmed`，不会把“位置未变”伪装成 exact target PASS。
+
+Classic dialog 的 mouse、list keyboard、Return、Tab/Shift+Tab、focus 与 Accessible 文本均走生产 QML。
+产品提交 `d961b0a`、pending-name/busy-keyboard 安全修复 `31d53ac` 与相邻 toolbar
+测试隔离修复 `08e1dbc` 的 exact-source 验证为：Shared Core Smoke **11/11**；
+Formatting **122/122**；Logic **43/43**；注册 CTest **22/23 suites**，唯一失败为未改动且
+指纹一致的 Qt Quick Save As picker（Design Lab **142 passed / 1 failed**）。排除且仅排除该已登记
+picker 后，DPR1 与 DPR2 广矩阵各 **142/142**、**665** 张受控截图，两份 report 的
+`sourceCommit` 均精确为 `08e1dbce1abb7822507346bca9ec541c15b63384`，`qmlWarnings`
+均为空。原始 `DelegateModel::cancel` / engine-destruction warning 和早期长 socket 路径、Hyperlink
+滚动断言负向证据保留。因此 catalogue + Go To 是 **bounded v1 DONE**，Repository Health
+继续 **DEGRADED**。完整 Bookmark 编辑、删除、重命名、保护语义与 Human Classic 视觉仍为
+**PARTIAL / NOT RUN**；hosted exact-head CI 需在推送后单独核对，完整 Classic/Writer 继续 **PARTIAL**。
+
 ### Web Hyperlink v1 — 2026-10-14
 
 官方 Standard 顺序 45 和 Insert 菜单顺序 18 的 `.uno:HyperlinkDialog` 保持 Writer 25.8.3.2
