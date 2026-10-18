@@ -172,7 +172,8 @@ def registered_timeout_changes(old, new):
 
         def replace(match):
             targets = tuple(match.group('targets').split())
-            if not targets or any(target not in registered for target in targets):
+            if (not targets or any(target not in registered for target in targets) or
+                    re.search(r'(?<!\S)TIMEOUT(?=\s|$)', match.group('suffix'))):
                 raise ValueError('Unregistered CTest watchdog')
             watchdogs.append((targets, int(match.group('value'))))
             return (match.group('prefix') + '<timeout>' + match.group('suffix') +

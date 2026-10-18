@@ -328,6 +328,7 @@ def latest_evidence(root, state, source, errors, required):
     repository_health = 'HEALTHY'
     known_failure_ids = []
     ctest_degraded = False
+    validation_head = None
     matches = re.findall(r'^[^\n]*最新验证记录：\s*`([^`\n]+)`', state, re.M)
     if len(matches) != 1:
         if len(matches) > 1:
@@ -369,6 +370,12 @@ def latest_evidence(root, state, source, errors, required):
                           isinstance(data.get('negativeEvidence'), list) and
                           isinstance(data.get('notClaimed'), list))
         schema_two = data.get('schema') == 2
+        validation_head = data.get('validationRegistrationHead')
+        if (validation_head is not None and
+                (not isinstance(validation_head, str) or
+                 not re.fullmatch(r'[a-f0-9]{40}', validation_head))):
+            errors.append('Current evidence validation registration must be an exact commit SHA')
+            validation_head = None
         split_identity = schema_two and 'applicationSource' in data
         known_failures = data.get('knownUnrelatedFailures', [])
         degraded = False
@@ -761,8 +768,7 @@ def latest_evidence(root, state, source, errors, required):
             'visualBaselineChangedPaths': reused_visual_paths if index.is_file() else [],
             'repositoryHealth': repository_health,
             'knownUnrelatedFailures': known_failure_ids,
-            'validationRegistrationHead': (data.get('validationRegistrationHead')
-                                           if index.is_file() else None),
+            'validationRegistrationHead': validation_head,
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 
@@ -844,7 +850,8 @@ def registered_timeout_changes(old, new):
 
         def replace(match):
             targets = tuple(match.group('targets').split())
-            if not targets or any(target not in registered for target in targets):
+            if (not targets or any(target not in registered for target in targets) or
+                    re.search(r'(?<!\S)TIMEOUT(?=\s|$)', match.group('suffix'))):
                 raise ValueError('Unregistered CTest watchdog')
             watchdogs.append((targets, int(match.group('value'))))
             return (match.group('prefix') + '<timeout>' + match.group('suffix') +
@@ -881,6 +888,9 @@ def validation_registration_base(root, source, evidence, errors):
     """Accept an evidence-bound timeout-only CTest registration checkpoint."""
     head = evidence.get('validationRegistrationHead')
     if not head:
+        return source
+    if not isinstance(head, str) or not re.fullmatch(r'[a-f0-9]{40}', head):
+        errors.append('Verified validation registration is not an exact commit SHA')
         return source
     if (subprocess.run(['git', 'merge-base', '--is-ancestor', source, head], cwd=root,
                        capture_output=True).returncode != 0 or

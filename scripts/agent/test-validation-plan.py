@@ -171,6 +171,8 @@ class PlannerTests(unittest.TestCase):
             ('add_test(NAME ghost COMMAND noop)\n'
              'set_tests_properties(ghost PROPERTIES '
              'ENVIRONMENT "MODE=safe TIMEOUT 10 ")\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10 TIMEOUT 1)\n'),
         ):
             with self.subTest(fake=fake.splitlines()[0]):
                 self.assertFalse(planner.formatting_timeout_only(

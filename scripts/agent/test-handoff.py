@@ -94,6 +94,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['checkedScreenshotHashes'], 462)
         self.assertEqual(result['validationRegistrationHead'], 'b' * 40)
 
+    def test_strong_gate_schema_two_rejects_moving_or_malformed_validation_head(self):
+        for value in ('HEAD', '09aa8cb', ['b' * 40], 42):
+            with self.subTest(value=value):
+                data = self.schema_two()
+                data['validationRegistrationHead'] = value
+                self.check(data)
+
     def test_strong_gate_schema_two_rejects_failed_ctest(self):
         data = self.schema_two()
         data['strongGate']['ctest']['failed'] = 1
@@ -770,6 +777,8 @@ class ApplicationIdentityTests(unittest.TestCase):
             ('add_test(NAME ghost COMMAND noop)\n'
              'set_tests_properties(ghost PROPERTIES '
              'ENVIRONMENT "MODE=safe TIMEOUT 10 ")\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10 TIMEOUT 1)\n'),
         ):
             with self.subTest(fake=fake.splitlines()[0]):
                 self.assertFalse(audit.formatting_timeout_only(
@@ -807,6 +816,13 @@ class ApplicationIdentityTests(unittest.TestCase):
             self.assertEqual(audit.validation_registration_base(
                 root, source, {'validationRegistrationHead': validation}, errors), validation)
             self.assertEqual(errors, [])
+            for invalid in ('HEAD', validation[:7], [validation], 42):
+                with self.subTest(invalid=invalid):
+                    errors = []
+                    self.assertEqual(audit.validation_registration_base(
+                        root, source, {'validationRegistrationHead': invalid}, errors), source)
+                    self.assertEqual(errors,
+                                     ['Verified validation registration is not an exact commit SHA'])
 
 
 class SnapshotTests(unittest.TestCase):
