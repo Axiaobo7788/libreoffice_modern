@@ -213,6 +213,126 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['status'], 'NOT RUN')
         self.assertIn('STATE has ambiguous current evidence pointers', errors)
 
+    def bookmark_checkpoint_schema(self):
+        png = b'\x89PNG\r\n\x1a\n' + b'bookmark checkpoint screenshot'
+        screenshot = self.record('bookmark.png', png)
+        oracle = self.record('bookmark-oracle.json', '{"status":"VERIFIED"}')
+        validation = 'b' * 40
+        return {
+            'schema': 1,
+            'feature': 'exact-bookmark-deletion',
+            'featureStatus': 'VERIFIED WITH QUALIFICATION',
+            'repositoryStatus': 'DEGRADED',
+            'source': {
+                'productApplicationCommit': self.source,
+                'validationRegistrationCommit': validation,
+                'currentValidatedHead': validation,
+                'validationRegistrationApplicationSourceUnchanged': True,
+            },
+            'runtime': {
+                'version': '25.8.3.2.0',
+                'sourceTag': 'libreoffice-25.8.3.2',
+                'sourceCommit': 'c' * 40,
+                'manifestSha256': 'd' * 64,
+                'manifestRequired': True,
+            },
+            'privacy': {
+                'status': 'VERIFIED',
+                'pathsAreRelativeToEvidenceRoot': True,
+                'containsEmail': False,
+                'containsHostname': False,
+                'containsPid': False,
+                'containsUserHome': False,
+                'containsUserName': False,
+                'containsXdgOrDbusSessionData': False,
+            },
+            'knownUnrelatedFailure': {
+                'id': 'qtquick-save-as-post-ready-selection',
+                'status': 'PARKED/HUMAN',
+                'test': 'classicSaveAsPickerWorkflow',
+            },
+            'validation': {
+                'firstExactGate': {
+                    'sourceCommit': self.source,
+                    'status': 'BLOCKED',
+                    'repositoryTestsPassed': 21,
+                    'repositoryTestsTotal': 23,
+                    'failures': [
+                        {'classification': 'WATCHDOG_TIMEOUT'},
+                        {'classification': 'KNOWN_UNRELATED_FAILURE'},
+                    ],
+                },
+                'registeredFormatting1080': {
+                    'productApplicationCommit': self.source,
+                    'registrationCommit': validation,
+                    'registeredTimeoutSeconds': 1080,
+                    'status': 'VERIFIED',
+                    'ctestTestsPassed': 2,
+                    'ctestTestsTotal': 2,
+                    'formattingTotals': {
+                        'passed': 123, 'failed': 0, 'skipped': 0, 'blacklisted': 0,
+                    },
+                },
+                'secondExactGate': {
+                    'sourceCommit': validation,
+                    'productApplicationCommit': self.source,
+                    'status': 'DEGRADED',
+                    'coreSmokeStatus': 'VERIFIED',
+                    'repositoryTestsPassed': 22,
+                    'repositoryTestsTotal': 23,
+                    'formattingTotals': {
+                        'passed': 123, 'failed': 0, 'skipped': 0, 'blacklisted': 0,
+                    },
+                    'onlyFailure': {
+                        'classification': 'KNOWN_UNRELATED_FAILURE',
+                        'function': 'classicSaveAsPickerWorkflow',
+                    },
+                },
+                'dprEvidence': [
+                    {
+                        'dpr': dpr,
+                        'sourceCommit': self.source,
+                        'status': 'VERIFIED',
+                        'captureCount': 669,
+                        'reportQmlWarningCount': 0,
+                        'excludedKnownUnrelatedTest': 'classicSaveAsPickerWorkflow',
+                        'totals': {
+                            'passed': 144, 'failed': 0, 'skipped': 0, 'blacklisted': 0,
+                        },
+                        'representativeImages': [
+                            {'path': screenshot['file'], 'sha256': screenshot['sha256']},
+                        ],
+                    } for dpr in (1, 2)
+                ],
+            },
+            'odfOracle': {
+                'status': 'VERIFIED',
+                'result': oracle['file'],
+                'phases': {name: {} for name in
+                           ('baseline', 'deleted', 'undo', 'redo', 'reopened')},
+            },
+            'fileHashes': {
+                screenshot['file']: screenshot['sha256'],
+                oracle['file']: oracle['sha256'],
+            },
+        }
+
+    def test_bookmark_checkpoint_accepts_embedded_pointer_and_split_identity(self):
+        data = self.bookmark_checkpoint_schema()
+        (self.root / 'index.json').write_text(json.dumps(data))
+        errors = []
+        result = audit.latest_evidence(
+            self.root, '证据目录：`controlled/`。最新验证记录：\n`index.json`',
+            self.source, errors, True)
+        self.assertEqual(result['status'], 'VERIFIED', errors)
+        self.assertEqual(result['validationRegistrationHead'], 'b' * 40)
+        self.assertEqual(result['checkedScreenshotHashes'], 1)
+
+    def test_bookmark_checkpoint_rejects_unhashed_representative_screenshot(self):
+        data = self.bookmark_checkpoint_schema()
+        data['validation']['dprEvidence'][0]['representativeImages'][0]['sha256'] = '0' * 64
+        self.check(data)
+
     def test_strong_gate_schema_two_accepts_exact_known_failures(self):
         data = self.schema_two()
         names = sorted(audit.BASE_CTEST)
@@ -565,6 +685,54 @@ class ApplicationIdentityTests(unittest.TestCase):
             self.assertEqual(audit.split_identity_base(
                 root, source, {'testHarnessHead': harness}, errors), source)
             self.assertRegex(errors[0], 'non-test changes')
+
+    def test_formatting_registration_allows_only_non_shortening_timeout(self):
+        text = ('add_test(NAME writer-formatting COMMAND formatting-tests)\n'
+                'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 '
+                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
+        increased = text.replace('TIMEOUT 900', 'TIMEOUT 1080') + '# measured watchdog\n'
+        self.assertTrue(audit.formatting_timeout_only(text, increased))
+        self.assertTrue(audit.formatting_timeout_only(text, text + '# same watchdog\n'))
+        self.assertFalse(audit.formatting_timeout_only(text, text))
+        self.assertFalse(audit.formatting_timeout_only(text, text.replace('TIMEOUT 900', 'TIMEOUT 899')))
+        for before, after in (
+            ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other'),
+            ('QT_QPA_PLATFORM=offscreen', 'QT_QPA_PLATFORM=wayland'),
+            ('COMMAND formatting-tests', 'COMMAND other-tests'),
+        ):
+            changed = text.replace(before, after).replace('TIMEOUT 900', 'TIMEOUT 1080')
+            self.assertFalse(audit.formatting_timeout_only(text, changed))
+        with_serial = text.replace('TIMEOUT 900', 'TIMEOUT 1080 RUN_SERIAL TRUE')
+        self.assertFalse(audit.formatting_timeout_only(text, with_serial))
+
+    def test_validation_registration_base_accepts_only_evidence_bound_timeout_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
+            (root / 'CMakeLists.txt').write_text(
+                'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 '
+                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'application'], cwd=root, check=True)
+            source = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'CMakeLists.txt').write_text(
+                '# measured complete-suite watchdog\n'
+                'set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 '
+                'FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen")\n')
+            (root / 'scripts/agent').mkdir(parents=True)
+            (root / 'scripts/agent/test-validation-plan.py').write_text('strict registration test\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'validation registration'], cwd=root, check=True)
+            validation = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'STATE.md').write_text('checkpoint\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'docs'], cwd=root, check=True)
+            errors = []
+            self.assertEqual(audit.validation_registration_base(
+                root, source, {'validationRegistrationHead': validation}, errors), validation)
+            self.assertEqual(errors, [])
 
 
 class SnapshotTests(unittest.TestCase):

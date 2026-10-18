@@ -182,6 +182,144 @@ def local_evidence(root, errors, required):
             'applicationRegressionThisRun': 'NOT RUN'}
 
 
+def exact_bookmark_evidence(root, index, data, source, errors, missing, required,
+                            initial_error_count):
+    """Verify the exact Bookmark Delete checkpoint and its validation-only head."""
+    source_record = data.get('source', {})
+    application_source = source_record.get('productApplicationCommit')
+    validation_head = source_record.get('validationRegistrationCommit')
+    current_head = source_record.get('currentValidatedHead')
+    if (data.get('feature') != 'exact-bookmark-deletion' or
+            data.get('featureStatus') != 'VERIFIED WITH QUALIFICATION' or
+            data.get('repositoryStatus') != 'DEGRADED' or
+            application_source != source or
+            not re.fullmatch(r'[a-f0-9]{40}', str(validation_head or '')) or
+            current_head != validation_head or
+            source_record.get('validationRegistrationApplicationSourceUnchanged') is not True):
+        errors.append('Bookmark checkpoint source/result/registration identity mismatch')
+
+    runtime = data.get('runtime', {})
+    if (runtime.get('version') != '25.8.3.2.0' or
+            runtime.get('sourceTag') != 'libreoffice-25.8.3.2' or
+            not re.fullmatch(r'[a-f0-9]{40}', str(runtime.get('sourceCommit', ''))) or
+            not re.fullmatch(r'[a-f0-9]{64}', str(runtime.get('manifestSha256', ''))) or
+            runtime.get('manifestRequired') is not True):
+        errors.append('Bookmark checkpoint runtime identity is incomplete')
+
+    privacy = data.get('privacy', {})
+    if (privacy.get('status') != 'VERIFIED' or
+            privacy.get('pathsAreRelativeToEvidenceRoot') is not True or
+            any(privacy.get(key) is not False for key in (
+                'containsEmail', 'containsHostname', 'containsPid', 'containsUserHome',
+                'containsUserName', 'containsXdgOrDbusSessionData'))):
+        errors.append('Bookmark checkpoint privacy result is incomplete')
+
+    def resolved_record(relative):
+        if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
+            raise ValueError('Unsafe Bookmark checkpoint evidence path')
+        path = (index.parent / relative).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError('Bookmark checkpoint evidence path escapes repository')
+        return path
+
+    checked = 0
+    seen = set()
+    file_hashes = data.get('fileHashes', {})
+    if not isinstance(file_hashes, dict) or len(file_hashes) < 1:
+        errors.append('Bookmark checkpoint lacks hashed evidence files')
+    else:
+        for relative, expected in file_hashes.items():
+            if (not isinstance(expected, str) or
+                    not re.fullmatch(r'[a-f0-9]{64}', expected)):
+                errors.append('Malformed Bookmark checkpoint file hash')
+                continue
+            path = resolved_record(relative)
+            if path in seen:
+                errors.append('Duplicate Bookmark checkpoint file record')
+                continue
+            seen.add(path)
+            if verify_file(root, path, expected, errors, missing, required) and path.suffix == '.png':
+                checked += 1
+                if not path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
+                    errors.append('Bookmark checkpoint screenshot is not a PNG')
+
+    validation = data.get('validation', {})
+    first = validation.get('firstExactGate', {})
+    first_failures = {item.get('classification') for item in first.get('failures', [])
+                      if isinstance(item, dict)}
+    if (first.get('sourceCommit') != source or first.get('status') != 'BLOCKED' or
+            first.get('repositoryTestsPassed') != 21 or
+            first.get('repositoryTestsTotal') != 23 or
+            first_failures != {'WATCHDOG_TIMEOUT', 'KNOWN_UNRELATED_FAILURE'}):
+        errors.append('Bookmark checkpoint did not preserve the first exact gate failures')
+
+    registered = validation.get('registeredFormatting1080', {})
+    totals = registered.get('formattingTotals', {})
+    if (registered.get('productApplicationCommit') != source or
+            registered.get('registrationCommit') != validation_head or
+            registered.get('registeredTimeoutSeconds') != 1080 or
+            registered.get('status') != 'VERIFIED' or
+            registered.get('ctestTestsPassed') != registered.get('ctestTestsTotal') or
+            registered.get('ctestTestsPassed') != 2 or
+            totals.get('passed') != 123 or totals.get('failed') != 0 or
+            totals.get('skipped') != 0 or totals.get('blacklisted') != 0):
+        errors.append('Bookmark checkpoint formatting registration result mismatch')
+
+    second = validation.get('secondExactGate', {})
+    second_totals = second.get('formattingTotals', {})
+    only_failure = second.get('onlyFailure', {})
+    if (second.get('sourceCommit') != validation_head or
+            second.get('productApplicationCommit') != source or
+            second.get('status') != 'DEGRADED' or
+            second.get('coreSmokeStatus') != 'VERIFIED' or
+            second.get('repositoryTestsPassed') != 22 or
+            second.get('repositoryTestsTotal') != 23 or
+            second_totals.get('passed') != 123 or second_totals.get('failed') != 0 or
+            second_totals.get('skipped') != 0 or second_totals.get('blacklisted') != 0 or
+            only_failure.get('classification') != 'KNOWN_UNRELATED_FAILURE' or
+            only_failure.get('function') != 'classicSaveAsPickerWorkflow'):
+        errors.append('Bookmark checkpoint second exact gate result mismatch')
+
+    dpr_runs = validation.get('dprEvidence', [])
+    if (not isinstance(dpr_runs, list) or len(dpr_runs) != 2 or
+            {run.get('dpr') for run in dpr_runs if isinstance(run, dict)} != {1, 2}):
+        errors.append('Bookmark checkpoint must contain exact DPR1 and DPR2 evidence')
+    else:
+        for run in dpr_runs:
+            totals = run.get('totals', {})
+            if (run.get('sourceCommit') != source or run.get('status') != 'VERIFIED' or
+                    run.get('captureCount') != 669 or
+                    run.get('reportQmlWarningCount') != 0 or
+                    run.get('excludedKnownUnrelatedTest') != 'classicSaveAsPickerWorkflow' or
+                    totals.get('passed') != 144 or totals.get('failed') != 0 or
+                    totals.get('skipped') != 0 or totals.get('blacklisted') != 0):
+                errors.append(f'Bookmark checkpoint DPR{run.get("dpr")} result mismatch')
+            for image in run.get('representativeImages', []):
+                if (not isinstance(image, dict) or image.get('path') not in file_hashes or
+                        image.get('sha256') != file_hashes.get(image.get('path'))):
+                    errors.append('Bookmark checkpoint representative screenshot is not hash-bound')
+
+    oracle = data.get('odfOracle', {})
+    if (oracle.get('status') != 'VERIFIED' or
+            oracle.get('result') not in file_hashes or
+            len(oracle.get('phases', {})) != 5):
+        errors.append('Bookmark checkpoint ODF oracle is missing or incomplete')
+    known = data.get('knownUnrelatedFailure', {})
+    if (known.get('id') != 'qtquick-save-as-post-ready-selection' or
+            known.get('status') != 'PARKED/HUMAN' or
+            known.get('test') != 'classicSaveAsPickerWorkflow'):
+        errors.append('Bookmark checkpoint known unrelated failure mismatch')
+
+    status = ('BLOCKED' if len(errors) > initial_error_count else
+              ('PARTIAL' if missing else 'VERIFIED'))
+    return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+            'visualBaselineSource': source, 'visualEvidenceReused': False,
+            'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
+            'knownUnrelatedFailures': ['qtquick-save-as-post-ready-selection'],
+            'validationRegistrationHead': validation_head,
+            'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
+
+
 def latest_evidence(root, state, source, errors, required):
     """Verify new application evidence separately from the historical icon trial."""
     initial_error_count = len(errors)
@@ -189,7 +327,7 @@ def latest_evidence(root, state, source, errors, required):
     checked = 0
     repository_health = 'HEALTHY'
     known_failure_ids = []
-    matches = re.findall(r'^最新验证记录：\s*`([^`\n]+)`', state, re.M)
+    matches = re.findall(r'^[^\n]*最新验证记录：\s*`([^`\n]+)`', state, re.M)
     if len(matches) != 1:
         if len(matches) > 1:
             errors.append('STATE has ambiguous current evidence pointers')
@@ -233,6 +371,14 @@ def latest_evidence(root, state, source, errors, required):
         split_identity = schema_two and 'applicationSource' in data
         known_failures = data.get('knownUnrelatedFailures', [])
         degraded = False
+        exact_bookmark_schema = (data.get('schema') == 1 and
+                                 data.get('feature') == 'exact-bookmark-deletion' and
+                                 isinstance(data.get('source'), dict) and
+                                 isinstance(data.get('validation'), dict) and
+                                 isinstance(data.get('fileHashes'), dict))
+        if exact_bookmark_schema:
+            return exact_bookmark_evidence(root, index, data, source, errors, missing,
+                                           required, initial_error_count)
         if compact_schema:
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']
@@ -649,6 +795,47 @@ def split_identity_base(root, source, evidence, errors):
     return harness
 
 
+def formatting_timeout_only(old, new):
+    """Recognize only a non-shortening writer-formatting watchdog/comment diff."""
+    if old == new:
+        return False
+
+    def strip(text):
+        text = re.sub(r'^\s*#.*\n', '', text, flags=re.M)
+        return re.sub(r'(set_tests_properties\(writer-formatting PROPERTIES TIMEOUT) \d+',
+                      r'\1 <timeout>', text)
+
+    pattern = r'set_tests_properties\(writer-formatting PROPERTIES TIMEOUT (\d+)'
+    before, after = re.search(pattern, old), re.search(pattern, new)
+    return bool(before and after and int(after[1]) >= int(before[1]) and
+                strip(old) == strip(new))
+
+
+def validation_registration_base(root, source, evidence, errors):
+    """Accept an evidence-bound timeout-only CTest registration checkpoint."""
+    head = evidence.get('validationRegistrationHead')
+    if not head:
+        return source
+    if (subprocess.run(['git', 'merge-base', '--is-ancestor', source, head], cwd=root,
+                       capture_output=True).returncode != 0 or
+            subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'HEAD'], cwd=root,
+                           capture_output=True).returncode != 0):
+        errors.append('Verified validation registration is not between application source and current HEAD')
+        return source
+    changed = git(root, 'diff', '--name-only', source, head).splitlines()
+    application_changed = application_paths(changed)
+    if application_changed != ['CMakeLists.txt']:
+        errors.append('Verified validation registration contains application changes other than CMakeLists.txt: ' +
+                      ', '.join(application_changed))
+        return source
+    before = git(root, 'show', f'{source}:CMakeLists.txt')
+    after = git(root, 'show', f'{head}:CMakeLists.txt')
+    if not formatting_timeout_only(before, after):
+        errors.append('Verified validation registration changes more than the non-shortening formatting watchdog')
+        return source
+    return head
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
@@ -690,6 +877,8 @@ def main():
         errors.append('Verified application source is not in current HEAD ancestry')
     evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
     comparison_source = split_identity_base(ROOT, source, evidence, errors)
+    if comparison_source == source:
+        comparison_source = validation_registration_base(ROOT, source, evidence, errors)
     changes = git(ROOT, 'diff', '--name-only', comparison_source).splitlines()
     changes += git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
     # Static CI has its own hosted validation; it does not change app/runtime sources.
