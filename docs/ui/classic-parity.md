@@ -2113,7 +2113,10 @@ PASS。私有 strong gate 注册 CTest **25/26**，唯一失败为已登记的
 `.local/text-to-table-feature-2026-10-18/exact-4ce3696/verification.json`（SHA256
 `c956e248c13431c9ecd35a130412832aedda7cdd2f86931e260a31f26725cf28`）。
 semicolon/paragraph/custom delimiter、header/options、multirange、footnote 与保护/复杂上下文
-继续 **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**；Table/Text conversion Product Batch
-外部复核为 **REVIEW_PENDING**，不阻塞独立 READY 工作。下一 READY 是 current-cell table formula
+继续 **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**。固定 Reviewer 实际确认收到 5 张
+1440x900 受控截图，独立复核支持 bounded common v1 且未发现 P0/P1；截图直接支持两个方向的
+转换呈现，完整 Classic dialog fidelity 因缺少官方 VCL 对照继续 **HOLD**。Reviewer 观察到两个
+bounded dialog 的大小写／解释文案不对称，但证据不足以判定 parity Bug，记录为 P2/HOLD。
+下一 READY 是 current-cell table formula
 `.uno:InsertFormula` native runtime contract preflight，不从 Formula Object、UI label 或静态 catalogue
 推测当前公式值。

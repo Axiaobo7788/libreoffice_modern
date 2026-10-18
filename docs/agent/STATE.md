@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `16ff34996d046d29cfa6eef5eb5f9bb4ea362866` |
+| origin/main | `f11bed1a1c9b9d774ab3063ed8002e45a61f6f1a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -61,8 +61,9 @@ DPR2 明确排除且仅排除该已登记函数后 **146/146**、679 PNG。先�
 `2063a6699c61040315ae65303b6357f26cebfc74c3e8cbf52933080075d87c19` 和
 `56a17fc62d62ef8b6047d53747d4f72817a4444925aed0abaf1929e9921bdf92`。Tabs-only Text-to-Table
 bounded v1 **DONE**；semicolon/paragraph/custom delimiter、headers/options、multirange/footnote 与
-protected/complex contexts **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**；当前 commit
-push 与 exact-head hosted CI 仍 **NOT RUN**。
+protected/complex contexts **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**。远端 exact HEAD
+`f11bed1a1c9b9d774ab3063ed8002e45a61f6f1a` 的 hosted Static quality run `39126036100`
+已 **SUCCESS**。
 
 最新验证记录：`.local/text-to-table-feature-2026-10-18/exact-4ce3696/verification.json`（SHA256
 `c956e248c13431c9ecd35a130412832aedda7cdd2f86931e260a31f26725cf28`）。
@@ -445,7 +446,10 @@ native contract preflight**：先固定官方 25.8.3.2 参数/state、当前 cel
 readonly 与 save/reopen，不从 UI label 或 Formula Object 命令推测。该排序仍由根级在
 strong gate/checkpoint 后 re-plan 确认。Merge Undo 格式丢失、Qt Quick Save As picker 与
 hyperlink removal 等现有 blocker 继续按下方 **PARKED**；固定 Reviewer 依 cadence
-**REVIEW_PENDING**，不阻塞其它 READY 产品工作。
+已完成本 Product Batch 有界复核：实际确认收到 5 张 1440x900 截图，支持 exact-Tab 双向转换
+bounded common v1，未发现 P0/P1；转换呈现为 P2 PASS，完整 Classic 对话框 fidelity 因缺少官方
+VCL 对照继续 **HOLD**。Reviewer 独立确认 `.uno:InsertFormula` 不是 table-only，下一步应只探索
+严格单层 current-cell、collapsed selection 的 honest **Set Formula**，不能伪装完整 Edit Formula。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1023,8 +1027,7 @@ Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；Text-to-Tabl
 label、Formula Object 或静态 catalogue 推测当前值。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
-保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到
-Human 指定的固定对话，但两次取得该 tab 均在 `Emulation.setFocusEmulationEnabled` 超时，没有发送图片或文字。
-暂不可用时重新选择其它
-独立 READY，不阻塞产品开发。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
+保持 PARKED。固定 Reviewer cadence 已完成本 Product Batch 复核：5 张受控截图真实送达，限定结论
+P1 PASS，完整 Classic fidelity HOLD，并支持 current-cell formula preflight；Reviewer 没有执行本地测试，
+其意见不替代 Git/runtime evidence。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。
