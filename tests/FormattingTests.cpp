@@ -8556,6 +8556,152 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void documentPropertiesWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("file.documentProperties");
+    QVERIFY(action && action->uno == ".uno:SetDocumentProperties" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->documentPropertiesAvailable() && action->enabled);
+    QSignalSpy requested(commands.get(),
+                         &lm::CommandRegistry::documentPropertiesRequested);
+    QVERIFY(commands->trigger("file.documentProperties"));
+    QCOMPARE(requested.size(), 1);
+
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::documentPropertiesPrepared);
+    QSignalSpy updated(
+        session.get(), &lm::DocumentSession::documentPropertiesUpdated);
+    QVariantMap preparedData;
+    const auto prepare = [&]() {
+      const auto count = prepared.size();
+      QVERIFY(session->requestDocumentProperties(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 10000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      preparedData = prepared.last()[3].toMap();
+    };
+    prepare();
+    const auto initial = preparedData;
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto ticket = prepared.last()[2].toULongLong();
+    QVERIFY(ticket);
+    const bool undoBefore = commands->get("edit.undo")->enabled;
+    const bool redoBefore = commands->get("edit.redo")->enabled;
+
+    const auto rawArguments = QJsonDocument(QJsonObject{
+        {"Comments", QJsonObject{{"type", "string"},
+                                  {"value", "must not dispatch"}}}})
+                                  .toJson(QJsonDocument::Compact);
+    session->command(".uno:Comments", rawArguments);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->documentPropertiesError().contains("typed"));
+    QVERIFY(!session->updateDocumentProperties(
+        QStringLiteral("stale"), QStringLiteral("stale"), epoch,
+        generation, ticket + 1));
+    QVERIFY(!session->dirty());
+
+    const QString keywords = QStringLiteral("alpha, beta, 文档");
+    const QString comments =
+        QStringLiteral("Writer metadata description\n第二行");
+    QVERIFY(session->updateDocumentProperties(keywords, comments, epoch,
+                                              generation, ticket));
+    QVERIFY(session->documentPropertiesPending() && session->dirty());
+    QVERIFY(!session->documentPropertiesAvailable());
+    QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QCOMPARE(blockedSave.size(), 1);
+    QVERIFY(!blockedSave.last()[0].toBool());
+    QVERIFY(session->documentPropertiesPending() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 10000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    const auto confirmed = updated.last()[3].toMap();
+    QCOMPARE(confirmed.value("title"), initial.value("title"));
+    QCOMPARE(confirmed.value("subject"), initial.value("subject"));
+    QCOMPARE(confirmed.value("keywords").toString(), keywords);
+    QCOMPARE(confirmed.value("comments").toString(), comments);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+    QCOMPARE(commands->get("edit.undo")->enabled, undoBefore);
+    QCOMPARE(commands->get("edit.redo")->enabled, redoBefore);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_document_properties.py"),
+                  owned, comments,
+                  QStringLiteral("[\"alpha\", \"beta\", \"文档\"]")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    const auto reopened = preparedData;
+    QCOMPARE(reopened.value("keywords").toString(), keywords);
+    QCOMPARE(reopened.value("comments").toString(), comments);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    const auto readonly = work.path() + "/properties readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(session->documentPropertiesAvailable() && action->enabled);
+    prepare();
+    const auto readOnlyData = preparedData;
+    QCOMPARE(readOnlyData.value("keywords").toString(), keywords);
+    QCOMPARE(readOnlyData.value("comments").toString(), comments);
+    QVERIFY(!session->updateDocumentProperties(
+        QStringLiteral("readonly"), comments, session->documentEpoch(),
+        session->textContextGeneration(),
+        prepared.last()[2].toULongLong()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    const auto updateTicket = prepared.last()[2].toULongLong();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    const auto updateCount = updated.size();
+    QVERIFY(session->updateDocumentProperties(
+        QStringLiteral("crash-boundary"), comments,
+        session->documentEpoch(), session->textContextGeneration(),
+        updateTicket));
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 10000);
+    QVERIFY(!updated.last()[4].toBool());
+    QVERIFY(updated.last()[5].toString().contains("disconnected"));
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            !session->ready() && !session->documentPropertiesPending());
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QTRY_VERIFY(session->documentPropertiesAvailable());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

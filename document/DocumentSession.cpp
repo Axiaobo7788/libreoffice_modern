@@ -828,6 +828,41 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit wordCountFinished(epoch, generation, ticket, {}, false,
                            m_wordCountError);
   });
+  m_documentPropertiesDeadline = new QTimer(this);
+  m_documentPropertiesDeadline->setSingleShot(true);
+  connect(m_documentPropertiesDeadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    if (m_documentPropertiesTicket) {
+      const auto generation = m_documentPropertiesContextGeneration;
+      const auto ticket = m_documentPropertiesTicket;
+      m_documentPropertiesTicket = m_documentPropertiesContextGeneration = 0;
+      m_documentPropertiesBlocked = true;
+      m_documentPropertiesError = m_error = tr(
+          "Document Properties timed out; reopen before retrying");
+      emit changed();
+      emit documentPropertiesPrepared(epoch, generation, ticket, {}, false,
+                                      m_documentPropertiesError);
+      return;
+    }
+    if (!m_pendingDocumentPropertiesIntent)
+      return;
+    const auto generation = m_pendingDocumentPropertiesContextGeneration;
+    const auto ticket = m_pendingDocumentPropertiesPreparationTicket;
+    m_documentPropertiesBlocked = true;
+    m_documentPropertiesError = m_error = tr(
+        "Document Properties timed out; unsaved state remains protected. Reopen before retrying");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    m_pendingDocumentPropertiesIntent = 0;
+    m_pendingDocumentPropertiesPreparationTicket = 0;
+    m_pendingDocumentPropertiesContextGeneration = 0;
+    m_pendingDocumentPropertiesData.clear();
+    emit changed();
+    emit documentPropertiesUpdated(epoch, generation, ticket, {}, false,
+                                   m_documentPropertiesError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1447,6 +1482,29 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_wordCountBlocked = true;
             m_wordCountError = tr(
                 "Word Count helper disconnected; reopen before retrying");
+            const auto documentPropertiesTicket =
+                m_documentPropertiesTicket;
+            const auto documentPropertiesIntent =
+                m_pendingDocumentPropertiesIntent;
+            const auto documentPropertiesGeneration =
+                documentPropertiesTicket
+                    ? m_documentPropertiesContextGeneration
+                    : m_pendingDocumentPropertiesContextGeneration;
+            const auto documentPropertiesPreparationTicket =
+                m_pendingDocumentPropertiesPreparationTicket;
+            m_documentPropertiesDeadline->stop();
+            m_documentPropertiesTicket =
+                m_documentPropertiesContextGeneration = 0;
+            m_preparedDocumentPropertiesTicket =
+                m_preparedDocumentPropertiesContextGeneration = 0;
+            m_preparedDocumentPropertiesData.clear();
+            m_pendingDocumentPropertiesIntent = 0;
+            m_pendingDocumentPropertiesPreparationTicket = 0;
+            m_pendingDocumentPropertiesContextGeneration = 0;
+            m_pendingDocumentPropertiesData.clear();
+            m_documentPropertiesBlocked = true;
+            m_documentPropertiesError = tr(
+                "Document Properties helper disconnected; reopen before retrying");
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1585,6 +1643,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit wordCountFinished(epoch, wordCountGeneration,
                                      wordCountTicket, {}, false,
                                      m_wordCountError);
+            if (documentPropertiesTicket)
+              emit documentPropertiesPrepared(
+                  epoch, documentPropertiesGeneration,
+                  documentPropertiesTicket, {}, false,
+                  m_documentPropertiesError);
+            if (documentPropertiesIntent)
+              emit documentPropertiesUpdated(
+                  epoch, documentPropertiesGeneration,
+                  documentPropertiesPreparationTicket, {}, false,
+                  m_documentPropertiesError);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -2993,6 +3061,132 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                    accepted ? data : QVariantMap(), accepted,
                                    problem.isEmpty() ? error : problem);
           });
+  connect(m_engine, &LibreOfficeEngine::documentPropertiesResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_documentPropertiesTicket ||
+                generation != m_documentPropertiesContextGeneration)
+              return;
+            m_documentPropertiesDeadline->stop();
+            m_documentPropertiesTicket = m_documentPropertiesContextGeneration =
+                0;
+            const bool current = generation == m_textContextGeneration;
+            const bool accepted = success && current && !mutationObserved;
+            QString problem;
+            if (success && !current)
+              problem = tr(
+                  "The document context changed before Document Properties completed");
+            else if (!success)
+              problem = mutationObserved
+                  ? tr("Document Properties changed native history; unsaved state remains protected")
+                  : tr("Document Properties could not be read safely; reopen before retrying");
+            if (accepted) {
+              m_preparedDocumentPropertiesTicket = ticket;
+              m_preparedDocumentPropertiesContextGeneration = generation;
+              m_preparedDocumentPropertiesData = data;
+              m_documentPropertiesError.clear();
+              m_error.clear();
+            } else {
+              m_preparedDocumentPropertiesTicket =
+                  m_preparedDocumentPropertiesContextGeneration = 0;
+              m_preparedDocumentPropertiesData.clear();
+              m_documentPropertiesError = m_error = problem;
+              m_documentPropertiesBlocked = !success || mutationObserved;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit documentPropertiesPrepared(
+                epoch, generation, ticket,
+                accepted ? data : QVariantMap(), accepted,
+                problem.isEmpty() ? error : problem);
+          });
+  connect(
+      m_engine, &LibreOfficeEngine::documentPropertiesUpdateResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QVariantMap &data, bool updated, bool unchanged,
+             bool mutationStarted, const QString &error) {
+        if (epoch != m_epoch || !intent ||
+            intent != m_pendingDocumentPropertiesIntent ||
+            generation != m_pendingDocumentPropertiesContextGeneration)
+          return;
+        m_documentPropertiesDeadline->stop();
+        const auto preparationTicket =
+            m_pendingDocumentPropertiesPreparationTicket;
+        const auto expected = m_pendingDocumentPropertiesData;
+        const bool wasDirty = m_pendingDocumentPropertiesWasDirty;
+        const bool wasConfirmedDirty =
+            m_pendingDocumentPropertiesWasConfirmedDirty;
+        const bool wasValidatedHistory =
+            m_pendingDocumentPropertiesValidatedHistoryBoundary;
+        const auto previousDirtyReason =
+            m_pendingDocumentPropertiesDirtyReason;
+        const bool current = generation == m_textContextGeneration;
+        const bool exact = data.value("title") == expected.value("title") &&
+            data.value("subject") == expected.value("subject") &&
+            data.value("keywords") == expected.value("keywords") &&
+            data.value("comments") == expected.value("comments");
+        const bool accepted = updated && current && exact && error.isEmpty();
+        const bool safeUnchanged = unchanged && !mutationStarted && current;
+        QString problem = error;
+        if (updated && (!current || !exact))
+          problem = tr(
+              "The document context changed before Document Properties was confirmed");
+        if (accepted) {
+          m_unconfirmedEdits.remove(intent);
+          m_confirmedDirty = true;
+          m_dirty = true;
+          m_validatedHistoryBoundary = true;
+          m_dirtyReason =
+              "Native Document Properties read-back confirms unsaved metadata";
+          m_documentPropertiesError.clear();
+          m_error.clear();
+          if (!savePending())
+            m_lifecycle = Editing;
+        } else if (safeUnchanged) {
+          m_unconfirmedEdits.remove(intent);
+          m_confirmedDirty = wasConfirmedDirty;
+          m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+          m_validatedHistoryBoundary = wasValidatedHistory;
+          m_dirtyReason = previousDirtyReason;
+          m_documentPropertiesError = m_error = problem;
+          if (!savePending())
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+        } else {
+          m_documentPropertiesBlocked = true;
+          m_documentPropertiesError = m_error = problem.isEmpty()
+              ? tr("Document Properties could not be confirmed; unsaved state remains protected")
+              : problem;
+          m_dirty = true;
+          m_ready = false;
+          m_recoveryRequired = true;
+          m_lifecycle = TimedOut;
+        }
+        if (m_unconfirmedEdits.isEmpty())
+          m_visualEditPending = false;
+        m_pendingDocumentPropertiesIntent = 0;
+        m_pendingDocumentPropertiesPreparationTicket = 0;
+        m_pendingDocumentPropertiesContextGeneration = 0;
+        m_pendingDocumentPropertiesData.clear();
+        m_pendingDocumentPropertiesWasDirty = false;
+        m_pendingDocumentPropertiesWasConfirmedDirty = false;
+        m_pendingDocumentPropertiesValidatedHistoryBoundary = false;
+        m_pendingDocumentPropertiesDirtyReason.clear();
+        m_preparedDocumentPropertiesTicket =
+            m_preparedDocumentPropertiesContextGeneration = 0;
+        m_preparedDocumentPropertiesData.clear();
+        emit changed();
+        emit documentPropertiesUpdated(
+            epoch, generation, preparationTicket,
+            accepted ? data : QVariantMap(), accepted,
+            accepted ? QString() : m_documentPropertiesError);
+      });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -4509,6 +4703,21 @@ void DocumentSession::resetDocument() {
   m_wordCountTicket = m_wordCountContextGeneration = 0;
   m_wordCountBlocked = false;
   m_wordCountError.clear();
+  m_documentPropertiesDeadline->stop();
+  m_documentPropertiesTicket = m_documentPropertiesContextGeneration = 0;
+  m_preparedDocumentPropertiesTicket =
+      m_preparedDocumentPropertiesContextGeneration = 0;
+  m_preparedDocumentPropertiesData.clear();
+  m_pendingDocumentPropertiesIntent = 0;
+  m_pendingDocumentPropertiesPreparationTicket = 0;
+  m_pendingDocumentPropertiesContextGeneration = 0;
+  m_pendingDocumentPropertiesData.clear();
+  m_pendingDocumentPropertiesWasDirty = false;
+  m_pendingDocumentPropertiesWasConfirmedDirty = false;
+  m_pendingDocumentPropertiesValidatedHistoryBoundary = false;
+  m_pendingDocumentPropertiesDirtyReason.clear();
+  m_documentPropertiesBlocked = false;
+  m_documentPropertiesError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -4920,6 +5129,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (documentPropertiesPending()) {
+    m_documentPropertiesError = m_error = tr(
+        "Wait for Document Properties to finish before another document action");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
@@ -4929,6 +5144,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:WordCountDialog") {
     m_wordCountError = m_error = tr(
         "Use the typed Word Count API; raw native dialog dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:SetDocumentProperties" || uno == ".uno:Comments" ||
+      uno == ".uno:Keywords") {
+    m_documentPropertiesError = m_error = tr(
+        "Use the typed Document Properties API; raw metadata dispatch is unavailable");
     emit changed();
     return;
   }
@@ -6303,6 +6525,150 @@ bool DocumentSession::requestWordCount(
   QMetaObject::invokeMethod(
       m_engine, [this, generation, epoch, ticket] {
         m_engine->requestWordCount(generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::documentPropertiesAvailable() const {
+  return m_ready && !m_recoveryRequired && !m_documentPropertiesBlocked &&
+      !documentPropertiesPending() && !savePending() && !exportPending() &&
+      !findPending() && !literalReplacePending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_textContextGeneration != 0;
+}
+bool DocumentSession::requestDocumentProperties(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_documentPropertiesError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !documentPropertiesAvailable())
+    return reject(tr(
+        "Document Properties requires the current Writer document context"));
+  auto ticket = ++m_nextDocumentPropertiesTicket;
+  if (!ticket)
+    ticket = ++m_nextDocumentPropertiesTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_preparedDocumentPropertiesTicket =
+      m_preparedDocumentPropertiesContextGeneration = 0;
+  m_preparedDocumentPropertiesData.clear();
+  m_documentPropertiesTicket = ticket;
+  m_documentPropertiesContextGeneration = generation;
+  m_documentPropertiesError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_documentPropertiesTicket || !m_ready) {
+    if (epoch == m_epoch && ticket == m_documentPropertiesTicket) {
+      m_documentPropertiesTicket = m_documentPropertiesContextGeneration = 0;
+      m_documentPropertiesError = m_error = tr(
+          "The document context changed before Document Properties was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_documentPropertiesDeadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, generation, epoch, ticket] {
+        m_engine->requestDocumentProperties(generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::updateDocumentProperties(
+    const QString &keywords, const QString &comments, quint64 expectedEpoch,
+    quint64 expectedContextGeneration,
+    quint64 expectedPreparationTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_documentPropertiesError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (keywords.size() > 8192 || comments.size() > 65536 ||
+      keywords.contains(QChar::Null) || comments.contains(QChar::Null))
+    return reject(tr(
+        "Document Properties values are too large or contain unsupported characters"));
+  if (expectedEpoch != m_epoch || m_readOnly ||
+      !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != m_preparedDocumentPropertiesTicket ||
+      expectedContextGeneration !=
+          m_preparedDocumentPropertiesContextGeneration ||
+      m_preparedDocumentPropertiesData.size() != 4 ||
+      !documentPropertiesAvailable())
+    return reject(tr(
+        "Document Properties requires the current prepared writable document"));
+  const auto expected = m_preparedDocumentPropertiesData;
+  if (keywords == expected.value("keywords").toString() &&
+      comments == expected.value("comments").toString())
+    return reject(tr("Document Properties values are unchanged"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingDocumentPropertiesIntent = reservation;
+  m_pendingDocumentPropertiesPreparationTicket =
+      expectedPreparationTicket;
+  m_pendingDocumentPropertiesContextGeneration = generation;
+  m_pendingDocumentPropertiesData = expected;
+  m_pendingDocumentPropertiesData.insert("keywords", keywords);
+  m_pendingDocumentPropertiesData.insert("comments", comments);
+  m_pendingDocumentPropertiesWasDirty = m_dirty;
+  m_pendingDocumentPropertiesWasConfirmedDirty = m_confirmedDirty;
+  m_pendingDocumentPropertiesValidatedHistoryBoundary =
+      m_validatedHistoryBoundary;
+  m_pendingDocumentPropertiesDirtyReason = m_dirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingDocumentPropertiesIntent != reservation)
+    return false;
+  m_pendingDocumentPropertiesIntent = intent;
+  m_documentPropertiesError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingDocumentPropertiesIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingDocumentPropertiesIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingDocumentPropertiesIntent = 0;
+      m_pendingDocumentPropertiesPreparationTicket = 0;
+      m_pendingDocumentPropertiesContextGeneration = 0;
+      m_pendingDocumentPropertiesData.clear();
+      m_documentPropertiesError = m_error = tr(
+          "The document context changed before Document Properties was sent");
+      m_confirmedDirty = m_pendingDocumentPropertiesWasConfirmedDirty;
+      m_dirty = m_pendingDocumentPropertiesWasDirty ||
+          !m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary =
+          m_pendingDocumentPropertiesValidatedHistoryBoundary;
+      m_dirtyReason = m_pendingDocumentPropertiesDirtyReason;
+      m_pendingDocumentPropertiesWasDirty = false;
+      m_pendingDocumentPropertiesWasConfirmedDirty = false;
+      m_pendingDocumentPropertiesValidatedHistoryBoundary = false;
+      m_pendingDocumentPropertiesDirtyReason.clear();
+      m_preparedDocumentPropertiesTicket =
+          m_preparedDocumentPropertiesContextGeneration = 0;
+      m_preparedDocumentPropertiesData.clear();
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_documentPropertiesDeadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, expected, keywords, comments, generation, epoch, intent] {
+        m_engine->updateDocumentProperties(
+            expected.value("title").toString(),
+            expected.value("subject").toString(),
+            expected.value("keywords").toString(),
+            expected.value("comments").toString(), keywords, comments,
+            generation, epoch, intent);
       });
   return true;
 }
@@ -8322,6 +8688,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject(tr("Wait for Sort to finish before PDF export"));
     return;
   }
+  if (documentPropertiesPending()) {
+    reject(tr("Wait for Document Properties to finish before PDF export"));
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before PDF export"));
     return;
@@ -8402,6 +8772,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
   }
   if (sortPending()) {
     m_error = tr("Wait for Sort to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (documentPropertiesPending()) {
+    m_error = tr("Wait for Document Properties to finish before saving");
     emit changed();
     emit saved(false);
     return;
@@ -8493,6 +8869,12 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (sortPending()) {
     m_error = tr("Wait for Sort to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (documentPropertiesPending()) {
+    m_error = tr("Wait for Document Properties to finish before saving");
     emit changed();
     emit saved(false);
     return;

@@ -61,6 +61,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool wordCountAvailable READ wordCountAvailable NOTIFY changed)
   Q_PROPERTY(bool wordCountPending READ wordCountPending NOTIFY changed)
   Q_PROPERTY(QString wordCountError READ wordCountError NOTIFY changed)
+  Q_PROPERTY(bool documentPropertiesAvailable READ documentPropertiesAvailable NOTIFY changed)
+  Q_PROPERTY(bool documentPropertiesPending READ documentPropertiesPending NOTIFY changed)
+  Q_PROPERTY(QString documentPropertiesError READ documentPropertiesError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -801,6 +804,7 @@ public:
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
+        documentPropertiesPending() ||
         copyPending() ||
         formatPaintbrushPending();
   }
@@ -884,6 +888,20 @@ public:
   bool wordCountAvailable() const;
   bool wordCountPending() const { return m_wordCountTicket != 0; }
   QString wordCountError() const { return m_wordCountError; }
+  Q_INVOKABLE bool requestDocumentProperties(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool updateDocumentProperties(
+      const QString &keywords, const QString &comments,
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
+      quint64 expectedPreparationTicket);
+  bool documentPropertiesAvailable() const;
+  bool documentPropertiesPending() const {
+    return m_documentPropertiesTicket != 0 ||
+        m_pendingDocumentPropertiesIntent != 0;
+  }
+  QString documentPropertiesError() const {
+    return m_documentPropertiesError;
+  }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -975,6 +993,15 @@ signals:
   void wordCountFinished(quint64 epoch, quint64 contextGeneration,
                          quint64 ticket, QVariantMap data, bool success,
                          QString error);
+  void documentPropertiesPrepared(quint64 epoch,
+                                  quint64 contextGeneration,
+                                  quint64 ticket, QVariantMap data,
+                                  bool success, QString error);
+  void documentPropertiesUpdated(quint64 epoch,
+                                 quint64 contextGeneration,
+                                 quint64 preparationTicket,
+                                 QVariantMap data, bool updated,
+                                 QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -1437,6 +1464,23 @@ private:
   QString m_wordCountError;
   bool m_wordCountBlocked = false;
   QTimer *m_wordCountDeadline = nullptr;
+  quint64 m_nextDocumentPropertiesTicket = 0;
+  quint64 m_documentPropertiesTicket = 0;
+  quint64 m_documentPropertiesContextGeneration = 0;
+  quint64 m_preparedDocumentPropertiesTicket = 0;
+  quint64 m_preparedDocumentPropertiesContextGeneration = 0;
+  QVariantMap m_preparedDocumentPropertiesData;
+  quint64 m_pendingDocumentPropertiesIntent = 0;
+  quint64 m_pendingDocumentPropertiesPreparationTicket = 0;
+  quint64 m_pendingDocumentPropertiesContextGeneration = 0;
+  QVariantMap m_pendingDocumentPropertiesData;
+  bool m_pendingDocumentPropertiesWasDirty = false;
+  bool m_pendingDocumentPropertiesWasConfirmedDirty = false;
+  bool m_pendingDocumentPropertiesValidatedHistoryBoundary = false;
+  QString m_pendingDocumentPropertiesDirtyReason;
+  QString m_documentPropertiesError;
+  bool m_documentPropertiesBlocked = false;
+  QTimer *m_documentPropertiesDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

@@ -71,6 +71,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "file.saveCopy", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:SetDocumentProperties")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "file.documentProperties", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno !== ".uno:InsertFieldCtrl") return entry
         return {uno: entry.uno, label: entry.label, separator: entry.separator,
                 visible: entry.visible, registryId: entry.registryId,
@@ -141,7 +146,7 @@ Rectangle {
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
             afterMenuClose = function() {
-                if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.pageBreak" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.updateTableOfContents" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount") || documentSession.documentEpoch === epoch)
+                if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.pageBreak" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.updateTableOfContents" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "file.documentProperties") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }

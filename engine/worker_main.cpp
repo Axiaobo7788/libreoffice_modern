@@ -255,6 +255,29 @@ int main(int argc, char **argv) {
                 {"data", data}, {"success", success},
                 {"mutationObserved", mutationObserved}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::documentPropertiesResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::DocumentPropertiesResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::documentPropertiesUpdateResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool updated, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::DocumentPropertiesUpdateResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"updated", updated},
+                {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -839,6 +862,22 @@ int main(int argc, char **argv) {
                 worker->requestWordCount(
                     data.value("generation").toULongLong(), e,
                     data.value("ticket").toULongLong());
+                break;
+              case Message::RequestDocumentProperties:
+                worker->requestDocumentProperties(
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::UpdateDocumentProperties:
+                worker->updateDocumentProperties(
+                    data.value("expectedTitle").toString(),
+                    data.value("expectedSubject").toString(),
+                    data.value("expectedKeywords").toString(),
+                    data.value("expectedComments").toString(),
+                    data.value("keywords").toString(),
+                    data.value("comments").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::SelectTable:
                 worker->selectTable(data.value("uno").toString(), data.value("text").toString(), data.value("cursor").toInt(),

@@ -154,6 +154,70 @@ bool wordCountResultPayloadValid(const QVariantMap &payload) {
       data.value("standardizedPagesVisible").metaType() ==
           QMetaType::fromType<bool>();
 }
+static bool documentPropertiesDataValid(const QVariantMap &data) {
+  if (data.size() != 4)
+    return false;
+  for (const auto &key : {"title", "subject", "keywords", "comments"}) {
+    if (data.value(key).metaType() != QMetaType::fromType<QString>())
+      return false;
+    const int maximum = QString::fromLatin1(key) == QStringLiteral("comments")
+        ? 65536 : 8192;
+    if (data.value(key).toString().size() > maximum)
+      return false;
+  }
+  return true;
+}
+bool documentPropertiesResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  return success
+      ? !mutationObserved && error.isEmpty() &&
+            documentPropertiesDataValid(data)
+      : data.isEmpty() && !error.isEmpty();
+}
+bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("updated").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("intent").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool updated = payload.value("updated").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  if (updated)
+    return !unchanged && mutationStarted && error.isEmpty() &&
+        documentPropertiesDataValid(data);
+  if (unchanged)
+    return !mutationStarted && !error.isEmpty() &&
+        (data.isEmpty() || documentPropertiesDataValid(data));
+  return data.isEmpty() && mutationStarted && !error.isEmpty();
+}
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {}
@@ -610,6 +674,44 @@ void LibreOfficeEngine::requestWordCount(quint64 contextGeneration,
   send(Message::RequestWordCount,
        {{"generation", QVariant::fromValue(contextGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::requestDocumentProperties(
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !contextGeneration || !ticket) {
+    emit documentPropertiesResult(
+        epoch, ticket, contextGeneration, {}, false, false,
+        "Document Properties rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::RequestDocumentProperties,
+       {{"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::updateDocumentProperties(
+    const QString &expectedTitle, const QString &expectedSubject,
+    const QString &expectedKeywords, const QString &expectedComments,
+    const QString &keywords, const QString &comments,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !contextGeneration || !intent ||
+      expectedTitle.size() > 8192 || expectedSubject.size() > 8192 ||
+      expectedKeywords.size() > 8192 || keywords.size() > 8192 ||
+      expectedComments.size() > 65536 || comments.size() > 65536 ||
+      (expectedKeywords == keywords && expectedComments == comments)) {
+    emit editUnchanged(epoch, intent,
+                       "Document Properties rejected before mutation");
+    emit documentPropertiesUpdateResult(
+        epoch, intent, contextGeneration, {}, false, true, false,
+        "Document Properties rejected: stale, invalid, or unchanged values");
+    return;
+  }
+  send(Message::UpdateDocumentProperties,
+       {{"expectedTitle", expectedTitle},
+        {"expectedSubject", expectedSubject},
+        {"expectedKeywords", expectedKeywords},
+        {"expectedComments", expectedComments},
+        {"keywords", keywords}, {"comments", comments},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
@@ -1463,6 +1565,35 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("success").toBool(),
         p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::DocumentPropertiesResult:
+    if (!documentPropertiesResultPayloadValid(p)) {
+      emit documentPropertiesResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          p.value("mutationObserved").toBool(),
+          "Malformed Document Properties result");
+      break;
+    }
+    emit documentPropertiesResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(),
+        p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::DocumentPropertiesUpdateResult:
+    if (!documentPropertiesUpdateResultPayloadValid(p)) {
+      emit documentPropertiesUpdateResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), {}, false, false, true,
+          "Malformed Document Properties update; unsaved state remains protected");
+      break;
+    }
+    emit documentPropertiesUpdateResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("updated").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),

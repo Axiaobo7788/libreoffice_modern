@@ -1570,6 +1570,115 @@ private slots:
             {"cjkVisible", true},
             {"standardizedPagesVisible", false}};
   }
+  QVariantMap validDocumentPropertiesData() const {
+    return {{"title", QStringLiteral("Example title")},
+            {"subject", QStringLiteral("Example subject")},
+            {"keywords", QStringLiteral("alpha, beta")},
+            {"comments", QStringLiteral("Example description\n中文")}};
+  }
+  void documentPropertiesProtocolSchemaValidation() {
+    QVariantMap result{
+        {"ticket", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"data", validDocumentPropertiesData()}, {"success", true},
+        {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(lm::documentPropertiesResultPayloadValid(result));
+    for (const auto &key : {"ticket", "generation", "data", "success",
+                            "mutationObserved", "error"}) {
+      auto missing = result;
+      missing.remove(key);
+      QVERIFY(!lm::documentPropertiesResultPayloadValid(missing));
+    }
+    auto invalid = result;
+    auto data = invalid.value("data").toMap();
+    data.remove("subject");
+    invalid["data"] = data;
+    QVERIFY(!lm::documentPropertiesResultPayloadValid(invalid));
+    invalid = result;
+    data = invalid.value("data").toMap();
+    data["comments"] = QByteArray("not text");
+    invalid["data"] = data;
+    QVERIFY(!lm::documentPropertiesResultPayloadValid(invalid));
+    invalid = result;
+    invalid["mutationObserved"] = true;
+    QVERIFY(!lm::documentPropertiesResultPayloadValid(invalid));
+    result["data"] = QVariantMap();
+    result["success"] = false;
+    result["error"] = QStringLiteral("native dialog unavailable");
+    QVERIFY(lm::documentPropertiesResultPayloadValid(result));
+    result["error"] = QString();
+    QVERIFY(!lm::documentPropertiesResultPayloadValid(result));
+
+    QVariantMap update{
+        {"intent", QVariant::fromValue<quint64>(91)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"data", validDocumentPropertiesData()}, {"updated", true},
+        {"unchanged", false}, {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(lm::documentPropertiesUpdateResultPayloadValid(update));
+    for (const auto &key : {"intent", "generation", "data", "updated",
+                            "unchanged", "mutationStarted", "error"}) {
+      auto missing = update;
+      missing.remove(key);
+      QVERIFY(!lm::documentPropertiesUpdateResultPayloadValid(missing));
+    }
+    invalid = update;
+    invalid["unchanged"] = true;
+    QVERIFY(!lm::documentPropertiesUpdateResultPayloadValid(invalid));
+    invalid = update;
+    invalid["mutationStarted"] = false;
+    QVERIFY(!lm::documentPropertiesUpdateResultPayloadValid(invalid));
+    update["data"] = QVariantMap();
+    update["updated"] = false;
+    update["unchanged"] = true;
+    update["mutationStarted"] = false;
+    update["error"] = QStringLiteral("unchanged");
+    QVERIFY(lm::documentPropertiesUpdateResultPayloadValid(update));
+    update["unchanged"] = false;
+    update["mutationStarted"] = true;
+    QVERIFY(lm::documentPropertiesUpdateResultPayloadValid(update));
+    update["error"] = QString();
+    QVERIFY(!lm::documentPropertiesUpdateResultPayloadValid(update));
+  }
+  void documentPropertiesRequestIsContextBoundAndSingleFlight() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentPropertiesAvailable(), 10000);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::documentPropertiesPrepared);
+    QVERIFY(!session->requestDocumentProperties(epoch - 1, generation));
+    QVERIFY(!session->requestDocumentProperties(epoch, generation + 1));
+    QVERIFY(!session->dirty());
+    QVERIFY(session->requestDocumentProperties(epoch, generation));
+    QVERIFY(session->documentPropertiesPending());
+    QVERIFY(!session->documentPropertiesAvailable());
+    QVERIFY(!session->requestDocumentProperties(epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    const auto data = prepared.last()[3].toMap();
+    QCOMPARE(data.size(), 4);
+    QVERIFY(data.contains("title") && data.contains("subject") &&
+            data.contains("keywords") && data.contains("comments"));
+    QVERIFY(!session->documentPropertiesPending());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    constexpr quint64 staleTicket = 1204;
+    session->m_documentPropertiesTicket = staleTicket;
+    session->m_documentPropertiesContextGeneration = generation;
+    session->m_documentPropertiesDeadline->start(60000);
+    ++session->m_textContextGeneration;
+    emit session->m_engine->documentPropertiesResult(
+        epoch, staleTicket, generation, validDocumentPropertiesData(), true,
+        false, {});
+    QTRY_COMPARE(prepared.size(), 2);
+    QVERIFY(!prepared.last()[4].toBool());
+    QVERIFY(prepared.last()[5].toString().contains("context changed"));
+    QVERIFY(!session->documentPropertiesPending() && !session->dirty());
+  }
   void wordCountProtocolSchemaRejectsCoercionAndImpossibleStates() {
     QVariantMap payload{
         {"ticket", QVariant::fromValue<quint64>(42)},

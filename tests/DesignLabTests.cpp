@@ -10290,6 +10290,170 @@ private slots:
     QCOMPARE(bytes(readonly), baselineBytes);
     capture("classic-word-count-readonly");
   }
+  void classicDocumentPropertiesWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source =
+        temporary.path() + "/UI document properties source.odt";
+    const auto readonly =
+        temporary.path() + "/UI document properties readonly.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::documentPropertiesPrepared),
+        updated(session.get(),
+                &lm::DocumentSession::documentPropertiesUpdated),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("document-properties-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("documentPropertiesDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-0"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-file.documentProperties"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentPropertiesAvailable(), 10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("file.documentProperties");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:SetDocumentProperties" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Properties..."));
+    const auto triggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), triggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("file.documentProperties"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog =
+        window->findChild<QObject *>("documentPropertiesDialog");
+    auto *keywords = findItem("documentPropertiesKeywords");
+    auto *comments = findItem("documentPropertiesComments");
+    auto *save = findItem("documentPropertiesSave");
+    auto *close = findItem("documentPropertiesClose");
+    QVERIFY(dialog && keywords && comments && save && close);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(keywords->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(keywords);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Document keywords"));
+    keywords->setProperty("text", QStringLiteral("ui, metadata, 文档"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(comments->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(comments);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Document description"));
+    comments->setProperty("text",
+                          QStringLiteral("Qt Classic metadata UI\n中文说明"));
+    QVERIFY(save->isEnabled());
+    capture("classic-document-properties-dialog");
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("文档属性"));
+    accessible = QAccessible::queryAccessibleInterface(keywords);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("文档关键字"));
+    QCOMPARE(keywords->property("text").toString(),
+             QString::fromUtf8("ui, metadata, 文档"));
+    QCOMPARE(comments->property("text").toString(),
+             QString::fromUtf8("Qt Classic metadata UI\n中文说明"));
+    capture("classic-document-properties-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString("Document Properties"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 10000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    QVERIFY(QFile::copy(source, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentPropertiesAvailable(), 10000);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(close->hasActiveFocus());
+    QVERIFY(!keywords->isEnabled() && !comments->isEnabled() &&
+            !save->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(keywords);
+    QVERIFY(accessible && accessible->state().disabled);
+    accessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Close"));
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    capture("classic-document-properties-readonly");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+  }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

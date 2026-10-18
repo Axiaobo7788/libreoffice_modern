@@ -181,6 +181,53 @@ static QVariantMap wordCountDialogData(const QJsonObject &dialog,
     return fail("LibreOffice returned an empty Word Count title");
   return result;
 }
+static QVariantMap documentPropertiesDialogData(const QJsonObject &dialog,
+                                                QString *error) {
+  const auto fail = [&](const QString &reason) {
+    if (error)
+      *error = reason;
+    return QVariantMap();
+  };
+  if (dialog.value("dialogid") !=
+          QJsonValue(QStringLiteral("DocumentPropertiesDialog")) ||
+      dialog.value("jsontype") != QJsonValue(QStringLiteral("dialog")) ||
+      dialog.value("type") != QJsonValue(QStringLiteral("dialog")) ||
+      !dialog.value("id").isDouble() ||
+      dialog.value("id").toVariant().toULongLong() == 0)
+    return fail(
+        "LibreOffice returned an unsupported Document Properties dialog identity");
+  bool cancelResponse = false;
+  for (const auto &value : dialog.value("responses").toArray()) {
+    const auto response = value.toObject();
+    cancelResponse |=
+        response.value("id") == QJsonValue(QStringLiteral("cancel")) &&
+        response.value("response").isDouble() &&
+        response.value("response").toInt() == 0;
+  }
+  if (!cancelResponse)
+    return fail(
+        "LibreOffice returned an unsupported Document Properties close contract");
+
+  QVariantMap result;
+  const QHash<QString, QString> controls = {
+      {"title", "edit"}, {"subject", "edit"}, {"keywords", "edit"},
+      {"comments", "multilineedit"}};
+  for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
+    const auto control = findDialogControl(dialog, it.key(), it.value());
+    if (control.isEmpty() || !control.value("text").isString())
+      return fail(QStringLiteral(
+                      "LibreOffice omitted Document Properties control %1")
+                      .arg(it.key()));
+    const auto text = control.value("text").toString();
+    const int maximum = it.key() == QStringLiteral("comments") ? 65536 : 8192;
+    if (text.size() > maximum)
+      return fail(QStringLiteral(
+                      "LibreOffice returned oversized Document Properties control %1")
+                      .arg(it.key()));
+    result.insert(it.key(), text);
+  }
+  return result;
+}
 static bool sortDialogContractValid(const QJsonObject &dialog,
                                     const QString &mode) {
   if (dialog.value("dialogid") != QJsonValue(QStringLiteral("SortDialog")) ||
@@ -497,6 +544,13 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_wordCountDeadline, &QTimer::timeout, this, [this] {
     cancelWordCountDialog();
     finishWordCount("Word Count timed out; reopen before retrying");
+  });
+  m_documentPropertiesDeadline = new QTimer(this);
+  m_documentPropertiesDeadline->setSingleShot(true);
+  connect(m_documentPropertiesDeadline, &QTimer::timeout, this, [this] {
+    cancelDocumentPropertiesDialog();
+    finishDocumentProperties(
+        "Document Properties timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
@@ -948,6 +1002,130 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
       }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_documentPropertiesIntent &&
+      c->engine->m_documentPropertiesCommandIndex <
+          c->engine->m_documentPropertiesCommands.size()) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    const auto expected = worker->m_documentPropertiesCommands.at(
+        worker->m_documentPropertiesCommandIndex);
+    if (result.value("commandName").toString() == expected) {
+      const auto epoch = c->epoch;
+      const auto intent = worker->m_documentPropertiesIntent;
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_documentPropertiesIntent == intent)
+              worker->finishDocumentProperties(
+                  "LibreOffice returned a malformed Document Properties receipt; unsaved state remains protected");
+          });
+        });
+      } else {
+        ++worker->m_documentPropertiesCommandIndex;
+        QMetaObject::invokeMethod(worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_documentPropertiesIntent == intent)
+              worker->postNextDocumentPropertiesUpdate();
+          });
+        });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_documentPropertiesTicket ||
+       c->engine->m_documentPropertiesIntent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    const auto epoch = c->epoch;
+    const auto ticket = worker->m_documentPropertiesTicket;
+    const auto intent = worker->m_documentPropertiesIntent;
+    const auto queueFailure = [worker, epoch, ticket, intent](
+                                  const QString &error) {
+      if (worker->m_documentPropertiesFinishQueued)
+        return;
+      worker->m_documentPropertiesFinishQueued = true;
+      QMetaObject::invokeMethod(worker,
+                                [worker, epoch, ticket, intent, error] {
+        worker->enqueue([worker, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch ||
+              worker->m_documentPropertiesTicket != ticket ||
+              worker->m_documentPropertiesIntent != intent)
+            return;
+          worker->cancelDocumentPropertiesDialog();
+          worker->finishDocumentProperties(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "DocumentPropertiesDialog" &&
+        !worker->m_documentPropertiesWindowId) {
+      worker->m_documentPropertiesWindowId =
+          object.value("id").toVariant().toULongLong();
+      QString contractError;
+      const auto data = documentPropertiesDialogData(object, &contractError);
+      if (!contractError.isEmpty() || !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        queueFailure(contractError.isEmpty()
+                         ? QStringLiteral(
+                               "Document Properties native dialog control is unavailable")
+                         : contractError);
+      } else {
+        worker->m_documentPropertiesData = data;
+        worker->m_documentPropertiesResponseSent = true;
+        const auto windowId = worker->m_documentPropertiesWindowId;
+        // The initial dialog callback is followed by derived control updates.
+        // Match the proven native lifecycle and let those updates settle before
+        // cancelling; an immediate response can be ignored while VCL is still
+        // constructing the tab pages.
+        QTimer::singleShot(
+            300, worker, [worker, epoch, ticket, intent, windowId] {
+          if (worker->m_epoch != epoch ||
+              worker->m_documentPropertiesTicket != ticket ||
+              worker->m_documentPropertiesIntent != intent ||
+              worker->m_documentPropertiesWindowId != windowId ||
+              !worker->m_document)
+            return;
+          const QByteArray cancel =
+              R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+          worker->m_document->pClass->sendDialogEvent(
+              worker->m_document.get(), windowId, cancel.constData());
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   worker->m_documentPropertiesWindowId) {
+      worker->m_documentPropertiesDialogClosed = true;
+      if (!worker->m_documentPropertiesResponseSent ||
+          worker->m_documentPropertiesData.isEmpty()) {
+        queueFailure(
+            "LibreOffice closed Document Properties before returning its values");
+      } else if (!worker->m_documentPropertiesFinishQueued) {
+        worker->m_documentPropertiesFinishQueued = true;
+        QTimer::singleShot(200, worker,
+                           [worker, epoch, ticket, intent] {
+          worker->enqueue([worker, epoch, ticket, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_documentPropertiesTicket == ticket &&
+                worker->m_documentPropertiesIntent == intent)
+              worker->finishDocumentProperties();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !worker->m_documentPropertiesWindowId) {
+      queueFailure(
+          "LibreOffice opened an unexpected dialog for Document Properties");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCountTicket) {
@@ -2895,6 +3073,24 @@ void LibreOfficeWorker::close() {
   m_wordCountData.clear();
   m_wordCountResponseSent = m_wordCountDialogClosed =
       m_wordCountFinishQueued = false;
+  cancelDocumentPropertiesDialog();
+  m_documentPropertiesDeadline->stop();
+  m_documentPropertiesTicket = m_documentPropertiesIntent =
+      m_documentPropertiesContextGeneration = 0;
+  m_documentPropertiesUndoBefore = m_documentPropertiesRedoBefore = -1;
+  m_documentPropertiesWindowId = 0;
+  m_documentPropertiesData.clear();
+  m_documentPropertiesExpectedTitle.clear();
+  m_documentPropertiesExpectedSubject.clear();
+  m_documentPropertiesExpectedKeywords.clear();
+  m_documentPropertiesExpectedComments.clear();
+  m_documentPropertiesKeywords.clear();
+  m_documentPropertiesComments.clear();
+  m_documentPropertiesCommands.clear();
+  m_documentPropertiesCommandIndex = 0;
+  m_documentPropertiesMutationStarted =
+      m_documentPropertiesResponseSent = m_documentPropertiesDialogClosed =
+          m_documentPropertiesFinishQueued = false;
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -3557,7 +3753,8 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
-      m_textToTableIntent || m_sortIntent || m_wordCountTicket;
+      m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
+      m_documentPropertiesTicket || m_documentPropertiesIntent;
 }
 
 bool LibreOfficeWorker::textToTableConflictPending() const {
@@ -7910,6 +8107,224 @@ void LibreOfficeWorker::finishWordCount(const QString &failure) {
       m_wordCountFinishQueued = false;
   emit wordCountResult(epoch, ticket, generation, data, complete,
                        mutationObserved, error);
+}
+void LibreOfficeWorker::requestDocumentProperties(
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit documentPropertiesResult(epoch, ticket, contextGeneration, {}, false,
+                                  false, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Document Properties is unavailable for this document context");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Document Properties could not establish native history state");
+    return;
+  }
+  m_documentPropertiesTicket = ticket;
+  m_documentPropertiesContextGeneration = contextGeneration;
+  m_documentPropertiesUndoBefore = undoBefore;
+  m_documentPropertiesRedoBefore = redoBefore;
+  m_documentPropertiesMutationStarted = false;
+  m_documentPropertiesDeadline->start(20000);
+  beginDocumentPropertiesReadback();
+}
+void LibreOfficeWorker::updateDocumentProperties(
+    const QString &expectedTitle, const QString &expectedSubject,
+    const QString &expectedKeywords, const QString &expectedComments,
+    const QString &keywords, const QString &comments,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent,
+                       "Document Properties rejected before mutation");
+    emit documentPropertiesUpdateResult(
+        epoch, intent, contextGeneration, {}, false, true, false, error);
+  };
+  if (!m_document || epoch != m_epoch || !intent || !contextGeneration ||
+      expectedTitle.size() > 8192 || expectedSubject.size() > 8192 ||
+      expectedKeywords.size() > 8192 || keywords.size() > 8192 ||
+      expectedComments.size() > 65536 || comments.size() > 65536 ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Document Properties requires the current bounded document context");
+    return;
+  }
+  if (expectedKeywords == keywords && expectedComments == comments) {
+    reject("Document Properties values are unchanged");
+    return;
+  }
+  char *raw =
+      m_document->pClass->getCommandValues(m_document.get(), ".uno:ReadOnly");
+  const auto readOnly =
+      QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+          .object()
+          .value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false"))) {
+    reject("Document Properties requires a verified writable document");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Document Properties could not establish native history state");
+    return;
+  }
+
+  m_documentPropertiesIntent = intent;
+  m_documentPropertiesContextGeneration = contextGeneration;
+  m_documentPropertiesUndoBefore = undoBefore;
+  m_documentPropertiesRedoBefore = redoBefore;
+  m_documentPropertiesExpectedTitle = expectedTitle;
+  m_documentPropertiesExpectedSubject = expectedSubject;
+  m_documentPropertiesExpectedKeywords = expectedKeywords;
+  m_documentPropertiesExpectedComments = expectedComments;
+  m_documentPropertiesKeywords = keywords;
+  m_documentPropertiesComments = comments;
+  m_documentPropertiesCommands.clear();
+  if (expectedComments != comments)
+    m_documentPropertiesCommands.append(QStringLiteral(".uno:Comments"));
+  if (expectedKeywords != keywords)
+    m_documentPropertiesCommands.append(QStringLiteral(".uno:Keywords"));
+  m_documentPropertiesCommandIndex = 0;
+  m_documentPropertiesMutationStarted = false;
+  m_documentPropertiesDeadline->start(20000);
+  postNextDocumentPropertiesUpdate();
+}
+void LibreOfficeWorker::postNextDocumentPropertiesUpdate() {
+  if (!m_documentPropertiesIntent || !m_document)
+    return;
+  if (m_documentPropertiesCommandIndex >=
+      m_documentPropertiesCommands.size()) {
+    beginDocumentPropertiesReadback();
+    return;
+  }
+  const auto command = m_documentPropertiesCommands.at(
+      m_documentPropertiesCommandIndex);
+  const bool comments = command == QStringLiteral(".uno:Comments");
+  const auto member = comments ? QStringLiteral("Comments")
+                               : QStringLiteral("Keywords");
+  const auto value = comments ? m_documentPropertiesComments
+                              : m_documentPropertiesKeywords;
+  const auto arguments = QJsonDocument(QJsonObject{
+      {member, QJsonObject{{"type", "string"}, {"value", value}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_documentPropertiesMutationStarted = true;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), command.toUtf8().constData(), arguments.constData(),
+      true);
+}
+void LibreOfficeWorker::beginDocumentPropertiesReadback() {
+  if ((!m_documentPropertiesTicket && !m_documentPropertiesIntent) ||
+      !m_document)
+    return;
+  m_documentPropertiesWindowId = 0;
+  m_documentPropertiesData.clear();
+  m_documentPropertiesResponseSent = m_documentPropertiesDialogClosed =
+      m_documentPropertiesFinishQueued = false;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:SetDocumentProperties", nullptr, true);
+}
+void LibreOfficeWorker::cancelDocumentPropertiesDialog() {
+  if (!m_documentPropertiesWindowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(),
+                                      m_documentPropertiesWindowId,
+                                      cancel.constData());
+}
+void LibreOfficeWorker::finishDocumentProperties(const QString &failure) {
+  if (!m_documentPropertiesTicket && !m_documentPropertiesIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_documentPropertiesTicket;
+  const auto intent = m_documentPropertiesIntent;
+  const auto generation = m_documentPropertiesContextGeneration;
+  const auto data = m_documentPropertiesData;
+  const bool mutationStarted = m_documentPropertiesMutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged =
+      m_documentPropertiesUndoBefore >= 0 &&
+      m_documentPropertiesRedoBefore >= 0 &&
+      undoAfter == m_documentPropertiesUndoBefore &&
+      redoAfter == m_documentPropertiesRedoBefore;
+  const bool dialogComplete = m_document &&
+      m_documentPropertiesResponseSent && m_documentPropertiesDialogClosed &&
+      data.size() == 4;
+  const bool updated = intent && failure.isEmpty() && dialogComplete &&
+      historyUnchanged &&
+      data.value("title").toString() == m_documentPropertiesExpectedTitle &&
+      data.value("subject").toString() ==
+          m_documentPropertiesExpectedSubject &&
+      data.value("keywords").toString() == m_documentPropertiesKeywords &&
+      data.value("comments").toString() == m_documentPropertiesComments;
+  const bool unchanged = intent && failure.isEmpty() && dialogComplete &&
+      historyUnchanged &&
+      data.value("title").toString() == m_documentPropertiesExpectedTitle &&
+      data.value("subject").toString() ==
+          m_documentPropertiesExpectedSubject &&
+      data.value("keywords").toString() ==
+          m_documentPropertiesExpectedKeywords &&
+      data.value("comments").toString() ==
+          m_documentPropertiesExpectedComments;
+  const bool readComplete = ticket && failure.isEmpty() && dialogComplete &&
+      historyUnchanged;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error =
+        "Document Properties context disappeared; unsaved state remains protected";
+  else if (!historyUnchanged && error.isEmpty())
+    error =
+        "Document Properties changed native Undo/Redo history; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error =
+        "LibreOffice did not confirm the Document Properties dialog lifecycle";
+  else if (intent && !updated && !unchanged && error.isEmpty())
+    error =
+        "LibreOffice did not confirm Document Properties values; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left Document Properties unchanged";
+
+  m_documentPropertiesDeadline->stop();
+  m_documentPropertiesTicket = m_documentPropertiesIntent =
+      m_documentPropertiesContextGeneration = 0;
+  m_documentPropertiesUndoBefore = m_documentPropertiesRedoBefore = -1;
+  m_documentPropertiesWindowId = 0;
+  m_documentPropertiesData.clear();
+  m_documentPropertiesExpectedTitle.clear();
+  m_documentPropertiesExpectedSubject.clear();
+  m_documentPropertiesExpectedKeywords.clear();
+  m_documentPropertiesExpectedComments.clear();
+  m_documentPropertiesKeywords.clear();
+  m_documentPropertiesComments.clear();
+  m_documentPropertiesCommands.clear();
+  m_documentPropertiesCommandIndex = 0;
+  m_documentPropertiesMutationStarted =
+      m_documentPropertiesResponseSent = m_documentPropertiesDialogClosed =
+          m_documentPropertiesFinishQueued = false;
+
+  if (ticket) {
+    emit documentPropertiesResult(epoch, ticket, generation,
+                                  readComplete ? data : QVariantMap(),
+                                  readComplete, !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left Document Properties unchanged");
+    emit documentPropertiesUpdateResult(
+        epoch, intent, generation,
+        (updated || unchanged) ? data : QVariantMap(), updated, unchanged,
+        mutationStarted && !unchanged, error);
+  }
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,

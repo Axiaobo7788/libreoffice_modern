@@ -164,6 +164,16 @@ public:
       quint64 epoch, quint64 intent);
   void requestWordCount(quint64 contextGeneration, quint64 epoch,
                         quint64 ticket);
+  void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
+                                 quint64 ticket);
+  void updateDocumentProperties(const QString &expectedTitle,
+                                const QString &expectedSubject,
+                                const QString &expectedKeywords,
+                                const QString &expectedComments,
+                                const QString &keywords,
+                                const QString &comments,
+                                quint64 contextGeneration, quint64 epoch,
+                                quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -255,6 +265,14 @@ signals:
   void wordCountResult(quint64 epoch, quint64 ticket,
                        quint64 contextGeneration, QVariantMap data,
                        bool success, bool mutationObserved, QString error);
+  void documentPropertiesResult(quint64 epoch, quint64 ticket,
+                                quint64 contextGeneration, QVariantMap data,
+                                bool success, bool mutationObserved,
+                                QString error);
+  void documentPropertiesUpdateResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+      QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -619,6 +637,30 @@ private:
   bool m_wordCountDialogClosed = false;
   bool m_wordCountFinishQueued = false;
   QTimer *m_wordCountDeadline = nullptr;
+  void beginDocumentPropertiesReadback();
+  void postNextDocumentPropertiesUpdate();
+  void cancelDocumentPropertiesDialog();
+  void finishDocumentProperties(const QString &error = {});
+  quint64 m_documentPropertiesTicket = 0;
+  quint64 m_documentPropertiesIntent = 0;
+  quint64 m_documentPropertiesContextGeneration = 0;
+  int m_documentPropertiesUndoBefore = -1;
+  int m_documentPropertiesRedoBefore = -1;
+  quint64 m_documentPropertiesWindowId = 0;
+  QVariantMap m_documentPropertiesData;
+  QString m_documentPropertiesExpectedTitle;
+  QString m_documentPropertiesExpectedSubject;
+  QString m_documentPropertiesExpectedKeywords;
+  QString m_documentPropertiesExpectedComments;
+  QString m_documentPropertiesKeywords;
+  QString m_documentPropertiesComments;
+  QStringList m_documentPropertiesCommands;
+  int m_documentPropertiesCommandIndex = 0;
+  bool m_documentPropertiesMutationStarted = false;
+  bool m_documentPropertiesResponseSent = false;
+  bool m_documentPropertiesDialogClosed = false;
+  bool m_documentPropertiesFinishQueued = false;
+  QTimer *m_documentPropertiesDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;
