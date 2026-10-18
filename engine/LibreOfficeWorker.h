@@ -37,6 +37,8 @@ public:
                       quint64 epoch, quint64 intent);
   void goToBookmark(const QString &name, quint64 catalogueGeneration,
                     quint64 epoch, quint64 ticket);
+  void deleteBookmark(const QString &name, quint64 catalogueGeneration,
+                      quint64 epoch, quint64 intent);
   void insertSection(const QString &name, const QString &expectedText,
                      int cursor, quint64 epoch, quint64 intent);
   void renameOnlySection(const QString &name, quint64 epoch, quint64 intent);
@@ -213,6 +215,9 @@ signals:
   void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
                                 quint64 generation, QString confirmation,
                                 int physicalPage, QRectF caret, QString error);
+  void bookmarkDeletionResult(quint64 epoch, quint64 intent, QString name,
+                              quint64 generation, bool deleted,
+                              bool mutationStarted, QString error);
   void sectionInsertionResult(quint64 epoch, quint64 intent,
                               QString requestedName, QString actualName,
                               bool inserted, QString error);
@@ -341,6 +346,7 @@ private:
   void scheduleBookmarkCatalogueRefresh();
   void refreshBookmarkCatalogue();
   void finishBookmarkNavigation(const QString &error = {});
+  void finishBookmarkDeletion(const QString &error = {});
   bool bookmarkNavigationConflictPending() const;
   bool m_bookmarkEnabled = false, m_bookmarkReceiptPending = false;
   QString m_pendingBookmarkName;
@@ -363,6 +369,14 @@ private:
   int m_bookmarkNavigationRedoBefore = -1;
   bool m_bookmarkNavigationReceiptObserved = false;
   QTimer *m_bookmarkNavigationDeadline = nullptr;
+  quint64 m_bookmarkDeletionIntent = 0;
+  QString m_bookmarkDeletionName;
+  quint64 m_bookmarkDeletionGeneration = 0;
+  QStringList m_bookmarkDeletionCatalogueBefore;
+  int m_bookmarkDeletionUndoBefore = -1;
+  int m_bookmarkDeletionRedoBefore = -1;
+  bool m_bookmarkDeletionReceiptObserved = false;
+  QTimer *m_bookmarkDeletionDeadline = nullptr;
   void finishSectionInsertion();
   bool m_sectionEnabled = false, m_sectionReceiptPending = false;
   bool m_sectionReceiptSuccess = false;

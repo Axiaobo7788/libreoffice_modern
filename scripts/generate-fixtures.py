@@ -88,6 +88,48 @@ for name, point, readonly in [
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Exact deletion fixture deliberately includes a same-prefix neighbour.  It
+# proves that the singular .uno:DeleteBookmark contract never degrades into
+# the distinct prefix-oriented bulk command.
+deletion_bookmark_names = {
+    1: ('LM Exact 中文 %', 3),
+    4: ('LM Exact 中文 % extended', 13),
+    8: ('LM Other α', 26),
+}
+
+def deletion_bookmark_content():
+    marked = content
+    for page, (name, _) in deletion_bookmark_names.items():
+        body = f'Architecture validation — page {page}'
+        needle = f'<text:p text:style-name="PageStart">{body}</text:p>'
+        replacement = (
+            f'<text:p text:style-name="PageStart">'
+            f'<text:bookmark-start text:name="{name}"/>{body}'
+            f'<text:bookmark-end text:name="{name}"/></text:p>')
+        if marked.count(needle) != 1:
+            raise RuntimeError(f'expected exactly one controlled page {page} heading')
+        marked = marked.replace(needle, replacement)
+    return marked
+
+protected_bookmark_settings = settings.replace(
+    '<config:config-item config:name="LoadReadonly" config:type="boolean">true</config:config-item>',
+    '<config:config-item config:name="LoadReadonly" config:type="boolean">false</config:config-item>'
+    '<config:config-item config:name="ProtectBookmarks" config:type="boolean">true</config:config-item>')
+for name, document_settings in [
+        ('bookmark deletion.odt', None),
+        ('readonly bookmark deletion.odt', settings),
+        ('protected bookmark deletion.odt', protected_bookmark_settings)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', deletion_bookmark_content())
+        if document_settings:
+            z.writestr('settings.xml', document_settings)
+        extra = ('<manifest:file-entry manifest:full-path="settings.xml" '
+                 'manifest:media-type="text/xml"/>') if document_settings else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # Latin-script formatting with explicit uniform paragraphs and a mixed selection.
 # Values are document content, not a font catalogue or a simulated native state.
 format_content = '''<?xml version="1.0" encoding="UTF-8"?>

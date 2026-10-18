@@ -126,6 +126,8 @@ enum class Message : quint16 {
   BookmarkCatalogue,
   GoToBookmark,
   BookmarkNavigationResult,
+  DeleteBookmark,
+  BookmarkDeletionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

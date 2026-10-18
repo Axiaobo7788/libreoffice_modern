@@ -489,6 +489,30 @@ LmApplicationWindow {
                     ? bookmarkDialog.navigationMessage(name, confirmation,
                                                        physicalPage) : ""
         }
+        function onBookmarkDeletionFinished(epoch, catalogueGeneration, name,
+                                            deleted, error) {
+            if (!bookmarkDialog.visible || !bookmarkDialog.deletionWaiting ||
+                    epoch !== bookmarkDialog.requestEpoch ||
+                    catalogueGeneration !== bookmarkDialog.requestCatalogueGeneration ||
+                    name !== bookmarkDialog.pendingDeletionName) return
+            bookmarkDialog.deletionWaiting = false
+            bookmarkDialog.pendingDeletionName = ""
+            bookmarkDialog.problem = error
+            bookmarkDialog.notice = deleted
+                    ? qsTr("Deleted bookmark \"%1\".").arg(name) : ""
+            if (deleted) {
+                bookmarkDialog.requestCatalogueGeneration =
+                        documentSession.bookmarkCatalogueGeneration
+                bookmarkDialog.selectedBookmarkName = ""
+                bookmarkCatalogue.currentIndex = -1
+                Qt.callLater(function() {
+                    if (bookmarkDialog.visible && bookmarkCatalogue.count > 0)
+                        bookmarkCatalogue.forceActiveFocus()
+                    else if (bookmarkDialog.visible)
+                        bookmarkInsertionCancel.forceActiveFocus()
+                })
+            }
+        }
         function onSectionInsertionFinished(epoch, requestedName, actualName,
                                             inserted, error) {
             if (!sectionDialog.visible || !sectionDialog.waiting ||
@@ -895,11 +919,13 @@ LmApplicationWindow {
         property double requestCatalogueGeneration: 0
         property bool waiting: false
         property bool navigationWaiting: false
+        property bool deletionWaiting: false
         property string pendingNavigationName: ""
+        property string pendingDeletionName: ""
         property string problem: ""
         property string notice: ""
         property string selectedBookmarkName: ""
-        readonly property bool busy: waiting || navigationWaiting
+        readonly property bool busy: waiting || navigationWaiting || deletionWaiting
         readonly property bool catalogueCurrent:
             requestEpoch === documentSession.documentEpoch &&
             requestCatalogueGeneration > 0 &&
@@ -921,7 +947,9 @@ LmApplicationWindow {
         onClosed: {
             waiting = false
             navigationWaiting = false
+            deletionWaiting = false
             pendingNavigationName = ""
+            pendingDeletionName = ""
             problem = ""
             notice = ""
             selectedBookmarkName = ""
@@ -955,6 +983,8 @@ LmApplicationWindow {
         function focusAfterBookmarkCatalogue() {
             if (bookmarkGoTo.enabled)
                 bookmarkGoTo.forceActiveFocus()
+            else if (bookmarkDelete.enabled)
+                bookmarkDelete.forceActiveFocus()
             else if (bookmarkAccept.enabled)
                 bookmarkAccept.forceActiveFocus()
             else
@@ -979,6 +1009,19 @@ LmApplicationWindow {
             if (!navigationWaiting) {
                 pendingNavigationName = ""
                 problem = documentSession.bookmarkNavigationError
+            }
+        }
+        function deleteSelectedBookmark() {
+            if (!bookmarkDelete.enabled) return
+            problem = ""
+            notice = ""
+            pendingDeletionName = selectedBookmarkName
+            deletionWaiting = documentSession.deleteBookmark(
+                    pendingDeletionName, requestCatalogueGeneration,
+                    requestEpoch)
+            if (!deletionWaiting) {
+                pendingDeletionName = ""
+                problem = documentSession.bookmarkDeletionError
             }
         }
         function navigationMessage(name, confirmation, physicalPage) {
@@ -1037,7 +1080,7 @@ LmApplicationWindow {
                     KeyNavigation.tab: bookmarkGoTo
                     Accessible.role: Accessible.List
                     Accessible.name: qsTr("Bookmarks")
-                    Accessible.description: qsTr("Existing Writer bookmarks available for navigation")
+                    Accessible.description: qsTr("Existing Writer bookmarks available for navigation and management")
                     delegate: LmButton {
                         required property string modelData
                         required property int index
@@ -1048,7 +1091,7 @@ LmApplicationWindow {
                         checked: bookmarkDialog.selectedBookmarkName === modelData
                         enabled: !bookmarkDialog.busy && bookmarkDialog.catalogueCurrent
                         Accessible.name: modelData
-                        Accessible.description: qsTr("Select this bookmark for navigation")
+                        Accessible.description: qsTr("Select this bookmark")
                         Keys.priority: Keys.BeforeItem
                         Keys.onTabPressed: function(event) {
                             if (event.modifiers & Qt.ShiftModifier)
@@ -1133,7 +1176,7 @@ LmApplicationWindow {
                 visible: bookmarkDialog.requestCatalogueGeneration > 0 &&
                          !bookmarkDialog.catalogueCurrent &&
                          bookmarkDialog.problem === ""
-                text: qsTr("The bookmark list changed. Close and reopen the dialog before navigating.")
+                text: qsTr("The bookmark list changed. Close and reopen the dialog before using it.")
                 wrapMode: Text.WordWrap
                 color: LmTheme.error
                 Accessible.name: text
@@ -1173,7 +1216,8 @@ LmApplicationWindow {
                     Accessible.name: qsTr("Go to selected bookmark")
                     Accessible.description: qsTr("Move the Writer cursor to the selected bookmark without changing the document")
                     KeyNavigation.backtab: bookmarkCatalogue
-                    KeyNavigation.tab: bookmarkAccept
+                    KeyNavigation.tab: bookmarkDelete.enabled
+                                       ? bookmarkDelete : bookmarkAccept
                     Keys.priority: Keys.BeforeItem
                     Keys.onBacktabPressed: function(event) {
                         bookmarkDialog.focusBookmarkCatalogueSelection()
@@ -1182,6 +1226,8 @@ LmApplicationWindow {
                     Keys.onTabPressed: function(event) {
                         if (event.modifiers & Qt.ShiftModifier)
                             bookmarkDialog.focusBookmarkCatalogueSelection()
+                        else if (bookmarkDelete.enabled)
+                            bookmarkDelete.forceActiveFocus()
                         else if (bookmarkAccept.enabled)
                             bookmarkAccept.forceActiveFocus()
                         else
@@ -1191,14 +1237,54 @@ LmApplicationWindow {
                     onClicked: bookmarkDialog.goToSelectedBookmark()
                 }
                 LmButton {
+                    id: bookmarkDelete
+                    objectName: "bookmarkDelete"
+                    text: qsTr("Delete")
+                    enabled: !bookmarkDialog.busy && bookmarkDialog.catalogueCurrent &&
+                             documentSession.bookmarkDeletionAvailable &&
+                             bookmarkDialog.selectedBookmarkName !== "" &&
+                             documentSession.bookmarks.indexOf(
+                                 bookmarkDialog.selectedBookmarkName) >= 0
+                    Accessible.name: qsTr("Delete selected bookmark")
+                    Accessible.description: qsTr("Delete the selected bookmark immediately without confirmation")
+                    KeyNavigation.backtab: bookmarkGoTo.enabled
+                                           ? bookmarkGoTo : bookmarkCatalogue
+                    KeyNavigation.tab: bookmarkAccept.enabled
+                                       ? bookmarkAccept : bookmarkInsertionCancel
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onBacktabPressed: function(event) {
+                        if (bookmarkGoTo.enabled)
+                            bookmarkGoTo.forceActiveFocus()
+                        else
+                            bookmarkDialog.focusBookmarkCatalogueSelection()
+                        event.accepted = true
+                    }
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier) {
+                            if (bookmarkGoTo.enabled)
+                                bookmarkGoTo.forceActiveFocus()
+                            else
+                                bookmarkDialog.focusBookmarkCatalogueSelection()
+                        } else if (bookmarkAccept.enabled) {
+                            bookmarkAccept.forceActiveFocus()
+                        } else {
+                            bookmarkInsertionCancel.forceActiveFocus()
+                        }
+                        event.accepted = true
+                    }
+                    onClicked: bookmarkDialog.deleteSelectedBookmark()
+                }
+                LmButton {
                     id: bookmarkAccept; objectName: "bookmarkInsertionAccept"; text: qsTr("Insert")
                     enabled: !bookmarkDialog.busy && bookmarkDialog.requestEpoch === documentSession.documentEpoch
                              && documentSession.bookmarkInsertionAvailable && bookmarkName.text.length > 0
                              && !bookmarkName.inputMethodComposing
                     Accessible.name: qsTr("Insert bookmark")
                     Accessible.description: qsTr("Insert the named bookmark at the current Writer selection")
-                    KeyNavigation.backtab: bookmarkGoTo.enabled
-                                           ? bookmarkGoTo : bookmarkCatalogue
+                    KeyNavigation.backtab: bookmarkDelete.enabled
+                                           ? bookmarkDelete
+                                           : bookmarkGoTo.enabled
+                                             ? bookmarkGoTo : bookmarkCatalogue
                     KeyNavigation.tab: bookmarkInsertionCancel
                     onClicked: bookmarkDialog.submit()
                 }
@@ -1209,8 +1295,10 @@ LmApplicationWindow {
                     enabled: !bookmarkDialog.busy
                     KeyNavigation.backtab: bookmarkAccept.enabled
                                            ? bookmarkAccept
-                                           : bookmarkGoTo.enabled
-                                             ? bookmarkGoTo : bookmarkCatalogue
+                                           : bookmarkDelete.enabled
+                                             ? bookmarkDelete
+                                             : bookmarkGoTo.enabled
+                                               ? bookmarkGoTo : bookmarkCatalogue
                     KeyNavigation.tab: bookmarkName
                     onClicked: bookmarkDialog.close()
                 }

@@ -168,6 +168,52 @@ QString DocumentSession::localizedTableOfContentsEditError(
     return tr("Table-of-contents edit timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedBookmarkDeletionError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "The document changed before bookmark deletion"))
+    return tr("The document changed before bookmark deletion");
+  if (message == QStringLiteral(
+                     "Bookmark deletion requires the current writable bookmark list and native document context"))
+    return tr("Bookmark deletion requires the current writable bookmark list and native document context");
+  if (message == QStringLiteral(
+                     "The bookmark list changed; choose the bookmark again"))
+    return tr("The bookmark list changed; choose the bookmark again");
+  if (message == QStringLiteral(
+                     "The selected bookmark is no longer available"))
+    return tr("The selected bookmark is no longer available");
+  if (message == QStringLiteral(
+                     "Bookmark deletion requires observable native edit history"))
+    return tr("Bookmark deletion requires observable native edit history");
+  if (message == QStringLiteral(
+                     "Bookmark deletion rejected before mutation") ||
+      message == QStringLiteral(
+                     "Bookmark deletion rejected before mutation: stale document"))
+    return tr("Bookmark deletion rejected before mutation");
+  if (message == QStringLiteral(
+                     "LibreOffice rejected bookmark deletion without changing the document"))
+    return tr("LibreOffice rejected bookmark deletion without changing the document");
+  if (message == QStringLiteral(
+                     "LibreOffice did not delete this bookmark"))
+    return tr("LibreOffice did not delete this bookmark");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm bookmark deletion; unsaved state remains protected"))
+    return tr("LibreOffice did not confirm bookmark deletion; unsaved state remains protected");
+  const QString ambiguousPrefix = QStringLiteral(
+      "LibreOffice did not confirm bookmark deletion; unsaved state remains protected (");
+  if (message.startsWith(ambiguousPrefix) && message.endsWith(u')')) {
+    return tr("LibreOffice did not confirm bookmark deletion; unsaved state remains protected (%1)")
+        .arg(message.mid(ambiguousPrefix.size(),
+                         message.size() - ambiguousPrefix.size() - 1));
+  }
+  if (message == QStringLiteral(
+                     "Bookmark deletion timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr("Bookmark deletion timed out; reopen before retrying. Unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Bookmark deletion cancelled because the document changed"))
+    return tr("Bookmark deletion cancelled because the document changed");
+  return localizedBookmarkNavigationError(message);
+}
 QString DocumentSession::localizedBookmarkNavigationError(
     const QString &message) const {
   if (message == QStringLiteral(
@@ -638,6 +684,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       emit commentNavigationFinished(epoch, ticket, id, {},
                                      m_commentNavigationError);
   });
+  m_bookmarkDeletionDeadline = new QTimer(this);
+  m_bookmarkDeletionDeadline->setSingleShot(true);
+  connect(m_bookmarkDeletionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingBookmarkDeletionIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingBookmarkDeletionGeneration;
+    const auto name = m_pendingBookmarkDeletionName;
+    const auto intent = m_pendingBookmarkDeletionIntent;
+    m_quarantinedBookmarkDeletionIntent = intent;
+    m_pendingBookmarkDeletionIntent = 0;
+    m_pendingBookmarkDeletionGeneration = 0;
+    m_pendingBookmarkDeletionName.clear();
+    m_pendingBookmarkDeletionWasDirty = false;
+    m_pendingBookmarkDeletionWasConfirmedDirty = false;
+    m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+    m_pendingBookmarkDeletionDirtyReason.clear();
+    m_bookmarkDeletionBlocked = true;
+    m_bookmarkDeletionError = m_error = localizedBookmarkDeletionError(
+        QStringLiteral(
+            "Bookmark deletion timed out; reopen before retrying. Unsaved state remains protected"));
+    // The native command may still execute after the GUI deadline. Retain or
+    // restore the edit guard, and fence the old helper until reopen establishes
+    // a fresh document epoch.
+    m_unconfirmedEdits.insert(intent);
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit bookmarkDeletionFinished(epoch, generation, name, false,
+                                  m_bookmarkDeletionError);
+  });
   m_bookmarkNavigationDeadline = new QTimer(this);
   m_bookmarkNavigationDeadline->setSingleShot(true);
   connect(m_bookmarkNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -801,6 +880,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingBookmarkNavigationGeneration;
             const auto bookmarkNavigationName =
                 m_pendingBookmarkNavigationName;
+            const auto bookmarkDeletionIntent =
+                m_pendingBookmarkDeletionIntent;
+            const auto bookmarkDeletionGeneration =
+                m_pendingBookmarkDeletionGeneration;
+            const auto bookmarkDeletionName = m_pendingBookmarkDeletionName;
+            if (bookmarkDeletionIntent)
+              m_quarantinedBookmarkDeletionIntent = bookmarkDeletionIntent;
+            m_bookmarkDeletionDeadline->stop();
+            m_pendingBookmarkDeletionIntent = 0;
+            m_pendingBookmarkDeletionGeneration = 0;
+            m_pendingBookmarkDeletionName.clear();
+            m_pendingBookmarkDeletionWasDirty = false;
+            m_pendingBookmarkDeletionWasConfirmedDirty = false;
+            m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+            m_pendingBookmarkDeletionDirtyReason.clear();
+            m_bookmarkDeletionBlocked = true;
+            m_bookmarkDeletionError = error;
             m_bookmarkNavigationDeadline->stop();
             m_bookmarkNavigationTicket = 0;
             m_pendingBookmarkNavigationGeneration = 0;
@@ -1161,6 +1257,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit bookmarkNavigationFinished(
                   epoch, bookmarkNavigationTicket, bookmarkNavigationName,
                   bookmarkNavigationGeneration, {}, 0, {}, error);
+            if (bookmarkDeletionIntent)
+              emit bookmarkDeletionFinished(epoch, bookmarkDeletionGeneration,
+                                             bookmarkDeletionName, false,
+                                             error);
             if (commentNavigationTicket)
               emit commentNavigationFinished(epoch, commentNavigationTicket,
                                               commentNavigationId, {}, error);
@@ -1276,7 +1376,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(
       m_engine, &LibreOfficeEngine::callback, this,
       [this](quint64 epoch, int type, const QByteArray &p) {
-        if (epoch == m_epoch)
+        // Once a helper is quarantined its same-epoch callbacks are late by
+        // definition. They must not confirm/clear dirty state, change the
+        // lifecycle, or otherwise rewrite the recovery boundary. Reopen
+        // establishes a fresh epoch before callbacks are accepted again.
+        if (epoch == m_epoch && !(m_recoveryRequired && !m_ready))
           handleCallback(type, p);
       },
       Qt::QueuedConnection);
@@ -1496,7 +1600,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::bookmarkCatalogue, this,
           [this](quint64 epoch, quint64 generation,
                  const QStringList &bookmarks, const QString &error) {
-            if (epoch != m_epoch || !generation ||
+            if (epoch != m_epoch || m_quarantinedBookmarkDeletionIntent ||
+                !generation ||
                 generation <= m_bookmarkCatalogueGeneration)
               return;
             bool identitiesValid = bookmarks.size() <= 16384;
@@ -1525,8 +1630,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 : tr("Malformed bookmark catalogue");
             if (!m_bookmarkCatalogueError.isEmpty()) {
               m_bookmarkNavigationBlocked = true;
+              if (!bookmarkDeletionPending())
+                m_bookmarkDeletionBlocked = true;
             } else if (!m_bookmarkNavigationTicket) {
               m_bookmarkNavigationBlocked = false;
+              if (!bookmarkDeletionPending())
+                m_bookmarkDeletionBlocked = false;
             }
             // A new catalogue generation can reflect a moved, inserted or
             // removed mark. Do not carry a prior exact-location claim across
@@ -1541,6 +1650,126 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // success or any ambiguous error quarantines the helper. If no
             // result follows, the existing deadline provides the same fence.
             emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::bookmarkDeletionResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &name,
+                 quint64 generation, bool deleted, bool mutationStarted,
+                 const QString &error) {
+            const QString malformedError = QStringLiteral(
+                "LibreOffice did not confirm bookmark deletion; unsaved state remains protected");
+            const bool explicitlyMalformed = mutationStarted && !deleted &&
+                error == malformedError;
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingBookmarkDeletionIntent ||
+                (!explicitlyMalformed &&
+                 (generation != m_pendingBookmarkDeletionGeneration ||
+                  name != m_pendingBookmarkDeletionName)))
+              return;
+            const auto requestedGeneration =
+                m_pendingBookmarkDeletionGeneration;
+            const auto requestedName = m_pendingBookmarkDeletionName;
+            const bool canonicalSafeFailure =
+                error == QStringLiteral(
+                             "The document changed before bookmark deletion") ||
+                error == QStringLiteral(
+                             "Bookmark deletion requires the current writable bookmark list and native document context") ||
+                error == QStringLiteral(
+                             "The bookmark list changed; choose the bookmark again") ||
+                error == QStringLiteral(
+                             "The selected bookmark is no longer available") ||
+                error == QStringLiteral(
+                             "Bookmark deletion requires observable native edit history") ||
+                error == QStringLiteral(
+                             "LibreOffice did not delete this bookmark") ||
+                error == QStringLiteral(
+                             "LibreOffice returned an unavailable bookmark catalogue") ||
+                error == QStringLiteral(
+                             "LibreOffice returned a malformed bookmark catalogue") ||
+                error == QStringLiteral(
+                             "LibreOffice bookmark catalogue exceeds the entry budget") ||
+                error == QStringLiteral(
+                             "LibreOffice returned a malformed bookmark identity");
+            const QString ambiguousPrefix = QStringLiteral(
+                "LibreOffice did not confirm bookmark deletion; unsaved state remains protected");
+            const bool canonicalAmbiguousFailure =
+                error == ambiguousPrefix ||
+                (error.startsWith(ambiguousPrefix + QStringLiteral(" (")) &&
+                 error.endsWith(u')'));
+            const bool successStateValid =
+                m_bookmarkCatalogueError.isEmpty() &&
+                m_bookmarkCatalogueGeneration > requestedGeneration &&
+                !m_bookmarks.contains(requestedName);
+            const bool unchangedStateValid =
+                m_bookmarkCatalogueError.isEmpty() &&
+                m_bookmarkCatalogueGeneration == requestedGeneration &&
+                m_bookmarks.contains(requestedName);
+            const bool accepted = deleted && mutationStarted &&
+                error.isEmpty() && successStateValid;
+            const bool safeUnchanged = !deleted && !mutationStarted &&
+                canonicalSafeFailure && unchangedStateValid;
+            const bool valid = error.size() <= 4096 &&
+                (accepted || safeUnchanged ||
+                 (!deleted && mutationStarted &&
+                  canonicalAmbiguousFailure));
+            const QString problem = valid
+                ? localizedBookmarkDeletionError(error)
+                : tr("Malformed bookmark deletion result");
+            const bool wasDirty = m_pendingBookmarkDeletionWasDirty;
+            const bool wasConfirmedDirty =
+                m_pendingBookmarkDeletionWasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_pendingBookmarkDeletionValidatedHistoryBoundary;
+            const QString previousDirtyReason =
+                m_pendingBookmarkDeletionDirtyReason;
+            m_bookmarkDeletionDeadline->stop();
+            m_pendingBookmarkDeletionIntent = 0;
+            m_pendingBookmarkDeletionGeneration = 0;
+            m_pendingBookmarkDeletionName.clear();
+            m_pendingBookmarkDeletionWasDirty = false;
+            m_pendingBookmarkDeletionWasConfirmedDirty = false;
+            m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+            m_pendingBookmarkDeletionDirtyReason.clear();
+            m_bookmarkDeletionError = m_error = problem;
+            if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_bookmarkDeletionBlocked = false;
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native bookmark deletion history confirms unsaved deletion";
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              // The worker proved catalogue, history and native context stayed
+              // unchanged. Restore the exact pre-reservation dirty/history
+              // boundary even when editUnchanged arrived before this result.
+              m_unconfirmedEdits.remove(intent);
+              m_bookmarkDeletionBlocked = false;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              // Any post-dispatch or malformed receipt may describe a native
+              // mutation whose terminal state is still in the helper. Keep the
+              // edit intent protected and quarantine all document use.
+              m_quarantinedBookmarkDeletionIntent = intent;
+              m_unconfirmedEdits.insert(intent);
+              m_bookmarkDeletionBlocked = true;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            emit changed();
+            emit bookmarkDeletionFinished(epoch, requestedGeneration,
+                                           requestedName, accepted, problem);
           });
   connect(m_engine, &LibreOfficeEngine::bookmarkNavigationResult, this,
           [this](quint64 epoch, quint64 ticket, const QString &name,
@@ -2785,10 +3014,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           });
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
-            if (epoch != m_epoch || !m_unconfirmedEdits.remove(intent))
+            const bool bookmarkDeletionIntent =
+                intent && intent == m_pendingBookmarkDeletionIntent;
+            if (epoch != m_epoch ||
+                intent == m_quarantinedBookmarkDeletionIntent ||
+                !m_unconfirmedEdits.remove(intent))
               return;
             const QString displayReason =
-                intent == m_pendingTableOfContentsUpdateIntent
+                bookmarkDeletionIntent
+                ? localizedBookmarkDeletionError(reason)
+                : intent == m_pendingTableOfContentsUpdateIntent
                 ? localizedTableOfContentsUpdateError(reason)
                 : intent == m_pendingTableOfContentsRemovalIntent
                 ? localizedTableOfContentsRemovalError(reason)
@@ -2807,6 +3042,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             if (intent == m_pendingBookmarkIntent)
               m_bookmarkError = m_error = reason;
+            if (bookmarkDeletionIntent)
+              m_bookmarkDeletionError = m_error = displayReason;
             if (intent == m_pendingSectionIntent)
               m_sectionError = m_error = displayReason;
             if (intent == m_pendingSectionRenameIntent)
@@ -2837,11 +3074,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsRemovalError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsEditIntent)
               m_tableOfContentsEditError = m_error = displayReason;
-            m_dirtyReason = displayReason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
             // remain protected, regardless of acknowledgment order.
-            m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+            if (bookmarkDeletionIntent) {
+              m_confirmedDirty =
+                  m_pendingBookmarkDeletionWasConfirmedDirty;
+              m_validatedHistoryBoundary =
+                  m_pendingBookmarkDeletionValidatedHistoryBoundary;
+              m_dirty = m_pendingBookmarkDeletionWasDirty ||
+                  !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = m_pendingBookmarkDeletionDirtyReason;
+            } else {
+              m_dirtyReason = displayReason;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+            }
             if (m_unconfirmedEdits.isEmpty())
               m_visualEditPending = false;
             if (!savePending())
@@ -3273,6 +3520,13 @@ void DocumentSession::resetDocument() {
   const auto interruptedBookmarkGeneration =
       m_pendingBookmarkNavigationGeneration;
   const auto interruptedBookmarkName = m_pendingBookmarkNavigationName;
+  const auto interruptedBookmarkDeletionEpoch = m_epoch;
+  const auto interruptedBookmarkDeletionIntent =
+      m_pendingBookmarkDeletionIntent;
+  const auto interruptedBookmarkDeletionGeneration =
+      m_pendingBookmarkDeletionGeneration;
+  const auto interruptedBookmarkDeletionName =
+      m_pendingBookmarkDeletionName;
   m_exportRequest = 0;
   ++m_epoch;
   ++*m_latest;
@@ -3307,6 +3561,17 @@ void DocumentSession::resetDocument() {
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
   m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
+  m_bookmarkDeletionDeadline->stop();
+  m_pendingBookmarkDeletionIntent = 0;
+  m_quarantinedBookmarkDeletionIntent = 0;
+  m_pendingBookmarkDeletionGeneration = 0;
+  m_pendingBookmarkDeletionName.clear();
+  m_bookmarkDeletionBlocked = false;
+  m_bookmarkDeletionError.clear();
+  m_pendingBookmarkDeletionWasDirty = false;
+  m_pendingBookmarkDeletionWasConfirmedDirty = false;
+  m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+  m_pendingBookmarkDeletionDirtyReason.clear();
   m_bookmarkNavigationDeadline->stop();
   m_bookmarks.clear();
   m_bookmarkCatalogueGeneration = 0;
@@ -3534,6 +3799,13 @@ void DocumentSession::resetDocument() {
         interruptedBookmarkEpoch, interruptedBookmarkTicket,
         interruptedBookmarkName, interruptedBookmarkGeneration, {}, 0, {},
         tr("Bookmark navigation cancelled because the document changed"));
+  if (interruptedBookmarkDeletionIntent)
+    emit bookmarkDeletionFinished(
+        interruptedBookmarkDeletionEpoch,
+        interruptedBookmarkDeletionGeneration,
+        interruptedBookmarkDeletionName, false,
+        localizedBookmarkDeletionError(QStringLiteral(
+            "Bookmark deletion cancelled because the document changed")));
   if (interruptedExport) emit exportedPdf(false, interruptedTarget);
 }
 DocumentSession::CommandSemantics
@@ -3788,13 +4060,20 @@ bool DocumentSession::bookmarkNavigationConflictPending() const {
   // navigation must not capture a cursor while any of them is unresolved.
   return m_visualEditPending || textCasePending() ||
       specialCharacterPending() || m_pageBreakPending || m_notePending ||
-      bookmarkInsertionPending() || sectionInsertionPending() ||
+      bookmarkInsertionPending() || bookmarkDeletionPending() ||
+      sectionInsertionPending() ||
       hyperlinkInsertionPending() || referenceInsertionPending() ||
       commentInsertionPending() || !m_pendingWrapCommand.isEmpty() ||
       m_pendingWrapIntent || !m_pendingTableCommand.isEmpty() ||
       m_pendingTableIntent;
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (bookmarkDeletionPending()) {
+    m_bookmarkDeletionError = m_error = tr(
+        "Wait for bookmark deletion to finish before another document action");
+    emit changed();
+    return;
+  }
   if (bookmarkNavigationPending()) {
     m_bookmarkNavigationError = m_error =
         tr("Wait for bookmark navigation to finish before another document action");
@@ -3945,6 +4224,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:GotoMark") {
     m_bookmarkNavigationError = m_error = tr(
         "Use the typed bookmark navigation API; raw bookmark arguments are unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:DeleteBookmark") {
+    m_bookmarkDeletionError = m_error = tr(
+        "Use the typed bookmark deletion API; raw bookmark arguments are unavailable");
     emit changed();
     return;
   }
@@ -4674,6 +4959,98 @@ bool DocumentSession::selectTableSelection(const QString &uno, quint64 expectedE
       [this, uno, text, cursor, row, column, rows, columns, generation, epoch, ticket] {
         m_engine->selectTable(uno, text, cursor, row, column, rows, columns,
                               generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::bookmarkDeletionAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      !m_bookmarkDeletionBlocked && !bookmarkDeletionPending() &&
+      !savePending() && !exportPending() && !pageNavigationPending() &&
+      !findPending() && !literalReplacePending() &&
+      !tableSelectionPending() && !commentNavigationPending() &&
+      !redlineNavigationPending() && !exclusiveDocumentOperationPending() &&
+      !bookmarkNavigationConflictPending() && m_unconfirmedEdits.isEmpty() &&
+      m_bookmarkCatalogueError.isEmpty() && m_bookmarkCatalogueGeneration &&
+      !m_bookmarks.isEmpty();
+}
+bool DocumentSession::deleteBookmark(
+    const QString &name, quint64 expectedCatalogueGeneration,
+    quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_bookmarkDeletionError = m_error =
+        localizedBookmarkDeletionError(reason);
+    emit changed();
+    return false;
+  };
+  if (!bookmarkIdentityError(name).isEmpty())
+    return reject(tr("Invalid bookmark identity"));
+  if (expectedEpoch != m_epoch || !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_bookmarkCatalogueGeneration ||
+      !bookmarkDeletionAvailable())
+    return reject(QStringLiteral(
+        "Bookmark deletion requires the current writable bookmark list and native document context"));
+  if (!m_bookmarks.contains(name))
+    return reject(QStringLiteral(
+        "The selected bookmark is no longer available"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_bookmarkCatalogueGeneration;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  // Reserve ownership before markEdited() emits changed. Reentrant UI cannot
+  // queue another deletion against the same catalogue generation.
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingBookmarkDeletionIntent = reservation;
+  m_pendingBookmarkDeletionGeneration = generation;
+  m_pendingBookmarkDeletionName = name;
+  m_pendingBookmarkDeletionWasDirty = wasDirty;
+  m_pendingBookmarkDeletionWasConfirmedDirty = wasConfirmedDirty;
+  m_pendingBookmarkDeletionValidatedHistoryBoundary = wasValidatedHistory;
+  m_pendingBookmarkDeletionDirtyReason = previousDirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch ||
+      m_pendingBookmarkDeletionIntent != reservation)
+    return false;
+  m_pendingBookmarkDeletionIntent = intent;
+  m_bookmarkDeletionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_bookmarkCatalogueGeneration ||
+      intent != m_pendingBookmarkDeletionIntent ||
+      name != m_pendingBookmarkDeletionName || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || !m_bookmarks.contains(name)) {
+    if (epoch == m_epoch && intent == m_pendingBookmarkDeletionIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingBookmarkDeletionIntent = 0;
+      m_pendingBookmarkDeletionGeneration = 0;
+      m_pendingBookmarkDeletionName.clear();
+      m_pendingBookmarkDeletionWasDirty = false;
+      m_pendingBookmarkDeletionWasConfirmedDirty = false;
+      m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+      m_pendingBookmarkDeletionDirtyReason.clear();
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      m_bookmarkDeletionError = m_error =
+          localizedBookmarkDeletionError(QStringLiteral(
+              "The document changed before bookmark deletion"));
+      emit changed();
+    }
+    return false;
+  }
+  m_bookmarkDeletionDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, name, generation, epoch, intent] {
+        m_engine->deleteBookmark(name, generation, epoch, intent);
       });
   return true;
 }
@@ -6470,6 +6847,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending() || literalReplacePending()) return;
+  if (bookmarkDeletionPending()) {
+    reject(tr("Wait for bookmark deletion to finish before PDF export"));
+    return;
+  }
   if (bookmarkNavigationPending()) {
     reject(tr("Wait for bookmark navigation to finish before PDF export"));
     return;
@@ -6537,6 +6918,12 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending() || literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (bookmarkDeletionPending()) {
+    m_error = tr("Wait for bookmark deletion to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkNavigationPending()) {
     m_error = tr("Wait for bookmark navigation to finish before saving");
     emit changed();
@@ -6609,6 +6996,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 void DocumentSession::save(const QUrl &url) {
   if (savePending() || exportPending() || literalReplacePending())
     return;
+  if (bookmarkDeletionPending()) {
+    m_error = tr("Wait for bookmark deletion to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkNavigationPending()) {
     m_error = tr("Wait for bookmark navigation to finish before saving");
     emit changed();

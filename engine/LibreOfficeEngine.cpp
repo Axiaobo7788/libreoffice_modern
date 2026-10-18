@@ -1,4 +1,5 @@
 #include "LibreOfficeEngine.h"
+#include "BookmarkActions.h"
 #include "SectionActions.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -452,6 +453,23 @@ void LibreOfficeEngine::goToBookmark(const QString &name,
        {{"name", name},
         {"generation", QVariant::fromValue(catalogueGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::deleteBookmark(const QString &name,
+                                       quint64 catalogueGeneration,
+                                       quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Bookmark deletion rejected before mutation: stale document");
+    emit bookmarkDeletionResult(
+        epoch, intent, name, catalogueGeneration, false, false,
+        "The document changed before bookmark deletion");
+    return;
+  }
+  send(Message::DeleteBookmark,
+       {{"name", name},
+        {"generation", QVariant::fromValue(catalogueGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertSection(const QString &name, const QString &text,
                                       int cursor, quint64 epoch,
@@ -1087,6 +1105,19 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(),
         p.value("confirmation").toString(), p.value("physicalPage").toInt(),
         p.value("caret").toRectF(), p.value("error").toString());
+    break;
+  case Message::BookmarkDeletionResult:
+    if (!bookmarkDeletionResultPayloadValid(p)) {
+      emit bookmarkDeletionResult(
+          epoch, p.value("intent").toULongLong(), {},
+          p.value("generation").toULongLong(), false, true,
+          "LibreOffice did not confirm bookmark deletion; unsaved state remains protected");
+      break;
+    }
+    emit bookmarkDeletionResult(
+        epoch, p.value("intent").toULongLong(), p.value("name").toString(),
+        p.value("generation").toULongLong(), p.value("deleted").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::SectionInsertionResult:
     emit sectionInsertionResult(epoch, p.value("intent").toULongLong(),

@@ -480,6 +480,332 @@ private slots:
     QSKIP("Helper suspension fault injection is Unix-specific");
 #endif
   }
+  void bookmarkDeletionAmbiguousResultQuarantinesSession_data() {
+    QTest::addColumn<bool>("deleted");
+    QTest::addColumn<bool>("mutationStarted");
+    QTest::addColumn<QString>("error");
+    QTest::addColumn<QString>("expectedProblem");
+    QTest::addColumn<bool>("injectNewerMissingCatalogue");
+    QTest::addColumn<bool>("identitylessMalformed");
+    QTest::newRow("success-without-new-catalogue")
+        << true << true << QString()
+        << QStringLiteral("Malformed bookmark deletion result") << false
+        << false;
+    QTest::newRow("post-dispatch-unconfirmed")
+        << false << true
+        << QStringLiteral(
+               "LibreOffice did not confirm bookmark deletion; unsaved state remains protected (history unavailable)")
+        << QStringLiteral(
+               "LibreOffice did not confirm bookmark deletion; unsaved state remains protected (history unavailable)")
+        << false << false;
+    QTest::newRow("unknown-safe-flag-must-not-fail-open")
+        << false << false << QStringLiteral("Arbitrary failure")
+        << QStringLiteral("Malformed bookmark deletion result") << false
+        << false;
+    QTest::newRow("safe-flag-after-newer-missing-catalogue")
+        << false << false
+        << QStringLiteral("LibreOffice did not delete this bookmark")
+        << QStringLiteral("Malformed bookmark deletion result") << true
+        << false;
+    QTest::newRow("owned-sanitized-malformed-result")
+        << false << true
+        << QStringLiteral(
+               "LibreOffice did not confirm bookmark deletion; unsaved state remains protected")
+        << QStringLiteral(
+               "LibreOffice did not confirm bookmark deletion; unsaved state remains protected")
+        << false << true;
+  }
+  void bookmarkDeletionSafeNoOpRestoresPriorDirtyBoundary_data() {
+    QTest::addColumn<bool>("dirtyBefore");
+    QTest::newRow("clean") << false;
+    QTest::newRow("confirmed-dirty") << true;
+  }
+  void bookmarkDeletionSafeNoOpRestoresPriorDirtyBoundary() {
+    QFETCH(bool, dirtyBefore);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto target = QStringLiteral("LM Last % mark");
+    const QString priorReason = dirtyBefore
+        ? QStringLiteral("Existing confirmed edit") : QString();
+    session->m_dirty = session->m_confirmedDirty = dirtyBefore;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason = priorReason;
+    const auto intent = session->markEdited();
+    session->m_pendingBookmarkDeletionIntent = intent;
+    session->m_pendingBookmarkDeletionGeneration = generation;
+    session->m_pendingBookmarkDeletionName = target;
+    session->m_pendingBookmarkDeletionWasDirty = dirtyBefore;
+    session->m_pendingBookmarkDeletionWasConfirmedDirty = dirtyBefore;
+    session->m_pendingBookmarkDeletionValidatedHistoryBoundary = true;
+    session->m_pendingBookmarkDeletionDirtyReason = priorReason;
+    session->m_bookmarkDeletionDeadline->start(60000);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkDeletionFinished);
+
+    emit session->m_engine->editUnchanged(
+        epoch, intent,
+        QStringLiteral(
+            "LibreOffice rejected bookmark deletion without changing the document"));
+    QVERIFY(session->bookmarkDeletionPending());
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->m_confirmedDirty, dirtyBefore);
+    QVERIFY(session->m_validatedHistoryBoundary);
+    QCOMPARE(session->m_dirtyReason, priorReason);
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch, intent, target, generation, false, false,
+        QStringLiteral("LibreOffice did not delete this bookmark"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("did not delete"));
+    QVERIFY(!session->bookmarkDeletionPending());
+    QVERIFY(session->ready() && !session->recoveryRequired());
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->m_confirmedDirty, dirtyBefore);
+    QVERIFY(session->m_validatedHistoryBoundary);
+    QCOMPARE(session->m_dirtyReason, priorReason);
+  }
+  void bookmarkDeletionDeadlineKeepsLateSafeNoOpQuarantined() {
+#ifdef Q_OS_UNIX
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("protected bookmark deletion.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkDeletionAvailable());
+    const auto url = session->documentUrl();
+    QFile source(url.toLocalFile());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto diskBytes = source.readAll();
+    source.close();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto target = QStringLiteral("LM Exact 中文 %");
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto cleanup = qScopeGuard([this, oldPid] {
+      if (session && session->engineProcessId() == oldPid) {
+        ::kill(oldPid, SIGCONT);
+        ::kill(oldPid, SIGKILL);
+      }
+    });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkDeletionFinished),
+        unchanged(session->m_engine, &lm::LibreOfficeEngine::editUnchanged),
+        raw(session->m_engine,
+            &lm::LibreOfficeEngine::bookmarkDeletionResult);
+
+    QVERIFY(session->deleteBookmark(target, generation, epoch));
+    const auto intent = session->m_pendingBookmarkDeletionIntent;
+    QVERIFY(intent && session->bookmarkDeletionPending());
+    session->m_bookmarkDeletionDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 1000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("timed out"));
+    const auto timeoutError = session->error();
+    QVERIFY(!session->bookmarkDeletionPending());
+    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+
+    const auto unchangedBeforeResume = unchanged.size();
+    const auto rawBeforeResume = raw.size();
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(unchanged.size() > unchangedBeforeResume, 12000);
+    QTRY_VERIFY_WITH_TIMEOUT(raw.size() > rawBeforeResume, 12000);
+    QCOMPARE(unchanged.last()[1].toULongLong(), intent);
+    QCOMPARE(raw.last()[1].toULongLong(), intent);
+    QVERIFY(!raw.last()[4].toBool());
+    QVERIFY(!raw.last()[5].toBool());
+    QVERIFY(raw.last()[6].toString().contains("did not delete"));
+    QTest::qWait(50);
+    QCOMPARE(finished.size(), 1);
+    QCOMPARE(session->error(), timeoutError);
+    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, quint64(0));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+    cleanup.dismiss();
+#else
+    QSKIP("Helper suspension fault injection is Unix-specific");
+#endif
+  }
+  void bookmarkDeletionAmbiguousResultQuarantinesSession() {
+#ifdef Q_OS_UNIX
+    QFETCH(bool, deleted);
+    QFETCH(bool, mutationStarted);
+    QFETCH(QString, error);
+    QFETCH(QString, expectedProblem);
+    QFETCH(bool, injectNewerMissingCatalogue);
+    QFETCH(bool, identitylessMalformed);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkDeletionAvailable());
+    const auto url = session->documentUrl();
+    QFile source(url.toLocalFile());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto diskBytes = source.readAll();
+    source.close();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto target = QStringLiteral("LM Last % mark");
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto cleanup = qScopeGuard([this, oldPid] {
+      if (session && session->engineProcessId() == oldPid) {
+        ::kill(oldPid, SIGCONT);
+        ::kill(oldPid, SIGKILL);
+      }
+    });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkDeletionFinished),
+        raw(session->m_engine,
+            &lm::LibreOfficeEngine::bookmarkDeletionResult),
+        saved(session.get(), &lm::DocumentSession::saved);
+
+    QVERIFY(session->deleteBookmark(target, generation, epoch));
+    const auto intent = session->m_pendingBookmarkDeletionIntent;
+    QVERIFY(intent && session->bookmarkDeletionPending());
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch - 1, intent, target, generation, true, true, {});
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch, intent + 1, target, generation, true, true, {});
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch, intent, QStringLiteral("LM First % mark"), generation, true,
+        true, {});
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch, intent, target, generation + 1, true, true, {});
+    if (identitylessMalformed) {
+      emit session->m_engine->bookmarkDeletionResult(
+          epoch - 1, intent, {}, 0, false, true, error);
+      emit session->m_engine->bookmarkDeletionResult(
+          epoch, intent + 1, {}, 0, false, true, error);
+    }
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->bookmarkDeletionPending());
+
+    if (injectNewerMissingCatalogue) {
+      auto changedNames = session->bookmarks();
+      QVERIFY(changedNames.removeOne(target));
+      emit session->m_engine->bookmarkCatalogue(
+          epoch, generation + 1, changedNames, {});
+      QTRY_COMPARE(session->bookmarkCatalogueGeneration(), generation + 1);
+      QVERIFY(!session->bookmarks().contains(target));
+    }
+
+    emit session->m_engine->bookmarkDeletionResult(
+        epoch, intent, identitylessMalformed ? QString() : target,
+        identitylessMalformed ? 0 : generation, deleted, mutationStarted,
+        error);
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QCOMPARE(finished.last()[4].toString(), expectedProblem);
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(!session->bookmarkDeletionPending() &&
+            !session->bookmarkDeletionAvailable());
+    const auto saveCount = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+
+    // The real helper request was queued before the synthetic terminal
+    // receipt. Its late result must remain ignored by the quarantined session.
+    const auto rawBeforeResume = raw.size();
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(raw.size() > rawBeforeResume, 12000);
+    QTest::qWait(50);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!session->ready() && session->dirtyStateUnknown());
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, quint64(0));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+    cleanup.dismiss();
+#else
+    QSKIP("Helper suspension fault injection is Unix-specific");
+#endif
+  }
+  void bookmarkDeletionHelperFailureIsTerminal() {
+#ifdef Q_OS_UNIX
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkDeletionAvailable());
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    const auto target = QStringLiteral("LM Last % mark");
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::bookmarkDeletionFinished);
+    QVERIFY(session->deleteBookmark(target, generation, epoch));
+    QVERIFY(session->bookmarkDeletionPending());
+    QVERIFY(::kill(oldPid, SIGKILL) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->bookmarkDeletionPending());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#else
+    QSKIP("Helper failure injection is Unix-specific");
+#endif
+  }
   void literalSearchContractBounds() {
     QVERIFY(lm::validLiteralSearch("中文 alpha")); QVERIFY(lm::validLiteralSearch(" "));
     for (const auto &text : {QString(), QString(1025, 'x'), QString("a\nb"), QString("a\rb"), QString(QChar(0)), QString(QChar(0xd800))})

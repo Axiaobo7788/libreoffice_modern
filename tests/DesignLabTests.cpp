@@ -3520,6 +3520,185 @@ private slots:
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(source), original);
   }
+  void classicBookmarkDeletionWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("language");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("mouse-en") << QString("mouse-en") << QString("en")
+                               << false;
+    QTest::newRow("keyboard-zh") << QString("keyboard-zh") << QString("zh")
+                                  << true;
+  }
+  void classicBookmarkDeletionWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(QString, language);
+    QFETCH(bool, keyboard);
+    configure(0, 1, false, false, language);
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("bookmark deletion.odt");
+    const auto source = temporary.path() + "/UI bookmark delete " + mode +
+                        " 中文.odt";
+    QVERIFY2(QFile::copy(fixture, source), qPrintable(fixture));
+    QFile sourceFile(source);
+    QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+    const auto original = sourceFile.readAll();
+    sourceFile.close();
+    QSignalSpy deleted(session.get(),
+                       &lm::DocumentSession::bookmarkDeletionFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("bookmark-delete-failure-" + mode);
+      if (auto *dialog = window->findChild<QObject *>(
+              "bookmarkInsertionDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->bookmarkDeletionAvailable());
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.insertBookmark");
+    auto *button = findItem("tool-writer.insertBookmark");
+    auto *bar = findItem("classicStandardToolbar");
+    QVERIFY(document && action && button && bar);
+    QTRY_VERIFY(action->enabled && button->isEnabled());
+    revealStandardToolbarButton(button, bar);
+    pressRenderedButton(button);
+
+    auto *dialog = window->findChild<QObject *>("bookmarkInsertionDialog");
+    auto *nameField = findItem("bookmarkInsertionName");
+    auto *list = findItem("bookmarkCatalogueList");
+    auto *goTo = findItem("bookmarkGoTo");
+    auto *deleteButton = findItem("bookmarkDelete");
+    auto *insert = findItem("bookmarkInsertionAccept");
+    QVERIFY(dialog && nameField && list && goTo && deleteButton && insert);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_COMPARE(list->property("count").toInt(), 3);
+    QVERIFY(!deleteButton->isEnabled());
+    const auto target = QStringLiteral("LM Exact 中文 %");
+    auto *first = findItem("bookmarkCatalogue-0");
+    QVERIFY(first);
+    if (keyboard) {
+      QTRY_VERIFY(nameField->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Tab);
+      QTRY_VERIFY(list->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Home);
+    } else {
+      pressRenderedButton(first);
+    }
+    QTRY_COMPARE(dialog->property("selectedBookmarkName").toString(), target);
+    QTRY_VERIFY(deleteButton->isEnabled() && goTo->isEnabled());
+    auto *deleteAccessible = QAccessible::queryAccessibleInterface(deleteButton);
+    QVERIFY(deleteAccessible);
+    QCOMPARE(deleteAccessible->text(QAccessible::Name),
+             language == "zh" ? QString::fromUtf8("删除所选书签")
+                              : QString("Delete selected bookmark"));
+    const auto description = deleteAccessible->text(QAccessible::Description);
+    QVERIFY(language == "zh"
+                ? description.contains(QString::fromUtf8("不经确认"))
+                : description.contains("without confirmation"));
+    capture("classic-bookmark-delete-before-" + mode);
+
+#ifdef Q_OS_UNIX
+    const auto helperPid = pid_t(session->engineProcessId());
+    QVERIFY(helperPid > 0 && ::kill(helperPid, SIGSTOP) == 0);
+    bool helperPaused = true;
+    const auto resumeHelper = qScopeGuard([&] {
+      if (helperPaused && session->engineProcessId() == helperPid)
+        ::kill(helperPid, SIGCONT);
+    });
+#endif
+    if (keyboard) {
+      first->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Tab);
+      QTRY_VERIFY(goTo->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Tab);
+      QTRY_VERIFY(deleteButton->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+    } else {
+      pressRenderedButton(deleteButton);
+    }
+#ifdef Q_OS_UNIX
+    QTRY_VERIFY(dialog->property("deletionWaiting").toBool());
+    QCOMPARE(dialog->property("pendingDeletionName").toString(), target);
+    QVERIFY(!goTo->isEnabled() && !deleteButton->isEnabled() &&
+            !insert->isEnabled());
+    QVERIFY(::kill(helperPid, SIGCONT) == 0);
+    helperPaused = false;
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(deleted.size(), 1, 12000);
+    QVERIFY(deleted.last()[3].toBool());
+    QVERIFY2(deleted.last()[4].toString().isEmpty(),
+             qPrintable(deleted.last()[4].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(!dialog->property("deletionWaiting").toBool());
+    QTRY_COMPARE(list->property("count").toInt(), 2);
+    QVERIFY(!session->bookmarks().contains(target));
+    QVERIFY(session->bookmarks().contains(
+        QStringLiteral("LM Exact 中文 % extended")));
+    QCOMPARE(dialog->property("requestCatalogueGeneration").toULongLong(),
+             session->bookmarkCatalogueGeneration());
+    QTRY_VERIFY(list->hasActiveFocus());
+    auto *status = findItem("bookmarkNavigationStatus");
+    QVERIFY(status && status->isVisible());
+    const auto statusText = status->property("text").toString();
+    QVERIFY(statusText.contains(target));
+    QVERIFY(language == "zh" ? statusText.contains(QString::fromUtf8("已删除"))
+                              : statusText.contains("Deleted"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-bookmark-delete-after-" + mode);
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(!session->dirty());
+    QFile after(source);
+    QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), original);
+
+    // Native read-only state disables the original Classic Bookmark entry,
+    // so the mutation dialog and its Delete action cannot be reached.  Keep
+    // navigation coverage in the typed bookmark-navigation workflow and prove
+    // this visible entry exposes the disabled state to accessibility clients.
+    const auto readonlyFixture =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("readonly bookmark deletion.odt");
+    const auto readonlySource = temporary.path() +
+        "/UI bookmark delete readonly " + mode + " 中文.odt";
+    QVERIFY2(QFile::copy(readonlyFixture, readonlySource),
+             qPrintable(readonlyFixture));
+    QFile readonlyFile(readonlySource);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyOriginal = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(!action->enabled && !button->isEnabled());
+    QVERIFY(!session->bookmarkDeletionAvailable());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(entryAccessible && entryAccessible->state().disabled);
+    QVERIFY(!dialog->property("visible").toBool());
+    QVERIFY(!session->deleteBookmark(
+        target, session->bookmarkCatalogueGeneration(),
+        session->documentEpoch()));
+    QVERIFY(!session->dirty() && !session->bookmarkDeletionPending());
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyOriginal);
+  }
   void classicSectionWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<int>("activation");

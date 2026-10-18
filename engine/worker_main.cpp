@@ -217,6 +217,16 @@ int main(int argc, char **argv) {
                 {"physicalPage", physicalPage}, {"caret", caret},
                 {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkDeletionResult,
+        &app, [&](quint64 e, quint64 intent, const QString &name,
+                  quint64 generation, bool deleted, bool mutationStarted,
+                  const QString &error) {
+          send(lm::Message::BookmarkDeletionResult, e,
+               {{"intent", QVariant::fromValue(intent)}, {"name", name},
+                {"generation", QVariant::fromValue(generation)},
+                {"deleted", deleted}, {"mutationStarted", mutationStarted},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::sectionInsertionResult,
         &app, [&](quint64 e, quint64 intent, const QString &requestedName,
                   const QString &actualName, bool inserted,
@@ -722,6 +732,12 @@ int main(int argc, char **argv) {
                     data.value("name").toString(),
                     data.value("generation").toULongLong(), e,
                     data.value("ticket").toULongLong());
+                break;
+              case Message::DeleteBookmark:
+                worker->deleteBookmark(
+                    data.value("name").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::InsertSection:
                 worker->insertSection(data.value("name").toString(),

@@ -77,6 +77,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool bookmarkInsertionAvailable READ bookmarkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool bookmarkInsertionPending READ bookmarkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString bookmarkInsertionError READ bookmarkInsertionError NOTIFY changed)
+  Q_PROPERTY(bool bookmarkDeletionAvailable READ bookmarkDeletionAvailable NOTIFY changed)
+  Q_PROPERTY(bool bookmarkDeletionPending READ bookmarkDeletionPending NOTIFY changed)
+  Q_PROPERTY(QString bookmarkDeletionError READ bookmarkDeletionError NOTIFY changed)
   Q_PROPERTY(QStringList bookmarks READ bookmarks NOTIFY changed)
   Q_PROPERTY(quint64 bookmarkCatalogueGeneration READ bookmarkCatalogueGeneration NOTIFY changed)
   Q_PROPERTY(QString bookmarkCatalogueError READ bookmarkCatalogueError NOTIFY changed)
@@ -472,6 +475,9 @@ public:
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
+  Q_INVOKABLE bool deleteBookmark(const QString &name,
+                                  quint64 expectedCatalogueGeneration,
+                                  quint64 expectedEpoch);
   Q_INVOKABLE bool goToBookmark(const QString &name,
                                 quint64 expectedCatalogueGeneration,
                                 quint64 expectedEpoch);
@@ -563,6 +569,11 @@ public:
   }
   bool bookmarkInsertionPending() const { return m_bookmarkPending; }
   QString bookmarkInsertionError() const { return m_bookmarkError; }
+  bool bookmarkDeletionAvailable() const;
+  bool bookmarkDeletionPending() const {
+    return m_pendingBookmarkDeletionIntent != 0;
+  }
+  QString bookmarkDeletionError() const { return m_bookmarkDeletionError; }
   QStringList bookmarks() const {
     return m_ready ? m_bookmarks : QStringList();
   }
@@ -759,7 +770,8 @@ public:
         trackedChangesVisibilityPending() || formattingMarksPending();
   }
   bool exclusiveDocumentOperationPending() const {
-    return bookmarkNavigationPending() || reviewOperationPending() ||
+    return bookmarkNavigationPending() || bookmarkDeletionPending() ||
+        reviewOperationPending() ||
         tableOfContentsPending() ||
         tableOfContentsUpdatePending() || tableOfContentsRemovalPending() ||
         tableOfContentsEditPending() || sectionRenamePending() ||
@@ -894,6 +906,8 @@ signals:
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
                                  QString error);
+  void bookmarkDeletionFinished(quint64 epoch, quint64 catalogueGeneration,
+                                QString name, bool deleted, QString error);
   void bookmarkNavigationFinished(quint64 epoch, quint64 ticket,
                                   QString name, quint64 catalogueGeneration,
                                   QString confirmation, int physicalPage,
@@ -1090,6 +1104,17 @@ private:
   QStringList m_bookmarks;
   quint64 m_bookmarkCatalogueGeneration = 0;
   QString m_bookmarkCatalogueError;
+  quint64 m_pendingBookmarkDeletionIntent = 0;
+  quint64 m_quarantinedBookmarkDeletionIntent = 0;
+  quint64 m_pendingBookmarkDeletionGeneration = 0;
+  QString m_pendingBookmarkDeletionName;
+  bool m_bookmarkDeletionBlocked = false;
+  QString m_bookmarkDeletionError;
+  bool m_pendingBookmarkDeletionWasDirty = false;
+  bool m_pendingBookmarkDeletionWasConfirmedDirty = false;
+  bool m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
+  QString m_pendingBookmarkDeletionDirtyReason;
+  QTimer *m_bookmarkDeletionDeadline = nullptr;
   quint64 m_nextBookmarkNavigationTicket = 0;
   quint64 m_bookmarkNavigationTicket = 0;
   quint64 m_pendingBookmarkNavigationGeneration = 0;
@@ -1163,6 +1188,7 @@ private:
   QString localizedTableOfContentsUpdateError(const QString &message) const;
   QString localizedTableOfContentsRemovalError(const QString &message) const;
   QString localizedTableOfContentsEditError(const QString &message) const;
+  QString localizedBookmarkDeletionError(const QString &message) const;
   QString localizedBookmarkNavigationError(const QString &message) const;
   QString localizedSectionRenameError(const QString &message) const;
   QString localizedSectionRemovalError(const QString &message) const;

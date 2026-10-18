@@ -39,6 +39,12 @@ QByteArray bookmarkArguments(const QString &name) {
       .toJson(QJsonDocument::Compact);
 }
 
+QByteArray deleteBookmarkArguments(const QString &name) {
+  return QJsonDocument(QJsonObject{
+      {"Bookmark", QJsonObject{{"type", "string"}, {"value", name}}}})
+      .toJson(QJsonDocument::Compact);
+}
+
 QByteArray goToBookmarkArguments(const QString &name) {
   return QJsonDocument(QJsonObject{
       {"GotoMark", QJsonObject{{"type", "string"}, {"value", name}}}})
@@ -94,6 +100,37 @@ BookmarkCatalogue parseBookmarkCatalogue(const QByteArray &payload) {
     result.names.append(name.toString());
   }
   return result;
+}
+
+bool bookmarkDeletionResultPayloadValid(const QVariantMap &payload) {
+  return payload.value("intent").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("name").metaType() == QMetaType::fromType<QString>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("deleted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+}
+
+BookmarkDeletionOutcome classifyBookmarkDeletion(
+    const QStringList &before, const QStringList &after, const QString &name,
+    int undoBefore, int redoBefore, int undoAfter, int redoAfter,
+    bool receiptObserved) {
+  auto expected = before;
+  const bool uniqueTarget = expected.removeOne(name) &&
+      !expected.contains(name);
+  BookmarkDeletionOutcome outcome;
+  outcome.deleted = uniqueTarget && after == expected && undoBefore >= 0 &&
+      undoAfter == undoBefore + 1 && redoAfter == 0;
+  // A catalogue/history snapshot taken by the deadline is not a terminal
+  // no-op proof: without the command receipt, the queued native mutation may
+  // still arrive late. Successful exact mutation has its own stronger proof.
+  outcome.unchanged = !outcome.deleted && receiptObserved && after == before &&
+      undoBefore >= 0 && redoBefore >= 0 && undoAfter == undoBefore &&
+      redoAfter == redoBefore;
+  return outcome;
 }
 
 CurrentBookmark parseCurrentBookmark(const QByteArray &payload) {

@@ -169,6 +169,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishBookmarkNavigation(
         "Bookmark navigation timed out; reopen before retrying");
   });
+  m_bookmarkDeletionDeadline = new QTimer(this);
+  m_bookmarkDeletionDeadline->setSingleShot(true);
+  connect(m_bookmarkDeletionDeadline, &QTimer::timeout, this, [this] {
+    finishBookmarkDeletion(
+        "Bookmark deletion timed out; unsaved state remains protected");
+  });
   m_textCaseDeadline = new QTimer(this);
   m_textCaseDeadline->setSingleShot(true);
   connect(m_textCaseDeadline, &QTimer::timeout, this, [this] {
@@ -643,6 +649,28 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               if (worker->m_epoch == epoch &&
                   worker->m_bookmarkNavigationTicket == ticket)
                 worker->finishBookmarkNavigation();
+            });
+          });
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_bookmarkDeletionIntent &&
+      !c->engine->m_bookmarkDeletionReceiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:DeleteBookmark") {
+      // Writer 25.8.3.2 reports success=false/wasModified=false for both an
+      // exact deletion and every verified no-op boundary. The receipt only
+      // orders the postcondition query; catalogue and history prove outcome.
+      c->engine->m_bookmarkDeletionReceiptObserved = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_bookmarkDeletionIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_bookmarkDeletionIntent == intent)
+                worker->finishBookmarkDeletion();
             });
           });
     }
@@ -2395,6 +2423,12 @@ void LibreOfficeWorker::close() {
   m_bookmarkNavigationCaretBefore = {};
   m_bookmarkNavigationUndoBefore = m_bookmarkNavigationRedoBefore = -1;
   m_bookmarkNavigationReceiptObserved = false;
+  m_bookmarkDeletionDeadline->stop();
+  m_bookmarkDeletionIntent = m_bookmarkDeletionGeneration = 0;
+  m_bookmarkDeletionName.clear();
+  m_bookmarkDeletionCatalogueBefore.clear();
+  m_bookmarkDeletionUndoBefore = m_bookmarkDeletionRedoBefore = -1;
+  m_bookmarkDeletionReceiptObserved = false;
   m_sectionEnabled = m_sectionReceiptPending = m_sectionReceiptSuccess = false;
   m_pendingSectionName.clear(); m_actualSectionName.clear();
   m_sectionIntent = 0;
@@ -2782,6 +2816,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Bookmark navigation requires the typed bookmark API");
     return;
   }
+  if (uno == ".uno:DeleteBookmark") {
+    emit editUnchanged(m_epoch, intent,
+                       "Bookmark deletion requires the typed bookmark API");
+    return;
+  }
   if (uno == ".uno:InsertSection") {
     emit editUnchanged(m_epoch, intent,
                        "Section insertion requires the typed section API");
@@ -2883,7 +2922,8 @@ void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expec
   if (const auto error = bookmarkNameError(name); !error.isEmpty()) {
     reject(error); return;
   }
-  if (!m_bookmarkEnabled || !m_imageViewWritable || m_bookmarkIntent) {
+  if (!m_bookmarkEnabled || !m_imageViewWritable || m_bookmarkIntent ||
+      m_bookmarkDeletionIntent) {
     reject("Bookmark insertion is unavailable in the current native context"); return;
   }
   if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
@@ -2976,7 +3016,7 @@ void LibreOfficeWorker::scheduleBookmarkCatalogueRefresh() {
 }
 
 bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
-  return m_bookmarkIntent || m_pageTicket || m_searchTicket ||
+  return m_bookmarkIntent || m_bookmarkDeletionIntent || m_pageTicket ||
       m_literalReplaceIntent || m_tableSelectionTicket ||
       m_commentNavigationTicket || m_redlineNavigationTicket || m_composing ||
       m_noteIntent || m_sectionIntent || m_sectionRenameIntent ||
@@ -3144,6 +3184,132 @@ void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
       error);
   if (refreshCatalogueAfterResult)
     refreshBookmarkCatalogue();
+}
+
+void LibreOfficeWorker::deleteBookmark(const QString &name,
+                                       quint64 catalogueGeneration,
+                                       quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Bookmark deletion rejected before mutation");
+    emit bookmarkDeletionResult(epoch, intent, name, catalogueGeneration,
+                                false, false, reason);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !intent || !catalogueGeneration ||
+      catalogueGeneration != m_bookmarkCatalogueGeneration ||
+      !m_imageViewWritable || !bookmarkIdentityError(name).isEmpty() ||
+      m_bookmarkDeletionIntent || m_bookmarkNavigationTicket ||
+      bookmarkNavigationConflictPending()) {
+    reject("Bookmark deletion requires the current writable bookmark list and native document context");
+    return;
+  }
+
+  const auto current = parseBookmarkCatalogue(commandCatalogue(
+      document, bookmarkCatalogueCommand().constData()));
+  if (!current.error.isEmpty()) {
+    reject(current.error);
+    return;
+  }
+  if (current.names != m_bookmarkCatalogue) {
+    reject("The bookmark list changed; choose the bookmark again");
+    refreshBookmarkCatalogue();
+    return;
+  }
+  if (!current.names.contains(name)) {
+    reject("The selected bookmark is no longer available");
+    return;
+  }
+
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Bookmark deletion requires observable native edit history");
+    return;
+  }
+
+  m_bookmarkDeletionIntent = intent;
+  m_bookmarkDeletionName = name;
+  m_bookmarkDeletionGeneration = catalogueGeneration;
+  m_bookmarkDeletionCatalogueBefore = current.names;
+  m_bookmarkDeletionUndoBefore = undoBefore;
+  m_bookmarkDeletionRedoBefore = redoBefore;
+  m_bookmarkDeletionReceiptObserved = false;
+  m_bookmarkDeletionDeadline->start(10000);
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  const auto arguments = deleteBookmarkArguments(name);
+  document->pClass->postUnoCommand(document, ".uno:DeleteBookmark",
+                                   arguments.constData(), true);
+}
+
+void LibreOfficeWorker::finishBookmarkDeletion(const QString &failure) {
+  if (!m_bookmarkDeletionIntent)
+    return;
+
+  m_bookmarkDeletionDeadline->stop();
+  auto *document = m_document.get();
+  const auto epoch = m_epoch;
+  const auto intent = m_bookmarkDeletionIntent;
+  const auto name = m_bookmarkDeletionName;
+  const auto generation = m_bookmarkDeletionGeneration;
+  QString error = failure;
+  BookmarkCatalogue current;
+  int undoAfter = -1;
+  int redoAfter = -1;
+  if (document) {
+    current = parseBookmarkCatalogue(commandCatalogue(
+        document, bookmarkCatalogueCommand().constData()));
+    undoAfter = historyCount(false);
+    redoAfter = historyCount(true);
+  } else {
+    current.error =
+        "Bookmark context disappeared; unsaved state remains protected";
+  }
+
+  BookmarkDeletionOutcome outcome;
+  if (document && current.error.isEmpty())
+    outcome = classifyBookmarkDeletion(
+        m_bookmarkDeletionCatalogueBefore, current.names, name,
+        m_bookmarkDeletionUndoBefore, m_bookmarkDeletionRedoBefore,
+        undoAfter, redoAfter, m_bookmarkDeletionReceiptObserved);
+  const bool deleted = outcome.deleted;
+  const bool unchanged = outcome.unchanged;
+
+  if (deleted) {
+    error.clear();
+    // Publish the authoritative post-delete catalogue first. The terminal
+    // result retains the request generation, while UI handlers can already
+    // observe this incremented generation and exact remaining identity list.
+    m_bookmarkCatalogue = current.names;
+    ++m_bookmarkCatalogueGeneration;
+    emit bookmarkCatalogue(epoch, m_bookmarkCatalogueGeneration,
+                           m_bookmarkCatalogue, {});
+  } else if (unchanged) {
+    error = "LibreOffice did not delete this bookmark";
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice rejected bookmark deletion without changing the document");
+  } else {
+    error = QString(
+        "LibreOffice did not confirm bookmark deletion; unsaved state remains protected "
+        "(receipt=%1 target=%2 catalogue=%3 undo=%4->%5 redo=%6->%7)")
+        .arg(m_bookmarkDeletionReceiptObserved)
+        .arg(name)
+        .arg(current.error.isEmpty() ? QStringLiteral("changed")
+                                     : current.error)
+        .arg(m_bookmarkDeletionUndoBefore).arg(undoAfter)
+        .arg(m_bookmarkDeletionRedoBefore).arg(redoAfter);
+  }
+
+  const bool mutationStarted = deleted || !unchanged;
+  m_bookmarkDeletionIntent = m_bookmarkDeletionGeneration = 0;
+  m_bookmarkDeletionName.clear();
+  m_bookmarkDeletionCatalogueBefore.clear();
+  m_bookmarkDeletionUndoBefore = m_bookmarkDeletionRedoBefore = -1;
+  m_bookmarkDeletionReceiptObserved = false;
+  emit bookmarkDeletionResult(epoch, intent, name, generation, deleted,
+                              mutationStarted, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::insertSection(const QString &name,
                                       const QString &expected, int cursor,

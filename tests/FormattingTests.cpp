@@ -1447,6 +1447,15 @@ private slots:
     QCOMPARE(arguments.value("Bookmark").toObject().value("type"), QJsonValue("string"));
     QCOMPARE(arguments.value("Bookmark").toObject().value("value"),
              QJsonValue(QStringLiteral("LM_Bookmark_中文")));
+    const auto deletionArguments = QJsonDocument::fromJson(
+        deleteBookmarkArguments(
+            QStringLiteral("Existing /,@; bookmark % 中文")))
+                                       .object();
+    QCOMPARE(deletionArguments.size(), 1);
+    QCOMPARE(deletionArguments.value("Bookmark").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(deletionArguments.value("Bookmark").toObject().value("value"),
+             QJsonValue(QStringLiteral("Existing /,@; bookmark % 中文")));
     const auto navigationArguments = QJsonDocument::fromJson(
         goToBookmarkArguments(
             QStringLiteral("Existing /,@; bookmark % 中文")))
@@ -1473,6 +1482,37 @@ private slots:
     QVERIFY(!parseBookmarkCatalogue(
                  QByteArray(MaximumBookmarkCatalogueBytes + 1, 'x'))
                  .error.isEmpty());
+
+    const QString target = QStringLiteral("LM Exact 中文 %");
+    const QStringList before{target, target + QStringLiteral(" extended"),
+                             QStringLiteral("LM Other α")};
+    auto after = before;
+    QVERIFY(after.removeOne(target));
+    auto outcome = classifyBookmarkDeletion(before, after, target,
+                                             0, 0, 1, 0, false);
+    QVERIFY(outcome.deleted);
+    QVERIFY(!outcome.unchanged);
+    outcome = classifyBookmarkDeletion(before, before, target,
+                                        0, 0, 0, 0, true);
+    QVERIFY(!outcome.deleted);
+    QVERIFY(outcome.unchanged);
+    // A deadline snapshot without the native receipt cannot clear the edit
+    // intent because the queued command could still execute after timeout.
+    outcome = classifyBookmarkDeletion(before, before, target,
+                                        0, 0, 0, 0, false);
+    QVERIFY(!outcome.deleted);
+    QVERIFY(!outcome.unchanged);
+    const QVariantMap resultPayload{
+        {"intent", QVariant::fromValue(quint64(7))},
+        {"name", target},
+        {"generation", QVariant::fromValue(quint64(3))},
+        {"deleted", true},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(bookmarkDeletionResultPayloadValid(resultPayload));
+    auto malformedResult = resultPayload;
+    malformedResult.remove("mutationStarted");
+    QVERIFY(!bookmarkDeletionResultPayloadValid(malformedResult));
 
     auto current = parseCurrentBookmark(
         R"({"bookmark":{"name":"Existing /,@; bookmark % 中文"}})");
@@ -3183,6 +3223,168 @@ private slots:
     QCOMPARE(readonlyFinished.last()[4].toString(),
              QStringLiteral("idempotent-unconfirmed"));
     QVERIFY(!session->dirty());
+    session->close(true);
+    QCOMPARE(bytes(owned), readonlyBytes);
+  }
+  void bookmarkDeletionWorkflow() {
+    const QString target = QStringLiteral("LM Exact 中文 %");
+    const QString neighbor = target + QStringLiteral(" extended");
+    const QString unrelated = QStringLiteral("LM Other α");
+    const QStringList baselineNames{target, neighbor, unrelated};
+    const QStringList deletedNames{neighbor, unrelated};
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto waitForNames = [&](const QStringList &expected) {
+      QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks(), expected, 10000);
+      QVERIFY2(session->bookmarkCatalogueError().isEmpty(),
+               qPrintable(session->bookmarkCatalogueError()));
+    };
+    const auto openFixture = [&](const QString &fixtureName,
+                                 const QString &ownedName) {
+      const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                               .dir().filePath(fixtureName);
+      const auto destination = work.path() + "/" + ownedName;
+      QVERIFY2(QFile::copy(fixture, destination), qPrintable(fixture));
+      owned = destination;
+      session->open(QUrl::fromLocalFile(owned), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      waitForNames(baselineNames);
+    };
+
+    open("bookmark deletion.odt");
+    waitForNames(baselineNames);
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(session->bookmarkDeletionAvailable());
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::bookmarkDeletionFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/bookmark-delete-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+      if (const auto evidence =
+              qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->bookmarkCatalogueGeneration();
+    QVERIFY(generation > 0);
+    QVERIFY(!session->deleteBookmark(target, generation, epoch - 1));
+    QVERIFY(!session->deleteBookmark(target, generation - 1, epoch));
+    QVERIFY(!session->deleteBookmark(QStringLiteral("missing"), generation,
+                                     epoch));
+    session->command(".uno:DeleteBookmark",
+                     lm::deleteBookmarkArguments(target));
+    QVERIFY(!session->dirty() && !session->bookmarkDeletionPending());
+
+    const auto receiptCount = results.size();
+    QVERIFY(session->deleteBookmark(target, generation, epoch));
+    QVERIFY(session->bookmarkDeletionPending() && session->dirty());
+    QVERIFY(!session->deleteBookmark(neighbor, generation, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toULongLong(), generation);
+    QCOMPARE(finished.last()[2].toString(), target);
+    QVERIFY(finished.last()[3].toBool());
+    QVERIFY2(finished.last()[4].toString().isEmpty(),
+             qPrintable(finished.last()[4].toString()));
+    waitForNames(deletedNames);
+    QVERIFY(session->bookmarkCatalogueGeneration() > generation);
+    QVERIFY(!session->bookmarkDeletionPending());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > receiptCount, 10000);
+    const auto receipt =
+        QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(".uno:DeleteBookmark"));
+    // Writer 25.8.3.2 uses a void receipt even for a successful deletion.
+    QCOMPARE(receipt.value("success"), QJsonValue(false));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(!commands->get("edit.redo")->enabled);
+    savePhase("deleted");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    waitForNames(baselineNames);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                commands->get("edit.redo")->enabled);
+    savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    waitForNames(deletedNames);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+    savePhase("redo");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    waitForNames(deletedNames);
+    QVERIFY(!session->dirty());
+    savePhase("reopened");
+
+    QProcess oracle;
+    QStringList oracleArgs{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_bookmark_deletion.py"),
+        target, neighbor, unrelated};
+    oracleArgs.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), oracleArgs);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    openFixture("protected bookmark deletion.odt",
+                "protected bookmark deletion owned.odt");
+    const auto protectedBytes = bytes(owned);
+    const auto protectedGeneration = session->bookmarkCatalogueGeneration();
+    // The catalogue can arrive before Writer's asynchronous EditDoc state.
+    // Prove the protected fixture is writable before expecting the typed
+    // mutation gate; an immediate availability assertion is timing-dependent.
+    QTRY_COMPARE_WITH_TIMEOUT(states.value(".uno:EditDoc"), QString("true"),
+                              10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->bookmarkDeletionAvailable(), 10000);
+    const auto protectedCount = finished.size();
+    QVERIFY(session->deleteBookmark(target, protectedGeneration,
+                                    session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), protectedCount + 1, 12000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("did not delete"));
+    waitForNames(baselineNames);
+    QCOMPARE(session->bookmarkCatalogueGeneration(), protectedGeneration);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QCOMPARE(bytes(owned), protectedBytes);
+
+    openFixture("readonly bookmark deletion.odt",
+                "readonly bookmark deletion owned.odt");
+    const auto readonlyBytes = bytes(owned);
+    QVERIFY(session->readOnly());
+    QVERIFY(!session->bookmarkDeletionAvailable());
+    QVERIFY(!session->deleteBookmark(target,
+                                     session->bookmarkCatalogueGeneration(),
+                                     session->documentEpoch()));
+    session->command(".uno:DeleteBookmark",
+                     lm::deleteBookmarkArguments(target));
+    QVERIFY(!session->dirty() && !session->bookmarkDeletionPending());
+    waitForNames(baselineNames);
     session->close(true);
     QCOMPARE(bytes(owned), readonlyBytes);
   }
