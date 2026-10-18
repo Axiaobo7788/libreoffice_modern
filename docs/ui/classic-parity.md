@@ -1482,13 +1482,13 @@ LibreOffice 统计翻译。
 普通文档、Ctrl+A 选区和 native readonly 都返回真实统计；Undo/Redo、dirty 和文件字节保持
 不变。应用层防护 stale/late result、deadline、helper disconnect/restart 和异常 native history mutation；
 raw `.uno:WordCountDialog` 不能绕过 typed API。测试同步 source
-`efd8a3addb6caf8c7526cd32eb0656d766d3bb24` 的 qualified DPR1/DPR2 Design Lab 各 **149/149**、
-各 692 captures、report 零 QML warning。product source 的 registered CTest **25/26** 只有 Design Lab
-suite 失败，其中同时保留已登记 PARKED/HUMAN Save As，并暴露 Sort 测试在 native table
-context ready 前发送 SelectTable。未改产品，加入真实 readiness barrier 后 Sort 与 Word Count 在两档完整 qualified
-矩阵均通过；原始失败日志继续保留。ignored evidence 索引为
+`efd8a3addb6caf8c7526cd32eb0656d766d3bb24` 的 registered CTest **25/26**，Writer Formatting
+**123/123**、Logic Hardening **71/71**；唯一失败仍为已登记的 Save As picker。完整 DPR1 Design Lab
+**149/150**、693 captures，排除且只排除该 picker 的 DPR2 **149/149**、692 captures，两份 report
+零 QML warning；Word Count 两档针对性各 **3/3**、各 4 图。测试同步前的 Sort 竞态负证据继续保留；
+未改产品，加入真实 readiness barrier 后 Sort 与 Word Count 均通过。ignored evidence 索引为
 `.local/word-count-feature-2026-10-19/exact-efd8a3a/verification.json`（SHA256
-`417b7a0a2ebcc5644a7f868e28964cd832c5900bd1766cf8dc9047aa8791c5c7`）。
+`ed2b713130e47bba6a5299fb61715abb6f0068573d09ba2f274220ed295827ce`）。
 
 这是请求时 snapshot，不宣称复制了官方 modeless dialog 打开期间的 live refresh、每个 locale 或
 VCL pixel parity。这些保持 **DEFERRED / PARTIAL**，不阻塞普通文档统计 bounded v1。

@@ -22,25 +22,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0`；测试同步 source：
-`efd8a3addb6caf8c7526cd32eb0656d766d3bb24`；helper 生命周期安全提交仍为
+最新验证应用 source：`efd8a3addb6caf8c7526cd32eb0656d766d3bb24`；产品实现 source：
+`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0`；helper 生命周期安全提交仍为
 `ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer Word Count bounded native
 snapshot v1：typed API 只在当前 document epoch/text-context generation 上请求固定 25.8.3.2
 `WordCountDialog`，保留 LibreOffice 原生 localized labels/display-formatted counts，不解析
 `.uno:StateWordCount` 句子。原 `Tools > Word Count...` 入口、palette、mouse/keyboard/focus/
 Accessible、readonly、dirty/history 不变、stale/late/deadline 和 helper disconnect/restart 已闭合。
 
-product source 的 targeted Logic 和完整 Logic Hardening 通过；注册 strong gate 为 **25/26 suites**，
-Design Lab 保留已登记 PARKED/HUMAN Save As picker，并暴露 Sort 测试在 native table
-context ready 前发送 SelectTable 的 synchronization 缺口。未改产品行为，测试加入真实
-`tableSelectionAvailable` barrier 后，exact validation source 的 qualified DPR1/DPR2 Design Lab 各
-**149/149**、各 692 captures、report 零 QML warning；Word Count 两档针对性各 **3/3**、各 4 图。
-raw `libcurl` version warning、原 `DelegateModel::cancel`/cleanup warning、首次 Sort 失败与 Save As
-负证据均保留，不宣称 warning-free。
+product source 的 targeted Logic 和完整 Logic Hardening 通过；Sort 测试曾在 native table context ready
+前发送 SelectTable，未改产品行为，测试加入真实 `tableSelectionAvailable` barrier。exact validation
+source 的注册 strong gate 为 **25/26 suites**（1528.76s），Writer Formatting **123/123**、Logic
+Hardening **71/71**；唯一失败仍是已登记 PARKED/HUMAN Save As picker。完整 DPR1 Design Lab
+**149/150**、693 captures，排除且只排除同一 picker 的 DPR2 **149/149**、692 captures，两份 report
+均为零 QML warning；Word Count 两档针对性各 **3/3**、各 4 图。raw `libcurl` version warning、原
+`DelegateModel::cancel`/cleanup warning、首次 Sort 失败与 Save As 负证据均保留，不宣称 warning-free。
 
 最新验证记录：
 `.local/word-count-feature-2026-10-19/exact-efd8a3a/verification.json`（SHA256
-`417b7a0a2ebcc5644a7f868e28964cd832c5900bd1766cf8dc9047aa8791c5c7`）。官方 modeless dialog
+`ed2b713130e47bba6a5299fb61715abb6f0068573d09ba2f274220ed295827ce`）。官方 modeless dialog
 打开期间 live refresh、全 locale/Classic pixel parity 与完整 Writer 继续
 **PARTIAL / DEFERRED**；远端 exact-head CI 在 push 前 **NOT RUN**。
 
