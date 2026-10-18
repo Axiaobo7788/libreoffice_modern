@@ -22,27 +22,29 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`efd8a3addb6caf8c7526cd32eb0656d766d3bb24`；产品实现 source：
-`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0`；helper 生命周期安全提交仍为
-`ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer Word Count bounded native
-snapshot v1：typed API 只在当前 document epoch/text-context generation 上请求固定 25.8.3.2
-`WordCountDialog`，保留 LibreOffice 原生 localized labels/display-formatted counts，不解析
-`.uno:StateWordCount` 句子。原 `Tools > Word Count...` 入口、palette、mouse/keyboard/focus/
-Accessible、readonly、dirty/history 不变、stale/late/deadline 和 helper disconnect/restart 已闭合。
+最新验证应用 source：`70120369d16c749f0ae120452083f4033a6eff98`；产品实现 source：
+`c0c10600dd4ce7c796456465a61a36f9e45447c1`；helper 生命周期安全提交仍为
+`ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer Document Properties
+Description / Keywords bounded v1：原 File > Properties 入口只通过 typed API 打开固定 25.8.3.2
+`DocumentPropertiesDialog`，以原生对话框回读当前 Title、Subject、Keywords、Description；Qt 只允许修改
+Keywords 与 Description，Title/Subject 在缺少公开写入契约时保持只读说明。raw metadata UNO、过期
+epoch/context、readonly、helper loss、超时以及保存/导出重叠均 fail closed；成功必须由写后原生回读、
+Title/Subject 不变与 Undo/Redo history 不变共同确认。
 
-product source 的 targeted Logic 和完整 Logic Hardening 通过；Sort 测试曾在 native table context ready
-前发送 SelectTable，未改产品行为，测试加入真实 `tableSelectionAvailable` barrier。exact validation
-source 的注册 strong gate 为 **25/26 suites**（1528.76s），Writer Formatting **123/123**、Logic
-Hardening **71/71**；唯一失败仍是已登记 PARKED/HUMAN Save As picker。完整 DPR1 Design Lab
-**149/150**、693 captures，排除且只排除同一 picker 的 DPR2 **149/149**、692 captures，两份 report
-均为零 QML warning；Word Count 两档针对性各 **3/3**、各 4 图。raw `libcurl` version warning、原
-`DelegateModel::cancel`/cleanup warning、首次 Sort 失败与 Save As 负证据均保留，不宣称 warning-free。
+内容等同候选的 registered strong gate 中 25 个非 Design Lab suite 全部通过，Writer Formatting 与 Logic
+Hardening 通过；完整 Design Lab 在旧 480 秒聚合 watchdog 下仍在推进并被终止，单独运行在 454.36 秒完成
+**150/151**，唯一失败是长期 PARKED/HUMAN Save As picker。watchdog 只提高到 600 秒，未改变任何产品请求
+deadline、断言、resource lock 或环境。commit 后 exact-source Logic **4/4**、真实 Writer **3/3**、
+DPR1/DPR2 UI 各 **3/3**，两档 report 均零 QML warning；实际截图已检查无裁剪/溢出并验证运行时
+English/zh_CN 与 readonly。helper-kill 路径仍保留 resource-shutdown warning，首次缺少 runtime 的无效定向
+运行、cached EditDoc race 和并发 gate 的一次 TOC initial-ready 失败均保留为 negative evidence，不宣称
+warning-free。
 
 最新验证记录：
-`.local/word-count-feature-2026-10-19/exact-efd8a3a/verification.json`（SHA256
-`ed2b713130e47bba6a5299fb61715abb6f0068573d09ba2f274220ed295827ce`）。官方 modeless dialog
-打开期间 live refresh、全 locale/Classic pixel parity 与完整 Writer 继续
-**PARTIAL / DEFERRED**；远端 exact-head CI 在 push 前 **NOT RUN**。
+`.local/document-properties-feature-2026-10-19/exact-7012036/verification.json`（SHA256
+`6048fa7b586787ed65998638031fe030b0388d95cdf45408c52f97323e6d9faa`）。Title/Subject/custom properties、
+完整原生 tabs、任意 metadata 和 Classic pixel parity 继续 **PARTIAL / PARKED / NOT RUN**；远端
+exact-head CI 在 push 前 **NOT RUN**。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -471,11 +473,21 @@ identity、可写/readonly、空白 paint、clean teardown 与两次错误 teard
 public 25.8-compatible LOK 暴露官方 issue catalogue/actions，或提供非空且可访问的 native deck 与
 deterministic input/state；automatic path 还需可靠 toggle/count state。没有新增 Registry/API/UI。
 
-**当前 Active Milestone：Writer document metadata becomes genuinely usable（File > Properties official/native contract preflight READY）。**
-Accessibility 两条出口 PARKED 后重新比较未实现能力；下一项先核对 `.uno:SetDocumentProperties` 的
-官方 25.8.3.2 对话框 identity、当前值、修改、dirty/history、save/reopen、readonly 与 helper/关闭
-lifecycle。不得把 fixture metadata 或直接改写 ODF package 冒充 Writer 工作流；如 public contract
-不足则精确 PARKED 后继续重新排序。
+**刚完成 Milestone：Writer document metadata becomes genuinely usable（bounded Description / Keywords
+machine v1 DONE；完整 Properties PARTIAL）。** 产品 source `c0c1060` 通过固定
+`DocumentPropertiesDialog` 的结构化 controls、close event 和 native history 建立 typed read/update/readback
+契约；真实 Writer 已闭合 current epoch/context、single-use preparation、dirty、save/reopen、readonly、
+stale/late、helper kill/restart、保存重叠保护、原 Classic mouse/keyboard/focus/Accessible 以及 en/zh_CN
+热切换。ODF oracle 精确验证 `dc:description` 和重复 `meta:keyword`，并证明 Title/Subject 保持原值。
+完整 tabs/custom properties 与 Title/Subject 写入没有公开可靠 contract，因此留作 PARTIAL/PARKED，不用 70→95
+边界阻塞新的 0→70 能力。
+
+**当前 Active Milestone：Writer portable publishing becomes genuinely usable（direct EPUB export contract
+preflight READY）。** 重新比较独立 READY 后，官方 File > Export As > EPUB 的 0→70 用户能力高于继续扩展
+bounded metadata。下一项先固定 25.8.3.2 `.uno:ExportDirectToEPUB` / LOK store contract、实际 EPUB package、
+当前 document identity、dirty/history、readonly、alias、timeout/helper 与原 Classic 入口；优先复用已验证的
+non-owning PDF/Save a Copy request/epoch/output safety。不得把扩展名改写、未校验 ZIP 或 fixture 文件冒充
+Writer export；若 pinned runtime 不提供可靠 store contract，则精确 PARKED 后重新排序。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1070,6 +1082,7 @@ PARTIAL/NOT VERIFIED，不阻塞新 0→70 能力。Sort 随后以 source `f67f5
 selection 的 first-key/first-column bounded v1，完整 Advanced Sort 保持 DEFERRED。Word Count 又以
 产品 source `ffb2150` / validation source `efd8a3a` 闭合 LibreOffice-owned localized labels/counts、
 原 Tools 入口、readonly、history/dirty 不变、stale/helper 与两档完整 qualified Design Lab；
-document statistics bounded common machine v1 已达到出口。当前不存在依赖 Human/device/Reviewer
-的全局停止理由；下一最高 machine-actionable READY 是官方 `Tools > Accessibility
-Check...` 的 fixed-source/native-runtime contract preflight。
+document statistics bounded common machine v1 已达到出口。Accessibility Check 随后因 public LOK 不暴露
+真实 issue catalogue/checked/count 进入 PARKED；Document Properties 又以产品 source `c0c1060` 闭合
+Description / Keywords bounded v1，完整 metadata 保持 PARTIAL。当前不存在依赖 Human/device/Reviewer 的
+全局停止理由；下一最高 machine-actionable READY 是官方 direct EPUB export contract preflight。

@@ -52,7 +52,7 @@ menu,/.uno:PickList,27,menuitem,.uno:PrintPreview,Print Preview,True,,not-implem
 menu,/.uno:PickList,28,menuitem,.uno:Print,Print...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Print""}"
 menu,/.uno:PickList,29,menuitem,.uno:PrinterSetup,Printer Settings...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PrinterSetup"", ""style"": ""text""}"
 menu,/.uno:PickList,30,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:PickList,31,menuitem,.uno:SetDocumentProperties,Properties...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetDocumentProperties""}"
+menu,/.uno:PickList,31,menuitem,.uno:SetDocumentProperties,Properties...,True,file.documentProperties,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetDocumentProperties""}"
 menu,/.uno:PickList/.uno:SignaturesMenu,0,menuitem,.uno:Signature,Digital Signatures...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Signature"", ""style"": ""text""}"
 menu,/.uno:PickList/.uno:SignaturesMenu,1,menuitem,.uno:SignPDF,Sign Existing PDF...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SignPDF"", ""style"": ""text""}"
 menu,/.uno:PickList,32,menu,.uno:SignaturesMenu,Digital Signatures,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SignaturesMenu""}"

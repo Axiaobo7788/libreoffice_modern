@@ -2256,3 +2256,19 @@ state，也未发布 `.uno:StateAccessibilityCheck` issue count，相关 command
 `.local/accessibility-check-preflight-2026-10-19/verification.json` SHA256 为
 `f5ba5b7b46d0e58c99ba3286b90083097244a74f8a3f639f48db643bf61ba64a`。待 public
 25.8-compatible LOK 暴露真实 issue/actions 或非空可访问 deck，并提供可靠 online state/count 后恢复。
+
+### Document Properties Description / Keywords — bounded v1（2026-10-19）
+
+产品 source `c0c10600dd4ce7c796456465a61a36f9e45447c1` 将官方 File > Properties...
+`.uno:SetDocumentProperties` 入口连接到 typed read/update/readback API。固定 25.8.3.2 原生
+`DocumentPropertiesDialog` 提供 Title、Subject、Keywords、Description 的当前值；Qt 对话框只编辑已验证
+参数契约的 Keywords 与 Description，并明确保留 Title/Subject 为 LibreOffice-only。原始官方命令身份、
+菜单顺序与 reference data 未改写，raw `.uno:SetDocumentProperties` / `.uno:Comments` / `.uno:Keywords`
+不能绕过 typed guard。
+
+真实 Writer workflow 已验证 Keywords/Description 写入、Title/Subject 不变、dirty、保存重开、ODF
+`dc:description` 与重复 `meta:keyword`、readonly 查看/拒绝写入、stale/late、helper kill/restart 和 pending
+期间保存拒绝。原 Classic mouse/keyboard/Ctrl+Enter/focus/Accessible、English/zh_CN 热切换以及 DPR1/DPR2
+实际截图各 **3/3**；report 零 QML warning。内容等同 strong gate 的 25 个非 Design Lab suite 全通过；
+Design Lab 独立完成 **150/151**，唯一失败仍是已登记的 Save As picker。完整原生 tabs/custom properties、
+Title/Subject 写入与 pixel parity 为 **PARTIAL / PARKED / NOT RUN**，本 v1 不代表完整 Properties。

@@ -890,3 +890,23 @@ late result 不能满足新的 epoch/context；helper disconnect 清除 in-fligh
 Undo/Redo、dirty、save/reopen ODF language/country、readonly 源字节、stale context 与 helper restart；原
 Classic statusbar 和 Tools > Language 层级覆盖 mouse/keyboard/focus/Accessible。完整 locale chooser、None、
 语言包/词典、拼写/断词以及保护或复杂选区继续 **DEFERRED / PARTIAL**。
+
+## Guarded Document Properties description and keywords slice (2026-10-19)
+
+`requestDocumentProperties` / `updateDocumentProperties` 是 File > Properties 的唯一应用入口；
+`.uno:SetDocumentProperties`、`.uno:Comments` 和 `.uno:Keywords` 的 generic raw dispatch 在 session 层拒绝。
+固定 25.8.3.2 runtime 的 `DocumentPropertiesDialog` 提供 Title、Subject、Keywords、Description 四个精确
+control 值和 close lifecycle。读取只接受 current document epoch/text-context generation、单一 ticket 与
+原生 Undo/Redo history 不变；Qt 不解析 ODF package 来伪造当前 UI state。
+
+bounded v1 只写入已由固定 runtime 验证的 `Comments:string` 与 `Keywords:string` 参数。worker 在每次 mutation
+前重新查询 `.uno:ReadOnly`，保存 dispatch 前的四个原生值和 history，顺序发送需要变化的命令，再重新打开
+同一原生对话框作 authoritative readback。只有 Keywords/Description 与请求完全一致、Title/Subject 不变、
+Undo/Redo history 仍不变时才确认编辑并进入 dirty；command receipt 本身不是成功判据。readonly、stale/
+late、helper loss、malformed payload 或不确定 mutation 均 fail closed，后者保留 dirty/recovery；pending 期间
+Save/Save As/PDF export 被拒绝，避免把未确认 metadata 包装成已保存状态。
+
+真实测试覆盖 dirty、普通 save/reopen、ODF `dc:description`/重复 `meta:keyword` oracle、readonly viewing、
+update rejection、helper kill/restart、runtime language switch 及原 Classic mouse/keyboard/focus/Accessible。
+Title/Subject 写入、custom properties、完整原生 tabs、复杂 metadata 与 Classic pixel parity 未实现；read-only
+展示不能扩大为完整 Document Properties 完成声明。
