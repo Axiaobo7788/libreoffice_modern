@@ -577,7 +577,7 @@ menu,/.uno:ToolsMenu/.uno:LanguageMenu,6,menuitem,.uno:HangulHanjaConversion,Han
 menu,/.uno:ToolsMenu/.uno:LanguageMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ToolsMenu/.uno:LanguageMenu,8,menuitem,.uno:MoreDictionaries,More Dictionaries Online...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoreDictionaries"", ""style"": ""text""}"
 menu,/.uno:ToolsMenu,3,menu,.uno:LanguageMenu,Language,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:LanguageMenu""}"
-menu,/.uno:ToolsMenu,4,menuitem,.uno:WordCountDialog,Word Count...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WordCountDialog""}"
+menu,/.uno:ToolsMenu,4,menuitem,.uno:WordCountDialog,Word Count...,True,writer.wordCount,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WordCountDialog""}"
 menu,/.uno:ToolsMenu,5,menuitem,.uno:AccessibilityCheck,Accessibility Check...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AccessibilityCheck""}"
 menu,/.uno:ToolsMenu,6,menuitem,.uno:AccessibilityCheckOnline,Automatic Accessibility Checking,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AccessibilityCheckOnline""}"
 menu,/.uno:ToolsMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

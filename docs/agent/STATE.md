@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-18**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-19**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `ac1ea891ed2be9519ef9cbd8b4e3143cc3578962` |
+| origin/main | `8377a97419847fcc90c1048d4b7a759a4faa38c3` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,25 +22,27 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`f67f5065cf0559b02789016de014fe0d667e3ac3`；helper 生命周期安全提交仍为
-`ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer text/table selection
-Sort bounded common v1：typed preparation/operation API 只在当前可写、无 redline 的真实 native
-selection 上开放，使用 private selection digest、epoch/context/single-use ticket 和 exact history
-确认；ascending/descending 均由固定 25.8.3.2 `SortDialog` 实际 callback 驱动。原 Tools/Table
-Classic 入口、focus/Accessible、readonly、dirty、Undo/Redo、save/reopen 和 helper recovery 已闭合。
+最新验证应用 source：`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0`；测试同步 source：
+`efd8a3addb6caf8c7526cd32eb0656d766d3bb24`；helper 生命周期安全提交仍为
+`ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer Word Count bounded native
+snapshot v1：typed API 只在当前 document epoch/text-context generation 上请求固定 25.8.3.2
+`WordCountDialog`，保留 LibreOffice 原生 localized labels/display-formatted counts，不解析
+`.uno:StateWordCount` 句子。原 `Tools > Word Count...` 入口、palette、mouse/keyboard/focus/
+Accessible、readonly、dirty/history 不变、stale/late/deadline 和 helper disconnect/restart 已闭合。
 
-exact-source Logic **67/67**、Table **44/44**、Sort ODF **6/6**、DPR1/DPR2 各 **3/3**、
-Shared Core Smoke **VERIFIED**；同内容注册 strong gate **25/26**，唯一失败仍是长期
-PARKED/HUMAN 的 `classicSaveAsPickerWorkflow()`。新 Sort 在完整 Design Lab PASS；exact-source
-完整 DPR1 为 **148/149**、689 captures（只有该既有失败），排除该用例的 qualified
-DPR2 为 **148/148**、688 captures，两份 report 的 `qmlWarnings` 均为空。raw runtime
-`libcurl` version warning 与 cleanup warning 仍保留，不宣称 warning-free。
+product source 的 targeted Logic 和完整 Logic Hardening 通过；注册 strong gate 为 **25/26 suites**，
+Design Lab 保留已登记 PARKED/HUMAN Save As picker，并暴露 Sort 测试在 native table
+context ready 前发送 SelectTable 的 synchronization 缺口。未改产品行为，测试加入真实
+`tableSelectionAvailable` barrier 后，exact validation source 的 qualified DPR1/DPR2 Design Lab 各
+**149/149**、各 692 captures、report 零 QML warning；Word Count 两档针对性各 **3/3**、各 4 图。
+raw `libcurl` version warning、原 `DelegateModel::cancel`/cleanup warning、首次 Sort 失败与 Save As
+负证据均保留，不宣称 warning-free。
 
 最新验证记录：
-`.local/sort-feature-2026-10-19/exact-f67f506/verification.json`（SHA256
-`a4aaa2baff5e1bc1be53c28b161750f7a0e7fe17ce9d8a513ccaa9e1b4662243`）。Advanced Sort、
-复杂/保护上下文及完整 Classic/Writer 继续 **PARTIAL / DEFERRED**；远端 exact-head CI 在 push 前
-**NOT RUN**。
+`.local/word-count-feature-2026-10-19/exact-efd8a3a/verification.json`（SHA256
+`417b7a0a2ebcc5644a7f868e28964cd832c5900bd1766cf8dc9047aa8791c5c7`）。官方 modeless dialog
+打开期间 live refresh、全 locale/Classic pixel parity 与完整 Writer 继续
+**PARTIAL / DEFERRED**；远端 exact-head CI 在 push 前 **NOT RUN**。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -432,14 +434,23 @@ Classic workflow 各 **3/3**、Shared Core Smoke **VERIFIED**。同内容 candid
 **DEFERRED P2**，稳定重开表格与原 Select Table 路径已通过，不扩展本 v1。完整多 key、numeric、
 locale/custom separator 与官方 Advanced dialog 继续 **DEFERRED / NOT RUN**。
 
-Strategic Review：最近一批真实增加 Text↔Table、Save a Copy 和 text/table selection Sort；没有把
-current-cell Formula、paragraph layout 或 Save As 的原生负证据用 UI 掩盖。继续深化 Sort 70→95
-的收益低于新的 0→70 能力。下一最高 machine-actionable READY 是官方
-`Tools > Word Count...`：复用已有可信 `.uno:StateWordCount` 文档/选区状态，但先以固定
-25.8.3.2 source、真实 JSDialog/runtime callback 核对 counts identity、selection/current document、
-readonly、dirty/history、epoch/helper 与关闭生命周期；不得从 status string 自行解析或猜造完整统计。
+**刚完成 Feature：Writer Word Count bounded native snapshot v1 DONE。** 产品 source
+`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0` 只信任固定 LibreOffice 25.8.3.2
+`WordCountDialog` 的结构化 controls 与 close event；应用不解析 localized status sentence、不自行
+重算统计。文档/选区计数、readonly、原 Tools 菜单、palette、keyboard/mouse/focus/
+Accessible、dirty/history 不变、epoch/context/ticket、stale/late、deadline 与 helper restart 已有真实
+runtime 证据。官方 modeless live refresh 和 pixel parity 是 70→95 边界，保持 DEFERRED/PARTIAL。
 
-**当前 Active Milestone：Writer document statistics become genuinely usable（Word Count dialog native contract preflight READY）。**
+**刚完成 Milestone：Writer document statistics become genuinely usable（bounded common machine v1 DONE）。**
+原生 Classic page/word status 与 Tools > Word Count snapshot 现已覆盖普通查看、选区、readonly 和主要
+安全边界；继续深挖 live-update/VCL parity 的收益低于新 0→70 能力。Strategic Review：
+最近真实增加 Save a Copy、text/table Sort 与 Word Count，没有用表面 UI 掩盖 Formula、
+paragraph layout 或 Save As 负证据。重新排序后，下一最高 machine-actionable READY 是紧随
+Word Count 的官方 `Tools > Accessibility Check...`：先用固定 source 和真实 runtime 核对
+`.uno:AccessibilityCheck` 的 state/dialog/issue identity、readonly、dirty/history、helper 与关闭生命周期。
+不得用 Qt fixture 或自行扫描器冒充 Writer 诊断；如 public LOK contract 不足则精确 PARKED 后重新排序。
+
+**当前 Active Milestone：Writer accessibility diagnostics become genuinely usable（Accessibility Check native contract preflight READY）。**
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1030,6 +1041,10 @@ P1 PASS，完整 Classic fidelity HOLD，并支持 current-cell formula prefligh
 Save a Copy 又以 source `3e3194d` 闭合 ODT non-owning copy 的普通 dirty/readonly、
 identity/history、alias、timeout/helper 与原 Classic UI 边界；file safety/copy bounded machine v1
 因此达到出口。高级格式、TOCTOU、加密/签名和 power-loss atomicity 留作
-PARTIAL/NOT VERIFIED，不阻塞新 0→70 能力。下一项 machine-actionable READY 是
-Table > Sort 与 Tools > Sort 的 official/native contract preflight；先区分两个入口的
-context 和参数，再决定是否实现 typed common slice，不从同名 label 猜测。
+PARTIAL/NOT VERIFIED，不阻塞新 0→70 能力。Sort 随后以 source `f67f506` 闭合 text/table
+selection 的 first-key/first-column bounded v1，完整 Advanced Sort 保持 DEFERRED。Word Count 又以
+产品 source `ffb2150` / validation source `efd8a3a` 闭合 LibreOffice-owned localized labels/counts、
+原 Tools 入口、readonly、history/dirty 不变、stale/helper 与两档完整 qualified Design Lab；
+document statistics bounded common machine v1 已达到出口。当前不存在依赖 Human/device/Reviewer
+的全局停止理由；下一最高 machine-actionable READY 是官方 `Tools > Accessibility
+Check...` 的 fixed-source/native-runtime contract preflight。

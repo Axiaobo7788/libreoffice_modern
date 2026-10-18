@@ -1467,6 +1467,32 @@ Accessible name。exact-source 私有 DBus/virtual KWin/Fcitx CTest **18/18**；
 语言、插入模式、页面样式、数字签名及其它官方 statusbar items 仍为 **PARTIAL / NOT IMPLEMENTED**，本切片
 不宣称完整状态栏或完整 Classic。
 
+### Word Count dialog — bounded native snapshot v1（2026-10-19）
+
+固定 LibreOffice 25.8.3.2 的 `sw/source/ui/dialog/wordcountdialog.cxx`、
+`sw/source/uibase/dialog/wordcountwrapper.cxx` 与 `sw/source/uibase/uiview/view1.cxx` 确认
+`.uno:WordCountDialog` 是 Tools 菜单的 modeless `WordCountDialog`。匹配 runtime 真实回调又固定了
+Selection/Document、words、characters with/without spaces、CJK、standardized pages、comments 的原生
+control identity，以及 `close=7` 与真实 close event。产品 source
+`ffb2150fc7bf6c2c531b1d30d0a8a39873575cc0` 只通过 typed request/epoch/context/ticket 路径打开该
+原生 dialog，读取 LibreOffice 拥有的 localized labels 和 display-formatted count strings，然后关闭原生
+dialog 并在 Qt 中显示有界 snapshot。应用不解析 localized `.uno:StateWordCount` 句子，也不重新维护
+LibreOffice 统计翻译。
+
+普通文档、Ctrl+A 选区和 native readonly 都返回真实统计；Undo/Redo、dirty 和文件字节保持
+不变。应用层防护 stale/late result、deadline、helper disconnect/restart 和异常 native history mutation；
+raw `.uno:WordCountDialog` 不能绕过 typed API。测试同步 source
+`efd8a3addb6caf8c7526cd32eb0656d766d3bb24` 的 qualified DPR1/DPR2 Design Lab 各 **149/149**、
+各 692 captures、report 零 QML warning。product source 的 registered CTest **25/26** 只有 Design Lab
+suite 失败，其中同时保留已登记 PARKED/HUMAN Save As，并暴露 Sort 测试在 native table
+context ready 前发送 SelectTable。未改产品，加入真实 readiness barrier 后 Sort 与 Word Count 在两档完整 qualified
+矩阵均通过；原始失败日志继续保留。ignored evidence 索引为
+`.local/word-count-feature-2026-10-19/exact-efd8a3a/verification.json`（SHA256
+`417b7a0a2ebcc5644a7f868e28964cd832c5900bd1766cf8dc9047aa8791c5c7`）。
+
+这是请求时 snapshot，不宣称复制了官方 modeless dialog 打开期间的 live refresh、每个 locale 或
+VCL pixel parity。这些保持 **DEFERRED / PARTIAL**，不阻塞普通文档统计 bounded v1。
+
 ### Spelling and Grammar native contract — DEFERRED（2026-10-15）
 
 固定 25.8.3.2 源码与匹配 `engine/lok25` headers 的真实探针确认：
