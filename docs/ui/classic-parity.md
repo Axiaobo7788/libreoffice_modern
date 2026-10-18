@@ -2069,3 +2069,44 @@ ignored evidence 为 `.local/table-to-text-feature-2026-10-18/exact-cf9ce6c/veri
 dirty snapshot、菜单激活、cursor settle 与真实 context 失败均保留。semicolon / paragraph / custom delimiter，
 nested / merged / protected / tracked-change table 继续 **DEFERRED**；下一 READY 是
 `.uno:ConvertTextToTable` 的独立 official/native contract preflight。
+
+### Text to Table — bounded tab-delimited v1（2026-10-18）
+
+官方 `libreoffice-25.8.3.2` 的 `.uno:ConvertTextToTable` 在这个有界切片中只使用
+`Delimiter:string=TAB`、`WithHeader:boolean=false`、`RepeatHeaderLines:short=0`、
+`WithBorder:boolean=true` 与 `DontSplitTable:boolean=false`。source
+`4ce36969308a44a9c2cfe2f3dc9736dac85e448b` 先通过 typed preparation API 在 helper 内捕获
+真实 native text selection 的 SHA-256 与 UTF-8 byte length，不向 QML 暴露被选文字；执行时再次
+核对 document epoch、text-context generation、single-use ticket、A11y paragraph/caret/selection、
+readonly、selection digest/length 与 native history。raw `.uno:ConvertTextToTable` 及方向别名
+不能绕过 typed API。
+
+Writer Core 会在转换前接受被选 redline，而 public LOK 没有 selection-local redline query；
+bounded v1 因此只在当前 authoritative redline catalogue 有效且为空时开放，否则
+fail closed。只有 exact Undo `+1` / Redo `0` 证明真实 mutation 后才确认成功；
+safe rejection 恢复请求前 dirty/history，timeout、helper loss、malformed/late/stale/duplicate
+结果保持 fail closed 或隔离当前 epoch。受控 Tab/换行文本已验证 exact 2×2 table、
+cell A1→B1 真实 Tab navigation/caret geometry、Undo/Redo、dirty、save/reopen、readonly 与
+helper restart。
+
+原 `Table > Convert > Text to Table...` 位置现连接 bounded Tabs dialog；mouse、keyboard、
+Return/Escape、focus restore、Accessible 和 context invalidation 均有实际 QML workflow。受控产品
+evidence 为 `.local/text-to-table-feature-2026-10-18/candidate-c0cb34e/text-to-table-workflow.json`
+（SHA256 `2a2c076e984454c154d1c5be493ae60bea0981237d066636aacb3976a2d82749`）；菜单、对话框、
+完成后三张 PNG 的 SHA256 分别为
+`0fa36c4d04dd8494c7f5a8431d35c4edeef4309cabff24ffe68c48f35bcd6329`、
+`2063a6699c61040315ae65303b6357f26cebfc74c3e8cbf52933080075d87c19` 与
+`56a17fc62d62ef8b6047d53747d4f72817a4444925aed0abaf1929e9921bdf92`。
+
+当前 validation-maintenance HEAD `09aa8cb3a3a435d100b9165e23a1ddb312cc6b80` 只同步注册的
+Text-to-Table timeout/planner inventory，不改变上述应用 identity。shared desktop 原始完整
+CTest 是 **23/26**：Design Lab 仅命中已登记 Save As picker fingerprint，
+architecture-runtime 为 Wayland focus timeout，foundation-safety 首轮 watchdog 后在 180s 预算下
+exact standalone/registered targeted 均 PASS。这些负证据继续保留，不将 23/26 写成完整
+PASS。私有 strong gate 仍 **IN PROGRESS**。exact-source 软件 DPR1/DPR2 各 **146/147**，
+唯一失败均为已登记的 Qt Quick Save As picker fingerprint；两轮各 680 PNG，report
+`qmlWarnings` 为空，新 Text-to-Table 与相邻 Table-to-Text workflow 均 PASS。raw
+`DelegateModel::cancel` 与 engine-destruction warning 继续作为负证据保留。
+semicolon/paragraph/custom delimiter、header/options、multirange、footnote 与保护/复杂上下文
+继续 **DEFERRED**。暂定下一 READY 是 current-cell table formula `.uno:InsertFormula` native
+preflight，最终顺序仍由 checkpoint 后的根级 re-plan 决定。
