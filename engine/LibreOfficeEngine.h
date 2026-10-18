@@ -16,6 +16,8 @@ class QProcess;
 class QTemporaryDir;
 namespace lm {
 bool tableToTextResultPayloadValid(const QVariantMap &payload);
+bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
+bool textToTableResultPayloadValid(const QVariantMap &payload);
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
 public:
@@ -142,6 +144,13 @@ public:
       const QString &delimiter, const QString &expectedText, int cursor,
       int row, int column, int rows, int columns,
       quint64 contextGeneration, quint64 epoch, quint64 intent);
+  void captureTextSelectionIdentity(
+      const QString &expectedText, int cursor, int anchor,
+      quint64 contextGeneration, quint64 epoch, quint64 ticket);
+  void convertTextToTable(
+      const QByteArray &selectionSha256, int selectionUtf8Bytes,
+      const QString &expectedText, int cursor, int anchor,
+      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -214,6 +223,13 @@ signals:
   void tableToTextResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString delimiter,
                          bool converted, bool mutationStarted,
+                         QString error);
+  void textSelectionIdentityResult(
+      quint64 epoch, quint64 ticket, quint64 contextGeneration,
+      QByteArray sha256, int utf8Bytes, QString error);
+  void textToTableResult(quint64 epoch, quint64 intent,
+                         quint64 contextGeneration, bool converted,
+                         bool unchanged, bool mutationStarted,
                          QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);

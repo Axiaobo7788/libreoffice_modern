@@ -697,6 +697,45 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableToTextFinished(epoch, generation, delimiter, false,
                              m_tableToTextError);
   });
+  m_textToTableCaptureDeadline = new QTimer(this);
+  m_textToTableCaptureDeadline->setSingleShot(true);
+  connect(m_textToTableCaptureDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTextToTableCaptureTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTextToTableCaptureGeneration;
+    const auto ticket = m_pendingTextToTableCaptureTicket;
+    clearTextToTablePreparation();
+    m_textToTableBlocked = true;
+    m_textToTableError = m_error = tr(
+        "Text to Table selection capture timed out; choose it again after reopening");
+    emit changed();
+    emit textToTablePrepared(epoch, generation, ticket, false,
+                             m_textToTableError);
+  });
+  m_textToTableDeadline = new QTimer(this);
+  m_textToTableDeadline->setSingleShot(true);
+  connect(m_textToTableDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTextToTableIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTextToTableContextGeneration;
+    const auto ticket = m_pendingTextToTableSelectionTicket;
+    m_quarantinedTextToTableIntent = m_pendingTextToTableIntent;
+    clearTextToTableConversion();
+    m_textToTableBlocked = true;
+    m_textToTableError = m_error = tr(
+        "Text to Table timed out; reopen before retrying. Unsaved state remains protected");
+    // The helper may still execute the queued mutation. Retain its edit intent
+    // and fence the epoch until a bounded reopen replaces the helper.
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit textToTableFinished(epoch, generation, ticket, false,
+                             m_textToTableError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1276,6 +1315,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTableToTextDirtyReason.clear();
             m_tableToTextBlocked = true;
             m_tableToTextError = error;
+            const auto textToTableCaptureTicket =
+                m_pendingTextToTableCaptureTicket;
+            const auto textToTableCaptureGeneration =
+                m_pendingTextToTableCaptureGeneration;
+            const auto textToTableIntent = m_pendingTextToTableIntent;
+            const auto textToTableGeneration =
+                m_pendingTextToTableContextGeneration;
+            const auto textToTableSelectionTicket =
+                m_pendingTextToTableSelectionTicket;
+            if (textToTableIntent)
+              m_quarantinedTextToTableIntent = textToTableIntent;
+            clearTextToTablePreparation();
+            clearTextToTableConversion();
+            m_textToTableBlocked = true;
+            m_textToTableError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1388,6 +1442,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableToTextIntent)
               emit tableToTextFinished(epoch, tableToTextGeneration,
                                        tableToTextDelimiter, false, error);
+            if (textToTableCaptureTicket)
+              emit textToTablePrepared(epoch, textToTableCaptureGeneration,
+                                       textToTableCaptureTicket, false, error);
+            if (textToTableIntent)
+              emit textToTableFinished(epoch, textToTableGeneration,
+                                       textToTableSelectionTicket, false,
+                                       error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -2528,6 +2589,132 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit tableToTextFinished(epoch, generation, delimiter,
                                      success, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::textSelectionIdentityResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QByteArray &sha256, int utf8Bytes,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_pendingTextToTableCaptureTicket ||
+                generation != m_pendingTextToTableCaptureGeneration)
+              return;
+            const bool successShape = error.isEmpty() && sha256.size() == 32 &&
+                utf8Bytes >= 1 && utf8Bytes <= 65536;
+            const bool failureShape = !error.isEmpty() && error.size() <= 4096 &&
+                sha256.isEmpty() && utf8Bytes == 0;
+            const bool contextCurrent = generation == m_textContextGeneration &&
+                m_ready && m_nativeEditStateKnown && !m_readOnly &&
+                !m_viewReadOnly && !m_recoveryRequired &&
+                m_nativeTextSelectionActive && textContextValid() &&
+                !m_tableContextValid && m_graphicSelectionKnown &&
+                !m_graphicSelectionActive &&
+                m_redlineCatalogueGeneration &&
+                m_redlineCatalogueError.isEmpty() && m_redlines.isEmpty();
+            QString problem;
+            if (!successShape && !failureShape)
+              problem = tr("Malformed Text to Table selection identity result");
+            else if (!error.isEmpty())
+              problem = error;
+            else if (!contextCurrent)
+              problem = tr(
+                  "The text selection changed before Text to Table was prepared");
+
+            clearTextToTablePreparation();
+            if (problem.isEmpty()) {
+              m_preparedTextToTableSelectionTicket = ticket;
+              m_preparedTextToTableContextGeneration = generation;
+              m_preparedTextToTableSelectionSha256 = sha256;
+              m_preparedTextToTableSelectionUtf8Bytes = utf8Bytes;
+              m_textToTableError.clear();
+              m_error.clear();
+            } else {
+              m_textToTableError = m_error = problem;
+              if (!successShape && !failureShape)
+                m_textToTableBlocked = true;
+            }
+            emit changed();
+            emit textToTablePrepared(epoch, generation, ticket,
+                                     problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::textToTableResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 bool converted, bool unchanged, bool mutationStarted,
+                 const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingTextToTableIntent ||
+                generation != m_pendingTextToTableContextGeneration)
+              return;
+            const auto ticket = m_pendingTextToTableSelectionTicket;
+            const bool shapeValid = error.size() <= 4096 &&
+                ((converted && !unchanged && mutationStarted &&
+                  error.isEmpty()) ||
+                 (!converted && unchanged && !mutationStarted &&
+                  !error.isEmpty()) ||
+                 (!converted && !unchanged && mutationStarted &&
+                  !error.isEmpty()));
+            QString problem = shapeValid
+                ? error
+                : tr(
+                    "Malformed Text to Table result; unsaved state remains protected");
+            const bool safeUnchanged = shapeValid && unchanged &&
+                m_pendingTextToTableNoMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = shapeValid && converted &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_pendingTextToTableWasDirty;
+            const bool wasConfirmedDirty =
+                m_pendingTextToTableWasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_pendingTextToTableValidatedHistoryBoundary;
+            const QString previousDirtyReason =
+                m_pendingTextToTableDirtyReason;
+
+            clearTextToTableConversion();
+            bool retiredTextContext = false;
+            if (success) {
+              m_textToTableError.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native Text to Table history confirms unsaved conversion";
+              if (!savePending())
+                m_lifecycle = Editing;
+              if (m_textContextGeneration == generation) {
+                m_contextText.clear();
+                m_contextCursor = m_contextAnchor = -1;
+                m_contextValid = false;
+                m_selectionValid = false;
+                m_contextNoSelection = false;
+                m_nativeTextSelectionActive = false;
+                ++m_textContextGeneration;
+                retiredTextContext = true;
+              }
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_textToTableError = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              m_quarantinedTextToTableIntent = intent;
+              m_textToTableBlocked = true;
+              m_textToTableError = m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            if (retiredTextContext)
+              emit textContextChanged();
+            emit changed();
+            emit textToTableFinished(epoch, generation, ticket, success,
+                                     problem);
+          });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -3153,9 +3340,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_pendingBookmarkDeletionIntent;
             const bool tableToTextIntent =
                 intent && intent == m_pendingTableToTextIntent;
+            const bool textToTableIntent =
+                intent && intent == m_pendingTextToTableIntent;
             if (epoch != m_epoch ||
                 intent == m_quarantinedBookmarkDeletionIntent ||
-                intent == m_quarantinedTableToTextIntent)
+                intent == m_quarantinedTableToTextIntent ||
+                intent == m_quarantinedTextToTableIntent)
               return;
             // Table to Text has a paired typed result that proves whether
             // native dispatch began. Keep its edit guard until that result;
@@ -3164,6 +3354,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_pendingTableToTextNoMutationObserved = true;
+            } else if (textToTableIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_pendingTextToTableNoMutationObserved = true;
             } else if (!m_unconfirmedEdits.remove(intent))
               return;
             const QString displayReason =
@@ -3222,6 +3416,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsEditError = m_error = displayReason;
             if (tableToTextIntent)
               m_tableToTextError = m_error = reason;
+            if (textToTableIntent)
+              m_textToTableError = m_error = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
             // remain protected, regardless of acknowledgment order.
@@ -3234,6 +3430,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   !m_unconfirmedEdits.isEmpty();
               m_dirtyReason = m_pendingBookmarkDeletionDirtyReason;
             } else if (tableToTextIntent) {
+              // The paired result owns exact snapshot restoration. Until it
+              // arrives, retain the dirty intent and its recovery protection.
+            } else if (textToTableIntent) {
               // The paired result owns exact snapshot restoration. Until it
               // arrives, retain the dirty intent and its recovery protection.
             } else {
@@ -3345,12 +3544,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasPageAvailable = pageNavigationAvailable();
             const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
             const bool wasTableSelectionAvailable = tableSelectionAvailable();
+            const bool wasTextToTableAvailable = textToTableAvailable();
             const auto previousText = m_contextText;
             const int previousCursor = m_contextCursor;
             const int previousAnchor = m_contextAnchor;
             const bool previousValid = m_contextValid;
             const bool previousSelection = m_selectionValid;
             const bool previousCollapsed = m_contextNoSelection;
+            const bool previousNativeTextSelection =
+                m_nativeTextSelectionActive;
             const quint64 previousTableGeneration = m_tableContextGeneration;
             m_contextText = content;
             m_contextCursor = cursor;
@@ -3360,6 +3562,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto end = object.value("end").toVariant().toInt(&endOk);
             bool selectionKindOk = false;
             const int selectionKind = object.value("nativeSelectionType").toVariant().toInt(&selectionKindOk);
+            m_nativeTextSelectionActive = selectionKindOk &&
+                selectionKind == LOK_SELTYPE_TEXT;
             // boost property_tree serializes numeric values as JSON strings.
             // start carries the anchor and end the caret, including backwards
             // selection.
@@ -3398,8 +3602,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 previousAnchor != m_contextAnchor || previousValid != m_contextValid ||
                 previousSelection != m_selectionValid ||
                 previousCollapsed != m_contextNoSelection ||
+                previousNativeTextSelection != m_nativeTextSelectionActive ||
                 previousTableGeneration != m_tableContextGeneration)
               ++m_textContextGeneration;
+            if ((m_pendingTextToTableCaptureTicket &&
+                 m_pendingTextToTableCaptureGeneration !=
+                     m_textContextGeneration) ||
+                (m_preparedTextToTableSelectionTicket &&
+                 m_preparedTextToTableContextGeneration !=
+                     m_textContextGeneration))
+              invalidateTextToTablePreparation(tr(
+                  "The text selection changed; choose Text to Table again"));
             if (m_findMatchTicket) {
               if (m_findMatchAwaitingContext &&
                   currentTextSelection() == m_findMatchSelected) {
@@ -3417,7 +3630,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasFindAvailable != findAvailable() ||
                 wasPageAvailable != pageNavigationAvailable() ||
                 wasLiteralReplaceAvailable != literalReplaceAvailable() ||
-                wasTableSelectionAvailable != tableSelectionAvailable()) emit changed();
+                wasTableSelectionAvailable != tableSelectionAvailable() ||
+                wasTextToTableAvailable != textToTableAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {
@@ -3933,6 +4147,11 @@ void DocumentSession::resetDocument() {
   m_pendingTableToTextDirtyReason.clear();
   m_tableToTextBlocked = false;
   m_tableToTextError.clear();
+  clearTextToTablePreparation();
+  clearTextToTableConversion();
+  m_quarantinedTextToTableIntent = 0;
+  m_textToTableBlocked = false;
+  m_textToTableError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -3945,6 +4164,7 @@ void DocumentSession::resetDocument() {
   m_textContextGeneration = 0;
   m_contextValid = false;
   m_selectionValid = m_contextNoSelection = false;
+  m_nativeTextSelectionActive = false;
   m_tableContextValid = false;
   m_tableRow = m_tableColumn = -1; m_tableRows = m_tableColumns = 0;
   m_tableContextGeneration = 0;
@@ -4230,6 +4450,43 @@ bool DocumentSession::bookmarkNavigationConflictPending() const {
       m_pendingWrapIntent || !m_pendingTableCommand.isEmpty() ||
       m_pendingTableIntent;
 }
+void DocumentSession::clearTextToTablePreparation() {
+  m_textToTableCaptureDeadline->stop();
+  m_pendingTextToTableCaptureTicket = 0;
+  m_pendingTextToTableCaptureGeneration = 0;
+  m_preparedTextToTableSelectionTicket = 0;
+  m_preparedTextToTableContextGeneration = 0;
+  m_preparedTextToTableSelectionSha256.clear();
+  m_preparedTextToTableSelectionUtf8Bytes = 0;
+}
+void DocumentSession::clearTextToTableConversion() {
+  m_textToTableDeadline->stop();
+  m_pendingTextToTableIntent = 0;
+  m_pendingTextToTableContextGeneration = 0;
+  m_pendingTextToTableSelectionTicket = 0;
+  m_pendingTextToTableWasDirty = false;
+  m_pendingTextToTableWasConfirmedDirty = false;
+  m_pendingTextToTableValidatedHistoryBoundary = false;
+  m_pendingTextToTableNoMutationObserved = false;
+  m_pendingTextToTableDirtyReason.clear();
+}
+void DocumentSession::invalidateTextToTablePreparation(
+    const QString &reason) {
+  if (!m_pendingTextToTableCaptureTicket &&
+      !m_preparedTextToTableSelectionTicket)
+    return;
+  const auto epoch = m_epoch;
+  const auto generation = m_pendingTextToTableCaptureTicket
+      ? m_pendingTextToTableCaptureGeneration
+      : m_preparedTextToTableContextGeneration;
+  const auto ticket = m_pendingTextToTableCaptureTicket
+      ? m_pendingTextToTableCaptureTicket
+      : m_preparedTextToTableSelectionTicket;
+  clearTextToTablePreparation();
+  m_textToTableError = m_error = reason;
+  emit changed();
+  emit textToTablePrepared(epoch, generation, ticket, false, reason);
+}
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (bookmarkDeletionPending()) {
     m_bookmarkDeletionError = m_error = tr(
@@ -4240,6 +4497,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (bookmarkNavigationPending()) {
     m_bookmarkNavigationError = m_error =
         tr("Wait for bookmark navigation to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (textToTablePending()) {
+    m_textToTableError = m_error = tr(
+        "Wait for Text to Table to finish before another document action");
     emit changed();
     return;
   }
@@ -4584,6 +4847,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:ConvertTableToText") {
     m_tableToTextError = m_error = tr(
         "Use the typed Table to Text API; raw delimiters are unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:ConvertTextToTable") {
+    m_textToTableError = m_error = tr(
+        "Use the typed Text to Table API; raw arguments are unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:ConvertTableText") {
+    m_tableToTextError = m_textToTableError = m_error = tr(
+        "Use the typed table conversion APIs; the direction-sensitive raw command is unavailable");
     emit changed();
     return;
   }
@@ -5196,6 +5471,181 @@ bool DocumentSession::convertTableToText(
         m_engine->convertTableToText(delimiter, context, cursor, row, column,
                                      rows, columns, generation, epoch,
                                      intent);
+      });
+  return true;
+}
+bool DocumentSession::textToTableAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      !m_textToTableBlocked && !textToTablePending() &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !pageNavigationPending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_unconfirmedEdits.isEmpty() && m_nativeTextSelectionActive &&
+      !m_tableContextValid && textContextValid() &&
+      m_contextText.size() <= 65536 && m_graphicSelectionKnown &&
+      !m_graphicSelectionActive && m_redlineCatalogueGeneration &&
+      m_redlineCatalogueError.isEmpty() && m_redlines.isEmpty();
+}
+bool DocumentSession::prepareTextToTable(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_textToTableError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !textToTableAvailable())
+    return reject(tr(
+        "Text to Table requires the current writable native text selection outside a table; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_selectionValid ? m_contextAnchor : -1;
+  clearTextToTablePreparation();
+  auto ticket = ++m_nextTextToTableCaptureTicket;
+  if (!ticket)
+    ticket = ++m_nextTextToTableCaptureTicket;
+  m_pendingTextToTableCaptureTicket = ticket;
+  m_pendingTextToTableCaptureGeneration = generation;
+  m_textToTableError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_pendingTextToTableCaptureTicket || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || !m_nativeTextSelectionActive ||
+      !textContextValid() || m_tableContextValid ||
+      context != m_contextText || cursor != m_contextCursor ||
+      anchor != (m_selectionValid ? m_contextAnchor : -1) ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      !m_redlineCatalogueGeneration ||
+      !m_redlineCatalogueError.isEmpty() || !m_redlines.isEmpty()) {
+    if (epoch == m_epoch && ticket == m_pendingTextToTableCaptureTicket) {
+      clearTextToTablePreparation();
+      m_textToTableError = m_error = tr(
+          "The text selection changed before Text to Table preparation was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_textToTableCaptureDeadline->start(10000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, context, cursor, anchor, generation, epoch, ticket] {
+        m_engine->captureTextSelectionIdentity(
+            context, cursor, anchor, generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::convertTextToTable(
+    quint64 expectedEpoch, quint64 expectedContextGeneration,
+    quint64 expectedSelectionTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_textToTableError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedSelectionTicket ||
+      expectedSelectionTicket != m_preparedTextToTableSelectionTicket ||
+      expectedContextGeneration !=
+          m_preparedTextToTableContextGeneration ||
+      m_preparedTextToTableSelectionSha256.size() != 32 ||
+      m_preparedTextToTableSelectionUtf8Bytes < 1 ||
+      m_preparedTextToTableSelectionUtf8Bytes > 65536 ||
+      !textToTableAvailable())
+    return reject(tr(
+        "Text to Table requires the prepared current text selection; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto ticket = m_preparedTextToTableSelectionTicket;
+  const auto sha256 = m_preparedTextToTableSelectionSha256;
+  const int utf8Bytes = m_preparedTextToTableSelectionUtf8Bytes;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_selectionValid ? m_contextAnchor : -1;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+
+  // Reserve ownership before any signal-emitting invalidation or markEdited().
+  // Reentrant UI cannot reuse the captured native selection identity.
+  const auto reservation = std::numeric_limits<quint64>::max();
+  clearTextToTablePreparation();
+  m_pendingTextToTableIntent = reservation;
+  m_pendingTextToTableContextGeneration = generation;
+  m_pendingTextToTableSelectionTicket = ticket;
+  m_pendingTextToTableWasDirty = wasDirty;
+  m_pendingTextToTableWasConfirmedDirty = wasConfirmedDirty;
+  m_pendingTextToTableValidatedHistoryBoundary = wasValidatedHistory;
+  m_pendingTextToTableNoMutationObserved = false;
+  m_pendingTextToTableDirtyReason = previousDirtyReason;
+  invalidateFindMatch();
+  invalidateBookmarkNavigationSelection();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      m_pendingTextToTableIntent != reservation || !m_ready ||
+      !m_nativeTextSelectionActive || !textContextValid() ||
+      m_tableContextValid || context != m_contextText ||
+      cursor != m_contextCursor ||
+      anchor != (m_selectionValid ? m_contextAnchor : -1) ||
+      !m_redlineCatalogueGeneration ||
+      !m_redlineCatalogueError.isEmpty() || !m_redlines.isEmpty()) {
+    if (epoch == m_epoch && m_pendingTextToTableIntent == reservation) {
+      clearTextToTableConversion();
+      m_textToTableError = m_error = tr(
+          "The text selection changed before Text to Table was reserved");
+      emit changed();
+    }
+    return false;
+  }
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTextToTableIntent != reservation)
+    return false;
+  m_pendingTextToTableIntent = intent;
+  m_textToTableError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingTextToTableIntent || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || !m_nativeTextSelectionActive ||
+      !textContextValid() || m_tableContextValid ||
+      context != m_contextText || cursor != m_contextCursor ||
+      anchor != (m_selectionValid ? m_contextAnchor : -1) ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      !m_redlineCatalogueGeneration ||
+      !m_redlineCatalogueError.isEmpty() || !m_redlines.isEmpty()) {
+    if (epoch == m_epoch && intent == m_pendingTextToTableIntent) {
+      m_unconfirmedEdits.remove(intent);
+      clearTextToTableConversion();
+      m_textToTableError = m_error = tr(
+          "The text selection changed before Text to Table was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_textToTableDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, sha256, utf8Bytes, context, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->convertTextToTable(sha256, utf8Bytes, context, cursor,
+                                     anchor, generation, epoch, intent);
       });
   return true;
 }
@@ -7120,6 +7570,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
   if (exportPending() || savePending() || literalReplacePending()) return;
+  if (textToTablePending()) {
+    reject(tr("Wait for Text to Table to finish before PDF export"));
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before PDF export"));
     return;
@@ -7191,6 +7645,12 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
   if (savePending() || exportPending() || literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (textToTablePending()) {
+    m_error = tr("Wait for Text to Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_error = tr("Wait for bookmark deletion to finish before saving");
     emit changed();
@@ -7269,6 +7729,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 void DocumentSession::save(const QUrl &url) {
   if (savePending() || exportPending() || literalReplacePending())
     return;
+  if (textToTablePending()) {
+    m_error = tr("Wait for Text to Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_error = tr("Wait for bookmark deletion to finish before saving");
     emit changed();

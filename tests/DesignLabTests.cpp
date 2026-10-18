@@ -9248,6 +9248,298 @@ private slots:
     }
     capture("classic-alignment-readonly");
   }
+  void classicTextToTableWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("blank validation.odt");
+    const auto prefix = temporary.path() + "/UI text to table";
+    const auto source = prefix + " source 中文.odt";
+    const auto baseline = prefix + " baseline.odt";
+    const auto selectedText =
+        QString::fromUtf8("A1 中文\tB1 value\nA2 first\tB2 结束");
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy selections(session.get(), &lm::DocumentSession::selectionReady);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::textToTablePrepared);
+    QSignalSpy converted(session.get(),
+                         &lm::DocumentSession::textToTableFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("text-to-table-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("textToTableDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QGuiApplication::clipboard()->setText(selectedText);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty(), 10000);
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    session->requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), 1, 10000);
+    QCOMPARE(selections.last()[0].toString(), selectedText);
+
+    auto *action = commands->get("writer.textToTable");
+    QVERIFY(action && action->uno == ".uno:ConvertTextToTable" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textToTableAvailable() &&
+                                 action->enabled,
+                             10000);
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openConvertMenu = [&](QQuickItem *&entry) {
+      entry = nullptr;
+      if (auto *top = findItem("classic-menu-6"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *table = nullptr;
+        QTRY_VERIFY((table = findItem("classic-menu-entry-.uno:TableMenu")) &&
+                    table->isVisible());
+        pressRenderedButton(table);
+      }
+      auto *submenu =
+          findCurrentEntry("classic-menu-entry-.uno:TableConvertMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 2, 1000);
+      list->setProperty("currentIndex", 0);
+      QPointer<QQuickItem> typedEntry;
+      QTRY_VERIFY_WITH_TIMEOUT(
+          (typedEntry = list->property("currentItem").value<QQuickItem *>()) &&
+              typedEntry->objectName() ==
+                  "classic-menu-entry-writer.textToTable",
+          1000);
+      QVERIFY(typedEntry->isVisible());
+      entry = typedEntry.data();
+    };
+
+    QQuickItem *entry = nullptr;
+    openConvertMenu(entry);
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Text to Table..."));
+    capture("classic-text-to-table-menu");
+    const auto triggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY2(prepared.last()[3].toBool(),
+             qPrintable(prepared.last()[4].toString()));
+    QCOMPARE(prepared.last()[0].toULongLong(), session->documentEpoch());
+    QCOMPARE(prepared.last()[1].toULongLong(),
+             session->textContextGeneration());
+    QVERIFY(prepared.last()[2].toULongLong() > 0);
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.textToTable"));
+    auto *dialog = window->findChild<QObject *>("textToTableDialog");
+    auto *tabs = findItem("textToTableTabs");
+    auto *fixedOptions = findItem("textToTableFixedOptions");
+    auto *accept = findItem("textToTableAccept");
+    auto *cancel = findItem("textToTableCancel");
+    QVERIFY(dialog && tabs && fixedOptions && accept && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(window->property("tableConversionOpen").toBool());
+    QVERIFY(tabs->isEnabled() && tabs->property("checked").toBool() &&
+            accept->isEnabled());
+    QTRY_VERIFY(tabs->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(tabs);
+    QVERIFY(accessible && accessible->state().focused &&
+            accessible->state().checked);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Tabs"));
+    QVERIFY(accessible->text(QAccessible::Description).contains("table cells"));
+    accessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Convert text to table"));
+    QCOMPARE(fixedOptions->property("text").toString(),
+             QString("Tabs separate the selected text into table cells."));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("文本转换为表格"));
+    QTRY_COMPARE(tabs->property("text").toString(),
+                 QString::fromUtf8("制表符"));
+    QTRY_COMPARE(accept->property("text").toString(),
+                 QString::fromUtf8("转换"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(accept)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("文本转换为表格"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString("Convert Text to Table"));
+    capture("classic-text-to-table-dialog-cancel");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(converted.isEmpty() && !session->dirty());
+
+    // A current operational preparation rejection is visible through the
+    // application error notice without opening the conversion dialog. The
+    // notice remains available even when a helper failure makes the session
+    // not-ready; successful matching preparation is still the only dialog
+    // opening path.
+    QVERIFY(!session->prepareTextToTable(session->documentEpoch() + 1,
+                                         session->textContextGeneration()));
+    auto *notice = findItem("documentErrorNotice");
+    QVERIFY(notice);
+    QTRY_VERIFY(notice->isVisible());
+    QCOMPARE(notice->property("text").toString(),
+             session->textToTableError());
+    QCOMPARE(notice->property("severity").toString(), QString("error"));
+    QVERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // A prepared ticket belongs to the exact native text selection. Moving
+    // the caret closes the rendered dialog, clears the ticket, restores
+    // document focus and never dispatches a conversion or edit intent.
+    openConvertMenu(entry);
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto invalidationPrepareCount = prepared.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), invalidationPrepareCount + 1,
+                              10000);
+    QVERIFY2(prepared.last()[3].toBool(),
+             qPrintable(prepared.last()[4].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto generation = session->textContextGeneration();
+    QVERIFY(dialog->property("requestSelectionTicket").toULongLong() > 0);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1026); // com.sun.star.awt.Key.LEFT
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1026);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textContextGeneration() != generation,
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), invalidationPrepareCount + 2,
+                              10000);
+    QVERIFY(!prepared.last()[3].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QCOMPARE(dialog->property("requestSelectionTicket").toULongLong(), 0ULL);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(converted.isEmpty() && !session->dirty());
+
+    // Reopen the clean controlled fixture after the invalidation check, then
+    // restore the exact native selection. This gives the capture handshake a
+    // fresh context instead of racing the callback burst caused by collapsing
+    // and immediately re-expanding the same selection.
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    const auto restoredSelectionCount = selections.size();
+    session->requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), restoredSelectionCount + 1,
+                              10000);
+    QCOMPARE(selections.last()[0].toString(), selectedText);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textToTableAvailable() && action->enabled,
+                             10000);
+    // Reopen through keyboard traversal and submit the prepared ticket. The
+    // dialog exposes no unverified separators or format options.
+    openConvertMenu(entry);
+    QVERIFY(entry && entry->isEnabled());
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto finalPrepareCount = prepared.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), finalPrepareCount + 1, 10000);
+    QVERIFY2(prepared.last()[3].toBool(),
+             qPrintable(prepared.last()[4].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(tabs->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    capture("classic-text-to-table-dialog");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), 1, 15000);
+    QVERIFY2(converted.last()[3].toBool(),
+             qPrintable(converted.last()[4].toString()));
+    QCOMPARE(converted.last()[0].toULongLong(), session->documentEpoch());
+    QCOMPARE(converted.last()[1].toULongLong(),
+             prepared.last()[1].toULongLong());
+    QCOMPARE(converted.last()[2].toULongLong(),
+             prepared.last()[2].toULongLong());
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!session->textToTablePending());
+    QTRY_VERIFY(!action->enabled);
+    capture("classic-text-to-table-applied");
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(!session->textToTableAvailable() && !action->enabled);
+    openConvertMenu(entry);
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-text-to-table-readonly");
+    QCOMPARE(bytes(source), original);
+  }
   void classicTableToTextWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
@@ -9376,14 +9668,17 @@ private slots:
       QTest::keyClick(window, Qt::Key_Return);
       QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 2, 1000);
       list->setProperty("currentIndex", 0);
-      QPointer<QQuickItem> unsupported;
+      QPointer<QQuickItem> textToTableEntry;
       QTRY_VERIFY_WITH_TIMEOUT(
-          (unsupported =
+          (textToTableEntry =
                list->property("currentItem").value<QQuickItem *>()) &&
-              unsupported->objectName() ==
-                  "classic-menu-entry-.uno:ConvertTextToTable",
+              textToTableEntry->objectName() ==
+                  "classic-menu-entry-writer.textToTable",
           1000);
-      QVERIFY(unsupported->isVisible() && !unsupported->isEnabled());
+      // Text to Table is a real typed command now, but remains correctly
+      // disabled while the current native context is already a table cell.
+      QVERIFY(textToTableEntry->isVisible() &&
+              !textToTableEntry->isEnabled());
       list->setProperty("currentIndex", 1);
       QPointer<QQuickItem> typedEntry;
       QTRY_VERIFY_WITH_TIMEOUT(

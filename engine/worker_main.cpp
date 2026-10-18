@@ -196,6 +196,26 @@ int main(int argc, char **argv) {
                 {"delimiter", delimiter}, {"converted", converted},
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::textSelectionIdentityResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QByteArray &sha256, int utf8Bytes, const QString &error) {
+          send(lm::Message::TextSelectionIdentityResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"sha256", sha256}, {"utf8Bytes", utf8Bytes},
+                {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::textToTableResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, bool converted,
+            bool unchanged, bool mutationStarted, const QString &error) {
+          send(lm::Message::TextToTableResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"converted", converted}, {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -727,6 +747,22 @@ int main(int argc, char **argv) {
                     data.value("cursor").toInt(), data.value("row").toInt(),
                     data.value("column").toInt(), data.value("rows").toInt(),
                     data.value("columns").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::CaptureTextSelectionIdentity:
+                worker->captureTextSelectionIdentity(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::ConvertTextToTable:
+                worker->convertTextToTable(
+                    data.value("sha256").toByteArray(),
+                    data.value("utf8Bytes").toInt(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

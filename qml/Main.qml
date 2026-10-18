@@ -55,6 +55,11 @@ LmApplicationWindow {
     readonly property bool tablePropertiesOpen: tableBorderDialog.visible
     property alias tableToTextDialog: tableToTextPopup
     readonly property bool tableToTextOpen: tableToTextPopup.visible
+    property alias textToTableDialog: textToTablePopup
+    readonly property bool textToTableOpen: textToTablePopup.visible
+    readonly property bool tableConversionOpen: tableToTextOpen || textToTableOpen
+                                                 || textToTablePopup.preparing
+                                                 || documentSession.textToTablePending
     property alias bookmarkInsertionDialog: bookmarkDialog
     readonly property bool bookmarkInsertionOpen: bookmarkDialog.visible
     property alias sectionInsertionDialog: sectionDialog
@@ -103,7 +108,7 @@ LmApplicationWindow {
     }
     function requestTableInsertion() {
         const command = commandRegistry.get("writer.insertTable")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         tableDialog.requestEpoch = documentSession.documentEpoch
         tableColumns.value = 2; tableRows.value = 2
         tableDialog.open()
@@ -113,7 +118,7 @@ LmApplicationWindow {
         if (!command || !command.enabled || root.designMode || root.scaleMode
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen
-                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen
+                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen
                 || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
                 || root.commentInsertionOpen || root.goToPageOpen
                 || root.literalReplaceOpen || root.specialCharacterOpen
@@ -133,7 +138,7 @@ LmApplicationWindow {
         if (!command || !command.enabled || root.designMode || root.scaleMode
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen
-                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
+                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
                 || root.referenceInsertionOpen || root.commentInsertionOpen
                 || root.goToPageOpen || root.literalReplaceOpen
                 || root.specialCharacterOpen || root.tableOfContentsOpen
@@ -154,7 +159,7 @@ LmApplicationWindow {
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen
                 || root.tableInsertionOpen || root.splitTableCellOpen
-                || root.tablePropertiesOpen || root.tableToTextOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen
                 || root.bookmarkInsertionOpen || root.sectionInsertionOpen
                 || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
                 || root.commentInsertionOpen || root.goToPageOpen
@@ -168,9 +173,32 @@ LmApplicationWindow {
         tableToTextDialog.problem = ""
         tableToTextDialog.open()
     }
+    function requestTextToTable() {
+        const command = commandRegistry.get("writer.textToTable")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.pdfExportOpen
+                || root.documentInsertionOpen || root.imageInsertionOpen
+                || root.tableInsertionOpen || root.splitTableCellOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.bookmarkInsertionOpen || root.sectionInsertionOpen
+                || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
+                || root.commentInsertionOpen || root.goToPageOpen
+                || root.literalReplaceOpen || root.specialCharacterOpen
+                || root.tableOfContentsOpen || foreignFormat.visible
+                || unsaved.visible) return
+        textToTableDialog.requestEpoch = documentSession.documentEpoch
+        textToTableDialog.requestContextGeneration =
+                documentSession.textContextGeneration
+        textToTableDialog.requestSelectionTicket = 0
+        textToTableDialog.waiting = false
+        textToTableDialog.problem = ""
+        textToTableDialog.preparing = documentSession.prepareTextToTable(
+                textToTableDialog.requestEpoch,
+                textToTableDialog.requestContextGeneration)
+    }
     function requestBookmarkInsertion() {
         const command = commandRegistry.get("writer.insertBookmark")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         bookmarkDialog.requestEpoch = documentSession.documentEpoch
         bookmarkDialog.requestCatalogueGeneration = documentSession.bookmarkCatalogueGeneration
         bookmarkDialog.waiting = false
@@ -188,7 +216,7 @@ LmApplicationWindow {
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen
                 || root.tableInsertionOpen || root.splitTableCellOpen
-                || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen
                 || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
                 || root.referenceInsertionOpen || root.commentInsertionOpen
                 || root.goToPageOpen || root.literalReplaceOpen
@@ -206,7 +234,7 @@ LmApplicationWindow {
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen
                 || root.tableInsertionOpen || root.splitTableCellOpen
-                || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen
                 || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
                 || root.referenceInsertionOpen || root.commentInsertionOpen
                 || root.goToPageOpen || root.literalReplaceOpen
@@ -223,7 +251,7 @@ LmApplicationWindow {
         if (!command || !command.enabled || root.designMode || root.scaleMode
                 || root.saveAsOpen || root.pdfExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen
-                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
+                || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen
                 || root.referenceInsertionOpen || root.commentInsertionOpen
                 || root.goToPageOpen || root.literalReplaceOpen
                 || root.specialCharacterOpen || root.tableOfContentsOpen
@@ -249,7 +277,7 @@ LmApplicationWindow {
                 root.designMode || root.scaleMode || root.saveAsOpen ||
                 root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen ||
                 root.tableInsertionOpen || root.splitTableCellOpen ||
-                root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen ||
+                root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen ||
                 root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen ||
                 root.commentInsertionOpen || root.goToPageOpen ||
                 root.literalReplaceOpen || root.specialCharacterOpen ||
@@ -266,7 +294,7 @@ LmApplicationWindow {
     }
     function requestHyperlinkInsertion() {
         const command = commandRegistry.get("writer.insertHyperlink")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         hyperlinkDialog.requestEpoch = documentSession.documentEpoch
         hyperlinkDialog.requestContextGeneration = documentSession.textContextGeneration
         hyperlinkDialog.selectionLocked = documentSession.hyperlinkSelectionText !== ""
@@ -277,7 +305,7 @@ LmApplicationWindow {
     }
     function requestReferenceInsertion() {
         const command = commandRegistry.get("writer.insertReference")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         referenceDialog.requestEpoch = documentSession.documentEpoch
         referenceDialog.requestContextGeneration = documentSession.textContextGeneration
         referenceDialog.waiting = false; referenceDialog.problem = ""
@@ -286,7 +314,7 @@ LmApplicationWindow {
     }
     function requestSpecialCharacterInsertion() {
         const command = commandRegistry.get("writer.insertSpecialCharacter")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         specialCharacterDialog.requestEpoch = documentSession.documentEpoch
         specialCharacterDialog.requestContextGeneration = documentSession.textContextGeneration
         specialCharacterDialog.waiting = false
@@ -297,7 +325,7 @@ LmApplicationWindow {
     }
     function requestTableOfContentsInsertion() {
         const command = commandRegistry.get("writer.insertTableOfContents")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         tableOfContentsDialog.requestEpoch = documentSession.documentEpoch
         tableOfContentsDialog.requestContextGeneration = documentSession.textContextGeneration
         tableOfContentsDialog.waiting = false
@@ -306,7 +334,7 @@ LmApplicationWindow {
     }
     function requestTableOfContentsEdit() {
         const command = commandRegistry.get("writer.editTableOfContents")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         tocEditDialog.requestEpoch = documentSession.documentEpoch
         tocEditDialog.requestContextGeneration = documentSession.textContextGeneration
         tocEditDialog.waiting = false
@@ -316,7 +344,7 @@ LmApplicationWindow {
     }
     function requestCommentInsertion() {
         const command = commandRegistry.get("writer.insertComment")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         commentDialog.requestEpoch = documentSession.documentEpoch
         commentDialog.requestContextGeneration = documentSession.textContextGeneration
         commentDialog.waiting = false; commentDialog.problem = ""
@@ -366,7 +394,7 @@ LmApplicationWindow {
     }
     function requestImageInsertion() {
         const command = commandRegistry.get("writer.insertImage")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         const picker = imageInsertionComponent.createObject(root, {requestEpoch: documentSession.documentEpoch})
         if (!picker) return
         root.imageInsertionDialog = picker
@@ -376,7 +404,7 @@ LmApplicationWindow {
     }
     function requestDocumentInsertion() {
         const command = commandRegistry.get("writer.insertDocument")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         const picker = documentInsertionComponent.createObject(root, {requestEpoch: documentSession.documentEpoch})
         if (!picker) return
         root.documentInsertionDialog = picker
@@ -386,21 +414,21 @@ LmApplicationWindow {
     }
     function requestSaveAs() {
         const command = commandRegistry.get("file.saveAs")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible) return
         openSaveAsPicker(documentSession.documentUrl,
                          documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
                          documentSession.documentEpoch)
     }
     function requestPdfExport() {
         const command = commandRegistry.get("file.exportPdf")
-        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.exportNotice = ""
         openFilePicker(target, "pdf", documentSession.documentEpoch, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
     function openFilePicker(target, format, epoch, pdf) {
-        if (root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
+        if (root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
@@ -417,7 +445,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -430,6 +458,7 @@ LmApplicationWindow {
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onSplitTableCellRequested() { root.requestSplitTableCell() }
         function onTablePropertiesRequested() { root.requestTableProperties() }
+        function onConvertTextToTableRequested() { root.requestTextToTable() }
         function onConvertTableToTextRequested() { root.requestTableToText() }
         function onCreateParagraphStyleRequested() { root.requestParagraphStyleCreation() }
         function onInsertBookmarkRequested() { root.requestBookmarkInsertion() }
@@ -454,7 +483,7 @@ LmApplicationWindow {
     }
     function requestGoToPage() {
         const command = commandRegistry.get("edit.gotoPage")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         pageDialog.requestEpoch = documentSession.documentEpoch
         pageDialog.waiting = false; pageDialog.problem = ""
         pageNumber.value = documentSession.currentPhysicalPage
@@ -463,7 +492,7 @@ LmApplicationWindow {
     Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
         const command = commandRegistry.get("edit.find")
-        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableToTextOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         findBar.visible = true
         const epoch = documentSession.documentEpoch
         findBar.focusQuery(epoch)
@@ -683,6 +712,40 @@ LmApplicationWindow {
             tableToTextDialog.problem = error
             if (converted) tableToTextDialog.close()
         }
+        function onTextToTablePrepared(epoch, contextGeneration,
+                                       selectionTicket, prepared, error) {
+            if (!textToTableDialog.preparing
+                    || epoch !== textToTableDialog.requestEpoch
+                    || contextGeneration !==
+                       textToTableDialog.requestContextGeneration) return
+            textToTableDialog.preparing = false
+            if (epoch !== documentSession.documentEpoch
+                    || contextGeneration !==
+                       documentSession.textContextGeneration) {
+                textToTableDialog.requestSelectionTicket = 0
+                root.restoreSaveAsFocus()
+                return
+            }
+            if (!prepared || error !== "") {
+                textToTableDialog.requestSelectionTicket = 0
+                root.restoreSaveAsFocus()
+                return
+            }
+            textToTableDialog.requestSelectionTicket = selectionTicket
+            textToTableDialog.open()
+        }
+        function onTextToTableFinished(epoch, contextGeneration,
+                                       selectionTicket, converted, error) {
+            if (!textToTableDialog.visible || !textToTableDialog.waiting
+                    || epoch !== textToTableDialog.requestEpoch
+                    || contextGeneration !==
+                       textToTableDialog.requestContextGeneration
+                    || selectionTicket !==
+                       textToTableDialog.requestSelectionTicket) return
+            textToTableDialog.waiting = false
+            textToTableDialog.problem = error
+            if (converted) textToTableDialog.close()
+        }
         function onCommentInsertionFinished(epoch, contextGeneration, text, author, inserted, error) {
             if (!commentDialog.visible || !commentDialog.waiting || epoch !== commentDialog.requestEpoch || contextGeneration !== commentDialog.requestContextGeneration || text !== commentText.text || author !== commentAuthor.text) return
             commentDialog.waiting = false; commentDialog.problem = error
@@ -718,6 +781,22 @@ LmApplicationWindow {
                       tableToTextDialog.requestContextGeneration !==
                           documentSession.tableContextGeneration))))
                 tableToTextDialog.close()
+            if (textToTableDialog.preparing && (!documentSession.ready ||
+                    textToTableDialog.requestEpoch !==
+                        documentSession.documentEpoch ||
+                    textToTableDialog.requestContextGeneration !==
+                        documentSession.textContextGeneration)) {
+                textToTableDialog.preparing = false
+                textToTableDialog.requestSelectionTicket = 0
+                textToTableDialog.problem = ""
+            }
+            if (root.textToTableOpen && (!documentSession.ready ||
+                    (!textToTableDialog.waiting &&
+                     (textToTableDialog.requestEpoch !==
+                          documentSession.documentEpoch ||
+                      textToTableDialog.requestContextGeneration !==
+                          documentSession.textContextGeneration))))
+                textToTableDialog.close()
             if (root.bookmarkInsertionOpen && (!documentSession.ready || bookmarkDialog.requestEpoch !== documentSession.documentEpoch)) bookmarkDialog.close()
             if (sectionDialog.visible && (!documentSession.ready || sectionDialog.requestEpoch !== documentSession.documentEpoch)) sectionDialog.close()
             if (sectionRenamePopup.visible && (!documentSession.ready || sectionRenamePopup.requestEpoch !== documentSession.documentEpoch)) sectionRenamePopup.close()
@@ -767,14 +846,14 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
-    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
-            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible
+            return action && action.enabled && !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
@@ -808,7 +887,8 @@ LmApplicationWindow {
         Loader { Layout.fillWidth: true; active: root.layoutMode === 1; visible: active && !root.designMode && !root.scaleMode; sourceComponent: LmCommandBar { narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() } }
         LmNotification {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
-            visible: documentSession.ready && (documentSession.error !== "" || root.exportNotice !== "")
+            visible: documentSession.error !== ""
+                     || (documentSession.ready && root.exportNotice !== "")
             text: documentSession.error || root.exportNotice
             severity: documentSession.error ? documentSession.errorSeverity : "success"
         }
@@ -2341,6 +2421,110 @@ LmApplicationWindow {
         }
     }
     LmDialog {
+        id: textToTablePopup
+        objectName: "textToTableDialog"
+        anchors.centerIn: parent
+        property double requestEpoch: -1
+        property double requestContextGeneration: -1
+        property double requestSelectionTicket: 0
+        property bool preparing: false
+        property bool waiting: false
+        property string problem: ""
+        title: qsTr("Convert Text to Table")
+        width: Math.min(470, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: textToTableTabs.forceActiveFocus()
+        onClosed: {
+            preparing = false
+            waiting = false
+            problem = ""
+            requestSelectionTicket = 0
+            root.restoreSaveAsFocus()
+        }
+        function submit() {
+            if (!textToTableAccept.enabled) return
+            problem = ""
+            waiting = documentSession.convertTextToTable(
+                requestEpoch, requestContextGeneration,
+                requestSelectionTicket)
+            if (!waiting) problem = documentSession.textToTableError
+        }
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: textToTablePopup.visible && textToTableAccept.enabled
+                     && root.activeFocusItem === textToTableTabs
+            onActivated: textToTablePopup.submit()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text {
+                text: qsTr("Separate Text At")
+                color: LmTheme.text
+                font.bold: true
+            }
+            RadioButton {
+                id: textToTableTabs
+                objectName: "textToTableTabs"
+                text: qsTr("Tabs")
+                checked: true
+                enabled: !textToTablePopup.waiting
+                KeyNavigation.tab: textToTableAccept
+                KeyNavigation.backtab: textToTableCancel
+                Accessible.name: qsTr("Tabs")
+                Accessible.description: qsTr("Use tabs to separate table cells")
+            }
+            Text {
+                objectName: "textToTableFixedOptions"
+                Layout.fillWidth: true
+                text: qsTr("Tabs separate the selected text into table cells.")
+                wrapMode: Text.WordWrap
+                color: LmTheme.muted
+                font.pixelSize: LmTheme.smallSize
+                Accessible.name: text
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: textToTablePopup.problem !== ""
+                text: textToTablePopup.problem
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: textToTableAccept
+                    objectName: "textToTableAccept"
+                    text: qsTr("Convert")
+                    enabled: !textToTablePopup.waiting
+                             && !documentSession.textToTablePending
+                             && textToTablePopup.requestSelectionTicket > 0
+                             && textToTablePopup.requestEpoch ===
+                                documentSession.documentEpoch
+                             && textToTablePopup.requestContextGeneration ===
+                                documentSession.textContextGeneration
+                             && documentSession.textToTableAvailable
+                    KeyNavigation.tab: textToTableCancel
+                    KeyNavigation.backtab: textToTableTabs
+                    Accessible.name: qsTr("Convert text to table")
+                    Accessible.description: qsTr("Convert the selected tab-separated Writer text to a table")
+                    onClicked: textToTablePopup.submit()
+                }
+                LmButton {
+                    id: textToTableCancel
+                    objectName: "textToTableCancel"
+                    text: qsTr("Cancel")
+                    enabled: !textToTablePopup.waiting
+                    KeyNavigation.tab: textToTableTabs
+                    KeyNavigation.backtab: textToTableAccept
+                    onClicked: textToTablePopup.close()
+                }
+            }
+        }
+    }
+    LmDialog {
         id: tableToTextPopup
         objectName: "tableToTextDialog"
         anchors.centerIn: parent
@@ -2827,7 +3011,7 @@ LmApplicationWindow {
         }
     }
     LmMenu { id: commandMenu; objectName: "applicationCommandMenu" }
-    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableToTextOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !foreignFormat.visible) document.forceActiveFocus() }
+    LmCommandPalette { id: palette; objectName: "commandPalette"; anchors.centerIn: parent; onClosed: if (!root.designMode && !root.scaleMode && !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !foreignFormat.visible) document.forceActiveFocus() }
     LmDialog {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: qsTr("Appearance"); width: Math.min(440, root.width - 32); standardButtons: Dialog.NoButton
         ColumnLayout {

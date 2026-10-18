@@ -58,6 +58,7 @@ signals:
   void insertTableRequested();
   void splitTableCellRequested();
   void tablePropertiesRequested();
+  void convertTextToTableRequested();
   void convertTableToTextRequested();
   void createParagraphStyleRequested();
   void insertBookmarkRequested();

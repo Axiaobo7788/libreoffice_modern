@@ -2,6 +2,7 @@
 #include "BookmarkActions.h"
 #include "SectionActions.h"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QEventLoop>
 #include <QLocalServer>
@@ -26,6 +27,46 @@ bool tableToTextResultPayloadValid(const QVariantMap &payload) {
       payload.value("mutationStarted").metaType() ==
              QMetaType::fromType<bool>() &&
       payload.value("error").metaType() == QMetaType::fromType<QString>();
+}
+bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload) {
+  const bool types = payload.value("ticket").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("sha256").metaType() == QMetaType::fromType<QByteArray>() &&
+      payload.value("utf8Bytes").metaType() == QMetaType::fromType<int>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types)
+    return false;
+  const auto hash = payload.value("sha256").toByteArray();
+  const int bytes = payload.value("utf8Bytes").toInt();
+  const bool failed = !payload.value("error").toString().isEmpty();
+  return failed
+      ? hash.isEmpty() && bytes == 0
+      : hash.size() ==
+            QCryptographicHash::hashLength(QCryptographicHash::Sha256) &&
+            bytes >= 1 && bytes <= 65536;
+}
+bool textToTableResultPayloadValid(const QVariantMap &payload) {
+  const bool types = payload.value("intent").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("converted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+             QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types)
+    return false;
+  const bool converted = payload.value("converted").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const bool hasError = !payload.value("error").toString().isEmpty();
+  return !(converted && unchanged) &&
+      (!converted || (mutationStarted && !hasError)) &&
+      (!unchanged || (!mutationStarted && hasError)) &&
+      (converted || unchanged || (mutationStarted && hasError));
 }
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
@@ -363,6 +404,48 @@ void LibreOfficeEngine::convertTableToText(
        {{"delimiter", delimiter}, {"text", expectedText},
         {"cursor", cursor}, {"row", row}, {"column", column},
         {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::captureTextSelectionIdentity(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket || !contextGeneration ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < -1 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      (anchor >= 0 && cursor == anchor)) {
+    emit textSelectionIdentityResult(
+        epoch, ticket, contextGeneration, {}, 0,
+        "Text-to-Table selection capture rejected: stale or invalid text context");
+    return;
+  }
+  send(Message::CaptureTextSelectionIdentity,
+       {{"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::convertTextToTable(
+    const QByteArray &selectionSha256, int selectionUtf8Bytes,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !intent || !contextGeneration ||
+      selectionSha256.size() != QCryptographicHash::hashLength(
+                                      QCryptographicHash::Sha256) ||
+      selectionUtf8Bytes < 1 || selectionUtf8Bytes > 65536 ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < -1 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      (anchor >= 0 && cursor == anchor)) {
+    emit editUnchanged(
+        epoch, intent,
+        "Text to Table rejected before mutation: stale or invalid selection identity");
+    emit textToTableResult(
+        epoch, intent, contextGeneration, false, true, false,
+        "Text to Table requires a current bounded native text selection");
+    return;
+  }
+  send(Message::ConvertTextToTable,
+       {{"sha256", selectionSha256}, {"utf8Bytes", selectionUtf8Bytes},
+        {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
@@ -1128,6 +1211,33 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(),
         p.value("delimiter").toString(), p.value("converted").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::TextSelectionIdentityResult:
+    if (!textSelectionIdentityResultPayloadValid(p)) {
+      emit textSelectionIdentityResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, 0,
+          "Malformed Text-to-Table selection identity result");
+      break;
+    }
+    emit textSelectionIdentityResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("sha256").toByteArray(),
+        p.value("utf8Bytes").toInt(), p.value("error").toString());
+    break;
+  case Message::TextToTableResult:
+    if (!textToTableResultPayloadValid(p)) {
+      emit textToTableResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), false, false, true,
+          "Malformed Text to Table result; unsaved state remains protected");
+      break;
+    }
+    emit textToTableResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("converted").toBool(), p.value("unchanged").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:

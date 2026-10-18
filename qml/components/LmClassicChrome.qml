@@ -39,9 +39,13 @@ Rectangle {
         if (entry.uno === ".uno:SetLanguageSelectionMenu") return languageScopeEntry(entry, "Current")
         if (entry.uno === ".uno:SetLanguageParagraphMenu") return languageScopeEntry(entry, "Paragraph")
         if (entry.uno === ".uno:SetLanguageAllTextMenu") return languageScopeEntry(entry, "Default")
-        // Keep the generated LibreOffice reference immutable. This display
-        // mapping connects the verified typed slice at its official position;
-        // the adjacent Text to Table entry remains an honest disabled slot.
+        // Keep the generated LibreOffice reference immutable. These display
+        // mappings connect the verified typed slices at their official positions.
+        if (entry.uno === ".uno:ConvertTextToTable")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "writer.textToTable", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:ConvertTableToText")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -117,7 +121,7 @@ Rectangle {
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
             afterMenuClose = function() {
-                if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.pageBreak" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.updateTableOfContents" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableToText") || documentSession.documentEpoch === epoch)
+                if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.pageBreak" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.updateTableOfContents" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }

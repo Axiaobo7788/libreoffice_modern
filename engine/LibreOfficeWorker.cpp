@@ -34,6 +34,36 @@
 #include <QUrl>
 #include <cstdlib>
 namespace lm {
+namespace {
+constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
+
+QString boundedTextSelectionIdentity(_LibreOfficeKitDocument *document,
+                                     QByteArray *sha256, int *utf8Bytes) {
+  if (!document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getTextSelection))
+    return "Native text-selection content is unavailable";
+  char *mime = nullptr;
+  char *raw = document->pClass->getTextSelection(
+      document, "text/plain;charset=utf-8", &mime);
+  int length = 0;
+  if (raw)
+    while (length <= MaximumTextToTableSelectionBytes && raw[length])
+      ++length;
+  const bool valid = raw && length > 0 &&
+      length <= MaximumTextToTableSelectionBytes;
+  const QByteArray selected = valid ? QByteArray(raw, length) : QByteArray();
+  free(raw);
+  free(mime);
+  if (!valid)
+    return "Text to Table requires a nonempty native selection no larger than 64 KiB";
+  if (sha256)
+    *sha256 = QCryptographicHash::hash(selected, QCryptographicHash::Sha256);
+  if (utf8Bytes)
+    *utf8Bytes = selected.size();
+  return {};
+}
+} // namespace
+
 static bool findEnabledDialogControl(const QJsonValue &value,
                                      const QString &id,
                                      const QString &type) {
@@ -304,6 +334,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableToTextDeadline, &QTimer::timeout, this, [this] {
     finishTableToText(
         "Table to Text timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  m_textToTableDeadline = new QTimer(this);
+  m_textToTableDeadline->setSingleShot(true);
+  connect(m_textToTableDeadline, &QTimer::timeout, this, [this] {
+    finishTextToTable(
+        "Text to Table timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
@@ -716,6 +752,42 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableToTextIntent == intent)
                   worker->finishTableToText();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_textToTableIntent &&
+      !c->engine->m_textToTableReceiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:ConvertTextToTable") {
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_textToTableIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_textToTableIntent == intent)
+                  worker->finishTextToTable(
+                      "LibreOffice returned a malformed Text to Table receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        // Writer 25.8.3.2 reports false/false even when conversion succeeds.
+        // The callback orders the native-history postcondition query only.
+        c->engine->m_textToTableReceiptObserved = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_textToTableIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_textToTableIntent == intent)
+                  worker->finishTextToTable();
               });
             });
       }
@@ -2445,6 +2517,13 @@ void LibreOfficeWorker::close() {
   m_tableToTextIntent = m_tableToTextContextGeneration = 0;
   m_tableToTextUndoBefore = m_tableToTextRedoBefore = -1;
   m_tableToTextReceiptObserved = false;
+  m_textToTableDeadline->stop();
+  m_textToTableSelectionSha256.clear();
+  m_textToTableSelectionUtf8Bytes = -1;
+  m_textToTableIntent = m_textToTableContextGeneration = 0;
+  m_textToTableUndoBefore = m_textToTableRedoBefore = -1;
+  m_textToTableParagraphBefore.clear();
+  m_textToTableReceiptObserved = false;
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -2878,6 +2957,18 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
         "Table to Text requires the typed cell-context API");
     return;
   }
+  if (uno == ".uno:ConvertTextToTable") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Text to Table requires the typed native-selection API");
+    return;
+  }
+  if (uno == ".uno:ConvertTableText") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table conversion requires the typed native-context APIs");
+    return;
+  }
   if (uno == ".uno:InsertSection") {
     emit editUnchanged(m_epoch, intent,
                        "Section insertion requires the typed section API");
@@ -3088,7 +3179,17 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
-      m_formatPaintbrushTicket || m_formatPaintbrushIntent;
+      m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
+      m_textToTableIntent;
+}
+
+bool LibreOfficeWorker::textToTableConflictPending() const {
+  // Capture and conversion both depend on one stable native selection and on
+  // attributing the next history entry to this intent.  Keep them out of every
+  // bounded native mutation/navigation already covered by the shared guard,
+  // plus operations that own a selection-changing ticket themselves.
+  return m_bookmarkNavigationTicket || m_searchTicket ||
+      m_tableToTextIntent || bookmarkNavigationConflictPending();
 }
 
 void LibreOfficeWorker::goToBookmark(const QString &name,
@@ -6956,6 +7057,193 @@ void LibreOfficeWorker::finishTableToText(const QString &failure) {
   emit tableToTextResult(epoch, intent, generation, delimiter, converted,
                          true, error);
   refreshTextContext();
+}
+QString LibreOfficeWorker::textToTableSelectionIdentity(
+    const QString &expected, int cursor, int anchor, quint64 epoch,
+    QByteArray *sha256, int *utf8Bytes) const {
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || m_composing || m_nonTextContext ||
+      m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || !m_tableStack.isEmpty() ||
+      expected.size() > 65536 || cursor < 0 || cursor > expected.size() ||
+      anchor < -1 || anchor > expected.size() ||
+      (anchor >= 0 && anchor == cursor) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      d->pClass->getSelectionType(d) != LOK_SELTYPE_TEXT ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
+    return "Text to Table requires the current ordinary native text selection outside a table";
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object()
+                            .value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Text to Table requires a native document that was not loaded read-only";
+  if (!m_imageViewWritable)
+    return "Text to Table requires a verified editable view";
+
+  // Writer 25.8.3.2 SwDoc::TextToTable() accepts redlines in the selected
+  // range before changing the structure (sw/source/core/docnode/ndtbl.cxx).
+  // Until a selection-local public query exists, bounded v1 must prove that
+  // the authoritative live native catalogue is both valid and empty.
+  const auto redlines = parseRedlineCatalogue(redlineCatalogueJson(d));
+  if (!redlines.error.isEmpty())
+    return "Text to Table could not prove that the document has no tracked changes";
+  if (!redlines.redlines.isEmpty())
+    return "Text to Table is unavailable while tracked changes exist";
+
+  raw = d->pClass->getA11yFocusedParagraph(d);
+  const auto context =
+      QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  if (!context.contains("content") ||
+      context.value("content").toString() != expected ||
+      d->pClass->getA11yCaretPosition(d) != cursor ||
+      (anchor >= 0 &&
+       (!startOk || !endOk || start != anchor || end != cursor)))
+    return "The native text selection changed before Text to Table";
+
+  return boundedTextSelectionIdentity(d, sha256, utf8Bytes);
+}
+void LibreOfficeWorker::captureTextSelectionIdentity(
+    const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  QByteArray sha256;
+  int utf8Bytes = 0;
+  QString error;
+  if (!ticket || !contextGeneration || textToTableConflictPending())
+    error = "Text-to-Table selection capture is unavailable for this request";
+  else
+    error = textToTableSelectionIdentity(expected, cursor, anchor, epoch,
+                                         &sha256, &utf8Bytes);
+  emit textSelectionIdentityResult(epoch, ticket, contextGeneration, sha256,
+                                   utf8Bytes, error);
+}
+void LibreOfficeWorker::convertTextToTable(
+    const QByteArray &selectionSha256, int selectionUtf8Bytes,
+    const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Text to Table rejected before mutation");
+    emit textToTableResult(epoch, intent, contextGeneration, false, true,
+                           false, reason);
+  };
+  if (!intent || !contextGeneration ||
+      selectionSha256.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      selectionUtf8Bytes < 1 ||
+      selectionUtf8Bytes > MaximumTextToTableSelectionBytes ||
+      textToTableConflictPending()) {
+    reject("Text to Table is unavailable for this request");
+    return;
+  }
+  QByteArray currentSha256;
+  int currentUtf8Bytes = 0;
+  if (const auto error = textToTableSelectionIdentity(
+          expected, cursor, anchor, epoch, &currentSha256,
+          &currentUtf8Bytes);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  if (currentUtf8Bytes != selectionUtf8Bytes ||
+      currentSha256 != selectionSha256) {
+    reject("The native text selection changed after identity capture");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Text to Table could not establish native history state");
+    return;
+  }
+
+  m_textToTableSelectionSha256 = selectionSha256;
+  m_textToTableSelectionUtf8Bytes = selectionUtf8Bytes;
+  m_textToTableIntent = intent;
+  m_textToTableContextGeneration = contextGeneration;
+  m_textToTableUndoBefore = undoBefore;
+  m_textToTableRedoBefore = redoBefore;
+  m_textToTableParagraphBefore = paragraphSnapshot();
+  m_textToTableReceiptObserved = false;
+  m_textToTableDeadline->start(15000);
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Delimiter", QJsonObject{{"type", "string"}, {"value", "\t"}}},
+      {"WithHeader", QJsonObject{{"type", "boolean"}, {"value", false}}},
+      {"RepeatHeaderLines", QJsonObject{{"type", "short"}, {"value", 0}}},
+      {"WithBorder", QJsonObject{{"type", "boolean"}, {"value", true}}},
+      {"DontSplitTable", QJsonObject{{"type", "boolean"}, {"value", false}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_document->pClass->postUnoCommand(m_document.get(),
+                                     ".uno:ConvertTextToTable",
+                                     arguments.constData(), true);
+}
+void LibreOfficeWorker::finishTextToTable(const QString &failure) {
+  if (!m_textToTableIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_textToTableIntent;
+  const auto generation = m_textToTableContextGeneration;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const bool converted = failure.isEmpty() && m_document &&
+      m_textToTableReceiptObserved && m_textToTableUndoBefore >= 0 &&
+      m_textToTableRedoBefore >= 0 &&
+      undoAfter == m_textToTableUndoBefore + 1 && redoAfter == 0;
+
+  QByteArray currentSha256;
+  int currentUtf8Bytes = 0;
+  const bool selectionUnchanged = m_document &&
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          LOK_SELTYPE_TEXT &&
+      boundedTextSelectionIdentity(m_document.get(), &currentSha256,
+                                   &currentUtf8Bytes)
+          .isEmpty() &&
+      currentUtf8Bytes == m_textToTableSelectionUtf8Bytes &&
+      currentSha256 == m_textToTableSelectionSha256;
+  const bool unchanged = failure.isEmpty() && !converted && m_document &&
+      m_textToTableReceiptObserved &&
+      undoAfter == m_textToTableUndoBefore &&
+      redoAfter == m_textToTableRedoBefore &&
+      paragraphSnapshot() == m_textToTableParagraphBefore &&
+      m_tableStack.isEmpty() && selectionUnchanged;
+
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error =
+        "Text to Table document context disappeared; unsaved state remains protected";
+  else if (unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left Text to Table unchanged");
+    error = "LibreOffice did not convert the selected text";
+  } else if (!converted && error.isEmpty())
+    error =
+        "LibreOffice did not confirm Text to Table in native history; unsaved state remains protected";
+
+  m_textToTableDeadline->stop();
+  m_textToTableSelectionSha256.clear();
+  m_textToTableSelectionUtf8Bytes = -1;
+  m_textToTableIntent = m_textToTableContextGeneration = 0;
+  m_textToTableUndoBefore = m_textToTableRedoBefore = -1;
+  m_textToTableParagraphBefore.clear();
+  m_textToTableReceiptObserved = false;
+  emit textToTableResult(epoch, intent, generation, converted, unchanged,
+                         converted || !unchanged, error);
+  if (converted && m_tableStack.isEmpty()) {
+    // If Core has not yet delivered the focused-cell callback, retire the
+    // obsolete text identity. The later real callback restores context.
+    m_contextNeedsParagraph = true;
+    emit textContext(epoch, {}, -1);
+  } else {
+    refreshTextContext();
+  }
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,

@@ -1583,6 +1583,363 @@ private slots:
       QVERIFY(!lm::tableToTextResultPayloadValid(wrongType));
     }
   }
+  void textToTableProtocolSchemasRejectCoercionAndImpossibleStates() {
+    QVariantMap identity{
+        {"ticket", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"sha256", QByteArray(32, 'a')},
+        {"utf8Bytes", 29},
+        {"error", QString()}};
+    QVERIFY(lm::textSelectionIdentityResultPayloadValid(identity));
+    for (const auto &key : {"ticket", "generation", "sha256", "utf8Bytes",
+                            "error"}) {
+      auto missing = identity;
+      missing.remove(key);
+      QVERIFY(!lm::textSelectionIdentityResultPayloadValid(missing));
+    }
+    auto failedIdentity = identity;
+    failedIdentity["sha256"] = QByteArray();
+    failedIdentity["utf8Bytes"] = 0;
+    failedIdentity["error"] = QStringLiteral("selection changed");
+    QVERIFY(lm::textSelectionIdentityResultPayloadValid(failedIdentity));
+    for (const auto &badHash : {QByteArray(31, 'a'), QByteArray(33, 'a')}) {
+      auto malformed = identity;
+      malformed["sha256"] = badHash;
+      QVERIFY(!lm::textSelectionIdentityResultPayloadValid(malformed));
+    }
+    for (const int badSize : {0, 65537}) {
+      auto malformed = identity;
+      malformed["utf8Bytes"] = badSize;
+      QVERIFY(!lm::textSelectionIdentityResultPayloadValid(malformed));
+    }
+    auto coercedIdentity = identity;
+    coercedIdentity["ticket"] = QStringLiteral("42");
+    QVERIFY(!lm::textSelectionIdentityResultPayloadValid(coercedIdentity));
+
+    QVariantMap result{
+        {"intent", QVariant::fromValue<quint64>(51)},
+        {"generation", QVariant::fromValue<quint64>(9)},
+        {"converted", true},
+        {"unchanged", false},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(lm::textToTableResultPayloadValid(result));
+    auto safeNoOp = result;
+    safeNoOp["converted"] = false;
+    safeNoOp["unchanged"] = true;
+    safeNoOp["mutationStarted"] = false;
+    safeNoOp["error"] = QStringLiteral("selection changed");
+    QVERIFY(lm::textToTableResultPayloadValid(safeNoOp));
+    auto ambiguous = result;
+    ambiguous["converted"] = false;
+    ambiguous["error"] = QStringLiteral("history was inconclusive");
+    QVERIFY(lm::textToTableResultPayloadValid(ambiguous));
+    for (const auto &key : {"intent", "generation", "converted", "unchanged",
+                            "mutationStarted", "error"}) {
+      auto missing = result;
+      missing.remove(key);
+      QVERIFY(!lm::textToTableResultPayloadValid(missing));
+    }
+    auto impossible = result;
+    impossible["converted"] = true;
+    impossible["unchanged"] = true;
+    QVERIFY(!lm::textToTableResultPayloadValid(impossible));
+    impossible = safeNoOp;
+    impossible["mutationStarted"] = true;
+    QVERIFY(!lm::textToTableResultPayloadValid(impossible));
+    impossible = result;
+    impossible["converted"] = false;
+    impossible["mutationStarted"] = false;
+    impossible["error"] = QStringLiteral("unowned failure");
+    QVERIFY(!lm::textToTableResultPayloadValid(impossible));
+  }
+  void textToTableNativeSelectionPreparationIsBoundAndInvalidated() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    session->command(".uno:SelectAll");
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->m_nativeTextSelectionActive, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textToTableAvailable(), 10000);
+    QVERIFY(!session->textSelectionValid() ||
+            session->anchorPosition() != session->cursorPosition());
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto catalogueGeneration = session->m_redlineCatalogueGeneration;
+    QVERIFY(catalogueGeneration);
+
+    // Text to Table is unsafe while tracked changes exist because Core accepts
+    // the conversion inside redlines.  The authoritative document catalogue,
+    // including its readiness/error state, therefore gates both visibility and
+    // capture rather than trying to infer selection-local redline absence.
+    session->m_redlines = {
+        QVariantMap{{"id", QStringLiteral("synthetic-redline")}}};
+    QVERIFY(!session->textToTableAvailable());
+    QVERIFY(!session->prepareTextToTable(epoch, generation));
+    QVERIFY(!session->textToTablePending());
+    session->m_redlines.clear();
+    session->m_redlineCatalogueGeneration = 0;
+    QVERIFY(!session->textToTableAvailable());
+    QVERIFY(!session->prepareTextToTable(epoch, generation));
+    session->m_redlineCatalogueGeneration = catalogueGeneration;
+    session->m_redlineCatalogueError = QStringLiteral("catalogue unavailable");
+    QVERIFY(!session->textToTableAvailable());
+    QVERIFY(!session->prepareTextToTable(epoch, generation));
+    session->m_redlineCatalogueError.clear();
+    session->m_readOnly = true;
+    QVERIFY(!session->textToTableAvailable());
+    QVERIFY(!session->prepareTextToTable(epoch, generation));
+    session->m_readOnly = false;
+    session->m_viewReadOnly = true;
+    QVERIFY(!session->textToTableAvailable());
+    QVERIFY(!session->prepareTextToTable(epoch, generation));
+    session->m_viewReadOnly = false;
+    QVERIFY(session->textToTableAvailable());
+
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::textToTablePrepared);
+    QVERIFY(session->prepareTextToTable(epoch, generation));
+    QVERIFY(session->textToTablePending());
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY(prepared.last()[3].toBool());
+    QCOMPARE(prepared.last()[0].toULongLong(), epoch);
+    QCOMPARE(prepared.last()[1].toULongLong(), generation);
+    const auto ticket = prepared.last()[2].toULongLong();
+    QVERIFY(ticket && !session->textToTablePending());
+    QCOMPARE(session->m_preparedTextToTableSelectionTicket, ticket);
+    QCOMPARE(session->m_preparedTextToTableContextGeneration, generation);
+    QCOMPARE(session->m_preparedTextToTableSelectionSha256.size(), 32);
+    QVERIFY(session->m_preparedTextToTableSelectionUtf8Bytes > 0);
+
+    // A real native-context generation replaces the selection identity.  A
+    // dialog may never dispatch using the old digest/ticket afterward.
+    const auto cursor = session->cursorPosition();
+    const auto collapsed = QJsonDocument(QJsonObject{
+        {"content", session->surroundingText()},
+        {"start", cursor}, {"end", cursor},
+        {"nativeSelectionType", LOK_SELTYPE_NONE}}).toJson(
+            QJsonDocument::Compact);
+    emit session->m_engine->textContext(epoch, collapsed, cursor);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 1000);
+    QVERIFY(!prepared.last()[3].toBool());
+    QCOMPARE(prepared.last()[2].toULongLong(), ticket);
+    QVERIFY(prepared.last()[4].toString().contains("changed"));
+    QVERIFY(!session->m_preparedTextToTableSelectionTicket);
+    QVERIFY(!session->convertTextToTable(
+        epoch, session->textContextGeneration(), ticket));
+    QVERIFY(!session->dirty());
+  }
+  void textToTableSafeNoOpRestoresBoundaryAndTypedOnlyFailureQuarantines() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    constexpr quint64 generation = 91;
+    constexpr quint64 ticket = 17;
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::textToTableFinished);
+
+    const QString priorReason = QStringLiteral("Existing confirmed edit");
+    session->m_dirty = session->m_confirmedDirty = true;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason = priorReason;
+    auto intent = session->markEdited();
+    session->m_pendingTextToTableIntent = intent;
+    session->m_pendingTextToTableContextGeneration = generation;
+    session->m_pendingTextToTableSelectionTicket = ticket;
+    session->m_pendingTextToTableWasDirty = true;
+    session->m_pendingTextToTableWasConfirmedDirty = true;
+    session->m_pendingTextToTableValidatedHistoryBoundary = true;
+    session->m_pendingTextToTableDirtyReason = priorReason;
+    session->m_textToTableDeadline->start(60000);
+    emit session->m_engine->textToTableResult(
+        epoch - 1, intent, generation, true, false, true, {});
+    emit session->m_engine->textToTableResult(
+        epoch, intent + 1, generation, true, false, true, {});
+    emit session->m_engine->textToTableResult(
+        epoch, intent, generation + 1, true, false, true, {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->textToTablePending());
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    emit session->m_engine->editUnchanged(
+        epoch, intent,
+        QStringLiteral("Text to Table rejected before mutation"));
+    QVERIFY(session->textToTablePending());
+    QVERIFY(session->m_pendingTextToTableNoMutationObserved);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    emit session->m_engine->textToTableResult(
+        epoch, intent, generation, false, true, false,
+        QStringLiteral("The native text selection changed"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QCOMPARE(finished.last()[2].toULongLong(), ticket);
+    QVERIFY(!session->textToTablePending());
+    QVERIFY(session->ready() && !session->recoveryRequired());
+    QVERIFY(session->dirty() && session->m_confirmedDirty);
+    QVERIFY(session->m_validatedHistoryBoundary);
+    QCOMPARE(session->m_dirtyReason, priorReason);
+    QVERIFY(session->m_unconfirmedEdits.isEmpty());
+
+    // A typed safe-looking result without the paired generic no-mutation proof
+    // is ambiguous and must retain the edit guard and quarantine this epoch.
+    session->m_dirty = session->m_confirmedDirty = false;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason.clear();
+    intent = session->markEdited();
+    session->m_pendingTextToTableIntent = intent;
+    session->m_pendingTextToTableContextGeneration = generation;
+    session->m_pendingTextToTableSelectionTicket = ticket + 1;
+    session->m_pendingTextToTableWasDirty = false;
+    session->m_pendingTextToTableWasConfirmedDirty = false;
+    session->m_pendingTextToTableValidatedHistoryBoundary = true;
+    session->m_textToTableDeadline->start(60000);
+    emit session->m_engine->textToTableResult(
+        epoch, intent, generation, false, true, false,
+        QStringLiteral("The native text selection changed"));
+    QTRY_COMPARE(finished.size(), 2);
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTextToTableIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    emit session->m_engine->editUnchanged(
+        epoch, intent, QStringLiteral("late safe claim"));
+    emit session->m_engine->textToTableResult(
+        epoch, intent, generation, false, true, false,
+        QStringLiteral("late safe claim"));
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 2);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTextToTableIntent, quint64(0));
+  }
+  void textToTableTimeoutAndSaveSerializationFailClosed() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto generation = qMax<quint64>(1, session->textContextGeneration());
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::textToTablePrepared),
+        saved(session.get(), &lm::DocumentSession::saved),
+        exported(session.get(), &lm::DocumentSession::exportedPdf);
+
+    session->command(".uno:ConvertTextToTable");
+    QVERIFY(session->textToTableError().contains("typed Text to Table API"));
+    QVERIFY(!session->dirty());
+    session->command(".uno:ConvertTableToText");
+    QVERIFY(session->tableToTextError().contains("typed Table to Text API"));
+    QVERIFY(!session->dirty());
+    session->command(".uno:ConvertTableText");
+    QVERIFY(session->textToTableError().contains(
+        "direction-sensitive raw command"));
+    QVERIFY(session->tableToTextError().contains(
+        "direction-sensitive raw command"));
+    QVERIFY(!session->dirty());
+
+    session->m_pendingTextToTableCaptureTicket = 31;
+    session->m_pendingTextToTableCaptureGeneration = generation;
+    session->m_textToTableCaptureDeadline->start(60000);
+    session->save({});
+    QTRY_COMPARE(saved.size(), 1);
+    QVERIFY(!saved.last()[0].toBool());
+    session->exportPdf(QUrl::fromLocalFile(work.path() + "/blocked.pdf"),
+                       epoch);
+    QTRY_COMPARE(exported.size(), 1);
+    QVERIFY(!exported.last()[0].toBool());
+    QVERIFY(!session->savePending() && !session->exportPending());
+    session->m_textToTableCaptureDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 1000);
+    QVERIFY(!prepared.last()[3].toBool());
+    QCOMPARE(prepared.last()[2].toULongLong(), quint64(31));
+    QVERIFY(session->ready() && !session->recoveryRequired() &&
+            !session->dirty());
+    QVERIFY(session->m_textToTableBlocked);
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->m_textToTableBlocked);
+    const auto conversionEpoch = session->documentEpoch();
+    const auto intent = session->markEdited();
+    session->m_pendingTextToTableIntent = intent;
+    session->m_pendingTextToTableContextGeneration = generation;
+    session->m_pendingTextToTableSelectionTicket = 32;
+    session->m_textToTableDeadline->start(1);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::textToTableFinished);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 1000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTextToTableIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    emit session->m_engine->textToTableResult(
+        conversionEpoch, intent, generation, false, true, false,
+        QStringLiteral("late timeout result"));
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+  }
+  void textToTableHelperFailureQuarantinesAndReopenClears() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    constexpr quint64 generation = 119;
+    constexpr quint64 ticket = 53;
+    const auto intent = session->markEdited();
+    session->m_pendingTextToTableIntent = intent;
+    session->m_pendingTextToTableContextGeneration = generation;
+    session->m_pendingTextToTableSelectionTicket = ticket;
+    session->m_textToTableDeadline->start(60000);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::textToTableFinished);
+
+    auto *engine = session->m_engine;
+    QVERIFY(QMetaObject::invokeMethod(
+        engine,
+        [engine, epoch] {
+          emit engine->failed(
+              epoch,
+              QStringLiteral(
+                  "LOK helper disconnected during Text to Table"));
+        },
+        Qt::BlockingQueuedConnection));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 1000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toULongLong(), generation);
+    QCOMPARE(finished.last()[2].toULongLong(), ticket);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->textToTablePending());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    QCOMPARE(session->m_quarantinedTextToTableIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    // Late transport results cannot release the quarantined edit guard.
+    emit engine->textToTableResult(
+        epoch, intent, generation, false, true, false,
+        QStringLiteral("late result after helper disconnect"));
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    // A forced reopen replaces the failed helper epoch and clears the bounded
+    // quarantine instead of reusing the uncertain selection or intent.
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(!session->textToTablePending());
+    QCOMPARE(session->m_quarantinedTextToTableIntent, quint64(0));
+  }
   void tableToTextResultIdentitySafeNoOpAndQuarantine() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));

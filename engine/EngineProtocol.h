@@ -130,6 +130,10 @@ enum class Message : quint16 {
   BookmarkDeletionResult,
   ConvertTableToText,
   TableToTextResult,
+  CaptureTextSelectionIdentity,
+  TextSelectionIdentityResult,
+  ConvertTextToTable,
+  TextToTableResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

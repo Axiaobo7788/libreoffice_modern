@@ -51,6 +51,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableToTextAvailable READ tableToTextAvailable NOTIFY changed)
   Q_PROPERTY(bool tableToTextPending READ tableToTextPending NOTIFY changed)
   Q_PROPERTY(QString tableToTextError READ tableToTextError NOTIFY changed)
+  Q_PROPERTY(bool textToTableAvailable READ textToTableAvailable NOTIFY changed)
+  Q_PROPERTY(bool textToTablePending READ textToTablePending NOTIFY changed)
+  Q_PROPERTY(QString textToTableError READ textToTableError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -787,6 +790,7 @@ public:
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
+        textToTablePending() ||
         formatPaintbrushPending();
   }
   QString hyperlinkSelectionText() const {
@@ -840,6 +844,17 @@ public:
   bool tableToTextAvailable() const;
   bool tableToTextPending() const { return m_pendingTableToTextIntent != 0; }
   QString tableToTextError() const { return m_tableToTextError; }
+  Q_INVOKABLE bool prepareTextToTable(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool convertTextToTable(
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
+      quint64 expectedSelectionTicket);
+  bool textToTableAvailable() const;
+  bool textToTablePending() const {
+    return m_pendingTextToTableCaptureTicket != 0 ||
+        m_pendingTextToTableIntent != 0;
+  }
+  QString textToTableError() const { return m_textToTableError; }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -914,6 +929,12 @@ signals:
       bool applied, QString error);
   void tableToTextFinished(quint64 epoch, quint64 contextGeneration,
                            QString delimiter, bool converted,
+                           QString error);
+  void textToTablePrepared(quint64 epoch, quint64 contextGeneration,
+                           quint64 selectionTicket, bool prepared,
+                           QString error);
+  void textToTableFinished(quint64 epoch, quint64 contextGeneration,
+                           quint64 selectionTicket, bool converted,
                            QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
@@ -1209,6 +1230,9 @@ private:
   void invalidateBookmarkNavigationSelection();
   void quarantineBookmarkNavigation(const QString &problem);
   bool bookmarkNavigationConflictPending() const;
+  void clearTextToTablePreparation();
+  void clearTextToTableConversion();
+  void invalidateTextToTablePreparation(const QString &reason);
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;
@@ -1318,6 +1342,26 @@ private:
   QString m_tableToTextError;
   bool m_tableToTextBlocked = false;
   QTimer *m_tableToTextDeadline = nullptr;
+  quint64 m_nextTextToTableCaptureTicket = 0;
+  quint64 m_pendingTextToTableCaptureTicket = 0;
+  quint64 m_pendingTextToTableCaptureGeneration = 0;
+  quint64 m_preparedTextToTableSelectionTicket = 0;
+  quint64 m_preparedTextToTableContextGeneration = 0;
+  QByteArray m_preparedTextToTableSelectionSha256;
+  int m_preparedTextToTableSelectionUtf8Bytes = 0;
+  quint64 m_pendingTextToTableIntent = 0;
+  quint64 m_pendingTextToTableContextGeneration = 0;
+  quint64 m_pendingTextToTableSelectionTicket = 0;
+  quint64 m_quarantinedTextToTableIntent = 0;
+  bool m_pendingTextToTableWasDirty = false;
+  bool m_pendingTextToTableWasConfirmedDirty = false;
+  bool m_pendingTextToTableValidatedHistoryBoundary = false;
+  bool m_pendingTextToTableNoMutationObserved = false;
+  QString m_pendingTextToTableDirtyReason;
+  QString m_textToTableError;
+  bool m_textToTableBlocked = false;
+  QTimer *m_textToTableCaptureDeadline = nullptr;
+  QTimer *m_textToTableDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;
@@ -1333,6 +1377,7 @@ private:
   bool m_contextValid = false;
   bool m_selectionValid = false;
   bool m_contextNoSelection = false;
+  bool m_nativeTextSelectionActive = false;
   bool m_tableContextValid = false;
   int m_tableRow = -1, m_tableColumn = -1;
   int m_tableRows = 0, m_tableColumns = 0;
