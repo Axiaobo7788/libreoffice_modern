@@ -4003,13 +4003,7 @@ private slots:
     QTRY_VERIFY(action->enabled && session->hyperlinkInsertionAvailable());
     auto *button=findItem("tool-writer.insertHyperlink");QVERIFY(button && button->isEnabled());
     auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
-    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
-      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
-      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
-      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
-    }
-    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+    revealStandardToolbarButton(button, bar);
     auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name),QString("Hyperlink..."));
     QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
