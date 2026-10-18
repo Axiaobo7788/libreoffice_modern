@@ -327,6 +327,7 @@ def latest_evidence(root, state, source, errors, required):
     checked = 0
     repository_health = 'HEALTHY'
     known_failure_ids = []
+    ctest_degraded = False
     matches = re.findall(r'^[^\n]*最新验证记录：\s*`([^`\n]+)`', state, re.M)
     if len(matches) != 1:
         if len(matches) > 1:
@@ -602,14 +603,27 @@ def latest_evidence(root, state, source, errors, required):
             ctest_passed = ctest_record.get('passed')
             ctest_failed = ctest_record.get('failed')
             ctest_total = ctest_record.get('total')
+            ctest_degraded = isinstance(ctest_failed, int) and ctest_failed > 0
+            ctest_clean_valid = (isinstance(ctest_passed, int) and
+                                 isinstance(ctest_failed, int) and
+                                 isinstance(ctest_total, int) and ctest_failed == 0 and
+                                 ctest_passed == ctest_total)
             ctest_degraded_valid = (degraded and isinstance(ctest_passed, int) and
                                     isinstance(ctest_failed, int) and
                                     isinstance(ctest_total, int) and ctest_failed > 0 and
                                     ctest_failed == len(known_failures) and
                                     ctest_passed + ctest_failed == ctest_total)
-            if (not ctest_degraded_valid and
-                    (ctest_failed != 0 or not isinstance(ctest_passed, int))):
+            if not (ctest_clean_valid or ctest_degraded_valid):
                 errors.append('Current schema-2 CTest result is missing or failed')
+            for item in known_failures:
+                if (not isinstance(item, dict) or not item.get('id') or
+                        not item.get('fingerprint') or not item.get('suite')):
+                    errors.append('Known unrelated failure lacks id/fingerprint/suite')
+                    continue
+                known_failure_ids.append(item['id'])
+                failure_log = read_record(root, item.get('log', {}))
+                if failure_log and item['fingerprint'] not in failure_log.read_text():
+                    errors.append('Known unrelated failure fingerprint is absent from its saved log')
             dpr1, dpr2 = strong_gate.get('dpr1', {}), strong_gate.get('dpr2', {})
             exclusion = dpr2.get('excludedKnownParked')
             dpr1_covered = dpr1.get('passed', -1) + dpr1.get('failed', -1)
@@ -633,6 +647,7 @@ def latest_evidence(root, state, source, errors, required):
                 errors.append('Current evidence schema/source/result mismatch')
             if degraded:
                 repository_health = 'DEGRADED'
+            ctest_degraded = bool(degraded)
             ctest_record = data.get('ctest', {})
             runs = data.get('designLabRuns', [])
             screenshots = data.get('screenshots', [])
@@ -663,7 +678,7 @@ def latest_evidence(root, state, source, errors, required):
             text = log.read_text()
             expected = ctest_record.get('passed', 13)  # Original schema-1 index.
             passed = re.findall(r'\d+/\d+ Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed\b', text)
-            if degraded:
+            if ctest_degraded:
                 total = re.search(r'(\d+)% tests passed, (\d+) tests failed out of (\d+)', text)
                 # CTest appends test labels after ``(Failed)`` when label
                 # metadata is present.  Keep matching the exact suite name,
@@ -680,14 +695,16 @@ def latest_evidence(root, state, source, errors, required):
                         set(failed) != known_suites or
                         not BASE_CTEST.issubset(set(passed) | set(failed))):
                     errors.append('Degraded CTest inventory does not match declared known failure')
-                for item in known_failures:
-                    if not isinstance(item, dict) or not item.get('id') or not item.get('fingerprint'):
-                        errors.append('Known unrelated failure lacks id/fingerprint')
-                        continue
-                    known_failure_ids.append(item['id'])
-                    failure_log = read_record(root if schema_two else index.parent, item['log'])
-                    if failure_log and item['fingerprint'] not in failure_log.read_text():
-                        errors.append('Known unrelated failure fingerprint is absent from its saved log')
+                if not schema_two:
+                    for item in known_failures:
+                        if (not isinstance(item, dict) or not item.get('id') or
+                                not item.get('fingerprint')):
+                            errors.append('Known unrelated failure lacks id/fingerprint')
+                            continue
+                        known_failure_ids.append(item['id'])
+                        failure_log = read_record(index.parent, item['log'])
+                        if failure_log and item['fingerprint'] not in failure_log.read_text():
+                            errors.append('Known unrelated failure fingerprint is absent from its saved log')
             else:
                 total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)', text)
                 if (not isinstance(expected, int) or expected < len(BASE_CTEST) or
@@ -765,14 +782,15 @@ def check_assets(root, errors):
 
 
 def application_paths(paths):
-    # This CSV is the human-readable coverage ledger, not generated QML or a
-    # runtime resource. The two external visual qualification tools do not
-    # ship in or alter the Qt application. Keep other CSVs and unknown files
-    # fail-closed.
+    # These CSVs are human-readable coverage/provenance ledgers, not generated
+    # QML or runtime resources. The two external visual qualification tools do
+    # not ship in or alter the Qt application. Keep other CSVs and unknown
+    # files fail-closed.
     return [p for p in paths if not (
         p.endswith('.md') or p.startswith('scripts/agent/') or
         p == '.github/workflows/static-quality.yml' or
-        p == 'docs/ui/command-coverage.csv' or
+        p in ('docs/ui/command-coverage.csv',
+              'docs/ui/official-command-inventory.csv') or
         p in VISUAL_QUALIFICATION_TOOLS)]
 
 

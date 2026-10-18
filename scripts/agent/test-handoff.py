@@ -76,7 +76,7 @@ class EvidenceTests(unittest.TestCase):
             'targeted': {},
             'officialEvidence': {},
             'strongGate': {
-                'ctest': dict(ctest, passed=13, failed=0),
+                'ctest': dict(ctest, passed=13, failed=0, total=13),
                 'dpr1': dict(runs[1]['report'], passed=runs[1]['passed'],
                              failed=0, captures=runs[1]['captures'],
                              qmlWarnings=0, log=runs[1]['log']),
@@ -363,6 +363,49 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['repositoryHealth'], 'DEGRADED')
         self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
 
+    def test_strong_gate_schema_two_accepts_green_ctest_with_visual_known_failure(self):
+        data = self.schema_two()
+        dpr1 = data['strongGate']['dpr1']
+        log = '\n'.join('PASS : DesignLabTests::' + case for case in
+                        sorted(audit.BASE_DESIGN))
+        log += (f'\nTotals: {len(audit.BASE_DESIGN)} passed, 1 failed, '
+                '0 skipped, 0 blacklisted, 100ms\n')
+        dpr1['log'] = self.record('schema-two-visual-failure-dpr1.txt', log)
+        dpr1['passed'] = len(audit.BASE_DESIGN)
+        dpr1['failed'] = 1
+        data['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'design-lab',
+            'fingerprint': 'selectedFile mismatch',
+            'log': self.record('schema-two-visual-failure.txt', 'selectedFile mismatch'),
+        }]
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['repositoryHealth'], 'DEGRADED')
+        self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
+
+    def test_strong_gate_schema_two_rejects_visual_failure_with_wrong_fingerprint(self):
+        data = self.schema_two()
+        dpr1 = data['strongGate']['dpr1']
+        log = '\n'.join('PASS : DesignLabTests::' + case for case in
+                        sorted(audit.BASE_DESIGN))
+        log += (f'\nTotals: {len(audit.BASE_DESIGN)} passed, 1 failed, '
+                '0 skipped, 0 blacklisted, 100ms\n')
+        dpr1['log'] = self.record('schema-two-wrong-fingerprint-dpr1.txt', log)
+        dpr1['passed'] = len(audit.BASE_DESIGN)
+        dpr1['failed'] = 1
+        data['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'design-lab',
+            'fingerprint': 'missing selectedFile fingerprint',
+            'log': self.record('schema-two-wrong-fingerprint.txt', 'different failure'),
+        }]
+        self.check(data)
+
+    def test_strong_gate_schema_two_rejects_green_ctest_total_mismatch(self):
+        data = self.schema_two()
+        data['strongGate']['ctest']['total'] = 99
+        self.check(data)
+
     def test_strong_gate_schema_two_rejects_unmatched_dpr_failure(self):
         data = self.schema_two()
         data['strongGate']['dpr1']['failed'] = 1
@@ -634,7 +677,9 @@ class ApplicationIdentityTests(unittest.TestCase):
             subprocess.run(['git','init','-q'],cwd=root,check=True)
             subprocess.run(['git','config','user.name','Recovery fixture'],cwd=root,check=True)
             subprocess.run(['git','config','user.email','fixture@example.invalid'],cwd=root,check=True)
-            names = ('docs/ui/command-coverage.csv', 'qml/Main.qml', 'docs/ui/unknown.csv',
+            names = ('docs/ui/command-coverage.csv',
+                     'docs/ui/official-command-inventory.csv',
+                     'qml/Main.qml', 'docs/ui/unknown.csv',
                      'scripts/ui/capture-lo-classic.py',
                      'scripts/ui/compare-classic-captures.py', 'scripts/ui/unknown.py')
             for name in names:
