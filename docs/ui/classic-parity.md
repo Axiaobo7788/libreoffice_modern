@@ -2103,10 +2103,17 @@ Text-to-Table timeout/planner inventory，不改变上述应用 identity。share
 CTest 是 **23/26**：Design Lab 仅命中已登记 Save As picker fingerprint，
 architecture-runtime 为 Wayland focus timeout，foundation-safety 首轮 watchdog 后在 180s 预算下
 exact standalone/registered targeted 均 PASS。这些负证据继续保留，不将 23/26 写成完整
-PASS。私有 strong gate 仍 **IN PROGRESS**。exact-source 软件 DPR1/DPR2 各 **146/147**，
-唯一失败均为已登记的 Qt Quick Save As picker fingerprint；两轮各 680 PNG，report
-`qmlWarnings` 为空，新 Text-to-Table 与相邻 Table-to-Text workflow 均 PASS。raw
-`DelegateModel::cancel` 与 engine-destruction warning 继续作为负证据保留。
+PASS。私有 strong gate 注册 CTest **25/26**，唯一失败为已登记的
+`classicSaveAsPickerWorkflow()`（**PARKED/HUMAN**）；Architecture Runtime 与 Foundation Safety
+在私有隔离会话通过，Shared Core Smoke **11/11**。exact-source 软件 DPR1 完整执行
+**146/147**、680 PNG，只保留同一 Save As 失败；DPR2 排除且仅排除该已登记函数后
+**146/146**、679 PNG。先前 DPR2 完整执行 **146/147**、680 PNG 的 Save As 失败仍保留为负证据；
+两档 report `qmlWarnings` 为空，新 Text-to-Table 与相邻 Table-to-Text workflow 均 PASS。raw
+`DelegateModel::cancel` 与 engine-destruction warning 继续作为负证据保留。最新验证索引为
+`.local/text-to-table-feature-2026-10-18/exact-4ce3696/verification.json`（SHA256
+`c956e248c13431c9ecd35a130412832aedda7cdd2f86931e260a31f26725cf28`）。
 semicolon/paragraph/custom delimiter、header/options、multirange、footnote 与保护/复杂上下文
-继续 **DEFERRED**。暂定下一 READY 是 current-cell table formula `.uno:InsertFormula` native
-preflight，最终顺序仍由 checkpoint 后的根级 re-plan 决定。
+继续 **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**；Table/Text conversion Product Batch
+外部复核为 **REVIEW_PENDING**，不阻塞独立 READY 工作。下一 READY 是 current-cell table formula
+`.uno:InsertFormula` native runtime contract preflight，不从 Formula Object、UI label 或静态 catalogue
+推测当前公式值。

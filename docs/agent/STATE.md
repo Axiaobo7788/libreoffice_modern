@@ -45,11 +45,14 @@ focus restore、Accessible 和 context invalidation 均有实际 workflow。rela
 Text/Table-to-Text 定向 QML 计数 **4/4**。shared-desktop 原始完整 CTest 为 **23/26**：
 Design Lab 命中已登记 Qt Quick Save As picker fingerprint，architecture-runtime 为 Wayland focus
 timeout，foundation-safety 首轮 watchdog 后在 180s 预算下 exact standalone/registered targeted 均
-PASS。23/26 不是完整 gate PASS，三条负证据都保留。私有 strong gate 当前
-**IN PROGRESS**。exact-source 软件 DPR1/DPR2 各 **146/147**，唯一失败均为已登记的
-Qt Quick Save As picker fingerprint；两轮各 680 PNG、report `qmlWarnings` 为空，
+PASS。23/26 不是完整 gate PASS，三条负证据都保留。私有 strong gate 完成注册 CTest
+**25/26**，唯一失败为已登记的 `classicSaveAsPickerWorkflow()`（**PARKED/HUMAN**）；
+Architecture Runtime 与 Foundation Safety 在私有隔离会话通过，Shared Core Smoke **11/11**。
+exact-source 软件 DPR1 完整执行 **146/147**、680 PNG，只保留同一 Save As 失败；
+DPR2 明确排除且仅排除该已登记函数后 **146/146**、679 PNG。先前 DPR2 完整执行
+**146/147**、680 PNG 的 Save As 失败仍保留为负证据；两档 report `qmlWarnings` 为空，
 `classicTextToTableWorkflow` 与相邻 `classicTableToTextWorkflow` 均 PASS。DPR1 raw
-`DelegateModel::cancel` 1 次，DPR2 raw 2 次及 engine-destruction warning 继续作为负证据保留。
+`DelegateModel::cancel` 1 次，先前完整 DPR2 raw 2 次及 engine-destruction warning 继续作为负证据保留。
 
 产品证据：`.local/text-to-table-feature-2026-10-18/candidate-c0cb34e/text-to-table-workflow.json`
 （SHA256 `2a2c076e984454c154d1c5be493ae60bea0981237d066636aacb3976a2d82749`）。UI 菜单/对话框/
@@ -60,6 +63,9 @@ Qt Quick Save As picker fingerprint；两轮各 680 PNG、report `qmlWarnings` �
 bounded v1 **DONE**；semicolon/paragraph/custom delimiter、headers/options、multirange/footnote 与
 protected/complex contexts **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**；当前 commit
 push 与 exact-head hosted CI 仍 **NOT RUN**。
+
+最新验证记录：`.local/text-to-table-feature-2026-10-18/exact-4ce3696/verification.json`（SHA256
+`c956e248c13431c9ecd35a130412832aedda7cdd2f86931e260a31f26725cf28`）。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -428,10 +434,11 @@ exact epoch/context/ticket guard 与 redline fail-closed 边界；exact 2×2、U
 readonly、stale/late/helper 及原 Classic mouse/keyboard/focus/Accessible 已闭合普通 Tabs 用户路径。
 与已完成 Table-to-Text 一起，table/text conversion bounded common v1 已有机器出口；完整
 native dialog fidelity、其它 delimiter/options 与复杂上下文继续 **DEFERRED**。shared-desktop
-23/26 负证据已登记；私有 strong gate **IN PROGRESS**。exact 软件 DPR1/DPR2 各
-**146/147**，都只保留已登记的 Save As picker fingerprint；两轮各 680 PNG、report
-`qmlWarnings` 为空，
-不会被定向 PASS 覆盖。
+23/26 负证据已登记；私有 strong gate 注册 CTest **25/26**，只保留已登记的
+`classicSaveAsPickerWorkflow()`，Shared Core Smoke **11/11**。exact 软件 DPR1 完整执行
+**146/147**、680 PNG，同一 Save As 失败；DPR2 排除且仅排除该函数后 **146/146**、
+679 PNG。先前完整 DPR2 **146/147**、680 PNG 及 raw warning 仍作为负证据保留，
+report `qmlWarnings` 为空，不会被定向 PASS 覆盖。
 
 暂定下一最高 machine-actionable **READY** 是 **current-cell table formula `.uno:InsertFormula`
 native contract preflight**：先固定官方 25.8.3.2 参数/state、当前 cell identity、history/dirty、
@@ -1009,9 +1016,11 @@ identity、wrapper-only mutation、format-preserving ODF oracle、history/dirty/
 management v1；干净验证 source `43e6268` 下 Formatting **123/123**、Logic **52/52**、
 Shared Core Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，exact DPR1/DPR2 各
 **144/144**、各 669 captures。完整 Bookmark rename/protection/complex-hidden target 继续 PARTIAL；
-Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；当前转入
-`.uno:ConvertTextToTable` 的独立 official-source / pinned-runtime contract preflight，不从 reverse command
-推断参数、state 或 selection 语义。
+Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；Text-to-Table exact Tab bounded v1
+又以 source `4ce3696` 闭合，二者组成 table/text conversion bounded common v1 的机器出口。
+下一最高价值 READY 是 current-cell `.uno:InsertFormula` native runtime contract preflight：只依据
+官方 25.8.3.2 参数、当前 cell identity 与真实 history/dirty/readonly/save 证据，不从 UI
+label、Formula Object 或静态 catalogue 推测当前值。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到
