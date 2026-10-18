@@ -4,6 +4,42 @@
 <context>
     <name>Main</name>
     <message>
+        <location filename="../qml/Main.qml" line="2351"/>
+        <source>Convert Table to Text</source>
+        <translation>表格转换为文本</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2378"/>
+        <source>Separate text at:</source>
+        <translation>文本分隔符：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2385"/>
+        <location filename="../qml/Main.qml" line="2390"/>
+        <source>Tabs</source>
+        <translation>制表符</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2391"/>
+        <source>Use one tab between converted table cells</source>
+        <translation>转换后每个表格单元格之间使用一个制表符</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2406"/>
+        <source>Convert</source>
+        <translation>转换</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2416"/>
+        <source>Convert table to text</source>
+        <translation>表格转换为文本</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2417"/>
+        <source>Convert the current Writer table to tab-separated paragraphs</source>
+        <translation>将当前 Writer 表格转换为以制表符分隔的段落</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="768"/>
         <source>About</source>
         <translation>关于</translation>
@@ -1222,6 +1258,36 @@
         <location filename="../document/DocumentSession.cpp" line="7030"/>
         <source>Wait for section removal to finish before saving</source>
         <translation>请等待区域移除完成后再保存</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="684"/>
+        <source>Table to Text timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>表格转换为文本操作超时；请重新打开文档后再试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="2450"/>
+        <source>Malformed Table to Text result; unsaved state remains protected</source>
+        <translation>表格转换为文本结果格式无效；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4528"/>
+        <source>Use the typed Table to Text API; raw delimiters are unavailable</source>
+        <translation>请使用类型化的表格转换为文本 API；原始分隔符不可用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5064"/>
+        <source>Table to Text v1 accepts only the tab delimiter</source>
+        <translation>表格转换为文本 v1 仅接受制表符分隔符</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5069"/>
+        <source>Table to Text requires the current writable ordinary single-level table cell; choose it again</source>
+        <translation>表格转换为文本需要当前可写的普通单层表格单元格；请重新选择该单元格</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5106"/>
+        <source>The table cell changed before Table to Text was sent</source>
+        <translation>表格单元格在发送表格转换为文本请求前已发生变化</translation>
     </message>
 </context>
 </TS>

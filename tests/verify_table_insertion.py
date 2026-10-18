@@ -93,6 +93,44 @@ if args[:1]==['--delete-input']:
   assert links(node)==links(original),(path,links(node),links(original))
   checks.append({'file':Path(path).name,'tableCount':len(tables),'exactBodyAndInputVerified':True,'originalParagraphsAndLinksPreserved':True,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
  print(json.dumps({'status':'PASS','scope':mode+' deletion then immediate native keyboard/IME, text Undo/Redo/save/reopen; no stale-cell content; ODF alone does not prove focus or real IME','checks':checks},ensure_ascii=False));sys.exit(0)
+if args[:1]==['--convert-to-text']:
+ source,baseline,applied,undone,redone,reopened=args[1:];assert len(args)==7
+ expected=[['A1 中文','B1 value'],['A2 first','B2 value']]
+ def tables(path):return body(path).findall('.//table:table',NS)
+ def matrix(path):
+  found=tables(path);assert len(found)==1,(path,len(found))
+  return [[''.join(cell.itertext()) for cell in row.findall('table:table-cell',NS)] for row in found[0].findall('table:table-row',NS)]
+ def rendered_paragraph(paragraph):
+  value=paragraph.text or ''
+  for child in paragraph:
+   if child.tag=='{'+NS['text']+'}tab':value+='\t'
+   elif child.tag=='{'+NS['text']+'}line-break':value+='\n'
+   else:value+=''.join(child.itertext())
+   value+=child.tail or ''
+  return value
+ def converted(path):
+  node=body(path);assert not tables(path),(path,len(tables(path)))
+  values=[rendered_paragraph(p) for p in node.findall('text:p',NS)]
+  assert values[-3:]==['A1 中文\tB1 value','A2 first\tB2 value',''],(path,values)
+  return {'paragraphs':values,'tabCount':sum(len(p.findall('.//text:tab',NS)) for p in node.findall('text:p',NS)),'links':links(node)}
+ original=body(source);originalParagraphs=paragraphs(original);originalLinks=links(original)
+ assert not tables(source)
+ assert matrix(baseline)==expected and matrix(undone)==expected
+ checks=[]
+ signatures=[]
+ for name,path in [('baseline',baseline),('applied',applied),('undo',undone),('redo',redone),('reopened',reopened)]:
+  node=body(path);tableCount=len(node.findall('.//table:table',NS))
+  item={'file':Path(path).name,'tableCount':tableCount,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+  if name in ('applied','redo','reopened'):
+   value=converted(path);assert value['tabCount']==2,(path,value['tabCount'])
+   assert value['paragraphs'][:-3]==originalParagraphs,(path,value['paragraphs'],originalParagraphs)
+   assert value['links']==originalLinks,(path,value['links'],originalLinks)
+   signature=(value['paragraphs'],value['tabCount'],value['links']);signatures.append(signature)
+   item.update({'convertedParagraphs':value['paragraphs'][-3:],'tabCount':value['tabCount']})
+  checks.append(item)
+ assert signatures[0]==signatures[1]==signatures[2],'Redo/reopen did not preserve converted text semantics'
+ assert paragraphs(body(baseline))==paragraphs(body(undone))==originalParagraphs+['']
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 typed tab-delimited Table to Text workflow with native history/context/dirty and semantic ODF Undo/Redo/save/reopen; semicolon, paragraph and custom delimiters plus nested tables, merged cells, protection and tracked changes remain separate','checks':checks},ensure_ascii=False));sys.exit(0)
 deletion=args[:1]==['--delete']
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']

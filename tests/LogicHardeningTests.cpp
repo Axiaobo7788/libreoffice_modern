@@ -17,6 +17,7 @@
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <limits>
 #ifdef Q_OS_UNIX
 #include <signal.h>
 #endif
@@ -1409,6 +1410,272 @@ private slots:
     cleanup.dismiss();
     session->close(true);
 #endif
+  }
+  void tableToTextSafeLookingResultWithoutNoMutationProofQuarantines() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto epoch = session->documentEpoch();
+    constexpr quint64 generation = 63;
+    const auto intent = session->markEdited();
+    session->m_pendingTableToTextIntent = intent;
+    session->m_pendingTableToTextContextGeneration = generation;
+    session->m_pendingTableToTextDelimiter = QStringLiteral("\t");
+    session->m_pendingTableToTextWasDirty = false;
+    session->m_pendingTableToTextWasConfirmedDirty = false;
+    session->m_pendingTableToTextValidatedHistoryBoundary = true;
+    session->m_pendingTableToTextNoMutationObserved = false;
+    session->m_tableToTextDeadline->start(60000);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableToTextFinished);
+
+    // A typed false/false result is only the second half of the proof. Without
+    // the matching editUnchanged signal it may be forged, reordered or omit a
+    // post-dispatch mutation, so it must retain the intent and quarantine.
+    emit session->m_engine->tableToTextResult(
+        epoch, intent, generation, QStringLiteral("\t"), false, false,
+        QStringLiteral("The native cell context changed"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->tableToTextPending());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(session->dirty());
+    QVERIFY(!session->m_pendingTableToTextNoMutationObserved);
+  }
+  void tableToTextSafeNoOpRestoresPriorDirtyBoundary_data() {
+    QTest::addColumn<bool>("dirtyBefore");
+    QTest::addColumn<bool>("confirmedDirtyBefore");
+    QTest::addColumn<bool>("validatedHistoryBefore");
+    QTest::newRow("clean-validated") << false << false << true;
+    QTest::newRow("validated-dirty") << true << false << true;
+    QTest::newRow("confirmed-dirty") << true << true << false;
+  }
+  void tableToTextSafeNoOpRestoresPriorDirtyBoundary() {
+    QFETCH(bool, dirtyBefore);
+    QFETCH(bool, confirmedDirtyBefore);
+    QFETCH(bool, validatedHistoryBefore);
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const QString priorReason = dirtyBefore
+        ? QStringLiteral("Existing bounded edit") : QString();
+    const auto configureBoundary = [&] {
+      session->m_dirty = dirtyBefore;
+      session->m_confirmedDirty = confirmedDirtyBefore;
+      session->m_validatedHistoryBoundary = validatedHistoryBefore;
+      session->m_dirtyReason = priorReason;
+      session->m_unconfirmedEdits.clear();
+      session->m_visualEditPending = false;
+    };
+
+    // Exercise the synchronous second validation after markEdited(). A
+    // reentrant observer changes the table generation while the reservation
+    // sentinel owns the request; rejection must restore the exact snapshot.
+    configureBoundary();
+    session->m_nativeEditStateKnown = true;
+    session->m_viewReadOnly = session->m_readOnly = false;
+    session->m_recoveryRequired = false;
+    session->m_tableCommandsEnabled.insert(QStringLiteral(".uno:SplitCell"));
+    session->m_tableContextValid = true;
+    session->m_tableContextGeneration = 71;
+    session->m_tableRow = session->m_tableColumn = 0;
+    session->m_tableRows = session->m_tableColumns = 1;
+    session->m_contextText = QStringLiteral("cell");
+    session->m_contextCursor = session->m_contextAnchor = 4;
+    session->m_contextValid = session->m_contextNoSelection = true;
+    session->m_selectionValid = false;
+    session->m_graphicSelectionKnown = true;
+    session->m_graphicSelectionActive = false;
+    QVERIFY(session->tableToTextAvailable());
+    QMetaObject::Connection reentrant;
+    reentrant = connect(
+        session.get(), &lm::DocumentSession::changed, this, [&] {
+          if (session->m_pendingTableToTextIntent ==
+              std::numeric_limits<quint64>::max()) {
+            ++session->m_tableContextGeneration;
+            disconnect(reentrant);
+          }
+        }, Qt::DirectConnection);
+    QVERIFY(!session->convertTableToText(
+        QStringLiteral("\t"), session->documentEpoch(), 71));
+    disconnect(reentrant);
+    QVERIFY(!session->tableToTextPending());
+    QVERIFY(session->m_unconfirmedEdits.isEmpty());
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->m_confirmedDirty, confirmedDirtyBefore);
+    QCOMPARE(session->m_validatedHistoryBoundary, validatedHistoryBefore);
+    QCOMPARE(session->m_dirtyReason, priorReason);
+    QVERIFY(!session->m_pendingTableToTextWasDirty);
+    QVERIFY(!session->m_pendingTableToTextWasConfirmedDirty);
+    QVERIFY(!session->m_pendingTableToTextValidatedHistoryBoundary);
+    QVERIFY(session->m_pendingTableToTextDirtyReason.isEmpty());
+
+    // A worker pre-dispatch rejection emits a generic editUnchanged followed
+    // by the owned typed result. The first signal must retain the guard (and
+    // therefore never expose a transient false-clean state); only the paired
+    // result may restore the exact pre-reservation boundary.
+    configureBoundary();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->m_tableContextGeneration;
+    const auto intent = session->markEdited();
+    session->m_pendingTableToTextIntent = intent;
+    session->m_pendingTableToTextContextGeneration = generation;
+    session->m_pendingTableToTextDelimiter = QStringLiteral("\t");
+    session->m_pendingTableToTextWasDirty = dirtyBefore;
+    session->m_pendingTableToTextWasConfirmedDirty = confirmedDirtyBefore;
+    session->m_pendingTableToTextValidatedHistoryBoundary =
+        validatedHistoryBefore;
+    session->m_pendingTableToTextDirtyReason = priorReason;
+    session->m_tableToTextDeadline->start(60000);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableToTextFinished);
+    emit session->m_engine->editUnchanged(
+        epoch, intent,
+        QStringLiteral("Table to Text rejected before mutation"));
+    QTRY_VERIFY(session->m_tableToTextError.contains("rejected"));
+    QVERIFY(session->tableToTextPending());
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(session->m_pendingTableToTextNoMutationObserved);
+    QVERIFY(session->dirty());
+    QCOMPARE(session->m_dirtyReason,
+             QStringLiteral("Edit intent awaits authoritative native confirmation"));
+    emit session->m_engine->tableToTextResult(
+        epoch, intent, generation, QStringLiteral("\t"), false, false,
+        QStringLiteral("The native cell context changed"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->tableToTextPending());
+    QVERIFY(session->m_unconfirmedEdits.isEmpty());
+    QVERIFY(!session->m_pendingTableToTextNoMutationObserved);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->m_confirmedDirty, confirmedDirtyBefore);
+    QCOMPARE(session->m_validatedHistoryBoundary, validatedHistoryBefore);
+    QCOMPARE(session->m_dirtyReason, priorReason);
+    QVERIFY(session->ready() && !session->recoveryRequired());
+  }
+  void tableToTextResultSchemaRejectsCoercion() {
+    QVariantMap payload{
+        {"intent", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"delimiter", QStringLiteral("\t")},
+        {"converted", true},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(lm::tableToTextResultPayloadValid(payload));
+    for (const auto &key : {"intent", "generation", "delimiter", "converted",
+                            "mutationStarted", "error"}) {
+      auto missing = payload;
+      missing.remove(key);
+      QVERIFY(!lm::tableToTextResultPayloadValid(missing));
+    }
+    for (const auto &[key, value] :
+         std::initializer_list<std::pair<QString, QVariant>>{
+             {"intent", QStringLiteral("42")},
+             {"generation", 7},
+             {"delimiter", QByteArray("\\t")},
+             {"converted", 1},
+             {"mutationStarted", 1},
+             {"error", QByteArray("failure")}}) {
+      auto wrongType = payload;
+      wrongType.insert(key, value);
+      QVERIFY(!lm::tableToTextResultPayloadValid(wrongType));
+    }
+  }
+  void tableToTextResultIdentitySafeNoOpAndQuarantine() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    constexpr quint64 generation = 71;
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableToTextFinished);
+
+    auto intent = session->markEdited();
+    session->m_pendingTableToTextIntent = intent;
+    session->m_pendingTableToTextContextGeneration = generation;
+    session->m_pendingTableToTextDelimiter = QStringLiteral("\t");
+    session->m_tableToTextDeadline->start(60000);
+    emit session->m_engine->tableToTextResult(
+        epoch - 1, intent, generation, QStringLiteral("\t"), true, true, {});
+    emit session->m_engine->tableToTextResult(
+        epoch, intent + 1, generation, QStringLiteral("\t"), true, true, {});
+    emit session->m_engine->tableToTextResult(
+        epoch, intent, generation + 1, QStringLiteral("\t"), true, true, {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->tableToTextPending());
+
+    emit session->m_engine->tableToTextResult(
+        epoch, intent, generation, QStringLiteral(";"), true, true, {});
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains(
+        "Malformed Table to Text result"));
+    QVERIFY(!session->tableToTextPending() && !session->ready() &&
+            session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    emit session->m_engine->editUnchanged(
+        epoch, intent, QStringLiteral("late safe claim"));
+    emit session->m_engine->tableToTextResult(
+        epoch, intent, generation, QStringLiteral("\t"), true, true, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, quint64(0));
+
+    const auto safeEpoch = session->documentEpoch();
+    intent = session->markEdited();
+    session->m_pendingTableToTextIntent = intent;
+    session->m_pendingTableToTextContextGeneration = generation;
+    session->m_pendingTableToTextDelimiter = QStringLiteral("\t");
+    session->m_tableToTextDeadline->start(60000);
+    emit session->m_engine->editUnchanged(
+        safeEpoch, intent,
+        QStringLiteral("Table to Text rejected before mutation"));
+    emit session->m_engine->tableToTextResult(
+        safeEpoch, intent, generation, QStringLiteral("\t"), false, false,
+        QStringLiteral("The native cell context changed"));
+    QTRY_COMPARE(finished.size(), 2);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->tableToTextPending() && session->ready() &&
+            !session->recoveryRequired());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, quint64(0));
+
+    intent = session->markEdited();
+    session->m_pendingTableToTextIntent = intent;
+    session->m_pendingTableToTextContextGeneration = generation;
+    session->m_pendingTableToTextDelimiter = QStringLiteral("\t");
+    session->m_tableToTextDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 1000);
+    QVERIFY(finished.last()[4].toString().contains("timed out"));
+    QVERIFY(!session->tableToTextPending() && !session->ready() &&
+            session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    emit session->m_engine->editUnchanged(
+        safeEpoch, intent, QStringLiteral("late timeout result"));
+    emit session->m_engine->tableToTextResult(
+        safeEpoch, intent, generation, QStringLiteral("\t"), false, false,
+        QStringLiteral("late timeout result"));
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 3);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedTableToTextIntent, quint64(0));
   }
   void initTestCase() {
     auto config = lm::RuntimeConfig::discover();

@@ -138,6 +138,10 @@ public:
       const QString &alignment, const QString &expectedText, int cursor,
       int row, int column, int rows, int columns,
       quint64 contextGeneration, quint64 epoch, quint64 intent);
+  void convertTableToText(
+      const QString &delimiter, const QString &expectedText, int cursor,
+      int row, int column, int rows, int columns,
+      quint64 contextGeneration, quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -206,6 +210,10 @@ signals:
   void tableCellVerticalAlignmentResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QString alignment, bool applied, QString error);
+  void tableToTextResult(quint64 epoch, quint64 intent,
+                         quint64 contextGeneration, QString delimiter,
+                         bool converted, bool mutationStarted,
+                         QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -512,6 +520,14 @@ private:
   int m_tableCellVerticalAlignmentSelectionBefore = -1;
   QByteArray m_tableCellVerticalAlignmentParagraphBefore;
   QTimer *m_tableCellVerticalAlignmentDeadline = nullptr;
+  void finishTableToText(const QString &error = {});
+  QString m_tableToTextDelimiter;
+  quint64 m_tableToTextIntent = 0;
+  quint64 m_tableToTextContextGeneration = 0;
+  int m_tableToTextUndoBefore = -1;
+  int m_tableToTextRedoBefore = -1;
+  bool m_tableToTextReceiptObserved = false;
+  QTimer *m_tableToTextDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

@@ -15,6 +15,18 @@
 #include <QUuid>
 #include <cstring>
 namespace lm {
+bool tableToTextResultPayloadValid(const QVariantMap &payload) {
+  return payload.value("intent").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("delimiter").metaType() ==
+             QMetaType::fromType<QString>() &&
+      payload.value("converted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+             QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+}
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {}
@@ -329,6 +341,26 @@ void LibreOfficeEngine::setTableCellVerticalAlignment(
   }
   send(Message::SetTableCellVerticalAlignment,
        {{"alignment", alignment}, {"text", expectedText},
+        {"cursor", cursor}, {"row", row}, {"column", column},
+        {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::convertTableToText(
+    const QString &delimiter, const QString &expectedText, int cursor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Table to Text rejected before mutation: stale document");
+    emit tableToTextResult(
+        epoch, intent, contextGeneration, delimiter, false, false,
+        "The document changed before Table to Text");
+    return;
+  }
+  send(Message::ConvertTableToText,
+       {{"delimiter", delimiter}, {"text", expectedText},
         {"cursor", cursor}, {"row", row}, {"column", column},
         {"rows", rows}, {"columns", columns},
         {"generation", QVariant::fromValue(contextGeneration)},
@@ -1082,6 +1114,21 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(),
         p.value("alignment").toString(), p.value("applied").toBool(),
         p.value("error").toString());
+    break;
+  case Message::TableToTextResult:
+    if (!tableToTextResultPayloadValid(p)) {
+      emit tableToTextResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), QStringLiteral("\t"), false,
+          true,
+          "Malformed Table to Text result; unsaved state remains protected");
+      break;
+    }
+    emit tableToTextResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("delimiter").toString(), p.value("converted").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),

@@ -4597,6 +4597,7 @@ private slots:
       auto *list = findItem("classicMenuEntries");
       QVERIFY(list);
       list->forceActiveFocus();
+      QTRY_VERIFY(list->hasActiveFocus());
       QTest::keyClick(window, Qt::Key_Return);
       entry = nullptr;
       QTRY_VERIFY((entry = findItem(
@@ -9246,6 +9247,309 @@ private slots:
       QVERIFY(QAccessible::queryAccessibleInterface(buttons[i])->state().disabled);
     }
     capture("classic-alignment-readonly");
+  }
+  void classicTableToTextWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto prefix = temporary.path() + "/UI table to text";
+    const auto source = prefix + " source 中文.odt";
+    const auto baseline = prefix + " baseline.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy converted(session.get(),
+                         &lm::DocumentSession::tableToTextFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()["commandName"] == uno)
+          return true;
+      return false;
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("table-to-text-ui-failure");
+      if (auto *menu =
+              window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("tableToTextDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->tableInsertionAvailable(),
+                             20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    // The key event and LOK's A11y paragraph callback are asynchronous.  Do
+    // not open the typed dialog against the previous cursor snapshot: wait
+    // for the exact controlled fixture paragraph and collapsed end caret.
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                              QString::fromUtf8("Beta 字体测试。"), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->cursorPosition(),
+                              session->surroundingText().size(), 10000);
+    pressRenderedButton(findItem("tool-writer.insertTable"));
+    auto *insertDialog =
+        window->findChild<QObject *>("tableInsertionDialog");
+    QVERIFY(insertDialog);
+    QTRY_VERIFY(insertDialog->property("visible").toBool());
+    auto from = results.size();
+    pressRenderedButton(findItem("tableInsertionAccept"));
+    QTRY_VERIFY(receipt(".uno:InsertTable", from));
+    QTRY_VERIFY(document->hasActiveFocus());
+    for (const auto &value : {QStringLiteral("A1 中文"),
+                              QStringLiteral("B1 value"),
+                              QStringLiteral("A2 value"),
+                              QStringLiteral("B2 结束")}) {
+      QGuiApplication::clipboard()->setText(value);
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      QTRY_COMPARE(session->surroundingText(), value);
+      if (value != QStringLiteral("B2 结束"))
+        QTest::keyClick(window, Qt::Key_Tab);
+    }
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY(receipt(".uno:JumpToNextTable", from));
+
+    auto *action = commands->get("writer.tableToText");
+    QVERIFY(action && action->uno == ".uno:ConvertTableToText" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableToTextAvailable() &&
+                                 action->enabled,
+                             10000);
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate =
+            list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openConvertMenu = [&](QQuickItem *&entry) {
+      entry = nullptr;
+      if (auto *top = findItem("classic-menu-6"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *table = nullptr;
+        QTRY_VERIFY((table = findItem("classic-menu-entry-.uno:TableMenu")) &&
+                    table->isVisible());
+        pressRenderedButton(table);
+      }
+      auto *submenu =
+          findCurrentEntry("classic-menu-entry-.uno:TableConvertMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 2, 1000);
+      list->setProperty("currentIndex", 0);
+      QPointer<QQuickItem> unsupported;
+      QTRY_VERIFY_WITH_TIMEOUT(
+          (unsupported =
+               list->property("currentItem").value<QQuickItem *>()) &&
+              unsupported->objectName() ==
+                  "classic-menu-entry-.uno:ConvertTextToTable",
+          1000);
+      QVERIFY(unsupported->isVisible() && !unsupported->isEnabled());
+      list->setProperty("currentIndex", 1);
+      QPointer<QQuickItem> typedEntry;
+      QTRY_VERIFY_WITH_TIMEOUT(
+          (typedEntry =
+               list->property("currentItem").value<QQuickItem *>()) &&
+              typedEntry->objectName() ==
+                  "classic-menu-entry-writer.tableToText",
+          1000);
+      QVERIFY(typedEntry->isVisible());
+      entry = typedEntry.data();
+    };
+
+    QQuickItem *entry = nullptr;
+    openConvertMenu(entry);
+    QVERIFY(entry);
+    auto *chrome = findItem("classicChrome");
+    auto *dialog = window->findChild<QObject *>("tableToTextDialog");
+    QVERIFY(chrome && dialog);
+    // Classic popup actions run after the menu closes.  The action must keep
+    // the epoch in which the user chose it instead of opening a dialog for a
+    // replacement document that happened to load before Qt.callLater().
+    const auto staleTriggerCount = triggered.size();
+    const auto staleEpoch = session->documentEpoch();
+    QVariantMap staleItem{{"registryId", action->id}, {"uno", action->uno}};
+    QVERIFY(QMetaObject::invokeMethod(
+        chrome, "activate", Q_ARG(QVariant, QVariant(staleItem))));
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QVERIFY(session->documentEpoch() != staleEpoch);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), staleTriggerCount);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY(receipt(".uno:JumpToNextTable", from));
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableToTextAvailable() &&
+                                 action->enabled,
+                             10000);
+
+    openConvertMenu(entry);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Table to Text..."));
+    capture("classic-table-to-text-menu");
+    auto triggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(triggered.size(), triggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.tableToText"));
+    auto *tabs = findItem("tableToTextTabs");
+    auto *accept = findItem("tableToTextAccept");
+    auto *cancel = findItem("tableToTextCancel");
+    QVERIFY(tabs && accept && cancel && tabs->isEnabled() &&
+            tabs->property("checked").toBool() && accept->isEnabled());
+    QTRY_VERIFY(tabs->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(tabs);
+    QVERIFY(accessible && accessible->state().focused &&
+            accessible->state().checked);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Tabs"));
+    QVERIFY(accessible->text(QAccessible::Description).contains("one tab"));
+    accessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Convert table to text"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("表格转换为文本"));
+    QTRY_COMPARE(tabs->property("text").toString(),
+                 QString::fromUtf8("制表符"));
+    QTRY_COMPARE(accept->property("text").toString(),
+                 QString::fromUtf8("转换"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(accept)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("表格转换为文本"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString("Convert Table to Text"));
+    capture("classic-table-to-text-dialog-cancel");
+    pressRenderedButton(cancel);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(converted.isEmpty() && !session->dirty());
+
+    // A dialog owns the exact table context in which it was opened. A native
+    // cursor move invalidates it without dispatching the conversion.
+    openConvertMenu(entry);
+    QVERIFY(entry);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto generation = session->tableContextGeneration();
+    // Drive a genuine navigation key into the native document.  Raw GoLeft
+    // is intentionally an unclassified generic command and would reserve an
+    // edit intent, obscuring the read-only context-invalidation assertion.
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1026); // com.sun.star.awt.Key.LEFT
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1026);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableContextGeneration() != generation,
+                             10000);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QVERIFY(converted.isEmpty() && !session->dirty());
+
+    // Keyboard traversal reaches the same official entry and application
+    // dialog. Only the runtime-proven Tab separator is exposed in v1.
+    // The Left key above intentionally moved from the first cell to the
+    // preceding paragraph, so re-enter the table through verified navigation
+    // before expecting the table-only action to become available again.
+    from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY(receipt(".uno:JumpToNextTable", from));
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled, 10000);
+    openConvertMenu(entry);
+    QVERIFY(entry);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(tabs->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    capture("classic-table-to-text-dialog");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), 1, 15000);
+    QVERIFY2(converted.last()[3].toBool(),
+             qPrintable(converted.last()[4].toString()));
+    QCOMPARE(converted.last()[2].toString(), QString("\t"));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!session->tableToTextPending());
+    QTRY_VERIFY(!action->enabled);
+    capture("classic-table-to-text-applied");
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY(receipt(".uno:JumpToNextTable", from));
+    QTRY_VERIFY(!session->tableToTextAvailable() && !action->enabled);
+    openConvertMenu(entry);
+    QVERIFY(entry);
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-table-to-text-readonly");
+    QCOMPARE(bytes(source), original);
   }
   void cleanupTestCase() {
     if (!window) {

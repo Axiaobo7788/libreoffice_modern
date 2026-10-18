@@ -185,6 +185,17 @@ int main(int argc, char **argv) {
                 {"alignment", alignment}, {"applied", applied},
                 {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableToTextResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &delimiter, bool converted, bool mutationStarted,
+            const QString &error) {
+          send(lm::Message::TableToTextResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"delimiter", delimiter}, {"converted", converted},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -702,6 +713,16 @@ int main(int argc, char **argv) {
               case Message::SetTableCellVerticalAlignment:
                 worker->setTableCellVerticalAlignment(
                     data.value("alignment").toString(),
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("row").toInt(),
+                    data.value("column").toInt(), data.value("rows").toInt(),
+                    data.value("columns").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ConvertTableToText:
+                worker->convertTableToText(
+                    data.value("delimiter").toString(),
                     data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("row").toInt(),
                     data.value("column").toInt(), data.value("rows").toInt(),

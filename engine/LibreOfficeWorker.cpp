@@ -299,6 +299,12 @@ LibreOfficeWorker::LibreOfficeWorker(
             finishTableCellVerticalAlignment(
                 "Cell vertical alignment timed out; reopen before retrying. Unsaved state remains protected");
           });
+  m_tableToTextDeadline = new QTimer(this);
+  m_tableToTextDeadline->setSingleShot(true);
+  connect(m_tableToTextDeadline, &QTimer::timeout, this, [this] {
+    finishTableToText(
+        "Table to Text timed out; reopen before retrying. Unsaved state remains protected");
+  });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
   connect(m_commentDeadline, &QTimer::timeout, this, [this] {
@@ -673,6 +679,46 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->finishBookmarkDeletion();
             });
           });
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableToTextIntent &&
+      !c->engine->m_tableToTextReceiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:ConvertTableToText") {
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        // Do not query or refresh LOK while its callback is still active.
+        // Serialize malformed completion through the same worker queue as a
+        // well-formed receipt, while retaining the accepted edit intent.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableToTextIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableToTextIntent == intent)
+                  worker->finishTableToText(
+                      "LibreOffice returned a malformed Table to Text receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        // Writer reports success=false/wasModified=false for the verified
+        // mutation. This receipt is only a sequencing boundary; exact native
+        // history below is the mutation authority.
+        c->engine->m_tableToTextReceiptObserved = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableToTextIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableToTextIntent == intent)
+                  worker->finishTableToText();
+              });
+            });
+      }
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionIntent &&
@@ -2394,6 +2440,11 @@ void LibreOfficeWorker::close() {
           m_tableCellVerticalAlignmentCursorBefore =
               m_tableCellVerticalAlignmentSelectionBefore = -1;
   m_tableCellVerticalAlignmentParagraphBefore.clear();
+  m_tableToTextDeadline->stop();
+  m_tableToTextDelimiter.clear();
+  m_tableToTextIntent = m_tableToTextContextGeneration = 0;
+  m_tableToTextUndoBefore = m_tableToTextRedoBefore = -1;
+  m_tableToTextReceiptObserved = false;
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -2819,6 +2870,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:DeleteBookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark deletion requires the typed bookmark API");
+    return;
+  }
+  if (uno == ".uno:ConvertTableToText") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Table to Text requires the typed cell-context API");
     return;
   }
   if (uno == ".uno:InsertSection") {
@@ -6800,6 +6857,104 @@ void LibreOfficeWorker::finishTableCellVerticalAlignment(
   m_tableCellVerticalAlignmentParagraphBefore.clear();
   emit tableCellVerticalAlignmentResult(epoch, intent, generation, alignment,
                                         applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::convertTableToText(
+    const QString &delimiter, const QString &expected, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table to Text rejected before mutation");
+    emit tableToTextResult(epoch, intent, contextGeneration, delimiter, false,
+                           false, reason);
+  };
+  auto *d = m_document.get();
+  if (delimiter != QStringLiteral("\t")) {
+    reject("Table to Text v1 accepts only the tab delimiter");
+    return;
+  }
+  if (!d || !intent || !contextGeneration || m_tableToTextIntent ||
+      m_splitCellIntent || m_tableBorderIntent ||
+      m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
+      m_tableSelectionTicket || contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 1 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    reject(
+        "Table to Text requires the current ordinary single-level table cell");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Table to Text could not establish native history state");
+    return;
+  }
+
+  m_tableToTextDelimiter = delimiter;
+  m_tableToTextIntent = intent;
+  m_tableToTextContextGeneration = contextGeneration;
+  m_tableToTextUndoBefore = undoBefore;
+  m_tableToTextRedoBefore = redoBefore;
+  m_tableToTextReceiptObserved = false;
+  m_tableToTextDeadline->start(15000);
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Delimiter", QJsonObject{{"type", "string"}, {"value", delimiter}}}})
+                             .toJson(QJsonDocument::Compact);
+  invalidateTableTextContext();
+  d->pClass->postUnoCommand(d, ".uno:ConvertTableToText",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishTableToText(const QString &failure) {
+  if (!m_tableToTextIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableToTextIntent;
+  const auto generation = m_tableToTextContextGeneration;
+  const auto delimiter = m_tableToTextDelimiter;
+  QString error = failure;
+  const bool converted = error.isEmpty() && m_document &&
+      m_tableToTextReceiptObserved && m_tableToTextUndoBefore >= 0 &&
+      m_tableToTextRedoBefore >= 0 &&
+      historyCount(false) == m_tableToTextUndoBefore + 1 &&
+      historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Table to Text document context disappeared; unsaved state remains protected";
+  if (!converted && error.isEmpty())
+    error =
+        "LibreOffice did not confirm Table to Text in native history; unsaved state remains protected";
+
+  m_tableToTextDeadline->stop();
+  m_tableToTextDelimiter.clear();
+  m_tableToTextIntent = m_tableToTextContextGeneration = 0;
+  m_tableToTextUndoBefore = m_tableToTextRedoBefore = -1;
+  m_tableToTextReceiptObserved = false;
+  if (converted) {
+    // Core25.8 omits a reliable focused-cell exit notification here. Retire
+    // the helper-owned identity explicitly so a stale cell can never authorize
+    // another table mutation.
+    m_tableStack.clear();
+    m_tableRow = m_tableColumn = -1;
+    if (++m_tableContextGeneration == 0)
+      ++m_tableContextGeneration;
+    m_tableFocusObserved = false;
+    // Core25.8 can keep returning the removed cell's paragraph immediately
+    // after conversion. Remain fail-closed until a later real native focus or
+    // text-selection callback proves that its A11y paragraph has advanced.
+    m_contextNeedsParagraph = true;
+    error.clear();
+  }
+  emit tableToTextResult(epoch, intent, generation, delimiter, converted,
+                         true, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,

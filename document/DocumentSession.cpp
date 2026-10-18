@@ -667,6 +667,36 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 epoch, generation, alignment, false,
                 m_tableCellVerticalAlignmentError);
           });
+  m_tableToTextDeadline = new QTimer(this);
+  m_tableToTextDeadline->setSingleShot(true);
+  connect(m_tableToTextDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableToTextIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableToTextContextGeneration;
+    const auto delimiter = m_pendingTableToTextDelimiter;
+    m_quarantinedTableToTextIntent = m_pendingTableToTextIntent;
+    m_pendingTableToTextIntent =
+        m_pendingTableToTextContextGeneration = 0;
+    m_pendingTableToTextDelimiter.clear();
+    m_pendingTableToTextWasDirty = false;
+    m_pendingTableToTextWasConfirmedDirty = false;
+    m_pendingTableToTextValidatedHistoryBoundary = false;
+    m_pendingTableToTextNoMutationObserved = false;
+    m_pendingTableToTextDirtyReason.clear();
+    m_tableToTextBlocked = true;
+    m_tableToTextError = m_error = tr(
+        "Table to Text timed out; reopen before retrying. Unsaved state remains protected");
+    // The helper may still execute the queued conversion. Keep its edit
+    // intent and fence this epoch until a bounded reopen replaces the helper.
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit tableToTextFinished(epoch, generation, delimiter, false,
+                             m_tableToTextError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1229,6 +1259,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTableCellVerticalAlignment.clear();
             m_tableCellVerticalAlignmentBlocked = true;
             m_tableCellVerticalAlignmentError = error;
+            const auto tableToTextIntent = m_pendingTableToTextIntent;
+            const auto tableToTextGeneration =
+                m_pendingTableToTextContextGeneration;
+            const auto tableToTextDelimiter = m_pendingTableToTextDelimiter;
+            if (tableToTextIntent)
+              m_quarantinedTableToTextIntent = tableToTextIntent;
+            m_tableToTextDeadline->stop();
+            m_pendingTableToTextIntent =
+                m_pendingTableToTextContextGeneration = 0;
+            m_pendingTableToTextDelimiter.clear();
+            m_pendingTableToTextWasDirty = false;
+            m_pendingTableToTextWasConfirmedDirty = false;
+            m_pendingTableToTextValidatedHistoryBoundary = false;
+            m_pendingTableToTextNoMutationObserved = false;
+            m_pendingTableToTextDirtyReason.clear();
+            m_tableToTextBlocked = true;
+            m_tableToTextError = error;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1338,6 +1385,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit tableCellVerticalAlignmentFinished(
                   epoch, tableCellVerticalAlignmentGeneration,
                   tableCellVerticalAlignment, false, error);
+            if (tableToTextIntent)
+              emit tableToTextFinished(epoch, tableToTextGeneration,
+                                       tableToTextDelimiter, false, error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -2393,6 +2443,91 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             epoch, generation, alignment,
             applied && problem.isEmpty(), problem);
       });
+  connect(m_engine, &LibreOfficeEngine::tableToTextResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &delimiter, bool converted,
+                 bool mutationStarted, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingTableToTextIntent ||
+                generation != m_pendingTableToTextContextGeneration)
+              return;
+            const bool shapeValid = delimiter == QStringLiteral("\t") &&
+                error.size() <= 4096 &&
+                ((converted && mutationStarted && error.isEmpty()) ||
+                 (!converted && !error.isEmpty()));
+            QString problem = shapeValid
+                ? error
+                : tr("Malformed Table to Text result; unsaved state remains protected");
+            const bool safeUnchanged = shapeValid && !converted &&
+                !mutationStarted &&
+                m_pendingTableToTextNoMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = shapeValid && converted &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_pendingTableToTextWasDirty;
+            const bool wasConfirmedDirty =
+                m_pendingTableToTextWasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_pendingTableToTextValidatedHistoryBoundary;
+            const QString previousDirtyReason =
+                m_pendingTableToTextDirtyReason;
+
+            m_tableToTextDeadline->stop();
+            m_pendingTableToTextIntent =
+                m_pendingTableToTextContextGeneration = 0;
+            m_pendingTableToTextDelimiter.clear();
+            m_pendingTableToTextWasDirty = false;
+            m_pendingTableToTextWasConfirmedDirty = false;
+            m_pendingTableToTextValidatedHistoryBoundary = false;
+            m_pendingTableToTextNoMutationObserved = false;
+            m_pendingTableToTextDirtyReason.clear();
+            if (success) {
+              m_tableToTextError.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              // The worker has proven Undo +1 / Redo 0. Treat that bounded
+              // history result as authoritative dirty evidence and retire the
+              // frontend table identity immediately; a later genuine native
+              // focus/selection event supplies the new text paragraph.
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason =
+                  "Native Table to Text history confirms unsaved conversion";
+              if (!savePending())
+                m_lifecycle = Editing;
+              m_tableContextValid = false;
+              m_tableContextGeneration = 0;
+              m_tableRow = m_tableColumn = -1;
+              m_tableRows = m_tableColumns = 0;
+            } else if (safeUnchanged) {
+              // The worker proved that dispatch never began. Release only the
+              // reserved intent and restore the exact dirty/history boundary
+              // captured before markEdited(), after the paired typed result.
+              m_unconfirmedEdits.remove(intent);
+              m_tableToTextError = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              // A result after native dispatch without exact history proof is
+              // never a safe no-op. Retain the intent and quarantine this
+              // helper epoch so Save or another edit cannot race it.
+              m_quarantinedTableToTextIntent = intent;
+              m_tableToTextBlocked = true;
+              m_tableToTextError = m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+            emit tableToTextFinished(epoch, generation, delimiter,
+                                     success, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -3016,9 +3151,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             const bool bookmarkDeletionIntent =
                 intent && intent == m_pendingBookmarkDeletionIntent;
+            const bool tableToTextIntent =
+                intent && intent == m_pendingTableToTextIntent;
             if (epoch != m_epoch ||
                 intent == m_quarantinedBookmarkDeletionIntent ||
-                !m_unconfirmedEdits.remove(intent))
+                intent == m_quarantinedTableToTextIntent)
+              return;
+            // Table to Text has a paired typed result that proves whether
+            // native dispatch began. Keep its edit guard until that result;
+            // the generic no-op notification alone cannot restore history.
+            if (tableToTextIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_pendingTableToTextNoMutationObserved = true;
+            } else if (!m_unconfirmedEdits.remove(intent))
               return;
             const QString displayReason =
                 bookmarkDeletionIntent
@@ -3074,6 +3220,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsRemovalError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsEditIntent)
               m_tableOfContentsEditError = m_error = displayReason;
+            if (tableToTextIntent)
+              m_tableToTextError = m_error = reason;
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
             // remain protected, regardless of acknowledgment order.
@@ -3085,6 +3233,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_dirty = m_pendingBookmarkDeletionWasDirty ||
                   !m_unconfirmedEdits.isEmpty();
               m_dirtyReason = m_pendingBookmarkDeletionDirtyReason;
+            } else if (tableToTextIntent) {
+              // The paired result owns exact snapshot restoration. Until it
+              // arrives, retain the dirty intent and its recovery protection.
             } else {
               m_dirtyReason = displayReason;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -3770,6 +3921,18 @@ void DocumentSession::resetDocument() {
   m_pendingTableCellVerticalAlignment.clear();
   m_tableCellVerticalAlignmentBlocked = false;
   m_tableCellVerticalAlignmentError.clear();
+  m_tableToTextDeadline->stop();
+  m_pendingTableToTextIntent =
+      m_pendingTableToTextContextGeneration = 0;
+  m_quarantinedTableToTextIntent = 0;
+  m_pendingTableToTextDelimiter.clear();
+  m_pendingTableToTextWasDirty = false;
+  m_pendingTableToTextWasConfirmedDirty = false;
+  m_pendingTableToTextValidatedHistoryBoundary = false;
+  m_pendingTableToTextNoMutationObserved = false;
+  m_pendingTableToTextDirtyReason.clear();
+  m_tableToTextBlocked = false;
+  m_tableToTextError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -4418,6 +4581,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:ConvertTableToText") {
+    m_tableToTextError = m_error = tr(
+        "Use the typed Table to Text API; raw delimiters are unavailable");
+    emit changed();
+    return;
+  }
   if (isTableStructureCommand(uno)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
@@ -4923,6 +5092,110 @@ bool DocumentSession::setTableCellVerticalAlignment(
         m_engine->setTableCellVerticalAlignment(
             alignment, context, cursor, row, column, rows, columns,
             generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::tableToTextAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_tableToTextBlocked && !tableToTextPending() &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !pageNavigationPending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_unconfirmedEdits.isEmpty() && m_tableContextValid &&
+      m_tableContextGeneration && m_tableRows > 0 && m_tableColumns > 0 &&
+      m_tableRow >= 0 && m_tableRow < m_tableRows && m_tableColumn >= 0 &&
+      m_tableColumn < m_tableColumns && m_contextNoSelection &&
+      textContextValid() && m_graphicSelectionKnown &&
+      !m_graphicSelectionActive;
+}
+bool DocumentSession::convertTableToText(
+    const QString &delimiter, quint64 expectedEpoch,
+    quint64 expectedTableGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableToTextError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (delimiter != QStringLiteral("\t"))
+    return reject(tr("Table to Text v1 accepts only the tab delimiter"));
+  if (expectedEpoch != m_epoch || !expectedTableGeneration ||
+      expectedTableGeneration != m_tableContextGeneration ||
+      !tableToTextAvailable() || m_contextText.size() > 65536)
+    return reject(tr(
+        "Table to Text requires the current writable ordinary single-level table cell; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  // Reserve ownership before markEdited() emits changed. Reentrant UI cannot
+  // queue another conversion against the same table identity.
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableToTextIntent = reservation;
+  m_pendingTableToTextContextGeneration = generation;
+  m_pendingTableToTextDelimiter = delimiter;
+  m_pendingTableToTextWasDirty = wasDirty;
+  m_pendingTableToTextWasConfirmedDirty = wasConfirmedDirty;
+  m_pendingTableToTextValidatedHistoryBoundary = wasValidatedHistory;
+  m_pendingTableToTextNoMutationObserved = false;
+  m_pendingTableToTextDirtyReason = previousDirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTableToTextIntent != reservation)
+    return false;
+  m_pendingTableToTextIntent = intent;
+  m_tableToTextError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_pendingTableToTextIntent || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || context != m_contextText ||
+      cursor != m_contextCursor || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableRows ||
+      columns != m_tableColumns || !m_contextNoSelection ||
+      !textContextValid() || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    if (epoch == m_epoch && intent == m_pendingTableToTextIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableToTextIntent =
+          m_pendingTableToTextContextGeneration = 0;
+      m_pendingTableToTextDelimiter.clear();
+      m_pendingTableToTextWasDirty = false;
+      m_pendingTableToTextWasConfirmedDirty = false;
+      m_pendingTableToTextValidatedHistoryBoundary = false;
+      m_pendingTableToTextNoMutationObserved = false;
+      m_pendingTableToTextDirtyReason.clear();
+      m_tableToTextError = m_error = tr(
+          "The table cell changed before Table to Text was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_tableToTextDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, delimiter, context, cursor, row, column, rows, columns,
+       generation, epoch, intent] {
+        m_engine->convertTableToText(delimiter, context, cursor, row, column,
+                                     rows, columns, generation, epoch,
+                                     intent);
       });
   return true;
 }

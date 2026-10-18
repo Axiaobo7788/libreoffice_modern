@@ -48,6 +48,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableCellVerticalAlignmentAvailable READ tableCellVerticalAlignmentAvailable NOTIFY changed)
   Q_PROPERTY(bool tableCellVerticalAlignmentPending READ tableCellVerticalAlignmentPending NOTIFY changed)
   Q_PROPERTY(QString tableCellVerticalAlignmentError READ tableCellVerticalAlignmentError NOTIFY changed)
+  Q_PROPERTY(bool tableToTextAvailable READ tableToTextAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableToTextPending READ tableToTextPending NOTIFY changed)
+  Q_PROPERTY(QString tableToTextError READ tableToTextError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -783,7 +786,8 @@ public:
         languageSelectionPending() ||
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
-        tableCellVerticalAlignmentPending() || formatPaintbrushPending();
+        tableCellVerticalAlignmentPending() || tableToTextPending() ||
+        formatPaintbrushPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -830,6 +834,12 @@ public:
   QString tableCellVerticalAlignmentError() const {
     return m_tableCellVerticalAlignmentError;
   }
+  Q_INVOKABLE bool convertTableToText(
+      const QString &delimiter, quint64 expectedEpoch,
+      quint64 expectedTableGeneration);
+  bool tableToTextAvailable() const;
+  bool tableToTextPending() const { return m_pendingTableToTextIntent != 0; }
+  QString tableToTextError() const { return m_tableToTextError; }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -902,6 +912,9 @@ signals:
   void tableCellVerticalAlignmentFinished(
       quint64 epoch, quint64 contextGeneration, QString alignment,
       bool applied, QString error);
+  void tableToTextFinished(quint64 epoch, quint64 contextGeneration,
+                           QString delimiter, bool converted,
+                           QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -1293,6 +1306,18 @@ private:
   QString m_tableCellVerticalAlignmentError;
   bool m_tableCellVerticalAlignmentBlocked = false;
   QTimer *m_tableCellVerticalAlignmentDeadline = nullptr;
+  quint64 m_pendingTableToTextIntent = 0;
+  quint64 m_pendingTableToTextContextGeneration = 0;
+  quint64 m_quarantinedTableToTextIntent = 0;
+  QString m_pendingTableToTextDelimiter;
+  bool m_pendingTableToTextWasDirty = false;
+  bool m_pendingTableToTextWasConfirmedDirty = false;
+  bool m_pendingTableToTextValidatedHistoryBoundary = false;
+  bool m_pendingTableToTextNoMutationObserved = false;
+  QString m_pendingTableToTextDirtyReason;
+  QString m_tableToTextError;
+  bool m_tableToTextBlocked = false;
+  QTimer *m_tableToTextDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

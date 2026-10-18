@@ -108,6 +108,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.tableSelectColumn", "Select Column", "table", ".uno:EntireColumn", "", "Table"},
       {"writer.tableSelectTable", "Select Table", "table", ".uno:SelectTable", "", "Table"},
       {"writer.tableSplitCell", "Split Cells...", "table", ".uno:SplitCell", "", "Table"},
+      {"writer.tableToText", "Table to Text...", "table", ".uno:ConvertTableToText", "", "Table"},
       {"writer.tableProperties", "Table Properties...", "table", ".uno:TableDialog", "", "Table"},
       {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"writer.insertDocument", "Text from File...", "insertdoc", ".uno:InsertDoc", "", "Insert"},
@@ -473,6 +474,16 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  if (auto *action = get("writer.tableToText")) {
+    const bool enabled = m_session->tableToTextAvailable();
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   for (const auto &id : {"writer.changeCaseUpper", "writer.changeCaseLower"}) {
     if (auto *action = get(id)) {
       const bool enabled = m_session->textCaseAvailable();
@@ -635,7 +646,8 @@ void CommandRegistry::refreshValueAvailability() {
   for (auto *c : m_commands) {
     if (c->id.startsWith("writer.tableSelect") ||
         c->id == "writer.tableSplitCell" ||
-        c->id == "writer.tableProperties") continue;
+        c->id == "writer.tableProperties" ||
+        c->id == "writer.tableToText") continue;
     if (c->id.startsWith("writer.imageWrap")) {
       const bool enabled = c->stateObserved && c->value == "enabled" && m_session->imageWrapAvailable(c->uno);
       if (!m_session->ready()) { c->stateObserved = false; c->value.clear(); }
@@ -766,6 +778,8 @@ void CommandRegistry::execute(Command *c) {
     emit splitTableCellRequested();
   else if (id == "writer.tableProperties")
     emit tablePropertiesRequested();
+  else if (id == "writer.tableToText")
+    emit convertTableToTextRequested();
   else if (id.startsWith("writer.imageWrap"))
     m_session->imageWrap(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.tableSelect"))
@@ -798,7 +812,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.tableToText" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

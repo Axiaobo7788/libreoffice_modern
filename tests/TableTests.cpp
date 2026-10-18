@@ -876,6 +876,285 @@ private slots:
     QVERIFY(!owned.splitTableCell(2,horizontal,proportional,owned.documentEpoch(),owned.tableContextGeneration()));
     QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void tableToTextWorkflow() {
+    const QString uno = QStringLiteral(".uno:ConvertTableToText");
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto prefix = work.path() + "/table to text";
+    const auto source = prefix + " source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult),
+        saved(&owned, &lm::DocumentSession::saved),
+        converted(&owned, &lm::DocumentSession::tableToTextFinished),
+        states(&owned, &lm::DocumentSession::commandState);
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName").toString() == name)
+          return true;
+      return false;
+    };
+    const auto state = [&](const QString &name) {
+      QString value;
+      for (const auto &item : states)
+        if (item[0].toString() == name)
+          value = item[1].toString();
+      return value;
+    };
+    const auto key = [&](int code) {
+      owned.key(LOK_KEYEVENT_KEYINPUT, 0, code);
+      owned.key(LOK_KEYEVENT_KEYUP, 0, code);
+    };
+    const auto enterTable = [&] {
+      const auto from = results.size();
+      owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() > 0, 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableToTextAvailable(), 10000);
+    };
+
+    QVERIFY(!owned.convertTableToText("\t", owned.documentEpoch(),
+                                      owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),
+                             20000);
+    auto from = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:GoToEndOfDoc", from), 10000);
+    from = results.size();
+    QVERIFY(owned.insertTable(2, 2, owned.documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+    owned.paste("A1 中文");
+    QTRY_COMPARE(owned.surroundingText(), QStringLiteral("A1 中文"));
+    key(1282);
+    owned.paste("B1 value");
+    QTRY_COMPARE(owned.surroundingText(), QStringLiteral("B1 value"));
+    key(1282);
+    owned.paste("A2 first");
+    QTRY_COMPARE(owned.surroundingText(), QStringLiteral("A2 first"));
+    key(1282);
+    owned.paste("B2 value");
+    QTRY_COMPARE(owned.surroundingText(), QStringLiteral("B2 value"));
+
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    owned.save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    QTRY_COMPARE(state(".uno:Undo"), QStringLiteral("disabled"));
+    const auto epoch = owned.documentEpoch();
+    const auto generation = owned.tableContextGeneration();
+
+    // Raw UNO arguments can open native UI or bypass context guards and are
+    // therefore rejected even when they happen to use the supported delimiter.
+    const auto rawArguments = QJsonDocument(QJsonObject{
+        {"Delimiter", QJsonObject{{"type", "string"}, {"value", "\t"}}}})
+                                  .toJson(QJsonDocument::Compact);
+    from = results.size();
+    owned.command(uno, rawArguments);
+    QCOMPARE(results.size(), from);
+    QVERIFY(!owned.dirty() && owned.tableContextGeneration() == generation);
+    QVERIFY(!owned.tableToTextError().isEmpty());
+
+    QVERIFY(!owned.convertTableToText(";", epoch, generation));
+    QVERIFY(!owned.convertTableToText("\t", epoch - 1, generation));
+    QVERIFY(!owned.convertTableToText("\t", epoch, generation + 1));
+    QVERIFY(!owned.dirty() && owned.tableContextGeneration() == generation);
+
+#ifdef Q_OS_UNIX
+    // Native selection queued ahead of the typed request invalidates the GUI
+    // cell snapshot. The worker must prove a pre-dispatch no-op and release the
+    // speculative edit intent rather than quarantining a clean document.
+    auto pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    owned.command(".uno:SelectAll");
+    const auto rejectedFrom = converted.size();
+    QVERIFY(owned.convertTableToText("\t", epoch, generation));
+    QVERIFY(owned.tableToTextPending() && owned.dirty());
+    QVERIFY(!owned.convertTableToText("\t", epoch, generation));
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), rejectedFrom + 1, 10000);
+    QVERIFY(!converted.last()[3].toBool());
+    QVERIFY(!converted.last()[4].toString().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty() && owned.ready() &&
+                                 !owned.recoveryRequired(),
+                             10000);
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+#endif
+
+    const auto requestEpoch = owned.documentEpoch();
+    const auto requestGeneration = owned.tableContextGeneration();
+    const auto convertedFrom = converted.size();
+    QVERIFY(owned.convertTableToText("\t", requestEpoch, requestGeneration));
+    QVERIFY(owned.tableToTextPending() && !owned.tableToTextAvailable() &&
+            owned.dirty());
+    QVERIFY(!owned.convertTableToText("\t", requestEpoch,
+                                      requestGeneration));
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), convertedFrom + 1, 10000);
+    QCOMPARE(converted.last()[0].toULongLong(), requestEpoch);
+    QCOMPARE(converted.last()[1].toULongLong(), requestGeneration);
+    QCOMPARE(converted.last()[2].toString(), QStringLiteral("\t"));
+    QVERIFY(converted.last()[3].toBool());
+    QVERIFY(converted.last()[4].toString().isEmpty());
+    QVERIFY(!owned.tableToTextPending() && !owned.tableToTextAvailable());
+    QCOMPARE(owned.tableContextGeneration(), quint64(0));
+    // The pinned runtime can still return the removed cell's A11y paragraph
+    // immediately after conversion. It must remain unavailable until a real
+    // later native selection/focus event supplies a fresh paragraph.
+    QVERIFY(!owned.textContextValid());
+    QVERIFY(owned.surroundingText().isEmpty());
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QTRY_COMPARE(state(".uno:Undo"), QStringLiteral("enabled"));
+    QTRY_COMPARE(state(".uno:Redo"), QStringLiteral("disabled"));
+    from = results.size();
+    owned.command(".uno:SelectAll");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:SelectAll", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.textContextValid(), 10000);
+    // The all-document selection spans multiple paragraphs, so the focused
+    // paragraph alone cannot safely describe that selection. A real follow-up
+    // caret move collapses it and must restore a normal editable paragraph.
+    key(1027); // com.sun.star.awt.Key.RIGHT
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageInsertionAvailable(), 10000);
+    QVERIFY(!owned.textSelectionValid());
+    QVERIFY(!owned.tableToTextAvailable() &&
+            owned.tableContextGeneration() == 0);
+    QTRY_COMPARE(state(".uno:Undo"), QStringLiteral("enabled"));
+    QTRY_COMPARE(state(".uno:Redo"), QStringLiteral("disabled"));
+
+    auto saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_COMPARE(state(".uno:Redo"), QStringLiteral("enabled"));
+    QVERIFY(owned.dirty());
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    from = results.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() == 0, 10000);
+    QVERIFY(owned.dirty());
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!owned.dirty() && owned.tableContextGeneration() == 0);
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                  "--convert-to-text", source, baseline, applied, undone,
+                  redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    const auto oracleReport = oracle.readAllStandardOutput();
+    QVERIFY(!oracleReport.isEmpty());
+    QCOMPARE(bytes(source), original);
+
+#ifdef Q_OS_UNIX
+    // A helper loss after the typed request was accepted leaves mutation
+    // outcome ambiguous. Keep the edit intent, block Save, and require a fresh
+    // helper/document epoch before Table to Text becomes available again.
+    const auto restart = prefix + " restart.odt";
+    QVERIFY(QFile::copy(baseline, restart));
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    const auto oldPid = pid_t(owned.engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto resumeFault = qScopeGuard([&] { ::kill(oldPid, SIGCONT); });
+    const auto failureFrom = converted.size();
+    QVERIFY(owned.convertTableToText("\t", owned.documentEpoch(),
+                                     owned.tableContextGeneration()));
+    QVERIFY(::kill(oldPid, SIGKILL) == 0);
+    resumeFault.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), failureFrom + 1, 10000);
+    QVERIFY(!converted.last()[3].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired() &&
+                                 !owned.tableToTextPending(),
+                             10000);
+    QVERIFY(owned.dirty() && owned.dirtyStateUnknown());
+    QSignalSpy protection(&owned, &lm::DocumentSession::protectedAction);
+    owned.close();
+    QCOMPARE(protection.size(), 1);
+    owned.open(QUrl::fromLocalFile(restart), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 30000);
+    QVERIFY(owned.engineProcessId() > 0 && owned.engineProcessId() != oldPid);
+    enterTable();
+    QVERIFY(!owned.dirty() && !owned.recoveryRequired());
+#endif
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    from = results.size();
+    owned.command(".uno:JumpToNextTable");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+    QMetaObject::invokeMethod(
+        &owned, "commandState", Qt::DirectConnection,
+        Q_ARG(QString, QString(".uno:SplitCell")),
+        Q_ARG(QString, QString("enabled")));
+    QVERIFY(!owned.tableToTextAvailable());
+    QVERIFY(!owned.convertTableToText("\t", owned.documentEpoch(),
+                                      owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
+    if (const auto evidence = qEnvironmentVariable("LM_TABLE_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {baseline, applied, undone, redone, reopened}) {
+        const auto target = evidence + "/" + QFileInfo(path).fileName();
+        QVERIFY(!QFileInfo::exists(target) || QFile::remove(target));
+        QVERIFY(QFile::copy(path, target));
+      }
+      QFile report(evidence + "/table-to-text.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(oracleReport);
+    }
+  }
   void tableDeleteWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("uno");
     QTest::addColumn<bool>("nonInitialCell");
