@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `ee0e61af114ac5afca83b8c2724f7942cd897e5d` |
+| origin/main | `16ff34996d046d29cfa6eef5eb5f9bb4ea362866` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,40 +22,36 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`6b8d7c9d145d8bf085503ac37da09d05dd55bb0f`；注册验证 maintenance
-source：`43e62681f0814b8cb9c55bb17a917623c96519f7`。Writer 25.8.3.2 的
-`insertbookmark.ui`、`DeleteBookmark()` 与 pinned runtime 共同证明 singular
-`.uno:DeleteBookmark` 使用 `Bookmark:string`；现有 Classic Bookmark dialog 从实时
-`.uno:Bookmarks?namePrefix=` catalogue 选择 exact 名称，不新增替代入口。官方对话框中
-Delete 位于 Go to 与 Insert 之间，并且不显示确认对话框。
+最新验证应用 source：`cf9ce6c6460b0610daea8562bf2618f2043c36ce`。官方
+`libreoffice-25.8.3.2`（peeled commit `8ca8d55c161d602844f5428fa4b58097424e324e`）定义
+`.uno:ConvertTableToText` 为 `SfxVoidItem`，唯一参数是 `Delimiter:string` / `FN_PARAM_1`；无参数
+路径会打开 native VCL dialog，handler 只消费首个 UTF-16 code unit。pinned runtime
+`25.8.3.2.0`（source `f48bd21eb74b0791477f054da186b072e103d642`）又证明命令回执中的
+`success` / `wasModified` 不能作为 mutation authority。
 
-session/helper 双层核对 document epoch、catalogue generation、edit intent、immutable pending target、
-native context 与 Undo/Redo history。成功必须同时满足命令回执、catalogue 只减少 exact target、
-Undo `+1` 和 Redo `0`；Core 的 `success` / `wasModified` 不作权威判据。readonly 入口 disabled；
-protected exact target 只能得到经严格证明的 safe no-op，因 public LOK 未暴露 protection state，
-不伪造主动 disabled。stale/foreign result 被忽略；timeout、matching malformed/ambiguous terminal
-state 或 helper failure 进入 dirty/recovery quarantine，旧 helper 的 late callback 不能清除隔离，
-explicit reopen/restart 才恢复。候选阶段保存的五阶段 structured ODF bundle 确认只删除
-`LM Exact 中文 %`，保留前缀邻居和其它 bookmark；Undo 恢复，Redo/reopen 保持删除结果，
-五个阶段均为 152 段且正文 SHA 不变；同一 workflow/oracle 又在 exact registered gate 独立通过。
+应用现已提供 `writer.tableToText` 与 typed `DocumentSession.convertTableToText()` 的 bounded v1：只允许
+exact Tab delimiter、当前 epoch / table generation 下的 writable ordinary single-level current cell，重新核对
+paragraph/caret/selection、native table geometry、readonly 与 history。session 和 worker 双层拒绝 raw
+`.uno:ConvertTableToText`；只有 native Undo 精确 `+1` 且 Redo 为 `0` 才确认成功并设置 dirty。safe no-op
+必须先收到 matching `editUnchanged` 才恢复请求前完整 dirty/history snapshot；timeout、malformed result、
+helper loss、late/stale/duplicate 或 post-dispatch 歧义均 fail closed 并隔离当前 epoch。成功后旧 table identity
+立即退休，真实 native focus/caret/selection callback 到来前不会把陈旧 A11y paragraph 当成安全 text context。
 
-第一次 exact strong gate 保留 raw CTest **21/23**：既有 Save As picker 失败，以及
-`writer-formatting` 在 900.12s 无断言失败地被 watchdog 终止。maintenance 只将完整注册进程
-watchdog 由 900s 增加到 1080s，没有改功能请求 deadline；注册入口随后
-**123/123**（874.252s）通过。干净 `43e6268` 强门为 Shared Core Smoke **11/11**、
-Logic Hardening **52/52**、raw registered CTest **22/23 suites**；Formatting **123/123**
-（881.128s），Design Lab **144 passed / 1 failed** 且唯一失败仍为既有 Qt Quick Save As
-post-Ready `profile.odt` fingerprint。排除且仅排除该已登记函数的 exact-source software
-DPR1/DPR2 各 **144/144**、各 **669 captures**，两份 report 的 `qmlWarnings` 均为空。
-raw `DelegateModel::cancel`、engine-destruction warning、首次 timeout 与 Save As 负证据全部保留。
+原 Classic `Table > Convert > Table to Text...` 已在官方顺序接入有界 Tabs dialog；相邻
+`Text to Table...` 保持可见 disabled。mouse、keyboard、focus、Accessible、English/`zh_CN`、readonly、
+上下文失效与 document switch deferred-dispatch guard 均有实际 QML workflow。exact-source targeted UI
+**3/3**、5 captures、零 report QML warning；Shared Core Smoke **VERIFIED 11/11**。私有 D-Bus、虚拟 KWin
+Wayland、私有 Fcitx/XDG strong gate 注册 CTest **24/24**（1454.59s），其中 Table Convert **3/3**、
+Logic Hardening **58/58**、Writer Formatting PASS（869.78s）。完整软件 DPR1 **145/146**、675 captures，
+唯一失败仍是既有 Qt Quick Save As post-Ready `profile.odt` fingerprint；DPR2 **146/146**、685 captures。
+两份 report 的 `qmlWarnings` 均为空；raw `DelegateModel::cancel`、engine-destruction warning、DPR1 Save As
+失败及隔离 portal cleanup 竞态都作为负证据保留。
 
-证据目录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/`。
-最新验证记录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/verification.json`（SHA256
-`a81ab50baed07c398e53db30bbf1c6d70560aaffb5c48508c46211287caf8aad`）；
-`SHA256SUMS` 41/41 通过。checkpoint `3dd95ef` 的 hosted Static quality run
-`39097596866` 已达 **SUCCESS**。Bookmark insertion/catalogue/Go To/Delete bounded management v1
-**DONE**；rename/protection/complex-hidden target 与完整 Human Classic 视觉继续 **PARTIAL / DEFERRED**。
-Repository Health 继续 **DEGRADED / KNOWN UNRELATED FAILURE**，没有把 Save As 重新归因于 Bookmark。
+最新验证记录：`.local/table-to-text-feature-2026-10-18/exact-cf9ce6c/verification.json`（SHA256 `bc91415d3a674f2fcd05bc2b128be119f8b26122242d612cf01d4cef71a05ac3`）；
+`SHA256SUMS` 32 项。Table-to-Text tab-delimited bounded v1 **DONE**；semicolon / paragraph / custom
+delimiter、nested / merged / protected / tracked-change table 与完整 native dialog fidelity **DEFERRED**。
+Repository Health 继续 **DEGRADED / KNOWN QUALIFICATIONS**；本提交 push 前 hosted exact-head Static quality
+**NOT RUN**。固定 Reviewer 继续 **REVIEW_PENDING**，不把本 Feature 冒充 Product Batch 独立验收。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -418,23 +414,17 @@ Static quality 在 push 前 **NOT RUN**。
 
 **Active Milestone：Writer table/text conversion becomes genuinely usable（PARTIAL）。**
 
-**刚完成 Feature：Bookmark insertion/catalogue/Go To/Delete bounded management v1 DONE。** 原 Standard /
-Insert Bookmark 入口保留官方位置与 identity；现有 typed dialog 使用实时 exact catalogue。Go To 使用
-current epoch/catalogue generation/ticket 与 native geometry/history；Delete 使用 current epoch/catalogue
-generation/edit intent，只在 writable context 可用，必须通过 before/after exact catalogue、
-Undo/Redo history 与 command receipt 共同确认；
-Undo/Redo、dirty、save/reopen、readonly、stale/late/helper 与原 dialog mouse/keyboard/focus/Accessible 均已验证。
-完整 Bookmark rename/protection/complex-hidden target 继续 **PARTIAL / DEFERRED**，不阻塞新的 0→70 能力。
+**刚完成 Feature：Table-to-Text tab-delimited bounded v1 DONE。** typed API、真实 native state/history、
+Undo/Redo、dirty、save/reopen、readonly、stale/late/helper、原 Classic mouse/keyboard/focus/Accessible 及
+English/`zh_CN` 已闭合普通单层 current-cell 用户路径。非 Tab delimiter、nested / merged / protected /
+tracked-change context 与完整 native dialog fidelity 继续 **DEFERRED**；它们不把 0→70 Feature 拉回
+90→95 深挖。
 
-当前最高 machine-actionable **READY** 是 **Table > Convert > Table to Text native contract
-preflight**。官方 25.8.3.2 source 已固定 `.uno:ConvertTableToText` 的单一
-`Delimiter:string` 参数；无参调用会在 helper 中打开 native VCL dialog，不能用 generic raw
-dispatch。下一步用 pinned runtime 独立验证 command state/result timing、Tab/Semicolon/Paragraph/
-Other 分隔符、history/dirty/readonly/save/reopen、table-context exit、merged-cell Undo 与修订记录边界；
-v1 预设只允许现有单层 A11y table context，不从相邻 Text to Table 命令推断契约。
-Rich Text Content Control、Chart、Frame、Text Box 的 public contract blocker 与 Image Crop teardown crash
-继续维持下方 **PARKED**，不阻塞当前 READY。Bookmark Product Batch Reviewer 依 cadence
-**REVIEW_PENDING**，不阻塞独立产品开发。
+当前最高 machine-actionable **READY** 是 **`.uno:ConvertTextToTable` independent native contract
+preflight**。必须从官方 25.8.3.2 source、pinned runtime、真实 selection/context、参数、history/dirty/
+readonly/save/reopen 与 table-context entry 独立取证，不能从 reverse command 猜测。若 public LOK contract
+不成立，只 PARK 该 Task 并重新调度。Merge Undo 格式丢失、Qt Quick Save As picker 和其它现有 blocker
+继续按下方 **PARKED**；固定 Reviewer 依 cadence **REVIEW_PENDING**，不阻塞其它 READY 产品工作。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1004,8 +994,9 @@ identity、wrapper-only mutation、format-preserving ODF oracle、history/dirty/
 management v1；干净验证 source `43e6268` 下 Formatting **123/123**、Logic **52/52**、
 Shared Core Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，exact DPR1/DPR2 各
 **144/144**、各 669 captures。完整 Bookmark rename/protection/complex-hidden target 继续 PARTIAL；
-当前转入 `.uno:ConvertTableToText` pinned-runtime native contract preflight，先验证真实 state/参数/
-history/readonly/save 和 table-context exit，不用命令名称或相邻 Text to Table 行为猜测。
+Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；当前转入
+`.uno:ConvertTextToTable` 的独立 official-source / pinned-runtime contract preflight，不从 reverse command
+推断参数、state 或 selection 语义。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到

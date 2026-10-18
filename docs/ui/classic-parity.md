@@ -2042,3 +2042,30 @@ warning。验证索引为 `.local/section-remove-feature/exact-aa6b98d/verificat
 `5f5fcf209ba36ba1f588151f0087897c9a703c10fd6a3f3e98885670132ab2f1`）。固定 Reviewer 为
 **REVIEW_PENDING**，未将本轮实现冒充独立复核。完整 multi-target、Options、linked/protected/hidden/
 conditional/column section management 继续 **PARTIAL/DEFERRED**。
+
+### Table to Text — bounded tab-delimited v1（2026-10-18）
+
+官方 `libreoffice-25.8.3.2` 的 `.uno:ConvertTableToText` 是 `SfxVoidItem`，参数为
+`Delimiter:string` / `FN_PARAM_1`；无参路径打开 native VCL dialog，collapsed cursor 位于表格内即可，
+handler 只消费首个 UTF-16 code unit。pinned runtime 实证真实转换仍回报 `success=false` / `wasModified=false`，
+因此两项回执都不是 mutation authority。
+
+source `cf9ce6c6460b0610daea8562bf2618f2043c36ce` 只开放 exact Tab：session/helper 双层核对
+document epoch、table generation、当前 ordinary single-level cell、paragraph/caret/selection、readonly 与 history，
+并拒绝 raw、unsupported、stale、duplicate 请求。只有 native Undo 精确 `+1` 且 Redo 为 `0` 才确认成功；
+safe no-op 恢复完整请求前 dirty/history snapshot，歧义 terminal state、timeout 或 helper loss 则隔离当前 epoch。
+成功后旧 table identity 退休，陈旧 A11y paragraph 不会继续授权操作。
+
+原 `Table > Convert > Table to Text...` 位置现连接 bounded Tabs dialog；`Text to Table...` 继续可见但
+disabled。English/`zh_CN`、mouse、Return、focus、Accessible、cancel、context invalidation 与 readonly 均有
+实际 workflow；这不代表完整 native dialog parity。exact targeted UI **3/3**、5 captures；私有 strong gate
+CTest **24/24**、Table Convert **3/3**、Logic **58/58**、Shared Core Smoke **11/11**。完整 DPR1
+**145/146** 的唯一失败仍是已登记 Save As picker，DPR2 **146/146**；分别为 675 / 685 captures，
+两份 report 的 `qmlWarnings` 均为空。
+
+ignored evidence 为 `.local/table-to-text-feature-2026-10-18/exact-cf9ce6c/verification.json`（SHA256
+`bc91415d3a674f2fcd05bc2b128be119f8b26122242d612cf01d4cef71a05ac3`）；native preflight manifest SHA256
+`ca8d3abdb1e9b9cbe74ba6ae1af78e439c452821074ecb495f422620f55b3a03`。早期 native state、A11y exit、
+dirty snapshot、菜单激活、cursor settle 与真实 context 失败均保留。semicolon / paragraph / custom delimiter，
+nested / merged / protected / tracked-change table 继续 **DEFERRED**；下一 READY 是
+`.uno:ConvertTextToTable` 的独立 official/native contract preflight。

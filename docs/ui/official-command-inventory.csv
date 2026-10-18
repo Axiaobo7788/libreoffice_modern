@@ -509,7 +509,7 @@ menu,/.uno:TableMenu,18,menuitem,.uno:HeadingRowsRepeat,Header Rows Repeat Acros
 menu,/.uno:TableMenu,19,menuitem,.uno:RowSplit,Row to Break Across Pages,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RowSplit"", ""style"": ""text""}"
 menu,/.uno:TableMenu,20,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:TableMenu/.uno:TableConvertMenu,0,menuitem,.uno:ConvertTextToTable,Text to Table...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ConvertTextToTable""}"
-menu,/.uno:TableMenu/.uno:TableConvertMenu,1,menuitem,.uno:ConvertTableToText,Table to Text...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ConvertTableToText""}"
+menu,/.uno:TableMenu/.uno:TableConvertMenu,1,menuitem,.uno:ConvertTableToText,Table to Text...,True,writer.tableToText,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ConvertTableToText""}"
 menu,/.uno:TableMenu,21,menu,.uno:TableConvertMenu,Convert,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableConvertMenu""}"
 menu,/.uno:TableMenu,22,menuitem,.uno:InsertFormula,Edit Formula,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFormula""}"
 menu,/.uno:TableMenu,23,menuitem,.uno:TableSort,Sort...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableSort""}"
