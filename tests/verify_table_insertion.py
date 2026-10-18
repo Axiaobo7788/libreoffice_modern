@@ -131,6 +131,49 @@ if args[:1]==['--convert-to-text']:
  assert signatures[0]==signatures[1]==signatures[2],'Redo/reopen did not preserve converted text semantics'
  assert paragraphs(body(baseline))==paragraphs(body(undone))==originalParagraphs+['']
  print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 typed tab-delimited Table to Text workflow with native history/context/dirty and semantic ODF Undo/Redo/save/reopen; semicolon, paragraph and custom delimiters plus nested tables, merged cells, protection and tracked changes remain separate','checks':checks},ensure_ascii=False));sys.exit(0)
+if args[:1]==['--convert-to-table']:
+ source,baseline,applied,undone,redone,reopened=args[1:];assert len(args)==7
+ expected=[['A1 中文','B1 value'],['A2 first','B2 value']]
+ expectedParagraphs=['A1 中文\tB1 value','A2 first\tB2 value']
+ def rendered_paragraph(paragraph):
+  value=paragraph.text or ''
+  for child in paragraph:
+   if child.tag=='{'+NS['text']+'}tab':value+='\t'
+   elif child.tag=='{'+NS['text']+'}line-break':value+='\n'
+   else:value+=''.join(child.itertext())
+   value+=child.tail or ''
+  return value
+ def top_level_paragraphs(path):return [rendered_paragraph(p) for p in body(path).findall('text:p',NS)]
+ def tables(path):return body(path).findall('.//table:table',NS)
+ def text_state(path):
+  found=tables(path);assert not found,(path,len(found))
+  values=top_level_paragraphs(path);assert values==expectedParagraphs,(path,values,expectedParagraphs)
+  tabCount=sum(len(p.findall('.//text:tab',NS)) for p in body(path).findall('text:p',NS))
+  assert tabCount==2,(path,tabCount)
+  return (tuple(values),tabCount)
+ def table_state(path):
+  node=body(path);found=node.findall('.//table:table',NS);assert len(found)==1,(path,len(found))
+  rows=found[0].findall('table:table-row',NS);assert len(rows)==2,(path,len(rows))
+  cells=[row.findall('table:table-cell',NS) for row in rows]
+  assert all(len(row)==2 for row in cells),(path,[len(row) for row in cells])
+  matrix=[[''.join(cell.itertext()) for cell in row] for row in cells]
+  assert matrix==expected,(path,matrix,expected)
+  outside=top_level_paragraphs(path)
+  assert all(not value for value in outside),(path,outside)
+  return (tuple(tuple(row) for row in matrix),tuple(outside))
+ textSignatures=[];tableSignatures=[];checks=[]
+ for name,path in [('baseline',baseline),('applied',applied),('undo',undone),('redo',redone),('reopened',reopened)]:
+  item={'file':Path(path).name,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+  if name in ('baseline','undo'):
+   signature=text_state(path);textSignatures.append(signature)
+   item.update({'tableCount':0,'topLevelParagraphs':list(signature[0]),'tabCount':signature[1]})
+  else:
+   signature=table_state(path);tableSignatures.append(signature)
+   item.update({'tableCount':1,'rows':2,'columns':2,'matrix':[list(row) for row in signature[0]],'nonEmptyTopLevelParagraphs':0})
+  checks.append(item)
+ assert textSignatures[0]==textSignatures[1],'Undo did not restore exact tab-delimited paragraph semantics'
+ assert tableSignatures[0]==tableSignatures[1]==tableSignatures[2],'Redo/reopen did not preserve converted table semantics'
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 tab-delimited Text to Table semantic ODF preflight with exact two-paragraph Undo and exact 2x2 applied/Redo/save/reopen states; no duplicate source text outside the table; runtime dispatch, history, readonly and UI behavior require separate evidence','sourceSha256':hashlib.sha256(Path(source).read_bytes()).hexdigest(),'checks':checks},ensure_ascii=False));sys.exit(0)
 deletion=args[:1]==['--delete']
 dimensions=args[:1]==['--dimensions']
 cellText=args[:1]==['--cell-text']

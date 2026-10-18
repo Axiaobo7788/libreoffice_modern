@@ -1,4 +1,5 @@
 #include "document/DocumentSession.h"
+#include "engine/LibreOfficeEngine.h"
 #include "engine/TableActions.h"
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -1153,6 +1154,277 @@ private slots:
       QFile report(evidence + "/table-to-text.json");
       QVERIFY(report.open(QIODevice::WriteOnly));
       report.write(oracleReport);
+    }
+  }
+  void textToTableContractPreflight() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("blank validation.odt");
+    const auto prefix = work.path() + "/text to table";
+    const auto source = prefix + " source 中文.odt";
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    const auto readonly = prefix + " readonly.odt";
+    const QString selectedText =
+        QStringLiteral("A1 中文\tB1 value\nA2 first\tB2 value");
+    QVERIFY(QFile::copy(fixture, source));
+
+    const auto receipt = [](const QSignalSpy &callbacks, const QString &name,
+                            int from) {
+      for (int i = from; i < callbacks.size(); ++i) {
+        if (callbacks[i][1].toInt() != LOK_CALLBACK_UNO_COMMAND_RESULT)
+          continue;
+        const auto result =
+            QJsonDocument::fromJson(callbacks[i][2].toByteArray()).object();
+        if (result.value("commandName").toString() == name)
+          return result;
+      }
+      return QJsonObject();
+    };
+    const auto stateSeen = [](const QSignalSpy &callbacks,
+                              const QByteArray &state, int from = 0) {
+      for (int i = from; i < callbacks.size(); ++i)
+        if (callbacks[i][1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+            callbacks[i][2].toByteArray() == state)
+          return true;
+      return false;
+    };
+    const auto focusedCell = [](const QSignalSpy &callbacks, int from) {
+      for (int i = callbacks.size() - 1; i >= from; --i)
+        if (callbacks[i][1].toInt() ==
+            LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)
+          return QJsonDocument::fromJson(callbacks[i][2].toByteArray())
+              .object();
+      return QJsonObject();
+    };
+    const QByteArray arguments = QJsonDocument(QJsonObject{
+        {"Delimiter", QJsonObject{{"type", "string"}, {"value", "\t"}}},
+        {"WithHeader", QJsonObject{{"type", "boolean"}, {"value", false}}},
+        {"RepeatHeaderLines", QJsonObject{{"type", "short"}, {"value", 0}}},
+        {"WithBorder", QJsonObject{{"type", "boolean"}, {"value", true}}},
+        {"DontSplitTable", QJsonObject{{"type", "boolean"}, {"value", false}}}})
+                                     .toJson(QJsonDocument::Compact);
+
+    // Build a deterministic two-paragraph, tab-delimited source through the
+    // same isolated helper used by the application, then reopen it so its
+    // native history starts from a clean boundary.
+    {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " source profile";
+      lm::LibreOfficeEngine native(
+          config, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+          pasted(&native, &lm::LibreOfficeEngine::pasteResult),
+          saved(&native, &lm::LibreOfficeEngine::saved),
+          shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      native.createWriter(70);
+      QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+      QVERIFY(!opened.last()[5].toBool());
+      native.paste(selectedText.toUtf8(), "text/plain;charset=utf-8", 70, 1);
+      QTRY_COMPARE_WITH_TIMEOUT(pasted.size(), 1, 10000);
+      QVERIFY(pasted.last()[2].toBool());
+      native.save(baseline, 2);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      native.shutdown();
+      QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+      QVERIFY(shutdown.last()[0].toBool());
+    }
+
+    QJsonObject conversionReceipt;
+    QString observedSelection;
+    QJsonObject convertedCell;
+    {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " conversion profile";
+      lm::LibreOfficeEngine native(
+          config, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+          callbacks(&native, &lm::LibreOfficeEngine::callback),
+          selections(&native, &lm::LibreOfficeEngine::selectionReady),
+          saved(&native, &lm::LibreOfficeEngine::saved),
+          shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      native.open(baseline, 71);
+      QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+      QVERIFY(!opened.last()[5].toBool());
+      auto from = callbacks.size();
+      native.command(".uno:SelectAll", {});
+      QTRY_VERIFY_WITH_TIMEOUT(!receipt(callbacks, ".uno:SelectAll", from).isEmpty(),
+                               10000);
+      native.selection();
+      QTRY_COMPARE_WITH_TIMEOUT(selections.size(), 1, 10000);
+      observedSelection = selections.last()[1].toString();
+      QCOMPARE(observedSelection, selectedText);
+      QTRY_VERIFY_WITH_TIMEOUT(stateSeen(callbacks, ".uno:Undo=disabled"),
+                               10000);
+      QTRY_VERIFY_WITH_TIMEOUT(stateSeen(callbacks, ".uno:Redo=disabled"),
+                               10000);
+
+      from = callbacks.size();
+      native.command(".uno:ConvertTextToTable", arguments);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !(conversionReceipt =
+                receipt(callbacks, ".uno:ConvertTextToTable", from))
+               .isEmpty(),
+          10000);
+      // Writer's SfxVoidItem receipt is deliberately preserved as negative
+      // evidence: both fields are false even when the native model mutates.
+      QCOMPARE(conversionReceipt.value("success"), QJsonValue(false));
+      QCOMPARE(conversionReceipt.value("wasModified"), QJsonValue(false));
+      QTRY_VERIFY_WITH_TIMEOUT(stateSeen(callbacks, ".uno:Undo=enabled", from),
+                               10000);
+      QTRY_VERIFY_WITH_TIMEOUT(stateSeen(callbacks, ".uno:ModifiedStatus=true", from),
+                               10000);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !(convertedCell = focusedCell(callbacks, from)).isEmpty(), 10000);
+      const auto convertedTable =
+          convertedCell.value("inList").toArray().first().toObject();
+      QCOMPARE(convertedTable.value("rowCount").toString(), QStringLiteral("2"));
+      QCOMPARE(convertedTable.value("colCount").toString(), QStringLiteral("2"));
+
+      native.save(applied, 10);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      from = callbacks.size();
+      native.command(".uno:Undo", {});
+      QTRY_VERIFY_WITH_TIMEOUT(!receipt(callbacks, ".uno:Undo", from).isEmpty(),
+                               10000);
+      native.save(undone, 11);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      from = callbacks.size();
+      native.command(".uno:Redo", {});
+      QTRY_VERIFY_WITH_TIMEOUT(!receipt(callbacks, ".uno:Redo", from).isEmpty(),
+                               10000);
+      native.save(redone, 12);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      native.shutdown();
+      QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+      QVERIFY(shutdown.last()[0].toBool());
+    }
+
+    {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " reopen profile";
+      lm::LibreOfficeEngine native(
+          config, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+          callbacks(&native, &lm::LibreOfficeEngine::callback),
+          saved(&native, &lm::LibreOfficeEngine::saved),
+          shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      native.open(redone, 72);
+      QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+      QTRY_VERIFY_WITH_TIMEOUT(!focusedCell(callbacks, 0).isEmpty(), 10000);
+      auto from = callbacks.size();
+      native.command(".uno:JumpToNextTable", {});
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !receipt(callbacks, ".uno:JumpToNextTable", from).isEmpty(), 10000);
+      // Reopen itself restores the real focused-cell context. JumpToNextTable
+      // is still exercised as the Classic navigation path, but Core does not
+      // emit a duplicate A11y cell event when the cursor is already there.
+      const auto cell = focusedCell(callbacks, 0);
+      const auto table = cell.value("inList").toArray().first().toObject();
+      QCOMPARE(table.value("rowCount").toString(), QStringLiteral("2"));
+      QCOMPARE(table.value("colCount").toString(), QStringLiteral("2"));
+      native.save(reopened, 20);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      native.shutdown();
+      QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+      QVERIFY(shutdown.last()[0].toBool());
+    }
+
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    QString readonlySelection;
+    QJsonObject readonlyReceipt;
+    {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " readonly profile";
+      lm::LibreOfficeEngine native(
+          config, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+          callbacks(&native, &lm::LibreOfficeEngine::callback),
+          selections(&native, &lm::LibreOfficeEngine::selectionReady),
+          shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      native.open(readonly, 73);
+      QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+      QVERIFY(opened.last()[5].toBool());
+      auto from = callbacks.size();
+      native.command(".uno:SelectAll", {});
+      QTRY_VERIFY_WITH_TIMEOUT(!receipt(callbacks, ".uno:SelectAll", from).isEmpty(),
+                               10000);
+      native.selection();
+      QTRY_COMPARE_WITH_TIMEOUT(selections.size(), 1, 10000);
+      readonlySelection = selections.last()[1].toString();
+      QCOMPARE(readonlySelection, selectedText);
+      QTRY_VERIFY_WITH_TIMEOUT(stateSeen(callbacks, ".uno:Undo=disabled"),
+                               10000);
+      from = callbacks.size();
+      native.command(".uno:ConvertTextToTable", arguments);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !(readonlyReceipt =
+                receipt(callbacks, ".uno:ConvertTextToTable", from))
+               .isEmpty(),
+          10000);
+      QCOMPARE(readonlyReceipt.value("success"), QJsonValue(false));
+      QCOMPARE(readonlyReceipt.value("wasModified"), QJsonValue(false));
+      QVERIFY(focusedCell(callbacks, from).isEmpty());
+      QVERIFY(!stateSeen(callbacks, ".uno:Undo=enabled", from));
+      QVERIFY(!stateSeen(callbacks, ".uno:ModifiedStatus=true", from));
+      native.selection();
+      QTRY_COMPARE_WITH_TIMEOUT(selections.size(), 2, 10000);
+      QCOMPARE(selections.last()[1].toString(), selectedText);
+      native.shutdown();
+      QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+      QVERIFY(shutdown.last()[0].toBool());
+    }
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                  "--convert-to-table", source, baseline, applied, undone,
+                  redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    const auto oracleReport = oracle.readAllStandardOutput();
+    QVERIFY(!oracleReport.isEmpty());
+    if (const auto evidence = qEnvironmentVariable("LM_TABLE_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {baseline, applied, undone, redone, reopened,
+                               readonly}) {
+        const auto target = evidence + "/" + QFileInfo(path).fileName();
+        QVERIFY(!QFileInfo::exists(target) || QFile::remove(target));
+        QVERIFY(QFile::copy(path, target));
+      }
+      QFile report(evidence + "/text-to-table-preflight.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(QJsonDocument(QJsonObject{
+          {"status", "PASS"},
+          {"selectedText", observedSelection},
+          {"conversionReceipt", conversionReceipt},
+          {"convertedCell", convertedCell},
+          {"readonlySelection", readonlySelection},
+          {"readonlyReceipt", readonlyReceipt},
+          {"odfOracle", QJsonDocument::fromJson(oracleReport).object()}})
+                       .toJson());
     }
   }
   void tableDeleteWorkflow_data() {

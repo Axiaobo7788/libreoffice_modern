@@ -106,6 +106,8 @@ if(BUILD_TESTING)
  set_tests_properties(table-cell-vertical-alignment PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME table-convert COMMAND table-tests tableToTextWorkflow -o "${LM_TEST_ROOT}/table-convert.txt,txt")
  set_tests_properties(table-convert PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME table-text-to-table-preflight COMMAND table-tests textToTableContractPreflight -o "${LM_TEST_ROOT}/table-text-to-table-preflight.txt,txt")
+ set_tests_properties(table-text-to-table-preflight PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
  set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
@@ -134,7 +136,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED
  # mutually exclusive without globally blocking private offscreen suites.
  set(LM_WAYLAND_SHARED_TESTS architecture-runtime foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
-     table-cell-vertical-alignment table-convert foundation-input
+     table-cell-vertical-alignment table-convert table-text-to-table-preflight foundation-input
      foundation-accessibility compiled-app-smoke)
  set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
