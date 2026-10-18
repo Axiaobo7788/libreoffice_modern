@@ -23,8 +23,13 @@ int main(int argc, char **argv) {
     QThread thread;
     auto *worker = new lm::LibreOfficeWorker(config, latest);
     worker->moveToThread(&thread);
-    QObject::connect(&thread, &QThread::finished, worker,
-                     &QObject::deleteLater);
+    // shutdown() releases the document, office and callback contexts on the
+    // worker thread. Do not run QObject's deferred child destruction after
+    // that thread's event loop has stopped: native teardown can leave posted
+    // timer/callback events whose delivery races deleteLater and crashes the
+    // isolated helper. The process exits with _Exit immediately below, so the
+    // remaining inert QObject allocation is reclaimed by the OS without
+    // running unsafe late teardown.
     thread.start();
     QLocalSocket socket;
     socket.setReadBufferSize(lm::EngineChannel::MaximumQueuedBytes);
