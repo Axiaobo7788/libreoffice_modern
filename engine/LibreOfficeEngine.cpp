@@ -5,6 +5,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QProcess>
@@ -1084,6 +1085,19 @@ void LibreOfficeEngine::exportPdf(const QString &path, quint64 epoch, quint64 re
   }
   send(Message::ExportPdf, {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
+void LibreOfficeEngine::saveCopy(const QString &path, quint64 epoch,
+                                 quint64 request) {
+  const QFileInfo target(path);
+  const QFileInfo parent(target.absolutePath());
+  if (epoch != m_epoch || !request || !target.isAbsolute() || target.isDir() ||
+      !parent.exists() || !parent.isDir() ||
+      target.suffix().compare("odt", Qt::CaseInsensitive) != 0) {
+    emit savedCopy(epoch, request, false);
+    return;
+  }
+  send(Message::SaveCopy,
+       {{"path", path}, {"request", QVariant::fromValue(request)}});
+}
 void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
   send(Message::Viewport,
        {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips}});
@@ -1142,6 +1156,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ExportedPdf:
     emit exportedPdf(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
+    break;
+  case Message::SavedCopy:
+    emit savedCopy(epoch, p.value("request").toULongLong(),
+                   p.value("ok").toBool());
     break;
   case Message::GraphicContext:
     emit graphicContext(epoch, p.value("generation").toULongLong(), p.value("id").toString());

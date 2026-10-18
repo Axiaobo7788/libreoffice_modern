@@ -170,6 +170,7 @@ public:
   void selection();
   void save(const QString &path, quint64 request);
   void exportPdf(const QString &path, quint64 epoch, quint64 request);
+  void saveCopy(const QString &path, quint64 epoch, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
   void refreshTextContext();
   void replaceTextContext(const QString &expected, int cursor, int from,
@@ -191,6 +192,7 @@ signals:
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
   void saved(quint64 epoch, quint64 request, bool success);
   void exportedPdf(quint64 epoch, quint64 request, bool success);
+  void savedCopy(quint64 epoch, quint64 request, bool success);
   void stopped();
   void textContext(quint64 epoch, QByteArray paragraph, int cursor);
   void replacementResult(quint64 epoch, QString error);
@@ -778,6 +780,7 @@ private:
   RuntimeConfig m_config;
   std::unique_ptr<_LibreOfficeKit, OfficeDelete> m_office;
   std::unique_ptr<_LibreOfficeKitDocument, DocumentDelete> m_document;
+  QString m_documentPath;
   std::vector<std::unique_ptr<CallbackContext>> m_contexts;
   std::shared_ptr<std::atomic<quint64>> m_latest;
   quint64 m_epoch = 0;

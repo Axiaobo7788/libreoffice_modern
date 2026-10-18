@@ -37,7 +37,12 @@ LmApplicationWindow {
         }
     }
     property QtObject saveAsDialog: null
-    readonly property bool saveAsOpen: saveAsDialog !== null && saveAsDialog.visible
+    property QtObject saveCopyDialog: null
+    readonly property bool saveCopyOpen: saveCopyDialog !== null && saveCopyDialog.visible
+    // Keep both save pickers in the existing modal family so document actions
+    // remain blocked while either target is being chosen.
+    readonly property bool saveAsOpen: (saveAsDialog !== null && saveAsDialog.visible)
+                                       || root.saveCopyOpen
     property QtObject pdfExportDialog: null
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
     property QtObject imageInsertionDialog: null
@@ -83,6 +88,11 @@ LmApplicationWindow {
     readonly property bool commentInsertionOpen: commentDialog.visible
     property string exportNotice: ""
     property double exportNoticeEpoch: -1
+    property int copyNoticeState: 0
+    readonly property string copyNotice: copyNoticeState === 2
+        ? qsTr("Copy saved. Unsaved edits remain in the editable document.")
+        : copyNoticeState === 1 ? qsTr("Copy saved.") : ""
+    property double copyNoticeEpoch: -1
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
     }
@@ -423,18 +433,50 @@ LmApplicationWindow {
         const command = commandRegistry.get("file.exportPdf")
         if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
         const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
+        root.copyNoticeState = 0
         root.exportNotice = ""
         openFilePicker(target, "pdf", documentSession.documentEpoch, true)
     }
+    function requestSaveCopy() {
+        const command = commandRegistry.get("file.saveCopy")
+        if (!command || !command.enabled || root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || foreignFormat.visible || unsaved.visible) return
+        const current = documentSession.documentUrl.toString()
+        const target = current === "" ? "" : current.replace(/\.(odt|docx)$/i, "-copy.odt")
+        root.exportNotice = ""
+        root.copyNoticeState = 0
+        openFilePicker(target, "odt", documentSession.documentEpoch, false, true)
+    }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
-    function openFilePicker(target, format, epoch, pdf) {
+    function nameStandardDialogButtons(item) {
+        if (!item) return
+        const label = item.text === undefined ? "" : String(item.text)
+        // Qt 6.11's fallback FileDialog renders translated standard-button
+        // text but leaves the corresponding accessible name empty. Use only
+        // public attached properties, and preserve any name supplied by the
+        // platform or control style.
+        if (item.visible && label.length > 0
+                && item.DialogButtonBox.buttonRole >= 0
+                && item.Accessible.name.length === 0)
+            item.Accessible.name = label
+        if (item.children)
+            for (let i = 0; i < item.children.length; ++i)
+                nameStandardDialogButtons(item.children[i])
+    }
+    function nameFileDialogButtons(picker) {
+        Qt.callLater(function() {
+            if (picker && picker.visible && root.Overlay.overlay)
+                root.nameStandardDialogButtons(root.Overlay.overlay)
+        })
+    }
+    function openFilePicker(target, format, epoch, pdf, copy) {
         if (root.saveAsOpen || root.pdfExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
-        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf})
+        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true})
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
+        else if (copy === true) root.saveCopyDialog = picker
         else root.saveAsDialog = picker
         const current = target.toString()
         picker.currentFolder = current.slice(0, current.lastIndexOf("/") + 1)
@@ -473,6 +515,7 @@ LmApplicationWindow {
         function onInsertImageRequested() { root.requestImageInsertion() }
         function onInsertDocumentRequested() { root.requestDocumentInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
+        function onSaveCopyRequested() { root.requestSaveCopy() }
         function onExportPdfRequested() { root.requestPdfExport() }
     }
     Connections {
@@ -500,7 +543,7 @@ LmApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
     onClosing: function(event) {
-        if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.exportPending || documentSession.recoveryRequired)) {
+        if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.copyPending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
         }
     }
@@ -513,6 +556,10 @@ LmApplicationWindow {
             root.exportNotice = success ? (documentSession.dirty
                 ? LmTheme.tr("PDF exported. Unsaved edits remain in the editable document.", "PDF 已导出。可编辑文档仍有未保存修改。")
                 : LmTheme.tr("PDF exported.", "PDF 已导出。")) : ""
+        }
+        function onSavedCopy(success, target) {
+            root.copyNoticeEpoch = documentSession.documentEpoch
+            root.copyNoticeState = success ? (documentSession.dirty ? 2 : 1) : 0
         }
         function onPageNavigationFinished(epoch, ticket, page, caret, error) {
             if (!pageDialog.visible || !pageDialog.waiting || epoch !== pageDialog.requestEpoch) return
@@ -824,13 +871,16 @@ LmApplicationWindow {
                 styleDeletionDialog.close()
             if (root.commentInsertionOpen && (!documentSession.ready || commentDialog.requestEpoch !== documentSession.documentEpoch || commentDialog.requestContextGeneration !== documentSession.textContextGeneration)) commentDialog.close()
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNotice = ""
+            if (root.copyNoticeEpoch !== documentSession.documentEpoch) root.copyNoticeState = 0
             if (root.imageInsertionOpen && (!documentSession.ready ||
                 imageInsertionDialog.requestEpoch !== documentSession.documentEpoch)) imageInsertionDialog.close()
             if (root.documentInsertionOpen && (!documentSession.ready ||
                 documentInsertionDialog.requestEpoch !== documentSession.documentEpoch)) documentInsertionDialog.close()
             if (root.pdfExportOpen && (!documentSession.ready ||
                 pdfExportDialog.requestEpoch !== documentSession.documentEpoch)) pdfExportDialog.close()
-            if (root.saveAsOpen && (!documentSession.ready ||
+            if (root.saveCopyOpen && (!documentSession.ready ||
+                saveCopyDialog.requestEpoch !== documentSession.documentEpoch)) saveCopyDialog.close()
+            if (root.saveAsDialog !== null && saveAsDialog.visible && (!documentSession.ready ||
                 saveAsDialog.requestEpoch !== documentSession.documentEpoch)) saveAsDialog.close()
             if (foreignFormat.visible && (!documentSession.ready ||
                 foreignFormat.requestEpoch !== documentSession.documentEpoch)) foreignFormat.close()
@@ -846,9 +896,9 @@ LmApplicationWindow {
             else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
     Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
-    Shortcut { sequence: "Ctrl+O"; enabled: !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+O"; enabled: !root.saveAsOpen && !root.pdfExportOpen && !root.documentInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
@@ -888,8 +938,8 @@ LmApplicationWindow {
         LmNotification {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
             visible: documentSession.error !== ""
-                     || (documentSession.ready && root.exportNotice !== "")
-            text: documentSession.error || root.exportNotice
+                     || (documentSession.ready && (root.copyNotice !== "" || root.exportNotice !== ""))
+            text: documentSession.error || root.copyNotice || root.exportNotice
             severity: documentSession.error ? documentSession.errorSeverity : "success"
         }
         RowLayout {
@@ -934,7 +984,7 @@ LmApplicationWindow {
         LmStatusBar {
             objectName: "statusBar"
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
-            status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : qsTr("Foundation validation")
+            status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : qsTr("Foundation validation")
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             languageStatus: documentSession.ready ? documentSession.languageStatus : ""
@@ -967,7 +1017,7 @@ LmApplicationWindow {
                  && root.activeFocusItem.DialogButtonBox.buttonRole !== DialogButtonBox.InvalidRole
         onActivated: root.activeFocusItem.click()
     }
-    FileDialog { id: openDialog; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     LmReplaceDialog {
         id: replaceDialog
         anchors.centerIn: parent
@@ -2925,8 +2975,9 @@ LmApplicationWindow {
         })
     } }
     Component { id: saveAsComponent; FileDialog {
-        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : "saveAsDialog"
+        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
         property bool pdfExportMode: false
+        property bool saveCopyMode: false
         parentWindow: root
         // Keep the Qt fallback in the existing window: a separate Window
         // can reset its initial file selection during activation (Qt 6.11).
@@ -2934,9 +2985,9 @@ LmApplicationWindow {
         popupType: Popup.Item
         property double requestEpoch: -1
         property string initialFormat: "odt"
-        title: pdfExportMode ? LmTheme.tr("Export Directly as PDF", "直接导出为 PDF") : LmTheme.tr("Save As", "另存为")
+        title: pdfExportMode ? LmTheme.tr("Export Directly as PDF", "直接导出为 PDF") : saveCopyMode ? qsTr("Save a Copy") : LmTheme.tr("Save As", "另存为")
         fileMode: FileDialog.SaveFile
-        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
         defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
         // Qt's default overwrite confirmation remains enabled. Never rewrite
@@ -2944,6 +2995,7 @@ LmApplicationWindow {
         onAccepted: {
             const format = selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
             if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
+            else if (saveCopyMode) documentSession.saveCopy(selectedFile, requestEpoch)
             else if (format === "docx") {
                 foreignFormat.target = selectedFile
                 foreignFormat.requestEpoch = requestEpoch
@@ -2952,19 +3004,26 @@ LmApplicationWindow {
             root.restoreSaveAsFocus()
         }
         onRejected: {
-            if (!pdfExportMode && root.waitingForSave) {
+            if (!pdfExportMode && !saveCopyMode && root.waitingForSave) {
                 root.waitingForSave = false
                 root.protectionError = LmTheme.tr("Save canceled. The document stays open.", "已取消保存。文档保持打开。")
             }
             root.restoreSaveAsFocus()
         }
-        onVisibleChanged: if (!visible) Qt.callLater(function() {
-            if (picker.visible) return
-            if (root.saveAsDialog === picker) root.saveAsDialog = null
-            if (root.pdfExportDialog === picker) root.pdfExportDialog = null
-            picker.destroy()
-            root.restoreSaveAsFocus()
-        })
+        onVisibleChanged: {
+            if (visible) {
+                root.nameFileDialogButtons(picker)
+                return
+            }
+            Qt.callLater(function() {
+                if (picker.visible) return
+                if (root.saveAsDialog === picker) root.saveAsDialog = null
+                if (root.saveCopyDialog === picker) root.saveCopyDialog = null
+                if (root.pdfExportDialog === picker) root.pdfExportDialog = null
+                picker.destroy()
+                root.restoreSaveAsFocus()
+            })
+        }
     } }
     LmDialog {
         id: foreignFormat; objectName: "saveAsFormatWarning"; anchors.centerIn: parent
@@ -3038,8 +3097,8 @@ LmApplicationWindow {
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: root.protectionError !== ""; text: root.protectionError; color: LmTheme.error }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
-                LmButton { objectName: "protectionSave"; text: LmTheme.tr("Save", "保存"); enabled: documentSession.ready && !documentSession.readOnly && !documentSession.savePending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
-                LmButton { objectName: "protectionDiscard"; text: LmTheme.tr("Discard", "放弃"); destructive: true; enabled: !documentSession.savePending && !documentSession.exportPending && !root.waitingForSave; onClicked: root.continueProtectedAction(true) }
+                LmButton { objectName: "protectionSave"; text: LmTheme.tr("Save", "保存"); enabled: documentSession.ready && !documentSession.readOnly && !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
+                LmButton { objectName: "protectionDiscard"; text: LmTheme.tr("Discard", "放弃"); destructive: true; enabled: !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !root.waitingForSave; onClicked: root.continueProtectedAction(true) }
                 LmButton { objectName: "protectionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !root.waitingForSave; onClicked: { root.pendingAction = ""; unsaved.close() } }
             }
         }

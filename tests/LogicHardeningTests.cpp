@@ -99,6 +99,138 @@ private slots:
     QVERIFY(session->m_unconfirmedEdits.isEmpty());
     QVERIFY(!session->m_validatedHistoryBoundary);
   }
+  void saveCopyReceiptFencesIdentityAndReentrantTargets() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    const auto epoch = session->documentEpoch();
+    const auto source = session->documentUrl();
+    const auto title = session->title();
+    const auto target = work.path() + "/receipt-copy.odt";
+
+    session->m_dirty = session->m_confirmedDirty = true;
+    session->m_editGeneration += 7;
+    session->m_saveGeneration = session->m_editGeneration - 1;
+    session->m_validatedHistoryBoundary = true;
+    const auto editGeneration = session->m_editGeneration;
+    const auto saveGeneration = session->m_saveGeneration;
+    const auto request = ++session->m_nextCopyRequest;
+    session->m_copyRequest = request;
+    session->m_copyPath = target;
+    QSignalSpy copies(session.get(), &lm::DocumentSession::savedCopy);
+
+    // A receipt must carry both identities. Zero, stale and future values do
+    // not release the in-flight request or alter editable document state.
+    emit session->m_engine->savedCopy(0, request, true);
+    emit session->m_engine->savedCopy(epoch, 0, true);
+    emit session->m_engine->savedCopy(epoch - 1, request, true);
+    emit session->m_engine->savedCopy(epoch + 1, request, true);
+    emit session->m_engine->savedCopy(epoch, request + 1, true);
+    QTest::qWait(30);
+    QVERIFY(copies.isEmpty());
+    QCOMPARE(session->m_copyRequest, request);
+    QCOMPARE(session->m_copyPath, target);
+    QCOMPARE(session->documentUrl(), source);
+    QCOMPARE(session->title(), title);
+    QVERIFY(session->dirty() && session->m_confirmedDirty);
+    QCOMPARE(session->m_editGeneration, editGeneration);
+    QCOMPARE(session->m_saveGeneration, saveGeneration);
+    QVERIFY(session->m_validatedHistoryBoundary);
+
+    emit session->m_engine->savedCopy(epoch, request, true);
+    QTRY_COMPARE(copies.size(), 1);
+    QVERIFY(copies.last()[0].toBool());
+    QCOMPARE(copies.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QVERIFY(!session->copyPending());
+    QCOMPARE(session->m_copyPath, target);
+    QCOMPARE(session->documentUrl(), source);
+    QCOMPARE(session->title(), title);
+    QVERIFY(session->dirty() && session->m_confirmedDirty);
+    QCOMPARE(session->m_editGeneration, editGeneration);
+    QCOMPARE(session->m_saveGeneration, saveGeneration);
+    QVERIFY(session->m_validatedHistoryBoundary);
+
+    const auto interruptedEpoch = session->documentEpoch();
+    const auto interruptedRequest = ++session->m_nextCopyRequest;
+    const auto interruptedPath = work.path() + "/interrupted-copy.odt";
+    const auto reentrantPath = work.path() + "/reentrant-copy.odt";
+    session->m_copyRequest = interruptedRequest;
+    session->m_copyPath = interruptedPath;
+    quint64 reentrantRequest = 0;
+    QMetaObject::Connection reentrant;
+    reentrant = connect(
+        session.get(), &lm::DocumentSession::savedCopy, session.get(),
+        [&](bool ok, const QUrl &reportedTarget) {
+          if (ok || reportedTarget != QUrl::fromLocalFile(interruptedPath))
+            return;
+          disconnect(reentrant);
+          // Model an observer reopening and starting a newer request while the
+          // cancelled receipt is being delivered. The old target is already a
+          // value snapshot and must not be read again from mutable state.
+          session->m_ready = true;
+          reentrantRequest = ++session->m_nextCopyRequest;
+          session->m_copyRequest = reentrantRequest;
+          session->m_copyPath = reentrantPath;
+        });
+
+    session->resetDocument();
+    disconnect(reentrant);
+    QCOMPARE(copies.size(), 2);
+    QVERIFY(!copies.last()[0].toBool());
+    QCOMPARE(copies.last()[1].toUrl(), QUrl::fromLocalFile(interruptedPath));
+    QVERIFY(reentrantRequest && session->copyPending());
+    QCOMPARE(session->m_copyRequest, reentrantRequest);
+    QCOMPARE(session->m_copyPath, reentrantPath);
+
+    // A late old result cannot clear the new reservation, overwrite its
+    // target, or manufacture a second terminal receipt for the old request.
+    emit session->m_engine->savedCopy(interruptedEpoch, interruptedRequest, true);
+    emit session->m_engine->savedCopy(session->documentEpoch(),
+                                      interruptedRequest, true);
+    emit session->m_engine->savedCopy(interruptedEpoch, reentrantRequest, true);
+    QTest::qWait(30);
+    QCOMPARE(copies.size(), 2);
+    QCOMPARE(session->m_copyRequest, reentrantRequest);
+    QCOMPARE(session->m_copyPath, reentrantPath);
+
+    emit session->m_engine->savedCopy(session->documentEpoch(),
+                                      reentrantRequest, true);
+    QTRY_COMPARE(copies.size(), 3);
+    QVERIFY(copies.last()[0].toBool());
+    QCOMPARE(copies.last()[1].toUrl(), QUrl::fromLocalFile(reentrantPath));
+    QVERIFY(!session->copyPending());
+
+    // QProcess may report errorOccurred and finished for one crash. Exercise
+    // those engine-thread notifications on a cold isolated session: faking a
+    // crash on the suite-wide live helper would leave Session and QProcess in
+    // contradictory states and make teardown itself an invalid experiment.
+    auto failureConfig = lm::RuntimeConfig::discover();
+    failureConfig.profile = work.path() + "/duplicate-failure-profile";
+    lm::DocumentSession failedSession(failureConfig);
+    QSignalSpy failureCopies(&failedSession, &lm::DocumentSession::savedCopy);
+    failedSession.m_copyRequest = ++failedSession.m_nextCopyRequest;
+    failedSession.m_copyPath =
+        work.path() + "/duplicate-failure-copy.odt";
+    failedSession.m_copyOutputStateUnknown = false;
+    const auto failureEpoch = failedSession.documentEpoch();
+    const auto fail = [&](const QString &problem) {
+      auto *engine = failedSession.m_engine;
+      return QMetaObject::invokeMethod(engine, [engine, failureEpoch, problem] {
+        emit engine->failed(failureEpoch, problem);
+      });
+    };
+    QVERIFY(fail(QStringLiteral("LOK helper first failure")));
+    QTRY_COMPARE(failureCopies.size(), 1);
+    QVERIFY(failedSession.m_copyOutputStateUnknown);
+    QVERIFY(failedSession.error().contains(
+        "Save a Copy output file state is unknown"));
+    failedSession.m_error = QString::fromUtf8("副本输出状态未知");
+    QVERIFY(fail(QStringLiteral("LOK helper second failure")));
+    QTest::qWait(30);
+    QCOMPARE(failureCopies.size(), 1);
+    QVERIFY(failedSession.m_copyOutputStateUnknown);
+    QVERIFY(failedSession.error().contains(
+        "Save a Copy output file state is unknown"));
+  }
   void documentStatusStateIsBoundedAndDocumentLocal() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));

@@ -167,6 +167,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool dirtyStateUnknown READ dirtyStateUnknown NOTIFY changed)
   Q_PROPERTY(QString dirtyStateReason READ dirtyStateReason NOTIFY changed)
   Q_PROPERTY(bool savePending READ savePending NOTIFY changed)
+  Q_PROPERTY(bool copyPending READ copyPending NOTIFY changed)
   Q_PROPERTY(bool exportPending READ exportPending NOTIFY changed)
   Q_PROPERTY(bool recoveryRequired READ recoveryRequired NOTIFY changed)
   Q_PROPERTY(Lifecycle lifecycle READ lifecycle NOTIFY changed)
@@ -419,6 +420,7 @@ public:
   enum CommandSemantics { ReadOnly, Navigation, Mutating, Conditional };
   static CommandSemantics commandSemantics(const QString &uno);
   bool savePending() const { return m_saveRequest != 0; }
+  bool copyPending() const { return m_copyRequest != 0; }
   bool exportPending() const { return m_exportRequest != 0; }
   bool recoveryRequired() const { return m_recoveryRequired; }
   Lifecycle lifecycle() const { return m_lifecycle; }
@@ -472,6 +474,7 @@ public:
   Q_INVOKABLE void stop(bool discardChanges = false);
   Q_INVOKABLE void save(const QUrl &url = {});
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
+  Q_INVOKABLE void saveCopy(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
@@ -791,6 +794,7 @@ public:
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() ||
+        copyPending() ||
         formatPaintbrushPending();
   }
   QString hyperlinkSelectionText() const {
@@ -904,6 +908,7 @@ signals:
   void selectionReady(QString text);
   void navigationKeyHandled(quint64 epoch, quint64 ticket);
   void saved(bool success);
+  void savedCopy(bool success, QUrl target);
   void exportedPdf(bool success, QUrl target);
   void contextMenuRequested();
   void selectionGeometry(QByteArray payload);
@@ -1368,6 +1373,9 @@ private:
   quint64 m_editGeneration = 0, m_saveGeneration = 0;
   quint64 m_nextSaveRequest = 0, m_saveRequest = 0;
   QString m_savePath;
+  quint64 m_nextCopyRequest = 0, m_copyRequest = 0;
+  QString m_copyPath;
+  bool m_copyOutputStateUnknown = false;
   quint64 m_nextExportRequest = 0, m_exportRequest = 0;
   QString m_exportPath;
   QUrl m_restartAfterStop;

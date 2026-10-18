@@ -180,7 +180,8 @@ public:
         !v || !v->isEnabled() || !v->session() || !v->session()->ready();
     s.invisible =
         !v || !v->isVisible() || !v->window() || !v->window()->isVisible();
-    s.busy = v && v->session() && v->session()->savePending();
+    s.busy = v && v->session() &&
+        (v->session()->savePending() || v->session()->copyPending());
     return s;
   }
   QString text(QAccessible::Text kind) const override {

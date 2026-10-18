@@ -542,6 +542,11 @@ int main(int argc, char **argv) {
           send(lm::Message::ExportedPdf, e,
                {{"request", QVariant::fromValue(request)}, {"ok", ok}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::savedCopy, &app,
+        [&](quint64 e, quint64 request, bool ok) {
+          send(lm::Message::SavedCopy, e,
+               {{"request", QVariant::fromValue(request)}, {"ok", ok}});
+        });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::tiles, &app,
         [&](quint64 e, quint64 ticket, quint64 revision, lm::TileBatch batch,
@@ -985,6 +990,10 @@ int main(int argc, char **argv) {
               case Message::ExportPdf:
                 worker->exportPdf(data.value("path").toString(), e,
                                   data.value("request").toULongLong());
+                break;
+              case Message::SaveCopy:
+                worker->saveCopy(data.value("path").toString(), e,
+                                 data.value("request").toULongLong());
                 break;
               case Message::Viewport:
                 worker->viewport(data.value("twips").toRect(),

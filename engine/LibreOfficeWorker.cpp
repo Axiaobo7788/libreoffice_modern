@@ -33,6 +33,7 @@
 #include <QTemporaryFile>
 #include <QUrl>
 #include <cstdlib>
+#include <filesystem>
 namespace lm {
 namespace {
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
@@ -2275,6 +2276,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     return;
   }
   const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
+  m_documentPath = createWriter ? QString() : QFileInfo(path).absoluteFilePath();
   QString fontError;
   const auto fontFamilies = parseFontFamilies(
       commandCatalogue(d, ".uno:CharFontName"), &fontError);
@@ -2773,6 +2775,7 @@ void LibreOfficeWorker::close() {
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
   m_tableCommandsEnabled.clear();
+  m_documentPath.clear();
   m_document.reset();
 }
 void LibreOfficeWorker::closeAfterEmbeddedEditor(
@@ -2873,6 +2876,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:InsertDoc") {
     emit editUnchanged(m_epoch, intent,
                        "Text from File requires the typed API");
+    return;
+  }
+  if (uno == ".uno:SaveACopy") {
+    emit editUnchanged(m_epoch, intent,
+                       "Save a Copy requires the typed ODT copy API");
     return;
   }
   if (uno == ".uno:FormatPaintbrush") {
@@ -7651,14 +7659,17 @@ void LibreOfficeWorker::copy(bool cut, quint64 intent) {
   }
 }
 void LibreOfficeWorker::save(const QString &path, quint64 request) {
-  if (auto *d = m_document.get())
-    emit saved(m_epoch, request,
-               d->pClass->saveAs(
-                   d, QUrl::fromLocalFile(path).toEncoded().constData(),
-                   path.endsWith(".docx", Qt::CaseInsensitive) ? "docx" : "odt",
-                   "TakeOwnership"));
-  else
+  if (auto *d = m_document.get()) {
+    const bool ok = d->pClass->saveAs(
+        d, QUrl::fromLocalFile(path).toEncoded().constData(),
+        path.endsWith(".docx", Qt::CaseInsensitive) ? "docx" : "odt",
+        "TakeOwnership");
+    if (ok)
+      m_documentPath = QFileInfo(path).absoluteFilePath();
+    emit saved(m_epoch, request, ok);
+  } else {
     emit saved(m_epoch, request, false);
+  }
 }
 void LibreOfficeWorker::exportPdf(const QString &path, quint64 epoch, quint64 request) {
   // Store a copy. TakeOwnership would move the editable document to a PDF
@@ -7668,6 +7679,52 @@ void LibreOfficeWorker::exportPdf(const QString &path, quint64 epoch, quint64 re
       m_document->pClass->saveAs(m_document.get(),
           QUrl::fromLocalFile(path).toEncoded().constData(), "pdf", nullptr);
   emit exportedPdf(epoch, request, ok);
+}
+void LibreOfficeWorker::saveCopy(const QString &path, quint64 epoch,
+                                 quint64 request) {
+  // Store a Writer copy without moving the editable document or resetting
+  // Core's native modified state. TakeOwnership is reserved for Save As.
+  const QFileInfo target(path);
+  const QFileInfo parent(target.absolutePath());
+  const QFileInfo source(m_documentPath);
+  const bool sourceIdentityAvailable =
+      m_documentPath.isEmpty() || (source.exists() && source.isFile());
+  const bool targetExists = target.exists() || target.isSymLink();
+  const bool targetKindSafe =
+      !targetExists || (target.isFile() && !target.isSymLink());
+  std::error_code identityError;
+  bool aliasesEditableDocument = false;
+  if (!m_documentPath.isEmpty() && target.isAbsolute()) {
+#ifdef Q_OS_WIN
+    aliasesEditableDocument = std::filesystem::equivalent(
+        target.absoluteFilePath().toStdWString(),
+        QFileInfo(m_documentPath).absoluteFilePath().toStdWString(),
+        identityError);
+#else
+    aliasesEditableDocument = std::filesystem::equivalent(
+        QFile::encodeName(target.absoluteFilePath()).constData(),
+        QFile::encodeName(QFileInfo(m_documentPath).absoluteFilePath())
+            .constData(),
+        identityError);
+#endif
+  }
+  const bool identityVerified =
+      !identityError ||
+      (sourceIdentityAvailable && !targetExists &&
+       identityError == std::errc::no_such_file_or_directory);
+  const bool sameLexicalPath =
+      !m_documentPath.isEmpty() &&
+      target.absoluteFilePath() == QFileInfo(m_documentPath).absoluteFilePath();
+  const bool ok = request && epoch == m_epoch && m_document &&
+      target.isAbsolute() && parent.exists() && parent.isDir() &&
+      targetKindSafe && sourceIdentityAvailable &&
+      identityVerified &&
+      !sameLexicalPath && !aliasesEditableDocument &&
+      target.suffix().compare("odt", Qt::CaseInsensitive) == 0 &&
+      m_document->pClass->saveAs(
+          m_document.get(), QUrl::fromLocalFile(path).toEncoded().constData(),
+          "odt", nullptr);
+  emit savedCopy(epoch, request, ok);
 }
 void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
   if (auto *d = m_document.get()) {

@@ -52,6 +52,7 @@ public:
 signals:
   void triggered(QString id);
   void saveAsRequested();
+  void saveCopyRequested();
   void exportPdfRequested();
   void insertImageRequested();
   void insertDocumentRequested();

@@ -51,6 +51,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "writer.tableToText", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:SaveACopy")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "file.saveCopy", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno !== ".uno:InsertFieldCtrl") return entry
         return {uno: entry.uno, label: entry.label, separator: entry.separator,
                 visible: entry.visible, registryId: entry.registryId,

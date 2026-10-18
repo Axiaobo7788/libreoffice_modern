@@ -86,10 +86,10 @@ if(BUILD_TESTING)
  set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_EVIDENCE=${LM_TEST_ROOT}/evidence;QT_QPA_PLATFORM=wayland;QT_QUICK_CONTROLS_STYLE=Basic")
  add_test(NAME foundation-safety COMMAND foundation-tests -o "${LM_TEST_ROOT}/foundation.txt,txt")
  # The exact-source suite completed in 108.616s standalone, while the registered
- # strong gate exhausted 120s before its two intentional stalled-helper cases.
- # Keep those request/shutdown deadlines intact and give the aggregate process a
- # bounded scheduling margin.
- set_tests_properties(foundation-safety PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ # strong gate exhausted 120s before its intentional stalled-helper cases.
+ # Save a Copy adds a real 30s helper-timeout boundary; keep those deadlines
+ # intact and give the aggregate process a bounded scheduling margin.
+ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 240 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
  add_test(NAME image-wrap COMMAND image-tests -o "${LM_TEST_ROOT}/image-wrap.txt,txt")

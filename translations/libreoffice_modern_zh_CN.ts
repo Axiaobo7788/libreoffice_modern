@@ -399,6 +399,26 @@
         <source>Insert the named bookmark at the current Writer selection</source>
         <translation>在当前 Writer 选区插入指定名称的书签</translation>
     </message>
+    <message>
+        <location filename="../qml/Main.qml" line="537"/>
+        <source>Copy saved. Unsaved edits remain in the editable document.</source>
+        <translation>副本已保存。可编辑文档仍有未保存的修改。</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="538"/>
+        <source>Copy saved.</source>
+        <translation>副本已保存。</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="963"/>
+        <source>Saving a copy…</source>
+        <translation>正在保存副本…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2964"/>
+        <source>Save a Copy</source>
+        <translation>保存副本</translation>
+    </message>
 </context>
 <context>
     <name>QObject</name>
@@ -1404,6 +1424,59 @@
         <location filename="../document/DocumentSession.cpp" line="5452"/>
         <source>The table cell changed before Table to Text was sent</source>
         <translation>表格单元格在发送表格转换为文本请求前已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3541"/>
+        <source>Save a Copy failed; output file state may be incomplete</source>
+        <translation>保存副本失败；输出文件可能不完整</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1345"/>
+        <source>%1; Save a Copy output file state is unknown</source>
+        <translation>%1；保存副本的输出文件状态未知</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4520"/>
+        <source>Wait for Save a Copy to finish before another document action</source>
+        <translation>请等待保存副本完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3795"/>
+        <location filename="../document/DocumentSession.cpp" line="3843"/>
+        <location filename="../document/DocumentSession.cpp" line="3882"/>
+        <location filename="../document/DocumentSession.cpp" line="3909"/>
+        <source>Wait for Save a Copy to finish before changing documents</source>
+        <translation>请等待保存副本完成后再更换文档</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4549"/>
+        <source>Use the typed Save a Copy API; raw dialog dispatch is unavailable</source>
+        <translation>请使用类型化的保存副本 API；原始对话框分发不可用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7618"/>
+        <source>Wait for the current document action to finish before saving a copy</source>
+        <translation>请等待当前文档操作完成后再保存副本</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7622"/>
+        <source>The document changed or is unavailable; choose Save a Copy again</source>
+        <translation>文档已改变或不可用；请重新选择保存副本</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7631"/>
+        <source>Choose an absolute local ODT filename for Save a Copy</source>
+        <translation>请选择绝对本地 ODT 文件名以保存副本</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7650"/>
+        <source>Save a Copy cannot overwrite the editable document or an unverified file alias</source>
+        <translation>保存副本不能覆盖可编辑文档或未经验证的文件别名</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7673"/>
+        <source>Save a Copy confirmation timed out; output file state is unknown</source>
+        <translation>保存副本确认超时；输出文件状态未知</translation>
     </message>
 </context>
 </TS>

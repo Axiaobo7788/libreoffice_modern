@@ -22,6 +22,7 @@
 #include <filesystem>
 #ifdef Q_OS_UNIX
 #include <signal.h>
+#include <sys/stat.h>
 #endif
 class FoundationTests : public QObject {
   Q_OBJECT
@@ -295,6 +296,531 @@ private slots:
     owned.open(QUrl::fromLocalFile(target)); QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
     QVERIFY(!owned.dirty());
     owned.close(); QTRY_VERIFY(!owned.ready()); QVERIFY(!action->enabled);
+  }
+  void saveCopyIdentityAndFailure() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/save-copy source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/save-copy-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    auto *copyAction = commands.get("file.saveCopy");
+    auto *undoAction = commands.get("edit.undo");
+    auto *redoAction = commands.get("edit.redo");
+    QVERIFY(copyAction && undoAction && redoAction && !copyAction->enabled);
+    QSignalSpy copied(&owned, &lm::DocumentSession::savedCopy);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy selection(&owned, &lm::DocumentSession::selectionReady);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy chooserRequests(&commands,
+                               &lm::CommandRegistry::saveCopyRequested);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    const auto selectAll = [&] {
+      const auto from = selection.size();
+      owned.command(".uno:SelectAll");
+      owned.requestSelection();
+      QTRY_COMPARE_WITH_TIMEOUT(selection.size(), from + 1, 10000);
+    };
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    const auto epoch = owned.documentEpoch();
+    const auto url = owned.documentUrl();
+    const auto title = owned.title();
+    QVERIFY(copyAction->enabled);
+    QVERIFY(commands.trigger("file.saveCopy"));
+    QCOMPARE(chooserRequests.size(), 1);
+    QCOMPARE(copied.size(), 0); // The Classic entry only requests the picker.
+    const auto rawResults = results.size();
+    owned.command(".uno:SaveACopy");
+    QCOMPARE(results.size(), rawResults);
+    QCOMPARE(copied.size(), 0);
+    QVERIFY(!owned.copyPending() && !owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QVERIFY(owned.error().contains("typed Save a Copy API"));
+
+    const auto invalidDirectory = work.path() + "/directory.odt";
+    QVERIFY(QDir().mkpath(invalidDirectory));
+    const auto staleTarget = work.path() + "/stale copy.odt";
+    QList<QPair<QUrl, quint64>> invalid{
+        {{}, epoch},
+        {QUrl("https://example.invalid/copy.odt"), epoch},
+        {QUrl::fromLocalFile(QStringLiteral("relative-copy.odt")), epoch},
+        {QUrl::fromLocalFile(work.path() + "/wrong.docx"), epoch},
+        {QUrl::fromLocalFile(invalidDirectory), epoch},
+        {QUrl::fromLocalFile(staleTarget), epoch - 1},
+    };
+#ifdef Q_OS_UNIX
+    const auto fifoTarget = work.path() + "/save-copy fifo.odt";
+    QCOMPARE(::mkfifo(QFile::encodeName(fifoTarget).constData(), 0600), 0);
+    invalid.append({QUrl::fromLocalFile(fifoTarget), epoch});
+#endif
+    for (const auto &[target, expectedEpoch] : invalid) {
+      const auto n = copied.size();
+      owned.saveCopy(target, expectedEpoch);
+      QCOMPARE(copied.size(), n + 1);
+      QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+      QCOMPARE(copied.last()[1].toUrl(), target);
+      QCOMPARE(owned.documentUrl(), url);
+      QCOMPARE(owned.title(), title);
+      QVERIFY(!owned.dirty());
+      QCOMPARE(bytes(source), original);
+    }
+    QVERIFY(!QFile::exists(staleTarget));
+
+    QVERIFY(QDir().mkpath(work.path() + "/save-copy-alias"));
+    QStringList aliases{
+        source,
+        work.path() + "/save-copy-alias/../save-copy source 中文.odt"};
+#ifdef Q_OS_UNIX
+    const auto symlink = work.path() + "/save-copy symbolic.odt";
+    QVERIFY(QFile::link(source, symlink));
+    const auto hardlink = work.path() + "/save-copy hard.odt";
+    std::error_code linkError;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(hardlink).constData()),
+        linkError);
+    QVERIFY2(!linkError,
+             qPrintable(QString::fromStdString(linkError.message())));
+    aliases << symlink << hardlink;
+    const auto unrelated = work.path() + "/save-copy symlink destination.odt";
+    QVERIFY(QFile::copy(fixture, unrelated));
+    const auto unrelatedBytes = bytes(unrelated);
+    const auto unrelatedSymlink =
+        work.path() + "/save-copy unrelated symbolic.odt";
+    QVERIFY(QFile::link(unrelated, unrelatedSymlink));
+    QVERIFY(QFileInfo(unrelatedSymlink).isSymLink());
+    const auto beforeSymlinkReceipt = copied.size();
+    owned.saveCopy(QUrl::fromLocalFile(unrelatedSymlink), epoch);
+    QCOMPARE(copied.size(), beforeSymlinkReceipt + 1);
+    QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(bytes(unrelated), unrelatedBytes);
+#else
+    qInfo("Save a Copy symlink/hardlink aliases NOT RUN: requires Unix");
+#endif
+    for (const auto &alias : aliases) {
+      const auto n = copied.size();
+      owned.saveCopy(QUrl::fromLocalFile(alias), epoch);
+      QCOMPARE(copied.size(), n + 1);
+      QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+      QCOMPARE(owned.documentUrl(), url);
+      QCOMPARE(owned.title(), title);
+      QVERIFY(!owned.dirty());
+      QCOMPARE(bytes(source), original);
+      QCOMPARE(bytes(alias), original);
+    }
+
+    const QString marker = QStringLiteral("LM_SAVE_COPY_MARKER_7D31 中文");
+    selectAll();
+    owned.paste(marker);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(undoAction->stateObserved && undoAction->enabled,
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(redoAction->stateObserved && !redoAction->enabled,
+                             10000);
+    const auto undoState = undoAction->value;
+    const auto redoState = redoAction->value;
+    QCOMPARE(bytes(source), original);
+
+    const auto missingParent = work.path() + "/missing-save-copy-parent";
+    QVERIFY(!QFileInfo::exists(missingParent));
+    auto n = copied.size();
+    owned.saveCopy(QUrl::fromLocalFile(missingParent + "/fail.odt"),
+                   epoch);
+    QVERIFY(owned.copyPending());
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(saved.size(), 0);
+
+    // An already existing, unrelated ODT is a caller-confirmed overwrite.
+    // The API must store the dirty snapshot without taking ownership.
+    const auto copy = work.path() + "/existing unrelated copy 中文.odt";
+    QVERIFY(QFile::copy(fixture, copy));
+    const auto oldCopy = bytes(copy);
+    const auto ignoredReentry = work.path() + "/ignored reentry.odt";
+    n = copied.size();
+    owned.saveCopy(QUrl::fromLocalFile(copy), epoch);
+    QVERIFY(owned.copyPending());
+    owned.saveCopy(QUrl::fromLocalFile(ignoredReentry), epoch);
+    QCOMPARE(copied.size(), n); // Reentry cannot replace the active receipt.
+    QVERIFY(!QFile::exists(ignoredReentry));
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(copied.last()[1].toUrl(), QUrl::fromLocalFile(copy));
+    QVERIFY(bytes(copy) != oldCopy);
+    const auto copiedSnapshot = bytes(copy);
+    QVERIFY(!copiedSnapshot.isEmpty());
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(undoAction->value, undoState);
+    QCOMPARE(redoAction->value, redoState);
+    QVERIFY(undoAction->enabled && !redoAction->enabled);
+    QTRY_VERIFY(copyAction->enabled);
+
+    // A second session proves the produced package is independently openable
+    // and contains the current unsaved snapshot.
+    auto readerConfig = lm::RuntimeConfig::discover();
+    readerConfig.profile = work.path() + "/save-copy-reader-profile";
+    lm::DocumentSession reader(readerConfig);
+    QSignalSpy readerSelection(&reader,
+                               &lm::DocumentSession::selectionReady);
+    reader.open(QUrl::fromLocalFile(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(reader.ready(), 20000);
+    reader.command(".uno:SelectAll");
+    reader.requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!readerSelection.isEmpty(), 10000);
+    QCOMPARE(readerSelection.last()[0].toString(), marker);
+
+    // Save a Copy must leave native Undo/Redo usable rather than resetting or
+    // adding a history entry.
+    auto from = results.size();
+    QVERIFY(commands.trigger("edit.undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    selectAll();
+    QVERIFY(selection.last()[0].toString() != marker);
+    QTRY_VERIFY_WITH_TIMEOUT(redoAction->enabled, 10000);
+    from = results.size();
+    QVERIFY(commands.trigger("edit.redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    selectAll();
+    QCOMPARE(selection.last()[0].toString(), marker);
+    QTRY_VERIFY_WITH_TIMEOUT(undoAction->enabled && !redoAction->enabled,
+                             10000);
+
+    // Collapse the Select All range at the document end before appending a
+    // later edit. Only the ordinary Save may update the editable source.
+    owned.key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    owned.key(LOK_KEYEVENT_KEYUP, 0, 1029 | 0x2000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.cursorPosition() == marker.size() &&
+                                 owned.anchorPosition() == marker.size(),
+                             10000);
+    owned.paste(QStringLiteral(" Later edit"));
+    QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(),
+                              marker + QStringLiteral(" Later edit"), 10000);
+    QCOMPARE(bytes(source), original);
+    n = saved.size();
+    owned.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QVERIFY(bytes(source) != original);
+    QCOMPARE(bytes(copy), copiedSnapshot);
+
+    // The official command is available for a readonly Writer document too;
+    // storing a copy must not unlock, dirty, or retarget that document.
+    const auto readonly = QFileInfo(fixture).dir().filePath(
+        "readonly formatting.odt");
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !owned.dirty());
+    const auto readonlyEpoch = owned.documentEpoch();
+    const auto readonlyUrl = owned.documentUrl();
+    const auto readonlyTitle = owned.title();
+    QTRY_VERIFY(copyAction->enabled);
+    const auto readonlyCopy = work.path() + "/readonly saved copy.odt";
+    n = copied.size();
+    owned.saveCopy(QUrl::fromLocalFile(readonlyCopy), readonlyEpoch);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(copied.last()[0].toBool() && QFile::exists(readonlyCopy));
+    QVERIFY(owned.readOnly() && !owned.dirty() && !owned.copyPending());
+    QCOMPARE(owned.documentUrl(), readonlyUrl);
+    QCOMPARE(owned.title(), readonlyTitle);
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_save_copy.py"),
+                  copy, source, readonly, readonlyCopy});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // Core's storeToURL cannot be cancelled once queued. Document replacement,
+    // close, stop, and New must therefore leave both identity and receipt
+    // ownership intact until the copy finishes, even with discard requested.
+    const auto interrupted = QUrl::fromLocalFile(
+        work.path() + "/interrupted save copy.odt");
+    n = copied.size();
+    owned.saveCopy(interrupted, readonlyEpoch);
+    QVERIFY(owned.copyPending());
+    owned.open(QUrl::fromLocalFile(source), true);
+    owned.createWriter(true);
+    owned.close(true);
+    owned.stop(true);
+    QCOMPARE(copied.size(), n);
+    QVERIFY(owned.copyPending() && owned.ready() && owned.readOnly());
+    QCOMPARE(owned.documentEpoch(), readonlyEpoch);
+    QCOMPARE(owned.documentUrl(), readonlyUrl);
+    QVERIFY(owned.error().contains("Wait for Save a Copy"));
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(copied.last()[0].toBool());
+    QCOMPARE(copied.last()[1].toUrl(), interrupted);
+    QVERIFY(QFile::exists(interrupted.toLocalFile()));
+    QVERIFY(!owned.copyPending() && owned.ready() && owned.readOnly());
+    QCOMPARE(owned.documentEpoch(), readonlyEpoch);
+    QCOMPARE(owned.documentUrl(), readonlyUrl);
+
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));
+    QVERIFY(!owned.readOnly() && !owned.dirty() && !owned.copyPending());
+    QCOMPARE(copied.size(), n + 1);
+
+#ifdef Q_OS_UNIX
+    // ENOENT from equivalent() is ambiguous when the editable source name has
+    // disappeared but a surviving hard link still names the opened inode.
+    // The frontend must fail closed instead of overwriting that alias.
+    const auto vanishedSource = work.path() + "/vanished source.odt";
+    const auto survivingAlias = work.path() + "/vanished hardlink.odt";
+    QVERIFY(QFile::copy(fixture, vanishedSource));
+    std::error_code vanishedLinkError;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(vanishedSource).constData()),
+        std::filesystem::path(QFile::encodeName(survivingAlias).constData()),
+        vanishedLinkError);
+    QVERIFY2(!vanishedLinkError,
+             qPrintable(QString::fromStdString(vanishedLinkError.message())));
+    const auto survivingBytes = bytes(survivingAlias);
+    owned.open(QUrl::fromLocalFile(vanishedSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    const auto vanishedEpoch = owned.documentEpoch();
+    QVERIFY(QFile::remove(vanishedSource));
+    n = copied.size();
+    owned.saveCopy(QUrl::fromLocalFile(survivingAlias), vanishedEpoch);
+    QCOMPARE(copied.size(), n + 1);
+    QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(bytes(survivingAlias), survivingBytes);
+    QVERIFY(owned.error().contains("unverified file alias"));
+#endif
+  }
+  void saveCopyTimeoutCrashAndRestart() {
+#ifdef Q_OS_UNIX
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/save-copy-fault-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    auto *copyAction = commands.get("file.saveCopy");
+    QVERIFY(copyAction && !copyAction->enabled);
+    const auto source = work.path() + "/save-copy fault source.odt";
+    QVERIFY(QFile::copy(document, source));
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    owned.paste(QStringLiteral("Save Copy timeout unsaved 中文"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.surroundingText().contains("Save Copy timeout unsaved"),
+        10000);
+    QTRY_VERIFY(copyAction->enabled);
+    const auto url = owned.documentUrl();
+    QSignalSpy copied(&owned, &lm::DocumentSession::savedCopy);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+
+    const auto timeoutPid = pid_t(owned.engineProcessId());
+    QVERIFY(timeoutPid > 0 && ::kill(timeoutPid, SIGSTOP) == 0);
+    const auto timeoutCleanup = qScopeGuard([&owned, timeoutPid] {
+      if (owned.engineProcessId() == timeoutPid)
+        ::kill(timeoutPid, SIGKILL);
+    });
+    const auto timeoutTarget =
+        QUrl::fromLocalFile(work.path() + "/timeout copy.odt");
+    owned.saveCopy(timeoutTarget, owned.documentEpoch());
+    QVERIFY(owned.copyPending());
+    QTRY_VERIFY(!copyAction->enabled);
+    const auto textBeforeBlockedInput = owned.surroundingText();
+    const auto cursorBeforeBlockedInput = owned.cursorPosition();
+    const auto anchorBeforeBlockedInput = owned.anchorPosition();
+    const auto resultsBeforeBlockedInput = results.size();
+    const auto copiedBeforeBlockedInput = copied.size();
+    owned.paste(QStringLiteral(" blocked paste"));
+    owned.key(LOK_KEYEVENT_KEYINPUT, 'x', 'x');
+    owned.key(LOK_KEYEVENT_KEYUP, 'x', 'x');
+    owned.command(".uno:Undo");
+    QTest::qWait(100);
+    QCOMPARE(owned.surroundingText(), textBeforeBlockedInput);
+    QCOMPARE(owned.cursorPosition(), cursorBeforeBlockedInput);
+    QCOMPARE(owned.anchorPosition(), anchorBeforeBlockedInput);
+    QCOMPARE(results.size(), resultsBeforeBlockedInput);
+    QCOMPARE(copied.size(), copiedBeforeBlockedInput);
+    QVERIFY(owned.copyPending() && owned.dirty() &&
+            !owned.dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 1, 33000);
+    QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(copied.last()[1].toUrl(), timeoutTarget);
+    QVERIFY(!owned.ready() && owned.dirty() && owned.recoveryRequired());
+    QCOMPARE(owned.lifecycle(), lm::DocumentSession::TimedOut);
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(saved.size(), 0);
+    QVERIFY(owned.error().contains("unknown"));
+
+    // A killed Core may leave a document lock whose stale-lock cleanup timing
+    // is native/runtime-dependent. Recover to a fresh controlled identity;
+    // never delete an ambiguous lock merely to force an editable reopen.
+    const auto crashSource =
+        work.path() + "/save-copy crash recovery source.odt";
+    QVERIFY(QFile::copy(document, crashSource));
+    const auto crashUrl = QUrl::fromLocalFile(crashSource);
+    owned.open(crashUrl, true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
+    QVERIFY(owned.engineProcessId() > 0 &&
+            owned.engineProcessId() != timeoutPid);
+    QVERIFY(!owned.dirty() && !owned.recoveryRequired());
+    // Opened means the document identity is ready; establish one native
+    // selection/operation barrier before testing edits on the replacement
+    // helper so the assertion cannot race its initial focus/context delivery.
+    QSignalSpy restartedSelection(&owned,
+                                  &lm::DocumentSession::selectionReady);
+    owned.command(".uno:SelectAll");
+    owned.requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!restartedSelection.isEmpty(), 10000);
+    owned.paste(QStringLiteral("Save Copy crash unsaved"));
+    QElapsedTimer restartedEdit;
+    restartedEdit.start();
+    while (restartedEdit.elapsed() < 10000 &&
+           !(owned.dirty() && !owned.dirtyStateUnknown()))
+      QTest::qWait(50);
+    QVERIFY2(owned.dirty() && !owned.dirtyStateUnknown(),
+             qPrintable(QStringLiteral(
+                 "post-restart edit: ready=%1 dirty=%2 unknown=%3 "
+                 "recovery=%4 readonly=%5 lifecycle=%6 error=%7")
+                            .arg(owned.ready())
+                            .arg(owned.dirty())
+                            .arg(owned.dirtyStateUnknown())
+                            .arg(owned.recoveryRequired())
+                            .arg(owned.readOnly())
+                            .arg(owned.lifecycle())
+                            .arg(owned.error())));
+    const auto crashPid = pid_t(owned.engineProcessId());
+    QVERIFY(crashPid > 0 && crashPid != timeoutPid &&
+            ::kill(crashPid, SIGSTOP) == 0);
+    const auto crashCleanup = qScopeGuard([&owned, crashPid] {
+      if (owned.engineProcessId() == crashPid)
+        ::kill(crashPid, SIGKILL);
+    });
+    const auto crashTarget =
+        QUrl::fromLocalFile(work.path() + "/crash copy.odt");
+    owned.saveCopy(crashTarget, owned.documentEpoch());
+    QVERIFY(owned.copyPending());
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 2, 10000);
+    QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(copied.last()[1].toUrl(), crashTarget);
+    QVERIFY(!owned.ready() && owned.dirty() && owned.recoveryRequired());
+    QCOMPARE(owned.lifecycle(), lm::DocumentSession::Crashed);
+    QCOMPARE(saved.size(), 0);
+    QTest::qWait(100); // Drain duplicate QProcess error/finished notifications.
+    QVERIFY(owned.error().contains("Save a Copy output file state is unknown"));
+
+    const auto postCrashSource =
+        work.path() + "/save-copy post-crash recovery source.odt";
+    QVERIFY(QFile::copy(document, postCrashSource));
+    const auto postCrashUrl = QUrl::fromLocalFile(postCrashSource);
+    owned.open(postCrashUrl, true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.engineProcessId() > 0 &&
+            owned.engineProcessId() != crashPid);
+    QVERIFY(!owned.dirty() && !owned.recoveryRequired() &&
+            !owned.copyPending() && !owned.readOnly());
+    QCOMPARE(owned.documentUrl(), postCrashUrl);
+    QCOMPARE(copied.size(), 2);
+#else
+    QSKIP("Actual helper timeout/crash/restart path requires Unix");
+#endif
+  }
+  void saveCopyNativeBypassProtection() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/native save-copy source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/native-save-copy-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy copied(&native, &lm::LibreOfficeEngine::savedCopy);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    constexpr quint64 epoch = 211;
+    native.open(source, epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+
+    native.command(".uno:SaveACopy", {}, 301);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), epoch);
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(301));
+    QVERIFY(unchanged.last()[2].toString().contains("typed ODT copy API"));
+    QVERIFY(copied.isEmpty());
+    QCOMPARE(bytes(source), original);
+
+#ifdef Q_OS_UNIX
+    const auto fifo = work.path() + "/native save-copy fifo.odt";
+    QCOMPARE(::mkfifo(QFile::encodeName(fifo).constData(), 0600), 0);
+    native.saveCopy(fifo, epoch, 302);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 1, 10000);
+    QVERIFY(!copied.last()[2].toBool());
+
+    const auto survivingAlias =
+        work.path() + "/native vanished hardlink.odt";
+    std::error_code linkError;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(survivingAlias).constData()),
+        linkError);
+    QVERIFY2(!linkError,
+             qPrintable(QString::fromStdString(linkError.message())));
+    const auto survivingBytes = bytes(survivingAlias);
+    QVERIFY(QFile::remove(source));
+    native.saveCopy(survivingAlias, epoch, 303);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 2, 10000);
+    QVERIFY(!copied.last()[2].toBool());
+    QCOMPARE(bytes(survivingAlias), survivingBytes);
+#else
+    qInfo("Save a Copy native FIFO/hardlink protection NOT RUN: requires Unix");
+#endif
+
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
   }
   void pdfExportIdentityAndFailure() {
     const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();

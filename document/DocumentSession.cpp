@@ -920,6 +920,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, const QString &error) {
             if (epoch != m_epoch)
               return;
+            const bool copyOutputUnknown =
+                copyPending() || m_copyOutputStateUnknown;
             m_error = error;
             m_ready = false;
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
@@ -1335,9 +1337,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_flightTicket = 0;
             m_recoveryRequired = m_dirty;
             const bool pending = savePending();
+            const bool copying = copyPending();
+            const auto copyTarget = QUrl::fromLocalFile(m_copyPath);
             const bool exporting = exportPending();
             const auto exportTarget = QUrl::fromLocalFile(m_exportPath);
-            m_saveRequest = m_exportRequest = 0;
+            m_saveRequest = m_copyRequest = m_exportRequest = 0;
+            m_copyOutputStateUnknown = copyOutputUnknown;
+            if (copyOutputUnknown)
+              m_error = tr("%1; Save a Copy output file state is unknown")
+                            .arg(error);
             if (m_lifecycle != TimedOut) {
               m_lifecycle = error.contains("timed out")      ? TimedOut
                             : error.startsWith("LOK helper") ? Crashed
@@ -1480,6 +1488,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                             commentText, commentAuthor, false,
                                             error);
             if (exporting) emit exportedPdf(false, exportTarget);
+            if (copying) emit savedCopy(false, copyTarget);
             if (pending)
               emit saved(false);
             emit changed();
@@ -3525,6 +3534,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit exportedPdf(ok, target);
           });
+  connect(m_engine, &LibreOfficeEngine::savedCopy, this,
+          [this](quint64 e, quint64 request, bool ok) {
+            if (e != m_epoch || !request || request != m_copyRequest ||
+                !m_ready)
+              return;
+            const auto target = QUrl::fromLocalFile(m_copyPath);
+            m_copyRequest = 0;
+            m_copyOutputStateUnknown = !ok;
+            if (ok)
+              m_error.clear();
+            else
+              m_error = tr(
+                  "Save a Copy failed; output file state may be incomplete");
+            // A stored copy never acknowledges edits or changes the editable
+            // document identity, lifecycle, or native history boundary.
+            emit changed();
+            emit savedCopy(ok, target);
+          });
   connect(m_engine, &LibreOfficeEngine::closed, this, [this](quint64 e) {
     if (e == m_epoch && m_lifecycle == Closing) {
       m_lifecycle = Ready;
@@ -3768,12 +3795,21 @@ DocumentSession::~DocumentSession() {
   m_thread.wait();
 }
 void DocumentSession::open(const QUrl &url, bool discardChanges) {
+  // A storeToURL request cannot be cancelled after it reaches Core. Replacing
+  // the document here would only discard its receipt while the old helper can
+  // still write the target. Keep document identity stable until it finishes.
+  if (copyPending()) {
+    m_error = tr("Wait for Save a Copy to finish before changing documents");
+    emit changed();
+    return;
+  }
   if (!url.isLocalFile()) {
     m_error = "Only local document URLs are supported";
     emit changed();
     return;
   }
-  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
+  if ((m_dirty || savePending() || copyPending() || exportPending()) &&
+      !discardChanges) {
     emit protectedAction("open", url);
     return;
   }
@@ -3810,7 +3846,13 @@ void DocumentSession::open(const QUrl &url, bool discardChanges) {
   emit changed();
 }
 void DocumentSession::createWriter(bool discardChanges) {
-  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
+  if (copyPending()) {
+    m_error = tr("Wait for Save a Copy to finish before changing documents");
+    emit changed();
+    return;
+  }
+  if ((m_dirty || savePending() || copyPending() || exportPending()) &&
+      !discardChanges) {
     emit protectedAction("new", {});
     return;
   }
@@ -3843,7 +3885,13 @@ void DocumentSession::createWriter(bool discardChanges) {
   emit changed();
 }
 void DocumentSession::close(bool discardChanges) {
-  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
+  if (copyPending()) {
+    m_error = tr("Wait for Save a Copy to finish before changing documents");
+    emit changed();
+    return;
+  }
+  if ((m_dirty || savePending() || copyPending() || exportPending()) &&
+      !discardChanges) {
     emit protectedAction("close", {});
     return;
   }
@@ -3864,7 +3912,13 @@ void DocumentSession::close(bool discardChanges) {
 void DocumentSession::stop(bool discardChanges) {
   if (m_explicitStop)
     return;
-  if ((m_dirty || savePending() || exportPending()) && !discardChanges) {
+  if (copyPending()) {
+    m_error = tr("Wait for Save a Copy to finish before changing documents");
+    emit changed();
+    return;
+  }
+  if ((m_dirty || savePending() || copyPending() || exportPending()) &&
+      !discardChanges) {
     emit protectedAction("stop", {});
     return;
   }
@@ -3880,6 +3934,8 @@ void DocumentSession::stop(bool discardChanges) {
 void DocumentSession::resetDocument() {
   const bool interruptedExport = exportPending();
   const auto interruptedTarget = QUrl::fromLocalFile(m_exportPath);
+  const bool interruptedCopy = copyPending();
+  const auto interruptedCopyTarget = QUrl::fromLocalFile(m_copyPath);
   const auto interruptedBookmarkEpoch = m_epoch;
   const auto interruptedBookmarkTicket = m_bookmarkNavigationTicket;
   const auto interruptedBookmarkGeneration =
@@ -3893,6 +3949,8 @@ void DocumentSession::resetDocument() {
   const auto interruptedBookmarkDeletionName =
       m_pendingBookmarkDeletionName;
   m_exportRequest = 0;
+  m_copyRequest = 0;
+  m_copyOutputStateUnknown = false;
   ++m_epoch;
   ++*m_latest;
   m_ready = false;
@@ -4190,6 +4248,7 @@ void DocumentSession::resetDocument() {
         localizedBookmarkDeletionError(QStringLiteral(
             "Bookmark deletion cancelled because the document changed")));
   if (interruptedExport) emit exportedPdf(false, interruptedTarget);
+  if (interruptedCopy) emit savedCopy(false, interruptedCopyTarget);
 }
 DocumentSession::CommandSemantics
 DocumentSession::commandSemantics(const QString &uno) {
@@ -4488,6 +4547,11 @@ void DocumentSession::invalidateTextToTablePreparation(
   emit textToTablePrepared(epoch, generation, ticket, false, reason);
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (copyPending()) {
+    m_error = tr("Wait for Save a Copy to finish before another document action");
+    emit changed();
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_bookmarkDeletionError = m_error = tr(
         "Wait for bookmark deletion to finish before another document action");
@@ -4509,6 +4573,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertDoc") {
     m_documentInsertionError = m_error =
         tr("Use the typed Text from File API; raw file arguments are unavailable.");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:SaveACopy") {
+    m_error = tr("Use the typed Save a Copy API; raw dialog dispatch is unavailable");
     emit changed();
     return;
   }
@@ -7565,11 +7634,98 @@ bool DocumentSession::insertDocument(const QUrl &url,
       });
   return true;
 }
+void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
+  const auto reject = [this, target = url](const QString &error) {
+    m_error = error;
+    emit changed();
+    emit savedCopy(false, target);
+  };
+  // Reentry must not replace the target or manufacture a failure receipt for
+  // the request already in flight.
+  if (copyPending() || savePending() || exportPending() ||
+      literalReplacePending())
+    return;
+  if (exclusiveDocumentOperationPending()) {
+    reject(tr("Wait for the current document action to finish before saving a copy"));
+    return;
+  }
+  if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
+    reject(tr("The document changed or is unavailable; choose Save a Copy again"));
+    return;
+  }
+  const auto path = url.toLocalFile();
+  const QFileInfo targetInfo(path);
+  if (url.isEmpty() || !url.isLocalFile() || path.isEmpty() ||
+      !targetInfo.isAbsolute() || targetInfo.isDir() ||
+      targetInfo.suffix().compare(QStringLiteral("odt"),
+                                  Qt::CaseInsensitive)) {
+    reject(tr("Choose an absolute local ODT filename for Save a Copy"));
+    return;
+  }
+  bool sameFile = false;
+  std::error_code error;
+  const QFileInfo sourceInfo(m_path);
+  const bool sourceIdentityAvailable =
+      m_path.isEmpty() || (sourceInfo.exists() && sourceInfo.isFile());
+  const bool targetExists = targetInfo.exists() || targetInfo.isSymLink();
+  const bool targetKindSafe =
+      !targetExists || (targetInfo.isFile() && !targetInfo.isSymLink());
+  if (!m_path.isEmpty()) {
+#ifdef Q_OS_WIN
+    sameFile = std::filesystem::equivalent(path.toStdWString(),
+                                           m_path.toStdWString(), error);
+#else
+    sameFile = std::filesystem::equivalent(
+        QFile::encodeName(path).constData(),
+        QFile::encodeName(m_path).constData(), error);
+#endif
+  }
+  const bool identityVerified =
+      !error || (sourceIdentityAvailable && !targetExists &&
+                 error == std::errc::no_such_file_or_directory);
+  if ((!m_path.isEmpty() && QFileInfo(path).absoluteFilePath() ==
+                                QFileInfo(m_path).absoluteFilePath()) ||
+      sameFile || !sourceIdentityAvailable || !targetKindSafe ||
+      !identityVerified) {
+    reject(tr("Save a Copy cannot overwrite the editable document or an unverified file alias"));
+    return;
+  }
+  m_copyRequest = ++m_nextCopyRequest;
+  m_copyPath = targetInfo.absoluteFilePath();
+  m_copyOutputStateUnknown = false;
+  m_error.clear();
+  const auto request = m_copyRequest;
+  const auto epoch = m_epoch;
+  emit changed();
+  QMetaObject::invokeMethod(
+      m_engine, [this, path = m_copyPath, epoch, request] {
+        m_engine->saveCopy(path, epoch, request);
+      });
+  QTimer::singleShot(
+      30000, this,
+      [this, epoch, request,
+       target = QUrl::fromLocalFile(m_copyPath)] {
+        if (epoch != m_epoch || m_copyRequest != request)
+          return;
+        m_copyRequest = 0;
+        m_copyOutputStateUnknown = true;
+        m_ready = false;
+        m_recoveryRequired = m_dirty;
+        m_lifecycle = TimedOut;
+        m_error = tr(
+            "Save a Copy confirmation timed out; output file state is unknown");
+        emit changed();
+        emit savedCopy(false, target);
+      });
+}
+
 void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   const auto reject = [this, target=url](const QString &error) {
     m_error = error; emit changed(); emit exportedPdf(false, target);
   };
-  if (exportPending() || savePending() || literalReplacePending()) return;
+  if (exportPending() || savePending() || copyPending() ||
+      literalReplacePending())
+    return;
   if (textToTablePending()) {
     reject(tr("Wait for Text to Table to finish before PDF export"));
     return;
@@ -7643,7 +7799,8 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   });
 }
 void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch) {
-  if (savePending() || exportPending() || literalReplacePending())
+  if (savePending() || copyPending() || exportPending() ||
+      literalReplacePending())
     return; // Do not interrupt another request's confirmation.
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");
@@ -7727,7 +7884,8 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
   emit saved(false);
 }
 void DocumentSession::save(const QUrl &url) {
-  if (savePending() || exportPending() || literalReplacePending())
+  if (savePending() || copyPending() || exportPending() ||
+      literalReplacePending())
     return;
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");

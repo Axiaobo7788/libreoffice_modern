@@ -6780,6 +6780,293 @@ private slots:
     QTRY_COMPARE(window->findChildren<QObject *>("pdfExportDialog").size(),0);
   }
 
+  void classicSaveCopyWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Save Copy UI source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+    QVERIFY(!sourceBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *action = commands->get("file.saveCopy");
+    QVERIFY(document && chrome && action && action->enabled);
+    QCOMPARE(action->uno, QString(".uno:SaveACopy"));
+    QCOMPARE(action->label, QString("Save a Copy..."));
+    QVERIFY(action->shortcut.isEmpty());
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QSignalSpy copied(session.get(), &lm::DocumentSession::savedCopy);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QPointer<QObject> picker;
+    const auto currentPicker = [&]() -> QObject * {
+      return window->property("saveCopyDialog").value<QObject *>();
+    };
+    const auto typeFileName = [&](QQuickItem *field, const QString &name) {
+      field->forceActiveFocus();
+      QTRY_VERIFY(field->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(name);
+      QTest::keyClick(field->window(), Qt::Key_A, Qt::ControlModifier);
+      QTest::keyClick(field->window(), Qt::Key_V, Qt::ControlModifier);
+      QTRY_COMPARE(field->property("text").toString(), name);
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-save-copy-failure");
+      if (auto *dialog = currentPicker())
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+      QCoreApplication::processEvents();
+    });
+
+    // Preserve the generated official reference and prove that the display
+    // mapping connects the original Writer row at its original order.
+    const auto menus = scriptVariant(chrome->property("menus")).toList();
+    int fileMenuIndex = -1;
+    QVariantList fileItems;
+    for (int i = 0; i < menus.size(); ++i) {
+      const auto menu = menus[i].toMap();
+      if (menu.value("uno").toString() == ".uno:PickList") {
+        fileMenuIndex = i;
+        fileItems = menu.value("children").toList();
+        break;
+      }
+    }
+    QVERIFY(fileMenuIndex >= 0);
+    int officialIndex = -1;
+    for (int i = 0; i < fileItems.size(); ++i) {
+      const auto item = fileItems[i].toMap();
+      if (item.value("uno").toString() == ".uno:SaveACopy") {
+        officialIndex = i;
+        QCOMPARE(item.value("order").toInt(), 15);
+        QCOMPARE(item.value("label").toString(), QString("Save a Copy..."));
+        QCOMPARE(item.value("attributes").toMap().value("style").toString(),
+                 QString("text"));
+        break;
+      }
+    }
+    QVERIFY(officialIndex >= 0);
+    auto *fileMenu = findItem(QString("classic-menu-%1").arg(fileMenuIndex));
+    QVERIFY(fileMenu);
+    pressRenderedButton(fileMenu);
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    const auto mappedItems =
+        scriptVariant(chrome->property("currentItems")).toList();
+    int mappedIndex = -1;
+    for (int i = 0; i < mappedItems.size(); ++i) {
+      const auto item = mappedItems[i].toMap();
+      if (item.value("uno").toString() == ".uno:SaveACopy") {
+        mappedIndex = i;
+        QCOMPARE(item.value("registryId").toString(),
+                 QString("file.saveCopy"));
+        QCOMPARE(item.value("order").toInt(), 15);
+        QCOMPARE(item.value("attributes").toMap().value("style").toString(),
+                 QString("text"));
+        break;
+      }
+    }
+    QVERIFY(mappedIndex >= 0);
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                      Q_ARG(int, mappedIndex),
+                                      Q_ARG(int, 0)));
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.saveCopy")) &&
+                entry->isVisible() && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Save a Copy..."));
+    capture("classic-save-copy-menu");
+
+    // Mouse activation opens a dedicated ODT-only SaveFile dialog. Escape is
+    // a real cancellation path and must restore document focus without a
+    // receipt or file write.
+    pressRenderedButton(entry);
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QVERIFY(!window->property("saveAsDialog").value<QObject *>() &&
+            !window->property("pdfExportDialog").value<QObject *>());
+    QCOMPARE(picker->objectName(), QString("saveCopyDialog"));
+    QCOMPARE(picker->property("title").toString(), QString("Save a Copy"));
+    QCOMPARE(picker->property("fileMode").toInt(), 2);
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{"OpenDocument Text (*.odt)"});
+    QCOMPARE(picker->property("defaultSuffix").toString(), QString("odt"));
+    QQuickItem *filename = nullptr;
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QCOMPARE(filename->window(), window);
+    filename->forceActiveFocus();
+    QTRY_VERIFY(filename->hasActiveFocus());
+    auto *saveButton =
+        standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(saveButton);
+    accessible = QAccessible::queryAccessibleInterface(saveButton);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             saveButton->property("text").toString());
+    auto *cancelButton =
+        standardRoleButton(filename->window()->contentItem(), 1);
+    QVERIFY(cancelButton);
+    accessible = QAccessible::queryAccessibleInterface(cancelButton);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             cancelButton->property("text").toString());
+    const auto defaultTarget =
+        temporary.path() + "/Save Copy UI source 中文-copy.odt";
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(copied.isEmpty() && saved.isEmpty());
+    QVERIFY(!QFile::exists(defaultTarget));
+    QCOMPARE(bytes(source), sourceBytes);
+
+    // Copy unsaved content through the actual keyboard menu and public picker
+    // controls. Explicit editor input is the tested boundary; this does not
+    // rely on Qt 6.11's known post-Ready selectedFile preselection behavior.
+    session->paste(" Save a Copy UI edit 中文");
+    QTRY_VERIFY(session->dirty());
+    const auto editableUrl = session->documentUrl();
+    const auto editableTitle = session->title();
+    const auto editableEpoch = session->documentEpoch();
+    pressRenderedButton(fileMenu);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    menuList->setProperty("currentIndex", mappedIndex);
+    QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                      Q_ARG(int, mappedIndex),
+                                      Q_ARG(int, 0)));
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    auto *palette = window->findChild<QObject *>("commandPalette");
+    auto *openDocumentDialog =
+        window->findChild<QObject *>("openDocumentDialog");
+    QVERIFY(palette && openDocumentDialog);
+    QTest::keyClick(window, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_P,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(picker->property("visible").toBool());
+    QVERIFY(!openDocumentDialog->property("visible").toBool());
+    QVERIFY(!palette->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    const auto target = temporary.path() + "/Save Copy keyboard 中文.odt";
+    typeFileName(filename, QFileInfo(target).fileName());
+    // Return commits the explicitly typed editor value without accepting the
+    // dialog. The actual Save button remains a separate keyboard action.
+    QTest::keyClick(filename->window(), Qt::Key_Return);
+    QTRY_COMPARE(picker->property("selectedFile").toUrl(),
+                 QUrl::fromLocalFile(target));
+    QVERIFY(copied.isEmpty());
+    QTRY_VERIFY((saveButton = standardRoleButton(
+                     filename->window()->contentItem(), 0)));
+    for (int i = 0; i < 8 && !saveButton->hasActiveFocus(); ++i)
+      QTest::keyClick(filename->window(), Qt::Key_Tab);
+    QTRY_VERIFY(saveButton->hasActiveFocus());
+    capture("classic-save-copy-picker", true, filename->window());
+    QTest::keyClick(filename->window(), Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 1, 10000);
+    QVERIFY(copied.last()[0].toBool());
+    QTRY_COMPARE(window->property("copyNotice").toString(),
+                 QString("Copy saved. Unsaved edits remain in the editable document."));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(window->property("copyNotice").toString(),
+                 QString::fromUtf8("副本已保存。可编辑文档仍有未保存的修改。"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(window->property("copyNotice").toString(),
+                 QString("Copy saved. Unsaved edits remain in the editable document."));
+    QCOMPARE(copied.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QVERIFY(bytes(target).startsWith("PK"));
+    QCOMPARE(session->documentUrl(), editableUrl);
+    QCOMPARE(session->title(), editableTitle);
+    QCOMPARE(session->documentEpoch(), editableEpoch);
+    QVERIFY(session->dirty() && !session->copyPending());
+    QVERIFY(saved.isEmpty());
+    QCOMPARE(bytes(source), sourceBytes);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // A picker is scoped to the document epoch. Commit a distinct editor
+    // value, replace the document, and prove no stale target is written.
+    QVERIFY(commands->trigger("file.saveCopy"));
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    const auto staleTarget = temporary.path() + "/stale copy 中文.odt";
+    typeFileName(filename, QFileInfo(staleTarget).fileName());
+    QTest::keyClick(filename->window(), Qt::Key_Return);
+    QTRY_COMPARE(picker->property("selectedFile").toUrl(),
+                 QUrl::fromLocalFile(staleTarget));
+    const auto replacement = temporary.path() + "/Save Copy replacement.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        replacement));
+    session->open(QUrl::fromLocalFile(replacement), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->documentEpoch() != editableEpoch);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(copied.size(), 1);
+    QVERIFY(!QFile::exists(staleTarget));
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // Save a Copy remains available for a read-only Writer document and
+    // preserves its identity, bytes, readonly state, and clean state.
+    const auto readonly = temporary.path() + "/Read only Save Copy 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly formatting.odt"),
+                        readonly));
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(action->enabled && !session->dirty());
+    const auto readonlyUrl = session->documentUrl();
+    pressRenderedButton(fileMenu);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.saveCopy")) &&
+                entry->isVisible() && entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    pressRenderedButton(entry);
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    const auto readonlyTarget =
+        temporary.path() + "/readonly Save Copy result 中文.odt";
+    typeFileName(filename, QFileInfo(readonlyTarget).fileName());
+    QTRY_VERIFY((saveButton = standardRoleButton(
+                     filename->window()->contentItem(), 0)));
+    pressRenderedButton(saveButton);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 2, 10000);
+    QVERIFY(copied.last()[0].toBool());
+    QCOMPARE(copied.last()[1].toUrl(), QUrl::fromLocalFile(readonlyTarget));
+    QVERIFY(bytes(readonlyTarget).startsWith("PK"));
+    QCOMPARE(session->documentUrl(), readonlyUrl);
+    QVERIFY(session->readOnly() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QVERIFY(saved.isEmpty());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    session->close();
+    QTRY_VERIFY(!session->ready());
+    QVERIFY(!action->enabled);
+    QTRY_VERIFY(currentPicker() == nullptr);
+    QTRY_COMPARE(window->findChildren<QObject *>("saveCopyDialog").size(), 0);
+  }
+
   void classicSaveAsPickerWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900);
     window->setProperty("designMode", false); window->setProperty("scaleMode", false);
