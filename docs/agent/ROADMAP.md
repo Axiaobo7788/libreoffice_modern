@@ -38,7 +38,7 @@ flowchart TD
     Find["DONE: literal Find + current-match Replace + Replace All bounded machine v1 / Advanced Search DEFERRED"]
     TableManagement["IN PROGRESS: 单层选择 + Tab Table/Text双向转换 bounded v1 DONE / Merge与高级上下文PARKED"]
     TableFormatting["IN PROGRESS: Split Cells + Borders + Background + Vertical Alignment bounded v1 DONE / sizing-number format-protection-pagination PARKED"]
-    SortWorkflows["IN PROGRESS: Table/Tools Sort official-native contract preflight READY"]
+    SortWorkflows["DONE: Table/Tools first-key selection Sort bounded v1 / advanced options DEFERRED"]
     Notes["IN PROGRESS: Notes/Bookmark/Hyperlink/页码Reference普通v1 + Bookmark Go To/Delete bounded v1 DONE / rename-protection PARTIAL"]
     Review["IN PROGRESS: Comments基础管理 + Track Changes决定/移至下一条/显示切换v1 DONE / edit-reply-resolve-record PARKED"]
     PageStructure["IN PROGRESS: 三字段v1 DONE / Header-Footer、Navigator、Page orientation PARKED"]
@@ -141,7 +141,8 @@ flowchart TD
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image,Table,ImageWrap,Find,FormatTransfer,ContentImport done;
-    class Ui,Commands,Formatting,ViewAids,Clipboard,Language,TocManage,Sections,Lifecycle,PageBreak,TableManagement,TableFormatting,SortWorkflows,Notes,Review,PageStructure,Interaction,A11y,Reviewer,Dev,Daily active;
+    class Ui,Commands,Formatting,ViewAids,Clipboard,Language,TocManage,Sections,Lifecycle,PageBreak,TableManagement,TableFormatting,Notes,Review,PageStructure,Interaction,A11y,Reviewer,Dev,Daily active;
+    class SortWorkflows done;
     class FullA11y,Runtime,Human,ImageAnchor,ParagraphLayout blocked;
     class Platforms,Baseline,Release,Advanced planned;
 ```

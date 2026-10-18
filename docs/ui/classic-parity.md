@@ -2175,3 +2175,34 @@ remote/non-ODT target 与 power-loss atomicity 仍 **NOT VERIFIED**。系统 Qt 
 system locale，在 English application locale 中仍可见中文“保存/取消”，记为既有
 P2 mixed-locale 边界，不扩展本保存安全 Feature。文件安全与 copy workflow
 bounded machine milestone 已达到 v1 出口；完整 Writer/Classic 继续 **PARTIAL**。
+
+### Writer selection Sort — bounded first-key v1（2026-10-19）
+
+应用 source `f67f5065cf0559b02789016de014fe0d667e3ac3` 将官方 Writer 25.8.3.2
+`Tools > Sort...`（`.uno:SortDialog`）和 `Table > Sort...`（`.uno:TableSort`）连接到
+`writer.sortSelection` / `writer.tableSort`。两个入口使用相同的 typed application API，
+但分别要求真实普通文本选区或单层 table selection；raw UNO 不可从 CommandRegistry 绕过。
+
+prepare 阶段在 helper 内捕获 bounded native selection SHA-256/UTF-8 length，并在执行前重验
+document epoch、text/table context generation、single-use ticket、A11y paragraph/caret/selection、
+readonly、graphic context、redline catalogue 和 selection digest。执行阶段只接受固定版本实际暴露的
+`SortDialog` identity/control contract：ascending 使用官方默认，descending 必须先发送 `down1`
+change 并观察 native `checked=true` update 后才发送 OK。成功需要 dialog close 及 exact native
+Undo `+1` / Redo `0`；safe no-op 恢复原 dirty/history，timeout、malformed/late/helper loss 或不确定
+mutation 隔离当前 epoch 并保留未保存状态。
+
+Qt 对话框只呈现官方默认的 first-key alphanumeric、case-insensitive 升序/降序切片，明确标记
+Advanced Sort 未实现。原两个 Classic 菜单、mouse/keyboard/Return/Escape、focus restore、
+Accessible、readonly disabled、selection invalidation 及 en/zh_CN runtime translation 均有实际
+QML workflow。exact-source Logic **67/67**、Table **44/44**、text/table asc/desc ODF **6/6**、
+DPR1/DPR2 各 **3/3**、Shared Core Smoke **VERIFIED**；同内容注册 strong gate **25/26**，唯一
+失败为既有 `classicSaveAsPickerWorkflow()`（PARKED/HUMAN），新 Sort 在完整 Design Lab PASS。
+证据索引 `.local/sort-feature-2026-10-19/exact-f67f506/verification.json`，SHA256
+`a4aaa2baff5e1bc1be53c28b161750f7a0e7fe17ce9d8a513ccaa9e1b4662243`。exact-source 完整 DPR1
+为 **148/149**、689 captures（唯一失败是已知 Save As picker），qualified DPR2 为
+**148/148**、688 captures；两份 report 的 `qmlWarnings` 均为空。
+
+早期 probe 证明 descending 若不等待 native checked 回执会按 ascending 执行，该失败继续保留。
+Text-to-Table 后立即复用 transient table geometry 的边界记为 **DEFERRED P2**；稳定重开表格与原
+Select Table 路径通过。多 key、numeric/locale/custom separator、保护/复杂上下文与完整官方
+Advanced dialog 均 **DEFERRED / NOT RUN**。完整 Writer/Classic 继续 **PARTIAL**。

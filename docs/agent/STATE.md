@@ -22,40 +22,25 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`3e3194dc1b5bcb29f0cde67ef9771315ac3fd52d`；helper 生命周期安全提交为
-`ed3927d761f3bca7b767942e83e1ee5e91125edc`。应用现提供 ODT-only typed
-`saveCopy(url, expectedEpoch)` 和 `file.saveCopy`：使用 LibreOffice 25.8.3.2 non-owning
-store-to-copy，不改变当前 URL/title、dirty acknowledgement、edit generation 或 Undo/Redo。
-session/worker 双层 filesystem identity guard 拒绝当前路径、等价路径、symlink 和 hard-link alias；
-request/epoch/target、stale/late、timeout、disconnect、helper crash/restart 与 output-state-unknown
-边界均已闭合。普通已存在 target 的 overwrite 确认由 public Qt FileDialog 所有。
+最新验证应用 source：`f67f5065cf0559b02789016de014fe0d667e3ac3`；helper 生命周期安全提交仍为
+`ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer text/table selection
+Sort bounded common v1：typed preparation/operation API 只在当前可写、无 redline 的真实 native
+selection 上开放，使用 private selection digest、epoch/context/single-use ticket 和 exact history
+确认；ascending/descending 均由固定 25.8.3.2 `SortDialog` 实际 callback 驱动。原 Tools/Table
+Classic 入口、focus/Accessible、readonly、dirty、Undo/Redo、save/reopen 和 helper recovery 已闭合。
 
-可写 dirty 与 readonly 源文档的副本均通过独立 reopen 和 ODF semantic oracle；原文档身份、
-dirty 与 history 保持不变。官方 File order 15 / `style="text"` 的 `.uno:SaveACopy` 仅作为
-Classic 身份，raw dispatch 被拒绝。Writer Formatting **123/123**、Foundation Safety **23/23**、
-Shared Core Smoke **11/11**；注册 strong gate **25/26**，唯一失败为未改动且长期
-PARKED/HUMAN 的 `classicSaveAsPickerWorkflow()`。定向 Classic DPR1/DPR2 各 **3/3**，
-DPR2 两张 2880×1800 截图且零 QML warning。
+exact-source Logic **67/67**、Table **44/44**、Sort ODF **6/6**、DPR1/DPR2 各 **3/3**、
+Shared Core Smoke **VERIFIED**；同内容注册 strong gate **25/26**，唯一失败仍是长期
+PARKED/HUMAN 的 `classicSaveAsPickerWorkflow()`。新 Sort 在完整 Design Lab PASS；exact-source
+完整 DPR1 为 **148/149**、689 captures（只有该既有失败），排除该用例的 qualified
+DPR2 为 **148/148**、688 captures，两份 report 的 `qmlWarnings` 均为空。raw runtime
+`libcurl` version warning 与 cleanup warning 仍保留，不宣称 warning-free。
 
-exact-source publisher DPR1 为 **147/148**、682 captures：`classicSaveCopyWorkflow()` PASS，
-唯一失败仍为相同 Save As picker；report `qmlWarnings` 为空，但 raw 输出有一次已登记
-`DelegateModel::cancel` warning。首个 publisher 运行因未传 manifest-bound runtime 在
-`runtimeQtTranslationWorkflow()` 失败，已保留且不计产品结果；正确 runtime 的严格 publisher
-仍因一项已知失败拒绝生成 manifest，没有把本地截图冒充远端发布。产品 evidence：
-`.local/save-a-copy-preflight-2026-10-18/verification.json`（SHA256
-`fe48c5887f40217f58e4051e9e4939d56362dc791b52a23c3b49a1050deef343`）、
-`.local/save-copy-v1/strong-gate-working-2026-10-18/run/`、
-`.local/save-copy-v1/dpr2-targeted-short-runtime-2026-10-18T2250/` 与
-`.local/ui-evidence/3e3194dc1b5b-yu4jf6hx/`。TOCTOU/symlink swap、加密/签名/密码、
-remote/non-ODT 与 power-loss atomicity **NOT VERIFIED**。系统 Qt 标准按钮的 mixed-locale
-表现为既有 P2/DEFERRED。完整 Writer/Classic 继续 **PARTIAL**；远端 exact-head CI 在 push 前
+最新验证记录：
+`.local/sort-feature-2026-10-19/exact-f67f506/verification.json`（SHA256
+`a4aaa2baff5e1bc1be53c28b161750f7a0e7fe17ce9d8a513ccaa9e1b4662243`）。Advanced Sort、
+复杂/保护上下文及完整 Classic/Writer 继续 **PARTIAL / DEFERRED**；远端 exact-head CI 在 push 前
 **NOT RUN**。
-
-最新验证记录：`.local/save-copy-v1/exact-3e3194d/verification.json`（SHA256
-`92670af38eece7dd2b2f83478f857a74b737b7ffd137665fc8b235d346d33a99`）。该索引还绑定
-qualified DPR2 **147/147**、681 captures；唯一排除函数由完整 DPR1 的同一
-Save As 失败覆盖。DPR2 raw cleanup 仍记录 7 个 engine-destruction pending items，
-report `qmlWarnings` 为空；这不宣称 warning-free。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -428,15 +413,33 @@ Save As post-Ready 预选失效仍 **PARKED/HUMAN**，不由本 Feature 的 pick
 固定 Reviewer 对本 Milestone 的独立复核为 **REVIEW_PENDING**；机器出口由 Git、官方来源、
 runtime/tests 与受控截图支持，该待审项不阻塞独立排序 READY。
 
-Strategic Review：最近一个 Product Batch 增加了 Text↔Table exact-Tab 双向转换和 ODT Save a Copy
-两项真实能力，并用 current-cell Formula 的 native history 负证据阻止了不安全表面接入。继续在
-file-copy 高级边界做 90→95 的收益低于新的编辑能力 0→70；当前高价值 READY 重新排序为官方
-Writer 的 **Sort workflows native contract preflight**：先分别核对 Table > Sort 与 Tools > Sort 的
-25.8.3.2 参数、当前 context、history、readonly 与保存契约，再决定能否形成 typed common slice，
-不从两个菜单的同名标签猜测通用参数。该 preflight 是新的 Active Milestone 第一项
-machine-actionable READY；若 public LOK 只暴露不可拥有的 native dialog，则精确 PARKED 后转下一能力。
+**刚完成 Feature：Writer selection Sort bounded common v1 DONE。** 应用 source
+`f67f5065cf0559b02789016de014fe0d667e3ac3` 连接原 `Tools > Sort...` 与
+`Table > Sort...`，使用 typed preparation/operation API、private native selection digest、
+epoch/context/single-use ticket、readonly/redline/history 与 helper quarantine；QML 只暴露与官方
+25.8.3.2 默认一致的 first-key alphanumeric、case-insensitive 升序/降序切片，不把 Advanced Sort
+冒充完成。text paragraphs 与 table rows 四种升降序均通过真实 Undo/Redo、dirty、save/reopen 和
+ODF 语义 oracle；raw UNO 不能绕过 typed API。
 
-**当前 Active Milestone：Writer sorting workflows become genuinely usable（official/native contract preflight READY）。**
+exact-source Feature gate：Logic **67/67**、Table **44/44**、Sort ODF **6/6**、DPR1/DPR2
+Classic workflow 各 **3/3**、Shared Core Smoke **VERIFIED**。同内容 candidate 注册 strong gate
+为 **25/26**，唯一失败仍是未改动的 `classicSaveAsPickerWorkflow()` post-Ready selectedFile
+不一致（**PARKED/HUMAN**）；新 Sort workflow 在完整 Design Lab **PASS**。ignored 索引为
+`.local/sort-feature-2026-10-19/exact-f67f506/verification.json`（SHA256
+`a4aaa2baff5e1bc1be53c28b161750f7a0e7fe17ce9d8a513ccaa9e1b4662243`）。早期 descending
+在 `down1` native checked 回调前发送 OK 的失败保留为 negative evidence；实现等待实际
+`checked=true` 后再确认。Text-to-Table 后立即建立 table selection 的短暂 geometry 边界记为
+**DEFERRED P2**，稳定重开表格与原 Select Table 路径已通过，不扩展本 v1。完整多 key、numeric、
+locale/custom separator 与官方 Advanced dialog 继续 **DEFERRED / NOT RUN**。
+
+Strategic Review：最近一批真实增加 Text↔Table、Save a Copy 和 text/table selection Sort；没有把
+current-cell Formula、paragraph layout 或 Save As 的原生负证据用 UI 掩盖。继续深化 Sort 70→95
+的收益低于新的 0→70 能力。下一最高 machine-actionable READY 是官方
+`Tools > Word Count...`：复用已有可信 `.uno:StateWordCount` 文档/选区状态，但先以固定
+25.8.3.2 source、真实 JSDialog/runtime callback 核对 counts identity、selection/current document、
+readonly、dirty/history、epoch/helper 与关闭生命周期；不得从 status string 自行解析或猜造完整统计。
+
+**当前 Active Milestone：Writer document statistics become genuinely usable（Word Count dialog native contract preflight READY）。**
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

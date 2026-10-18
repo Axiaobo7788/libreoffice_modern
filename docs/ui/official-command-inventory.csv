@@ -512,7 +512,7 @@ menu,/.uno:TableMenu/.uno:TableConvertMenu,0,menuitem,.uno:ConvertTextToTable,Te
 menu,/.uno:TableMenu/.uno:TableConvertMenu,1,menuitem,.uno:ConvertTableToText,Table to Text...,True,writer.tableToText,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ConvertTableToText""}"
 menu,/.uno:TableMenu,21,menu,.uno:TableConvertMenu,Convert,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableConvertMenu""}"
 menu,/.uno:TableMenu,22,menuitem,.uno:InsertFormula,Edit Formula,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFormula""}"
-menu,/.uno:TableMenu,23,menuitem,.uno:TableSort,Sort...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableSort""}"
+menu,/.uno:TableMenu,23,menuitem,.uno:TableSort,Sort...,True,writer.tableSort,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableSort""}"
 menu,/.uno:TableMenu,24,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:TableMenu,25,menuitem,.uno:TableDialog,Table Properties...,True,writer.tableProperties,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableDialog""}"
 menu,,6,menu,.uno:TableMenu,Table,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TableMenu""}"
@@ -618,7 +618,7 @@ menu,/.uno:ToolsMenu/.uno:ProtectMenu,0,menuitem,.uno:ProtectFields,Protect Fiel
 menu,/.uno:ToolsMenu/.uno:ProtectMenu,1,menuitem,.uno:ProtectBookmarks,Protect Bookmarks,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ProtectBookmarks""}"
 menu,/.uno:ToolsMenu,26,menu,.uno:ProtectMenu,Protect Document,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ProtectMenu""}"
 menu,/.uno:ToolsMenu,27,menuitem,.uno:CalculateSel,Calculate,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CalculateSel"", ""style"": ""text""}"
-menu,/.uno:ToolsMenu,28,menuitem,.uno:SortDialog,Sort...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SortDialog"", ""style"": ""text""}"
+menu,/.uno:ToolsMenu,28,menuitem,.uno:SortDialog,Sort...,True,writer.sortSelection,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SortDialog"", ""style"": ""text""}"
 menu,/.uno:ToolsMenu,29,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ToolsMenu/.uno:MacrosMenu,0,menuitem,.uno:MacroManager,Macro Manager...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MacroManager""}"
 menu,/.uno:ToolsMenu/.uno:MacrosMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
