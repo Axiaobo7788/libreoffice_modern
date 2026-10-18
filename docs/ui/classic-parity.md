@@ -2270,5 +2270,6 @@ state，也未发布 `.uno:StateAccessibilityCheck` issue count，相关 command
 `dc:description` 与重复 `meta:keyword`、readonly 查看/拒绝写入、stale/late、helper kill/restart 和 pending
 期间保存拒绝。原 Classic mouse/keyboard/Ctrl+Enter/focus/Accessible、English/zh_CN 热切换以及 DPR1/DPR2
 实际截图各 **3/3**；report 零 QML warning。内容等同 strong gate 的 25 个非 Design Lab suite 全通过；
-Design Lab 独立完成 **150/151**，唯一失败仍是已登记的 Save As picker。完整原生 tabs/custom properties、
+exact-source 完整 DPR2 Design Lab 又完成 **150/151**、696 captures，唯一失败仍是已登记的 Save As picker，
+report 零 QML warning。完整原生 tabs/custom properties、
 Title/Subject 写入与 pixel parity 为 **PARTIAL / PARKED / NOT RUN**，本 v1 不代表完整 Properties。

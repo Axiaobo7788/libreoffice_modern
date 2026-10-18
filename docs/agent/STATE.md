@@ -36,13 +36,14 @@ Hardening 通过；完整 Design Lab 在旧 480 秒聚合 watchdog 下仍在推�
 **150/151**，唯一失败是长期 PARKED/HUMAN Save As picker。watchdog 只提高到 600 秒，未改变任何产品请求
 deadline、断言、resource lock 或环境。commit 后 exact-source Logic **4/4**、真实 Writer **3/3**、
 DPR1/DPR2 UI 各 **3/3**，两档 report 均零 QML warning；实际截图已检查无裁剪/溢出并验证运行时
-English/zh_CN 与 readonly。helper-kill 路径仍保留 resource-shutdown warning，首次缺少 runtime 的无效定向
-运行、cached EditDoc race 和并发 gate 的一次 TOC initial-ready 失败均保留为 negative evidence，不宣称
-warning-free。
+English/zh_CN 与 readonly。exact-source 完整 DPR2 又以 **150/151**、696 captures 完成，唯一失败仍是
+同一 Save As picker，report 零 QML warning。helper-kill 路径仍保留 resource-shutdown warning，首次缺少
+runtime 的无效定向运行、cached EditDoc race 和并发 gate 的一次 TOC initial-ready 失败均保留为 negative
+evidence，不宣称 warning-free。
 
 最新验证记录：
 `.local/document-properties-feature-2026-10-19/exact-7012036/verification.json`（SHA256
-`6048fa7b586787ed65998638031fe030b0388d95cdf45408c52f97323e6d9faa`）。Title/Subject/custom properties、
+`eac4f1fbfc39b44684b9b50387f1b4addd482ab412be7e5287058be305f560a2`）。Title/Subject/custom properties、
 完整原生 tabs、任意 metadata 和 Classic pixel parity 继续 **PARTIAL / PARKED / NOT RUN**；远端
 exact-head CI 在 push 前 **NOT RUN**。
 
