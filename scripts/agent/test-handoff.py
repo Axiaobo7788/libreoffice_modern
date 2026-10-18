@@ -88,8 +88,11 @@ class EvidenceTests(unittest.TestCase):
         }
 
     def test_strong_gate_schema_two_without_legacy_ctest_key(self):
-        result = self.check(self.schema_two(), expected='VERIFIED')
+        data = self.schema_two()
+        data['validationRegistrationHead'] = 'b' * 40
+        result = self.check(data, expected='VERIFIED')
         self.assertEqual(result['checkedScreenshotHashes'], 462)
+        self.assertEqual(result['validationRegistrationHead'], 'b' * 40)
 
     def test_strong_gate_schema_two_rejects_failed_ctest(self):
         data = self.schema_two()
@@ -757,6 +760,20 @@ class ApplicationIdentityTests(unittest.TestCase):
         ):
             changed = text.replace(before, after).replace('TIMEOUT 900', 'TIMEOUT 1080')
             self.assertFalse(audit.formatting_timeout_only(text, changed))
+        for fake in (
+            ('set(example "add_test(NAME ghost COMMAND noop)")\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('not_add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'my_set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES '
+             'ENVIRONMENT "MODE=safe TIMEOUT 10 ")\n'),
+        ):
+            with self.subTest(fake=fake.splitlines()[0]):
+                self.assertFalse(audit.formatting_timeout_only(
+                    fake, fake.replace('10', '20')))
         with_serial = text.replace('TIMEOUT 900', 'TIMEOUT 1080 RUN_SERIAL TRUE')
         self.assertFalse(audit.formatting_timeout_only(text, with_serial))
 

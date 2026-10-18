@@ -141,39 +141,44 @@ def theme_labels_only(old, new):
         return False
 
 
-def formatting_timeout_only(old, new):
-    # Historical name retained for callers.  This exception classifies only a
-    # real comment/watchdog diff for already registered CTest entries.
+def registered_timeout_changes(old, new):
+    """Return changed registered CTest names, or None for any unsafe shape."""
     if old == new:
-        return False
+        return None
 
-    blocks = re.compile(
-        r'set_tests_properties\(\s*([^()]*?)\s+PROPERTIES\s+([^()]*)\)',
-        re.DOTALL)
-    timeout = re.compile(r'(?<!\S)TIMEOUT\s+(\d+)(?!\S)')
+    registration = re.compile(
+        r'^[ \t]*add_test\([ \t]*NAME[ \t]+'
+        r'([A-Za-z0-9_.+${}-]+)[ \t]+COMMAND(?=[ \t])', re.M)
+    watchdog = re.compile(
+        r'^(?P<prefix>[ \t]*set_tests_properties\([ \t]*'
+        r'(?P<targets>[A-Za-z0-9_.+${}-]+(?:[ \t]+[A-Za-z0-9_.+${}-]+)*)'
+        r'[ \t]+PROPERTIES[ \t]+TIMEOUT[ \t]+)'
+        r'(?P<value>[0-9]+)'
+        r'(?P<suffix>(?:[ \t]+[^()\r\n]*)?\)[ \t]*(?:#[^\r\n]*)?)'
+        r'(?P<ending>\r?\n|$)', re.M)
 
     def normalize(text):
-        text = re.sub(r'^\s*#.*(?:\n|$)', '', text, flags=re.M)
-        registered = set(re.findall(
-            r'add_test\(\s*NAME\s+([^\s)]+)', text))
+        # This is intentionally narrower than a CMake parser. Multiline quoted
+        # or bracket arguments could hide command-looking text, so fail closed.
+        if re.search(r'\[(=*)\[', text):
+            raise ValueError('CMake bracket argument is outside the narrow watchdog grammar')
+        for line in text.splitlines():
+            if len(re.findall(r'(?<!\\)"', line)) % 2:
+                raise ValueError('Multiline CMake quoted argument is outside the narrow watchdog grammar')
+        text = ''.join(line for line in text.splitlines(keepends=True)
+                       if line.strip() and not line.lstrip().startswith('#'))
+        registered = set(registration.findall(text))
         watchdogs = []
 
-        def replace(block):
-            targets = tuple(block.group(1).split())
-            matches = list(timeout.finditer(block.group(2)))
-            if not matches:
-                return block.group(0)
-            if (len(matches) != 1 or not targets or
-                    any(target not in registered for target in targets)):
-                raise ValueError('Unregistered or ambiguous CTest watchdog')
-            match = matches[0]
-            watchdogs.append((targets, int(match.group(1))))
-            start = block.start(2) - block.start(0) + match.start(1)
-            end = block.start(2) - block.start(0) + match.end(1)
-            original = block.group(0)
-            return original[:start] + '<timeout>' + original[end:]
+        def replace(match):
+            targets = tuple(match.group('targets').split())
+            if not targets or any(target not in registered for target in targets):
+                raise ValueError('Unregistered CTest watchdog')
+            watchdogs.append((targets, int(match.group('value'))))
+            return (match.group('prefix') + '<timeout>' + match.group('suffix') +
+                    match.group('ending'))
 
-        normalized = blocks.sub(replace, text)
+        normalized = watchdog.sub(replace, text)
         if not watchdogs:
             raise ValueError('No registered CTest watchdog')
         return normalized, watchdogs
@@ -182,11 +187,22 @@ def formatting_timeout_only(old, new):
         before_text, before = normalize(old)
         after_text, after = normalize(new)
     except ValueError:
-        return False
-    return (before_text == after_text and len(before) == len(after) and
-            all(old_targets == new_targets and new_timeout >= old_timeout
-                for (old_targets, old_timeout), (new_targets, new_timeout)
-                in zip(before, after)))
+        return None
+    if before_text != after_text or len(before) != len(after):
+        return None
+
+    changed = []
+    for (old_targets, old_timeout), (new_targets, new_timeout) in zip(before, after):
+        if old_targets != new_targets or new_timeout < old_timeout:
+            return None
+        if new_timeout > old_timeout:
+            changed.extend(new_targets)
+    return tuple(dict.fromkeys(changed))
+
+
+def formatting_timeout_only(old, new):
+    # Historical name retained for callers.
+    return registered_timeout_changes(old, new) is not None
 
 
 def inventory(cmake, reader):
@@ -254,9 +270,15 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             continue
         if path == 'CMakeLists.txt':
             configure = True
-            if formatting_timeout_only(old, new):
+            timeout_tests = registered_timeout_changes(old, new)
+            if timeout_tests is not None:
                 gate = max(gate, 1)
-                require('formatting-tests')
+                for test_name in timeout_tests:
+                    target = registered.get(test_name)
+                    if target not in targets:
+                        high.append(f'Cannot map CTest watchdog to Qt test target: {test_name}')
+                    else:
+                        require(target)
                 reasons.append('Only registered CTest timeout/comment changed; registration/environment unchanged')
             else:
                 high.append('Build/target/test registration or dependency discovery changed')

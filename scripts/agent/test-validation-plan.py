@@ -130,6 +130,9 @@ class PlannerTests(unittest.TestCase):
             'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
         self.assertTrue(planner.formatting_timeout_only(
             text, increased_both + '\n# Two measured watchdog increases.\n'))
+        self.assertEqual(
+            planner.registered_timeout_changes(text, increased_both),
+            ('foundation-safety', 'writer-formatting'))
 
         design = re.search(r'design-lab PROPERTIES TIMEOUT (\d+)', text)
         self.assertIsNotNone(design)
@@ -157,6 +160,26 @@ class PlannerTests(unittest.TestCase):
                     'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
                 self.assertNotEqual(increased, changed)
                 self.assertFalse(planner.formatting_timeout_only(text, increased))
+
+        for fake in (
+            ('set(example "add_test(NAME ghost COMMAND noop)")\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('not_add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'my_set_tests_properties(ghost PROPERTIES TIMEOUT 10)\n'),
+            ('add_test(NAME ghost COMMAND noop)\n'
+             'set_tests_properties(ghost PROPERTIES '
+             'ENVIRONMENT "MODE=safe TIMEOUT 10 ")\n'),
+        ):
+            with self.subTest(fake=fake.splitlines()[0]):
+                self.assertFalse(planner.formatting_timeout_only(
+                    fake, fake.replace('10', '20')))
+
+        actual = planner.plan(ROOT, '4ce3696', '09aa8cb')
+        actual_required = {item['target'] for item in actual['requiredTests']}
+        self.assertIn('foundation-tests', actual_required)
+        self.assertNotIn('formatting-tests', actual_required)
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
