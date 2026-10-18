@@ -2120,3 +2120,26 @@ bounded dialog 的大小写／解释文案不对称，但证据不足以判定 p
 下一 READY 是 current-cell table formula
 `.uno:InsertFormula` native runtime contract preflight，不从 Formula Object、UI label 或静态 catalogue
 推测当前公式值。
+
+### Current-cell Table Formula — native history PARKED（2026-10-18）
+
+官方 `libreoffice-25.8.3.2` 定义 `.uno:InsertFormula` 的 `Formula:string` 参数；VCL formula bar
+会 trim ASCII space 并移除至多一个前导 `=`，raw handler 本身不做该规范化。pinned runtime 对空的
+ordinary 1×1 cell 发送 body `1+2` 后真实显示 `3`、增加一条 Undo、dirty，并保存
+`table:formula="ooow:1+2"`。但一次 Undo 后，保存的 ODF 虽已移除 formula attr，却把计算结果
+`3` 保留成普通 cell text，而没有恢复原空单元格。
+
+官方源码把该负例定位到 `SwUndoTableNumFormat::UndoImpl()`：原文本 `m_aStr` 为空时，恢复旧 attr
+之后不会擦除当前计算结果。public LOK 只有通用 `postUnoCommand`；Writer command-values/state 不提供
+当前公式源码，内部 `SwXCell::setFormula()` 也进入同一 Undo path。因此应用层不能通过 A11y computed
+value、额外 Undo、sentinel 或事后清空安全修复，也不能把入口伪装成完整 Edit Formula。invalid formula
+仍会成为真实 mutation，表格外同一命令会插入 expression field，receipt 的 `success/wasModified` 也不是
+结果 authority。
+
+该 Feature 为 **NOT IMPLEMENTED / PARKED P1**。ignored native evidence：
+`.local/insert-formula-preflight-2026-10-18/summary.json`（SHA256
+`fc9a45dc9f3156c11e3b9fdb80c611a1f080a1d5add172bfc22a392149072631`）和
+`odf-oracle.json`（SHA256
+`077b055bf458af53be2e6cdb7288e475f0ad2ce93dc8d5d26efe5eb2966b1f57`）；清单 63/63
+哈希通过。待 manifest-bound Core 修复 empty-string Undo，或 public LOK 提供具有正确 history 的原子
+current-cell formula API 后，再验证 set→Undo→Redo、dirty、save/reopen、readonly、stale/late/helper。

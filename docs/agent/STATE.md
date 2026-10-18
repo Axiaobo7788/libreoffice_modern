@@ -427,7 +427,7 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer table/text conversion becomes genuinely usable（bounded common v1 DONE / complete PARTIAL）。**
+**Active Milestone：Writer file safety and copy workflows become genuinely usable（Save a Copy READY）。**
 
 **刚完成 Feature：Text-to-Table tab-delimited bounded v1 DONE。** source
 `4ce36969308a44a9c2cfe2f3dc9736dac85e448b` 使用真实 native selection digest/byte identity、
@@ -441,10 +441,15 @@ native dialog fidelity、其它 delimiter/options 与复杂上下文继续 **DEF
 679 PNG。先前完整 DPR2 **146/147**、680 PNG 及 raw warning 仍作为负证据保留，
 report `qmlWarnings` 为空，不会被定向 PASS 覆盖。
 
-暂定下一最高 machine-actionable **READY** 是 **current-cell table formula `.uno:InsertFormula`
-native contract preflight**：先固定官方 25.8.3.2 参数/state、当前 cell identity、history/dirty、
-readonly 与 save/reopen，不从 UI label 或 Formula Object 命令推测。该排序仍由根级在
-strong gate/checkpoint 后 re-plan 确认。Merge Undo 格式丢失、Qt Quick Save As picker 与
+current-cell table formula `.uno:InsertFormula` 的 official/native contract preflight 已完成并进入
+**PARKED / P1 native history**。pinned runtime 证明公式 body `1+2` 会真实保存为
+`table:formula="ooow:1+2"`，但空单元格设置后一次 Undo 只移除公式属性，仍把计算结果 `3`
+保留为普通文字；ODF oracle 与 25.8.3.2 `SwUndoTableNumFormat::UndoImpl()` 源码一致。public LOK
+没有 current-cell formula getter 或另一条原子 setter，因此不能安全补偿，也不能把 computed value
+冒充公式源码。下一最高 machine-actionable **READY** 是原 File 菜单的 **Save a Copy** bounded ODT v1：
+复用已有 non-owning save/export 基础，但必须独立证明当前 document identity、dirty、edit generation 与
+Undo/Redo 不改变，副本可独立重开，且 alias/overwrite/stale/late/helper failure 安全。Merge Undo
+格式丢失、Qt Quick Save As picker 与
 hyperlink removal 等现有 blocker 继续按下方 **PARKED**；固定 Reviewer 依 cadence
 已完成本 Product Batch 有界复核：实际确认收到 5 张 1440x900 截图，支持 exact-Tab 双向转换
 bounded common v1，未发现 P0/P1；转换呈现为 P2 PASS，完整 Classic 对话框 fidelity 因缺少官方
@@ -896,6 +901,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权生产 Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | `commandsAndClipboard` 在当前 source 和未包含本批改动的 `4b03871` 基线均无法读回 Ctrl+C 文本；在可控 Wayland clipboard owner/compositor 环境复现并定位后恢复，不误归因 Table Borders |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
+| PARKED / P1 native history | Current-cell Table Formula | `.uno:InsertFormula` 参数与真实 mutation/save 已固定，但原空单元格一次 Undo 会移除 `table:formula` 后把计算结果保留为普通文字；public LOK 无当前公式值或替代原子 setter。manifest-bound Core 修复 `SwUndoTableNumFormat` 空文本恢复并通过 set→Undo→Redo/dirty/save，或提供正确 history 的 public API 后恢复；不以 sentinel、额外 Undo 或应用层清空补偿 |
 | PARKED | Optimal/Minimal Table Row Height / Column Width typed mutation | 固定 25.8.3.2 源码确认官方无参数命令；pinned public LOK 在 current cell 和 native cell/row/column/table selection 下均无 state、无成功回执、无 history/dirty/ODF mutation；获得支持实际 mutation、readonly、history 与 save/reopen 的 public LOK path 时恢复 |
 | PARKED / P1 | Table Number Format | Currency/Percent/Decimal 首次 mutation 与 Undo 正常，但 native Redo 不恢复 ODF number style；raw command 可越过 LoadReadonly；public LOK 修复 exact Redo/readonly/history 契约后恢复 |
 | PARKED / P1 | Protect / Unprotect Cells | Protect 完整 history 正常；Unprotect 首次 mutation 与 Undo 正常，但 native Redo 后 cell 仍 protected，ModifiedStatus 也不反映 mutation；public LOK 修复 exact protection history/dirty 契约后恢复 |
@@ -1022,9 +1028,12 @@ Shared Core Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，exac
 **144/144**、各 669 captures。完整 Bookmark rename/protection/complex-hidden target 继续 PARTIAL；
 Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；Text-to-Table exact Tab bounded v1
 又以 source `4ce3696` 闭合，二者组成 table/text conversion bounded common v1 的机器出口。
-下一最高价值 READY 是 current-cell `.uno:InsertFormula` native runtime contract preflight：只依据
-官方 25.8.3.2 参数、当前 cell identity 与真实 history/dirty/readonly/save 证据，不从 UI
-label、Formula Object 或静态 catalogue 推测当前值。
+current-cell `.uno:InsertFormula` preflight 已固定官方参数、VCL normalization、table/outside-table
+分支、readonly、history、dirty、save/reopen 和 ODF；原空单元格 Undo 残留计算结果是 pinned Core 的
+P1 数据正确性缺陷，且 public LOK 无 current formula getter/替代 setter，因此该 Feature 已按明确
+RESUME WHEN 进入 PARKED，不实现仅覆盖非空单元格的低收益表面切片。重新比较 READY 后，下一最高
+价值 0→70 能力是 File > Save a Copy bounded ODT v1：在不改变当前文档身份、dirty 和 history 的前提下
+生成可重开副本，并复用已经验证的 non-owning export/save 与 request/epoch/helper 防护。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已完成本 Product Batch 复核：5 张受控截图真实送达，限定结论
