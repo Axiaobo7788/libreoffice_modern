@@ -10511,6 +10511,10 @@ private slots:
     session->open(QUrl::fromLocalFile(tableBaseline), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
     document->forceActiveFocus();
+    // ready() precedes the native accessibility/table-context callbacks.  The
+    // SelectTable receipt is meaningful only after that real context gate is
+    // available; do not race the command against document-open settling.
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableSelectionAvailable(), 10000);
     const auto commandFrom = results.size();
     session->command(".uno:SelectTable");
     QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:SelectTable", commandFrom), 10000);
