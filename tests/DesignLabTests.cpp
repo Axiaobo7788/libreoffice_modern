@@ -3416,13 +3416,42 @@ private slots:
     QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
     QTRY_VERIFY(selectedEntry->hasActiveFocus());
     QTRY_VERIFY(list->hasActiveFocus());
-    const auto navigate = [&](int page, const QString &expected) {
+    const auto navigate = [&](int page, const QString &expected,
+                              bool exerciseBusyGuard = false) {
       const auto count = navigated.size();
+#ifdef Q_OS_UNIX
+      const auto helperPid = pid_t(session->engineProcessId());
+      bool helperPaused = false;
+      const auto resumeHelper = qScopeGuard([&] {
+        if (helperPaused && session->engineProcessId() == helperPid)
+          ::kill(helperPid, SIGCONT);
+      });
+      if (exerciseBusyGuard) {
+        QVERIFY(helperPid > 0);
+        QVERIFY(::kill(helperPid, SIGSTOP) == 0);
+        helperPaused = true;
+      }
+#else
+      exerciseBusyGuard = false;
+#endif
       if (keyboard) {
         list->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_Return);
       } else {
         pressRenderedButton(goTo);
+      }
+      if (exerciseBusyGuard) {
+        QTRY_VERIFY(dialog->property("navigationWaiting").toBool());
+        QCOMPARE(dialog->property("pendingNavigationName").toString(),
+                 middle);
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(dialog->property("selectedBookmarkName").toString(),
+                 middle);
+#ifdef Q_OS_UNIX
+        QVERIFY(::kill(helperPid, SIGCONT) == 0);
+        helperPaused = false;
+#endif
       }
       QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), count + 1, 12000);
       QCOMPARE(navigated.last()[4].toString(), expected);
@@ -3431,6 +3460,8 @@ private slots:
                qPrintable(navigated.last()[7].toString()));
       QVERIFY(navigated.last()[6].toRectF().height() > 0);
       QTRY_VERIFY(dialog->property("visible").toBool());
+      QVERIFY(!dialog->property("navigationWaiting").toBool());
+      QVERIFY(dialog->property("pendingNavigationName").toString().isEmpty());
       QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
       QCOMPARE(session->currentPhysicalPage(), page);
       auto *status = findItem("bookmarkNavigationStatus");
@@ -3447,7 +3478,7 @@ private slots:
       QVERIFY(statusAccessible);
       QCOMPARE(statusAccessible->text(QAccessible::Name), message);
     };
-    navigate(4, firstConfirmation);
+    navigate(4, firstConfirmation, true);
     capture("classic-bookmark-navigation-middle-" + mode);
 
     // Home/End and Return exercise the actual list keyboard path independent
@@ -3456,6 +3487,9 @@ private slots:
     QTest::keyClick(window, Qt::Key_End);
     QTRY_COMPARE(dialog->property("selectedBookmarkName").toString(),
                  QStringLiteral("LM Last % mark"));
+    auto *lastEntry = findItem("bookmarkCatalogue-2");
+    QVERIFY(lastEntry);
+    QTRY_VERIFY(lastEntry->hasActiveFocus());
     const auto lastCount = navigated.size();
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), lastCount + 1, 12000);

@@ -154,6 +154,7 @@ LmApplicationWindow {
         bookmarkDialog.requestCatalogueGeneration = documentSession.bookmarkCatalogueGeneration
         bookmarkDialog.waiting = false
         bookmarkDialog.navigationWaiting = false
+        bookmarkDialog.pendingNavigationName = ""
         bookmarkDialog.problem = ""
         bookmarkDialog.notice = ""
         bookmarkDialog.selectedBookmarkName = ""
@@ -480,8 +481,9 @@ LmApplicationWindow {
             if (!bookmarkDialog.visible || !bookmarkDialog.navigationWaiting ||
                     epoch !== bookmarkDialog.requestEpoch ||
                     catalogueGeneration !== bookmarkDialog.requestCatalogueGeneration ||
-                    name !== bookmarkDialog.selectedBookmarkName) return
+                    name !== bookmarkDialog.pendingNavigationName) return
             bookmarkDialog.navigationWaiting = false
+            bookmarkDialog.pendingNavigationName = ""
             bookmarkDialog.problem = error
             bookmarkDialog.notice = error === ""
                     ? bookmarkDialog.navigationMessage(name, confirmation,
@@ -893,6 +895,7 @@ LmApplicationWindow {
         property double requestCatalogueGeneration: 0
         property bool waiting: false
         property bool navigationWaiting: false
+        property string pendingNavigationName: ""
         property string problem: ""
         property string notice: ""
         property string selectedBookmarkName: ""
@@ -918,6 +921,7 @@ LmApplicationWindow {
         onClosed: {
             waiting = false
             navigationWaiting = false
+            pendingNavigationName = ""
             problem = ""
             notice = ""
             selectedBookmarkName = ""
@@ -932,6 +936,7 @@ LmApplicationWindow {
             if (!waiting) problem = documentSession.bookmarkInsertionError
         }
         function chooseBookmark(index) {
+            if (busy) return
             if (index < 0 || index >= documentSession.bookmarks.length) return
             bookmarkCatalogue.currentIndex = index
             selectedBookmarkName = documentSession.bookmarks[index]
@@ -939,6 +944,7 @@ LmApplicationWindow {
             notice = ""
         }
         function focusBookmark(index) {
+            if (busy) return
             if (bookmarkCatalogue.count <= 0) return
             const bounded = Math.max(0, Math.min(bookmarkCatalogue.count - 1,
                                                  index))
@@ -966,11 +972,14 @@ LmApplicationWindow {
             if (!bookmarkGoTo.enabled) return
             problem = ""
             notice = ""
+            pendingNavigationName = selectedBookmarkName
             navigationWaiting = documentSession.goToBookmark(
-                    selectedBookmarkName, requestCatalogueGeneration,
+                    pendingNavigationName, requestCatalogueGeneration,
                     requestEpoch)
-            if (!navigationWaiting)
+            if (!navigationWaiting) {
+                pendingNavigationName = ""
                 problem = documentSession.bookmarkNavigationError
+            }
         }
         function navigationMessage(name, confirmation, physicalPage) {
             if (confirmation === "exact")
@@ -1050,6 +1059,16 @@ LmApplicationWindow {
                         }
                         Keys.onBacktabPressed: function(event) {
                             bookmarkName.forceActiveFocus()
+                            event.accepted = true
+                        }
+                        Keys.onReturnPressed: function(event) {
+                            bookmarkDialog.chooseBookmark(index)
+                            bookmarkDialog.goToSelectedBookmark()
+                            event.accepted = true
+                        }
+                        Keys.onEnterPressed: function(event) {
+                            bookmarkDialog.chooseBookmark(index)
+                            bookmarkDialog.goToSelectedBookmark()
                             event.accepted = true
                         }
                         onClicked: {
