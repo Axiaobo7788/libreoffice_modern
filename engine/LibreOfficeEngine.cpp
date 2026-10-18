@@ -102,6 +102,58 @@ bool sortSelectionResultPayloadValid(const QVariantMap &payload) {
       (!unchanged || (!mutationStarted && hasError)) &&
       (sorted || unchanged || (mutationStarted && hasError));
 }
+bool wordCountResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto error = payload.value("error").toString();
+  const auto data = payload.value("data").toMap();
+  if (!success)
+    return data.isEmpty() && !error.isEmpty();
+  if (mutationObserved || !error.isEmpty())
+    return false;
+  const QStringList requiredStrings = {
+      "title", "selectionLabel", "documentLabel", "wordsLabel",
+      "charactersIncludingSpacesLabel", "charactersExcludingSpacesLabel",
+      "cjkLabel", "standardizedPagesLabel", "commentsLabel", "closeLabel"};
+  for (const auto &key : requiredStrings) {
+    if (data.value(key).metaType() != QMetaType::fromType<QString>() ||
+        data.value(key).toString().isEmpty() ||
+        data.value(key).toString().size() > 512)
+      return false;
+  }
+  const QStringList requiredCounts = {
+      "selectionWords", "documentWords", "selectionCharacters",
+      "documentCharacters", "selectionCharactersNoSpaces",
+      "documentCharactersNoSpaces", "selectionCjk", "documentCjk",
+      "comments"};
+  for (const auto &key : requiredCounts)
+    if (data.value(key).metaType() != QMetaType::fromType<QString>() ||
+        data.value(key).toString().isEmpty() ||
+        data.value(key).toString().size() > 128)
+      return false;
+  for (const auto &key : {"selectionStandardizedPages",
+                          "documentStandardizedPages"})
+    if (data.value(key).metaType() != QMetaType::fromType<QString>() ||
+        data.value(key).toString().size() > 128)
+      return false;
+  return data.value("cjkVisible").metaType() ==
+             QMetaType::fromType<bool>() &&
+      data.value("standardizedPagesVisible").metaType() ==
+          QMetaType::fromType<bool>();
+}
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {}
@@ -546,6 +598,18 @@ void LibreOfficeEngine::sortSelection(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::requestWordCount(quint64 contextGeneration,
+                                         quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !contextGeneration || !ticket) {
+    emit wordCountResult(
+        epoch, ticket, contextGeneration, {}, false, false,
+        "Word Count rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::RequestWordCount,
+       {{"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
                                     int row, int column, int rows, int columns,
@@ -1384,6 +1448,21 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("descending").toBool(), p.value("sorted").toBool(),
         p.value("unchanged").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::WordCountResult:
+    if (!wordCountResultPayloadValid(p)) {
+      emit wordCountResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          p.value("mutationObserved").toBool(),
+          "Malformed Word Count result");
+      break;
+    }
+    emit wordCountResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(),
+        p.value("mutationObserved").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),

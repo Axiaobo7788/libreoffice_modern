@@ -812,6 +812,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit sortSelectionFinished(epoch, generation, ticket, mode, descending,
                                false, m_sortError);
   });
+  m_wordCountDeadline = new QTimer(this);
+  m_wordCountDeadline->setSingleShot(true);
+  connect(m_wordCountDeadline, &QTimer::timeout, this, [this] {
+    if (!m_wordCountTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_wordCountContextGeneration;
+    const auto ticket = m_wordCountTicket;
+    m_wordCountTicket = m_wordCountContextGeneration = 0;
+    m_wordCountBlocked = true;
+    m_wordCountError = m_error = tr(
+        "Word Count timed out; reopen before retrying");
+    emit changed();
+    emit wordCountFinished(epoch, generation, ticket, {}, false,
+                           m_wordCountError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1424,6 +1440,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             clearSortOperation();
             m_sortBlocked = true;
             m_sortError = sortDisplayError;
+            const auto wordCountTicket = m_wordCountTicket;
+            const auto wordCountGeneration = m_wordCountContextGeneration;
+            m_wordCountDeadline->stop();
+            m_wordCountTicket = m_wordCountContextGeneration = 0;
+            m_wordCountBlocked = true;
+            m_wordCountError = tr(
+                "Word Count helper disconnected; reopen before retrying");
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1558,6 +1581,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                          sortSelectionTicket, sortMode,
                                          sortDescending, false,
                                          sortDisplayError);
+            if (wordCountTicket)
+              emit wordCountFinished(epoch, wordCountGeneration,
+                                     wordCountTicket, {}, false,
+                                     m_wordCountError);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -2928,6 +2955,43 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit sortSelectionFinished(epoch, generation, ticket, mode,
                                        descending, success, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::wordCountResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket || ticket != m_wordCountTicket ||
+                generation != m_wordCountContextGeneration)
+              return;
+            m_wordCountDeadline->stop();
+            m_wordCountTicket = m_wordCountContextGeneration = 0;
+            QString problem;
+            const bool current = generation == m_textContextGeneration;
+            const bool accepted = success && current;
+            if (success && !current) {
+              problem = tr("The document context changed before Word Count completed");
+            } else if (!success) {
+              problem = mutationObserved
+                  ? tr("Word Count changed native history; unsaved state remains protected")
+                  : tr("Word Count could not be read safely; reopen before retrying");
+              m_wordCountBlocked = true;
+            }
+            if (accepted) {
+              m_wordCountError.clear();
+              m_error.clear();
+            } else {
+              m_wordCountError = m_error = problem;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit wordCountFinished(epoch, generation, ticket,
+                                   accepted ? data : QVariantMap(), accepted,
+                                   problem.isEmpty() ? error : problem);
           });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -4441,6 +4505,10 @@ void DocumentSession::resetDocument() {
   m_quarantinedSortIntent = 0;
   m_sortBlocked = false;
   m_sortError.clear();
+  m_wordCountDeadline->stop();
+  m_wordCountTicket = m_wordCountContextGeneration = 0;
+  m_wordCountBlocked = false;
+  m_wordCountError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -4846,9 +4914,21 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (wordCountPending()) {
+    m_wordCountError = m_error =
+        tr("Wait for Word Count to finish before another document action");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:WordCountDialog") {
+    m_wordCountError = m_error = tr(
+        "Use the typed Word Count API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
@@ -6178,6 +6258,51 @@ bool DocumentSession::sortSelection(
             mode, descending, sha256, utf8Bytes, context, cursor, anchor,
             row, column, rows, columns, generation, tableGeneration, epoch,
             intent);
+      });
+  return true;
+}
+bool DocumentSession::wordCountAvailable() const {
+  return m_ready && !m_recoveryRequired && !m_wordCountBlocked &&
+      !wordCountPending() && !savePending() && !exportPending() &&
+      !findPending() && !literalReplacePending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_textContextGeneration != 0;
+}
+bool DocumentSession::requestWordCount(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_wordCountError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !wordCountAvailable())
+    return reject(tr("Word Count requires the current Writer document context"));
+  auto ticket = ++m_nextWordCountTicket;
+  if (!ticket)
+    ticket = ++m_nextWordCountTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_wordCountTicket = ticket;
+  m_wordCountContextGeneration = generation;
+  m_wordCountError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_wordCountTicket || !m_ready) {
+    if (epoch == m_epoch && ticket == m_wordCountTicket) {
+      m_wordCountTicket = m_wordCountContextGeneration = 0;
+      m_wordCountError = m_error =
+          tr("The document context changed before Word Count was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_wordCountDeadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, generation, epoch, ticket] {
+        m_engine->requestWordCount(generation, epoch, ticket);
       });
   return true;
 }

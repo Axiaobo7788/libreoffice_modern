@@ -7,6 +7,7 @@
 #include <QSize>
 #include <QStringList>
 #include <QSet>
+#include <QVariantMap>
 #include <atomic>
 #include <deque>
 #include <functional>
@@ -161,6 +162,8 @@ public:
       int row, int column, int rows, int columns,
       quint64 contextGeneration, quint64 tableContextGeneration,
       quint64 epoch, quint64 intent);
+  void requestWordCount(quint64 contextGeneration, quint64 epoch,
+                        quint64 ticket);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -249,6 +252,9 @@ signals:
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QString mode, bool descending, bool sorted, bool unchanged,
       bool mutationStarted, QString error);
+  void wordCountResult(quint64 epoch, quint64 ticket,
+                       quint64 contextGeneration, QVariantMap data,
+                       bool success, bool mutationObserved, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -601,6 +607,18 @@ private:
   bool m_sortDirectionObserved = false;
   bool m_sortFinishQueued = false;
   QTimer *m_sortDeadline = nullptr;
+  void finishWordCount(const QString &error = {});
+  void cancelWordCountDialog();
+  quint64 m_wordCountTicket = 0;
+  quint64 m_wordCountContextGeneration = 0;
+  int m_wordCountUndoBefore = -1;
+  int m_wordCountRedoBefore = -1;
+  quint64 m_wordCountWindowId = 0;
+  QVariantMap m_wordCountData;
+  bool m_wordCountResponseSent = false;
+  bool m_wordCountDialogClosed = false;
+  bool m_wordCountFinishQueued = false;
+  QTimer *m_wordCountDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

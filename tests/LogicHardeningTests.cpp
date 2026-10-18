@@ -1543,6 +1543,190 @@ private slots:
     session->close(true);
 #endif
   }
+  QVariantMap validWordCountData() const {
+    return {{"title", QStringLiteral("Word Count")},
+            {"selectionLabel", QStringLiteral("Selection")},
+            {"documentLabel", QStringLiteral("Document")},
+            {"wordsLabel", QStringLiteral("Words")},
+            {"charactersIncludingSpacesLabel",
+             QStringLiteral("Characters including spaces")},
+            {"charactersExcludingSpacesLabel",
+             QStringLiteral("Characters excluding spaces")},
+            {"cjkLabel", QStringLiteral("Asian characters and Korean words")},
+            {"standardizedPagesLabel", QStringLiteral("Standardized pages")},
+            {"commentsLabel", QStringLiteral("Comments")},
+            {"closeLabel", QStringLiteral("Close")},
+            {"selectionWords", QStringLiteral("0")},
+            {"documentWords", QStringLiteral("3")},
+            {"selectionCharacters", QStringLiteral("0")},
+            {"documentCharacters", QStringLiteral("13")},
+            {"selectionCharactersNoSpaces", QStringLiteral("0")},
+            {"documentCharactersNoSpaces", QStringLiteral("13")},
+            {"selectionCjk", QStringLiteral("0")},
+            {"documentCjk", QStringLiteral("0")},
+            {"comments", QStringLiteral("0")},
+            {"selectionStandardizedPages", QStringLiteral("0")},
+            {"documentStandardizedPages", QStringLiteral("0")},
+            {"cjkVisible", true},
+            {"standardizedPagesVisible", false}};
+  }
+  void wordCountProtocolSchemaRejectsCoercionAndImpossibleStates() {
+    QVariantMap payload{
+        {"ticket", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"data", validWordCountData()}, {"success", true},
+        {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(lm::wordCountResultPayloadValid(payload));
+    for (const auto &key : {"ticket", "generation", "data", "success",
+                            "mutationObserved", "error"}) {
+      auto missing = payload;
+      missing.remove(key);
+      QVERIFY(!lm::wordCountResultPayloadValid(missing));
+    }
+    auto invalid = payload;
+    auto data = invalid.value("data").toMap();
+    data.remove("documentWords");
+    invalid["data"] = data;
+    QVERIFY(!lm::wordCountResultPayloadValid(invalid));
+    invalid = payload;
+    data = invalid.value("data").toMap();
+    data["documentWords"] = 3;
+    invalid["data"] = data;
+    QVERIFY(!lm::wordCountResultPayloadValid(invalid));
+    invalid = payload;
+    invalid["ticket"] = QStringLiteral("42");
+    QVERIFY(!lm::wordCountResultPayloadValid(invalid));
+    invalid = payload;
+    invalid["mutationObserved"] = true;
+    QVERIFY(!lm::wordCountResultPayloadValid(invalid));
+    invalid = payload;
+    invalid["error"] = QStringLiteral("failure");
+    QVERIFY(!lm::wordCountResultPayloadValid(invalid));
+
+    payload["data"] = QVariantMap();
+    payload["success"] = false;
+    payload["error"] = QStringLiteral("native dialog unavailable");
+    QVERIFY(lm::wordCountResultPayloadValid(payload));
+    payload["mutationObserved"] = true;
+    QVERIFY(lm::wordCountResultPayloadValid(payload));
+    payload["error"] = QString();
+    QVERIFY(!lm::wordCountResultPayloadValid(payload));
+  }
+  void wordCountRequestIsReadOnlyContextBoundAndSingleFlight() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QSignalSpy finished(session.get(), &lm::DocumentSession::wordCountFinished);
+    QVERIFY(!session->requestWordCount(epoch - 1, generation));
+    QVERIFY(!session->requestWordCount(epoch, generation + 1));
+    QVERIFY(!session->dirty());
+    QVERIFY(session->requestWordCount(epoch, generation));
+    QVERIFY(session->wordCountPending());
+    QVERIFY(!session->wordCountAvailable());
+    QVERIFY(!session->requestWordCount(epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    const auto data = finished.last()[3].toMap();
+    QCOMPARE(data.value("title").toString(), QStringLiteral("Word Count"));
+    QVERIFY(!data.value("documentWords").toString().isEmpty());
+    QVERIFY(!data.value("documentCharacters").toString().isEmpty());
+    QVERIFY(!session->wordCountPending());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    constexpr quint64 staleTicket = 999;
+    session->m_wordCountTicket = staleTicket;
+    session->m_wordCountContextGeneration = generation;
+    session->m_wordCountDeadline->start(60000);
+    ++session->m_textContextGeneration;
+    emit session->m_engine->wordCountResult(
+        epoch, staleTicket, generation, validWordCountData(), true, false, {});
+    QTRY_COMPARE(finished.size(), 2);
+    QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(finished.last()[5].toString().contains("context changed"));
+    QVERIFY(!session->wordCountPending() && !session->dirty());
+    --session->m_textContextGeneration;
+
+    session->m_wordCountTicket = staleTicket + 1;
+    session->m_wordCountContextGeneration = generation;
+    session->m_wordCountDeadline->start(1);
+    QTRY_COMPARE(finished.size(), 3);
+    QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(session->m_wordCountBlocked && !session->dirty() &&
+            session->ready() && !session->recoveryRequired());
+    emit session->m_engine->wordCountResult(
+        epoch, staleTicket + 1, generation, validWordCountData(), true, false,
+        {});
+    QTest::qWait(20);
+    QCOMPARE(finished.size(), 3);
+  }
+  void wordCountMutationReceiptQuarantinesAndLateSuccessIsIgnored() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    constexpr quint64 ticket = 504;
+    QSignalSpy finished(session.get(), &lm::DocumentSession::wordCountFinished);
+    session->m_wordCountTicket = ticket;
+    session->m_wordCountContextGeneration = generation;
+    session->m_wordCountDeadline->start(60000);
+    emit session->m_engine->wordCountResult(
+        epoch, ticket, generation, {}, false, true,
+        QStringLiteral("native history changed"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            !session->ready() && session->m_wordCountBlocked);
+    emit session->m_engine->wordCountResult(
+        epoch, ticket, generation, validWordCountData(), true, false, {});
+    QTest::qWait(20);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->dirty() && session->recoveryRequired());
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QTRY_VERIFY(session->wordCountAvailable());
+  }
+  void wordCountHelperExitClearsPendingAndReopenRestoresFeature() {
+#ifndef Q_OS_UNIX
+    QSKIP("Process termination coverage requires POSIX signals");
+#else
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto oldPid = session->engineProcessId();
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto cleanup = qScopeGuard([oldPid] {
+      ::kill(oldPid, SIGCONT);
+      ::kill(oldPid, SIGKILL);
+    });
+    QSignalSpy finished(session.get(), &lm::DocumentSession::wordCountFinished);
+    QVERIFY(session->requestWordCount(epoch, generation));
+    QVERIFY(session->wordCountPending());
+    QVERIFY(::kill(oldPid, SIGKILL) == 0);
+    cleanup.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool());
+    QVERIFY(finished.last()[5].toString().contains("disconnected"));
+    QVERIFY(!session->wordCountPending() && session->m_wordCountBlocked);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != oldPid);
+    QTRY_VERIFY(session->wordCountAvailable());
+#endif
+  }
   void sortProtocolSchemasRejectCoercionAndImpossibleStates() {
     QVariantMap identity{
         {"ticket", QVariant::fromValue<quint64>(42)},

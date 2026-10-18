@@ -244,6 +244,17 @@ int main(int argc, char **argv) {
                 {"sorted", sorted}, {"unchanged", unchanged},
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::wordCountResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::WordCountResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -823,6 +834,11 @@ int main(int argc, char **argv) {
                     data.value("generation").toULongLong(),
                     data.value("tableGeneration").toULongLong(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::RequestWordCount:
+                worker->requestWordCount(
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::SelectTable:
                 worker->selectTable(data.value("uno").toString(), data.value("text").toString(), data.value("cursor").toInt(),

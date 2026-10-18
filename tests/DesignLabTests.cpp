@@ -10133,6 +10133,163 @@ private slots:
     capture("classic-table-to-text-readonly");
     QCOMPARE(bytes(source), original);
   }
+  void classicWordCountWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("blank validation.odt");
+    const auto source = temporary.path() + "/UI word count source.odt";
+    const auto baseline = temporary.path() + "/UI word count baseline.odt";
+    const auto readonly = temporary.path() + "/UI word count readonly.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved),
+        finished(session.get(), &lm::DocumentSession::wordCountFinished),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("word-count-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("wordCountDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-8"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.wordCount"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QGuiApplication::clipboard()->setText(QStringLiteral("Zulu Alpha Mike"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty(), 10000);
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
+    const auto baselineBytes = bytes(baseline);
+    QVERIFY(!baselineBytes.isEmpty());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    auto *action = commands->get("writer.wordCount");
+    QVERIFY(action && action->enabled &&
+            action->uno == ".uno:WordCountDialog" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Word Count..."));
+    capture("classic-word-count-menu");
+    const auto triggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), triggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.wordCount"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    auto *dialog = window->findChild<QObject *>("wordCountDialog");
+    auto *close = findItem("wordCountClose");
+    QVERIFY(dialog && close);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto data = dialog->property("data").toMap();
+    QCOMPARE(data.value("title").toString(), QString("Word Count"));
+    QCOMPARE(data.value("documentWords").toString(), QString("3"));
+    QCOMPARE(data.value("selectionWords").toString(), QString("0"));
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QTRY_VERIFY(close->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Close"));
+    capture("classic-word-count-document");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QSignalSpy selectionBarrier(session.get(),
+                                &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selectionBarrier.isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.wordCount"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto selected = dialog->property("data").toMap();
+    QCOMPARE(selected.value("selectionWords").toString(), QString("3"));
+    QCOMPARE(selected.value("documentWords").toString(), QString("3"));
+    QVERIFY(!session->dirty());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    capture("classic-word-count-selection");
+    QMetaObject::invokeMethod(dialog, "close");
+
+    QVERIFY(QFile::copy(baseline, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
+    QVERIFY(commands->get("writer.wordCount")->enabled);
+    QVERIFY(commands->trigger("writer.wordCount"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(bytes(baseline), baselineBytes);
+    QCOMPARE(bytes(readonly), baselineBytes);
+    capture("classic-word-count-readonly");
+  }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

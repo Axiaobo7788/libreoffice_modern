@@ -140,6 +140,8 @@ enum class Message : quint16 {
   SortSelectionIdentityResult,
   SortSelection,
   SortSelectionResult,
+  RequestWordCount,
+  WordCountResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

@@ -58,6 +58,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableSortAvailable READ tableSortAvailable NOTIFY changed)
   Q_PROPERTY(bool sortPending READ sortPending NOTIFY changed)
   Q_PROPERTY(QString sortError READ sortError NOTIFY changed)
+  Q_PROPERTY(bool wordCountAvailable READ wordCountAvailable NOTIFY changed)
+  Q_PROPERTY(bool wordCountPending READ wordCountPending NOTIFY changed)
+  Q_PROPERTY(QString wordCountError READ wordCountError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -797,7 +800,7 @@ public:
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
-        textToTablePending() || sortPending() ||
+        textToTablePending() || sortPending() || wordCountPending() ||
         copyPending() ||
         formatPaintbrushPending();
   }
@@ -876,6 +879,11 @@ public:
     return m_pendingSortCaptureTicket != 0 || m_pendingSortIntent != 0;
   }
   QString sortError() const { return m_sortError; }
+  Q_INVOKABLE bool requestWordCount(quint64 expectedEpoch,
+                                    quint64 expectedContextGeneration);
+  bool wordCountAvailable() const;
+  bool wordCountPending() const { return m_wordCountTicket != 0; }
+  QString wordCountError() const { return m_wordCountError; }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -964,6 +972,9 @@ signals:
   void sortSelectionFinished(quint64 epoch, quint64 contextGeneration,
                              quint64 selectionTicket, QString mode,
                              bool descending, bool sorted, QString error);
+  void wordCountFinished(quint64 epoch, quint64 contextGeneration,
+                         quint64 ticket, QVariantMap data, bool success,
+                         QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -1420,6 +1431,12 @@ private:
   bool m_sortBlocked = false;
   QTimer *m_sortCaptureDeadline = nullptr;
   QTimer *m_sortDeadline = nullptr;
+  quint64 m_nextWordCountTicket = 0;
+  quint64 m_wordCountTicket = 0;
+  quint64 m_wordCountContextGeneration = 0;
+  QString m_wordCountError;
+  bool m_wordCountBlocked = false;
+  QTimer *m_wordCountDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

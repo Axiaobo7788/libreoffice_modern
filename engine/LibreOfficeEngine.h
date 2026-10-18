@@ -20,6 +20,7 @@ bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool textToTableResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionResultPayloadValid(const QVariantMap &payload);
+bool wordCountResultPayloadValid(const QVariantMap &payload);
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
 public:
@@ -165,6 +166,8 @@ public:
       int row, int column, int rows, int columns,
       quint64 contextGeneration, quint64 tableContextGeneration,
       quint64 epoch, quint64 intent);
+  void requestWordCount(quint64 contextGeneration, quint64 epoch,
+                        quint64 ticket);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -254,6 +257,9 @@ signals:
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QString mode, bool descending, bool sorted, bool unchanged,
       bool mutationStarted, QString error);
+  void wordCountResult(quint64 epoch, quint64 ticket,
+                       quint64 contextGeneration, QVariantMap data,
+                       bool success, bool mutationObserved, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
