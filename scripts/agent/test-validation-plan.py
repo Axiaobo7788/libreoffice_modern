@@ -100,6 +100,16 @@ class PlannerTests(unittest.TestCase):
                 self.assertNotEqual(changed, text)
                 self.assertEqual(planner.formatting_timeout_only(text, changed), accepted)
 
+        registration = match[0] + ' RUN_SERIAL TRUE'
+        with_run_serial = text[:match.start()] + registration + text[match.end():]
+        self.assertFalse(planner.formatting_timeout_only(text, with_run_serial))
+        increased_with_run_serial = with_run_serial.replace(
+            registration,
+            'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10) +
+            ' RUN_SERIAL TRUE', 1)
+        self.assertFalse(planner.formatting_timeout_only(text, increased_with_run_serial))
+        self.assertFalse(planner.formatting_timeout_only(with_run_serial, text))
+
         design = re.search(r'design-lab PROPERTIES TIMEOUT (\d+)', text)
         self.assertIsNotNone(design)
         changed = text[:design.start(1)] + str(int(design[1]) + 10) + text[design.end(1):]

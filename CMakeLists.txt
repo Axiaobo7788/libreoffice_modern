@@ -110,12 +110,12 @@ if(BUILD_TESTING)
  set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
  # Full native formatting workflows include persisted formatting, navigation,
- # revision decisions and separate crash-recovery lifecycles. The previous exact
-# source previously needed 508.91s. After adding real TOC update/removal
-# lifecycles, the suite passed those workflows and reached the remaining
-# Formula/Language tail at 720.15s. Individual request deadlines remain
-# unchanged; this watchdog covers the complete registered process only.
-set_tests_properties(writer-formatting PROPERTIES TIMEOUT 900 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ # revision decisions and separate crash-recovery lifecycles. The 123-case
+ # candidate suite passed standalone in 874.643s, while the exact-source
+ # registered strong gate exhausted 900s in its final language-selection tail
+ # without an assertion failure. Individual request deadlines remain unchanged;
+ # this watchdog covers the complete registered process only.
+set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  foreach(suite input accessibility)
