@@ -22,33 +22,40 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`08e1dbce1abb7822507346bca9ec541c15b63384`；Bookmark catalogue/navigation
-产品提交为 `d961b0af1e42c900600a647e17124fdc48a23bc1`，pending-navigation safety 修复为
-`31d53ac`，相邻 shared-toolbar test isolation 为 `08e1dbc`。Writer 25.8.3.2 的
-`insertbookmark.ui`、`GotoSelectedBookmark()` 与 pinned runtime 共同证明
-`.uno:GotoMark` 使用 `GotoMark:string`；现有 Classic Bookmark dialog 从实时
-`.uno:Bookmarks?namePrefix=` catalogue 选择 exact 名称，不新增替代入口或猜测分页参数。
+最新验证应用 source：`6b8d7c9d145d8bf085503ac37da09d05dd55bb0f`；注册验证 maintenance
+source：`43e62681f0814b8cb9c55bb17a917623c96519f7`。Writer 25.8.3.2 的
+`insertbookmark.ui`、`DeleteBookmark()` 与 pinned runtime 共同证明 singular
+`.uno:DeleteBookmark` 使用 `Bookmark:string`；现有 Classic Bookmark dialog 从实时
+`.uno:Bookmarks?namePrefix=` catalogue 选择 exact 名称，不新增替代入口。官方对话框中
+Delete 位于 Go to 与 Insert 之间，并且不显示确认对话框。
 
-session/helper 双层核对 document epoch、catalogue generation、ticket、immutable pending target、
-native context、caret/page geometry 与 Undo/Redo history。range bookmark 可确认 exact current-bookmark
-identity；point bookmark 只报告 observed movement 或 idempotent-unconfirmed，不伪造 exact identity。
-readonly 导航、selection/catalogue invalidation、stale/late result、helper disconnect/restart、timeout
-quarantine、dirty/history 不变，以及 dialog mouse/keyboard/focus/Accessible 均已验证。完整 bookmark
-rename/delete/protection 与其它管理继续 **PARTIAL**；下一个最高 machine-actionable **READY** 是
-**exact Delete Bookmark native contract preflight**。
+session/helper 双层核对 document epoch、catalogue generation、edit intent、immutable pending target、
+native context 与 Undo/Redo history。成功必须同时满足命令回执、catalogue 只减少 exact target、
+Undo `+1` 和 Redo `0`；Core 的 `success` / `wasModified` 不作权威判据。readonly 入口 disabled；
+protected exact target 只能得到经严格证明的 safe no-op，因 public LOK 未暴露 protection state，
+不伪造主动 disabled。stale/foreign result 被忽略；timeout、matching malformed/ambiguous terminal
+state 或 helper failure 进入 dirty/recovery quarantine，旧 helper 的 late callback 不能清除隔离，
+explicit reopen/restart 才恢复。候选阶段保存的五阶段 structured ODF bundle 确认只删除
+`LM Exact 中文 %`，保留前缀邻居和其它 bookmark；Undo 恢复，Redo/reopen 保持删除结果，
+五个阶段均为 152 段且正文 SHA 不变；同一 workflow/oracle 又在 exact registered gate 独立通过。
 
-exact-source Writer Formatting **122/122**、Logic Hardening **43/43**、Shared Core Smoke **11/11**。
-raw registered CTest **22/23 suites**，Design Lab **142 passed / 1 failed**；唯一失败严格复现既有
-PARKED/HUMAN Qt Quick Save As post-Ready `profile.odt` fingerprint，其余 suite 通过。只排除这一
-已登记且未改动的函数后，owned software DPR1/DPR2 各 **142/142**、各 **665 captures**，两份 report
-的 `qmlWarnings` 均为空。raw logs 中既有 `DelegateModel::cancel` 与 engine-destruction teardown
-warning、Save As 负例均保留，不能由 qualified PASS 覆盖。证据目录：
-`.local/bookmark-navigation-feature-2026-10-18/exact-08e1dbc/`。exact-head hosted CI 在 push 前
-**NOT RUN（等待 push 后核对）**。Repository Health 继续 **DEGRADED / KNOWN UNRELATED FAILURE**，没有把
-Save As 重新归因于 Bookmark。
+第一次 exact strong gate 保留 raw CTest **21/23**：既有 Save As picker 失败，以及
+`writer-formatting` 在 900.12s 无断言失败地被 watchdog 终止。maintenance 只将完整注册进程
+watchdog 由 900s 增加到 1080s，没有改功能请求 deadline；注册入口随后
+**123/123**（874.252s）通过。干净 `43e6268` 强门为 Shared Core Smoke **11/11**、
+Logic Hardening **52/52**、raw registered CTest **22/23 suites**；Formatting **123/123**
+（881.128s），Design Lab **144 passed / 1 failed** 且唯一失败仍为既有 Qt Quick Save As
+post-Ready `profile.odt` fingerprint。排除且仅排除该已登记函数的 exact-source software
+DPR1/DPR2 各 **144/144**、各 **669 captures**，两份 report 的 `qmlWarnings` 均为空。
+raw `DelegateModel::cancel`、engine-destruction warning、首次 timeout 与 Save As 负证据全部保留。
 
-最新验证记录：`.local/bookmark-navigation-feature-2026-10-18/exact-08e1dbc/verification.json`（SHA256
-`90da62b1a42ad48b393c6e0c50d6847c2ae1266cfbf0f8b87fb369ab030a4e39`）。
+证据目录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/`。
+最新验证记录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/verification.json`（SHA256
+`a81ab50baed07c398e53db30bbf1c6d70560aaffb5c48508c46211287caf8aad`）；
+`SHA256SUMS` 41/41 通过。exact-head hosted CI 在 push 前
+**NOT RUN（等待 push 后核对）**。Bookmark insertion/catalogue/Go To/Delete bounded management v1
+**DONE**；rename/protection/complex-hidden target 与完整 Human Classic 视觉继续 **PARTIAL / DEFERRED**。
+Repository Health 继续 **DEGRADED / KNOWN UNRELATED FAILURE**，没有把 Save As 重新归因于 Bookmark。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -409,22 +416,25 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer bookmarks and internal references become genuinely usable（PARTIAL）。**
+**Active Milestone：Writer table/text conversion becomes genuinely usable（PARTIAL）。**
 
-**刚完成 Feature：Bookmark live catalogue + exact Go To bounded v1 DONE。** 原 Standard / Insert
-Bookmark 入口保留官方位置与 identity；现有 typed dialog 增加实时 catalogue、明确选择和 `Go to`，
-并以 current epoch/catalogue generation/ticket 与 native geometry/history 证明只读导航没有污染
-dirty 或 Undo/Redo。range target 使用 exact identity；point target 的 weaker confirmation 明示给用户。
-产品 `d961b0a`、safety `31d53ac` 与 test-isolation `08e1dbc` 已通过上述 exact-source strong gate。
+**刚完成 Feature：Bookmark insertion/catalogue/Go To/Delete bounded management v1 DONE。** 原 Standard /
+Insert Bookmark 入口保留官方位置与 identity；现有 typed dialog 使用实时 exact catalogue。Go To 使用
+current epoch/catalogue generation/ticket 与 native geometry/history；Delete 使用 current epoch/catalogue
+generation/edit intent，只在 writable context 可用，必须通过 before/after exact catalogue、
+Undo/Redo history 与 command receipt 共同确认；
+Undo/Redo、dirty、save/reopen、readonly、stale/late/helper 与原 dialog mouse/keyboard/focus/Accessible 均已验证。
+完整 Bookmark rename/protection/complex-hidden target 继续 **PARTIAL / DEFERRED**，不阻塞新的 0→70 能力。
 
-完整 Bookmark management 仍为 **PARTIAL**。当前最高 machine-actionable **READY** 是
-**exact Delete Bookmark native contract preflight**：先固定官方 source、真实 native state/参数、
-history/readonly/save contract，再决定是否接入原 Classic dialog；不根据命令名称猜实现。rename、
-protection、复杂/隐藏 target 与完整 VCL fidelity 继续 DEFERRED。最近的 Rich Text Content Control、
-Chart、Frame、Text Box native probes 均没有获得可安全接入的 public mutation/state contract；
-Image Crop 还保留可复现 teardown crash，全部维持下方 **PARKED**，不会阻塞 Delete Bookmark。
-上一 Sections Product Batch 的 insert/rename/remove bounded v1 保持 DONE / complete PARTIAL，
-Reviewer **REVIEW_PENDING**，不阻塞当前 READY。
+当前最高 machine-actionable **READY** 是 **Table > Convert > Table to Text native contract
+preflight**。官方 25.8.3.2 source 已固定 `.uno:ConvertTableToText` 的单一
+`Delimiter:string` 参数；无参调用会在 helper 中打开 native VCL dialog，不能用 generic raw
+dispatch。下一步用 pinned runtime 独立验证 command state/result timing、Tab/Semicolon/Paragraph/
+Other 分隔符、history/dirty/readonly/save/reopen、table-context exit、merged-cell Undo 与修订记录边界；
+v1 预设只允许现有单层 A11y table context，不从相邻 Text to Table 命令推断契约。
+Rich Text Content Control、Chart、Frame、Text Box 的 public contract blocker 与 Image Crop teardown crash
+继续维持下方 **PARKED**，不阻塞当前 READY。Bookmark Product Batch Reviewer 依 cadence
+**REVIEW_PENDING**，不阻塞独立产品开发。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -898,7 +908,8 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
 | DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
-| DEFERRED | Bookmark rename/protection、Reference target browser/其它格式与 note 手动 anchor/font | Bookmark live catalogue/Go To bounded v1 已闭合；exact Delete Bookmark native preflight 是当前 READY，其余管理与引用能力在收益超过新的 0→70 工作时重新预检 |
+| DEFERRED | Bookmark rename/protection、Reference target browser/其它格式与 note 手动 anchor/font | Bookmark live catalogue/Go To/Delete bounded management v1 已闭合；public LOK 未暴露 bookmark protection state，rename/protection 和其余引用能力在收益超过新的 0→70 工作时重新预检 |
+| DEFERRED P2 | Bookmark Delete same-content catalogue refresh | 理论上相同内容的 catalogue refresh 仍可推进 generation，使安全的 pre-dispatch/no-op 保守地进入 recovery quarantine；未复现数据丢失或错删，获得常见路径实证后再考虑扩展协议 |
 | DEFERRED | Hyperlink edit/remove、非 http(s)、文档内 target、跨段/保护/复杂选区 | bounded web-link v1 已闭合；对应用户能力重新进入调度时预检 |
 | DEFERRED | Nested/protected/complex table selection | 单层普通路径 v1 已闭合；出现 P1 用户证据时提升 |
 | DEFERRED P2 | Table cell background current-color state | direct mutation state 可观察，但 Redo/reopen 后 pinned LOK 回报 `-1` 且 command-values 为空；获得可复现 selection/current-color state 后再增加 checked/current-color UI，当前 action-only v1 不受阻 |
@@ -989,10 +1000,12 @@ source `36756e0` 闭合 exact-one rename，并以产品 source
 `9226859302963032c8e76253fbfd037e8c557539` / test sync `aa6b98d` 闭合 exact-one removal 的 native dialog
 identity、wrapper-only mutation、format-preserving ODF oracle、history/dirty/save/readonly/helper/quarantine 和
 原 Classic 入口。完整 multi-target/Options/linked/protected/hidden/conditional/column section management
-保持 PARTIAL/DEFERRED。Bookmark live catalogue/Go To 又以产品 `d961b0a`、safety `31d53ac` 和
-exact application `08e1dbc` 闭合 bounded v1；Formatting **122/122**、Logic **43/43**、Shared Core
-Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，qualified DPR1/DPR2 各 **142/142**。
-当前转入 exact Delete Bookmark native preflight；完整 Bookmark management 继续 PARTIAL。
+保持 PARTIAL/DEFERRED。Bookmark live catalogue/Go To/Delete 现以应用 source `6b8d7c9` 闭合 bounded
+management v1；干净验证 source `43e6268` 下 Formatting **123/123**、Logic **52/52**、
+Shared Core Smoke **11/11**，raw CTest **22/23** 仅保留既有 Save As，exact DPR1/DPR2 各
+**144/144**、各 669 captures。完整 Bookmark rename/protection/complex-hidden target 继续 PARTIAL；
+当前转入 `.uno:ConvertTableToText` pinned-runtime native contract preflight，先验证真实 state/参数/
+history/readonly/save 和 table-context exit，不用命令名称或相邻 Text to Table 行为猜测。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已到触发点，当前为 **REVIEW_PENDING**；Chrome provider 3 能看到

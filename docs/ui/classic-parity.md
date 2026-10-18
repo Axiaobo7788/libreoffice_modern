@@ -1027,8 +1027,48 @@ picker 后，DPR1 与 DPR2 广矩阵各 **142/142**、**665** 张受控截图，
 `sourceCommit` 均精确为 `08e1dbce1abb7822507346bca9ec541c15b63384`，`qmlWarnings`
 均为空。原始 `DelegateModel::cancel` / engine-destruction warning 和早期长 socket 路径、Hyperlink
 滚动断言负向证据保留。因此 catalogue + Go To 是 **bounded v1 DONE**，Repository Health
-继续 **DEGRADED**。完整 Bookmark 编辑、删除、重命名、保护语义与 Human Classic 视觉仍为
-**PARTIAL / NOT RUN**；hosted exact-head CI 需在推送后单独核对，完整 Classic/Writer 继续 **PARTIAL**。
+继续 **DEGRADED**。Delete 现由下方 exact typed slice 闭合；完整 rename/protection/complex-hidden
+target 与 Human Classic 视觉仍为 **PARTIAL / NOT RUN**，完整 Classic/Writer 继续 **PARTIAL**。
+
+### Exact Delete Bookmark v1 — 2026-10-18
+
+Writer 25.8.3.2 的 `insertbookmark.ui` 在现有 Bookmark 对话框中把 Delete 放在 Go to 与
+Insert 之间，官方 `DeleteBookmark()` 直接执行 singular `.uno:DeleteBookmark`，不显示确认框。
+Writer SDI 和 pinned runtime 共同证明唯一参数为 `Bookmark:string`。应用没有改动官方原始顺序、
+registry identity 或 catalogue source：原 Standard / Insert 入口仍打开同一 typed dialog，Delete
+只使用当前 catalogue generation 中用户精确选中的名称。
+
+session 先保留 edit intent，再核对 document epoch、catalogue generation、单 pending intent、exact
+target 与 writable native context；worker 独立重新核对这些条件。成功不依赖 Core 的
+`success` / `wasModified`：命令回执只是必要传输证据，权威终态还必须同时证明
+after catalogue 等于 before catalogue 只减去 exact target、Undo `+1` 且 Redo `0`。成功时先发布
+权威 catalogue 再发终端 result，避免 UI 短暂显示已删除的旧 target。
+
+readonly 入口 disabled。protected exact bookmark 在当前 public LOK 中没有可依赖的 protection
+state，所以 v1 不伪造主动 disabled，而是在 helper 内将未改 catalogue/history 的结果严格证明为
+safe no-op。stale/foreign result 被忽略，catalogue invalidation 不能被旧 result 越过；deadline、matching
+malformed/ambiguous terminal state 或 helper failure 进入 dirty unknown / recovery required，旧 helper 的 late
+callback 不能清掉保护，explicit reopen/restart 才恢复。
+
+候选阶段保存的受控 ODT oracle 覆盖 baseline/delete/Undo/Redo/reopen：只删除 `LM Exact 中文 %`，
+保留 `LM Exact 中文 % extended` 和 `LM Other α`；Undo 恢复基线，Redo 与 reopen
+保持删除结果。五个阶段均为 152 段，可见正文 SHA256 一致；同一 workflow/oracle
+又在 exact registered gate 独立通过。Classic UI 的 mouse、
+keyboard/Return、focus restore、Accessible 文本与动态 catalogue 更新都走 production QML。
+
+应用 source `6b8d7c9`、验证 source `43e6268` 的终态为：Shared Core Smoke **11/11**；
+Logic **52/52**；Formatting **123/123**（881.128s）；raw CTest **22/23 suites**，
+唯一失败是指纹一致的既有 Qt Quick Save As picker（Design Lab **144 passed / 1 failed**）。
+只排除该已登记函数的 exact-source DPR1/DPR2 各 **144/144**、各 **669 captures**，
+report `qmlWarnings` 均为空。首次 strong gate 的 900.12s Formatting watchdog timeout、Save As、
+`DelegateModel::cancel` 与 teardown pending-item warning 都保留；1080s maintenance 只调整完整注册
+进程 watchdog，不改任何功能 deadline。
+
+因此 exact Delete 是 **bounded v1 DONE**，Bookmark insertion/catalogue/Go To/Delete 形成普通管理
+checkpoint。完整 rename/protection/complex-hidden target 与 Human Classic 视觉仍是
+**PARTIAL / DEFERRED / NOT RUN**。一个未复现数据错误的 P2 边界是：相同内容的 catalogue
+refresh 理论上可以推进 generation，导致安全的 no-op 保守地进入 recovery quarantine；该点
+不值得在当前 Feature 90→95 阶段扩展整个 IPC 协议，保留 DEFERRED。
 
 ### Web Hyperlink v1 — 2026-10-14
 
