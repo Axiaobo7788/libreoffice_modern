@@ -52,8 +52,8 @@ raw `DelegateModel::cancel`、engine-destruction warning、首次 timeout 与 Sa
 证据目录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/`。
 最新验证记录：`.local/bookmark-delete-feature-2026-10-18/exact-6b8d7c9/verification.json`（SHA256
 `a81ab50baed07c398e53db30bbf1c6d70560aaffb5c48508c46211287caf8aad`）；
-`SHA256SUMS` 41/41 通过。exact-head hosted CI 在 push 前
-**NOT RUN（等待 push 后核对）**。Bookmark insertion/catalogue/Go To/Delete bounded management v1
+`SHA256SUMS` 41/41 通过。checkpoint `3dd95ef` 的 hosted Static quality run
+`39097596866` 已达 **SUCCESS**。Bookmark insertion/catalogue/Go To/Delete bounded management v1
 **DONE**；rename/protection/complex-hidden target 与完整 Human Classic 视觉继续 **PARTIAL / DEFERRED**。
 Repository Health 继续 **DEGRADED / KNOWN UNRELATED FAILURE**，没有把 Save As 重新归因于 Bookmark。
 
