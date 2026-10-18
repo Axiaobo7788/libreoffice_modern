@@ -221,6 +221,29 @@ int main(int argc, char **argv) {
                 {"converted", converted}, {"unchanged", unchanged},
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::sortSelectionIdentityResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QString &mode, const QByteArray &sha256, int utf8Bytes,
+            const QString &error) {
+          send(lm::Message::SortSelectionIdentityResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"mode", mode}, {"sha256", sha256},
+                {"utf8Bytes", utf8Bytes}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::sortSelectionResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &mode, bool descending, bool sorted,
+            bool unchanged, bool mutationStarted, const QString &error) {
+          send(lm::Message::SortSelectionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"mode", mode}, {"descending", descending},
+                {"sorted", sorted}, {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -774,6 +797,31 @@ int main(int argc, char **argv) {
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::CaptureSortSelectionIdentity:
+                worker->captureSortSelectionIdentity(
+                    data.value("mode").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(), data.value("row").toInt(),
+                    data.value("column").toInt(), data.value("rows").toInt(),
+                    data.value("columns").toInt(),
+                    data.value("generation").toULongLong(),
+                    data.value("tableGeneration").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SortSelection:
+                worker->sortSelection(
+                    data.value("mode").toString(),
+                    data.value("descending").toBool(),
+                    data.value("sha256").toByteArray(),
+                    data.value("utf8Bytes").toInt(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(), data.value("row").toInt(),
+                    data.value("column").toInt(), data.value("rows").toInt(),
+                    data.value("columns").toInt(),
+                    data.value("generation").toULongLong(),
+                    data.value("tableGeneration").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::SelectTable:

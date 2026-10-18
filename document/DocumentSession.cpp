@@ -66,6 +66,42 @@ QString DocumentSession::localizedFormatPaintbrushError(
     return tr("Clone Formatting application timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedSortError(const QString &message) const {
+  if (message.isEmpty())
+    return {};
+  if (message == QStringLiteral(
+                     "Sort timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr(
+        "Sort timed out; reopen before retrying. Unsaved state remains protected");
+  if (message.contains(QStringLiteral("tracked changes"),
+                       Qt::CaseInsensitive))
+    return tr("Sort is unavailable while tracked changes are present");
+  if (message == QStringLiteral(
+                     "LibreOffice returned an unsupported Sort dialog contract") ||
+      message == QStringLiteral(
+                     "LibreOffice closed Sort before confirming the requested direction") ||
+      message == QStringLiteral(
+                     "LibreOffice opened an unexpected dialog for Sort"))
+    return tr("LibreOffice did not expose a supported Sort dialog");
+  if (message == QStringLiteral("LibreOffice did not sort the native selection") ||
+      message == QStringLiteral("Sort rejected before mutation") ||
+      message == QStringLiteral("LibreOffice left Sort unchanged"))
+    return tr("LibreOffice did not change the selected content");
+  if (message.startsWith(QStringLiteral("Sort requires")) ||
+      message.startsWith(QStringLiteral("Table Sort requires")) ||
+      message.startsWith(QStringLiteral("Paragraph Sort requires")) ||
+      message.startsWith(QStringLiteral("Sort selection")) ||
+      message == QStringLiteral("Sort is unavailable for this request") ||
+      message.startsWith(QStringLiteral("The native selection changed")))
+    return tr("Sort requires the current verified selection; choose it again");
+  if (message.contains(QStringLiteral("unsaved state remains protected")) ||
+      message.startsWith(QStringLiteral("Malformed Sort")) ||
+      message == QStringLiteral(
+                     "Sort could not establish native history state"))
+    return tr(
+        "LibreOffice could not confirm Sort; unsaved state remains protected");
+  return message;
+}
 QString DocumentSession::localizedTableOfContentsUpdateError(
     const QString &message) const {
   if (message == QStringLiteral(
@@ -736,6 +772,46 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit textToTableFinished(epoch, generation, ticket, false,
                              m_textToTableError);
   });
+  m_sortCaptureDeadline = new QTimer(this);
+  m_sortCaptureDeadline->setSingleShot(true);
+  connect(m_sortCaptureDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSortCaptureTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingSortCaptureGeneration;
+    const auto ticket = m_pendingSortCaptureTicket;
+    const auto mode = m_pendingSortCaptureMode;
+    clearSortPreparation();
+    m_sortBlocked = true;
+    m_sortError = m_error = tr(
+        "Sort selection capture timed out; choose it again after reopening");
+    emit changed();
+    emit sortSelectionPrepared(epoch, generation, ticket, mode, false,
+                               m_sortError);
+  });
+  m_sortDeadline = new QTimer(this);
+  m_sortDeadline->setSingleShot(true);
+  connect(m_sortDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingSortIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingSortContextGeneration;
+    const auto ticket = m_pendingSortSelectionTicket;
+    const auto mode = m_pendingSortMode;
+    const bool descending = m_pendingSortDescending;
+    m_quarantinedSortIntent = m_pendingSortIntent;
+    clearSortOperation();
+    m_sortBlocked = true;
+    m_sortError = m_error = tr(
+        "Sort timed out; reopen before retrying. Unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit sortSelectionFinished(epoch, generation, ticket, mode, descending,
+                               false, m_sortError);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1332,6 +1408,22 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             clearTextToTableConversion();
             m_textToTableBlocked = true;
             m_textToTableError = error;
+            const auto sortCaptureTicket = m_pendingSortCaptureTicket;
+            const auto sortCaptureGeneration =
+                m_pendingSortCaptureGeneration;
+            const auto sortCaptureMode = m_pendingSortCaptureMode;
+            const auto sortIntent = m_pendingSortIntent;
+            const auto sortGeneration = m_pendingSortContextGeneration;
+            const auto sortSelectionTicket = m_pendingSortSelectionTicket;
+            const auto sortMode = m_pendingSortMode;
+            const bool sortDescending = m_pendingSortDescending;
+            const auto sortDisplayError = localizedSortError(error);
+            if (sortIntent)
+              m_quarantinedSortIntent = sortIntent;
+            clearSortPreparation();
+            clearSortOperation();
+            m_sortBlocked = true;
+            m_sortError = sortDisplayError;
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1457,6 +1549,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit textToTableFinished(epoch, textToTableGeneration,
                                        textToTableSelectionTicket, false,
                                        error);
+            if (sortCaptureTicket)
+              emit sortSelectionPrepared(epoch, sortCaptureGeneration,
+                                         sortCaptureTicket, sortCaptureMode,
+                                         false, sortDisplayError);
+            if (sortIntent)
+              emit sortSelectionFinished(epoch, sortGeneration,
+                                         sortSelectionTicket, sortMode,
+                                         sortDescending, false,
+                                         sortDisplayError);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -2724,6 +2825,110 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit textToTableFinished(epoch, generation, ticket, success,
                                      problem);
           });
+  connect(m_engine, &LibreOfficeEngine::sortSelectionIdentityResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QString &mode, const QByteArray &sha256,
+                 int utf8Bytes, const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_pendingSortCaptureTicket ||
+                generation != m_pendingSortCaptureGeneration ||
+                mode != m_pendingSortCaptureMode)
+              return;
+            const bool successShape = error.isEmpty() && sha256.size() == 32 &&
+                utf8Bytes >= 1 && utf8Bytes <= 65536;
+            const bool failureShape = !error.isEmpty() && error.size() <= 4096 &&
+                sha256.isEmpty() && utf8Bytes == 0;
+            const bool contextCurrent = sortContextCurrent(mode, generation);
+            QString problem;
+            if (!successShape && !failureShape)
+              problem = tr("Malformed Sort selection identity result");
+            else if (!error.isEmpty())
+              problem = localizedSortError(error);
+            else if (!contextCurrent)
+              problem = tr("The selection changed before Sort was prepared");
+
+            clearSortPreparation();
+            if (problem.isEmpty()) {
+              m_preparedSortSelectionTicket = ticket;
+              m_preparedSortContextGeneration = generation;
+              m_preparedSortMode = mode;
+              m_preparedSortSelectionSha256 = sha256;
+              m_preparedSortSelectionUtf8Bytes = utf8Bytes;
+              m_sortError.clear();
+              m_error.clear();
+            } else {
+              m_sortError = m_error = problem;
+              if (!successShape && !failureShape)
+                m_sortBlocked = true;
+            }
+            emit changed();
+            emit sortSelectionPrepared(epoch, generation, ticket, mode,
+                                       problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::sortSelectionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &mode, bool descending, bool sorted,
+                 bool unchanged, bool mutationStarted,
+                 const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingSortIntent ||
+                generation != m_pendingSortContextGeneration ||
+                mode != m_pendingSortMode ||
+                descending != m_pendingSortDescending)
+              return;
+            const auto ticket = m_pendingSortSelectionTicket;
+            const bool shapeValid = error.size() <= 4096 &&
+                ((sorted && !unchanged && mutationStarted && error.isEmpty()) ||
+                 (!sorted && unchanged && !mutationStarted &&
+                  !error.isEmpty()) ||
+                 (!sorted && !unchanged && mutationStarted &&
+                  !error.isEmpty()));
+            const QString problem = shapeValid
+                ? localizedSortError(error)
+                : tr("Malformed Sort result; unsaved state remains protected");
+            const bool safeUnchanged = shapeValid && unchanged &&
+                m_pendingSortNoMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = shapeValid && sorted &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_pendingSortWasDirty;
+            const bool wasConfirmedDirty = m_pendingSortWasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_pendingSortValidatedHistoryBoundary;
+            const QString previousDirtyReason = m_pendingSortDirtyReason;
+            clearSortOperation();
+            if (success) {
+              m_sortError.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason = "Native Sort history confirms unsaved sorting";
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_sortError = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              m_quarantinedSortIntent = intent;
+              m_sortBlocked = true;
+              m_sortError = m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+            emit sortSelectionFinished(epoch, generation, ticket, mode,
+                                       descending, success, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -3351,10 +3556,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_pendingTableToTextIntent;
             const bool textToTableIntent =
                 intent && intent == m_pendingTextToTableIntent;
+            const bool sortIntent =
+                intent && intent == m_pendingSortIntent;
             if (epoch != m_epoch ||
                 intent == m_quarantinedBookmarkDeletionIntent ||
                 intent == m_quarantinedTableToTextIntent ||
-                intent == m_quarantinedTextToTableIntent)
+                intent == m_quarantinedTextToTableIntent ||
+                intent == m_quarantinedSortIntent)
               return;
             // Table to Text has a paired typed result that proves whether
             // native dispatch began. Keep its edit guard until that result;
@@ -3367,6 +3575,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_pendingTextToTableNoMutationObserved = true;
+            } else if (sortIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_pendingSortNoMutationObserved = true;
             } else if (!m_unconfirmedEdits.remove(intent))
               return;
             const QString displayReason =
@@ -3427,6 +3639,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableToTextError = m_error = reason;
             if (textToTableIntent)
               m_textToTableError = m_error = reason;
+            if (sortIntent)
+              m_sortError = m_error = localizedSortError(reason);
             // Only remove a guard for an operation the native worker proved
             // never mutated. Other pending edits and confirmed Core changes
             // remain protected, regardless of acknowledgment order.
@@ -3444,6 +3658,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             } else if (textToTableIntent) {
               // The paired result owns exact snapshot restoration. Until it
               // arrives, retain the dirty intent and its recovery protection.
+            } else if (sortIntent) {
+              // The paired Sort result owns exact snapshot restoration.
             } else {
               m_dirtyReason = displayReason;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -3572,6 +3788,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
             const bool wasTableSelectionAvailable = tableSelectionAvailable();
             const bool wasTextToTableAvailable = textToTableAvailable();
+            const bool wasTextSortAvailable = textSortAvailable();
+            const bool wasTableSortAvailable = tableSortAvailable();
             const auto previousText = m_contextText;
             const int previousCursor = m_contextCursor;
             const int previousAnchor = m_contextAnchor;
@@ -3640,6 +3858,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                      m_textContextGeneration))
               invalidateTextToTablePreparation(tr(
                   "The text selection changed; choose Text to Table again"));
+            if ((m_pendingSortCaptureTicket &&
+                 m_pendingSortCaptureGeneration != m_textContextGeneration) ||
+                (m_preparedSortSelectionTicket &&
+                 m_preparedSortContextGeneration != m_textContextGeneration))
+              invalidateSortPreparation(tr(
+                  "The selection changed; choose Sort again"));
             if (m_findMatchTicket) {
               if (m_findMatchAwaitingContext &&
                   currentTextSelection() == m_findMatchSelected) {
@@ -3658,7 +3882,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasPageAvailable != pageNavigationAvailable() ||
                 wasLiteralReplaceAvailable != literalReplaceAvailable() ||
                 wasTableSelectionAvailable != tableSelectionAvailable() ||
-                wasTextToTableAvailable != textToTableAvailable()) emit changed();
+                wasTextToTableAvailable != textToTableAvailable() ||
+                wasTextSortAvailable != textSortAvailable() ||
+                wasTableSortAvailable != tableSortAvailable()) emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {
@@ -4210,6 +4436,11 @@ void DocumentSession::resetDocument() {
   m_quarantinedTextToTableIntent = 0;
   m_textToTableBlocked = false;
   m_textToTableError.clear();
+  clearSortPreparation();
+  clearSortOperation();
+  m_quarantinedSortIntent = 0;
+  m_sortBlocked = false;
+  m_sortError.clear();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -4546,6 +4777,45 @@ void DocumentSession::invalidateTextToTablePreparation(
   emit changed();
   emit textToTablePrepared(epoch, generation, ticket, false, reason);
 }
+void DocumentSession::clearSortPreparation() {
+  m_sortCaptureDeadline->stop();
+  m_pendingSortCaptureTicket = 0;
+  m_pendingSortCaptureGeneration = 0;
+  m_pendingSortCaptureMode.clear();
+  m_preparedSortSelectionTicket = 0;
+  m_preparedSortContextGeneration = 0;
+  m_preparedSortMode.clear();
+  m_preparedSortSelectionSha256.clear();
+  m_preparedSortSelectionUtf8Bytes = 0;
+}
+void DocumentSession::clearSortOperation() {
+  m_sortDeadline->stop();
+  m_pendingSortIntent = 0;
+  m_pendingSortContextGeneration = 0;
+  m_pendingSortSelectionTicket = 0;
+  m_pendingSortMode.clear();
+  m_pendingSortDescending = false;
+  m_pendingSortWasDirty = false;
+  m_pendingSortWasConfirmedDirty = false;
+  m_pendingSortValidatedHistoryBoundary = false;
+  m_pendingSortNoMutationObserved = false;
+  m_pendingSortDirtyReason.clear();
+}
+void DocumentSession::invalidateSortPreparation(const QString &reason) {
+  if (!m_pendingSortCaptureTicket && !m_preparedSortSelectionTicket)
+    return;
+  const auto epoch = m_epoch;
+  const auto generation = m_pendingSortCaptureTicket
+      ? m_pendingSortCaptureGeneration : m_preparedSortContextGeneration;
+  const auto ticket = m_pendingSortCaptureTicket
+      ? m_pendingSortCaptureTicket : m_preparedSortSelectionTicket;
+  const auto mode = m_pendingSortCaptureTicket
+      ? m_pendingSortCaptureMode : m_preparedSortMode;
+  clearSortPreparation();
+  m_sortError = m_error = reason;
+  emit changed();
+  emit sortSelectionPrepared(epoch, generation, ticket, mode, false, reason);
+}
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (copyPending()) {
     m_error = tr("Wait for Save a Copy to finish before another document action");
@@ -4567,6 +4837,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (textToTablePending()) {
     m_textToTableError = m_error = tr(
         "Wait for Text to Table to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (sortPending()) {
+    m_sortError = m_error =
+        tr("Wait for Sort to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
+    m_sortError = m_error =
+        tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
@@ -5715,6 +5997,187 @@ bool DocumentSession::convertTextToTable(
        intent] {
         m_engine->convertTextToTable(sha256, utf8Bytes, context, cursor,
                                      anchor, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::sortContextCurrent(
+    const QString &mode, quint64 generation) const {
+  const bool table = mode == QStringLiteral("table");
+  return (mode == QStringLiteral("text") || table) && generation &&
+      generation == m_textContextGeneration && m_ready &&
+      m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && m_nativeTextSelectionActive &&
+      textContextValid() && m_graphicSelectionKnown &&
+      !m_graphicSelectionActive &&
+      (table ? m_tableContextValid : !m_tableContextValid) &&
+      m_redlineCatalogueGeneration && m_redlineCatalogueError.isEmpty() &&
+      m_redlines.isEmpty();
+}
+bool DocumentSession::sortAvailable(const QString &mode) const {
+  return !m_sortBlocked && !sortPending() &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !tableSelectionPending() &&
+      !exclusiveDocumentOperationPending() && m_unconfirmedEdits.isEmpty() &&
+      sortContextCurrent(mode, m_textContextGeneration);
+}
+bool DocumentSession::prepareSortSelection(
+    const QString &mode, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_sortError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !sortAvailable(mode))
+    return reject(tr(
+        "Sort requires the current writable text or table selection"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_selectionValid ? m_contextAnchor : -1;
+  const int row = mode == QStringLiteral("table") ? m_tableRow : -1;
+  const int column = mode == QStringLiteral("table") ? m_tableColumn : -1;
+  const int rows = mode == QStringLiteral("table") ? m_tableRows : 0;
+  const int columns = mode == QStringLiteral("table") ? m_tableColumns : 0;
+  const quint64 tableGeneration =
+      mode == QStringLiteral("table") ? m_tableContextGeneration : 0;
+  clearSortPreparation();
+  auto ticket = ++m_nextSortCaptureTicket;
+  if (!ticket)
+    ticket = ++m_nextSortCaptureTicket;
+  m_pendingSortCaptureTicket = ticket;
+  m_pendingSortCaptureGeneration = generation;
+  m_pendingSortCaptureMode = mode;
+  m_sortError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_pendingSortCaptureTicket || !m_ready ||
+      !sortContextCurrent(mode, generation)) {
+    if (epoch == m_epoch && ticket == m_pendingSortCaptureTicket) {
+      clearSortPreparation();
+      m_sortError = m_error = tr(
+          "The selection changed before Sort preparation was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_sortCaptureDeadline->start(10000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, mode, context, cursor, anchor, row, column, rows, columns,
+       generation, tableGeneration, epoch, ticket] {
+        m_engine->captureSortSelectionIdentity(
+            mode, context, cursor, anchor, row, column, rows, columns,
+            generation, tableGeneration, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::sortSelection(
+    const QString &mode, bool descending, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedSelectionTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_sortError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedSelectionTicket ||
+      expectedSelectionTicket != m_preparedSortSelectionTicket ||
+      expectedContextGeneration != m_preparedSortContextGeneration ||
+      mode != m_preparedSortMode ||
+      m_preparedSortSelectionSha256.size() != 32 ||
+      m_preparedSortSelectionUtf8Bytes < 1 ||
+      m_preparedSortSelectionUtf8Bytes > 65536 || !sortAvailable(mode))
+    return reject(tr(
+        "Sort requires the prepared current selection; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto ticket = m_preparedSortSelectionTicket;
+  const auto sha256 = m_preparedSortSelectionSha256;
+  const int utf8Bytes = m_preparedSortSelectionUtf8Bytes;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_selectionValid ? m_contextAnchor : -1;
+  const int row = mode == QStringLiteral("table") ? m_tableRow : -1;
+  const int column = mode == QStringLiteral("table") ? m_tableColumn : -1;
+  const int rows = mode == QStringLiteral("table") ? m_tableRows : 0;
+  const int columns = mode == QStringLiteral("table") ? m_tableColumns : 0;
+  const quint64 tableGeneration =
+      mode == QStringLiteral("table") ? m_tableContextGeneration : 0;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+
+  const auto reservation = std::numeric_limits<quint64>::max();
+  clearSortPreparation();
+  m_pendingSortIntent = reservation;
+  m_pendingSortContextGeneration = generation;
+  m_pendingSortSelectionTicket = ticket;
+  m_pendingSortMode = mode;
+  m_pendingSortDescending = descending;
+  m_pendingSortWasDirty = wasDirty;
+  m_pendingSortWasConfirmedDirty = wasConfirmedDirty;
+  m_pendingSortValidatedHistoryBoundary = wasValidatedHistory;
+  m_pendingSortNoMutationObserved = false;
+  m_pendingSortDirtyReason = previousDirtyReason;
+  invalidateFindMatch();
+  invalidateBookmarkNavigationSelection();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      m_pendingSortIntent != reservation ||
+      !sortContextCurrent(mode, generation)) {
+    if (epoch == m_epoch && m_pendingSortIntent == reservation) {
+      clearSortOperation();
+      m_sortError = m_error = tr(
+          "The selection changed before Sort was reserved");
+      emit changed();
+    }
+    return false;
+  }
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSortIntent != reservation)
+    return false;
+  m_pendingSortIntent = intent;
+  m_sortError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingSortIntent ||
+      !sortContextCurrent(mode, generation)) {
+    if (epoch == m_epoch && intent == m_pendingSortIntent) {
+      m_unconfirmedEdits.remove(intent);
+      clearSortOperation();
+      m_sortError = m_error = tr(
+          "The selection changed before Sort was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_sortDeadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, mode, descending, sha256, utf8Bytes, context, cursor, anchor,
+       row, column, rows, columns, generation, tableGeneration, epoch,
+       intent] {
+        m_engine->sortSelection(
+            mode, descending, sha256, utf8Bytes, context, cursor, anchor,
+            row, column, rows, columns, generation, tableGeneration, epoch,
+            intent);
       });
   return true;
 }
@@ -7730,6 +8193,10 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
     reject(tr("Wait for Text to Table to finish before PDF export"));
     return;
   }
+  if (sortPending()) {
+    reject(tr("Wait for Sort to finish before PDF export"));
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before PDF export"));
     return;
@@ -7804,6 +8271,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     return; // Do not interrupt another request's confirmation.
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (sortPending()) {
+    m_error = tr("Wait for Sort to finish before saving");
     emit changed();
     emit saved(false);
     return;
@@ -7889,6 +8362,12 @@ void DocumentSession::save(const QUrl &url) {
     return;
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (sortPending()) {
+    m_error = tr("Wait for Sort to finish before saving");
     emit changed();
     emit saved(false);
     return;

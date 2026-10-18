@@ -69,6 +69,39 @@ bool textToTableResultPayloadValid(const QVariantMap &payload) {
       (!unchanged || (!mutationStarted && hasError)) &&
       (converted || unchanged || (mutationStarted && hasError));
 }
+bool sortSelectionIdentityResultPayloadValid(const QVariantMap &payload) {
+  if (!textSelectionIdentityResultPayloadValid(payload) ||
+      payload.value("mode").metaType() != QMetaType::fromType<QString>())
+    return false;
+  const auto mode = payload.value("mode").toString();
+  return mode == QStringLiteral("text") || mode == QStringLiteral("table");
+}
+bool sortSelectionResultPayloadValid(const QVariantMap &payload) {
+  const bool types = payload.value("intent").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("mode").metaType() == QMetaType::fromType<QString>() &&
+      payload.value("descending").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("sorted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+             QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types)
+    return false;
+  const auto mode = payload.value("mode").toString();
+  const bool sorted = payload.value("sorted").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const bool hasError = !payload.value("error").toString().isEmpty();
+  return (mode == QStringLiteral("text") ||
+          mode == QStringLiteral("table")) &&
+      !(sorted && unchanged) &&
+      (!sorted || (mutationStarted && !hasError)) &&
+      (!unchanged || (!mutationStarted && hasError)) &&
+      (sorted || unchanged || (mutationStarted && hasError));
+}
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {}
@@ -448,6 +481,70 @@ void LibreOfficeEngine::convertTextToTable(
        {{"sha256", selectionSha256}, {"utf8Bytes", selectionUtf8Bytes},
         {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::captureSortSelectionIdentity(
+    const QString &mode, const QString &expectedText, int cursor, int anchor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 tableContextGeneration,
+    quint64 epoch, quint64 ticket) {
+  const bool table = mode == QStringLiteral("table");
+  if (epoch != m_epoch || !ticket || !contextGeneration ||
+      (mode != QStringLiteral("text") && !table) ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < -1 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      (anchor >= 0 && cursor == anchor) ||
+      (table && (!tableContextGeneration || row < 0 || column < 0 ||
+                 rows < 1 || columns < 1 || row >= rows ||
+                 column >= columns))) {
+    emit sortSelectionIdentityResult(
+        epoch, ticket, contextGeneration, mode, {}, 0,
+        "Sort selection capture rejected: stale or invalid native context");
+    return;
+  }
+  send(Message::CaptureSortSelectionIdentity,
+       {{"mode", mode}, {"text", expectedText}, {"cursor", cursor},
+        {"anchor", anchor}, {"row", row}, {"column", column},
+        {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::sortSelection(
+    const QString &mode, bool descending,
+    const QByteArray &selectionSha256, int selectionUtf8Bytes,
+    const QString &expectedText, int cursor, int anchor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 tableContextGeneration,
+    quint64 epoch, quint64 intent) {
+  const bool table = mode == QStringLiteral("table");
+  if (epoch != m_epoch || !intent || !contextGeneration ||
+      (mode != QStringLiteral("text") && !table) ||
+      selectionSha256.size() != QCryptographicHash::hashLength(
+                                      QCryptographicHash::Sha256) ||
+      selectionUtf8Bytes < 1 || selectionUtf8Bytes > 65536 ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < -1 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      (anchor >= 0 && cursor == anchor) ||
+      (table && (!tableContextGeneration || row < 0 || column < 0 ||
+                 rows < 1 || columns < 1 || row >= rows ||
+                 column >= columns))) {
+    emit editUnchanged(
+        epoch, intent,
+        "Sort rejected before mutation: stale or invalid selection identity");
+    emit sortSelectionResult(
+        epoch, intent, contextGeneration, mode, descending, false, true,
+        false, "Sort requires a current bounded native selection");
+    return;
+  }
+  send(Message::SortSelection,
+       {{"mode", mode}, {"descending", descending},
+        {"sha256", selectionSha256}, {"utf8Bytes", selectionUtf8Bytes},
+        {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"row", row}, {"column", column}, {"rows", rows},
+        {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::selectTable(const QString &uno, const QString &expectedText, int cursor,
@@ -1256,6 +1353,36 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(),
         p.value("converted").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::SortSelectionIdentityResult:
+    if (!sortSelectionIdentityResultPayloadValid(p)) {
+      emit sortSelectionIdentityResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), p.value("mode").toString(),
+          {}, 0, "Malformed Sort selection identity result");
+      break;
+    }
+    emit sortSelectionIdentityResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("mode").toString(),
+        p.value("sha256").toByteArray(), p.value("utf8Bytes").toInt(),
+        p.value("error").toString());
+    break;
+  case Message::SortSelectionResult:
+    if (!sortSelectionResultPayloadValid(p)) {
+      emit sortSelectionResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), p.value("mode").toString(),
+          p.value("descending").toBool(), false, false, true,
+          "Malformed Sort result; unsaved state remains protected");
+      break;
+    }
+    emit sortSelectionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("mode").toString(),
+        p.value("descending").toBool(), p.value("sorted").toBool(),
+        p.value("unchanged").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:

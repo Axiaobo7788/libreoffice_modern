@@ -10133,6 +10133,292 @@ private slots:
     capture("classic-table-to-text-readonly");
     QCOMPARE(bytes(source), original);
   }
+  void classicSortWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("blank validation.odt");
+    const auto source = temporary.path() + "/UI sort source.odt";
+    const auto baseline = temporary.path() + "/UI sort baseline.odt";
+    const auto tableBaseline = temporary.path() + "/UI sort table.odt";
+    const auto readonly = temporary.path() + "/UI sort readonly.odt";
+    const QString selectedText = QStringLiteral("Zulu\nAlpha\nMike");
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult),
+        saved(session.get(), &lm::DocumentSession::saved),
+        prepared(session.get(), &lm::DocumentSession::sortSelectionPrepared),
+        sorted(session.get(), &lm::DocumentSession::sortSelectionFinished),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("sort-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("sortDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName").toString() == name)
+          return true;
+      return false;
+    };
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          if (!QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                         Q_ARG(int, i), Q_ARG(int, 0)))
+            return static_cast<QQuickItem *>(nullptr);
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openSortEntry = [&](bool table) -> QQuickItem * {
+      pressRenderedButton(findItem(table ? "classic-menu-6" : "classic-menu-8"));
+      auto *entry = findCurrentEntry(
+          table ? QStringLiteral("classic-menu-entry-writer.tableSort")
+                : QStringLiteral("classic-menu-entry-writer.sortSelection"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QGuiApplication::clipboard()->setText(selectedText);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty(), 10000);
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textSortAvailable(), 10000);
+
+    auto *textAction = commands->get("writer.sortSelection");
+    QVERIFY(textAction && textAction->enabled &&
+            textAction->uno == ".uno:SortDialog" &&
+            textAction->arguments.isEmpty() && !textAction->checkable &&
+            !textAction->requiresValue);
+    auto *entry = openSortEntry(false);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Sort..."));
+    capture("classic-sort-menu-text");
+    const auto triggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), triggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.sortSelection"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("sortDialog");
+    auto *ascending = findItem("sortAscending");
+    auto *descending = findItem("sortDescending");
+    auto *accept = findItem("sortAccept");
+    auto *cancel = findItem("sortCancel");
+    QVERIFY(dialog && ascending && descending && accept && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(window->property("tableConversionOpen").toBool());
+    QVERIFY(ascending->property("checked").toBool() &&
+            !descending->property("checked").toBool() &&
+            accept->isEnabled());
+    QTRY_VERIFY(ascending->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(ascending);
+    QVERIFY(accessible && accessible->state().focused &&
+            accessible->state().checked);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Ascending sort order"));
+    accessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Sort selected paragraphs"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("排序"));
+    QTRY_COMPARE(ascending->property("text").toString(),
+                 QString::fromUtf8("升序"));
+    QTRY_COMPARE(descending->property("text").toString(),
+                 QString::fromUtf8("降序"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(accept)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("排序所选段落"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(), QString("Sort"));
+    capture("classic-sort-dialog-cancel-text");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(sorted.isEmpty() && !session->dirty());
+
+    // A prepared ticket belongs to one live native selection. Changing it
+    // closes the rendered dialog and does not dispatch a Sort mutation.
+    entry = openSortEntry(false);
+    QVERIFY(entry);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 10000);
+    QVERIFY(prepared.last()[4].toBool());
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto staleGeneration = session->textContextGeneration();
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1027);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->textContextGeneration() != staleGeneration, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 3, 10000);
+    QVERIFY(!prepared.last()[4].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(sorted.isEmpty() && !session->dirty());
+
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textSortAvailable(), 10000);
+    entry = openSortEntry(false);
+    QVERIFY(entry);
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 4, 10000);
+    QVERIFY(prepared.last()[4].toBool());
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    pressRenderedButton(descending);
+    QVERIFY(descending->property("checked").toBool());
+    capture("classic-sort-dialog-text");
+    pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(sorted.size(), 1, 20000);
+    QVERIFY2(sorted.last()[5].toBool(),
+             qPrintable(sorted.last()[6].toString()));
+    QVERIFY(sorted.last()[4].toBool());
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-sort-applied-text");
+
+    // Reuse the clean source to establish a real table and verify the original
+    // Table > Sort entry plus keyboard activation/focus/Accessible boundary.
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textToTableAvailable(), 10000);
+    QSignalSpy conversionPrepared(
+        session.get(), &lm::DocumentSession::textToTablePrepared);
+    QSignalSpy converted(session.get(),
+                         &lm::DocumentSession::textToTableFinished);
+    const auto conversionEpoch = session->documentEpoch();
+    const auto conversionGeneration = session->textContextGeneration();
+    QVERIFY(session->prepareTextToTable(conversionEpoch,
+                                        conversionGeneration));
+    QTRY_COMPARE_WITH_TIMEOUT(conversionPrepared.size(), 1, 10000);
+    QVERIFY(conversionPrepared.last()[3].toBool());
+    QVERIFY(session->convertTextToTable(
+        conversionEpoch, conversionGeneration,
+        conversionPrepared.last()[2].toULongLong()));
+    QTRY_COMPARE_WITH_TIMEOUT(converted.size(), 1, 15000);
+    QVERIFY2(converted.last()[3].toBool(),
+             qPrintable(converted.last()[4].toString()));
+    session->save(QUrl::fromLocalFile(tableBaseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(tableBaseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->dirty(), 20000);
+    document->forceActiveFocus();
+    const auto commandFrom = results.size();
+    session->command(".uno:SelectTable");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:SelectTable", commandFrom), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableSortAvailable(), 10000);
+    auto *tableAction = commands->get("writer.tableSort");
+    QVERIFY(tableAction && tableAction->enabled &&
+            tableAction->uno == ".uno:TableSort");
+    entry = openSortEntry(true);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Sort..."));
+    capture("classic-sort-menu-table");
+    list = findItem("classicMenuEntries");
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 5, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QCOMPARE(prepared.last()[3].toString(), QString("table"));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(ascending->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(accept);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Sort selected table rows"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(descending->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(cancel->hasActiveFocus());
+    capture("classic-sort-dialog-cancel-table");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(!textAction->enabled && !session->textSortAvailable());
+    entry = openSortEntry(false);
+    QVERIFY(entry);
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    list = findItem("classicMenuEntries");
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-sort-readonly");
+    QCOMPARE(bytes(source), original);
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();

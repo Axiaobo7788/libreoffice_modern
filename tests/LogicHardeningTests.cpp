@@ -1543,6 +1543,238 @@ private slots:
     session->close(true);
 #endif
   }
+  void sortProtocolSchemasRejectCoercionAndImpossibleStates() {
+    QVariantMap identity{
+        {"ticket", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"mode", QStringLiteral("text")},
+        {"sha256", QByteArray(32, 'a')},
+        {"utf8Bytes", 29},
+        {"error", QString()}};
+    QVERIFY(lm::sortSelectionIdentityResultPayloadValid(identity));
+    identity["mode"] = QStringLiteral("table");
+    QVERIFY(lm::sortSelectionIdentityResultPayloadValid(identity));
+    for (const auto &key : {"ticket", "generation", "mode", "sha256",
+                            "utf8Bytes", "error"}) {
+      auto missing = identity;
+      missing.remove(key);
+      QVERIFY(!lm::sortSelectionIdentityResultPayloadValid(missing));
+    }
+    for (const auto &mode : {QString(), QStringLiteral("rows"),
+                             QStringLiteral("TEXT")}) {
+      auto invalid = identity;
+      invalid["mode"] = mode;
+      QVERIFY(!lm::sortSelectionIdentityResultPayloadValid(invalid));
+    }
+    auto failedIdentity = identity;
+    failedIdentity["sha256"] = QByteArray();
+    failedIdentity["utf8Bytes"] = 0;
+    failedIdentity["error"] = QStringLiteral("selection changed");
+    QVERIFY(lm::sortSelectionIdentityResultPayloadValid(failedIdentity));
+    auto coercedIdentity = identity;
+    coercedIdentity["ticket"] = QStringLiteral("42");
+    QVERIFY(!lm::sortSelectionIdentityResultPayloadValid(coercedIdentity));
+
+    QVariantMap result{
+        {"intent", QVariant::fromValue<quint64>(51)},
+        {"generation", QVariant::fromValue<quint64>(9)},
+        {"mode", QStringLiteral("text")},
+        {"descending", false},
+        {"sorted", true},
+        {"unchanged", false},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(lm::sortSelectionResultPayloadValid(result));
+    result["mode"] = QStringLiteral("table");
+    result["descending"] = true;
+    QVERIFY(lm::sortSelectionResultPayloadValid(result));
+    auto safeNoOp = result;
+    safeNoOp["sorted"] = false;
+    safeNoOp["unchanged"] = true;
+    safeNoOp["mutationStarted"] = false;
+    safeNoOp["error"] = QStringLiteral("selection changed");
+    QVERIFY(lm::sortSelectionResultPayloadValid(safeNoOp));
+    auto uncertain = result;
+    uncertain["sorted"] = false;
+    uncertain["error"] = QStringLiteral("history was inconclusive");
+    QVERIFY(lm::sortSelectionResultPayloadValid(uncertain));
+    for (const auto &key : {"intent", "generation", "mode", "descending",
+                            "sorted", "unchanged", "mutationStarted",
+                            "error"}) {
+      auto missing = result;
+      missing.remove(key);
+      QVERIFY(!lm::sortSelectionResultPayloadValid(missing));
+    }
+    auto impossible = result;
+    impossible["sorted"] = true;
+    impossible["unchanged"] = true;
+    QVERIFY(!lm::sortSelectionResultPayloadValid(impossible));
+    impossible = safeNoOp;
+    impossible["mutationStarted"] = true;
+    QVERIFY(!lm::sortSelectionResultPayloadValid(impossible));
+    impossible = result;
+    impossible["mode"] = QStringLiteral("rows");
+    QVERIFY(!lm::sortSelectionResultPayloadValid(impossible));
+    impossible = result;
+    impossible["descending"] = 1;
+    QVERIFY(!lm::sortSelectionResultPayloadValid(impossible));
+  }
+  void sortPreparationIsSingleUseAndContextBound() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    session->command(".uno:SelectAll");
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->m_nativeTextSelectionActive, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textSortAvailable(), 10000);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::sortSelectionPrepared);
+
+    QVERIFY(!session->prepareSortSelection(
+        QStringLiteral("rows"), epoch, generation));
+    QVERIFY(!session->prepareSortSelection(
+        QStringLiteral("text"), epoch - 1, generation));
+    QVERIFY(!session->prepareSortSelection(
+        QStringLiteral("text"), epoch, generation + 1));
+    QVERIFY(!session->dirty());
+
+    QVERIFY(session->prepareSortSelection(
+        QStringLiteral("text"), epoch, generation));
+    QVERIFY(session->sortPending());
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QCOMPARE(prepared.last()[0].toULongLong(), epoch);
+    QCOMPARE(prepared.last()[1].toULongLong(), generation);
+    const auto ticket = prepared.last()[2].toULongLong();
+    QVERIFY(ticket > 0);
+    QCOMPARE(prepared.last()[3].toString(), QStringLiteral("text"));
+    QVERIFY(!session->sortPending());
+    QCOMPARE(session->m_preparedSortSelectionTicket, ticket);
+    QCOMPARE(session->m_preparedSortSelectionSha256.size(), 32);
+
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1027);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textContextGeneration() != generation,
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 10000);
+    QVERIFY(!prepared.last()[4].toBool());
+    QVERIFY(!session->m_preparedSortSelectionTicket);
+    QVERIFY(!session->sortSelection(QStringLiteral("text"), false, epoch,
+                                    generation, ticket));
+    QVERIFY(!session->dirty());
+
+    const auto commandsBefore = session->m_unconfirmedEdits.size();
+    session->command(".uno:SortDialog");
+    session->command(".uno:TableSort");
+    QCOMPARE(session->m_unconfirmedEdits.size(), commandsBefore);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->sortError().contains("typed Sort API"));
+  }
+  void sortSafeNoOpRestoresBoundaryAndUncertainResultQuarantines() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    barrier();
+    const auto url = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    constexpr quint64 generation = 79;
+    constexpr quint64 ticket = 17;
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::sortSelectionFinished);
+
+    session->m_dirty = session->m_confirmedDirty = true;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason = QStringLiteral("pre-existing verified edit");
+    auto intent = session->markEdited();
+    session->m_pendingSortIntent = intent;
+    session->m_pendingSortContextGeneration = generation;
+    session->m_pendingSortSelectionTicket = ticket;
+    session->m_pendingSortMode = QStringLiteral("text");
+    session->m_pendingSortDescending = false;
+    session->m_pendingSortWasDirty = true;
+    session->m_pendingSortWasConfirmedDirty = true;
+    session->m_pendingSortValidatedHistoryBoundary = true;
+    session->m_pendingSortDirtyReason =
+        QStringLiteral("pre-existing verified edit");
+    session->m_sortDeadline->start(60000);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE(saved.size(), 1);
+    QVERIFY(!saved.last()[0].toBool());
+    QTemporaryDir targets;
+    QVERIFY(targets.isValid());
+    session->saveAs(
+        QUrl::fromLocalFile(targets.filePath("sort-pending.odt")),
+        QStringLiteral("odt"), epoch);
+    QTRY_COMPARE(saved.size(), 2);
+    QVERIFY(!saved.last()[0].toBool());
+    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedPdf);
+    session->exportPdf(
+        QUrl::fromLocalFile(targets.filePath("sort-pending.pdf")), epoch);
+    QTRY_COMPARE(exported.size(), 1);
+    QVERIFY(!exported.last()[0].toBool());
+    QSignalSpy copied(session.get(), &lm::DocumentSession::savedCopy);
+    session->saveCopy(
+        QUrl::fromLocalFile(targets.filePath("sort-pending-copy.odt")),
+        epoch);
+    QTRY_COMPARE(copied.size(), 1);
+    QVERIFY(!copied.last()[0].toBool());
+    emit session->m_engine->editUnchanged(
+        epoch, intent, QStringLiteral("Sort rejected before mutation"));
+    QVERIFY(session->m_pendingSortNoMutationObserved);
+    emit session->m_engine->sortSelectionResult(
+        epoch, intent, generation, QStringLiteral("text"), false,
+        false, true, false, QStringLiteral("selection changed"));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[5].toBool());
+    QVERIFY(!session->sortPending() && session->ready() &&
+            !session->recoveryRequired());
+    QVERIFY(session->dirty() && session->m_confirmedDirty);
+    QVERIFY(session->m_validatedHistoryBoundary);
+    QCOMPARE(session->m_dirtyReason,
+             QStringLiteral("pre-existing verified edit"));
+    QVERIFY(!session->m_unconfirmedEdits.contains(intent));
+
+    session->m_dirty = session->m_confirmedDirty = false;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason.clear();
+    intent = session->markEdited();
+    session->m_pendingSortIntent = intent;
+    session->m_pendingSortContextGeneration = generation;
+    session->m_pendingSortSelectionTicket = ticket + 1;
+    session->m_pendingSortMode = QStringLiteral("table");
+    session->m_pendingSortDescending = true;
+    session->m_pendingSortWasDirty = false;
+    session->m_pendingSortWasConfirmedDirty = false;
+    session->m_pendingSortValidatedHistoryBoundary = true;
+    session->m_sortDeadline->start(60000);
+    emit session->m_engine->sortSelectionResult(
+        epoch, intent, generation, QStringLiteral("table"), true,
+        false, true, false, QStringLiteral("forged safe result"));
+    QTRY_COMPARE(finished.size(), 2);
+    QVERIFY(!finished.last()[5].toBool());
+    QVERIFY(!session->ready() && session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedSortIntent, intent);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+    QVERIFY(session->dirty() && session->dirtyStateUnknown());
+
+    emit session->m_engine->editUnchanged(
+        epoch, intent, QStringLiteral("late safe claim"));
+    emit session->m_engine->sortSelectionResult(
+        epoch, intent, generation, QStringLiteral("table"), true,
+        true, false, true, QString());
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 2);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent));
+
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QCOMPARE(session->m_quarantinedSortIntent, quint64(0));
+  }
   void tableToTextSafeLookingResultWithoutNoMutationProofQuarantines() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));

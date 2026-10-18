@@ -54,6 +54,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool textToTableAvailable READ textToTableAvailable NOTIFY changed)
   Q_PROPERTY(bool textToTablePending READ textToTablePending NOTIFY changed)
   Q_PROPERTY(QString textToTableError READ textToTableError NOTIFY changed)
+  Q_PROPERTY(bool textSortAvailable READ textSortAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableSortAvailable READ tableSortAvailable NOTIFY changed)
+  Q_PROPERTY(bool sortPending READ sortPending NOTIFY changed)
+  Q_PROPERTY(QString sortError READ sortError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -793,7 +797,7 @@ public:
         splitTableCellPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
-        textToTablePending() ||
+        textToTablePending() || sortPending() ||
         copyPending() ||
         formatPaintbrushPending();
   }
@@ -859,6 +863,19 @@ public:
         m_pendingTextToTableIntent != 0;
   }
   QString textToTableError() const { return m_textToTableError; }
+  Q_INVOKABLE bool prepareSortSelection(
+      const QString &mode, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
+  Q_INVOKABLE bool sortSelection(
+      const QString &mode, bool descending, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedSelectionTicket);
+  bool sortAvailable(const QString &mode) const;
+  bool textSortAvailable() const { return sortAvailable("text"); }
+  bool tableSortAvailable() const { return sortAvailable("table"); }
+  bool sortPending() const {
+    return m_pendingSortCaptureTicket != 0 || m_pendingSortIntent != 0;
+  }
+  QString sortError() const { return m_sortError; }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
     return selectTableSelection(".uno:SelectTable", expectedEpoch);
@@ -941,6 +958,12 @@ signals:
   void textToTableFinished(quint64 epoch, quint64 contextGeneration,
                            quint64 selectionTicket, bool converted,
                            QString error);
+  void sortSelectionPrepared(quint64 epoch, quint64 contextGeneration,
+                             quint64 selectionTicket, QString mode,
+                             bool prepared, QString error);
+  void sortSelectionFinished(quint64 epoch, quint64 contextGeneration,
+                             quint64 selectionTicket, QString mode,
+                             bool descending, bool sorted, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -1224,6 +1247,7 @@ private:
   quint64 markEdited();
   QString currentTextSelection() const;
   QString localizedFormatPaintbrushError(const QString &message) const;
+  QString localizedSortError(const QString &message) const;
   QString localizedTableOfContentsUpdateError(const QString &message) const;
   QString localizedTableOfContentsRemovalError(const QString &message) const;
   QString localizedTableOfContentsEditError(const QString &message) const;
@@ -1238,6 +1262,11 @@ private:
   void clearTextToTablePreparation();
   void clearTextToTableConversion();
   void invalidateTextToTablePreparation(const QString &reason);
+  void clearSortPreparation();
+  void clearSortOperation();
+  void invalidateSortPreparation(const QString &reason);
+  bool sortContextCurrent(const QString &mode,
+                          quint64 contextGeneration) const;
   bool insertAutomaticContent(const QString &uno, quint64 expectedEpoch);
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;
@@ -1367,6 +1396,30 @@ private:
   bool m_textToTableBlocked = false;
   QTimer *m_textToTableCaptureDeadline = nullptr;
   QTimer *m_textToTableDeadline = nullptr;
+  quint64 m_nextSortCaptureTicket = 0;
+  quint64 m_pendingSortCaptureTicket = 0;
+  quint64 m_pendingSortCaptureGeneration = 0;
+  QString m_pendingSortCaptureMode;
+  quint64 m_preparedSortSelectionTicket = 0;
+  quint64 m_preparedSortContextGeneration = 0;
+  QString m_preparedSortMode;
+  QByteArray m_preparedSortSelectionSha256;
+  int m_preparedSortSelectionUtf8Bytes = 0;
+  quint64 m_pendingSortIntent = 0;
+  quint64 m_pendingSortContextGeneration = 0;
+  quint64 m_pendingSortSelectionTicket = 0;
+  QString m_pendingSortMode;
+  bool m_pendingSortDescending = false;
+  quint64 m_quarantinedSortIntent = 0;
+  bool m_pendingSortWasDirty = false;
+  bool m_pendingSortWasConfirmedDirty = false;
+  bool m_pendingSortValidatedHistoryBoundary = false;
+  bool m_pendingSortNoMutationObserved = false;
+  QString m_pendingSortDirtyReason;
+  QString m_sortError;
+  bool m_sortBlocked = false;
+  QTimer *m_sortCaptureDeadline = nullptr;
+  QTimer *m_sortDeadline = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

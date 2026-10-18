@@ -106,6 +106,74 @@ static QJsonObject findDialogControl(const QJsonValue &value,
   }
   return {};
 }
+static bool sortDialogContractValid(const QJsonObject &dialog,
+                                    const QString &mode) {
+  if (dialog.value("dialogid") != QJsonValue(QStringLiteral("SortDialog")) ||
+      dialog.value("jsontype") != QJsonValue(QStringLiteral("dialog")) ||
+      !dialog.value("id").isDouble())
+    return false;
+  bool okResponse = false, cancelResponse = false;
+  for (const auto value : dialog.value("responses").toArray()) {
+    const auto response = value.toObject();
+    okResponse |= response.value("id") == QJsonValue(QStringLiteral("ok")) &&
+        response.value("response").isDouble() &&
+        response.value("response").toInt() == 1;
+    cancelResponse |=
+        response.value("id") == QJsonValue(QStringLiteral("cancel")) &&
+        response.value("response").isDouble() &&
+        response.value("response").toInt() == 0;
+  }
+  const auto key1 = findDialogControl(dialog, "key1", "checkbox");
+  const auto key2 = findDialogControl(dialog, "key2", "checkbox");
+  const auto key3 = findDialogControl(dialog, "key3", "checkbox");
+  const auto field = findDialogControl(dialog, "colsb1", "formattedfield");
+  const auto type = findDialogControl(dialog, "typelb1", "listbox");
+  const auto ascending = findDialogControl(dialog, "up1", "radiobutton");
+  const auto descending = findDialogControl(dialog, "down1", "radiobutton");
+  const auto columns = findDialogControl(dialog, "columns", "radiobutton");
+  const auto rows = findDialogControl(dialog, "rows", "radiobutton");
+  const auto tabs = findDialogControl(dialog, "tabs", "radiobutton");
+  const auto character =
+      findDialogControl(dialog, "character", "radiobutton");
+  const auto language = findDialogControl(dialog, "langlb", "combobox");
+  const auto matchCase = findDialogControl(dialog, "matchcase", "checkbox");
+  const bool table = mode == QStringLiteral("table");
+  const auto languageEntries = language.value("entries").toArray();
+  const auto languageSelected =
+      language.value("selectedEntries").toArray();
+  bool languageIndexOk = false;
+  const int languageIndex = languageSelected.size() == 1 &&
+          languageSelected.at(0).isString()
+      ? languageSelected.at(0).toString().toInt(&languageIndexOk)
+      : -1;
+  const bool languageSelectionValid = languageIndexOk && languageIndex >= 0 &&
+      languageIndex < languageEntries.size() &&
+      languageEntries[languageIndex].isString() &&
+      !languageEntries[languageIndex].toString().isEmpty();
+  return okResponse && cancelResponse &&
+      key1.value("enabled") == true && key1.value("checked") == true &&
+      key2.value("enabled") == true && key2.value("checked") == false &&
+      key3.value("enabled") == true && key3.value("checked") == false &&
+      field.value("enabled") == true && field.value("value").toInt() == 1 &&
+      type.value("enabled") == true &&
+      type.value("selectedEntries").toArray() == QJsonArray{"0"} &&
+      ascending.value("enabled") == true &&
+      ascending.value("checked") == true &&
+      descending.value("enabled") == true &&
+      descending.value("checked") == false &&
+      columns.value("enabled").toBool() == table &&
+      columns.value("checked") == false &&
+      rows.value("enabled") == true && rows.value("checked") == true &&
+      tabs.value("enabled").toBool() == !table &&
+      tabs.value("checked") == true &&
+      character.value("enabled").toBool() == !table &&
+      character.value("checked") == false &&
+      language.value("enabled") == true &&
+      language.value("selectedCount").toInt() == 1 &&
+      languageSelectionValid &&
+      matchCase.value("enabled") == true &&
+      matchCase.value("checked") == false;
+}
 static int sectionTreeEntryCount(const QJsonArray &entries) {
   int count = 0;
   for (const auto &value : entries) {
@@ -341,6 +409,13 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_textToTableDeadline, &QTimer::timeout, this, [this] {
     finishTextToTable(
         "Text to Table timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  m_sortDeadline = new QTimer(this);
+  m_sortDeadline->setSingleShot(true);
+  connect(m_sortDeadline, &QTimer::timeout, this, [this] {
+    cancelSortDialog();
+    finishSortSelection(
+        "Sort timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_commentDeadline = new QTimer(this);
   m_commentDeadline->setSingleShot(true);
@@ -792,6 +867,122 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
       }
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sortIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    const auto epoch = c->epoch;
+    const auto intent = worker->m_sortIntent;
+    const auto queueFailure = [worker, epoch, intent](const QString &error) {
+      if (worker->m_sortFinishQueued)
+        return;
+      worker->m_sortFinishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, epoch, intent, error] {
+        worker->enqueue([worker, epoch, intent, error] {
+          if (worker->m_epoch != epoch || worker->m_sortIntent != intent)
+            return;
+          worker->cancelSortDialog();
+          worker->finishSortSelection(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "SortDialog" &&
+        !worker->m_sortWindowId) {
+      if (!sortDialogContractValid(object, worker->m_sortMode) ||
+          !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        worker->m_sortWindowId =
+            object.value("id").toVariant().toULongLong();
+        queueFailure(
+            "LibreOffice returned an unsupported Sort dialog contract");
+      } else {
+        worker->m_sortWindowId =
+            object.value("id").toVariant().toULongLong();
+        if (!worker->m_sortDescending) {
+          worker->m_sortDirectionObserved = true;
+          worker->m_sortResponseSent = true;
+          const auto windowId = worker->m_sortWindowId;
+          QMetaObject::invokeMethod(worker,
+              [worker, epoch, intent, windowId] {
+            worker->enqueue([worker, epoch, intent, windowId] {
+              if (worker->m_epoch != epoch ||
+                  worker->m_sortIntent != intent ||
+                  worker->m_sortWindowId != windowId || !worker->m_document)
+                return;
+              const QByteArray ok =
+                  R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+              worker->m_document->pClass->sendDialogEvent(
+                  worker->m_document.get(), windowId, ok.constData());
+            });
+          });
+        } else {
+          worker->m_sortConfigurationSent = true;
+          const auto windowId = worker->m_sortWindowId;
+          QMetaObject::invokeMethod(worker,
+              [worker, epoch, intent, windowId] {
+            worker->enqueue([worker, epoch, intent, windowId] {
+              if (worker->m_epoch != epoch ||
+                  worker->m_sortIntent != intent ||
+                  worker->m_sortWindowId != windowId || !worker->m_document)
+                return;
+              const QByteArray change =
+                  R"({"id":"down1","type":"radiobutton","cmd":"change","data":"true"})";
+              worker->m_document->pClass->sendDialogEvent(
+                  worker->m_document.get(), windowId, change.constData());
+            });
+          });
+        }
+      }
+    } else if (worker->m_sortDescending &&
+               worker->m_sortConfigurationSent &&
+               !worker->m_sortResponseSent &&
+               object.value("action") == "update") {
+      const auto control = object.value("control").toObject();
+      if (control.value("id") == "down1" &&
+          control.value("type") == "radiobutton" &&
+          control.value("checked") == true) {
+        worker->m_sortDirectionObserved = true;
+        worker->m_sortResponseSent = true;
+        const auto windowId = worker->m_sortWindowId;
+        QMetaObject::invokeMethod(worker,
+            [worker, epoch, intent, windowId] {
+          worker->enqueue([worker, epoch, intent, windowId] {
+            if (worker->m_epoch != epoch || worker->m_sortIntent != intent ||
+                worker->m_sortWindowId != windowId || !worker->m_document)
+              return;
+            const QByteArray ok =
+                R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+            worker->m_document->pClass->sendDialogEvent(
+                worker->m_document.get(), windowId, ok.constData());
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   worker->m_sortWindowId) {
+      worker->m_sortDialogClosed = true;
+      if (!worker->m_sortResponseSent ||
+          !worker->m_sortDirectionObserved) {
+        queueFailure(
+            "LibreOffice closed Sort before confirming the requested direction");
+      } else if (!worker->m_sortFinishQueued) {
+        worker->m_sortFinishQueued = true;
+        QTimer::singleShot(500, worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch && worker->m_sortIntent == intent)
+              worker->finishSortSelection();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !worker->m_sortWindowId) {
+      queueFailure("LibreOffice opened an unexpected dialog for Sort");
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionIntent &&
@@ -2526,6 +2717,19 @@ void LibreOfficeWorker::close() {
   m_textToTableUndoBefore = m_textToTableRedoBefore = -1;
   m_textToTableParagraphBefore.clear();
   m_textToTableReceiptObserved = false;
+  cancelSortDialog();
+  m_sortDeadline->stop();
+  m_sortMode.clear();
+  m_sortDescending = false;
+  m_sortSelectionSha256.clear();
+  m_sortSelectionUtf8Bytes = -1;
+  m_sortIntent = m_sortContextGeneration = 0;
+  m_sortUndoBefore = m_sortRedoBefore = -1;
+  m_sortParagraphBefore.clear();
+  m_sortWindowId = 0;
+  m_sortResponseSent = m_sortDialogClosed =
+      m_sortConfigurationSent = m_sortDirectionObserved =
+          m_sortFinishQueued = false;
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -3188,7 +3392,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
-      m_textToTableIntent;
+      m_textToTableIntent || m_sortIntent;
 }
 
 bool LibreOfficeWorker::textToTableConflictPending() const {
@@ -3198,6 +3402,11 @@ bool LibreOfficeWorker::textToTableConflictPending() const {
   // plus operations that own a selection-changing ticket themselves.
   return m_bookmarkNavigationTicket || m_searchTicket ||
       m_tableToTextIntent || bookmarkNavigationConflictPending();
+}
+
+bool LibreOfficeWorker::sortConflictPending() const {
+  return m_bookmarkNavigationTicket || m_searchTicket ||
+      m_tableToTextIntent || textToTableConflictPending() || m_sortIntent;
 }
 
 void LibreOfficeWorker::goToBookmark(const QString &name,
@@ -7252,6 +7461,219 @@ void LibreOfficeWorker::finishTextToTable(const QString &failure) {
   } else {
     refreshTextContext();
   }
+}
+QString LibreOfficeWorker::sortSelectionIdentity(
+    const QString &mode, const QString &expected, int cursor, int anchor,
+    int row, int column, int rows, int columns,
+    quint64 tableContextGeneration, quint64 epoch,
+    QByteArray *sha256, int *utf8Bytes) const {
+  auto *document = m_document.get();
+  const bool table = mode == QStringLiteral("table");
+  if (!document || epoch != m_epoch ||
+      (mode != QStringLiteral("text") && !table) || m_composing ||
+      m_nonTextContext || m_contextNeedsParagraph ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      expected.size() > 65536 || cursor < 0 || cursor > expected.size() ||
+      anchor < -1 || anchor > expected.size() ||
+      (anchor >= 0 && anchor == cursor) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
+      document->pClass->getSelectionType(document) != LOK_SELTYPE_TEXT ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition))
+    return "Sort requires the current bounded native selection";
+  if (table) {
+    if (!tableContextGeneration ||
+        tableContextGeneration != m_tableContextGeneration ||
+        m_tableStack.size() != 1 || row != m_tableRow ||
+        column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+        columns != m_tableStack.constFirst().width() || row < 0 ||
+        column < 0 || rows < 1 || columns < 1 || row >= rows ||
+        column >= columns)
+      return "Table Sort requires the current single-level table selection";
+  } else if (!m_tableStack.isEmpty() || tableContextGeneration || row != -1 ||
+             column != -1 || rows != 0 || columns != 0) {
+    return "Paragraph Sort requires a text selection outside a table";
+  }
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object()
+                            .value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Sort requires a native document that was not loaded read-only";
+  if (!m_imageViewWritable)
+    return "Sort requires a verified editable view";
+
+  const auto redlines = parseRedlineCatalogue(redlineCatalogueJson(document));
+  if (!redlines.error.isEmpty())
+    return "Sort could not prove that the document has no tracked changes";
+  if (!redlines.redlines.isEmpty())
+    return "Sort is unavailable while tracked changes exist";
+
+  raw = document->pClass->getA11yFocusedParagraph(document);
+  const auto context =
+      QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  if (!context.contains("content") ||
+      context.value("content").toString() != expected ||
+      document->pClass->getA11yCaretPosition(document) != cursor ||
+      (anchor >= 0 &&
+       (!startOk || !endOk || start != anchor || end != cursor)))
+    return "The native selection changed before Sort";
+  const auto identity = boundedTextSelectionIdentity(
+      document, sha256, utf8Bytes);
+  return identity.isEmpty() ? QString() :
+      QStringLiteral("Sort selection identity failed: %1").arg(identity);
+}
+void LibreOfficeWorker::captureSortSelectionIdentity(
+    const QString &mode, const QString &expected, int cursor, int anchor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 tableContextGeneration,
+    quint64 epoch, quint64 ticket) {
+  QByteArray sha256;
+  int utf8Bytes = 0;
+  QString error;
+  if (!ticket || !contextGeneration || sortConflictPending())
+    error = "Sort selection capture is unavailable for this request";
+  else
+    error = sortSelectionIdentity(
+        mode, expected, cursor, anchor, row, column, rows, columns,
+        tableContextGeneration, epoch, &sha256, &utf8Bytes);
+  emit sortSelectionIdentityResult(epoch, ticket, contextGeneration, mode,
+                                   sha256, utf8Bytes, error);
+}
+void LibreOfficeWorker::sortSelection(
+    const QString &mode, bool descending,
+    const QByteArray &selectionSha256, int selectionUtf8Bytes,
+    const QString &expected, int cursor, int anchor,
+    int row, int column, int rows, int columns,
+    quint64 contextGeneration, quint64 tableContextGeneration,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent, "Sort rejected before mutation");
+    emit sortSelectionResult(epoch, intent, contextGeneration, mode,
+                             descending, false, true, false, reason);
+  };
+  if (!intent || !contextGeneration ||
+      selectionSha256.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      selectionUtf8Bytes < 1 ||
+      selectionUtf8Bytes > MaximumTextToTableSelectionBytes ||
+      sortConflictPending()) {
+    reject("Sort is unavailable for this request");
+    return;
+  }
+  QByteArray currentSha256;
+  int currentUtf8Bytes = 0;
+  if (const auto error = sortSelectionIdentity(
+          mode, expected, cursor, anchor, row, column, rows, columns,
+          tableContextGeneration, epoch, &currentSha256, &currentUtf8Bytes);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  if (currentUtf8Bytes != selectionUtf8Bytes ||
+      currentSha256 != selectionSha256) {
+    reject("The native selection changed after Sort identity capture");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Sort could not establish native history state");
+    return;
+  }
+
+  m_sortMode = mode;
+  m_sortDescending = descending;
+  m_sortSelectionSha256 = selectionSha256;
+  m_sortSelectionUtf8Bytes = selectionUtf8Bytes;
+  m_sortIntent = intent;
+  m_sortContextGeneration = contextGeneration;
+  m_sortUndoBefore = undoBefore;
+  m_sortRedoBefore = redoBefore;
+  m_sortParagraphBefore = paragraphSnapshot();
+  m_sortWindowId = 0;
+  m_sortResponseSent = m_sortDialogClosed =
+      m_sortConfigurationSent = m_sortDirectionObserved =
+          m_sortFinishQueued = false;
+  m_sortDeadline->start(20000);
+  const auto command = mode == QStringLiteral("table")
+      ? QByteArray(".uno:TableSort") : QByteArray(".uno:SortDialog");
+  m_document->pClass->postUnoCommand(m_document.get(), command.constData(),
+                                     nullptr, true);
+}
+void LibreOfficeWorker::cancelSortDialog() {
+  if (!m_sortWindowId || m_sortResponseSent || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), m_sortWindowId,
+                                      cancel.constData());
+}
+void LibreOfficeWorker::finishSortSelection(const QString &failure) {
+  if (!m_sortIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_sortIntent;
+  const auto generation = m_sortContextGeneration;
+  const auto mode = m_sortMode;
+  const bool descending = m_sortDescending;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const bool sorted = failure.isEmpty() && m_document &&
+      m_sortResponseSent && m_sortDialogClosed &&
+      m_sortDirectionObserved && m_sortUndoBefore >= 0 &&
+      m_sortRedoBefore >= 0 && undoAfter == m_sortUndoBefore + 1 &&
+      redoAfter == 0;
+  QByteArray currentSha256;
+  int currentUtf8Bytes = 0;
+  const bool selectionUnchanged = m_document &&
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          LOK_SELTYPE_TEXT &&
+      boundedTextSelectionIdentity(m_document.get(), &currentSha256,
+                                   &currentUtf8Bytes).isEmpty() &&
+      currentUtf8Bytes == m_sortSelectionUtf8Bytes &&
+      currentSha256 == m_sortSelectionSha256;
+  const bool unchanged = !m_sortResponseSent && m_document &&
+      m_sortUndoBefore >= 0 && m_sortRedoBefore >= 0 &&
+      undoAfter == m_sortUndoBefore && redoAfter == m_sortRedoBefore &&
+      paragraphSnapshot() == m_sortParagraphBefore && selectionUnchanged;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error =
+        "Sort document context disappeared; unsaved state remains protected";
+  else if (unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left Sort unchanged");
+    if (error.isEmpty())
+      error = "LibreOffice did not sort the native selection";
+  } else if (!sorted && error.isEmpty()) {
+    error =
+        "LibreOffice did not confirm Sort in native history; unsaved state remains protected";
+  }
+
+  m_sortDeadline->stop();
+  m_sortMode.clear();
+  m_sortDescending = false;
+  m_sortSelectionSha256.clear();
+  m_sortSelectionUtf8Bytes = -1;
+  m_sortIntent = m_sortContextGeneration = 0;
+  m_sortUndoBefore = m_sortRedoBefore = -1;
+  m_sortParagraphBefore.clear();
+  m_sortWindowId = 0;
+  m_sortResponseSent = m_sortDialogClosed =
+      m_sortConfigurationSent = m_sortDirectionObserved =
+          m_sortFinishQueued = false;
+  emit sortSelectionResult(epoch, intent, generation, mode, descending,
+                           sorted, unchanged, sorted || !unchanged, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,

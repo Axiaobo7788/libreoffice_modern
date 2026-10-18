@@ -1861,6 +1861,294 @@ private slots:
       report.write(oracleReport);
     }
   }
+  void sortSelectionWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("descending");
+    QTest::newRow("text-ascending") << QStringLiteral("text") << false;
+    QTest::newRow("text-descending") << QStringLiteral("text") << true;
+    QTest::newRow("table-ascending") << QStringLiteral("table") << false;
+    QTest::newRow("table-descending") << QStringLiteral("table") << true;
+  }
+  void sortSelectionWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, descending);
+    const auto prefix = work.path() + "/sort " + mode +
+        (descending ? " descending" : " ascending");
+    const auto textBaseline = prefix + " text baseline.odt";
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    const auto readonly = prefix + " readonly.odt";
+    const auto crashSource = prefix + " crash.odt";
+    const QString selectedText = mode == QStringLiteral("table")
+        ? QStringLiteral("Zulu\t3\nAlpha\t1\nMike\t2")
+        : QStringLiteral("Zulu\nAlpha\nMike");
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+
+    // Create an exact native source using the isolated helper. Table cases
+    // cross the already-verified typed Text-to-Table path so Sort is exercised
+    // against a real two-column Writer table rather than a synthetic context.
+    {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " source profile";
+      lm::LibreOfficeEngine native(
+          config, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened),
+          pasted(&native, &lm::LibreOfficeEngine::pasteResult),
+          saved(&native, &lm::LibreOfficeEngine::saved),
+          shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      native.createWriter(101);
+      QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+      native.paste(selectedText.toUtf8(), "text/plain;charset=utf-8", 101, 1);
+      QTRY_COMPARE_WITH_TIMEOUT(pasted.size(), 1, 10000);
+      QVERIFY(pasted.last()[2].toBool());
+      native.save(textBaseline, 2);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      native.shutdown();
+      QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+      QVERIFY(shutdown.last()[0].toBool());
+    }
+    if (mode == QStringLiteral("text")) {
+      QVERIFY(QFile::copy(textBaseline, baseline));
+    } else {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = prefix + " table fixture profile";
+      lm::DocumentSession converter(config);
+      QSignalSpy results(&converter, &lm::DocumentSession::commandResult),
+          prepared(&converter, &lm::DocumentSession::textToTablePrepared),
+          converted(&converter, &lm::DocumentSession::textToTableFinished),
+          saved(&converter, &lm::DocumentSession::saved);
+      const auto receipt = [&](const QString &name, int from) {
+        for (int i = from; i < results.size(); ++i)
+          if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                  .object().value("commandName").toString() == name)
+            return true;
+        return false;
+      };
+      converter.open(QUrl::fromLocalFile(textBaseline));
+      QTRY_VERIFY_WITH_TIMEOUT(converter.ready(), 20000);
+      auto from = results.size();
+      converter.command(".uno:SelectAll");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:SelectAll", from), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(converter.textToTableAvailable(), 10000);
+      const auto epoch = converter.documentEpoch();
+      const auto generation = converter.textContextGeneration();
+      QVERIFY(converter.prepareTextToTable(epoch, generation));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 10000);
+      QVERIFY2(prepared.last()[3].toBool(),
+               qPrintable(prepared.last()[4].toString()));
+      const auto ticket = prepared.last()[2].toULongLong();
+      QVERIFY(ticket > 0);
+      QVERIFY(converter.convertTextToTable(epoch, generation, ticket));
+      QTRY_COMPARE_WITH_TIMEOUT(converted.size(), 1, 15000);
+      QVERIFY2(converted.last()[3].toBool(),
+               qPrintable(converted.last()[4].toString()));
+      converter.save(QUrl::fromLocalFile(baseline));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !converter.dirty());
+      converter.close();
+    }
+    QVERIFY(!bytes(baseline).isEmpty());
+    QVERIFY(QFile::copy(baseline, crashSource));
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " workflow profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult),
+        saved(&owned, &lm::DocumentSession::saved),
+        prepared(&owned, &lm::DocumentSession::sortSelectionPrepared),
+        sorted(&owned, &lm::DocumentSession::sortSelectionFinished),
+        states(&owned, &lm::DocumentSession::commandState);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName").toString() == name)
+          return true;
+      return false;
+    };
+    const auto state = [&](const QString &name) {
+      QString value;
+      for (const auto &item : states)
+        if (item[0].toString() == name)
+          value = item[1].toString();
+      return value;
+    };
+    const auto selectScope = [&] {
+      const auto from = results.size();
+      owned.command(mode == QStringLiteral("table")
+                        ? QStringLiteral(".uno:SelectTable")
+                        : QStringLiteral(".uno:SelectAll"));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          receipt(mode == QStringLiteral("table")
+                      ? QStringLiteral(".uno:SelectTable")
+                      : QStringLiteral(".uno:SelectAll"), from),
+          10000);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          mode == QStringLiteral("table") ? owned.tableSortAvailable()
+                                           : owned.textSortAvailable(),
+          10000);
+    };
+    const auto prepare = [&](quint64 &ticket, quint64 &generation) {
+      const auto epoch = owned.documentEpoch();
+      generation = owned.textContextGeneration();
+      const auto from = prepared.size();
+      QVERIFY(owned.prepareSortSelection(mode, epoch, generation));
+      QVERIFY(owned.sortPending());
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), from + 1, 10000);
+      QCOMPARE(prepared.last()[0].toULongLong(), epoch);
+      QCOMPARE(prepared.last()[1].toULongLong(), generation);
+      QCOMPARE(prepared.last()[3].toString(), mode);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      ticket = prepared.last()[2].toULongLong();
+      QVERIFY(ticket > 0 && !owned.sortPending());
+    };
+
+    QVERIFY(!owned.prepareSortSelection(mode, owned.documentEpoch(),
+                                        owned.textContextGeneration()));
+    owned.open(QUrl::fromLocalFile(baseline));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.dirty(), 20000);
+    selectScope();
+    const auto epoch = owned.documentEpoch();
+    quint64 ticket = 0, generation = 0;
+    prepare(ticket, generation);
+    QVERIFY(!owned.sortSelection(mode, descending, epoch - 1, generation,
+                                 ticket));
+    QVERIFY(!owned.sortSelection(mode, descending, epoch, generation + 1,
+                                 ticket));
+    QVERIFY(!owned.dirty());
+
+    const auto sortedFrom = sorted.size();
+    QVERIFY(owned.sortSelection(mode, descending, epoch, generation, ticket));
+    QVERIFY(owned.sortPending() && owned.dirty());
+    QVERIFY(!owned.sortSelection(mode, descending, epoch, generation, ticket));
+    QTRY_COMPARE_WITH_TIMEOUT(sorted.size(), sortedFrom + 1, 20000);
+    QVERIFY2(sorted.last()[5].toBool(),
+             qPrintable(sorted.last()[6].toString()));
+    QCOMPARE(sorted.last()[0].toULongLong(), epoch);
+    QCOMPARE(sorted.last()[1].toULongLong(), generation);
+    QCOMPARE(sorted.last()[2].toULongLong(), ticket);
+    QCOMPARE(sorted.last()[3].toString(), mode);
+    QCOMPARE(sorted.last()[4].toBool(), descending);
+    QVERIFY(!owned.sortPending());
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(state(".uno:Undo"), QStringLiteral("enabled"),
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(state(".uno:Redo"), QStringLiteral("disabled"),
+                              10000);
+
+    auto saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    auto commandFrom = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", commandFrom), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    commandFrom = results.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", commandFrom), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() && !owned.dirtyStateUnknown(),
+                             10000);
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    owned.open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFrom = saved.size();
+    owned.save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+
+    QProcess oracle;
+    QStringList oracleArgs{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_sort.py"),
+        QStringLiteral("--mode"), mode};
+    if (descending)
+      oracleArgs << QStringLiteral("--descending");
+    oracleArgs << baseline << applied << undone << redone << reopened;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), oracleArgs);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    const auto oracleReport = oracle.readAllStandardOutput();
+    QVERIFY(!oracleReport.isEmpty());
+
+    QProcess readonlyCopy;
+    readonlyCopy.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", baseline, readonly});
+    QVERIFY(readonlyCopy.waitForFinished(10000));
+    QVERIFY2(readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    const auto readonlyFrom = results.size();
+    owned.command(mode == QStringLiteral("table")
+                      ? QStringLiteral(".uno:SelectTable")
+                      : QStringLiteral(".uno:SelectAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        receipt(mode == QStringLiteral("table")
+                    ? QStringLiteral(".uno:SelectTable")
+                    : QStringLiteral(".uno:SelectAll"), readonlyFrom),
+        10000);
+    QVERIFY(!(mode == QStringLiteral("table") ? owned.tableSortAvailable()
+                                               : owned.textSortAvailable()));
+    QVERIFY(!owned.prepareSortSelection(mode, owned.documentEpoch(),
+                                        owned.textContextGeneration()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
+#ifdef Q_OS_UNIX
+    if (mode == QStringLiteral("text") && !descending) {
+      owned.open(QUrl::fromLocalFile(crashSource), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.dirty(), 20000);
+      selectScope();
+      prepare(ticket, generation);
+      const auto oldPid = pid_t(owned.engineProcessId());
+      QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+      auto resume = qScopeGuard([&] { ::kill(oldPid, SIGCONT); });
+      QVERIFY(owned.sortSelection(mode, descending, owned.documentEpoch(),
+                                  generation, ticket));
+      QVERIFY(owned.sortPending() && owned.dirty());
+      QVERIFY(::kill(oldPid, SIGKILL) == 0);
+      resume.dismiss();
+      QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired(),
+                               10000);
+      QVERIFY(owned.dirty() && !owned.sortPending());
+      QCOMPARE(bytes(crashSource), bytes(baseline));
+      owned.open(QUrl::fromLocalFile(crashSource), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.dirty(), 30000);
+      QVERIFY(!owned.recoveryRequired());
+    }
+#endif
+
+    if (const auto evidence = qEnvironmentVariable("LM_TABLE_EVIDENCE");
+        !evidence.isEmpty()) {
+      const auto root = evidence + "/sort-" + mode +
+          (descending ? "-descending" : "-ascending");
+      QVERIFY(QDir().mkpath(root));
+      for (const auto &path : {baseline, applied, undone, redone, reopened})
+        QVERIFY(QFile::copy(path, root + "/" + QFileInfo(path).fileName()));
+      QFile report(root + "/result.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(oracleReport);
+    }
+  }
   void tableDeleteWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("uno");
     QTest::addColumn<bool>("nonInitialCell");

@@ -62,9 +62,13 @@ LmApplicationWindow {
     readonly property bool tableToTextOpen: tableToTextPopup.visible
     property alias textToTableDialog: textToTablePopup
     readonly property bool textToTableOpen: textToTablePopup.visible
+    property alias sortDialog: sortPopup
+    readonly property bool sortOpen: sortPopup.visible || sortPopup.preparing
     readonly property bool tableConversionOpen: tableToTextOpen || textToTableOpen
                                                  || textToTablePopup.preparing
                                                  || documentSession.textToTablePending
+                                                 || sortOpen
+                                                 || documentSession.sortPending
     property alias bookmarkInsertionDialog: bookmarkDialog
     readonly property bool bookmarkInsertionOpen: bookmarkDialog.visible
     property alias sectionInsertionDialog: sectionDialog
@@ -205,6 +209,33 @@ LmApplicationWindow {
         textToTableDialog.preparing = documentSession.prepareTextToTable(
                 textToTableDialog.requestEpoch,
                 textToTableDialog.requestContextGeneration)
+    }
+    function requestSort(mode) {
+        const command = commandRegistry.get(mode === "table"
+                                            ? "writer.tableSort"
+                                            : "writer.sortSelection")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.pdfExportOpen
+                || root.documentInsertionOpen || root.imageInsertionOpen
+                || root.tableInsertionOpen || root.splitTableCellOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.bookmarkInsertionOpen || root.sectionInsertionOpen
+                || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
+                || root.commentInsertionOpen || root.goToPageOpen
+                || root.literalReplaceOpen || root.specialCharacterOpen
+                || root.tableOfContentsOpen || foreignFormat.visible
+                || unsaved.visible) return
+        sortDialog.mode = mode
+        sortDialog.requestEpoch = documentSession.documentEpoch
+        sortDialog.requestContextGeneration =
+                documentSession.textContextGeneration
+        sortDialog.requestSelectionTicket = 0
+        sortDialog.waiting = false
+        sortDialog.problem = ""
+        sortAscending.checked = true
+        sortDialog.preparing = documentSession.prepareSortSelection(
+                mode, sortDialog.requestEpoch,
+                sortDialog.requestContextGeneration)
     }
     function requestBookmarkInsertion() {
         const command = commandRegistry.get("writer.insertBookmark")
@@ -502,6 +533,7 @@ LmApplicationWindow {
         function onTablePropertiesRequested() { root.requestTableProperties() }
         function onConvertTextToTableRequested() { root.requestTextToTable() }
         function onConvertTableToTextRequested() { root.requestTableToText() }
+        function onSortRequested(mode) { root.requestSort(mode) }
         function onCreateParagraphStyleRequested() { root.requestParagraphStyleCreation() }
         function onInsertBookmarkRequested() { root.requestBookmarkInsertion() }
         function onInsertSectionRequested() { root.requestSectionInsertion() }
@@ -793,6 +825,40 @@ LmApplicationWindow {
             textToTableDialog.problem = error
             if (converted) textToTableDialog.close()
         }
+        function onSortSelectionPrepared(epoch, contextGeneration,
+                                         selectionTicket, mode, prepared,
+                                         error) {
+            if (!sortDialog.preparing || mode !== sortDialog.mode
+                    || epoch !== sortDialog.requestEpoch
+                    || contextGeneration !==
+                       sortDialog.requestContextGeneration) return
+            sortDialog.preparing = false
+            if (!prepared || error !== ""
+                    || epoch !== documentSession.documentEpoch
+                    || contextGeneration !==
+                       documentSession.textContextGeneration) {
+                sortDialog.requestSelectionTicket = 0
+                root.restoreSaveAsFocus()
+                return
+            }
+            sortDialog.requestSelectionTicket = selectionTicket
+            sortDialog.open()
+        }
+        function onSortSelectionFinished(epoch, contextGeneration,
+                                         selectionTicket, mode, descending,
+                                         sorted, error) {
+            if (!sortDialog.visible || !sortDialog.waiting
+                    || mode !== sortDialog.mode
+                    || descending !== sortDescending.checked
+                    || epoch !== sortDialog.requestEpoch
+                    || contextGeneration !==
+                       sortDialog.requestContextGeneration
+                    || selectionTicket !==
+                       sortDialog.requestSelectionTicket) return
+            sortDialog.waiting = false
+            sortDialog.problem = error
+            if (sorted) sortDialog.close()
+        }
         function onCommentInsertionFinished(epoch, contextGeneration, text, author, inserted, error) {
             if (!commentDialog.visible || !commentDialog.waiting || epoch !== commentDialog.requestEpoch || contextGeneration !== commentDialog.requestContextGeneration || text !== commentText.text || author !== commentAuthor.text) return
             commentDialog.waiting = false; commentDialog.problem = error
@@ -844,6 +910,21 @@ LmApplicationWindow {
                       textToTableDialog.requestContextGeneration !==
                           documentSession.textContextGeneration))))
                 textToTableDialog.close()
+            if (sortDialog.preparing && (!documentSession.ready ||
+                    sortDialog.requestEpoch !== documentSession.documentEpoch ||
+                    sortDialog.requestContextGeneration !==
+                        documentSession.textContextGeneration)) {
+                sortDialog.preparing = false
+                sortDialog.requestSelectionTicket = 0
+                sortDialog.problem = ""
+            }
+            if (sortDialog.visible && (!documentSession.ready ||
+                    (!sortDialog.waiting &&
+                     (sortDialog.requestEpoch !==
+                          documentSession.documentEpoch ||
+                      sortDialog.requestContextGeneration !==
+                          documentSession.textContextGeneration))))
+                sortDialog.close()
             if (root.bookmarkInsertionOpen && (!documentSession.ready || bookmarkDialog.requestEpoch !== documentSession.documentEpoch)) bookmarkDialog.close()
             if (sectionDialog.visible && (!documentSession.ready || sectionDialog.requestEpoch !== documentSession.documentEpoch)) sectionDialog.close()
             if (sectionRenamePopup.visible && (!documentSession.ready || sectionRenamePopup.requestEpoch !== documentSession.documentEpoch)) sectionRenamePopup.close()
@@ -2570,6 +2651,130 @@ LmApplicationWindow {
                     KeyNavigation.tab: textToTableTabs
                     KeyNavigation.backtab: textToTableAccept
                     onClicked: textToTablePopup.close()
+                }
+            }
+        }
+    }
+    LmDialog {
+        id: sortPopup
+        objectName: "sortDialog"
+        anchors.centerIn: parent
+        property string mode: "text"
+        property double requestEpoch: -1
+        property double requestContextGeneration: -1
+        property double requestSelectionTicket: 0
+        property bool preparing: false
+        property bool waiting: false
+        property string problem: ""
+        title: qsTr("Sort")
+        width: Math.min(440, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: sortAscending.forceActiveFocus()
+        onClosed: {
+            preparing = false
+            waiting = false
+            problem = ""
+            requestSelectionTicket = 0
+            root.restoreSaveAsFocus()
+        }
+        function submit() {
+            if (!sortAccept.enabled) return
+            problem = ""
+            waiting = documentSession.sortSelection(
+                mode, sortDescending.checked, requestEpoch,
+                requestContextGeneration, requestSelectionTicket)
+            if (!waiting) problem = documentSession.sortError
+        }
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: sortPopup.visible && sortAccept.enabled
+                     && (root.activeFocusItem === sortAscending
+                         || root.activeFocusItem === sortDescending)
+            onActivated: sortPopup.submit()
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text {
+                Layout.fillWidth: true
+                text: sortPopup.mode === "table"
+                      ? qsTr("Sort the selected table rows by the first column.")
+                      : qsTr("Sort the selected paragraphs by their text.")
+                wrapMode: Text.WordWrap
+                color: LmTheme.text
+                Accessible.name: text
+            }
+            ButtonGroup { id: sortDirection }
+            RadioButton {
+                id: sortAscending
+                objectName: "sortAscending"
+                text: qsTr("Ascending")
+                checked: true
+                enabled: !sortPopup.waiting
+                ButtonGroup.group: sortDirection
+                KeyNavigation.tab: sortDescending
+                KeyNavigation.backtab: sortCancel
+                Accessible.name: qsTr("Ascending sort order")
+            }
+            RadioButton {
+                id: sortDescending
+                objectName: "sortDescending"
+                text: qsTr("Descending")
+                enabled: !sortPopup.waiting
+                ButtonGroup.group: sortDirection
+                KeyNavigation.tab: sortAccept
+                KeyNavigation.backtab: sortAscending
+                Accessible.name: qsTr("Descending sort order")
+            }
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Basic Sort uses the official first-key alphanumeric, case-insensitive row defaults. Advanced Sort options remain unavailable.")
+                wrapMode: Text.WordWrap
+                color: LmTheme.muted
+                font.pixelSize: LmTheme.smallSize
+                Accessible.name: text
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: sortPopup.problem !== ""
+                text: sortPopup.problem
+                wrapMode: Text.WordWrap
+                color: LmTheme.error
+                Accessible.name: text
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: sortAccept
+                    objectName: "sortAccept"
+                    text: qsTr("Sort")
+                    enabled: !sortPopup.waiting && !documentSession.sortPending
+                             && sortPopup.requestSelectionTicket > 0
+                             && sortPopup.requestEpoch ===
+                                documentSession.documentEpoch
+                             && sortPopup.requestContextGeneration ===
+                                documentSession.textContextGeneration
+                             && (sortPopup.mode === "table"
+                                 ? documentSession.tableSortAvailable
+                                 : documentSession.textSortAvailable)
+                    KeyNavigation.tab: sortCancel
+                    KeyNavigation.backtab: sortDescending
+                    Accessible.name: sortPopup.mode === "table"
+                                     ? qsTr("Sort selected table rows")
+                                     : qsTr("Sort selected paragraphs")
+                    Accessible.description: qsTr("Apply the selected basic Writer sort order")
+                    onClicked: sortPopup.submit()
+                }
+                LmButton {
+                    id: sortCancel
+                    objectName: "sortCancel"
+                    text: qsTr("Cancel")
+                    enabled: !sortPopup.waiting
+                    KeyNavigation.tab: sortAscending
+                    KeyNavigation.backtab: sortAccept
+                    onClicked: sortPopup.close()
                 }
             }
         }

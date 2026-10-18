@@ -136,6 +136,10 @@ enum class Message : quint16 {
   TextToTableResult,
   SaveCopy,
   SavedCopy,
+  CaptureSortSelectionIdentity,
+  SortSelectionIdentityResult,
+  SortSelection,
+  SortSelectionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

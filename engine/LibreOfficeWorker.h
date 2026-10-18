@@ -149,6 +149,18 @@ public:
       const QByteArray &selectionSha256, int selectionUtf8Bytes,
       const QString &expectedText, int cursor, int anchor,
       quint64 contextGeneration, quint64 epoch, quint64 intent);
+  void captureSortSelectionIdentity(
+      const QString &mode, const QString &expectedText, int cursor, int anchor,
+      int row, int column, int rows, int columns,
+      quint64 contextGeneration, quint64 tableContextGeneration,
+      quint64 epoch, quint64 ticket);
+  void sortSelection(
+      const QString &mode, bool descending,
+      const QByteArray &selectionSha256, int selectionUtf8Bytes,
+      const QString &expectedText, int cursor, int anchor,
+      int row, int column, int rows, int columns,
+      quint64 contextGeneration, quint64 tableContextGeneration,
+      quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -230,6 +242,13 @@ signals:
                          quint64 contextGeneration, bool converted,
                          bool unchanged, bool mutationStarted,
                          QString error);
+  void sortSelectionIdentityResult(
+      quint64 epoch, quint64 ticket, quint64 contextGeneration,
+      QString mode, QByteArray sha256, int utf8Bytes, QString error);
+  void sortSelectionResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QString mode, bool descending, bool sorted, bool unchanged,
+      bool mutationStarted, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -558,6 +577,30 @@ private:
   QByteArray m_textToTableParagraphBefore;
   bool m_textToTableReceiptObserved = false;
   QTimer *m_textToTableDeadline = nullptr;
+  void finishSortSelection(const QString &error = {});
+  void cancelSortDialog();
+  bool sortConflictPending() const;
+  QString sortSelectionIdentity(
+      const QString &mode, const QString &expectedText, int cursor, int anchor,
+      int row, int column, int rows, int columns,
+      quint64 tableContextGeneration, quint64 epoch,
+      QByteArray *sha256, int *utf8Bytes) const;
+  QString m_sortMode;
+  bool m_sortDescending = false;
+  QByteArray m_sortSelectionSha256;
+  int m_sortSelectionUtf8Bytes = -1;
+  quint64 m_sortIntent = 0;
+  quint64 m_sortContextGeneration = 0;
+  int m_sortUndoBefore = -1;
+  int m_sortRedoBefore = -1;
+  QByteArray m_sortParagraphBefore;
+  quint64 m_sortWindowId = 0;
+  bool m_sortResponseSent = false;
+  bool m_sortDialogClosed = false;
+  bool m_sortConfigurationSent = false;
+  bool m_sortDirectionObserved = false;
+  bool m_sortFinishQueued = false;
+  QTimer *m_sortDeadline = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

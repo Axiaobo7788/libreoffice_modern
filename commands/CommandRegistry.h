@@ -61,6 +61,7 @@ signals:
   void tablePropertiesRequested();
   void convertTextToTableRequested();
   void convertTableToTextRequested();
+  void sortRequested(QString mode);
   void createParagraphStyleRequested();
   void insertBookmarkRequested();
   void insertSectionRequested();
