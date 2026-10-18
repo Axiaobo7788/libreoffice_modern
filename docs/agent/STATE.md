@@ -450,7 +450,32 @@ Word Count 的官方 `Tools > Accessibility Check...`：先用固定 source 和�
 `.uno:AccessibilityCheck` 的 state/dialog/issue identity、readonly、dirty/history、helper 与关闭生命周期。
 不得用 Qt fixture 或自行扫描器冒充 Writer 诊断；如 public LOK contract 不足则精确 PARKED 后重新排序。
 
-**当前 Active Milestone：Writer accessibility diagnostics become genuinely usable（Accessibility Check native contract preflight READY）。**
+**Accessibility diagnostics native contract preflight：PARKED。** 官方
+`libreoffice-25.8.3.2` 把 `.uno:AccessibilityCheck` 定义为
+`.uno:SidebarDeck.A11yCheckDeck` 的 TargetURL；LOK 模式的面板还明确要求用户点击 Update 后才运行
+Writer 自己的 `sw::AccessibilityCheck`。manifest-bound runtime 中，菜单 alias 对受控可写文档不产生
+window/result/state；直接 deck 命令只创建 404×572 的 `type=child` 窗口、返回
+`success=false`，`paintWindow` / `paintWindowDPI` 均得到同一空白图，重复选择 deck 仍无 issue
+catalogue 或 JSDialog。真实 `LoadReadonly=true` 文档连 child window 也不创建。显式 `.uno:Sidebar`
+关闭、poll 内注销 callback 并销毁文档能够干净退出，dirty 与 Undo/Redo 不变；最初在 runLoop 返回后
+直接 destroy 的 probe 曾于 Writer close 中 SIGSEGV，该错误探针生命周期作为 negative evidence 保留，
+不归因为产品命令。
+
+独立的 `.uno:AccessibilityCheckOnline` 官方参数为 `Enable:boolean`，但 typed true 调用只产生多轮
+`ModifiedStatus true/false` 瞬态，既不发布 `.uno:AccessibilityCheckOnline` checked state，也不发布
+`.uno:StateAccessibilityCheck` issue count，两个 command-values 也为空；因此不能暴露无状态 toggle 或
+伪造 status count。ignored 索引
+`.local/accessibility-check-preflight-2026-10-19/verification.json`（SHA256
+`f5ba5b7b46d0e58c99ba3286b90083097244a74f8a3f639f48db643bf61ba64a`）保留官方 source、runtime
+identity、可写/readonly、空白 paint、clean teardown 与两次错误 teardown crash。**RESUME WHEN：**
+public 25.8-compatible LOK 暴露官方 issue catalogue/actions，或提供非空且可访问的 native deck 与
+deterministic input/state；automatic path 还需可靠 toggle/count state。没有新增 Registry/API/UI。
+
+**当前 Active Milestone：Writer document metadata becomes genuinely usable（File > Properties official/native contract preflight READY）。**
+Accessibility 两条出口 PARKED 后重新比较未实现能力；下一项先核对 `.uno:SetDocumentProperties` 的
+官方 25.8.3.2 对话框 identity、当前值、修改、dirty/history、save/reopen、readonly 与 helper/关闭
+lifecycle。不得把 fixture metadata 或直接改写 ODF package 冒充 Writer 工作流；如 public contract
+不足则精确 PARKED 后继续重新排序。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

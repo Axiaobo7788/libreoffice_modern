@@ -2232,3 +2232,27 @@ DPR1/DPR2 各 **3/3**、Shared Core Smoke **VERIFIED**；同内容注册 strong 
 Text-to-Table 后立即复用 transient table geometry 的边界记为 **DEFERRED P2**；稳定重开表格与原
 Select Table 路径通过。多 key、numeric/locale/custom separator、保护/复杂上下文与完整官方
 Advanced dialog 均 **DEFERRED / NOT RUN**。完整 Writer/Classic 继续 **PARTIAL**。
+
+### Accessibility Check — public LOK contract PARKED（2026-10-19）
+
+官方 `libreoffice-25.8.3.2` 的 Writer command metadata 将 Tools 菜单
+`.uno:AccessibilityCheck` 指向 `.uno:SidebarDeck.A11yCheckDeck`。官方
+`A11yCheckIssuesPanel` 在 LOK 模式下不自动扫描，只显示 Update；点击后才运行 Writer 自己的
+`sw::AccessibilityCheck` 并按 Document、Styles、No Alt、Table、Formatting、Hyperlink 等组呈现问题。
+因此 Qt 不能用独立扫描器或 fixture 列表替代这份原生事实来源。
+
+manifest-bound LibreOfficeDev 25.8.3.2 runtime（BuildId
+`f48bd21eb74b0791477f054da186b072e103d642`）中，菜单 alias 对可写文档不产生 action；直接 deck
+命令仅创建 404×572 `type=child`，receipt 为 `success=false`，没有 JSDialog/issue catalogue，重复
+dispatch 仍失败，public `paintWindow` 与 `paintWindowDPI` 都只得到同一空白 PNG。真实
+`LoadReadonly=true` 文档不创建 child。可写路径能通过 `.uno:Sidebar` 干净关闭，dirty 与 Undo/Redo
+不变；把 document destruction 移入 LOK poll 后生命周期也可干净结束。早期 probe 在 runLoop 返回后
+直接销毁带 Sidebar 的 Writer document 曾 SIGSEGV，保留为错误 probe lifecycle 的 negative evidence。
+
+`.uno:AccessibilityCheckOnline` 的官方参数是 `Enable:boolean`，但 typed true 调用未发布它自己的 checked
+state，也未发布 `.uno:StateAccessibilityCheck` issue count，相关 command-values 均为空；扫描期间还观察到
+多轮 `ModifiedStatus true/false` 瞬态。故手动问题列表与自动计数均为 **NOT IMPLEMENTED / PARKED**，
+没有新增虚假入口。ignored verification
+`.local/accessibility-check-preflight-2026-10-19/verification.json` SHA256 为
+`f5ba5b7b46d0e58c99ba3286b90083097244a74f8a3f639f48db643bf61ba64a`。待 public
+25.8-compatible LOK 暴露真实 issue/actions 或非空可访问 deck，并提供可靠 online state/count 后恢复。
