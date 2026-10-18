@@ -2143,3 +2143,35 @@ value、额外 Undo、sentinel 或事后清空安全修复，也不能把入口�
 `077b055bf458af53be2e6cdb7288e475f0ad2ce93dc8d5d26efe5eb2966b1f57`）；清单 63/63
 哈希通过。待 manifest-bound Core 修复 empty-string Undo，或 public LOK 提供具有正确 history 的原子
 current-cell formula API 后，再验证 set→Undo→Redo、dirty、save/reopen、readonly、stale/late/helper。
+
+### Save a Copy — bounded ODT v1（2026-10-18）
+
+应用 source `3e3194dc1b5bcb29f0cde67ef9771315ac3fd52d` 把官方 File 顺序 15、
+`style="text"` 的 `.uno:SaveACopy` 连接到 typed `file.saveCopy`；命令身份只用于
+Classic 位置，不直接 dispatch raw UNO。实际存储使用 LibreOffice 25.8.3.2
+`saveAs(..., "odt", nullptr)` 的 non-owning store-to-copy contract，不更换当前文档
+URL/title，不清除 dirty，不改变 edit generation 或 Undo/Redo。
+
+session 与 worker 双层拒绝当前文件、等价路径、symlink 与 hard-link alias；
+request/epoch/target 为不变回执身份，stale/late 结果不能认证新 session。timeout、
+helper disconnect/crash 与 restart 走 output-state-unknown 和 recovery 边界。可写 dirty 文档
+和 readonly 文档的副本均可独立重开；ODF semantic oracle 证明副本内容，
+同时原文档身份、dirty 与 history 保持。普通已存在 target 的 overwrite 确认由
+public Qt FileDialog 所有。
+
+Feature gate 已通过 Writer Formatting **123/123**、Foundation Safety **23/23**、
+Shared Core Smoke **11/11** 及定向 Classic DPR1/DPR2 各 **3/3**；DPR2 使用短
+XDG runtime 路径后生成 2880×1800 的实际菜单/选择器截图且零 QML warning。
+注册 strong gate 为 **25/26**，唯一失败是未改动、长期 PARKED/HUMAN 的
+`classicSaveAsPickerWorkflow()`。exact-source publisher 的 DPR1 为 **147/148**、
+682 captures，`classicSaveCopyWorkflow()` PASS，同一 Save As 指纹仍是唯一失败；
+raw `DelegateModel::cancel` warning 与首次缺 runtime 的无效 publisher 运行均保留为
+negative evidence。严格 publisher 因非零失败未生成可发布 manifest，不宣称远程视觉证据。
+排除且仅排除该已登记函数的 exact-source DPR2 为 **147/147**、681 captures、
+report 零 QML warning；raw cleanup 的 7 个 engine-destruction pending items 仍作为负证据。
+
+本 v1 仅 ODT。验证后的 TOCTOU/symlink swap、加密/签名/密码文档、
+remote/non-ODT target 与 power-loss atomicity 仍 **NOT VERIFIED**。系统 Qt 标准按钮跟随
+system locale，在 English application locale 中仍可见中文“保存/取消”，记为既有
+P2 mixed-locale 边界，不扩展本保存安全 Feature。文件安全与 copy workflow
+bounded machine milestone 已达到 v1 出口；完整 Writer/Classic 继续 **PARTIAL**。

@@ -41,6 +41,12 @@ when the earlier save succeeds. Failed save, pending-save helper death and a
 only after successful matching confirmation. The API supports ODT/DOCX locally;
 format fidelity still depends on Core and is not a full Writer product promise.
 
+A Save a Copy flight is independently non-owning and non-cancellable after native
+dispatch. While it is pending, document replacement and overlapping save/export/copy
+operations are fenced. Timeout, transport loss or helper death marks the copy output
+unknown without clearing dirty or history and requires normal recovery/restart before
+replacement work. A late receipt from the old epoch cannot certify a new session.
+
 Normal close/open/stop requests with dirty or pending save emit `protectedAction`
 and leave the document intact. Shell offers Save / Discard / Cancel. It continues
 a protected action only after successful confirmation **and** no remaining dirty
@@ -82,6 +88,13 @@ Skipping unsafe process globals after owned cleanup is the current containment
 strategy, not proof of normal Core/libc global teardown. Old native core traces
 and the new ABI failure are preserved. No private ABI patch or giant Core rebuild
 was attempted. ADR acceptance remains conditional on this policy/Core boundary.
+
+The helper worker object is process-lifetime storage. Its explicit `shutdown()` runs
+on the LOK thread and releases native resources before the thread stops; it is not
+scheduled through a post-thread `deleteLater()` DeferredDelete event. The final
+isolated `_Exit` reclaims the inert allocation. This containment follows observed
+DeferredDelete teardown crashes; it does not convert earlier core traces into a clean
+global teardown claim.
 
 ## Validation boundary
 

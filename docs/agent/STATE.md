@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `f11bed1a1c9b9d774ab3063ed8002e45a61f6f1a` |
+| origin/main | `ac1ea891ed2be9519ef9cbd8b4e3143cc3578962` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -22,51 +22,40 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`4ce36969308a44a9c2cfe2f3dc9736dac85e448b`。当前 validation-maintenance
-HEAD `09aa8cb3a3a435d100b9165e23a1ddb312cc6b80` 只同步 Text-to-Table CTest timeout 注册与
-validation planner inventory，不改变应用 identity。官方 `libreoffice-25.8.3.2` 与 pinned runtime
-`25.8.3.2.0` 的独立 contract 不使用 reverse Table-to-Text 推测：应用现提供
-`writer.textToTable`、typed `prepareTextToTable()` 和 `convertTextToTable()` bounded v1，只发送
-exact Tab delimiter 及已验证的 no-header/border/default split 参数。
+最新验证应用 source：`3e3194dc1b5bcb29f0cde67ef9771315ac3fd52d`；helper 生命周期安全提交为
+`ed3927d761f3bca7b767942e83e1ee5e91125edc`。应用现提供 ODT-only typed
+`saveCopy(url, expectedEpoch)` 和 `file.saveCopy`：使用 LibreOffice 25.8.3.2 non-owning
+store-to-copy，不改变当前 URL/title、dirty acknowledgement、edit generation 或 Undo/Redo。
+session/worker 双层 filesystem identity guard 拒绝当前路径、等价路径、symlink 和 hard-link alias；
+request/epoch/target、stale/late、timeout、disconnect、helper crash/restart 与 output-state-unknown
+边界均已闭合。普通已存在 target 的 overwrite 确认由 public Qt FileDialog 所有。
 
-helper 中的 preparation 捕获真实 native text selection 的私有 SHA-256 和 UTF-8 byte length，
-不把被选文字暴露给 QML；执行前重新核对 document epoch、text-context generation、
-single-use ticket、paragraph/caret/selection、selection digest/length、readonly 与 history。由于
-Writer Core 会接受被选 redline 后再改结构，而 public LOK 没有 selection-local redline query，
-v1 只在 authoritative live redline catalogue 有效且为空时开放。raw command、stale/late/
-duplicate、context change、helper loss/restart 和 malformed result 均不能越过双层 guard；只有
-exact Undo `+1` / Redo `0` 确认 mutation，safe no-op 恢复请求前 dirty/history，歧义结果
-fail closed 或隔离当前 epoch。
+可写 dirty 与 readonly 源文档的副本均通过独立 reopen 和 ODF semantic oracle；原文档身份、
+dirty 与 history 保持不变。官方 File order 15 / `style="text"` 的 `.uno:SaveACopy` 仅作为
+Classic 身份，raw dispatch 被拒绝。Writer Formatting **123/123**、Foundation Safety **23/23**、
+Shared Core Smoke **11/11**；注册 strong gate **25/26**，唯一失败为未改动且长期
+PARKED/HUMAN 的 `classicSaveAsPickerWorkflow()`。定向 Classic DPR1/DPR2 各 **3/3**，
+DPR2 两张 2880×1800 截图且零 QML warning。
 
-真实 Tab/换行选区已证明 exact 2×2 table、cell A1→B1 Tab navigation/caret geometry、
-Undo/Redo、dirty、save/reopen、readonly、tracked-change rejection 和 helper recovery。原 Classic
-`Table > Convert > Text to Table...` 位置现连接 bounded Tabs dialog；mouse/keyboard、Return/Escape、
-focus restore、Accessible 和 context invalidation 均有实际 workflow。related native/session suite **5/5**，
-Text/Table-to-Text 定向 QML 计数 **4/4**。shared-desktop 原始完整 CTest 为 **23/26**：
-Design Lab 命中已登记 Qt Quick Save As picker fingerprint，architecture-runtime 为 Wayland focus
-timeout，foundation-safety 首轮 watchdog 后在 180s 预算下 exact standalone/registered targeted 均
-PASS。23/26 不是完整 gate PASS，三条负证据都保留。私有 strong gate 完成注册 CTest
-**25/26**，唯一失败为已登记的 `classicSaveAsPickerWorkflow()`（**PARKED/HUMAN**）；
-Architecture Runtime 与 Foundation Safety 在私有隔离会话通过，Shared Core Smoke **11/11**。
-exact-source 软件 DPR1 完整执行 **146/147**、680 PNG，只保留同一 Save As 失败；
-DPR2 明确排除且仅排除该已登记函数后 **146/146**、679 PNG。先前 DPR2 完整执行
-**146/147**、680 PNG 的 Save As 失败仍保留为负证据；两档 report `qmlWarnings` 为空，
-`classicTextToTableWorkflow` 与相邻 `classicTableToTextWorkflow` 均 PASS。DPR1 raw
-`DelegateModel::cancel` 1 次，先前完整 DPR2 raw 2 次及 engine-destruction warning 继续作为负证据保留。
+exact-source publisher DPR1 为 **147/148**、682 captures：`classicSaveCopyWorkflow()` PASS，
+唯一失败仍为相同 Save As picker；report `qmlWarnings` 为空，但 raw 输出有一次已登记
+`DelegateModel::cancel` warning。首个 publisher 运行因未传 manifest-bound runtime 在
+`runtimeQtTranslationWorkflow()` 失败，已保留且不计产品结果；正确 runtime 的严格 publisher
+仍因一项已知失败拒绝生成 manifest，没有把本地截图冒充远端发布。产品 evidence：
+`.local/save-a-copy-preflight-2026-10-18/verification.json`（SHA256
+`fe48c5887f40217f58e4051e9e4939d56362dc791b52a23c3b49a1050deef343`）、
+`.local/save-copy-v1/strong-gate-working-2026-10-18/run/`、
+`.local/save-copy-v1/dpr2-targeted-short-runtime-2026-10-18T2250/` 与
+`.local/ui-evidence/3e3194dc1b5b-yu4jf6hx/`。TOCTOU/symlink swap、加密/签名/密码、
+remote/non-ODT 与 power-loss atomicity **NOT VERIFIED**。系统 Qt 标准按钮的 mixed-locale
+表现为既有 P2/DEFERRED。完整 Writer/Classic 继续 **PARTIAL**；远端 exact-head CI 在 push 前
+**NOT RUN**。
 
-产品证据：`.local/text-to-table-feature-2026-10-18/candidate-c0cb34e/text-to-table-workflow.json`
-（SHA256 `2a2c076e984454c154d1c5be493ae60bea0981237d066636aacb3976a2d82749`）。UI 菜单/对话框/
-完成后截图位于 `.local/text-to-table-ui/evidence/`，SHA256 依次为
-`0fa36c4d04dd8494c7f5a8431d35c4edeef4309cabff24ffe68c48f35bcd6329`、
-`2063a6699c61040315ae65303b6357f26cebfc74c3e8cbf52933080075d87c19` 和
-`56a17fc62d62ef8b6047d53747d4f72817a4444925aed0abaf1929e9921bdf92`。Tabs-only Text-to-Table
-bounded v1 **DONE**；semicolon/paragraph/custom delimiter、headers/options、multirange/footnote 与
-protected/complex contexts **DEFERRED**。完整 Table/Classic/Writer 继续 **PARTIAL**。远端 exact HEAD
-`f11bed1a1c9b9d774ab3063ed8002e45a61f6f1a` 的 hosted Static quality run `39126036100`
-已 **SUCCESS**。
-
-最新验证记录：`.local/text-to-table-feature-2026-10-18/exact-4ce3696/verification.json`（SHA256
-`c956e248c13431c9ecd35a130412832aedda7cdd2f86931e260a31f26725cf28`）。
+最新验证记录：`.local/save-copy-v1/exact-3e3194d/verification.json`（SHA256
+`92670af38eece7dd2b2f83478f857a74b737b7ffd137665fc8b235d346d33a99`）。该索引还绑定
+qualified DPR2 **147/147**、681 captures；唯一排除函数由完整 DPR1 的同一
+Save As 失败覆盖。DPR2 raw cleanup 仍记录 7 个 engine-destruction pending items，
+report `qmlWarnings` 为空；这不宣称 warning-free。
 
 历史 checkpoint 验证应用 source：`aee417bb0c4c7ab1161e0fd77768fe2fc0c8c356`。它将官方
 `.uno:EditCurIndex` 的 exact `TocDialog` title/OK event 接到 typed current-TOC title edit API，
@@ -427,34 +416,27 @@ Static quality 在 push 前 **NOT RUN**。
 
 ## Active Milestone 与 Product Batch
 
-**Active Milestone：Writer file safety and copy workflows become genuinely usable（Save a Copy READY）。**
+**刚完成 Milestone：Writer file safety and copy workflows bounded machine v1 DONE。**
 
-**刚完成 Feature：Text-to-Table tab-delimited bounded v1 DONE。** source
-`4ce36969308a44a9c2cfe2f3dc9736dac85e448b` 使用真实 native selection digest/byte identity、
-exact epoch/context/ticket guard 与 redline fail-closed 边界；exact 2×2、Undo/Redo、dirty、save/reopen、
-readonly、stale/late/helper 及原 Classic mouse/keyboard/focus/Accessible 已闭合普通 Tabs 用户路径。
-与已完成 Table-to-Text 一起，table/text conversion bounded common v1 已有机器出口；完整
-native dialog fidelity、其它 delimiter/options 与复杂上下文继续 **DEFERRED**。shared-desktop
-23/26 负证据已登记；私有 strong gate 注册 CTest **25/26**，只保留已登记的
-`classicSaveAsPickerWorkflow()`，Shared Core Smoke **11/11**。exact 软件 DPR1 完整执行
-**146/147**、680 PNG，同一 Save As 失败；DPR2 排除且仅排除该函数后 **146/146**、
-679 PNG。先前完整 DPR2 **146/147**、680 PNG 及 raw warning 仍作为负证据保留，
-report `qmlWarnings` 为空，不会被定向 PASS 覆盖。
+Save a Copy source `3e3194dc1b5bcb29f0cde67ef9771315ac3fd52d` 复用但不混同 Save As/PDF
+的 non-owning store 基础，闭合了 ODT copy 的当前 identity、dirty、history、readonly、alias、
+stale/late、timeout 和 helper recovery；原 Classic File 菜单、palette、mouse/keyboard/focus/Accessible
+已有真实工作流。与既有普通 Save/Save As 和默认 PDF export 一起，当前单文档的 common file
+safety/copy 用户路径达到有界机器 v1 出口。高级 filter/fidelity、加密签名、remote、TOCTOU 和
+power-loss atomicity 继续 PARTIAL/NOT VERIFIED，不把它们扩写成 release PASS。长期 Qt Quick
+Save As post-Ready 预选失效仍 **PARKED/HUMAN**，不由本 Feature 的 picker PASS 覆盖。
+固定 Reviewer 对本 Milestone 的独立复核为 **REVIEW_PENDING**；机器出口由 Git、官方来源、
+runtime/tests 与受控截图支持，该待审项不阻塞独立排序 READY。
 
-current-cell table formula `.uno:InsertFormula` 的 official/native contract preflight 已完成并进入
-**PARKED / P1 native history**。pinned runtime 证明公式 body `1+2` 会真实保存为
-`table:formula="ooow:1+2"`，但空单元格设置后一次 Undo 只移除公式属性，仍把计算结果 `3`
-保留为普通文字；ODF oracle 与 25.8.3.2 `SwUndoTableNumFormat::UndoImpl()` 源码一致。public LOK
-没有 current-cell formula getter 或另一条原子 setter，因此不能安全补偿，也不能把 computed value
-冒充公式源码。下一最高 machine-actionable **READY** 是原 File 菜单的 **Save a Copy** bounded ODT v1：
-复用已有 non-owning save/export 基础，但必须独立证明当前 document identity、dirty、edit generation 与
-Undo/Redo 不改变，副本可独立重开，且 alias/overwrite/stale/late/helper failure 安全。Merge Undo
-格式丢失、Qt Quick Save As picker 与
-hyperlink removal 等现有 blocker 继续按下方 **PARKED**；固定 Reviewer 依 cadence
-已完成本 Product Batch 有界复核：实际确认收到 5 张 1440x900 截图，支持 exact-Tab 双向转换
-bounded common v1，未发现 P0/P1；转换呈现为 P2 PASS，完整 Classic 对话框 fidelity 因缺少官方
-VCL 对照继续 **HOLD**。Reviewer 独立确认 `.uno:InsertFormula` 不是 table-only，下一步应只探索
-严格单层 current-cell、collapsed selection 的 honest **Set Formula**，不能伪装完整 Edit Formula。
+Strategic Review：最近一个 Product Batch 增加了 Text↔Table exact-Tab 双向转换和 ODT Save a Copy
+两项真实能力，并用 current-cell Formula 的 native history 负证据阻止了不安全表面接入。继续在
+file-copy 高级边界做 90→95 的收益低于新的编辑能力 0→70；当前高价值 READY 重新排序为官方
+Writer 的 **Sort workflows native contract preflight**：先分别核对 Table > Sort 与 Tools > Sort 的
+25.8.3.2 参数、当前 context、history、readonly 与保存契约，再决定能否形成 typed common slice，
+不从两个菜单的同名标签猜测通用参数。该 preflight 是新的 Active Milestone 第一项
+machine-actionable READY；若 public LOK 只暴露不可拥有的 native dialog，则精确 PARKED 后转下一能力。
+
+**当前 Active Milestone：Writer sorting workflows become genuinely usable（official/native contract preflight READY）。**
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1031,12 +1013,20 @@ Table-to-Text exact Tab bounded v1 已以 source `cf9ce6c` 闭合；Text-to-Tabl
 current-cell `.uno:InsertFormula` preflight 已固定官方参数、VCL normalization、table/outside-table
 分支、readonly、history、dirty、save/reopen 和 ODF；原空单元格 Undo 残留计算结果是 pinned Core 的
 P1 数据正确性缺陷，且 public LOK 无 current formula getter/替代 setter，因此该 Feature 已按明确
-RESUME WHEN 进入 PARKED，不实现仅覆盖非空单元格的低收益表面切片。重新比较 READY 后，下一最高
-价值 0→70 能力是 File > Save a Copy bounded ODT v1：在不改变当前文档身份、dirty 和 history 的前提下
-生成可重开副本，并复用已经验证的 non-owning export/save 与 request/epoch/helper 防护。
+RESUME WHEN 进入 PARKED，不实现仅覆盖非空单元格的低收益表面切片。当时重新比较 READY 后，选择
+File > Save a Copy bounded ODT v1 作为下一项 0→70 能力：在不改变当前文档 identity、dirty 和
+history 的前提下生成可重开副本，并复用已经验证的 non-owning export/save 与
+request/epoch/helper 防护。
 Merge Undo 格式丢失、Print stall、Save As picker、
 Header/Footer history、Comment edit/reply/resolve 和 Track recording 初始 state 继续按既有 RESUME WHEN
 保持 PARKED。固定 Reviewer cadence 已完成本 Product Batch 复核：5 张受控截图真实送达，限定结论
 P1 PASS，完整 Classic fidelity HOLD，并支持 current-cell formula preflight；Reviewer 没有执行本地测试，
 其意见不替代 Git/runtime evidence。完整 Style management/Formatting/Classic/Writer 继续 **PARTIAL**，push 或 CI SUCCESS 也不等于
 自治完成。
+
+Save a Copy 又以 source `3e3194d` 闭合 ODT non-owning copy 的普通 dirty/readonly、
+identity/history、alias、timeout/helper 与原 Classic UI 边界；file safety/copy bounded machine v1
+因此达到出口。高级格式、TOCTOU、加密/签名和 power-loss atomicity 留作
+PARTIAL/NOT VERIFIED，不阻塞新 0→70 能力。下一项 machine-actionable READY 是
+Table > Sort 与 Tools > Sort 的 official/native contract preflight；先区分两个入口的
+context 和参数，再决定是否实现 typed common slice，不从同名 label 猜测。

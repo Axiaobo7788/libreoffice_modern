@@ -18,7 +18,7 @@ menu,/.uno:PickList,11,menuseparator,,,True,,structural-reference,sw/uiconfig/sw
 menu,/.uno:PickList,12,menuitem,.uno:Save,Save,True,file.save,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Save""}"
 menu,/.uno:PickList,13,menuitem,.uno:SaveAs,Save As...,True,file.saveAs,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAs""}"
 menu,/.uno:PickList,14,menuitem,.uno:SaveAsRemote,Save Remote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAsRemote"", ""style"": ""text""}"
-menu,/.uno:PickList,15,menuitem,.uno:SaveACopy,Save a Copy...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveACopy"", ""style"": ""text""}"
+menu,/.uno:PickList,15,menuitem,.uno:SaveACopy,Save a Copy...,True,file.saveCopy,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveACopy"", ""style"": ""text""}"
 menu,/.uno:PickList,16,menuitem,.uno:SaveAll,Save All,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveAll"", ""style"": ""text""}"
 menu,/.uno:PickList,17,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:PickList,18,menuitem,.uno:CheckOut,Check Out,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CheckOut"", ""style"": ""text""}"

@@ -236,6 +236,20 @@ read-only new copy and independently checked DOCX/ODT round trips are covered by
 current STATE checkpoint. Arbitrary conversion fidelity and advanced filter options
 remain outside this bounded slice.
 
+Save a Copy is a separate non-owning ODT operation. `saveCopy(url, expectedEpoch)`
+uses `saveAs(..., "odt", nullptr)` without `TakeOwnership`; it never changes the
+current document URL/title, dirty acknowledgement, edit generation, Undo or Redo.
+The session and helper independently reject the current document and filesystem
+aliases, including symlink and hard-link identities, and raw `.uno:SaveACopy` cannot
+bypass the typed API. The public Qt FileDialog owns confirmation before overwriting an
+ordinary existing target. The request carries immutable request/epoch/target identity;
+stale or late receipts are quarantined. Timeout, disconnect or helper death leave the
+output state unknown, keep recovery protection active and require bounded helper
+replacement before another document is opened. Writable-dirty and read-only source
+copies have independent reopen and ODF semantic oracles. This bounded v1 is ODT-only.
+Path-identity TOCTOU or symlink replacement after validation, encrypted/signed/password
+documents, remote or non-ODT targets and power-loss atomicity remain NOT VERIFIED.
+
 Default PDF export now uses `exportPdf(localUrl, expectedEpoch)` and independent
 ExportPdf/ExportedPdf IPC messages. The worker uses LOK saveAs(pdf) without
 `TakeOwnership`; receipts never change editable URL/title, edit generation, dirty
