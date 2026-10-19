@@ -20,33 +20,34 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最近产品 checkpoint — Font-size step commands bounded v1
+## 最近产品 checkpoint — Literal Find All bounded v1
 
-最新验证应用 source：`1f2b140989dfc4e9c2c02a4e9e697381c7d207f5`。**VERIFIED WITH KNOWN
-UNRELATED FAILURE / REVIEW_PENDING。** Qt 现已把原官方 Format > Text 的 `Increase` / `Decrease`
-连接到 `.uno:Grow` / `.uno:Shrink` typed API。官方 25.8.3.2 source 与匹配 runtime source 均确认这两条
-命令无参数、每次 2 pt、范围 2–999.9 pt；pinned LOK 不发布两条命令的 enabled state，因此 v1 只在
-当前 epoch/context 的可写 ordinary text、已观察到 uniform `FontHeight` 且方向未达边界时 dispatch。
-completion 同时要求目标 FontHeight state 和成功 command receipt；stale、raw 参数、readonly、mixed、
-boundary、pending helper crash 均 fail closed。官方隐藏的 Formatting-toolbar 槽位保持隐藏，没有发明按钮。
+最新验证应用 source：`5854833621376daf29375c17acf105870f6621bc`；产品实现提交为
+`2c815038a1d0751399ea1bfc8ffa5c567e3379d8`，后两笔提交只同步测试 focus 顺序和代表性截图。
+状态为 **VERIFIED WITH KNOWN UNRELATED FAILURE / REVIEW_PENDING**。Qt 现已把原 Find Bar 的
+`Find All` 入口连接到 `.uno:ExecuteSearch` `SearchItem.Command=1` typed API，并严格解析同 query、
+`highlightAll=true`、Writer part `0` 的有界 search-result selection。结果计数来自结构化 rectangle entry，
+不从拼接 selected text、UI 字段或回调次数猜测；1–256 个 entry、最多 1024 个 rectangle 和 64 KiB payload
+以外均 fail closed。
 
-exact-source required Formatting **6/6**、pending helper crash/restart **3/3**、完整 Formatting
-**139/139**；required Classic QML **5/5**，完整 Design Lab **168/169**，唯一失败仍为既有
-`PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。registered strong gate **29/30**，Foundation
-**26/26**、isolated native Fcitx 与其余 suite 全部通过；最后四个 isolated run 的 host Fcitx owner/PID/IM
-前后相同且 owned root 已删除。exact-source DPR2 UI **3/3**、1 张 2880×1800 PNG、report 零 QML
-warning。最新验证记录：`.local/font-size-step-feature/exact-1f2b140/verification.json`（SHA256
-`ae855721e911fe6a1bd5ddc34fdd1dfa66d56c36b3fe81590d8d46dc3e893b8f`）。首次漏传 runtime、错误复用
-mixed fixture、两次菜单键盘失败及其截图均保留；后者实际暴露并修复了 Undo 后错误依赖
-`ResetAttributes` 导致动作 disabled 的产品缺陷。mixed 每段边界在 LOK 中不可观察，继续 **DEFERRED**。
+Session/helper 复用现有单一 search ticket、epoch/context、deadline、reopen quarantine 与 helper restart
+边界；readonly 可导航，Find All 不产生 edit intent、dirty 或 Undo/Redo history，并使旧的 current-match
+Replace identity 失效。正常 3/1/0 匹配、保存重开精确 `content.xml`、stale/late、selection invalidation、
+timeout、helper kill/restart、原 Classic mouse/Return/focus/Accessible、中英 UI 与真实选区 geometry 已验证。
+targeted Logic **4/4**、Formatting workflow **3/3**、Classic workflow **5/5**；registered strong gate
+**29/30**，其余 suite（含 isolated native Fcitx **3/3** 和 isolation safety **7/7**）通过，唯一失败仍为
+既有 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。完整 DPR1 Design Lab **168/169**、750 张
+PNG，只保留同一 Save As fingerprint；exact-head targeted DPR1 **5/5**、DPR2 **6/6**，报告均零 QML
+warning。首次漏传 runtime、错误比较 ODT ZIP 容器字节及完整门禁的 Save As 负例均保留。最新验证记录：
+`.local/find-all-feature/exact-2c81503/verification.json`（SHA256
+`27775c2780624187ae1bd0bb473325f866fa66a5822cec65acec8b27884f1d7f`）。
 
-**当前 Active Milestone：Core character formatting and document authoring remains genuinely usable（PARTIAL）。**
-字号选择器、字体/颜色和 uniform Grow/Shrink 已形成常用字号工作流；继续把 mixed Grow/Shrink 从 70→90
-的收益低于新能力 0→70。重新排序后的最高 machine-actionable READY 是官方 Formatting toolbar
-Character Highlighting Color（`.uno:CharBackColor`）的 source/runtime contract preflight：先确认参数、
-automatic/mixed state、palette、history/readonly/save 语义，证据足够才复用现有 color picker 建立 typed
-slice；不得把 `.uno:Color` 契约机械复制过去。固定 Reviewer 的前一 Product Batch 复核仍为
-**REVIEW_PENDING**，不阻塞该独立 READY。
+**当前 Active Milestone：Writer literal search common workflows bounded machine v1 DONE；完整 Search / Writer
+继续 PARTIAL。** Literal Find、current-match Replace、Replace All 与 Find All 已覆盖普通用户的常用 literal
+workflow。regex、diacritics、保护/复杂 selection 属于 Advanced / DEFERRED，不用同一 Feature 的 70→90
+阻塞新的 0→70 能力。Character Highlighting 已有 pinned-runtime 无 mutation 负证据并保持 **PARKED**，
+不会重新当作 READY。Find/Replace Product Batch 的固定 Reviewer 复核为 **REVIEW_PENDING**；在没有当前
+action-time Human confirmation 时不发送代表性消息，也不阻塞 exact-head CI 后重新排序的独立产品工作。
 
 ## 历史产品 checkpoint — Soft Hyphen bounded v1
 
@@ -1254,7 +1255,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED / P0 native crash | Writer Page Style / orientation | 官方 Classic 入口是 `.uno:PageDialog`；pinned LOK 专用 `.uno:ToggleOrientation` 在第一个 writable 调用中于 `doc_postUnoCommand()` SIGSEGV，尚未到 Undo/readonly/save 阶段。pinned/upstream public LOK 不再在 tiled/headless Writer context 崩溃，并提供可验证 writable/readonly/history/save 契约，或出现受支持的 bounded PageDialog action transport 时恢复 |
 | DEFERRED P2 | Continue Numbering 精确 previous-list availability | Core 未发布 previous-list callback，单一列表中 Continue 也会增加 history；v1 只在 observed current list context 启用。获得权威 prior-list identity/availability state 时恢复精度工作 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits，v1 保守保持 dirty-state unknown；只有能区分当前 epoch 已确认/未确认编辑且不漏报的共享 dirty contract 才恢复 |
-| DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All v1 已闭合；regex、diacritics、Find All、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
+| DEFERRED | Advanced Search options | bounded literal Find/current Replace/Replace All/Find All v1 已闭合；regex、diacritics、保护/复杂选区在收益高于新 0→70 能力时独立预检 |
 | DEFERRED | Comment profile author identity、气泡样式、编辑/reply/线程、跨段/保护/复杂选区 | insertion/catalogue/navigation/delete v1 已闭合；按用户价值拆分后续管理能力 |
 | DEFERRED | Bookmark rename/protection、Reference target browser/其它格式与 note 手动 anchor/font | Bookmark live catalogue/Go To/Delete bounded management v1 已闭合；public LOK 未暴露 bookmark protection state，rename/protection 和其余引用能力在收益超过新的 0→70 工作时重新预检 |
 | DEFERRED P2 | Bookmark Delete same-content catalogue refresh | 理论上相同内容的 catalogue refresh 仍可推进 generation，使安全的 pre-dispatch/no-op 保守地进入 recovery quarantine；未复现数据丢失或错删，获得常见路径实证后再考虑扩展协议 |

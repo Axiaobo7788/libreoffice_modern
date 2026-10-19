@@ -592,13 +592,14 @@ Parameterized InsertBreak/header/table/protected/RTL/custom-page-style support i
 
 Native Find preflight verifies the official Find Bar parameter sequence: SearchString:string,
 CellType:short VALUE1, Backward:boolean, SearchFlags:long0, TransliterateFlags:long (documented case/
-diacritics flags), Command:short FIND0, AlgorithmType:short ABSOLUTE0, AlgorithmType2:short ABSOLUTE1,
+diacritics flags), Command:short FIND0 or FIND_ALL1, AlgorithmType:short ABSOLUTE0,
+AlgorithmType2:short ABSOLUTE1,
 SearchFormatted:boolean false, UseAttrItemList:boolean false. Parser maps short/long explicitly.
 ExecuteSearch can also Replace: do not classify its unrestricted raw arguments as ReadOnly. Native
 SEARCH_RESULT_SELECTION has searchString and rectangle entries; part/highlightAll are serialized
 strings. SEARCH_NOT_FOUND and actual selection/caret, not just receipt, prove the result. Native
 search preserves controlled content.xml and user Undo/Redo/dirty/readonly. Application candidate
-`eb8307e` exposes only validated literal FIND, never raw ExecuteSearch (including replacement).
+`5854833` exposes validated literal FIND and bounded FIND_ALL, never raw ExecuteSearch.
 Session/helper have epoch/ticket/single-pending and cancellable child deadlines. Callback geometry,
 selection, identity and native receipt are required; malformed/timeouts fence Find until reopen,
 late epoch/ticket results are ignored and helper exit completes pending state. Search adds no edit
@@ -606,8 +607,12 @@ intent and never clears prior dirty. Actual five-save oracle checks complete con
 Local UI candidate `45a48a2` dispatches the vendor Findbar identity locally, retains query focus,
 reveals actual matched geometry and restores document focus on Escape. F3/ShiftF3 are field-local
 per official FindTextFieldControl; Writer global accelerator identities remain untouched.
-Targeted native/UI evidence is VERIFIED; current full HIGH gate, physical DPI and complete official
-visual parity remain NOT RUN/PARTIAL. Replace/FindAll/Regex/diacritics controls remain unavailable.
+FIND_ALL additionally requires the exact query, `highlightAll=true`, Writer part `0`, 1–256 entries,
+at most 1024 bounded rectangles and a 64 KiB payload; its count comes from structured entries, never
+concatenated selected text. It shares the search ticket and invalidates prior current-match replacement
+identity. Targeted native/UI and the registered HIGH gate are VERIFIED WITH the known unrelated Save As
+qualification; physical DPI and complete official visual parity remain NOT RUN/PARTIAL. Regex and
+diacritics controls remain unavailable.
 
 Find availability通知有界修复（bacc0d9）：只读文档的text context失效/恢复也更新changed，
 不能依赖一直为false的imageInsertionAvailable。真实QQml binding和旧epoch注入、恢复后native

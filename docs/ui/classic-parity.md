@@ -862,6 +862,21 @@ Return、focus、Accessible、readonly 与 pending 输入变化也通过。产�
 保留相同终态并在受影响场景复测通过。regex、diacritics、Find All、保护/复杂选区继续 DEFERRED；完整
 Classic/Writer 仍为 PARTIAL。
 
+## Bounded literal Find All v1 — 2026-10-20
+
+固定 LibreOffice 25.8.3.2 `SearchItem` enum、Writer search handler 与 manifest-bound runtime 共同证明
+Find All 使用 `.uno:ExecuteSearch` `Command=1`。当前 typed API 只接受 literal query 与 Match Case，严格
+核对 `searchString`、`highlightAll=true`、Writer part `0`、rectangle 数量/坐标与 64 KiB payload 上限；
+显示的匹配数来自结构化 result entry，不从 Core 拼接的 selected text 或 UI 内容推算。
+
+Session/helper 使用同一 search ticket、epoch/context、deadline 与 reopen quarantine；Find All 会清除旧的
+Replace Current identity，但 readonly 允许查看，dirty、Undo/Redo 与保存内容保持不变。真实 3/1/0 匹配、
+stale/late、selection invalidation、timeout、helper crash/restart、保存重开 `content.xml`、原 Find Bar
+mouse/Return/focus/Accessible、中英 UI 与 DPR1/2 实际高亮 geometry 已通过。产品 source `2c81503`，
+测试/evidence HEAD `5854833`；registered strong gate **29/30**，唯一失败仍为长期
+`PARKED/HUMAN` 的 Save As picker。regex、diacritics、保护/复杂 selection 继续 Advanced / DEFERRED；
+完整 Search、Classic 与 Writer 仍为 PARTIAL。
+
 
 ### Native keyboard navigation repeat — source938 / 2026-10-13
 
