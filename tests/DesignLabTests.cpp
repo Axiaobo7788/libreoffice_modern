@@ -2493,7 +2493,7 @@ private slots:
     const auto allBounds=foundAll.last()[3].toRectF();QVERIFY(!allBounds.isEmpty());
     QTRY_VERIFY(document->documentRectToItem(allBounds).intersects(QRectF(0,0,document->width(),document->height())));
     QTRY_VERIFY(bar->property("resultText").toString().contains("3"));
-    QCOMPARE(bar->property("matchedText").toString(),QString());
+    QCOMPARE(bar->property("matchedText").toString(),QString());capture("classic-find-all-"+name);
     type("中文查找");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("中文查找"));capture("classic-find-chinese-"+name);
     type("NO_MATCH_UI_BA72");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(!found.last()[2].toBool() && found.last()[5].toString().isEmpty());
     QTRY_VERIFY(!bar->property("resultText").toString().isEmpty());capture("classic-find-not-found-"+name);QVERIFY(!session->dirty());
