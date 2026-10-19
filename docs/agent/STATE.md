@@ -35,8 +35,8 @@ exact-source required Formatting **6/6**、pending helper crash/restart **3/3**�
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。registered strong gate **29/30**，Foundation
 **26/26**、isolated native Fcitx 与其余 suite 全部通过；最后四个 isolated run 的 host Fcitx owner/PID/IM
 前后相同且 owned root 已删除。exact-source DPR2 UI **3/3**、1 张 2880×1800 PNG、report 零 QML
-warning。验证索引：`.local/font-size-step-feature/exact-1f2b140/verification.json`（SHA256
-`7b280d256fff43cfee6f2192b647271fb4b4e6afa96c50705cd0d8624aa0d027`）。首次漏传 runtime、错误复用
+warning。最新验证记录：`.local/font-size-step-feature/exact-1f2b140/verification.json`（SHA256
+`ae855721e911fe6a1bd5ddc34fdd1dfa66d56c36b3fe81590d8d46dc3e893b8f`）。首次漏传 runtime、错误复用
 mixed fixture、两次菜单键盘失败及其截图均保留；后者实际暴露并修复了 Undo 后错误依赖
 `ResetAttributes` 导致动作 disabled 的产品缺陷。mixed 每段边界在 LOK 中不可观察，继续 **DEFERRED**。
 
@@ -50,7 +50,7 @@ slice；不得把 `.uno:Color` 契约机械复制过去。固定 Reviewer 的前
 
 ## 历史产品 checkpoint — Soft Hyphen bounded v1
 
-最新验证应用 source：`ad169bc08e1aaa6470b5d4d536b69ae9148428ac`。**VERIFIED WITH KNOWN
+历史验证应用 source：`ad169bc08e1aaa6470b5d4d536b69ae9148428ac`。**VERIFIED WITH KNOWN
 UNRELATED FAILURE / REVIEW_PENDING。** Qt 现已连接官方
 `Insert > Formatting Mark > Insert Soft Hyphen`、`.uno:InsertSoftHyphen` 与 `Ctrl+-`，并通过 typed
 argument-free API 限制为当前 epoch 的可写、折叠 ordinary text cursor。raw 参数、stale
@@ -65,7 +65,7 @@ exact-source targeted Formatting **5/5**、完整 Formatting **138/138**、原 C
 post-Ready picker；排除且仅排除该项的完整 DPR1 **167/167、748 captures**，report 零 QML warning，
 isolated native Fcitx **3/3**。DPR1 teardown 的 11-item engine cleanup warning、第一次漏传
 `LM_TEST_DOCUMENT` 的 Validation 初始化失败、raw false receipt/A11y normalization 与原 strong-gate
-Save As failure均作为负证据保留。最新验证记录：
+Save As failure均作为负证据保留。历史验证记录：
 `.local/special-whitespace-soft-hyphen-feature-2026-10-20/exact-ad169bc/verification.json`（SHA256
 `ad2406829c889ac3224b70206709232c21b03e7b3ec82621b801f0a45d0f022d`）。前三个常用 Formatting Mark
 插入已组成 bounded Product Batch；selection replacement、table/protected/complex contexts 与其余五个低频
