@@ -2389,3 +2389,26 @@ DPR1/DPR2 Classic 各 **5/5**、各 9 张 PNG 且 report 零 QML warning；完�
 Save As picker；其余 29 suite（含 isolated native Fcitx）全部通过。selection replacement、table、
 protected/complex contexts 与带 page style/number options 的完整 Manual Break dialog 继续
 **DEFERRED / PARTIAL**，没有把普通正文切片扩大为完整分页系统。
+
+### Insert > Formatting Mark > Non-breaking Space — bounded v1（2026-10-20）
+
+官方 Writer 25.8.3.2 menu/accelerator/source 将该入口定义为
+`.uno:InsertNonBreakingSpace`、`Insert No-break Space`、`Ctrl+Shift+Space`，Writer 最终插入
+U+00A0。当前 Qt 保留原 `Insert > Formatting Mark` 第一项、命令面板与快捷键身份，并用 typed
+argument-free API 限制为当前 epoch 的可写、折叠 ordinary text cursor；raw 参数、stale text/caret、
+selection、readonly 与重复 pending 在 mutation 前拒绝。
+
+pinned runtime 不发布该命令 state，raw Core receipt 即使真实修改也报告
+`success=false` / `wasModified=false`。应用因此不采信回执，而是在发送前核对 native ReadOnly 与 A11y
+paragraph/caret/selection，发送后要求 Undo `+1`、Redo `0`、selection 不变、caret `+1` 与 paragraph
+变化；之后才生成一次 typed success。真实 ODF oracle 进一步确认 baseline/undo 含 0 个 U+00A0，
+applied/redo/reopened 精确含 1 个，移除该字符后正文段落保持完全一致。
+
+产品 source `4769f6a8299c46049df1d118b0a705290465aca0` 已覆盖 dirty、Undo/Redo、save/reopen、
+readonly、stale/duplicate、helper kill/restart、原 Classic mouse/Return/`Ctrl+Shift+Space`、focus 与
+Accessible。exact-source Formatting **132/132**、Shared Core Smoke **11/11**、DPR1/DPR2 各
+**5/5** 且各 9 张 PNG；完整 DPR1 **161/162、731 captures**，唯一失败为已知 Save As picker，
+仅排除该项的完整 DPR2 **161/161、730 captures**。两份 report 的 `qmlWarnings` 为空；文本日志中既有
+`DelegateModel::cancel` / cleanup engine-destruction warnings 继续保留为负证据。selection replacement、
+table/protected/complex contexts 继续
+**DEFERRED**；Non-breaking Hyphen、Soft Hyphen 等同菜单项必须独立验证，不由本工作流推定完成。

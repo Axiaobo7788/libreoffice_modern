@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-19**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-20**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `173a2d9c44e93b9b92b33e1a8a7a3833be5c90c3` |
+| origin/main | `dce2144ab7397f4e62bf19e97af790ee225ea411` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,14 +20,42 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最近产品 checkpoint — Column Break bounded v1
+## 最近产品 checkpoint — Non-breaking Space bounded v1
 
-最新验证应用 source：`1b1640ed28ced4efa8f33a99ee866544d0d5b099`。**VERIFIED WITH KNOWN
+最新验证应用 source：`4769f6a8299c46049df1d118b0a705290465aca0`。**VERIFIED WITH RETAINED
+NEGATIVE EVIDENCE。** Qt 现已连接官方 `Insert > Formatting Mark > Insert No-break Space`、
+`.uno:InsertNonBreakingSpace` 与 `Ctrl+Shift+Space`，通过 typed argument-free API 将普通正文折叠光标
+限制在当前 epoch/native context。raw 参数、stale epoch/text/caret、selection replacement、readonly、重复
+pending 与 helper disconnect/restart 均有 fail-closed 证据；成功不采信 pinned Core 的
+`success=false/wasModified=false` raw receipt，而由 native Undo `+1`、Redo `0`、selection identity、
+caret `+1` 与 paragraph 变化共同确认，再以保存后的 U+00A0 精确 ODF oracle 验证
+baseline/undo 为 0、applied/redo/reopened 为 1。dirty、Undo/Redo、save/reopen、原 Classic
+mouse/Return/shortcut/focus/Accessible 与 readonly disabled/non-mutation 已闭合。
+
+exact-source targeted Formatting **5/5**、完整 Formatting **132/132**、test-owned GUI session 内 Shared
+Core Smoke **11/11**；registered strong gate **29/30**，唯一失败仍为既有 `PARKED/HUMAN` 的 Qt Quick
+Save As post-Ready picker。exact-source 完整 DPR1 **161/162、731 captures**（同一 Save As 失败）；DPR2
+以当前二进制 89 个显式函数仅排除该项后 **161/161、730 captures**。两份 report 的 `qmlWarnings` 均为空，
+但文本日志保留 DPR1 的两个间歇 `DelegateModel::cancel` 与 cleanup 13-item warning，以及 DPR2 cleanup
+8-item warning；没有用重跑抹掉。targeted DPR1/DPR2 各 **5/5**、各 9 张 PNG且未产生新 QML runtime
+warning。source privacy/i18n、handoff 68/68、validation planner 14/14、Mermaid 与 qmllint command 均通过，
+但全仓 qmllint 仍有既存静态 warnings，不能扩大为 warning-free。
+
+第一次完整 Formatting 调用因漏传 `LM_LO_RUNTIME` 从首个 open 起失败，随后在失败继续路径崩溃；首次
+全 DPR1 又因未刷新 CMake 的 configure-time source identity 而报告旧 `1b1640e`；两者均作为
+INFRA-invalid 日志保留，未当作产品回归或 PASS。最新验证记录：
+`.local/special-whitespace-feature-2026-10-19/verification.json`（SHA256
+`4be648bcd7627788946f305de6329fb568fc9c6f79a00b5de2085e43ba294bc2`）。selection replacement、
+table/protected/complex contexts 继续 **DEFERRED**；其余 Formatting Mark 命令保持独立未实现入口。
+
+## 历史产品 checkpoint — Column Break bounded v1
+
+历史验证应用 source：`1b1640ed28ced4efa8f33a99ee866544d0d5b099`。**VERIFIED WITH KNOWN
 UNRELATED FAILURE / REVIEW_PENDING。** 该 source 的 `.uno:InsertColumnBreak` typed workflow、
 真实 ODF/Undo/Redo/save/reopen、readonly/helper 与原 Classic mouse/keyboard/Accessible 证据见下方
 Active Milestone；exact-source targeted、DPR1/DPR2 均通过，完整 registered strong gate 的唯一失败仍为
 长期 `PARKED/HUMAN` 的 Save As picker。当前 hosted exact-head CI 在 push 前 **NOT RUN**。
-最新验证记录：`.local/column-break-feature/exact-1b1640e/verification.json`（SHA256
+历史验证记录：`.local/column-break-feature/exact-1b1640e/verification.json`（SHA256
 `c3d395fcc0f102272042654d600aee04f9d26fccc955de7875ffbf9d4c230f3e`）。
 
 ## 最近 bounded maintenance — Writer 领域所有权拆分
@@ -658,12 +686,14 @@ ignored 索引 `.local/column-break-feature/exact-1b1640e/verification.json` SHA
 `c3d395fcc0f102272042654d600aee04f9d26fccc955de7875ffbf9d4c230f3e`。
 
 该 Milestone 最近为 Page、Line、Column 三种普通正文 break 增加了真实用户能力，未用 receipt 或 fixture
-冒充结果；继续深挖完整 dialog 的 90→95 收益低于下一项独立 0→70 Writer 能力。当前下一最高 READY
-已重新排序为 **Writer special whitespace becomes genuinely usable**，先做官方
-`Insert > Formatting Mark > Non-breaking Space` 的 typed native-contract preflight。它是独立的常用正文
-输入能力，并可为同菜单的 Non-breaking Hyphen / Soft Hyphen 解锁一个有界 Product Batch；必须先固定
-25.8.3.2 的命令、快捷键、context、history、readonly、save/ODF 和 helper 契约，不能因三个 command name
-相似就共用未经验证的成功判据。当前 Active Milestone 以该 preflight 为最高 machine-actionable READY。
+冒充结果；继续深挖完整 dialog 的 90→95 收益低于下一项独立 0→70 Writer 能力。
+
+**当前 Active Milestone：Writer special whitespace becomes genuinely usable。** 第一项 Non-breaking
+Space 已由上方 source `4769f6a` 闭合 ordinary-body bounded v1；完整 special whitespace 仍为
+**PARTIAL**。下一最高 machine-actionable READY 是同一官方菜单的 **Insert Non-breaking Hyphen**：必须
+独立核对 `.uno:InsertHardHyphen`、`Ctrl+Shift+Minus`、pinned runtime receipt/A11y/history、U+2011 ODF、
+readonly/helper 与 Classic UI 契约，不能因其与 NBSP 名称相近就复用未经验证的成功判据。Soft Hyphen
+随后重新排序；selection/table/protected/complex contexts 保持高级边界，不阻塞新的 0→70 能力。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
