@@ -2331,3 +2331,15 @@ CTest **27/28** 的唯一失败为既有 Save As picker。visual validation 因�
 `c7855553403c67bc88f68187e59d8c367468299c3275f12384403652d0957a8b`。Repeat 为
 **NOT IMPLEMENTED / PARKED**；待 public LOK 暴露可刷新、target-specific 的 availability/state 以及可独立
 确认的 mutation/history/readonly 契约后恢复。
+
+### File > Recent Documents — bounded application v1（2026-10-19）
+
+source `337a130` 保留官方 `.uno:RecentFileList` 菜单身份与顺序，但由 LibreOffice Modern 自己的
+`RecentDocuments` model 管理 local-file MRU，而不读取或修改用户真实 LibreOffice profile。canonical identity、
+重复打开置顶、持久化上限、进程重启、missing file disabled、readonly reopen、dirty-open protection、
+clear-history、mouse/keyboard/focus/Accessible 与 synthetic-path privacy 已由 model、safety 和实际 QML
+workflow 覆盖；source `297f3ed` 使有内容和空列表子菜单按条目收敛高度。两笔产品提交随后在
+`f5ada16` exact-source registered CTest **29/30** 中通过，唯一失败仍为长期独立的 Save As picker。
+
+该 v1 不同步 LibreOffice 或云端 recent lists，不追踪已移动文件的新身份，也不把私人绝对路径发布到
+evidence。`.uno:RecentFileList` raw dispatch 不是 application history 的权威来源。

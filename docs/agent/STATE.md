@@ -20,6 +20,29 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最近 bounded maintenance — Writer 领域所有权拆分
+
+最新验证应用 source：`f5ada16cf93668759c07f903d5b4576f22a6a574`。**VERIFIED / REVIEW_PENDING。**
+该 source 在不改变
+QML-facing API、UNO/IPC identity、dirty/history/save/readonly 语义的前提下，把 Bookmark 与 Section
+两组真实领域状态从 `DocumentSession` / `LibreOfficeWorker` 移入各自 session / worker owner；request
+identity、timer、late-result、disconnect/reset 与 mutation outcome interpretation 由领域 owner 管理，
+共享 epoch、文档身份、dirty/save/recovery authority 仍由 facade 持有。`LmBookmarkDialog.qml` 从
+`Main.qml` 独立为真实可复用组件，Bookmark/Section action tests 也开始迁入独立
+`writer-domain-state-tests`。第三个同类状态簇必须先提取 owner 的规则已加入 Agent contract。
+
+维护后的主文件体积从 `DocumentSession.cpp/.h` **9371/1529 → 9258/1506**、
+`LibreOfficeWorker.cpp/.h` **8864/905 → 8675/849**、`Main.qml` **3726 → 3289**、
+`FormattingTests.cpp` **8835 → 8707**；这是有界职责转移，不是宣称中央类已完成全面拆分。
+targeted Bookmark/Section formatting **15/15**、Logic hardening **28/28**、真实 QML workflow
+**11/11**、新 domain state **8/8**，`qmllint`、privacy guard、validation planner **14/14** 均通过。
+exact-source 私有 DBus/virtual KWin/Fcitx 注册强门禁 **29/30**（1612.91s），唯一失败仍是长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready selected-file；isolated native Fcitx **PASS**，
+普通 host Fcitx 未被用作测试 fixture。最新验证记录：
+`.local/structural-decomposition-2026-10-19/verification.json`（SHA256
+`f48a0d3b22cff7f2b937722b2447744c1372d6c568d83287097a9ff4d1b18002`）。固定 Reviewer 的架构复核
+在浏览器消息确认前为 **REVIEW_PENDING**；该待审项不改变机器验证结论，也不阻塞下一独立 READY。
+
 ## 最近 bounded maintenance — native Fcitx 隔离
 
 **VERIFIED。** 实现 source `2f67f3081a5e13b941cd4b2160f2d6383349abd5` 将真实 Fcitx
@@ -65,7 +88,7 @@ identity trick 冒充 Reload。
 
 ## 最近产品安全 checkpoint — Repeat preflight
 
-最新验证应用 source：`b3f18b8ed6c43a1de065aed9ea52bd201f6614a5`。官方 25.8.3.2
+历史 checkpoint 验证应用 source：`b3f18b8ed6c43a1de065aed9ea52bd201f6614a5`。官方 25.8.3.2
 `SfxViewFrame::StateHistory_Impl` 仅在存在真实 `RepeatTarget`、repeat action count 且 `CanRepeat()` 时发布
 Repeat，并把具体 action comment 放入状态文字；`ExecHistory_Impl` 也直接对该 target 执行 Repeat。当前
 manifest-bound LOK 对 clean/no-history 与真实键入后的文档均未发布 `.uno:Repeat` state；键入后 raw
@@ -76,7 +99,7 @@ source `b3f18b8` 在 `DocumentSession` 与 worker 双层拒绝 raw `.uno:Repeat`
 原 Classic fixture。targeted guard **3/3**；Writer Formatting **126/126**（891.43s）、Foundation Safety
 **26/26**（210.61s）、注册强门禁 **27/28**（1610.70s），唯一失败仍是长期 `PARKED/HUMAN` 的 Save As
 picker；isolated native Fcitx 与 synthetic IME 均 PASS，宿主 Fcitx 只读观测前后不变。视觉验证因无
-QML/layout/resource 改动 **NOT RUN**。最新验证记录：
+QML/layout/resource 改动 **NOT RUN**。历史验证记录：
 `.local/repeat-preflight-2026-10-19/exact-b3f18b8/verification.json`（SHA256
 `c7855553403c67bc88f68187e59d8c367468299c3275f12384403652d0957a8b`）。Repeat 为
 **NOT IMPLEMENTED / PARKED**；RESUME WHEN：public 25.8-compatible LOK 发布可刷新、target-specific 的
@@ -575,14 +598,22 @@ helper restart、实际 package oracle 与原 Classic menu/palette。options-bas
 fidelity、remote、TOCTOU、签名/加密和 power-loss atomicity 仍按事实保持 PARTIAL/NOT VERIFIED；不以
 70→95 边界阻塞新能力。该 Product Batch 的固定 Reviewer 为 **REVIEW_PENDING**，机器验收不依赖其意见。
 
-**当前 Active Milestone：Writer recent-document access becomes genuinely usable（official File > Recent
-Documents bounded application contract preflight READY）。** Reload 与 Repeat 已按上方证据精确 PARKED。
-重新比较独立 0→70 能力后，最高 machine-actionable READY 是常用 File 工作流中尚完全缺失的 Recent
-Documents：先固定官方 25.8.3.2 菜单身份与行为边界，再审计现有 application/document lifecycle，决定
-Modern-owned history 的最小持久化契约。必须覆盖 canonical local identity、最近顺序与上限、重复打开、
-missing/moved file、dirty document open protection、readonly、symlink/alias、重启恢复、privacy/路径展示、
-clear-history 及原 Classic menu/focus/Accessible。不得读取或修改用户真实 LibreOffice profile，不把
-`.uno:RecentFileList` raw dispatch 或 fixture 冒充应用历史，也不把私人完整路径发布到 evidence。
+**刚完成 Milestone：Writer recent-document access becomes genuinely usable（bounded application v1 DONE）。**
+source `337a130` 以 identity-neutral application-owned JSON history 连接官方
+`File > Recent Documents` 结构；canonical local identity、MRU 去重与上限、重启恢复、missing file、
+readonly、dirty open protection、clear-history、路径展示与原 Classic mouse/keyboard/focus/Accessible 已由
+真实 model / QML workflow 覆盖。source `297f3ed` 进一步让该子菜单按内容收敛高度，而不改变父 File 菜单。
+本地 history 不读取或修改用户真实 LibreOffice profile，发布 evidence 不包含私人完整路径。上述能力与
+Bookmark/Section 拆分一起在 `f5ada16` exact-source 强门禁中通过；完整跨设备 recent files、remote URL、
+文件移动后的身份追踪与 LibreOffice profile 互操作未宣称完成。
+
+**当前 Active Milestone：Writer manual breaks become genuinely usable（Line Break native-contract preflight
+READY）。** Reload、Repeat、Print、Page Style、Navigator 等高价值候选已有明确 public-LOK blocker；
+Recent Documents 已退出后，下一 machine-actionable 0→70 是官方
+`Insert > More Breaks > Line Break` 的 `.uno:InsertLinebreak` 路径。先用固定 25.8.3.2 source、manifest-bound
+runtime 与受控文档确认普通 body cursor/selection 的真实 mutation、Undo/Redo、dirty、save/reopen、readonly、
+stale/helper 与 ODF line-break identity；证据成立后才连接 typed API、Shift+Enter 和原 Classic 入口。
+不得把 Page Break 的既有实现、普通 newline 按键或 fixture 冒充 Line Break。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
