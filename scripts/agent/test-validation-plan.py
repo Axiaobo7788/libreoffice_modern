@@ -223,30 +223,30 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])
         self.assertNotIn('open', targets['formatting-tests']['functions'])
 
-    def test_every_wayland_test_uses_the_shared_session_lock(self):
+    def test_every_wayland_test_uses_the_owned_session_launcher(self):
         text = (ROOT/'CMakeLists.txt').read_text()
-        block = re.search(r'set\(LM_WAYLAND_SHARED_TESTS(.*?)\)', text, re.DOTALL)
+        block = re.search(r'set\(LM_ISOLATED_GUI_TESTS(.*?)\)', text, re.DOTALL)
         self.assertIsNotNone(block)
-        shared = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
-        wayland = set()
-        for line in text.splitlines():
-            if 'set_tests_properties(' not in line or 'QT_QPA_PLATFORM=wayland' not in line:
-                continue
-            name = re.search(r'set_tests_properties\(([^ )]+)', line)
-            self.assertIsNotNone(name)
-            if name[1] == 'foundation-${suite}':
-                wayland.update({'foundation-input', 'foundation-accessibility'})
-            else:
-                wayland.add(name[1])
-        self.assertTrue(wayland)
-        self.assertEqual(wayland - shared, set(),
-                         f'Wayland tests missing the shared-session lock: {sorted(wayland - shared)}')
+        isolated = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
+        wrapped = set(re.findall(
+            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_ISOLATED_GUI_LAUNCHER\}',
+            text))
+        self.assertTrue(isolated)
+        self.assertEqual(wrapped, isolated)
+        self.assertNotIn('foundation-input', isolated)
+        self.assertNotIn('QT_QPA_PLATFORM=wayland', text)
+        launcher = re.search(
+            r'set\(LM_ISOLATED_GUI_LAUNCHER(.*?)\)', text, re.DOTALL)
+        self.assertIsNotNone(launcher)
+        self.assertIn('scripts/test/run-isolated-gui-tests.py', launcher[1])
+        self.assertIn('--owned-base', launcher[1])
         properties = re.search(
-            r'set_tests_properties\(\$\{LM_WAYLAND_SHARED_TESTS\} PROPERTIES(.*?)\)',
+            r'set_tests_properties\(\$\{LM_ISOLATED_GUI_TESTS\} PROPERTIES(.*?)\)',
             text, re.DOTALL)
         self.assertIsNotNone(properties)
         self.assertIn('PROCESSORS 4', properties[1])
         self.assertIn('RESOURCE_LOCK lm_wayland_session', properties[1])
+        self.assertIn('wayland-private', properties[1])
 
     def test_direct_function_and_shared_helper(self):
         old = 'class T {\n  void helper() {\n  }\nprivate slots:\n  void first() {\n    QVERIFY(true);\n  }\n  void second() {\n    QVERIFY(true);\n  }\n};'

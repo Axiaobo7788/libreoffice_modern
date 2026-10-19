@@ -86,6 +86,9 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documen
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
+ set(LM_ISOLATED_GUI_LAUNCHER ${Python3_EXECUTABLE}
+   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
+   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui")
  add_test(NAME validation-fixtures COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-fixtures.py" "${LM_TEST_ROOT}/fixtures")
  set_tests_properties(validation-fixtures PROPERTIES FIXTURES_SETUP documents)
  add_test(NAME ui-evidence-publisher COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/test-evidence-publisher.py")
@@ -93,50 +96,59 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documen
  add_test(NAME runtime-manifest-safety COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/runtime/test-runtime-tool.py")
  add_test(NAME gui-isolation-safety COMMAND gui-isolation-tests -o "${LM_TEST_ROOT}/gui-isolation-safety.txt,txt")
  set_tests_properties(gui-isolation-safety PROPERTIES TIMEOUT 20 LABELS "ime-safety;offscreen-private")
- # Native Fcitx validation is always entered through the test-owned launcher.
- # The C++ case independently verifies its manifest before SetCurrentIM.
- add_test(NAME architecture-runtime COMMAND ${Python3_EXECUTABLE}
-   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
-   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui"
+ # Every Wayland GUI validation enters through the test-owned launcher. The
+ # native Fcitx C++ case independently verifies its manifest before SetCurrentIM.
+ add_test(NAME architecture-runtime COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
    --timeout 240 -- $<TARGET_FILE:validation-tests>
    -o "${LM_TEST_ROOT}/results.txt,txt")
  set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 270 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=0")
- add_test(NAME architecture-native-fcitx-isolated COMMAND ${Python3_EXECUTABLE}
-   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
-   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui"
+ add_test(NAME architecture-native-fcitx-isolated COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
    --timeout 180 --require-fcitx-metrics -- $<TARGET_FILE:validation-tests>
    fcitxPlatformIme -o "${LM_TEST_ROOT}/fcitx-native-isolated.txt,txt")
  set_tests_properties(architecture-native-fcitx-isolated PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=1")
- add_test(NAME foundation-safety COMMAND foundation-tests -o "${LM_TEST_ROOT}/foundation.txt,txt")
+ add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 240 -- $<TARGET_FILE:foundation-tests>
+   -o "${LM_TEST_ROOT}/foundation.txt,txt")
  # The exact-source suite completed in 108.616s standalone, while the registered
  # strong gate exhausted 120s before its intentional stalled-helper cases.
  # Save a Copy adds a real 30s helper-timeout boundary; keep those deadlines
  # intact and give the aggregate process a bounded scheduling margin.
- set_tests_properties(foundation-safety PROPERTIES TIMEOUT 240 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 270 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
- add_test(NAME image-wrap COMMAND image-tests -o "${LM_TEST_ROOT}/image-wrap.txt,txt")
- set_tests_properties(image-wrap PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-structure COMMAND table-tests tableStructureWorkflow -o "${LM_TEST_ROOT}/table-structure.txt,txt")
- set_tests_properties(table-structure PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-delete COMMAND table-tests tableDeleteWorkflow -o "${LM_TEST_ROOT}/table-delete.txt,txt")
- set_tests_properties(table-delete PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-select COMMAND table-tests selectTableWorkflow selectCellRowColumnWorkflow -o "${LM_TEST_ROOT}/table-select.txt,txt")
- set_tests_properties(table-select PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-split COMMAND table-tests splitTableCellWorkflow -o "${LM_TEST_ROOT}/table-split.txt,txt")
- set_tests_properties(table-split PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-borders COMMAND table-tests tableBorderArguments tableBorderWorkflow -o "${LM_TEST_ROOT}/table-borders.txt,txt")
- set_tests_properties(table-borders PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-cell-background COMMAND table-tests tableCellBackgroundArguments tableCellBackgroundWorkflow -o "${LM_TEST_ROOT}/table-cell-background.txt,txt")
- set_tests_properties(table-cell-background PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-cell-vertical-alignment COMMAND table-tests tableCellVerticalAlignmentContract tableCellVerticalAlignmentWorkflow -o "${LM_TEST_ROOT}/table-cell-vertical-alignment.txt,txt")
- set_tests_properties(table-cell-vertical-alignment PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-convert COMMAND table-tests tableToTextWorkflow -o "${LM_TEST_ROOT}/table-convert.txt,txt")
- set_tests_properties(table-convert PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-text-to-table-preflight COMMAND table-tests textToTableContractPreflight -o "${LM_TEST_ROOT}/table-text-to-table-preflight.txt,txt")
- set_tests_properties(table-text-to-table-preflight PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- add_test(NAME table-text-to-table COMMAND table-tests textToTableWorkflow -o "${LM_TEST_ROOT}/table-text-to-table.txt,txt")
- set_tests_properties(table-text-to-table PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME image-wrap COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:image-tests> -o "${LM_TEST_ROOT}/image-wrap.txt,txt")
+ set_tests_properties(image-wrap PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-structure COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:table-tests> tableStructureWorkflow -o "${LM_TEST_ROOT}/table-structure.txt,txt")
+ set_tests_properties(table-structure PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-delete COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:table-tests> tableDeleteWorkflow -o "${LM_TEST_ROOT}/table-delete.txt,txt")
+ set_tests_properties(table-delete PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-select COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:table-tests> selectTableWorkflow selectCellRowColumnWorkflow -o "${LM_TEST_ROOT}/table-select.txt,txt")
+ set_tests_properties(table-select PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-split COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:table-tests> splitTableCellWorkflow -o "${LM_TEST_ROOT}/table-split.txt,txt")
+ set_tests_properties(table-split PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-borders COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-tests> tableBorderArguments tableBorderWorkflow -o "${LM_TEST_ROOT}/table-borders.txt,txt")
+ set_tests_properties(table-borders PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-cell-background COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-tests> tableCellBackgroundArguments tableCellBackgroundWorkflow -o "${LM_TEST_ROOT}/table-cell-background.txt,txt")
+ set_tests_properties(table-cell-background PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-cell-vertical-alignment COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-tests> tableCellVerticalAlignmentContract tableCellVerticalAlignmentWorkflow -o "${LM_TEST_ROOT}/table-cell-vertical-alignment.txt,txt")
+ set_tests_properties(table-cell-vertical-alignment PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-convert COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-tests> tableToTextWorkflow -o "${LM_TEST_ROOT}/table-convert.txt,txt")
+ set_tests_properties(table-convert PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-text-to-table-preflight COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-tests> textToTableContractPreflight -o "${LM_TEST_ROOT}/table-text-to-table-preflight.txt,txt")
+ set_tests_properties(table-text-to-table-preflight PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-text-to-table COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 300 -- $<TARGET_FILE:table-tests> textToTableWorkflow -o "${LM_TEST_ROOT}/table-text-to-table.txt,txt")
+ set_tests_properties(table-text-to-table PROPERTIES TIMEOUT 330 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
  set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
@@ -155,28 +167,31 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED
  set_tests_properties(foundation-input PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
    ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
    LABELS "ime-synthetic;CAN_PARALLEL;offscreen-private")
- add_test(NAME foundation-accessibility COMMAND accessibility-tests -o "${LM_TEST_ROOT}/accessibility.txt,txt")
- set_tests_properties(foundation-accessibility PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
-   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME foundation-accessibility COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 120 -- $<TARGET_FILE:accessibility-tests> -o "${LM_TEST_ROOT}/accessibility.txt,txt")
+ set_tests_properties(foundation-accessibility PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  add_test(NAME recent-documents COMMAND recent-documents-tests -o "${LM_TEST_ROOT}/recent-documents.txt,txt")
  set_tests_properties(recent-documents PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
  add_test(NAME writer-domain-state COMMAND writer-domain-state-tests -o "${LM_TEST_ROOT}/writer-domain-state.txt,txt")
  set_tests_properties(writer-domain-state PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
- add_test(NAME compiled-app-smoke COMMAND libreoffice-modern --allow-system-runtime --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
- set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
+ add_test(NAME compiled-app-smoke COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
+   --timeout 40 -- $<TARGET_FILE:libreoffice-modern> --allow-system-runtime
+   --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 70 FIXTURES_REQUIRED documents)
  add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
  set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 
- # CTest -j may overlap only processes with independent profiles, outputs and
- # display state. Native Fcitx owns a private session; remaining Wayland tests
- # share desktop state. The lock controls concurrency, not desktop isolation.
- set(LM_WAYLAND_SHARED_TESTS architecture-runtime architecture-native-fcitx-isolated foundation-safety image-wrap
+ # Every registered Wayland GUI suite owns a private bus, compositor, Fcitx,
+ # XDG/HOME tree and LibreOffice profile. The lock controls test-vs-test
+ # scheduling only; it is not the host-safety boundary.
+ set(LM_ISOLATED_GUI_TESTS architecture-runtime architecture-native-fcitx-isolated foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
      table-cell-vertical-alignment table-convert table-text-to-table-preflight table-text-to-table
      foundation-accessibility compiled-app-smoke)
- set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
+ set_tests_properties(${LM_ISOLATED_GUI_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
-     LABELS "MUST_SERIAL;wayland-shared")
+     LABELS "MUST_SERIAL;wayland-private")
  set_property(TEST architecture-native-fcitx-isolated APPEND PROPERTY LABELS "ime-native-isolated")
  set_tests_properties(design-lab render-hardening logic-hardening
      writer-formatting design-safety compiled-design-lab-smoke PROPERTIES

@@ -75,12 +75,14 @@ scroll、zoom、resize 立即更新 cached caret 并调用 input method update�
 尚未重算的相邻缺陷。anchor 有原生 selection endpoint 时使用该 endpoint；
 没有可信 layout 信息时不能生成虚构 glyph rectangles。
 
-实际 fcitx5+Wayland 输入由保留的 architecture suite 执行。该 suite 的注册入口
-`scripts/test/run-isolated-gui-tests.py` 创建无 service activation 的私有 session bus、
-短寿命 KWin virtual socket、显式 Fcitx PID、独立 XDG/HOME 和 LibreOffice profile。
-测试二进制在第一次 `SetCurrentIM` 前复核 manifest token、目录所有权、进程 start time、
-KWin 命令/socket、Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前
-fail closed；普通桌面的 Fcitx 永远不是自动化目标。
+实际 fcitx5+Wayland 输入由保留的 architecture suite 执行。所有注册的
+Wayland GUI suite 都由 `scripts/test/run-isolated-gui-tests.py` 创建无 service activation
+的私有 session bus、短寿命 KWin virtual socket、显式 Fcitx PID、独立
+XDG/HOME 和 LibreOffice profile。native Fcitx 测试二进制还会在第一次
+`SetCurrentIM` 前复核 manifest token、目录所有权、进程 start time、KWin 命令/socket、
+Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前 fail closed；
+普通桌面及其 Fcitx 永远不是自动化目标。synthetic `QInputMethodEvent` suite
+仍在 offscreen/software 环境快速执行，不连接任何 Fcitx daemon。
 平台插件输入／DBus 切换／commit/cancel 可以自动测试；物理 seat、真实候选
 popup 的视觉落点、触屏软键盘、第三方 reconversion 需 Human/device 验收。
 

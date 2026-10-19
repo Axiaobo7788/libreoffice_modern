@@ -210,11 +210,13 @@ def inventory(cmake, reader):
     targets = {}
     for target, source in re.findall(r'qt_add_executable\(([\w-]+) (tests/\w+\.cpp)\)', cmake):
         targets[target] = {"source": source, "functions": slots(reader(source))}
-    registered = re.findall(r'add_test\(NAME ([\w-]+) COMMAND ([^\s)]+)', cmake)
-    # Current CMake foreach is explicit; do not silently omit these two suites.
-    if "foreach(suite input accessibility)" in cmake:
-        registered += [(f"foundation-{s}", f"{s}-tests") for s in ("input", "accessibility")]
-    return targets, dict(registered)
+    registered = {}
+    for name, command in re.findall(
+            r'add_test\(NAME ([\w-]+) COMMAND ([\s\S]*?)\n?[ \t]*\)', cmake):
+        wrapped = re.search(r'\$<TARGET_FILE:([\w-]+)>', command)
+        registered[name] = (wrapped.group(1) if wrapped else
+                            command.strip().split()[0])
+    return targets, registered
 
 
 def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verification"):

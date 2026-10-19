@@ -396,6 +396,8 @@ def main() -> int:
             failure = f"child timed out after {args.timeout}s"
             terminate_owned_group(child)
             result = 124
+        if result != 0 and not failure:
+            failure = f"child exited with {result}"
         if result == 0 and args.require_fcitx_metrics:
             metrics_path = evidence / "metrics.json"
             try:
