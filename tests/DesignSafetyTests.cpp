@@ -1,5 +1,6 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
+#include "models/RecentDocuments.h"
 #include "models/StressModels.h"
 #include "ui/UiLanguageController.h"
 #include <QFile>
@@ -20,6 +21,7 @@ class DesignSafetyTests : public QObject {
   std::unique_ptr<lm::DocumentSession> session;
   std::unique_ptr<lm::CommandRegistry> commands;
   std::unique_ptr<lm::CommandSearchModel> search;
+  std::unique_ptr<lm::RecentDocuments> recentDocuments;
   lm::StressTableModel table;
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
@@ -70,6 +72,14 @@ private slots:
     session = std::make_unique<lm::DocumentSession>(config);
     commands = std::make_unique<lm::CommandRegistry>(session.get());
     search = std::make_unique<lm::CommandSearchModel>(commands.get());
+    recentDocuments = std::make_unique<lm::RecentDocuments>(
+        work.path() + "/recent-documents.json");
+    connect(session.get(), &lm::DocumentSession::changed,
+            recentDocuments.get(), [this] {
+              if (session->ready() && session->documentUrl().isLocalFile())
+                recentDocuments->recordDocument(session->documentUrl(),
+                                                session->readOnly());
+            });
     qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
                                             "ModernDocumentView");
     qmlRegisterUncreatableType<lm::DocumentSession>(
@@ -94,6 +104,7 @@ private slots:
     context->setContextProperty("stylesModel", &styles);
     context->setContextProperty("propertiesModel", &properties);
     context->setContextProperty("navigatorModel", &navigator);
+    context->setContextProperty("recentDocumentsModel", recentDocuments.get());
     engine->load(QUrl::fromLocalFile(QStringLiteral(LM_QML_DIR "/Main.qml")));
     QVERIFY2(!engine->rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
     window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
@@ -233,6 +244,7 @@ private slots:
       window->hide();
     engine.reset();
     uiLanguage.reset();
+    recentDocuments.reset();
     search.reset();
     commands.reset();
     session.reset();

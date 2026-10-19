@@ -9,6 +9,7 @@ Rectangle {
     objectName: "classicChrome"
     property bool narrow: width < 1050
     property var menus: Official.data.menu
+    required property var recentDocuments
     property var currentItems: []
     property var ancestors: []
     property string menuTitle: ""
@@ -19,6 +20,8 @@ Rectangle {
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal newDocumentRequested()
     signal openRequested()
+    signal recentDocumentRequested(url target)
+    signal clearRecentDocumentsRequested()
     signal closeDocumentRequested()
     signal sidebarRequested()
     signal formattingCompleted()
@@ -36,6 +39,12 @@ Rectangle {
         return result
     }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:RecentFileList")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    children: recentDocumentEntries()}
         if (entry.uno === ".uno:SetLanguageSelectionMenu") return languageScopeEntry(entry, "Current")
         if (entry.uno === ".uno:SetLanguageParagraphMenu") return languageScopeEntry(entry, "Paragraph")
         if (entry.uno === ".uno:SetLanguageAllTextMenu") return languageScopeEntry(entry, "Default")
@@ -99,6 +108,34 @@ Rectangle {
             {uno: ".uno:LanguageStatus", label: "Chinese (simplified)", visible: true, separator: false, registryId: "", menuId: "language-" + scope + "-Chinese-simplified", languageScope: scope, languageName: "Chinese (simplified)"}
         ]
     }
+    function recentDocumentEntries() {
+        const result = []
+        if (recentDocuments && recentDocuments.storageError)
+            return [{uno: "", label: recentDocuments.storageError,
+                     separator: false, visible: true, registryId: "",
+                     menuId: "recent-document-error", recentPlaceholder: true}]
+        const source = recentDocuments ? recentDocuments.entries : []
+        for (let index = 0; index < source.length; ++index) {
+            const item = source[index]
+            result.push({uno: "", label: (index + 1) + ". " + item.displayName,
+                         separator: false, visible: true, registryId: "",
+                         menuId: "recent-document-" + index,
+                         recentDocument: true, recentUrl: item.url,
+                         available: item.available, toolTip: item.displayPath})
+        }
+        if (result.length === 0)
+            return [{uno: "", label: "No Documents", separator: false,
+                     visible: true, registryId: "", menuId: "recent-document-empty",
+                     recentPlaceholder: true}]
+        result.push({uno: "", label: "", separator: true, visible: true,
+                     registryId: "", menuId: "recent-document-separator"})
+        result.push({uno: ".uno:ClearRecentFileList",
+                     label: "Clear List", separator: false,
+                     visible: true, registryId: "", menuId: "recent-document-clear",
+                     toolTip: "Clears the list with the most recently opened files. This action can not be undone.",
+                     clearRecentDocuments: true})
+        return result
+    }
     function resolveEntries(items) {
         const result = []
         for (const item of items) result.push(resolveEntry(item))
@@ -111,12 +148,20 @@ Rectangle {
             menuList.forceActiveFocus()
     }
     function openMenu(items, title, anchor) {
+        for (const item of items)
+            if (item.uno === ".uno:RecentFileList" && recentDocuments)
+                recentDocuments.refreshAvailability()
         returnToDocument = false
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
-    function available(entry) { return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready) }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
+    function available(entry) {
+        if (entry.recentPlaceholder === true) return false
+        if (entry.recentDocument === true) return entry.available === true
+        if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
+        return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
+    }
     function glyph(entry) {
         if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
         const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
@@ -124,6 +169,18 @@ Rectangle {
     }
     function activate(entry) {
         if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; resetMenuViewport(true); return }
+        if (entry.recentDocument === true) {
+            if (!entry.available) return
+            const target = entry.recentUrl
+            afterMenuClose = function() { root.recentDocumentRequested(target) }
+            referenceMenu.close()
+            return
+        }
+        if (entry.clearRecentDocuments === true) {
+            afterMenuClose = function() { root.clearRecentDocumentsRequested() }
+            referenceMenu.close()
+            return
+        }
         if (entry.languageName !== undefined) {
             const epoch = documentSession.documentEpoch
             const generation = documentSession.textContextGeneration
@@ -313,6 +370,9 @@ Rectangle {
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activate(modelData)
+                    hoverEnabled: true
+                    ToolTip.visible: hovered && !!modelData.toolTip
+                    ToolTip.text: modelData.toolTip || ""
                     Accessible.name: (command && (command.id === "edit.pasteUnformatted" || command.id === "writer.formatPaintbrush") ? LmTheme.commandLabel(command) : modelData.label) + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
                     contentItem: Text { text: (parent.checked ? "✓ " : "") + (command ? LmTheme.commandLabel(command) : modelData.label) + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }

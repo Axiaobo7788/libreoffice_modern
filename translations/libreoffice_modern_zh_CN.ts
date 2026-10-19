@@ -2023,4 +2023,37 @@
         <translation>保存副本确认超时；输出文件状态未知</translation>
     </message>
 </context>
+<context>
+    <name>lm::RecentDocuments</name>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="77"/>
+        <source>Recent-document history could not be read</source>
+        <translation>无法读取最近使用的文档历史记录</translation>
+    </message>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="83"/>
+        <source>Recent-document history is invalid</source>
+        <translation>最近使用的文档历史记录无效</translation>
+    </message>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="114"/>
+        <source>Recent-document history directory could not be created</source>
+        <translation>无法创建最近使用的文档历史记录目录</translation>
+    </message>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="129"/>
+        <source>Recent-document history could not be written</source>
+        <translation>无法写入最近使用的文档历史记录</translation>
+    </message>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="134"/>
+        <source>Recent-document history could not be committed</source>
+        <translation>无法提交最近使用的文档历史记录</translation>
+    </message>
+    <message>
+        <location filename="../models/RecentDocuments.cpp" line="144"/>
+        <source>Only existing local documents can be added to history</source>
+        <translation>只能将现有的本地文档添加到历史记录</translation>
+    </message>
+</context>
 </TS>

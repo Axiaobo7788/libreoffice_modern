@@ -1,6 +1,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "models/RecentDocuments.h"
 #include "ui/UiLanguageController.h"
 #include <QCommandLineParser>
 #include <QFile>
@@ -73,6 +74,13 @@ int main(int argc, char **argv) {
   lm::StressTableModel table;
   lm::StressListModel styles("Style", 50000), properties("Property", 100000);
   lm::StressTreeModel navigator;
+  lm::RecentDocuments recentDocuments;
+  QObject::connect(&session, &lm::DocumentSession::changed, &recentDocuments,
+                   [&session, &recentDocuments] {
+                     if (session.ready() && session.documentUrl().isLocalFile())
+                       recentDocuments.recordDocument(session.documentUrl(),
+                                                      session.readOnly());
+                   });
   QQmlApplicationEngine engine;
   lm::UiLanguageController uiLanguage(&engine);
   auto *context = engine.rootContext();
@@ -84,6 +92,7 @@ int main(int argc, char **argv) {
   context->setContextProperty("stylesModel", &styles);
   context->setContextProperty("propertiesModel", &properties);
   context->setContextProperty("navigatorModel", &navigator);
+  context->setContextProperty("recentDocumentsModel", &recentDocuments);
   QObject::connect(
       &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
       [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

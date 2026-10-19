@@ -17,6 +17,7 @@ add_library(lm_backend STATIC
  document/DocumentSession.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
+ models/RecentDocuments.cpp
  ui/UiLanguageController.cpp)
 target_include_directories(lm_backend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm_backend PRIVATE LOK_USE_UNSTABLE_API)
@@ -66,6 +67,8 @@ if(BUILD_TESTING)
  target_link_libraries(input-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(accessibility-tests tests/AccessibilityTests.cpp)
  target_link_libraries(accessibility-tests PRIVATE lm_backend Qt6::Test)
+ qt_add_executable(recent-documents-tests tests/RecentDocumentsTests.cpp)
+ target_link_libraries(recent-documents-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(design-lab-tests tests/DesignLabTests.cpp)
  target_link_libraries(design-lab-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-lab-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}" LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_SOURCE_COMMIT="${LM_SOURCE_COMMIT}")
@@ -153,6 +156,8 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED
  add_test(NAME foundation-accessibility COMMAND accessibility-tests -o "${LM_TEST_ROOT}/accessibility.txt,txt")
  set_tests_properties(foundation-accessibility PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
    ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
+ add_test(NAME recent-documents COMMAND recent-documents-tests -o "${LM_TEST_ROOT}/recent-documents.txt,txt")
+ set_tests_properties(recent-documents PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
  add_test(NAME compiled-app-smoke COMMAND libreoffice-modern --allow-system-runtime --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
  add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")

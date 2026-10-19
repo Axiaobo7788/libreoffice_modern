@@ -1138,7 +1138,7 @@ LmApplicationWindow {
                 LmButton { objectName: "appearanceButton"; text: "⚙"; Accessible.name: qsTr("Appearance"); onClicked: appearance.open() }
             }
         }
-        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onCloseDocumentRequested: documentSession.close(); onFormattingCompleted: document.forceActiveFocus() }
+        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); recentDocuments: recentDocumentsModel; onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onRecentDocumentRequested: target => documentSession.open(target); onClearRecentDocumentsRequested: recentDocumentsModel.clear(); onCloseDocumentRequested: documentSession.close(); onFormattingCompleted: document.forceActiveFocus() }
         LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? LmTheme.tr("Design Lab · UI fixture", "设计实验室 · UI 样例") : documentSession.title || LmTheme.tr("Open an ODT or DOCX", "打开 ODT 或 DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing

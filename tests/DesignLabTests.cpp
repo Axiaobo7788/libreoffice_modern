@@ -2,6 +2,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "models/RecentDocuments.h"
 #include "ui/UiLanguageController.h"
 #include <QAbstractItemModel>
 #include <QAccessible>
@@ -40,6 +41,7 @@ class DesignLabTests : public QObject {
   std::unique_ptr<lm::DocumentSession> session;
   std::unique_ptr<lm::CommandRegistry> commands;
   std::unique_ptr<lm::CommandSearchModel> search;
+  std::unique_ptr<lm::RecentDocuments> recentDocuments;
   lm::StressTableModel table;
   lm::StressListModel styles{"Style", 50000}, properties{"Property", 100000};
   lm::StressTreeModel navigator;
@@ -474,6 +476,14 @@ private slots:
     session = std::make_unique<lm::DocumentSession>(runtime);
     commands = std::make_unique<lm::CommandRegistry>(session.get());
     search = std::make_unique<lm::CommandSearchModel>(commands.get());
+    recentDocuments = std::make_unique<lm::RecentDocuments>(
+        temporary.path() + "/recent-documents.json");
+    connect(session.get(), &lm::DocumentSession::changed,
+            recentDocuments.get(), [this] {
+              if (session->ready() && session->documentUrl().isLocalFile())
+                recentDocuments->recordDocument(session->documentUrl(),
+                                                session->readOnly());
+            });
     qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
                                             "ModernDocumentView");
     qmlRegisterUncreatableType<lm::DocumentSession>(
@@ -498,6 +508,7 @@ private slots:
     context->setContextProperty("stylesModel", &styles);
     context->setContextProperty("propertiesModel", &properties);
     context->setContextProperty("navigatorModel", &navigator);
+    context->setContextProperty("recentDocumentsModel", recentDocuments.get());
     engine->load(QUrl::fromLocalFile(QStringLiteral(LM_QML_DIR "/Main.qml")));
     QVERIFY2(!engine->rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
     window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
@@ -10958,11 +10969,142 @@ private slots:
     capture("classic-sort-readonly");
     QCOMPARE(bytes(source), original);
   }
+  void classicRecentDocumentsWorkflow() {
+    QVERIFY(recentDocuments->clear());
+    const QFileInfo fixture(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    QVERIFY(fixture.isFile());
+    const auto first = temporary.path() + "/Recent First 中文.odt";
+    const auto second = temporary.path() + "/Recent Second.odt";
+    QVERIFY(QFile::copy(fixture.absoluteFilePath(), first));
+    QVERIFY(QFile::copy(fixture.absoluteFilePath(), second));
+
+    session->open(QUrl::fromLocalFile(first), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(recentDocuments->count(), 1);
+    session->open(QUrl::fromLocalFile(second), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(recentDocuments->count(), 2);
+    QCOMPARE(recentDocuments->entries().first().toMap().value("displayName").toString(),
+             QString("Recent Second.odt"));
+
+    QQuickItem *list = nullptr;
+    const auto openRecentMenu = [&] {
+      list = nullptr;
+      pressRenderedButton(findItem("classic-menu-0"));
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      QTRY_VERIFY(popup && popup->property("visible").toBool());
+      QQuickItem *parent = nullptr;
+      QTRY_VERIFY((parent = findItem(
+                       "classic-menu-entry-.uno:RecentFileList")) &&
+                  parent->isVisible() && parent->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(parent);
+      QVERIFY(accessible && !accessible->state().disabled);
+      pressRenderedButton(parent);
+      list = findItem("classicMenuEntries");
+      QTRY_VERIFY(list && list->isVisible());
+    };
+    const auto menuIndex = [&] (const QString &menuId) {
+      const auto items = scriptVariant(
+          findItem("classicChrome")->property("currentItems")).toList();
+      for (int index = 0; index < items.size(); ++index)
+        if (items[index].toMap().value("menuId").toString() == menuId)
+          return index;
+      return -1;
+    };
+
+    openRecentMenu();
+    auto *secondEntry = findItem("classic-menu-entry-recent-document-0");
+    auto *firstEntry = findItem("classic-menu-entry-recent-document-1");
+    QVERIFY(secondEntry && firstEntry);
+    QCOMPARE(QAccessible::queryAccessibleInterface(secondEntry)
+                 ->text(QAccessible::Name),
+             QString("1. Recent Second.odt"));
+    capture("classic-recent-documents-menu");
+    QTest::keyClick(window, Qt::Key_Escape);
+
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty(), 10000);
+    openRecentMenu();
+    firstEntry = findItem("classic-menu-entry-recent-document-1");
+    QVERIFY(firstEntry && firstEntry->isEnabled());
+    pressRenderedButton(firstEntry);
+    auto *protection = window->findChild<QObject *>("unsavedDocumentDialog");
+    QTRY_VERIFY(protection && protection->property("visible").toBool());
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(second));
+    QVERIFY(session->dirty());
+    capture("classic-recent-documents-dirty-protection");
+    pressRenderedButton(findItem("protectionCancel"));
+    QTRY_VERIFY(!protection->property("visible").toBool());
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(second));
+    QVERIFY(session->dirty());
+    openRecentMenu();
+    const int firstIndex = menuIndex("recent-document-1");
+    QVERIFY(firstIndex >= 0);
+    list->setProperty("currentIndex", firstIndex);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(protection->property("visible").toBool());
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(second));
+    QVERIFY(session->dirty());
+    pressRenderedButton(findItem("protectionDiscard"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentUrl() == QUrl::fromLocalFile(first),
+                             20000);
+    QTRY_COMPARE(recentDocuments->entries().first().toMap()
+                     .value("displayName").toString(),
+                 QString("Recent First 中文.odt"));
+    QVERIFY(!session->dirty());
+
+    QVERIFY(QFile::remove(second));
+    recentDocuments->refreshAvailability();
+    openRecentMenu();
+    auto *missing = findItem("classic-menu-entry-recent-document-1");
+    QVERIFY(missing && !missing->isEnabled());
+    auto *missingAccessible = QAccessible::queryAccessibleInterface(missing);
+    QVERIFY(missingAccessible && missingAccessible->state().disabled);
+    QCOMPARE(missingAccessible->text(QAccessible::Name),
+             QString("2. Recent Second.odt"));
+    QTest::keyClick(window, Qt::Key_Escape);
+
+    const auto readonly = fixture.dir().filePath(
+        QStringLiteral("readonly language selection.odt"));
+    QVERIFY(QFileInfo::exists(readonly));
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(readonly), true));
+    openRecentMenu();
+    auto *readonlyEntry = findItem("classic-menu-entry-recent-document-0");
+    QVERIFY(readonlyEntry && readonlyEntry->isEnabled());
+    pressRenderedButton(readonlyEntry);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly() &&
+                                 session->documentUrl() == QUrl::fromLocalFile(readonly),
+                             20000);
+    QVERIFY(!session->dirty());
+
+    openRecentMenu();
+    const int clearIndex = menuIndex("recent-document-clear");
+    QVERIFY(clearIndex >= 0);
+    list->setProperty("currentIndex", clearIndex);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(recentDocuments->count(), 0);
+    openRecentMenu();
+    auto *empty = findItem("classic-menu-entry-recent-document-empty");
+    QVERIFY(empty && !empty->isEnabled());
+    auto *emptyAccessible = QAccessible::queryAccessibleInterface(empty);
+    QVERIFY(emptyAccessible && emptyAccessible->state().disabled);
+    QCOMPARE(emptyAccessible->text(QAccessible::Name), QString("No Documents"));
+    QTest::keyClick(window, Qt::Key_Escape);
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();
       engine.reset();
       uiLanguage.reset();
+      recentDocuments.reset();
       search.reset();
       commands.reset();
       session.reset();
@@ -10986,6 +11128,7 @@ private slots:
     theme.reset();
     engine.reset();
     uiLanguage.reset();
+    recentDocuments.reset();
     search.reset();
     commands.reset();
     session.reset();
