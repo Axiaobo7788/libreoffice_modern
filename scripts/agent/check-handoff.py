@@ -390,6 +390,7 @@ def latest_evidence(root, state, source, errors, required):
         if compact_schema:
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']
+            nonvisual_checkpoint = data.get('visualImpact') == 'NONE'
             if (data.get('sourceCommit') != source or
                     data.get('status') != 'VERIFIED_WITH_KNOWN_QUALIFICATION' or
                     data.get('workingPatchSha256') != empty_patch or
@@ -406,7 +407,7 @@ def latest_evidence(root, state, source, errors, required):
                 errors.append('Current compact evidence build identity mismatch')
 
             for name, record in results.items():
-                if name in ('configureBuild', 'ctest', 'dpr2DesignLab'):
+                if name in ('configureBuild', 'ctest', 'dpr2DesignLab', 'visualValidation'):
                     continue
                 if (not isinstance(record, dict) or record.get('status') != 'PASS' or
                         not isinstance(record.get('passed'), int) or
@@ -422,15 +423,21 @@ def latest_evidence(root, state, source, errors, required):
                     failure.get('case') != 'classicSaveAsPickerWorkflow' or
                     'PARKED/HUMAN' not in str(failure.get('classification', ''))):
                 errors.append('Current compact CTest qualification mismatch')
-            dpr2 = results.get('dpr2DesignLab', {})
-            if (dpr2.get('status') != 'QUALIFIED' or
-                    not isinstance(dpr2.get('passed'), int) or
-                    not isinstance(dpr2.get('total'), int) or
-                    dpr2.get('passed') + 1 != dpr2.get('total') or
-                    dpr2.get('scaleFactor') != 2 or
-                    not isinstance(dpr2.get('pngCount'), int) or dpr2.get('pngCount') < 1 or
-                    dpr2.get('onlyFailure') != 'same registered Save As fingerprint'):
-                errors.append('Current compact DPR2 qualification mismatch')
+            if nonvisual_checkpoint:
+                visual = results.get('visualValidation', {})
+                if (visual.get('status') != 'NOT RUN' or
+                        not isinstance(visual.get('reason'), str) or not visual.get('reason')):
+                    errors.append('Current nonvisual compact evidence must preserve visual NOT RUN')
+            else:
+                dpr2 = results.get('dpr2DesignLab', {})
+                if (dpr2.get('status') != 'QUALIFIED' or
+                        not isinstance(dpr2.get('passed'), int) or
+                        not isinstance(dpr2.get('total'), int) or
+                        dpr2.get('passed') + 1 != dpr2.get('total') or
+                        dpr2.get('scaleFactor') != 2 or
+                        not isinstance(dpr2.get('pngCount'), int) or dpr2.get('pngCount') < 1 or
+                        dpr2.get('onlyFailure') != 'same registered Save As fingerprint'):
+                    errors.append('Current compact DPR2 qualification mismatch')
 
             seen = set()
             compact_files = {}
@@ -453,7 +460,7 @@ def latest_evidence(root, state, source, errors, required):
                         checked += 1
                         if not path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
                             errors.append('Compact evidence screenshot is not a PNG')
-            if not compact_files or checked == 0:
+            if not compact_files or (not nonvisual_checkpoint and checked == 0):
                 errors.append('Current compact evidence lacks verified files/screenshots')
 
             negative = data.get('negativeEvidence', [])
@@ -476,10 +483,13 @@ def latest_evidence(root, state, source, errors, required):
             if (not isinstance(not_claimed, list) or not not_claimed or
                     not all(isinstance(item, str) and item for item in not_claimed)):
                 errors.append('Current compact evidence lacks explicit non-claims')
+            if nonvisual_checkpoint and not any('visual' in item.lower() for item in not_claimed):
+                errors.append('Current nonvisual compact evidence must disclaim visual acceptance')
             status = ('BLOCKED' if len(errors) > initial_error_count else
                       ('PARTIAL' if missing else 'VERIFIED'))
             return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
-                    'visualBaselineSource': source, 'visualEvidenceReused': False,
+                    'visualBaselineSource': None if nonvisual_checkpoint else source,
+                    'visualEvidenceReused': False,
                     'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
                     'knownUnrelatedFailures': ['save-as-picker-selected-file'],
                     'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}

@@ -209,6 +209,37 @@ class EvidenceTests(unittest.TestCase):
         data['negativeEvidence'][0]['path'] = ''
         self.check(data)
 
+    def test_nonvisual_compact_checkpoint_preserves_not_run_boundary(self):
+        data = self.compact_schema()
+        data['visualImpact'] = 'NONE'
+        data['results'].pop('dpr2DesignLab')
+        data['results']['visualValidation'] = {
+            'status': 'NOT RUN',
+            'reason': 'No QML, layout, skin or resource change',
+        }
+        data['notClaimed'].append('visual acceptance')
+        data['files'] = [record for record in data['files']
+                         if not record['path'].endswith('.png')]
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['checkedScreenshotHashes'], 0)
+        self.assertIsNone(result['visualBaselineSource'])
+
+    def test_nonvisual_compact_checkpoint_rejects_missing_not_run_reason(self):
+        data = self.compact_schema()
+        data['visualImpact'] = 'NONE'
+        data['results'].pop('dpr2DesignLab')
+        data['results']['visualValidation'] = {'status': 'NOT RUN', 'reason': ''}
+        data['notClaimed'].append('visual acceptance')
+        self.check(data)
+
+    def test_nonvisual_compact_checkpoint_rejects_visual_acceptance_claim(self):
+        data = self.compact_schema()
+        data['visualImpact'] = 'NONE'
+        data['results'].pop('dpr2DesignLab')
+        data['results']['visualValidation'] = {
+            'status': 'NOT RUN', 'reason': 'No visual source changed'}
+        self.check(data)
+
     def test_schema_number_alone_does_not_select_compact_format(self):
         data = copy.deepcopy(self.data)
         data['schema'] = 1
