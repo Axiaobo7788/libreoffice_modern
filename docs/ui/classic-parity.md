@@ -2295,3 +2295,21 @@ exact-source 私有 Wayland/DBus/Fcitx strong gate 中 25 个非 Design Lab suit
 排除为桌面污染的 IME 负证据。DPR1/DPR2 qualified 矩阵结果见 STATE 和 ignored
 `.local/epub-export-preflight-2026-10-19/`。高级 EPUB options、任意 reader/layout fidelity、输出路径 TOCTOU、
 远程目标、加密/签名与 power-loss atomicity 继续 **PARTIAL / NOT VERIFIED**；本 v1 不代表完整导出或完整 Writer。
+
+### File > Reload typed contract preflight（2026-10-19）
+
+官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::ExecReload_Impl` 对 API request 不显示 dirty discard
+prompt，并在内部清除 modified、创建新 `SfxObjectShell`、执行 load 后替换所有 views。public LOK 没有为这次
+document replacement 提供 wrapper invalidation、identity、dirty ownership、失败回滚与 completion contract。
+manifest-bound runtime 的 dirty raw `.uno:Reload` 调用没有 command receipt；session 表面仍是同一 epoch 且
+`ready=true`，但随后 selection 与 save 均无回复。另一个受控 probe 在磁盘文件被故意破坏后再次 load 同一 URL，
+仍得到缓存中的相同内容，因此不能把第二个 `documentLoad()` 冒充从磁盘 Reload。
+
+产品 source `d0f69374474190b90535a32af5ef6196f186a039` 只加入 fail-closed boundary：
+`DocumentSession` 与 worker 均在发送前拒绝 raw `.uno:Reload`，拒绝前后 current document、epoch、helper PID、
+dirty/history 不变，selection、保存及 shutdown 仍可继续。targeted guard **3/3**；registered CTest
+**27/28**，Writer Formatting、Foundation Safety、Architecture Runtime 与 isolated native Fcitx 均通过；
+唯一失败是长期独立的 Save As picker。ignored verification SHA256 为
+`ed5d74dbf0710767e1bc5f88630a0a25fa1204a62ca19cd9cd7ec24c377d1eb2`。Reload 入口继续
+**NOT IMPLEMENTED / PARKED**；获得受支持且可确认的 replacement lifecycle 前，不使用 raw UNO、同 URL
+load、fixture 或临时 URL identity trick 伪造功能。
