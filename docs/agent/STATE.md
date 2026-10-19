@@ -20,7 +20,35 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最近产品 checkpoint — Soft Hyphen bounded v1
+## 最近产品 checkpoint — Font-size step commands bounded v1
+
+最新验证应用 source：`1f2b140989dfc4e9c2c02a4e9e697381c7d207f5`。**VERIFIED WITH KNOWN
+UNRELATED FAILURE / REVIEW_PENDING。** Qt 现已把原官方 Format > Text 的 `Increase` / `Decrease`
+连接到 `.uno:Grow` / `.uno:Shrink` typed API。官方 25.8.3.2 source 与匹配 runtime source 均确认这两条
+命令无参数、每次 2 pt、范围 2–999.9 pt；pinned LOK 不发布两条命令的 enabled state，因此 v1 只在
+当前 epoch/context 的可写 ordinary text、已观察到 uniform `FontHeight` 且方向未达边界时 dispatch。
+completion 同时要求目标 FontHeight state 和成功 command receipt；stale、raw 参数、readonly、mixed、
+boundary、pending helper crash 均 fail closed。官方隐藏的 Formatting-toolbar 槽位保持隐藏，没有发明按钮。
+
+exact-source required Formatting **6/6**、pending helper crash/restart **3/3**、完整 Formatting
+**139/139**；required Classic QML **5/5**，完整 Design Lab **168/169**，唯一失败仍为既有
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。registered strong gate **29/30**，Foundation
+**26/26**、isolated native Fcitx 与其余 suite 全部通过；最后四个 isolated run 的 host Fcitx owner/PID/IM
+前后相同且 owned root 已删除。exact-source DPR2 UI **3/3**、1 张 2880×1800 PNG、report 零 QML
+warning。验证索引：`.local/font-size-step-feature/exact-1f2b140/verification.json`（SHA256
+`7b280d256fff43cfee6f2192b647271fb4b4e6afa96c50705cd0d8624aa0d027`）。首次漏传 runtime、错误复用
+mixed fixture、两次菜单键盘失败及其截图均保留；后者实际暴露并修复了 Undo 后错误依赖
+`ResetAttributes` 导致动作 disabled 的产品缺陷。mixed 每段边界在 LOK 中不可观察，继续 **DEFERRED**。
+
+**当前 Active Milestone：Core character formatting and document authoring remains genuinely usable（PARTIAL）。**
+字号选择器、字体/颜色和 uniform Grow/Shrink 已形成常用字号工作流；继续把 mixed Grow/Shrink 从 70→90
+的收益低于新能力 0→70。重新排序后的最高 machine-actionable READY 是官方 Formatting toolbar
+Character Highlighting Color（`.uno:CharBackColor`）的 source/runtime contract preflight：先确认参数、
+automatic/mixed state、palette、history/readonly/save 语义，证据足够才复用现有 color picker 建立 typed
+slice；不得把 `.uno:Color` 契约机械复制过去。固定 Reviewer 的前一 Product Batch 复核仍为
+**REVIEW_PENDING**，不阻塞该独立 READY。
+
+## 历史产品 checkpoint — Soft Hyphen bounded v1
 
 最新验证应用 source：`ad169bc08e1aaa6470b5d4d536b69ae9148428ac`。**VERIFIED WITH KNOWN
 UNRELATED FAILURE / REVIEW_PENDING。** Qt 现已连接官方
@@ -45,7 +73,7 @@ Save As failure均作为负证据保留。最新验证记录：
 **REVIEW_PENDING**，不阻塞新的高价值 READY。
 
 
-**当前 Active Milestone：Core character formatting and document authoring remains genuinely usable（PARTIAL）。**
+**当时 Active Milestone：Core character formatting and document authoring remains genuinely usable（PARTIAL）。**
 连续三项 special-whitespace Feature 已达到 Product Batch 检查点；剩余低频标记的 90→95 收益低于新的
 0→70 能力。exact-head CI 闭环后，下一最高 machine-actionable READY 是官方 Formatting toolbar
 `Increase Font Size` / `Decrease Font Size`（`.uno:Grow` / `.uno:Shrink`）的 source/runtime contract
