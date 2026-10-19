@@ -76,6 +76,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "file.documentProperties", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:ExportDirectToEPUB")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "file.exportEpub", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno !== ".uno:InsertFieldCtrl") return entry
         return {uno: entry.uno, label: entry.label, separator: entry.separator,
                 visible: entry.visible, registryId: entry.registryId,

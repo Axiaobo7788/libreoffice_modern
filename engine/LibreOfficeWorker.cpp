@@ -8753,6 +8753,50 @@ void LibreOfficeWorker::exportPdf(const QString &path, quint64 epoch, quint64 re
           QUrl::fromLocalFile(path).toEncoded().constData(), "pdf", nullptr);
   emit exportedPdf(epoch, request, ok);
 }
+void LibreOfficeWorker::exportEpub(const QString &path, quint64 epoch,
+                                   quint64 request) {
+  // EPUB is a non-owning storeToURL operation. Validate the target again in
+  // the isolated worker so a caller bypassing DocumentSession cannot replace
+  // the editable source through a hard link or symbolic link.
+  const QFileInfo target(path);
+  const QFileInfo parent(target.absolutePath());
+  const QFileInfo source(m_documentPath);
+  const bool sourceIdentityAvailable =
+      m_documentPath.isEmpty() || (source.exists() && source.isFile());
+  const bool targetExists = target.exists() || target.isSymLink();
+  const bool targetKindSafe =
+      !targetExists || (target.isFile() && !target.isSymLink());
+  std::error_code identityError;
+  bool aliasesEditableDocument = false;
+  if (!m_documentPath.isEmpty() && target.isAbsolute()) {
+#ifdef Q_OS_WIN
+    aliasesEditableDocument = std::filesystem::equivalent(
+        target.absoluteFilePath().toStdWString(),
+        source.absoluteFilePath().toStdWString(), identityError);
+#else
+    aliasesEditableDocument = std::filesystem::equivalent(
+        QFile::encodeName(target.absoluteFilePath()).constData(),
+        QFile::encodeName(source.absoluteFilePath()).constData(),
+        identityError);
+#endif
+  }
+  const bool identityVerified =
+      !identityError ||
+      (sourceIdentityAvailable && !targetExists &&
+       identityError == std::errc::no_such_file_or_directory);
+  const bool sameLexicalPath =
+      !m_documentPath.isEmpty() &&
+      target.absoluteFilePath() == source.absoluteFilePath();
+  const bool ok = request && epoch == m_epoch && m_document &&
+      target.isAbsolute() && parent.exists() && parent.isDir() &&
+      targetKindSafe && sourceIdentityAvailable && identityVerified &&
+      !sameLexicalPath && !aliasesEditableDocument &&
+      target.suffix().compare("epub", Qt::CaseInsensitive) == 0 &&
+      m_document->pClass->saveAs(
+          m_document.get(), QUrl::fromLocalFile(path).toEncoded().constData(),
+          "epub", nullptr);
+  emit exportedEpub(epoch, request, ok);
+}
 void LibreOfficeWorker::saveCopy(const QString &path, quint64 epoch,
                                  quint64 request) {
   // Store a Writer copy without moving the editable document or resetting

@@ -146,6 +146,8 @@ enum class Message : quint16 {
   DocumentPropertiesResult,
   UpdateDocumentProperties,
   DocumentPropertiesUpdateResult,
+  ExportEpub,
+  ExportedEpub,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

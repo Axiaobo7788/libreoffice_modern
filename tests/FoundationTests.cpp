@@ -920,6 +920,259 @@ private slots:
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void epubExportIdentityHistoryAndFailure() {
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = work.path() + "/EPUB source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/epub-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    QSignalSpy exported(&owned, &lm::DocumentSession::exportedEpub);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy chooser(&commands, &lm::CommandRegistry::exportEpubRequested);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i) {
+        const auto object =
+            QJsonDocument::fromJson(results[i][0].toByteArray()).object();
+        if (object.value("commandName") == name)
+          return true;
+      }
+      return false;
+    };
+    auto *action = commands.get("file.exportEpub");
+    auto *undoAction = commands.get("edit.undo");
+    auto *redoAction = commands.get("edit.redo");
+    QVERIFY(action && undoAction && redoAction && !action->enabled);
+    QCOMPARE(action->uno, QString(".uno:ExportDirectToEPUB"));
+    owned.exportEpub({}, owned.documentEpoch());
+    QCOMPARE(exported.size(), 1);
+    QVERIFY(!exported.last()[0].toBool());
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    const auto epoch = owned.documentEpoch();
+    const auto url = owned.documentUrl();
+    const auto title = owned.title();
+    QVERIFY(action->enabled && commands.trigger("file.exportEpub"));
+    QCOMPARE(chooser.size(), 1);
+    QCOMPARE(exported.size(), 1);
+    // The native dialog commands have no typed target or lifecycle guards.
+    // They must never bypass the application-owned exporter.
+    owned.command(".uno:ExportDirectToEPUB");
+    QVERIFY(owned.error().contains("typed export"));
+    QCOMPARE(results.size(), 0);
+    for (const auto &target :
+         {QUrl(), QUrl("https://example.invalid/export.epub"),
+          QUrl::fromLocalFile(work.path() + "/wrong.odt")}) {
+      const auto count = exported.size();
+      owned.exportEpub(target, epoch);
+      QCOMPARE(exported.size(), count + 1);
+      QVERIFY(!exported.last()[0].toBool());
+      QVERIFY(!owned.dirty());
+    }
+
+    const auto hardLink = work.path() + "/source-alias.epub";
+    std::error_code error;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(hardLink).constData()), error);
+    QVERIFY2(!error, qPrintable(QString::fromStdString(error.message())));
+    auto count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(hardLink), epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    QCOMPARE(bytes(source), original);
+    const auto symlink = work.path() + "/source-symbolic.epub";
+    QVERIFY(QFile::link(source, symlink));
+    count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(symlink), epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    QCOMPARE(bytes(source), original);
+
+    QSignalSpy selection(&owned, &lm::DocumentSession::selectionReady);
+    const auto selectAll = [&] {
+      const auto count = selection.size();
+      QVERIFY(commands.trigger("edit.selectAll"));
+      owned.requestSelection();
+      QTRY_COMPARE_WITH_TIMEOUT(selection.size(), count + 1, 10000);
+    };
+    commands.trigger("edit.selectAll");
+    owned.requestSelection();
+    QTRY_VERIFY(!selection.isEmpty());
+    owned.paste("EPUB export 中文\nSecond line");
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QFile blocker(work.path() + "/epub-blocker");
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("controlled blocker");
+    blocker.close();
+    count = exported.size();
+    owned.exportEpub(
+        QUrl::fromLocalFile(blocker.fileName() + "/failure.epub"), epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(!exported.last()[0].toBool() && owned.dirty());
+
+    const auto blocked = work.path() + "/blocked.epub";
+    QVERIFY(QDir().mkpath(blocked));
+    count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(blocked), epoch);
+    QVERIFY(owned.exportPending());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(!exported.last()[0].toBool() && owned.dirty() &&
+            !owned.exportPending());
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(bytes(source), original);
+
+    const auto target = work.path() + "/exported 中文.EPUB";
+    count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(target), epoch);
+    QVERIFY(owned.exportPending());
+    QVERIFY(!commands.get("file.save")->enabled && !action->enabled &&
+            !commands.get("file.exportPdf")->enabled);
+    owned.exportEpub({}, epoch);
+    QCOMPARE(exported.size(), count);
+    owned.close();
+    QVERIFY(owned.ready());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QVERIFY(!owned.exportPending() && owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QCOMPARE(bytes(source), original);
+    QVERIFY(bytes(target).startsWith("PK"));
+
+    // Export is not a Writer edit and must not add a history entry. The one
+    // Undo removes the controlled paste; Redo restores it.
+    int from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_VERIFY(!owned.dirty());
+    selectAll();
+    QVERIFY(selection.last()[0].toString() !=
+            QString::fromUtf8("EPUB export 中文\nSecond line"));
+    QTRY_VERIFY_WITH_TIMEOUT(redoAction->enabled, 10000);
+    from = results.size();
+    QVERIFY(commands.trigger("edit.redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    selectAll();
+    QCOMPARE(selection.last()[0].toString(),
+             QString::fromUtf8("EPUB export 中文\nSecond line"));
+    // A normal Save after the non-owning export must still write to the ODT
+    // source and acknowledge the existing edit.
+    owned.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QVERIFY(bytes(source) != original);
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_epub_export.py"),
+                  target, source});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    if (const auto evidence = qEnvironmentVariable("LM_EPUB_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      QVERIFY(QFile::copy(target, evidence + "/epub-export-snapshot.epub"));
+      QVERIFY(QFile::copy(source, evidence + "/odt-save-after-epub.odt"));
+      QFile result(evidence + "/serialization-check.json");
+      QVERIFY(result.open(QIODevice::WriteOnly));
+      result.write(oracle.readAllStandardOutput());
+    }
+
+    count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(work.path() + "/clean.epub"),
+                     epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool() && !owned.dirty());
+    QCOMPARE(saved.size(), 1);
+    QCOMPARE(owned.documentUrl(), url);
+
+    const auto readOnly = fixtureDir.filePath("readonly formatting.odt");
+    const auto readOnlyBytes = bytes(readOnly);
+    count = exported.size();
+    owned.open(QUrl::fromLocalFile(readOnly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    QVERIFY(action->enabled);
+    owned.exportEpub(QUrl::fromLocalFile(work.path() + "/stale.epub"),
+                     epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    count = exported.size();
+    owned.exportEpub(QUrl::fromLocalFile(work.path() + "/readonly.epub"),
+                     owned.documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool() && owned.readOnly() &&
+            !owned.dirty());
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(readOnly));
+    owned.close();
+    QTRY_VERIFY(!owned.ready() && !owned.exportPending());
+  }
+  void epubExportNativeBypassProtection() {
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = work.path() + "/EPUB native source.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/epub-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy exported(&native, &lm::LibreOfficeEngine::exportedEpub);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    constexpr quint64 epoch = 411;
+    native.open(source, epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+#ifdef Q_OS_UNIX
+    const auto hardLink = work.path() + "/native hardlink.epub";
+    std::error_code error;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(hardLink).constData()), error);
+    QVERIFY2(!error, qPrintable(QString::fromStdString(error.message())));
+    native.exportEpub(hardLink, epoch, 1);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+    QVERIFY(!exported.last()[2].toBool());
+    QCOMPARE(bytes(source), original);
+    const auto symlink = work.path() + "/native symbolic.epub";
+    QVERIFY(QFile::link(source, symlink));
+    native.exportEpub(symlink, epoch, 2);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
+    QVERIFY(!exported.last()[2].toBool());
+    QCOMPARE(bytes(source), original);
+#endif
+    const auto valid = work.path() + "/native valid.epub";
+    native.exportEpub(valid, epoch, 3);
+#ifdef Q_OS_UNIX
+    constexpr int expectedReceipts = 3;
+#else
+    constexpr int expectedReceipts = 1;
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), expectedReceipts, 10000);
+    QVERIFY(exported.last()[2].toBool());
+    QVERIFY(bytes(valid).startsWith("PK"));
+    QCOMPARE(bytes(source), original);
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
   void tableNativePreDispatchRejection() {
     const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto source=dir.filePath("mixed script formatting.odt");
@@ -1443,6 +1696,77 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);disconnect(failureReceipt);
     QVERIFY(!exported.last()[0].toBool() && completedFailureState);
     QVERIFY(!owned.exportPending() && !owned.ready() && owned.dirty() && owned.recoveryRequired());QCOMPARE(saved.size(),0);QCOMPARE(owned.documentUrl(),newest);
+#else
+    QSKIP("Actual helper signals require Unix; other platforms remain NOT RUN");
+#endif
+  }
+  void epubExportTimeoutAndCrash() {
+#ifdef Q_OS_UNIX
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/epub-timeout-profile";
+    lm::DocumentSession owned(config);
+    const auto timeoutSource =
+        work.path() + "/EPUB timeout source 中文.odt";
+    QVERIFY(QFile::copy(document, timeoutSource));
+    owned.open(QUrl::fromLocalFile(timeoutSource));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    owned.paste("EPUB timeout unsaved 中文");
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto url = owned.documentUrl();
+    QSignalSpy exported(&owned, &lm::DocumentSession::exportedEpub);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    const auto pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    const auto cleanup = qScopeGuard([&owned, pid] {
+      if (owned.engineProcessId() == pid)
+        ::kill(pid, SIGKILL);
+    });
+    owned.exportEpub(QUrl::fromLocalFile(work.path() + "/timeout.epub"),
+                     owned.documentEpoch());
+    QVERIFY(owned.exportPending());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 33000);
+    QVERIFY(!exported.last()[0].toBool() && !owned.exportPending() &&
+            owned.dirty() && owned.recoveryRequired() && !owned.ready());
+    QCOMPARE(owned.lifecycle(), lm::DocumentSession::TimedOut);
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(saved.size(), 0);
+    QVERIFY(owned.error().contains("unknown"));
+
+    const auto recovered =
+        QUrl::fromLocalFile(work.path() + "/EPUB recovered 中文.odt");
+    QVERIFY(QFile::copy(document, recovered.toLocalFile()));
+    owned.open(recovered, true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.engineProcessId() != pid);
+    owned.paste("EPUB crash unsaved");
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto crashPid = pid_t(owned.engineProcessId());
+    QVERIFY(crashPid > 0 && crashPid != pid && ::kill(crashPid, SIGSTOP) == 0);
+    const auto crashCleanup = qScopeGuard([&owned, crashPid] {
+      if (owned.engineProcessId() == crashPid)
+        ::kill(crashPid, SIGKILL);
+    });
+    bool failureStateComplete = false;
+    const auto failureReceipt = connect(
+        &owned, &lm::DocumentSession::exportedEpub, this,
+        [&](bool ok, const QUrl &target) {
+          if (!ok && target.fileName() == "crash.epub")
+            failureStateComplete =
+                owned.lifecycle() == lm::DocumentSession::Crashed &&
+                !owned.ready() && !owned.exportPending() &&
+                owned.recoveryRequired();
+        });
+    owned.exportEpub(QUrl::fromLocalFile(work.path() + "/crash.epub"),
+                     owned.documentEpoch());
+    QVERIFY(owned.exportPending());
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
+    disconnect(failureReceipt);
+    QVERIFY(!exported.last()[0].toBool() && failureStateComplete);
+    QVERIFY(!owned.exportPending() && !owned.ready() && owned.dirty() &&
+            owned.recoveryRequired());
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(owned.documentUrl(), recovered);
 #else
     QSKIP("Actual helper signals require Unix; other platforms remain NOT RUN");
 #endif

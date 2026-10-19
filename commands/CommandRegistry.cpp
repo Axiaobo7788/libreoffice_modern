@@ -120,6 +120,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertImage", "Insert Image (PNG)", "image", ".uno:InsertGraphic", "", "Insert"},
       {"writer.insertDocument", "Text from File...", "insertdoc", ".uno:InsertDoc", "", "Insert"},
       {"file.exportPdf", "Export Directly as PDF", "pdf", ".uno:ExportDirectToPDF", "", "File"},
+      {"file.exportEpub", "Export Directly as EPUB", "", ".uno:ExportDirectToEPUB", "", "File"},
       {"writer.alignLeft", "Align left", "align-left", ".uno:LeftPara",
        "Ctrl+L", "Paragraph", true},
       {"writer.alignCenter", "Center", "align-center", ".uno:CenterPara",
@@ -199,7 +200,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -631,7 +632,8 @@ void CommandRegistry::refreshValueAvailability() {
     const bool enabled=ioAvailable && m_session->textContextValid();
     if (find->enabled != enabled) { find->enabled=enabled; emit find->stateChanged(); }
   }
-  for (const auto &id : {"file.saveAs", "file.saveCopy", "file.exportPdf"}) {
+  for (const auto &id : {"file.saveAs", "file.saveCopy", "file.exportPdf",
+                         "file.exportEpub"}) {
     auto *action=get(id);
     if (action->enabled != ioAvailable) { action->enabled=ioAvailable; emit action->stateChanged(); }
   }
@@ -861,6 +863,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertDocumentRequested();
   else if (id == "file.exportPdf")
     emit exportPdfRequested();
+  else if (id == "file.exportEpub")
+    emit exportEpubRequested();
   else if (id == "edit.copy" || id == "edit.cut")
     m_session->copy(id == "edit.cut");
   else if (id == "edit.paste")
@@ -881,7 +885,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

@@ -7328,7 +7328,8 @@ private slots:
     QVERIFY(!action->enabled);
     QVERIFY(!commands->get("file.save")->enabled &&
             !commands->get("file.saveAs")->enabled &&
-            !commands->get("file.exportPdf")->enabled);
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
     session->command(".uno:Undo");
     QVERIFY(session->error().contains("Wait for table-of-contents insertion"));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
@@ -7455,7 +7456,8 @@ private slots:
     QVERIFY(!action->enabled);
     QVERIFY(!commands->get("file.save")->enabled &&
             !commands->get("file.saveAs")->enabled &&
-            !commands->get("file.exportPdf")->enabled);
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
     session->command(".uno:Undo");
     QVERIFY(session->error().contains("Wait for table-of-contents update"));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
@@ -7692,7 +7694,8 @@ private slots:
     QVERIFY(!action->enabled);
     QVERIFY(!commands->get("file.save")->enabled &&
             !commands->get("file.saveAs")->enabled &&
-            !commands->get("file.exportPdf")->enabled);
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
     session->command(".uno:Undo");
     QVERIFY(session->error().contains("Wait for table-of-contents edit"));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
@@ -7930,7 +7933,8 @@ private slots:
     QVERIFY(!action->enabled);
     QVERIFY(!commands->get("file.save")->enabled &&
             !commands->get("file.saveAs")->enabled &&
-            !commands->get("file.exportPdf")->enabled);
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
     session->command(".uno:Undo");
     QVERIFY(session->error().contains("Wait for table-of-contents removal"));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
@@ -8191,7 +8195,8 @@ private slots:
     QVERIFY(!action->enabled);
     QVERIFY(!commands->get("file.save")->enabled &&
             !commands->get("file.saveAs")->enabled &&
-            !commands->get("file.exportPdf")->enabled);
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
     QVERIFY(!commands->get("writer.insertHyperlink")->enabled &&
             !commands->get("writer.insertTableOfContents")->enabled);
     auto pendingResultCount = saved.size();

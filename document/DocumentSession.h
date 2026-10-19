@@ -486,6 +486,7 @@ public:
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
   Q_INVOKABLE void saveCopy(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE void exportEpub(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
@@ -953,6 +954,7 @@ signals:
   void saved(bool success);
   void savedCopy(bool success, QUrl target);
   void exportedPdf(bool success, QUrl target);
+  void exportedEpub(bool success, QUrl target);
   void contextMenuRequested();
   void selectionGeometry(QByteArray payload);
   void protectedAction(QString action, QUrl target);
@@ -1092,6 +1094,9 @@ signals:
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
 private:
+  enum class PortableExportKind { None, Pdf, Epub };
+  void exportPortable(const QUrl &url, quint64 expectedEpoch,
+                      PortableExportKind kind);
   friend class ::LogicHardeningTests;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
@@ -1492,6 +1497,7 @@ private:
   bool m_copyOutputStateUnknown = false;
   quint64 m_nextExportRequest = 0, m_exportRequest = 0;
   QString m_exportPath;
+  PortableExportKind m_exportKind = PortableExportKind::None;
   QUrl m_restartAfterStop;
   bool m_restartCreateWriter = false;
   QString m_contextText;

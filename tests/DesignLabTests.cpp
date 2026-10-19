@@ -6780,6 +6780,220 @@ private slots:
     QTRY_COMPARE(window->findChildren<QObject *>("pdfExportDialog").size(),0);
   }
 
+  void classicEpubExportWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/EPUB UI source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("file.exportEpub");
+    QVERIFY(document && action && action->enabled);
+    QCOMPARE(action->uno, QString(".uno:ExportDirectToEPUB"));
+    QVERIFY(!commands->get(".uno:ExportToEPUB"));
+    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedEpub);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QPointer<QObject> picker;
+    const auto currentPicker = [&] {
+      return window->property("epubExportDialog").value<QObject *>();
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("epub-export-failure");
+      if (auto *dialog = currentPicker())
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      QCoreApplication::processEvents();
+    });
+    QQuickItem *filename = nullptr;
+    const auto openPicker = [&] {
+      QVERIFY(commands->trigger("file.exportEpub"));
+      QTRY_VERIFY((picker = currentPicker()) &&
+                  picker->property("visible").toBool());
+      QTRY_VERIFY((filename = visibleFileNameField()));
+      QCOMPARE(filename->window(), window);
+      QCOMPARE(picker->property("fileMode").toInt(), 2);
+      QCOMPARE(picker->property("nameFilters").toStringList(),
+               QStringList{uiLanguage->locale() == "zh_CN"
+                               ? QString::fromUtf8(
+                                     "EPUB 电子书文档 (*.epub)")
+                               : QString("EPUB Document (*.epub)")});
+      QCOMPARE(picker->property("defaultSuffix").toString(),
+               QString("epub"));
+    };
+    const auto chooseName = [&](const QString &name) {
+      filename->forceActiveFocus();
+      QTRY_VERIFY(filename->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(name);
+      QTest::keyClick(filename->window(), Qt::Key_A, Qt::ControlModifier);
+      QTest::keyClick(filename->window(), Qt::Key_V, Qt::ControlModifier);
+      QTRY_COMPARE(filename->property("text").toString(), name);
+    };
+    const auto acceptPicker = [&] {
+      auto *button = standardRoleButton(filename->window()->contentItem(), 0);
+      QVERIFY(button);
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible &&
+              !accessible->text(QAccessible::Name).isEmpty());
+      pressRenderedButton(button);
+    };
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    openPicker();
+    capture("classic-epub-export-picker", true, filename->window());
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(exported.isEmpty() && saved.isEmpty() && !session->dirty());
+    QCOMPARE(bytes(source), original);
+
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    commands->trigger("edit.selectAll");
+    session->requestSelection();
+    QTRY_VERIFY(!selection.isEmpty());
+    session->paste("EPUB UI export 中文\nSecond line");
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    const auto url = session->documentUrl();
+    const auto title = session->title();
+    const auto target = temporary.path() + "/EPUB UI exported 中文.epub";
+    openPicker();
+    chooseName(QFileInfo(target).fileName());
+    capture("classic-epub-export-dirty-selection", true, filename->window());
+    acceptPicker();
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QVERIFY(session->dirty() && !session->exportPending());
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(session->documentUrl(), url);
+    QCOMPARE(session->title(), title);
+    QVERIFY(bytes(target).startsWith("PK"));
+    auto *notice = findItem("documentErrorNotice");
+    QTRY_VERIFY(notice && notice->isVisible());
+    QCOMPARE(notice->property("severity").toString(), QString("success"));
+    QVERIFY(notice->property("text").toString().contains("Unsaved edits"));
+    capture("classic-epub-export-confirmed-unsaved");
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_epub_export.py"),
+                  target, QStringLiteral("--epub-only"),
+                  QString::fromUtf8("EPUB UI export 中文 Second line")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // The official File > Export As submenu owns both EPUB commands. The
+    // options dialog remains a disabled reference; the direct command opens
+    // the application-owned typed picker and preserves focus on cancel.
+    pressRenderedButton(findItem("classic-menu-0"));
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    auto *chrome = findItem("classicChrome");
+    auto *entries = findItem("classicMenuEntries");
+    QVERIFY(chrome && entries);
+    const auto menus =
+        chrome->property("menus").value<QJSValue>().toVariant().toList();
+    QVERIFY(!menus.isEmpty());
+    const auto fileItems = menus.first().toMap()["children"].toList();
+    int exportIndex = -1;
+    for (int i = 0; i < fileItems.size(); ++i)
+      if (fileItems[i].toMap()["uno"].toString() == ".uno:ExportAsMenu")
+        exportIndex = i;
+    QVERIFY(exportIndex >= 0);
+    QVERIFY(QMetaObject::invokeMethod(entries, "positionViewAtIndex",
+                                      Q_ARG(int, exportIndex), Q_ARG(int, 0)));
+    QQuickItem *submenu = nullptr;
+    QTRY_VERIFY((submenu =
+                     findItem("classic-menu-entry-.uno:ExportAsMenu")) &&
+                submenu->isVisible());
+    pressRenderedButton(submenu);
+    auto *optionsEntry = findItem("classic-menu-entry-.uno:ExportToEPUB");
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY(optionsEntry && optionsEntry->isVisible() &&
+                (entry = findItem("classic-menu-entry-file.exportEpub")) &&
+                entry->isVisible());
+    QVERIFY(!optionsEntry->isEnabled() && entry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible &&
+            !entryAccessible->text(QAccessible::Name).isEmpty());
+    capture("classic-epub-export-official-menu");
+    pressRenderedButton(entry);
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+
+    // A picker opened for one epoch cannot export a replacement document.
+    openPicker();
+    const auto pickerEpoch = session->documentEpoch();
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != pickerEpoch,
+                             20000);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(exported.size(), 1);
+
+    const auto readOnly = temporary.path() + "/readonly EPUB UI.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly formatting.odt"),
+                        readOnly));
+    const auto readOnlyBytes = bytes(readOnly);
+    session->open(QUrl::fromLocalFile(readOnly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(action->enabled);
+    const auto readOnlyTarget = temporary.path() + "/readonly UI.epub";
+    openPicker();
+    chooseName(QFileInfo(readOnlyTarget).fileName());
+    auto *saveButton = standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(saveButton);
+    for (int i = 0; i < 8 && !saveButton->hasActiveFocus(); ++i)
+      QTest::keyClick(filename->window(), Qt::Key_Tab);
+    QTRY_VERIFY(saveButton->hasActiveFocus());
+    QTest::keyClick(filename->window(), Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(readOnlyTarget));
+    QVERIFY(session->readOnly() && !session->dirty());
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(readOnly));
+    QVERIFY(bytes(readOnlyTarget).startsWith("PK"));
+    capture("classic-epub-export-readonly");
+    configure(0, 0, false, false, "zh");
+    QTRY_COMPARE(notice->property("text").toString(),
+                 QString::fromUtf8("EPUB 已导出。"));
+    configure(0, 0, false, false, "en");
+    QTRY_COMPARE(notice->property("text").toString(),
+                 QString("EPUB exported."));
+    configure(0, 0, false, false, "zh");
+    openPicker();
+    QTRY_COMPARE(picker->property("title").toString(),
+                 QString::fromUtf8("直接导出为 EPUB"));
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{QString::fromUtf8("EPUB 电子书文档 (*.epub)")});
+    capture("classic-epub-export-zh-cn", true, filename->window());
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    configure(0, 0, false, false, "en");
+    session->close();
+    QTRY_VERIFY(!session->ready());
+    QVERIFY(!action->enabled);
+    QTRY_VERIFY(currentPicker() == nullptr);
+    QTRY_COMPARE(window->findChildren<QObject *>("epubExportDialog").size(),
+                 0);
+  }
+
   void classicSaveCopyWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
