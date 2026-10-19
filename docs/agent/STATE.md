@@ -617,6 +617,13 @@ callback，而且 requested command notification 不完成；实现因此使用 
 selection/table/protected/complex contexts 继续 DEFERRED。下一最高 READY 是同一官方子菜单中的 Column Break：
 先用固定 source/runtime 确认命令、参数、可用性、history/readonly/save 与 ODF identity；不得从 Page/Line
 Break 直接类推实现。
+产品 source `54e349838af1cf8dba8edcc9a5b673f97dfa145e`；exact-source Formatting targeted
+**5/5**、DPR1/DPR2 Classic 各 **5/5**、各9张 PNG 且 report 零 QML warning。同内容 candidate
+完整 Formatting **126/126**、Logic **73/73**、Foundation **26/26**；完整 Design Lab **155/156**
+的唯一失败仍为既有 Save As picker，并保留已登记 `DelegateModel::cancel` warning。
+ignored 索引 `.local/line-break-feature-2026-10-19/verification.json` SHA256 为
+`3285637d997a93c777b73d211d6c4da2dc2f017183a814a52f105a31ac15e1b5`。注册 strong gate
+因 native Fcitx/host-session 隔离安全维护尚未闭合而 **NOT RUN**，不继承历史 PASS。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

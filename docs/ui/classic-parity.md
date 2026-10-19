@@ -2363,3 +2363,6 @@ command-notification timeout 失败继续保留为 negative evidence。
 原 Classic mouse、Return、Shift+Return、focus、Accessible 和 readonly disabled/non-mutation 已由实际
 QML 路径覆盖。selection replacement、table/protected/complex contexts、完整 Manual Break dialog 与
 Column Break 均为 **DEFERRED / PARTIAL**。
+产品 source `54e349838af1cf8dba8edcc9a5b673f97dfa145e`；exact-source Formatting targeted 与
+DPR1/DPR2 Classic 均 **5/5**，完整 Formatting **126/126**，完整 Design Lab **155/156**
+仅保留既有 Save As picker 失败。ignored verification 索引见 STATE。
