@@ -297,6 +297,63 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void reloadRawDispatchRejected() {
+    open();
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto epoch = session->documentEpoch();
+    const auto pid = session->engineProcessId();
+
+    session->command(".uno:Reload");
+    QVERIFY(session->ready());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->engineProcessId(), pid);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(session->error().contains("typed document replacement API"));
+    QCOMPARE(results.size(), 0);
+
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+
+    key(1028 | 0x2000); // Ctrl+End.
+    session->key(LOK_KEYEVENT_KEYINPUT, 'R', 0);
+    barrier();
+    QTRY_VERIFY(session->dirty());
+    const auto selectionCount = selection.size();
+    session->command(".uno:Reload");
+    QVERIFY(session->ready() && session->dirty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->engineProcessId(), pid);
+    QVERIFY(session->error().contains("typed document replacement API"));
+    QCOMPARE(results.size(), 0);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(selection.size() > selectionCount, 10000);
+
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QVERIFY(session->ready() && !session->dirty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/reload-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    native.open(owned, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    native.command(".uno:Reload", {}, 991);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(77));
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(991));
+    QVERIFY(unchanged.last()[2].toString().contains(
+        "typed document replacement API"));
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
   void pasteUnformattedWorkflow() {
     open("mixed script formatting.odt");
     auto *action = commands->get("edit.pasteUnformatted");

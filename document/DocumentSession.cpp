@@ -5202,6 +5202,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:Reload") {
+    m_error = tr(
+        "Reload requires a typed document replacement API; raw dispatch is unavailable");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:ExportToPDF" || uno == ".uno:ExportDirectToPDF" ||
       uno == ".uno:ExportToEPUB" || uno == ".uno:ExportDirectToEPUB") {
     m_error = tr(

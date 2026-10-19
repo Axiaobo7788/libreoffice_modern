@@ -3448,6 +3448,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Save a Copy requires the typed ODT copy API");
     return;
   }
+  if (uno == ".uno:Reload") {
+    emit editUnchanged(m_epoch, intent,
+                       "Reload requires a typed document replacement API");
+    return;
+  }
   if (uno == ".uno:FormatPaintbrush") {
     emit editUnchanged(m_epoch, intent,
                        "Clone Formatting requires the typed state API");

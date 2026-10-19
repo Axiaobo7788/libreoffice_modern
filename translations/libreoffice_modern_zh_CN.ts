@@ -1988,6 +1988,11 @@
         <translation>请使用类型化的保存副本 API；原始对话框分发不可用</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="5206"/>
+        <source>Reload requires a typed document replacement API; raw dispatch is unavailable</source>
+        <translation>重新加载需要类型安全的文档替换 API；原始命令分发不可用</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="8647"/>
         <source>Wait for the current document action to finish before saving a copy</source>
         <translation>请等待当前文档操作完成后再保存副本</translation>
