@@ -5285,6 +5285,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
     return;
   }
+  if (uno == ".uno:InsertLinebreak") {
+    if (args.isEmpty()) insertLineBreak(m_epoch);
+    else { m_error = "Line break does not accept unverified arguments"; emit changed(); }
+    return;
+  }
   if (uno == ".uno:InsertPageNumberField") {
     if (args.isEmpty()) insertPageNumberField(m_epoch);
     else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
@@ -7718,6 +7723,9 @@ bool DocumentSession::insertPageBreak(quint64 expectedEpoch) {
 bool DocumentSession::insertFootnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertFootnote", expectedEpoch);
 }
+bool DocumentSession::insertLineBreak(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertLinebreak", expectedEpoch);
+}
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
 }
@@ -8422,7 +8430,8 @@ bool DocumentSession::startRedlineDecision(
 }
 bool DocumentSession::insertAutomaticContent(const QString &uno,
                                              quint64 expectedEpoch) {
-  const bool available = uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
+  const bool available = uno == ".uno:InsertLinebreak" ? lineBreakAvailable()
+      : uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
       : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertDateField" ? fixedDateFieldAvailable()
       : uno == ".uno:InsertFootnote" ? footnoteAvailable()

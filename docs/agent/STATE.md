@@ -607,13 +607,16 @@ readonly、dirty open protection、clear-history、路径展示与原 Classic mo
 Bookmark/Section 拆分一起在 `f5ada16` exact-source 强门禁中通过；完整跨设备 recent files、remote URL、
 文件移动后的身份追踪与 LibreOffice profile 互操作未宣称完成。
 
-**当前 Active Milestone：Writer manual breaks become genuinely usable（Line Break native-contract preflight
-READY）。** Reload、Repeat、Print、Page Style、Navigator 等高价值候选已有明确 public-LOK blocker；
-Recent Documents 已退出后，下一 machine-actionable 0→70 是官方
-`Insert > More Breaks > Line Break` 的 `.uno:InsertLinebreak` 路径。先用固定 25.8.3.2 source、manifest-bound
-runtime 与受控文档确认普通 body cursor/selection 的真实 mutation、Undo/Redo、dirty、save/reopen、readonly、
-stale/helper 与 ODF line-break identity；证据成立后才连接 typed API、Shift+Enter 和原 Classic 入口。
-不得把 Page Break 的既有实现、普通 newline 按键或 fixture 冒充 Line Break。
+**当前 Active Milestone：Writer manual breaks become genuinely usable（Line Break bounded v1 完成；
+Column Break native-contract preflight READY）。** `Insert > More Breaks > Line Break` 现已使用官方
+`.uno:InsertLinebreak` / `Shift+Return` 身份和 typed argument-free API，闭合普通 body cursor 的 native
+mutation、Undo/Redo、dirty、save/reopen、readonly、stale/duplicate pending、helper restart、ODF
+`text:line-break` oracle 与原 Classic mouse/keyboard/focus/Accessible。pinned runtime 不发布该命令的 state
+callback，而且 requested command notification 不完成；实现因此使用 native ReadOnly + exact A11y context
+发送前 guard，并以 Undo/caret/paragraph 后置条件确认成功，不猜测不存在的 enabled payload。
+selection/table/protected/complex contexts 继续 DEFERRED。下一最高 READY 是同一官方子菜单中的 Column Break：
+先用固定 source/runtime 确认命令、参数、可用性、history/readonly/save 与 ODF identity；不得从 Page/Line
+Break 直接类推实现。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

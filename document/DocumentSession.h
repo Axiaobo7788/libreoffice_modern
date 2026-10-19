@@ -491,6 +491,7 @@ public:
   Q_INVOKABLE void exportEpub(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertLineBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFixedDateField(quint64 expectedEpoch);
@@ -580,6 +581,10 @@ public:
                                quint64 expectedEpoch,
                                quint64 expectedContextGeneration);
   bool pageBreakAvailable() const { return m_pageBreakEnabled && !m_pageBreakPending && imageInsertionAvailable(); }
+  // Writer 25.8.3.2 LOK does not publish an InsertLinebreak state callback.
+  // The typed worker therefore revalidates the native writable A11y cursor,
+  // selection and history boundary before dispatch.
+  bool lineBreakAvailable() const { return !m_notePending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool fixedDateFieldAvailable() const { return m_fixedDateFieldEnabled && !m_notePending && imageInsertionAvailable(); }

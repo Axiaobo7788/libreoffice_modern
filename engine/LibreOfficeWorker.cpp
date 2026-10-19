@@ -2446,7 +2446,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       c->engine->m_nativeParagraphStyle =
           c->engine->m_nativeParagraphStyleObserved ? value : QString();
     }
-    if (split > 0 && (uno == ".uno:InsertPageNumberField" ||
+    if (split > 0 && (uno == ".uno:InsertLinebreak" ||
+                      uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
                       uno == ".uno:InsertDateField" ||
                       uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
@@ -3546,15 +3547,26 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
     invalidateTableTextContext();
   }
-  if (uno == ".uno:InsertPageNumberField" ||
+  if (uno == ".uno:InsertLinebreak" ||
+      uno == ".uno:InsertPageNumberField" ||
       uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
       uno == ".uno:InsertFootnote" ||
       uno == ".uno:InsertEndnote") {
-    auto error = (!validatedAutomaticContent || !args.isEmpty() ||
-                  !m_noteCommandsEnabled.contains(uno) ||
-                  !m_imageViewWritable || m_noteIntent)
-        ? QString("Automatic content insertion requires its validated writable native text context")
-        : insertionContextError(text, cursor, m_epoch);
+    const bool nativeAvailability = uno == ".uno:InsertLinebreak" ||
+                                    m_noteCommandsEnabled.contains(uno);
+    QString error;
+    if (!validatedAutomaticContent)
+      error = "Automatic content insertion requires its typed API";
+    else if (!args.isEmpty())
+      error = "Automatic content insertion does not accept unverified arguments";
+    else if (!nativeAvailability)
+      error = "Automatic content insertion is unavailable in the native command state";
+    else if (uno != ".uno:InsertLinebreak" && !m_imageViewWritable)
+      error = "Automatic content insertion requires a verified writable native view";
+    else if (m_noteIntent)
+      error = "Another automatic content insertion is still pending";
+    else
+      error = insertionContextError(text, cursor, m_epoch);
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
     m_pendingNoteCommand = uno;
     m_noteIntent = intent;
@@ -3588,7 +3600,65 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (auto *d = m_document.get())
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
-                              true);
+                              uno != ".uno:InsertLinebreak");
+  if (uno == ".uno:InsertLinebreak" && m_noteIntent && m_document) {
+    const auto epoch = m_epoch;
+    const auto pendingIntent = m_noteIntent;
+    enqueue([this, epoch, pendingIntent] {
+      if (m_epoch == epoch && m_noteIntent == pendingIntent &&
+          m_pendingNoteCommand == ".uno:InsertLinebreak")
+        finishLineBreak();
+    });
+  }
+}
+void LibreOfficeWorker::finishLineBreak() {
+  if (!m_noteIntent || m_pendingNoteCommand != ".uno:InsertLinebreak" ||
+      !m_document)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_noteIntent;
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const int cursorAfter =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  const int selectionAfter =
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1;
+  char *raw = LIBREOFFICEKIT_DOCUMENT_HAS(
+                  m_document.get(), getA11yFocusedParagraph)
+                  ? m_document->pClass->getA11yFocusedParagraph(
+                        m_document.get())
+                  : nullptr;
+  const QByteArray paragraphAfter(raw ? raw : "");
+  free(raw);
+  const bool inserted = m_noteUndoBefore >= 0 &&
+      undoAfter == m_noteUndoBefore + 1 && redoAfter == 0 &&
+      cursorAfter == m_noteCursorBefore + 1 &&
+      selectionAfter == m_noteSelectionBefore &&
+      !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore;
+  const bool unchanged = m_noteUndoBefore >= 0 &&
+      undoAfter == m_noteUndoBefore &&
+      cursorAfter == m_noteCursorBefore &&
+      selectionAfter == m_noteSelectionBefore &&
+      paragraphAfter == m_noteParagraphBefore;
+  if (!inserted && !unchanged)
+    return; // Keep the dirty/pending fence for the existing timeout boundary.
+  m_noteIntent = 0;
+  m_pendingNoteCommand.clear();
+  m_noteUndoBefore = m_noteCursorBefore = -1;
+  m_noteSelectionBefore = -1;
+  m_noteParagraphBefore.clear();
+  if (unchanged) {
+    emit editUnchanged(
+        epoch, intent,
+        "LibreOffice rejected manual line break insertion without changing the document");
+    return;
+  }
+  const QJsonObject result{{"commandName", ".uno:InsertLinebreak"},
+                           {"success", true}, {"wasModified", true}};
+  emit callback(epoch, LOK_CALLBACK_UNO_COMMAND_RESULT,
+                QJsonDocument(result).toJson(QJsonDocument::Compact));
 }
 void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expected,
                                        int cursor, quint64 epoch, quint64 intent) {

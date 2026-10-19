@@ -789,7 +789,8 @@ void LibreOfficeEngine::insertPageBreak(const QString &text, int cursor, quint64
 void LibreOfficeEngine::insertAutomaticContent(const QString &uno,
                                                const QString &text, int cursor,
                                                quint64 epoch, quint64 intent) {
-  if (uno != ".uno:InsertPageNumberField" &&
+  if (uno != ".uno:InsertLinebreak" &&
+      uno != ".uno:InsertPageNumberField" &&
       uno != ".uno:InsertPageCountField" && uno != ".uno:InsertDateField" &&
       uno != ".uno:InsertFootnote" &&
       uno != ".uno:InsertEndnote") {

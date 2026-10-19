@@ -2343,3 +2343,23 @@ workflow 覆盖；source `297f3ed` 使有内容和空列表子菜单按条目收
 
 该 v1 不同步 LibreOffice 或云端 recent lists，不追踪已移动文件的新身份，也不把私人绝对路径发布到
 evidence。`.uno:RecentFileList` raw dispatch 不是 application history 的权威来源。
+
+### Insert > More Breaks > Line Break — bounded v1（2026-10-19）
+
+官方 `libreoffice-25.8.3.2` 的 Writer menu/command/accelerator 资源将该入口定义为
+`.uno:InsertLinebreak`、`Insert Manual Row Break` 和 `Shift+Return`，Writer handler 最终调用
+`SwWrtShell::InsertLineBreak()`。当前 Qt 连接保留这个官方命令身份和 `Insert > More Breaks`
+层次，并通过 typed argument-free API 限制在当前 epoch 的可写、折叠 ordinary text cursor。raw 参数、
+stale epoch、选区、readonly 和重复 pending 均在 native mutation 前拒绝。
+
+manifest-bound Writer 25.8.3.2 不发布 `.uno:InsertLinebreak` state callback，而且
+`postUnoCommand(..., notifyWhenFinished=true)` 不完成该命令的 notification。实现没有伪造 enabled state，
+而是在发送前使用 native ReadOnly 查询与精确 A11y paragraph/caret/selection 二次校验，再以 Undo `+1`、
+Redo `0`、caret `+1` 和 paragraph snapshot 变化作为成功后置条件。早期 state-callback 和
+command-notification timeout 失败继续保留为 negative evidence。
+
+真实 Writer 工作流已验证插入、Undo/Redo、dirty、save/reopen、helper kill/restart，并用 ODT
+`text:line-break` oracle 确认 baseline/undo 为 0、applied/redo/reopened 为 1，同时段落文字保持不变。
+原 Classic mouse、Return、Shift+Return、focus、Accessible 和 readonly disabled/non-mutation 已由实际
+QML 路径覆盖。selection replacement、table/protected/complex contexts、完整 Manual Break dialog 与
+Column Break 均为 **DEFERRED / PARTIAL**。
