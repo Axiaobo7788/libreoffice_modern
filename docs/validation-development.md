@@ -174,7 +174,9 @@ The 2026-10-14 registration and source audit classifies resources as follows:
 
 | Scope | Classification and execution boundary |
 | --- | --- |
-| architecture, Foundation, image/table, input, accessibility, compiled app on the shared GUI/DBus/Fcitx session | **MUST_SERIAL** through CTest `RESOURCE_LOCK lm_wayland_session` and `PROCESSORS 4`. Focus, clipboard, input method, and session state are shared. Reserving all four slots prevents cross-group overlap with offscreen work |
+| architecture native Fcitx | **NATIVE_ISOLATED + MUST_SERIAL**. Registered CTest invokes the tracked launcher, which owns a private bus, KWin socket, Fcitx daemon, XDG/HOME and LibreOffice profile. The C++ test independently verifies the manifest and service-owner PID before mutation. `RESOURCE_LOCK` only prevents test overlap |
+| Foundation, image/table, accessibility and compiled app on the shared Wayland session | **MUST_SERIAL** through CTest `RESOURCE_LOCK lm_wayland_session` and `PROCESSORS 4`. Focus and desktop state are shared. Reserving all four slots prevents cross-group overlap with offscreen work; this lock is not private session isolation |
+| input-tests (`QInputMethodEvent` synthetic) | **CAN_PARALLEL / ime-synthetic** under offscreen/software rendering. They exercise preedit/commit/cancel/replacement/context without a real Fcitx daemon or host session bus |
 | Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
 | design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
 | DPR1/2 using one existing session or evidence root | **MUST_SERIAL** because activation, Fcitx, output names, and cleanup ownership can collide |
@@ -207,6 +209,14 @@ historical private DBus/KWin/Fcitx environment remains mandatory. In that correc
 environment, `PROCESSORS 4` made every shared Wayland test exclusive, private offscreen
 suites overlapped, and all 18 tests passed in 778.93s. Both rejected failures remain in
 ignored evidence.
+
+Current native Fcitx registration no longer relies on caller discipline. The launcher uses a
+minimal private bus configuration with no service activation, starts Fcitx itself before KWin,
+removes inherited `DISPLAY`, and records PID/start-time/environment/socket identities in an
+owned manifest. Missing proof, a marker alone, a foreign runtime/bus/PID, or a skipped native
+case causes refusal/failure before `SetCurrentIM`. Normal failure, timeout and child `SIGKILL`
+tests clean only recorded PIDs; host Fcitx is read-only observed before/after. If this harness
+cannot start, the native gate is INFRA / NOT RUN and MUST NOT fall back to the host desktop.
 
 The complete DPR concurrency candidate used separate processes, Qt temporary profiles,
 evidence roots, and cleanup ownership against the same read-only manifest-bound runtime.

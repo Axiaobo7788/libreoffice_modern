@@ -37,7 +37,9 @@ include(CTest)
 if(BUILD_TESTING)
  find_package(Qt6 REQUIRED COMPONENTS Test DBus)
  find_package(Python3 REQUIRED COMPONENTS Interpreter)
- qt_add_executable(validation-tests tests/ValidationTests.cpp)
+ qt_add_executable(validation-tests tests/ValidationTests.cpp tests/GuiTestIsolation.cpp)
+ qt_add_executable(gui-isolation-tests tests/GuiTestIsolationTests.cpp tests/GuiTestIsolation.cpp)
+ target_link_libraries(gui-isolation-tests PRIVATE Qt6::Test Qt6::DBus)
  qt_add_executable(foundation-tests tests/FoundationTests.cpp)
  target_link_libraries(foundation-tests PRIVATE lm_backend Qt6::Test)
  target_compile_definitions(foundation-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
@@ -84,8 +86,22 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documen
  add_test(NAME ui-evidence-publisher COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/test-evidence-publisher.py")
  add_test(NAME source-privacy COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/agent/check-source-privacy.py")
  add_test(NAME runtime-manifest-safety COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/runtime/test-runtime-tool.py")
- add_test(NAME architecture-runtime COMMAND validation-tests -o "${LM_TEST_ROOT}/results.txt,txt")
- set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_EVIDENCE=${LM_TEST_ROOT}/evidence;QT_QPA_PLATFORM=wayland;QT_QUICK_CONTROLS_STYLE=Basic")
+ add_test(NAME gui-isolation-safety COMMAND gui-isolation-tests -o "${LM_TEST_ROOT}/gui-isolation-safety.txt,txt")
+ set_tests_properties(gui-isolation-safety PROPERTIES TIMEOUT 20 LABELS "ime-safety;offscreen-private")
+ # Native Fcitx validation is always entered through the test-owned launcher.
+ # The C++ case independently verifies its manifest before SetCurrentIM.
+ add_test(NAME architecture-runtime COMMAND ${Python3_EXECUTABLE}
+   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
+   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui"
+   --timeout 240 -- $<TARGET_FILE:validation-tests>
+   -o "${LM_TEST_ROOT}/results.txt,txt")
+ set_tests_properties(architecture-runtime PROPERTIES TIMEOUT 270 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=0")
+ add_test(NAME architecture-native-fcitx-isolated COMMAND ${Python3_EXECUTABLE}
+   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
+   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui"
+   --timeout 180 --require-fcitx-metrics -- $<TARGET_FILE:validation-tests>
+   fcitxPlatformIme -o "${LM_TEST_ROOT}/fcitx-native-isolated.txt,txt")
+ set_tests_properties(architecture-native-fcitx-isolated PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=1")
  add_test(NAME foundation-safety COMMAND foundation-tests -o "${LM_TEST_ROOT}/foundation.txt,txt")
  # The exact-source suite completed in 108.616s standalone, while the registered
  # strong gate exhausted 120s before its intentional stalled-helper cases.
@@ -130,25 +146,29 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documen
 set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
- foreach(suite input accessibility)
-   add_test(NAME foundation-${suite} COMMAND ${suite}-tests -o "${LM_TEST_ROOT}/${suite}.txt,txt")
-   set_tests_properties(foundation-${suite} PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
- endforeach()
+ add_test(NAME foundation-input COMMAND input-tests -o "${LM_TEST_ROOT}/input.txt,txt")
+ set_tests_properties(foundation-input PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+   LABELS "ime-synthetic;CAN_PARALLEL;offscreen-private")
+ add_test(NAME foundation-accessibility COMMAND accessibility-tests -o "${LM_TEST_ROOT}/accessibility.txt,txt")
+ set_tests_properties(foundation-accessibility PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME compiled-app-smoke COMMAND libreoffice-modern --allow-system-runtime --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
  add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
  set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 
  # CTest -j may overlap only processes with independent profiles, outputs and
- # display state.  Wayland/DBus/Fcitx clients share the host session and remain
- # mutually exclusive without globally blocking private offscreen suites.
- set(LM_WAYLAND_SHARED_TESTS architecture-runtime foundation-safety image-wrap
+ # display state. Native Fcitx owns a private session; remaining Wayland tests
+ # share desktop state. The lock controls concurrency, not desktop isolation.
+ set(LM_WAYLAND_SHARED_TESTS architecture-runtime architecture-native-fcitx-isolated foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
-     table-cell-vertical-alignment table-convert table-text-to-table-preflight table-text-to-table foundation-input
+     table-cell-vertical-alignment table-convert table-text-to-table-preflight table-text-to-table
      foundation-accessibility compiled-app-smoke)
  set_tests_properties(${LM_WAYLAND_SHARED_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
      LABELS "MUST_SERIAL;wayland-shared")
+ set_property(TEST architecture-native-fcitx-isolated APPEND PROPERTY LABELS "ime-native-isolated")
  set_tests_properties(design-lab render-hardening logic-hardening
      writer-formatting design-safety compiled-design-lab-smoke PROPERTIES
      LABELS "CAN_PARALLEL;offscreen-private")

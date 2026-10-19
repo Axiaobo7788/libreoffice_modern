@@ -75,7 +75,12 @@ scroll、zoom、resize 立即更新 cached caret 并调用 input method update�
 尚未重算的相邻缺陷。anchor 有原生 selection endpoint 时使用该 endpoint；
 没有可信 layout 信息时不能生成虚构 glyph rectangles。
 
-实际 fcitx5+Wayland 输入由保留的 architecture suite 执行。
+实际 fcitx5+Wayland 输入由保留的 architecture suite 执行。该 suite 的注册入口
+`scripts/test/run-isolated-gui-tests.py` 创建无 service activation 的私有 session bus、
+短寿命 KWin virtual socket、显式 Fcitx PID、独立 XDG/HOME 和 LibreOffice profile。
+测试二进制在第一次 `SetCurrentIM` 前复核 manifest token、目录所有权、进程 start time、
+KWin 命令/socket、Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前
+fail closed；普通桌面的 Fcitx 永远不是自动化目标。
 平台插件输入／DBus 切换／commit/cancel 可以自动测试；物理 seat、真实候选
 popup 的视觉落点、触屏软键盘、第三方 reconversion 需 Human/device 验收。
 
@@ -116,15 +121,22 @@ Qt Quick 中具体平台的 tablet 投递、palm rejection、多设备同时接�
   在 foundation-status 记录，以下 10-slot 独立证据早于该追加 case。
 
 ```bash
-LM_LO_RUNTIME='/path/to/validated/runtime' \
+LM_LO_RUNTIME='/path/to/validated/runtime' LM_RUNTIME_REQUIRE_MANIFEST=1 \
 LM_TEST_DOCUMENT="$PWD/.local/ctest/fixtures/多页 validation.odt" \
-QT_QPA_PLATFORM=wayland out/validation/input-tests -v1
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  out/validation/input-tests -v1
 
 # 另一轮实际 DPR，仅返回 item logical caret；Qt 处理屏幕尺度。
 QT_SCALE_FACTOR=1.6 LM_LO_RUNTIME='/path/to/validated/runtime' \
+LM_RUNTIME_REQUIRE_MANIFEST=1 \
 LM_TEST_DOCUMENT="$PWD/.local/ctest/fixtures/多页 validation.odt" \
-QT_QPA_PLATFORM=wayland out/validation/input-tests -v1
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  out/validation/input-tests -v1
 ```
+
+这些 `input-tests` 直接构造 `QInputMethodEvent`，属于 `ime-synthetic`，不连接或
+切换任何全局输入法。真实平台链路只用注册的 `architecture-runtime`
+（label `ime-native-isolated`）；不要手工在个人桌面给 native case 传一个布尔 marker。
 
 独立执行证据（10 包含 4 adapter、4 native、init/cleanup）：
 
@@ -165,4 +177,5 @@ Cursor=2/hidden 的真实 composition→中文 commit，确认没有 rejection�
 foundation-status 记录。
 
 `LM_INPUT_TRACE=1` 可以在生成 fixture 的调试运行中记录实际 IME event 属性和
-commit/preedit；默认关闭，含文本的诊断日志只用于显式调试。
+commit/preedit；默认关闭，含文本的诊断日志只用于显式调试，留在测试拥有的
+`.local/` evidence，不自动发布任意用户输入。

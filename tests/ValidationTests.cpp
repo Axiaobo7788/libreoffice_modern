@@ -1,6 +1,7 @@
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/StressModels.h"
+#include "tests/GuiTestIsolation.h"
 #include "ui/UiLanguageController.h"
 #include <QAccessible>
 #include <QClipboard>
@@ -137,7 +138,8 @@ private slots:
     clock.start();
     evidence = qEnvironmentVariable("LM_TEST_EVIDENCE", work.path());
     QDir().mkpath(evidence);
-    qputenv("LM_LO_PROFILE", (work.path() + "/isolated-profile").toUtf8());
+    if (!qEnvironmentVariableIsSet("LM_GUI_TEST_ISOLATION_MANIFEST"))
+      qputenv("LM_LO_PROFILE", (work.path() + "/isolated-profile").toUtf8());
     document = work.path() + "/中文 session.odt";
     QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), document));
     qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
@@ -326,13 +328,49 @@ private slots:
 #ifndef LM_HAS_QPA_TESTS
     QSKIP("Qt GuiPrivate unavailable for platform plugin injection");
 #else
+    if (qEnvironmentVariableIntValue("LM_NATIVE_FCITX_CASE") != 1)
+      QSKIP("native Fcitx coverage is registered separately through the isolated harness");
+    const auto isolation = lm::test::verifyGuiTestIsolation();
+    if (!isolation.valid)
+      QSKIP(qPrintable(QStringLiteral("native Fcitx test refused: %1")
+                           .arg(isolation.error)));
+    metrics["fcitxIsolationRunId"] = isolation.runId;
+    metrics["fcitxIsolationVerified"] = true;
+    metrics["fcitxIsolationFcitxPid"] = isolation.fcitxPid;
     QDBusInterface controller("org.fcitx.Fcitx5", "/controller",
                               "org.fcitx.Fcitx.Controller1");
-    if (!controller.isValid())
-      QSKIP("fcitx5 service unavailable");
+    QVERIFY2(controller.isValid(), "test-owned fcitx5 service unavailable");
     QDBusReply<QString> original = controller.call("CurrentInputMethod");
-    auto restore =
-        qScopeGuard([&] { controller.call("SetCurrentIM", original.value()); });
+    QVERIFY2(original.isValid() && !original.value().isEmpty(),
+             "cannot read test-owned Fcitx original input method");
+    for (const QString &inputMethod : {QStringLiteral("keyboard-us"),
+                                      QStringLiteral("pinyin")}) {
+      QDBusReply<QString> addon = controller.call("AddonForIM", inputMethod);
+      QVERIFY2(addon.isValid() && !addon.value().isEmpty(),
+               qPrintable(QStringLiteral("required test input method missing: %1")
+                              .arg(inputMethod)));
+    }
+    auto setCurrentInputMethod = [&](const QString &inputMethod) {
+      const QDBusMessage reply = controller.call("SetCurrentIM", inputMethod);
+      if (reply.type() == QDBusMessage::ErrorMessage)
+        return false;
+      QElapsedTimer timer;
+      timer.start();
+      while (timer.elapsed() < 3000) {
+        QDBusReply<QString> current = controller.call("CurrentInputMethod");
+        if (!current.isValid())
+          return false;
+        if (current.value() == inputMethod)
+          return true;
+        QTest::qWait(25);
+      }
+      return false;
+    };
+    bool normalRestoreVerified = false;
+    auto restore = qScopeGuard([&] {
+      if (!normalRestoreVerified)
+        setCurrentInputMethod(original.value());
+    });
     activateForInput();
     view->forceActiveFocus();
     QTRY_COMPARE_WITH_TIMEOUT(QGuiApplication::focusWindow(), window, 10000);
@@ -345,10 +383,8 @@ private slots:
     QTest::keyClick(window, Qt::Key_End);
     context->setFocusObject(view);
     context->update(Qt::ImQueryAll);
-    controller.call("SetCurrentIM", "pinyin");
-    QTRY_COMPARE_WITH_TIMEOUT(
-        QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
-        QString("pinyin"), 3000);
+    QVERIFY2(setCurrentInputMethod(QStringLiteral("pinyin")),
+             "test-owned Fcitx did not enter pinyin");
 #ifdef LM_HAS_FCITX_CANDIDATES
     // Observe this test window's actual Fcitx candidate identities. Prediction
     // ranking is user/dictionary dependent; Space does not necessarily mean
@@ -442,10 +478,8 @@ private slots:
     compose("quxiao");
     native(0xff1b, Qt::Key_Escape, {});
     QTRY_VERIFY_WITH_TIMEOUT(view->preedit().isEmpty(), 3000);
-    controller.call("SetCurrentIM", "keyboard-us");
-    QTRY_COMPARE_WITH_TIMEOUT(
-        QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),
-        QString("keyboard-us"), 3000);
+    QVERIFY2(setCurrentInputMethod(QStringLiteral("keyboard-us")),
+             "test-owned Fcitx did not enter keyboard-us");
     native('X', Qt::Key_X, "X");
     // The IM switch acknowledgement is not a character-commit acknowledgement.
     // Verify the actual English insertion before changing the selection.
@@ -499,7 +533,7 @@ private slots:
                 session->surroundingText()==QStringLiteral("A1: "));
     if(session->textContextValid())
       QCOMPARE(session->cursorPosition(),QStringLiteral("A1: ").size());
-    controller.call("SetCurrentIM","pinyin");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("pinyin"));context->update(Qt::ImQueryAll);
+    QVERIFY(setCurrentInputMethod(QStringLiteral("pinyin")));context->update(Qt::ImQueryAll);
     compose("quxiao");native(0xff1b,Qt::Key_Escape,{});QTRY_VERIFY(view->preedit().isEmpty());
     compose("nihao");screenshot("fcitx-table-a1-composition");commitCandidate(QStringLiteral("你好"));QTRY_VERIFY(view->preedit().isEmpty());
     QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1: 你好"));
@@ -517,7 +551,7 @@ private slots:
     if(session->textContextValid())
       QCOMPARE(session->cursorPosition(),QStringLiteral("B1: ").size());
     compose("shijie");commitCandidate(QStringLiteral("世界"));QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界"));
-    controller.call("SetCurrentIM","keyboard-us");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("keyboard-us"));
+    QVERIFY(setCurrentInputMethod(QStringLiteral("keyboard-us")));
     native('X',Qt::Key_X,"X");QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1: 世界X"));
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());screenshot("fcitx-table-cells-applied");
     const auto filled=work.path()+"/Fcitx table filled.odt",reopened=work.path()+"/Fcitx table reopened.odt";
@@ -559,7 +593,7 @@ private slots:
       // No forceActiveFocus/setFocusObject/Home/click occurs after deletion.
       QCOMPARE(QGuiApplication::focusWindow(),window);
       native('Z',Qt::Key_Z,"Z");native('X',Qt::Key_X,"X");QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX"));
-      controller.call("SetCurrentIM","pinyin");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("pinyin"));
+      QVERIFY(setCurrentInputMethod(QStringLiteral("pinyin")));
       compose("quxiao");native(0xff1b,Qt::Key_Escape,{});QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX"));
       compose("nihao");screenshot(lastColumn?"fcitx-after-delete-last-column-composition":"fcitx-after-delete-table-composition");commitCandidate(QStringLiteral("你好"));QTRY_VERIFY(view->preedit().isEmpty());QTRY_COMPARE(session->surroundingText(),QStringLiteral("ZX你好"));
       QVERIFY(session->dirty() && !session->dirtyStateUnknown());
@@ -573,9 +607,16 @@ private slots:
       saveCount=tableSaved.size();session->save(QUrl::fromLocalFile(reopenedInput));QTRY_COMPARE_WITH_TIMEOUT(tableSaved.size(),saveCount+1,10000);QVERIFY(tableSaved.last()[0].toBool() && !session->dirty());
       QProcess continuationOracle;continuationOracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--delete-input",lastColumn?"last-column":"table",fixture,baseline,continued,undone,redone,reopenedInput});QVERIFY(continuationOracle.waitForFinished(10000));QVERIFY2(continuationOracle.exitCode()==0,continuationOracle.readAllStandardError().constData());QCOMPARE(bytes(tableSource),originalBytes);
       if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()){QVERIFY(QDir().mkpath(evidence));for(const auto &path:{baseline,continued,undone,redone,reopenedInput})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));QFile report(evidence+"/fcitx-delete-"+(lastColumn?QString("last-column"):QString("table"))+".json");QVERIFY(report.open(QIODevice::WriteOnly));report.write(continuationOracle.readAllStandardOutput());}
-      controller.call("SetCurrentIM","keyboard-us");QTRY_COMPARE(QDBusReply<QString>(controller.call("CurrentInputMethod")).value(),QString("keyboard-us"));
+      QVERIFY(setCurrentInputMethod(QStringLiteral("keyboard-us")));
     }
     metrics["fcitxTableDeletionImmediateInputVerified"]=true;
+    QVERIFY2(setCurrentInputMethod(original.value()),
+             "test-owned Fcitx original input method was not restored");
+    QDBusReply<QString> restored = controller.call("CurrentInputMethod");
+    QVERIFY(restored.isValid());
+    QCOMPARE(restored.value(), original.value());
+    normalRestoreVerified = true;
+    metrics["fcitxOriginalStateRestored"] = true;
     session->open(QUrl::fromLocalFile(document),true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     tableCleanup.dismiss(); // Preserve the original suite's following workflows.
