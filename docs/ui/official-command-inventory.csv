@@ -236,7 +236,7 @@ menu,/.uno:InsertMenu,20,menuitem,.uno:InsertReferenceField,Cross-reference...,T
 menu,/.uno:InsertMenu,21,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,22,menuitem,.uno:InsertSymbol,Symbol,True,writer.insertSpecialCharacter,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertSymbol""}"
 menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,0,menuitem,.uno:InsertNonBreakingSpace,Insert No-break Space,True,writer.nonBreakingSpace,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNonBreakingSpace""}"
-menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,1,menuitem,.uno:InsertHardHyphen,Insert Non-breaking Hyphen,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertHardHyphen""}"
+menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,1,menuitem,.uno:InsertHardHyphen,Insert Non-breaking Hyphen,True,writer.nonBreakingHyphen,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertHardHyphen""}"
 menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,2,menuitem,.uno:InsertSoftHyphen,Insert Soft Hyphen,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertSoftHyphen""}"
 menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,3,menuitem,.uno:InsertNarrowNobreakSpace,Insert Narrow No-break Space,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNarrowNobreakSpace""}"
 menu,/.uno:InsertMenu/.uno:FormattingMarkMenu,4,menuitem,.uno:InsertZWSP,Insert Zero-width Space,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertZWSP""}"

@@ -5303,6 +5303,14 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     return;
   }
+  if (uno == ".uno:InsertHardHyphen") {
+    if (args.isEmpty()) insertNonBreakingHyphen(m_epoch);
+    else {
+      m_error = tr("Non-breaking hyphen does not accept unverified arguments");
+      emit changed();
+    }
+    return;
+  }
   if (uno == ".uno:InsertPageNumberField") {
     if (args.isEmpty()) insertPageNumberField(m_epoch);
     else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
@@ -7745,6 +7753,9 @@ bool DocumentSession::insertColumnBreak(quint64 expectedEpoch) {
 bool DocumentSession::insertNonBreakingSpace(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertNonBreakingSpace", expectedEpoch);
 }
+bool DocumentSession::insertNonBreakingHyphen(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertHardHyphen", expectedEpoch);
+}
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
 }
@@ -8452,6 +8463,7 @@ bool DocumentSession::insertAutomaticContent(const QString &uno,
   const bool available = uno == ".uno:InsertLinebreak" ? lineBreakAvailable()
       : uno == ".uno:InsertColumnBreak" ? columnBreakAvailable()
       : uno == ".uno:InsertNonBreakingSpace" ? nonBreakingSpaceAvailable()
+      : uno == ".uno:InsertHardHyphen" ? nonBreakingHyphenAvailable()
       : uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
       : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertDateField" ? fixedDateFieldAvailable()

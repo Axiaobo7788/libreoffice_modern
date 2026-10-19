@@ -1612,6 +1612,16 @@
         <translation>请使用类型化书签删除 API；原始书签参数不可用</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="5301"/>
+        <source>No-break space does not accept unverified arguments</source>
+        <translation>不换行空格不接受未经验证的参数</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="5309"/>
+        <source>Non-breaking hyphen does not accept unverified arguments</source>
+        <translation>不换行连字符不接受未经验证的参数</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="5331"/>
         <source>Section insertion requires the typed section API</source>
         <translation>区域插入需要类型安全的区域 API</translation>
