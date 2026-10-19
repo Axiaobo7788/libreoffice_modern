@@ -27,6 +27,8 @@ UNRELATED FAILURE / REVIEW_PENDING。** 该 source 的 `.uno:InsertColumnBreak` 
 真实 ODF/Undo/Redo/save/reopen、readonly/helper 与原 Classic mouse/keyboard/Accessible 证据见下方
 Active Milestone；exact-source targeted、DPR1/DPR2 均通过，完整 registered strong gate 的唯一失败仍为
 长期 `PARKED/HUMAN` 的 Save As picker。当前 hosted exact-head CI 在 push 前 **NOT RUN**。
+最新验证记录：`.local/column-break-feature/exact-1b1640e/verification.json`（SHA256
+`c3d395fcc0f102272042654d600aee04f9d26fccc955de7875ffbf9d4c230f3e`）。
 
 ## 最近 bounded maintenance — Writer 领域所有权拆分
 
@@ -46,7 +48,7 @@ targeted Bookmark/Section formatting **15/15**、Logic hardening **28/28**、真
 **11/11**、新 domain state **8/8**，`qmllint`、privacy guard、validation planner **14/14** 均通过。
 exact-source 私有 DBus/virtual KWin/Fcitx 注册强门禁 **29/30**（1612.91s），唯一失败仍是长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready selected-file；isolated native Fcitx **PASS**，
-普通 host Fcitx 未被用作测试 fixture。最新验证记录：
+普通 host Fcitx 未被用作测试 fixture。历史验证记录：
 `.local/structural-decomposition-2026-10-19/verification.json`（SHA256
 `f48a0d3b22cff7f2b937722b2447744c1372d6c568d83287097a9ff4d1b18002`）。固定 Reviewer 的架构复核
 在浏览器消息确认前为 **REVIEW_PENDING**；该待审项不改变机器验证结论，也不阻塞下一独立 READY。
@@ -653,7 +655,7 @@ QML warning；完整 Formatting **129/129**、Shared Core Smoke **11/11**。注�
 `DelegateModel::cancel` warning 继续作为既有负证据。selection/table/protected/complex contexts、完整
 Manual Break dialog 的 page style/number options 继续 **DEFERRED / PARTIAL**，不阻塞该普通用户 v1 出口。
 ignored 索引 `.local/column-break-feature/exact-1b1640e/verification.json` SHA256 为
-`b5b5e59bc001183dea5f90cc9272585f630da1c4f489c4a82c97dea6d042e2a0`。
+`c3d395fcc0f102272042654d600aee04f9d26fccc955de7875ffbf9d4c230f3e`。
 
 该 Milestone 最近为 Page、Line、Column 三种普通正文 break 增加了真实用户能力，未用 receipt 或 fixture
 冒充结果；继续深挖完整 dialog 的 90→95 收益低于下一项独立 0→70 Writer 能力。当前下一最高 READY
