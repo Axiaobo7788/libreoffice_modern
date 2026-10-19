@@ -627,23 +627,33 @@ readonly、dirty open protection、clear-history、路径展示与原 Classic mo
 Bookmark/Section 拆分一起在 `f5ada16` exact-source 强门禁中通过；完整跨设备 recent files、remote URL、
 文件移动后的身份追踪与 LibreOffice profile 互操作未宣称完成。
 
-**当前 Active Milestone：Writer manual breaks become genuinely usable（Line Break bounded v1 完成；
-Column Break native-contract preflight READY）。** `Insert > More Breaks > Line Break` 现已使用官方
+**刚完成 Milestone：Writer manual breaks become genuinely usable（ordinary-body bounded machine v1 DONE；
+完整分页仍 PARTIAL）。** `Insert > More Breaks > Line Break` 现已使用官方
 `.uno:InsertLinebreak` / `Shift+Return` 身份和 typed argument-free API，闭合普通 body cursor 的 native
 mutation、Undo/Redo、dirty、save/reopen、readonly、stale/duplicate pending、helper restart、ODF
 `text:line-break` oracle 与原 Classic mouse/keyboard/focus/Accessible。pinned runtime 不发布该命令的 state
 callback，而且 requested command notification 不完成；实现因此使用 native ReadOnly + exact A11y context
 发送前 guard，并以 Undo/caret/paragraph 后置条件确认成功，不猜测不存在的 enabled payload。
-selection/table/protected/complex contexts 继续 DEFERRED。下一最高 READY 是同一官方子菜单中的 Column Break：
-先用固定 source/runtime 确认命令、参数、可用性、history/readonly/save 与 ODF identity；不得从 Page/Line
-Break 直接类推实现。
-产品 source `54e349838af1cf8dba8edcc9a5b673f97dfa145e`；exact-source Formatting targeted
-**5/5**、DPR1/DPR2 Classic 各 **5/5**、各9张 PNG 且 report 零 QML warning。同内容 candidate
-完整 Formatting **126/126**、Logic **73/73**、Foundation **26/26**；完整 Design Lab **155/156**
-的唯一失败仍为既有 Save As picker，并保留已登记 `DelegateModel::cancel` warning。
-ignored 索引 `.local/line-break-feature-2026-10-19/verification.json` SHA256 为
-`3285637d997a93c777b73d211d6c4da2dc2f017183a814a52f105a31ac15e1b5`。注册 strong gate
-已由上述测试自有 session 收敛验证，不再使用 host Fcitx 或宿主桌面作为 fixture。
+Column Break 产品 source `1b1640ed28ced4efa8f33a99ee866544d0d5b099` 进一步连接官方
+`.uno:InsertColumnBreak` / `Ctrl+Shift+Return` 与原 More Breaks 第二项。真实 Core mutation 后 receipt 仍可
+报告 false；成功只由 enabled/native context、Undo `+1` / Redo `0` 和相同 selection identity 确认，并由
+保存后的 `fo:break-before="column"` 独立验证 baseline/undo 0、applied/redo/reopened 1。readonly、raw args、
+stale/duplicate、helper crash/restart、dirty/save/reopen、原 Classic mouse/Return/shortcut/focus/Accessible
+均已闭合。exact-source Formatting 专项 **6/6**、DPR1/DPR2 各 **5/5**、各 9 张 PNG 且 report 零
+QML warning；完整 Formatting **129/129**、Shared Core Smoke **11/11**。注册 strong gate **29/30**
+仅保留长期已知 Save As picker failure，其余 29 suite（含 isolated native Fcitx）通过；
+`DelegateModel::cancel` warning 继续作为既有负证据。selection/table/protected/complex contexts、完整
+Manual Break dialog 的 page style/number options 继续 **DEFERRED / PARTIAL**，不阻塞该普通用户 v1 出口。
+ignored 索引 `.local/column-break-feature/exact-1b1640e/verification.json` SHA256 为
+`b5b5e59bc001183dea5f90cc9272585f630da1c4f489c4a82c97dea6d042e2a0`。
+
+该 Milestone 最近为 Page、Line、Column 三种普通正文 break 增加了真实用户能力，未用 receipt 或 fixture
+冒充结果；继续深挖完整 dialog 的 90→95 收益低于下一项独立 0→70 Writer 能力。当前下一最高 READY
+已重新排序为 **Writer special whitespace becomes genuinely usable**，先做官方
+`Insert > Formatting Mark > Non-breaking Space` 的 typed native-contract preflight。它是独立的常用正文
+输入能力，并可为同菜单的 Non-breaking Hyphen / Soft Hyphen 解锁一个有界 Product Batch；必须先固定
+25.8.3.2 的命令、快捷键、context、history、readonly、save/ODF 和 helper 契约，不能因三个 command name
+相似就共用未经验证的成功判据。当前 Active Milestone 以该 preflight 为最高 machine-actionable READY。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

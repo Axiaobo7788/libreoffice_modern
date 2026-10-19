@@ -2361,8 +2361,31 @@ command-notification timeout 失败继续保留为 negative evidence。
 真实 Writer 工作流已验证插入、Undo/Redo、dirty、save/reopen、helper kill/restart，并用 ODT
 `text:line-break` oracle 确认 baseline/undo 为 0、applied/redo/reopened 为 1，同时段落文字保持不变。
 原 Classic mouse、Return、Shift+Return、focus、Accessible 和 readonly disabled/non-mutation 已由实际
-QML 路径覆盖。selection replacement、table/protected/complex contexts、完整 Manual Break dialog 与
-Column Break 均为 **DEFERRED / PARTIAL**。
+QML 路径覆盖。selection replacement、table/protected/complex contexts 与完整 Manual Break dialog
+均为 **DEFERRED / PARTIAL**；Column Break 已由下方独立有界工作流覆盖。
 产品 source `54e349838af1cf8dba8edcc9a5b673f97dfa145e`；exact-source Formatting targeted 与
 DPR1/DPR2 Classic 均 **5/5**，完整 Formatting **126/126**，完整 Design Lab **155/156**
 仅保留既有 Save As picker 失败。ignored verification 索引见 STATE。
+
+### Insert > More Breaks > Column Break — bounded v1（2026-10-19）
+
+官方 `libreoffice-25.8.3.2` 的 Writer menu/accelerator/handler 将该入口定义为
+`.uno:InsertColumnBreak`、`Insert Column Break`、`Ctrl+Shift+Return`，最终调用
+`SwWrtShell::InsertColumnBreak()`。当前 Qt 在原 `Insert > More Breaks` 第二项、命令面板和官方快捷键
+复用同一个 typed argument-free command；raw 参数、stale epoch、readonly、非折叠 selection、重复 pending
+和不匹配的 paragraph/caret context 均在 native mutation 前拒绝。
+
+manifest-bound Writer 25.8.3.2 会发布 enabled state，但其 command receipt 在真实修改后仍报告
+`success=false` / `wasModified=false`，Undo/Redo receipt 也可能为 false。应用没有把回执名称当作事实，
+而是以发送前后的 native history `Undo +1 / Redo 0`、相同 selection identity 和当前 epoch/context
+共同确认完成；实际保存的 ODF 再作为独立 oracle：baseline/undo 没有
+`fo:break-before="column"`，applied/redo/reopened 精确出现一个 column break，正文保持不变。
+
+真实 Writer 与原 Classic UI 已覆盖 mouse、Return、`Ctrl+Shift+Return`、focus、Accessible、readonly、
+Undo/Redo、dirty、save/reopen、stale/late、helper disconnect/restart。产品 source
+`1b1640ed28ced4efa8f33a99ee866544d0d5b099` 的 exact-source Formatting 专项 **6/6**，
+DPR1/DPR2 Classic 各 **5/5**、各 9 张 PNG 且 report 零 QML warning；完整 Formatting
+**129/129**，Shared Core Smoke **11/11**。注册 strong gate **29/30** 的唯一失败仍是未改动、已登记的
+Save As picker；其余 29 suite（含 isolated native Fcitx）全部通过。selection replacement、table、
+protected/complex contexts 与带 page style/number options 的完整 Manual Break dialog 继续
+**DEFERRED / PARTIAL**，没有把普通正文切片扩大为完整分页系统。
