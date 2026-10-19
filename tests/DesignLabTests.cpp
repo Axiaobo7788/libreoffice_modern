@@ -10993,6 +10993,8 @@ private slots:
       pressRenderedButton(findItem("classic-menu-0"));
       auto *popup = window->findChild<QObject *>("classicReferenceMenu");
       QTRY_VERIFY(popup && popup->property("visible").toBool());
+      QVERIFY2(popup->property("height").toReal() > 400.0,
+               "The parent File menu must retain the generic scrollable height");
       QQuickItem *parent = nullptr;
       QTRY_VERIFY((parent = findItem(
                        "classic-menu-entry-.uno:RecentFileList")) &&
@@ -11013,6 +11015,11 @@ private slots:
     };
 
     openRecentMenu();
+    auto *recentPopup =
+        window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(recentPopup);
+    QVERIFY2(recentPopup->property("height").toReal() < 240.0,
+             "Recent Documents must size to its entries, not the generic menu height");
     auto *secondEntry = findItem("classic-menu-entry-recent-document-0");
     auto *firstEntry = findItem("classic-menu-entry-recent-document-1");
     QVERIFY(secondEntry && firstEntry);
@@ -11097,6 +11104,9 @@ private slots:
     auto *emptyAccessible = QAccessible::queryAccessibleInterface(empty);
     QVERIFY(emptyAccessible && emptyAccessible->state().disabled);
     QCOMPARE(emptyAccessible->text(QAccessible::Name), QString("No Documents"));
+    QVERIFY2(window->findChild<QObject *>("classicReferenceMenu")
+                     ->property("height").toReal() < 150.0,
+             "The empty Recent Documents submenu must remain content-sized");
     QTest::keyClick(window, Qt::Key_Escape);
   }
   void cleanupTestCase() {

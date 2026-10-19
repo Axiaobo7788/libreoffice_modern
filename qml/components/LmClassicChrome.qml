@@ -16,6 +16,7 @@ Rectangle {
     property Item menuAnchor
     property bool returnToDocument: false
     property var afterMenuClose: null
+    readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
     property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
     signal newDocumentRequested()
@@ -135,6 +136,24 @@ Rectangle {
                      toolTip: "Clears the list with the most recently opened files. This action can not be undone.",
                      clearRecentDocuments: true})
         return result
+    }
+    function isRecentDocumentMenu(items) {
+        if (!items || items.length === 0) return false
+        for (const item of items) {
+            if (item.recentDocument !== true && item.recentPlaceholder !== true
+                    && item.clearRecentDocuments !== true
+                    && item.menuId !== "recent-document-separator")
+                return false
+        }
+        return true
+    }
+    function recentDocumentMenuHeight(items) {
+        let rows = 0
+        for (const item of items)
+            rows += item.separator ? 8 : LmTheme.rowHeight
+        // Header, popup padding and layout spacing. The generic menu footer is
+        // hidden for this fully implemented submenu.
+        return LmTheme.controlHeight + rows + 40
     }
     function resolveEntries(items) {
         const result = []
@@ -327,7 +346,11 @@ Rectangle {
     Popup {
         id: referenceMenu; objectName: "classicReferenceMenu"
         parent: Overlay.overlay
-        width: Math.min(370, parent.width - 24); height: Math.min(560, parent.height - 24)
+        width: Math.min(370, parent.width - 24)
+        height: Math.min(root.currentMenuIsRecent
+                         ? root.recentDocumentMenuHeight(root.currentItems)
+                         : 560,
+                         parent.height - 24)
         x: Math.max(12, Math.min(parent.width - width - 12, root.menuAnchor ? root.menuAnchor.mapToItem(parent,0,0).x : 12))
         y: Math.max(12, Math.min(parent.height - height - 12, root.mapToItem(parent,0,LmTheme.controlHeight + 8).y))
         padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -378,7 +401,7 @@ Rectangle {
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
             }
-            Text { Layout.fillWidth: true; text: LmTheme.tr("Unavailable entries document the official structure.", "不可用条目用于记录官方结构。"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; visible: !root.currentMenuIsRecent; text: LmTheme.tr("Unavailable entries document the official structure.", "不可用条目用于记录官方结构。"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
         }
     }
 }
