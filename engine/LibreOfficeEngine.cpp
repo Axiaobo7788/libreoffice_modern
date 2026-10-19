@@ -793,6 +793,7 @@ void LibreOfficeEngine::insertAutomaticContent(const QString &uno,
       uno != ".uno:InsertColumnBreak" &&
       uno != ".uno:InsertNonBreakingSpace" &&
       uno != ".uno:InsertHardHyphen" &&
+      uno != ".uno:InsertSoftHyphen" &&
       uno != ".uno:InsertPageNumberField" &&
       uno != ".uno:InsertPageCountField" && uno != ".uno:InsertDateField" &&
       uno != ".uno:InsertFootnote" &&

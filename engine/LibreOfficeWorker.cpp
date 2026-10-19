@@ -2700,7 +2700,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           worker->refreshTextContext();
           if (worker->m_pendingNoteCommand ==
                   ".uno:InsertNonBreakingSpace" ||
-              worker->m_pendingNoteCommand == ".uno:InsertHardHyphen")
+              worker->m_pendingNoteCommand == ".uno:InsertHardHyphen" ||
+              worker->m_pendingNoteCommand == ".uno:InsertSoftHyphen")
             worker->finishInlineInsertion();
         });
       });
@@ -3558,6 +3559,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       uno == ".uno:InsertColumnBreak" ||
       uno == ".uno:InsertNonBreakingSpace" ||
       uno == ".uno:InsertHardHyphen" ||
+      uno == ".uno:InsertSoftHyphen" ||
       uno == ".uno:InsertPageNumberField" ||
       uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
       uno == ".uno:InsertFootnote" ||
@@ -3565,6 +3567,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     const bool nativeAvailability = uno == ".uno:InsertLinebreak" ||
                                     uno == ".uno:InsertNonBreakingSpace" ||
                                     uno == ".uno:InsertHardHyphen" ||
+                                    uno == ".uno:InsertSoftHyphen" ||
                                     m_noteCommandsEnabled.contains(uno);
     QString error;
     if (!validatedAutomaticContent)
@@ -3577,7 +3580,8 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       error = "Automatic content insertion requires a writable document";
     else if (uno != ".uno:InsertLinebreak" &&
              uno != ".uno:InsertNonBreakingSpace" &&
-             uno != ".uno:InsertHardHyphen" && !m_imageViewWritable)
+             uno != ".uno:InsertHardHyphen" &&
+             uno != ".uno:InsertSoftHyphen" && !m_imageViewWritable)
       error = "Automatic content insertion requires a verified writable native view";
     else if (m_noteIntent)
       error = "Another automatic content insertion is still pending";
@@ -3619,11 +3623,13 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                               uno != ".uno:InsertLinebreak" &&
                                   uno != ".uno:InsertColumnBreak" &&
                                   uno != ".uno:InsertNonBreakingSpace" &&
-                                  uno != ".uno:InsertHardHyphen");
+                                  uno != ".uno:InsertHardHyphen" &&
+                                  uno != ".uno:InsertSoftHyphen");
   if ((uno == ".uno:InsertLinebreak" ||
        uno == ".uno:InsertColumnBreak" ||
        uno == ".uno:InsertNonBreakingSpace" ||
-       uno == ".uno:InsertHardHyphen") &&
+       uno == ".uno:InsertHardHyphen" ||
+       uno == ".uno:InsertSoftHyphen") &&
       m_noteIntent && m_document) {
     const auto epoch = m_epoch;
     const auto pendingIntent = m_noteIntent;
@@ -3632,7 +3638,8 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
           (m_pendingNoteCommand == ".uno:InsertLinebreak" ||
            m_pendingNoteCommand == ".uno:InsertColumnBreak" ||
            m_pendingNoteCommand == ".uno:InsertNonBreakingSpace" ||
-           m_pendingNoteCommand == ".uno:InsertHardHyphen"))
+           m_pendingNoteCommand == ".uno:InsertHardHyphen" ||
+           m_pendingNoteCommand == ".uno:InsertSoftHyphen"))
         finishInlineInsertion();
     });
   }
@@ -3642,7 +3649,8 @@ void LibreOfficeWorker::finishInlineInsertion() {
       (m_pendingNoteCommand != ".uno:InsertLinebreak" &&
        m_pendingNoteCommand != ".uno:InsertColumnBreak" &&
        m_pendingNoteCommand != ".uno:InsertNonBreakingSpace" &&
-       m_pendingNoteCommand != ".uno:InsertHardHyphen") ||
+       m_pendingNoteCommand != ".uno:InsertHardHyphen" &&
+       m_pendingNoteCommand != ".uno:InsertSoftHyphen") ||
       !m_document)
     return;
   const auto epoch = m_epoch;
@@ -3672,6 +3680,7 @@ void LibreOfficeWorker::finishInlineInsertion() {
         !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore));
   const bool unchanged = command != ".uno:InsertNonBreakingSpace" &&
       command != ".uno:InsertHardHyphen" &&
+      command != ".uno:InsertSoftHyphen" &&
       m_noteUndoBefore >= 0 &&
       undoAfter == m_noteUndoBefore &&
       cursorAfter == m_noteCursorBefore &&

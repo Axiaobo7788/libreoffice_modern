@@ -185,6 +185,7 @@ class FormattingTests : public QObject {
     QTRY_VERIFY(session->lineBreakAvailable() &&
                 session->nonBreakingSpaceAvailable() &&
                 session->nonBreakingHyphenAvailable() &&
+                session->softHyphenAvailable() &&
                 session->columnBreakAvailable() &&
                 session->pageNumberFieldAvailable() &&
                 session->pageCountFieldAvailable() &&
@@ -200,6 +201,8 @@ class FormattingTests : public QObject {
         ? session->insertNonBreakingSpace(session->documentEpoch())
         : uno == ".uno:InsertHardHyphen"
         ? session->insertNonBreakingHyphen(session->documentEpoch())
+        : uno == ".uno:InsertSoftHyphen"
+        ? session->insertSoftHyphen(session->documentEpoch())
         : uno == ".uno:InsertColumnBreak"
         ? session->insertColumnBreak(session->documentEpoch())
         : uno == ".uno:InsertPageNumberField"
@@ -220,6 +223,7 @@ class FormattingTests : public QObject {
     QVERIFY(!session->lineBreakAvailable() &&
             !session->nonBreakingSpaceAvailable() &&
             !session->nonBreakingHyphenAvailable() &&
+            !session->softHyphenAvailable() &&
             !session->columnBreakAvailable() &&
             !session->pageNumberFieldAvailable() &&
             !session->pageCountFieldAvailable() &&
@@ -230,6 +234,7 @@ class FormattingTests : public QObject {
     const auto kind = uno == ".uno:InsertLinebreak" ? QString("line-break")
         : uno == ".uno:InsertNonBreakingSpace" ? QString("non-breaking-space")
         : uno == ".uno:InsertHardHyphen" ? QString("non-breaking-hyphen")
+        : uno == ".uno:InsertSoftHyphen" ? QString("soft-hyphen")
         : uno == ".uno:InsertColumnBreak" ? QString("column-break")
         : uno == ".uno:InsertPageNumberField" ? QString("page-number")
         : uno == ".uno:InsertPageCountField" ? QString("page-count")
@@ -241,6 +246,7 @@ class FormattingTests : public QObject {
     QTRY_VERIFY(session->lineBreakAvailable() &&
                 session->nonBreakingSpaceAvailable() &&
                 session->nonBreakingHyphenAvailable() &&
+                session->softHyphenAvailable() &&
                 session->columnBreakAvailable() &&
                 session->pageNumberFieldAvailable() &&
                 session->pageCountFieldAvailable() &&
@@ -4788,6 +4794,117 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
     QVERIFY(shutdown.last()[0].toBool());
   }
+  void softHyphenNativeGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/soft-hyphen-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy callbacks(&native, &lm::LibreOfficeEngine::callback);
+    QSignalSpy context(&native, &lm::LibreOfficeEngine::textContext);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy saved(&native, &lm::LibreOfficeEngine::saved);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/soft-hyphen source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    native.open(source, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
+    context.clear();
+    native.key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000); // Ctrl+End.
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !context.isEmpty() && context.last()[2].toInt() == 10 &&
+            QJsonDocument::fromJson(context.last()[1].toByteArray())
+                    .object().value("content").toString() ==
+                QStringLiteral("Beta 字体测试。"),
+        10000);
+    const auto before = context.last();
+    const auto beforeObject = QJsonDocument::fromJson(before[1].toByteArray()).object();
+    const auto commandResultCount = [&](const QString &uno) {
+      int count = 0;
+      for (const auto &row : callbacks) {
+        if (row[1].toInt() != LOK_CALLBACK_UNO_COMMAND_RESULT) continue;
+        const auto result = QJsonDocument::fromJson(row[2].toByteArray()).object();
+        if (result.value("commandName").toString() == uno) {
+          ++count;
+        }
+      }
+      return count;
+    };
+    const auto text = beforeObject.value("content").toString();
+    const auto cursor = before[2].toInt();
+    native.command(".uno:InsertSoftHyphen", {}, 991);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    native.command(".uno:InsertSoftHyphen",
+                   R"({"Character":{"type":"string","value":" "}})", 992);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 2, 10000);
+    native.insertAutomaticContent(".uno:InsertSoftHyphen", text, cursor,
+                                  76, 993);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 3, 10000);
+    native.insertAutomaticContent(".uno:InsertSoftHyphen", text + "stale",
+                                  cursor, 77, 994);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 4, 10000);
+    native.insertAutomaticContent(".uno:InsertSoftHyphen", text,
+                                  cursor + 1, 77, 995);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 5, 10000);
+    const auto beforeContexts = context.size();
+    native.insertAutomaticContent(".uno:InsertSoftHyphen", text, cursor,
+                                  77, 996);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        commandResultCount(".uno:InsertSoftHyphen"), 1, 10000);
+    const auto insertionReceipt = [&] {
+      for (const auto &row : callbacks) {
+        if (row[1].toInt() != LOK_CALLBACK_UNO_COMMAND_RESULT) continue;
+        const auto result =
+            QJsonDocument::fromJson(row[2].toByteArray()).object();
+        if (result.value("commandName") == ".uno:InsertSoftHyphen")
+          return result;
+      }
+      return QJsonObject();
+    }();
+    QCOMPARE(insertionReceipt.value("success"), QJsonValue(true));
+    QCOMPARE(insertionReceipt.value("wasModified"), QJsonValue(true));
+    QTRY_VERIFY_WITH_TIMEOUT(context.size() > beforeContexts, 10000);
+    const auto after = context.last();
+    const auto savePhase = [&](const QString &phase, quint64 request) {
+      const auto path = work.path() + "/soft-hyphen-" + phase + ".odt";
+      const auto count = saved.size();
+      native.save(path, request);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[2].toBool());
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("applied", 700);
+    native.command(".uno:Undo", {}, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(commandResultCount(".uno:Undo") > 0, 10000);
+    savePhase("undo", 701);
+    native.command(".uno:Redo", {}, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(commandResultCount(".uno:Redo") > 0, 10000);
+    savePhase("redo", 702);
+    context.clear();
+    native.open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                    .dir().filePath("readonly mixed script.odt"),
+                90);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 2, 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
+    const auto readonly = context.last();
+    const auto readonlyObject =
+        QJsonDocument::fromJson(readonly[1].toByteArray()).object();
+    native.insertAutomaticContent(
+        ".uno:InsertSoftHyphen",
+        readonlyObject.value("content").toString(), readonly[2].toInt(), 90,
+        997);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 6, 10000);
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
   void nonBreakingSpaceWorkflow() {
     open("mixed script formatting.odt");
     key(1029 | 0x2000); // Ctrl+End: controlled body insertion point.
@@ -5035,8 +5152,133 @@ private slots:
     session->close(true);
     QCOMPARE(bytes(source), sourceBytes);
   }
+  void softHyphenWorkflow() {
+    open("mixed script formatting.odt");
+    key(1029 | 0x2000); // Ctrl+End: controlled body insertion point.
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+    QVERIFY(!sourceBytes.isEmpty());
+    auto *action = commands->get("writer.softHyphen");
+    QVERIFY(action && !action->checkable && !action->requiresValue);
+    QCOMPARE(action->uno, QStringLiteral(".uno:InsertSoftHyphen"));
+    QCOMPARE(action->shortcut, QStringLiteral("Ctrl+-"));
+    QTRY_VERIFY(action->enabled && session->softHyphenAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/soft-hyphen workflow 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    owned = target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path =
+          work.path() + "/soft-hyphen-workflow-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path,
+                            evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+
+    session->command(
+        action->uno,
+        R"({"Character":{"type":"string","value":" "}})");
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->insertSoftHyphen(session->documentEpoch() - 1));
+    QVERIFY(!session->dirty());
+    key(1026 | 0x1000); // Shift+Left: replacement is outside bounded v1.
+    QTRY_VERIFY(session->textSelectionValid());
+    QVERIFY(!session->softHyphenAvailable());
+    QVERIFY(!session->insertSoftHyphen(session->documentEpoch()));
+    QVERIFY(!session->dirty());
+    key(1027);
+    QTRY_VERIFY(!session->textSelectionValid() &&
+                session->softHyphenAvailable());
+    const auto first = results.size();
+    QVERIFY(session->insertSoftHyphen(session->documentEpoch()));
+    QVERIFY(!session->insertSoftHyphen(session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > first, 10000);
+    const auto receipt =
+        QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(action->uno));
+    QCOMPARE(receipt.value("success"), QJsonValue(true));
+    QCOMPARE(receipt.value("wasModified"), QJsonValue(true));
+    barrier();
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Beta 字体测试。-"));
+    QCOMPARE(session->cursorPosition(), 11);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QCOMPARE(session->surroundingText(), QStringLiteral("Beta 字体测试。"));
+    savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Beta 字体测试。-"));
+    savePhase("redo");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    savePhase("reopened");
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS
+                                    "/verify_special_whitespace.py"),
+                     QStringLiteral("soft-hyphen")};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto readonly =
+        work.path() + "/soft-hyphen readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    QVERIFY(!action->enabled && !session->softHyphenAvailable());
+    QVERIFY(!session->insertSoftHyphen(session->documentEpoch()));
+    session->command(action->uno);
+    barrier();
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true);
+    QCOMPARE(bytes(source), sourceBytes);
+  }
   void nonBreakingHyphenCrashRecovery() {
     verifyNoteCrashRecovery(".uno:InsertHardHyphen");
+  }
+  void softHyphenCrashRecovery() {
+    verifyNoteCrashRecovery(".uno:InsertSoftHyphen");
   }
   void columnBreakNativeGuards() {
     auto config = lm::RuntimeConfig::discover();

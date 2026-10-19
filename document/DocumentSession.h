@@ -495,6 +495,7 @@ public:
   Q_INVOKABLE bool insertColumnBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertNonBreakingSpace(quint64 expectedEpoch);
   Q_INVOKABLE bool insertNonBreakingHyphen(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertSoftHyphen(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFixedDateField(quint64 expectedEpoch);
@@ -590,6 +591,7 @@ public:
   bool lineBreakAvailable() const { return !m_notePending && imageInsertionAvailable(); }
   bool nonBreakingSpaceAvailable() const { return !m_notePending && imageInsertionAvailable(); }
   bool nonBreakingHyphenAvailable() const { return !m_notePending && imageInsertionAvailable(); }
+  bool softHyphenAvailable() const { return !m_notePending && imageInsertionAvailable(); }
   bool columnBreakAvailable() const { return m_columnBreakEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
