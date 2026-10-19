@@ -166,6 +166,19 @@ all Writer formatting features require their own evidence. Official source
 hashes and equality checks against runtime revision `f48bd21` are retained in
 ignored `.local/core-formatting-2026-10-12/official-sources.json`.
 
+Writer's argument-free `.uno:Grow` and `.uno:Shrink` commands use a separate
+contract from the typed selector. The pinned [command declarations](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi#L11672-L11705)
+are `SfxVoidItem`; no JSON property is accepted. The Writer implementation
+[steps every applicable font-height range by 40 twips (2 points)](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/txtattr.cxx#L257-L310),
+clamping to 2–999.9 points, and its state logic disables a direction when a
+uniform value or any mixed segment is already at that direction's bound. The
+pinned LOK state subscription does not expose Grow/Shrink enabled callbacks,
+so the application derives only the safe uniform case from the current
+`FontHeight`, writable text context and document generation. `FontHeight=0`
+does not expose individual mixed values; both actions therefore remain
+disabled for mixed-size selections rather than risking a boundary no-op after
+dirty intent has been reserved.
+
 Font Color uses the separate official `SID_ATTR_CHAR_COLOR` contract. Writer
 25.8.3.2 routes `.uno:Color` through `ExecTextCtrl` / `GetTextCtrlState`, while
 the SVX color controller dispatches `{"Color":{"type":"long","value":RGB}}`.

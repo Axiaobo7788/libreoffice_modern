@@ -7102,6 +7102,12 @@ private slots:
     barrier();
     QCOMPARE(states.value(".uno:FontHeight"), beforeHeight);
     QCOMPARE(states.value(".uno:CharFontName"), beforeFamily);
+    QVERIFY(!session->increaseFontSizeAvailable() &&
+            !session->decreaseFontSizeAvailable());
+    QVERIFY(!commands->get("writer.increaseFontSize")->enabled &&
+            !commands->get("writer.decreaseFontSize")->enabled);
+    QVERIFY(!session->increaseFontSize(session->documentEpoch(),
+                                       session->textContextGeneration()));
     QVERIFY(!session->dirty());
   }
   void saveAsFormatRoundTrip() {
@@ -7254,6 +7260,111 @@ private slots:
     QVERIFY(!commands->setValue(family->id, "Liberation Serif"));
     QVERIFY(!session->dirty());
   }
+  void fontSizeStepWorkflow() {
+    open();
+    auto *size = commands->get("writer.fontSize");
+    auto *increase = commands->get("writer.increaseFontSize");
+    auto *decrease = commands->get("writer.decreaseFontSize");
+    QVERIFY(size && increase && decrease);
+    QCOMPARE(increase->uno, QString(".uno:Grow"));
+    QCOMPARE(decrease->uno, QString(".uno:Shrink"));
+    QVERIFY(!increase->requiresValue && !decrease->requiresValue);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_VERIFY(size->indeterminate);
+    QVERIFY(commands->setValue(size->id, "12"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("12"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(session->increaseFontSizeAvailable() &&
+                session->decreaseFontSizeAvailable() &&
+                increase->enabled && decrease->enabled);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->increaseFontSize(epoch - 1, generation));
+    QVERIFY(!session->increaseFontSize(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fontSizeStepFinished);
+    QVERIFY(commands->trigger(increase->id));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QCOMPARE(finished.last()[2].toString(), QString(".uno:Grow"));
+    QCOMPARE(finished.last()[3].toDouble(), 14.0);
+    QTRY_COMPARE(size->value, QString("14"));
+    QVERIFY(!session->fontSizeStepPending() &&
+            session->fontSizeStepError().isEmpty());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+                commands->get("edit.undo")->enabled);
+
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled &&
+                increase->enabled && decrease->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("14"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("14"));
+
+    const auto mixed = work.path() + "/font step mixed selection.odt";
+    QVERIFY(QFile::copy(
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("mixed script formatting.odt"),
+        mixed));
+    owned = mixed;
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_VERIFY(size->indeterminate && !increase->enabled &&
+                !decrease->enabled);
+    QVERIFY(!session->increaseFontSize(session->documentEpoch(),
+                                       session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    QVERIFY(commands->setValue(size->id, "2"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("2"));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(increase->enabled && !decrease->enabled);
+    const auto resultCount = finished.size();
+    session->command(".uno:Shrink");
+    QCoreApplication::processEvents();
+    QCOMPARE(finished.size(), resultCount);
+    QVERIFY(!session->dirty());
+    QVERIFY(session->fontSizeStepError().contains("limit"));
+
+    QVERIFY(commands->setValue(size->id, "999.9"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("999.9"));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QTRY_VERIFY(!increase->enabled && decrease->enabled);
+    session->command(".uno:Grow", R"({"unexpected":true})");
+    QCoreApplication::processEvents();
+    QVERIFY(!session->dirty());
+    QVERIFY(session->fontSizeStepError().contains("arguments"));
+  }
   void fontColorWorkflow() {
     open("font color validation.odt");
     auto *color = commands->get("writer.fontColor");
@@ -7349,19 +7460,30 @@ private slots:
                 commands->get("writer.paragraphSpacingIncrease")->enabled &&
                 commands->get("writer.paragraphSpacingDecrease")->stateObserved);
     QTRY_VERIFY(commands->get("writer.indentIncrease")->stateObserved && commands->get("writer.indentDecrease")->stateObserved);
-    QVERIFY(commands->setValue(size->id, "18.5")); barrier();
-    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("writer.increaseFontSize")->enabled &&
+                commands->get("writer.decreaseFontSize")->enabled);
     for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
       QTRY_VERIFY(commands->get(id)->stateObserved && commands->get(id)->enabled);
     QTRY_VERIFY(commands->get("writer.strikeout")->enabled && commands->get("writer.strikeout")->stateObserved);
     for(const auto &id:{"writer.superscript","writer.subscript"}) QTRY_VERIFY(commands->get(id)->enabled && commands->get(id)->stateObserved);
     const auto pid = session->engineProcessId();
-    QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGKILL) == 0);
+    QSignalSpy fontStepFinished(
+        session.get(), &lm::DocumentSession::fontSizeStepFinished);
+    QVERIFY(pid > 0 && ::kill(pid_t(pid), SIGSTOP) == 0);
+    QVERIFY(commands->trigger("writer.increaseFontSize"));
+    QVERIFY(session->fontSizeStepPending() && session->dirty());
+    QVERIFY(::kill(pid_t(pid), SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->error().isEmpty(), 10000);
+    QTRY_COMPARE(fontStepFinished.size(), 1);
+    QVERIFY(!fontStepFinished.last()[4].toBool() &&
+            !fontStepFinished.last()[5].toString().isEmpty());
     QVERIFY(session->fontFamilies().isEmpty());
     QVERIFY(session->paragraphStyles().isEmpty());
     QVERIFY(session->dirty() && session->recoveryRequired());
     QVERIFY(!size->enabled && !family->enabled && !color->enabled);
+    QVERIFY(!commands->get("writer.increaseFontSize")->enabled &&
+            !commands->get("writer.decreaseFontSize")->enabled &&
+            !session->fontSizeStepPending());
     QVERIFY(!size->stateObserved && !family->stateObserved &&
             !color->stateObserved);
     QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
@@ -7401,6 +7523,8 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
     QTRY_VERIFY(size->enabled && family->enabled);
+    QTRY_VERIFY(commands->get("writer.increaseFontSize")->enabled &&
+                commands->get("writer.decreaseFontSize")->enabled);
     QTRY_COMPARE(size->value, QString("12"));
     QTRY_COMPARE(family->value, QString("Liberation Serif"));
     QVERIFY(session->engineProcessId() != pid && !session->dirty());

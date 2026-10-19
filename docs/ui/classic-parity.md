@@ -2454,3 +2454,28 @@ Soft Hyphen targeted **5/5**、shortcut registry **3/3**。registered strong gat
 teardown 的 11-item cleanup warning、首次漏传 `LM_TEST_DOCUMENT` 的初始化失败和 raw false receipt
 继续保留。selection replacement、table/protected/complex contexts 为 **DEFERRED**；Narrow No-break
 Space、Zero-width Space、Word Joiner、LTR Mark 与 RTL Mark 保持 **PLANNED**，不由前三项推定完成。
+
+## Font-size step commands — 2026-10-20
+
+Official Writer 25.8.3.2 defines `.uno:Grow` and `.uno:Shrink` as argument-free
+commands. Its text shell applies a 2 point step, clamps to 2–999.9 points and
+disables a direction when the current uniform value, or any value in a mixed
+selection, is already at that bound. The pinned LOK runtime does not emit
+enabled callbacks for these two commands; its `FontHeight=0` mixed-state value
+does not disclose the individual sizes needed to reproduce the official bound
+check safely.
+
+The Qt registry now connects the original Format > Text `Increase` / `Decrease`
+rows to typed session actions. A matching document epoch and text-context
+generation, writable ordinary text context, observed uniform `FontHeight`,
+directional bounds and a single pending mutation are required before dispatch.
+Completion requires both the expected native FontHeight state and a successful
+command receipt. Stale context, raw arguments, read-only documents, mixed
+selection, boundary no-ops and helper failure fail closed; dirty/history remain
+protected. Real tests cover mouse and Return activation, focus and Accessible
+state, Undo/Redo, save/reopen, readonly and helper restart. The official hidden
+Formatting-toolbar entries stay hidden; no extra toolbar button was invented.
+
+Mixed-size stepping remains **DEFERRED** until a public state contract exposes
+the per-segment boundary information. This bounded uniform selection/caret v1
+does not claim complete character formatting or complete Classic parity.

@@ -32,6 +32,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        ".uno:FormatPaintbrush", "", "Character", true},
       {"writer.fontName", "Font family", "font", ".uno:CharFontName", "", "Character"},
       {"writer.fontSize", "Font size", "font", ".uno:FontHeight", "", "Character"},
+      {"writer.increaseFontSize", "Increase Font Size", "font", ".uno:Grow", "", "Character"},
+      {"writer.decreaseFontSize", "Decrease Font Size", "font", ".uno:Shrink", "", "Character"},
       {"writer.fontColor", "Font Color", "color", ".uno:Color", "", "Character"},
       {"writer.changeCaseUpper", "UPPERCASE", "", ".uno:ChangeCaseToUpper", "", "Character"},
       {"writer.changeCaseLower", "lowercase", "", ".uno:ChangeCaseToLower", "", "Character"},
@@ -205,7 +207,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
@@ -648,6 +650,26 @@ void CommandRegistry::refreshValueAvailability() {
     if (save->enabled != enabled) { save->enabled=enabled; emit save->stateChanged(); }
   }
   if (!m_session->ready()) m_nativeParagraphNames.clear();
+  if (auto *increase = get("writer.increaseFontSize")) {
+    const bool enabled = m_session->increaseFontSizeAvailable();
+    if (increase->enabled != enabled || increase->stateObserved ||
+        increase->checked || !increase->value.isEmpty()) {
+      increase->enabled = enabled;
+      increase->stateObserved = increase->checked = false;
+      increase->value.clear();
+      emit increase->stateChanged();
+    }
+  }
+  if (auto *decrease = get("writer.decreaseFontSize")) {
+    const bool enabled = m_session->decreaseFontSizeAvailable();
+    if (decrease->enabled != enabled || decrease->stateObserved ||
+        decrease->checked || !decrease->value.isEmpty()) {
+      decrease->enabled = enabled;
+      decrease->stateObserved = decrease->checked = false;
+      decrease->value.clear();
+      emit decrease->stateChanged();
+    }
+  }
   if (auto *updateStyle = get("writer.updateParagraphStyle")) {
     auto *paragraphStyle = get("writer.paragraphStyle");
     const bool observed = m_session->ready() &&
@@ -785,6 +807,12 @@ void CommandRegistry::execute(Command *c) {
     m_session->insertNonBreakingHyphen(m_session->documentEpoch());
   else if (id == "writer.softHyphen")
     m_session->insertSoftHyphen(m_session->documentEpoch());
+  else if (id == "writer.increaseFontSize")
+    m_session->increaseFontSize(m_session->documentEpoch(),
+                                m_session->textContextGeneration());
+  else if (id == "writer.decreaseFontSize")
+    m_session->decreaseFontSize(m_session->documentEpoch(),
+                                m_session->textContextGeneration());
   else if (id == "writer.insertPageNumberField")
     m_session->insertPageNumberField(m_session->documentEpoch());
   else if (id == "writer.insertPageCountField")

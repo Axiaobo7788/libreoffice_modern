@@ -277,8 +277,8 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,9,menuseparator,,,True,,structural-ref
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,10,menuitem,.uno:Shadowed,Shadow,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shadowed""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,11,menuitem,.uno:OutlineFont,Outline Font Effect,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OutlineFont""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,13,menuitem,.uno:Grow,Increase,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Grow""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,14,menuitem,.uno:Shrink,Decrease,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shrink""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,13,menuitem,.uno:Grow,Increase,True,writer.increaseFontSize,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Grow""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,14,menuitem,.uno:Shrink,Decrease,True,writer.decreaseFontSize,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shrink""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,15,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,16,menuitem,.uno:ChangeCaseToUpper,UPPERCASE,True,writer.changeCaseUpper,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToUpper""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,17,menuitem,.uno:ChangeCaseToLower,lowercase,True,writer.changeCaseLower,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToLower""}"
@@ -734,8 +734,8 @@ format,,6,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/tool
 format,,7,toolbaritem,.uno:CharFontName,Font Name,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CharFontName""}"
 format,,8,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,9,toolbaritem,.uno:FontHeight,Font Size,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontHeight""}"
-format,,10,toolbaritem,.uno:Grow,Increase,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Grow"", ""visible"": ""false""}"
-format,,11,toolbaritem,.uno:Shrink,Decrease,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Shrink"", ""visible"": ""false""}"
+format,,10,toolbaritem,.uno:Grow,Increase,False,writer.increaseFontSize,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Grow"", ""visible"": ""false""}"
+format,,11,toolbaritem,.uno:Shrink,Decrease,False,writer.decreaseFontSize,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Shrink"", ""visible"": ""false""}"
 format,,12,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,13,toolbaritem,.uno:Bold,Bold,True,writer.bold,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Bold""}"
 format,,14,toolbaritem,.uno:Italic,Italic,True,writer.italic,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Italic""}"

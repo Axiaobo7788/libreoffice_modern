@@ -8006,6 +8006,121 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready());
   }
+  void classicFontSizeStepMenuWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/UI font step owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"),
+                        source));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-font-size-step-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *size = commands->get("writer.fontSize");
+    auto *increase = commands->get("writer.increaseFontSize");
+    auto *decrease = commands->get("writer.decreaseFontSize");
+    QVERIFY(document && chrome && popup && size && increase && decrease);
+    document->forceActiveFocus();
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_VERIFY(increase->enabled && decrease->enabled);
+
+    const auto openTextMenu = [&] {
+      pressRenderedButton(findItem("classic-menu-4"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto formatItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int textIndex = -1;
+      for (int i = 0; i < formatItems.size(); ++i)
+        if (formatItems[i].toMap().value("uno").toString() ==
+            ".uno:FormatTextMenu")
+          textIndex = i;
+      QVERIFY(textIndex >= 0);
+      list->setProperty("currentIndex", textIndex);
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() ==
+                      "classic-menu-entry-.uno:FormatTextMenu");
+      pressRenderedButton(entry);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+      const auto textItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      QCOMPARE(textItems[13].toMap().value("registryId").toString(),
+               increase->id);
+      QCOMPARE(textItems[14].toMap().value("registryId").toString(),
+               decrease->id);
+    };
+    const auto selectMenuEntry = [&](int index, const QString &id,
+                                     QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->setProperty("currentIndex", index);
+      QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + id);
+    };
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fontSizeStepFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    openTextMenu();
+    QQuickItem *entry = nullptr;
+    selectMenuEntry(13, increase->id, entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->text(QAccessible::Name) == "Increase" &&
+            !accessible->state().disabled);
+    capture("classic-font-size-increase-menu");
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QCOMPARE(triggered.last()[0].toString(), increase->id);
+    QTRY_COMPARE(size->value, QString("14"));
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_VERIFY(!session->dirty() && increase->enabled && decrease->enabled);
+    openTextMenu();
+    selectMenuEntry(14, decrease->id, entry);
+    auto *list = findItem("classicMenuEntries");
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    list->setProperty("currentIndex", 14);
+    QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                entry->objectName() ==
+                    "classic-menu-entry-" + decrease->id);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QCOMPARE(triggered.last()[0].toString(), decrease->id);
+    QTRY_COMPARE(size->value, QString("10"));
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(size->indeterminate && !increase->enabled &&
+                !decrease->enabled);
+    openTextMenu();
+    selectMenuEntry(13, increase->id, entry);
+    QVERIFY(!entry->isEnabled());
+    selectMenuEntry(14, decrease->id, entry);
+    QVERIFY(!entry->isEnabled());
+  }
   void classicTextCaseWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

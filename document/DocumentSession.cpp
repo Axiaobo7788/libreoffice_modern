@@ -420,6 +420,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit listActionFinished(epoch, generation, command, false,
                             m_listActionError);
   });
+  m_fontSizeStepDeadline = new QTimer(this);
+  m_fontSizeStepDeadline->setSingleShot(true);
+  connect(m_fontSizeStepDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingFontSizeStepIntent)
+      return;
+    finishFontSizeStep(
+        false,
+        tr("Font-size adjustment timed out; unsaved state remains protected. Reopen before retrying"),
+        true);
+  });
   m_paragraphStyleDeadline = new QTimer(this);
   m_paragraphStyleDeadline->setSingleShot(true);
   connect(m_paragraphStyleDeadline, &QTimer::timeout, this, [this] {
@@ -1214,6 +1224,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingListActionCommand.clear();
             m_listActionBlocked = true;
             m_listActionError = error;
+            const auto fontSizeStepIntent = m_pendingFontSizeStepIntent;
+            const auto fontSizeStepGeneration =
+                m_pendingFontSizeStepContextGeneration;
+            const auto fontSizeStepCommand = m_pendingFontSizeStepCommand;
+            const auto fontSizeStepTarget = m_pendingFontSizeStepTarget;
+            m_fontSizeStepDeadline->stop();
+            m_pendingFontSizeStepIntent = 0;
+            m_pendingFontSizeStepContextGeneration = 0;
+            m_pendingFontSizeStepCommand.clear();
+            m_pendingFontSizeStepTarget = 0.0;
+            m_fontSizeStepResultConfirmed = false;
+            m_fontSizeStepTargetObserved = false;
+            m_fontSizeStepBlocked = true;
+            m_fontSizeStepError = error;
+            m_fontHeightKnown = false;
+            m_fontHeightPoints = 0.0;
+            m_fontHeightContextGeneration = 0;
             const auto paragraphStyleIntent =
                 m_pendingParagraphStyleIntent;
             const auto paragraphStyleGeneration =
@@ -1563,6 +1590,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (listActionIntent)
               emit listActionFinished(epoch, listActionGeneration,
                                       listActionCommand, false, error);
+            if (fontSizeStepIntent)
+              emit fontSizeStepFinished(
+                  epoch, fontSizeStepGeneration, fontSizeStepCommand,
+                  fontSizeStepTarget, false, error);
             if (paragraphStyleIntent)
               emit paragraphStyleUpdateFinished(
                   epoch, paragraphStyleGeneration, paragraphStyleName, false,
@@ -4424,6 +4455,9 @@ void DocumentSession::resetDocument() {
   m_loadReadOnly = m_viewReadOnly = false;
   m_fontFamilies.clear();
   m_fontCatalogueError.clear();
+  m_fontHeightKnown = false;
+  m_fontHeightPoints = 0.0;
+  m_fontHeightContextGeneration = 0;
   m_paragraphStyles.clear();
   m_styleCatalogueError.clear();
   m_paragraphStyleCatalogueGeneration = 0;
@@ -4535,6 +4569,15 @@ void DocumentSession::resetDocument() {
   m_pendingListActionCommand.clear();
   m_listActionError.clear();
   m_listActionBlocked = false;
+  m_fontSizeStepDeadline->stop();
+  m_pendingFontSizeStepIntent = 0;
+  m_pendingFontSizeStepContextGeneration = 0;
+  m_pendingFontSizeStepCommand.clear();
+  m_pendingFontSizeStepTarget = 0.0;
+  m_fontSizeStepResultConfirmed = false;
+  m_fontSizeStepTargetObserved = false;
+  m_fontSizeStepBlocked = false;
+  m_fontSizeStepError.clear();
   m_paragraphStyleDeadline->stop();
   m_pendingParagraphStyleIntent =
       m_pendingParagraphStyleContextGeneration = 0;
@@ -4751,6 +4794,123 @@ quint64 DocumentSession::markEdited() {
     m_lifecycle = Editing;
   emit changed();
   return intent;
+}
+bool DocumentSession::fontSizeStepAvailable(bool increase) const {
+  if (!m_ready || !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_fontSizeStepBlocked || fontSizeStepPending() ||
+      exclusiveDocumentOperationPending() || savePending() || exportPending() ||
+      !textContextValid() || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || !m_fontHeightKnown ||
+      m_fontHeightContextGeneration != m_textContextGeneration ||
+      !std::isfinite(m_fontHeightPoints) || m_fontHeightPoints <= 0.0)
+    return false;
+  return increase ? m_fontHeightPoints < 999.9 : m_fontHeightPoints > 2.0;
+}
+bool DocumentSession::increaseFontSize(quint64 expectedEpoch,
+                                       quint64 expectedContextGeneration) {
+  return stepFontSize(true, expectedEpoch, expectedContextGeneration);
+}
+bool DocumentSession::decreaseFontSize(quint64 expectedEpoch,
+                                       quint64 expectedContextGeneration) {
+  return stepFontSize(false, expectedEpoch, expectedContextGeneration);
+}
+bool DocumentSession::stepFontSize(bool increase, quint64 expectedEpoch,
+                                   quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_fontSizeStepError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration)
+    return reject(tr(
+        "Font-size adjustment requires the current document selection; choose the action again"));
+  if (!fontSizeStepAvailable(increase)) {
+    if (m_fontHeightKnown && m_fontHeightPoints == 0.0)
+      return reject(tr(
+          "Font-size adjustment is unavailable for a mixed-size selection"));
+    if (m_fontHeightKnown &&
+        ((increase && m_fontHeightPoints >= 999.9) ||
+         (!increase && m_fontHeightPoints <= 2.0)))
+      return reject(tr("The selected text is already at the font-size limit"));
+    return reject(tr(
+        "Font-size adjustment requires an available writable text selection"));
+  }
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto command = increase ? QStringLiteral(".uno:Grow")
+                                : QStringLiteral(".uno:Shrink");
+  const double target = increase ? qMin(999.9, m_fontHeightPoints + 2.0)
+                                 : qMax(2.0, m_fontHeightPoints - 2.0);
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingFontSizeStepIntent = reservation;
+  m_pendingFontSizeStepContextGeneration = generation;
+  m_pendingFontSizeStepCommand = command;
+  m_pendingFontSizeStepTarget = target;
+  m_fontSizeStepResultConfirmed = false;
+  m_fontSizeStepTargetObserved = false;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingFontSizeStepIntent != reservation)
+    return false;
+  m_pendingFontSizeStepIntent = intent;
+  m_fontSizeStepError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingFontSizeStepIntent || !m_ready || m_readOnly) {
+    if (epoch == m_epoch && intent == m_pendingFontSizeStepIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingFontSizeStepIntent = 0;
+      m_pendingFontSizeStepContextGeneration = 0;
+      m_pendingFontSizeStepCommand.clear();
+      m_pendingFontSizeStepTarget = 0.0;
+      m_fontSizeStepError = m_error = tr(
+          "The document selection changed before the font-size adjustment was sent");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_fontSizeStepDeadline->start(16000);
+  QMetaObject::invokeMethod(m_engine, [this, command, intent] {
+    m_engine->command(command, {}, intent);
+  });
+  return true;
+}
+void DocumentSession::finishFontSizeStep(bool applied, const QString &error,
+                                         bool requireRecovery) {
+  if (!m_pendingFontSizeStepIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto generation = m_pendingFontSizeStepContextGeneration;
+  const auto command = m_pendingFontSizeStepCommand;
+  const auto target = m_pendingFontSizeStepTarget;
+  const auto intent = m_pendingFontSizeStepIntent;
+  m_fontSizeStepDeadline->stop();
+  m_pendingFontSizeStepIntent = 0;
+  m_pendingFontSizeStepContextGeneration = 0;
+  m_pendingFontSizeStepCommand.clear();
+  m_pendingFontSizeStepTarget = 0.0;
+  m_fontSizeStepResultConfirmed = false;
+  m_fontSizeStepTargetObserved = false;
+  m_fontSizeStepError = m_error = error;
+  if (applied && error.isEmpty()) {
+    m_unconfirmedEdits.remove(intent);
+    m_validatedHistoryBoundary = true;
+    m_fontSizeStepBlocked = false;
+  } else {
+    m_fontSizeStepBlocked = true;
+    m_dirty = true;
+    if (requireRecovery) {
+      m_ready = false;
+      m_recoveryRequired = true;
+      m_lifecycle = TimedOut;
+    }
+  }
+  emit changed();
+  emit fontSizeStepFinished(epoch, generation, command, target,
+                            applied && error.isEmpty(), error);
 }
 bool DocumentSession::replaceTextContext(const QString &expectedText,
                                          int expectedCursor, int from,
@@ -5201,6 +5361,16 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_textCaseError = m_error =
         "Use the typed text-case API; raw mutation commands are unavailable";
     emit changed();
+    return;
+  }
+  if (uno == ".uno:Grow" || uno == ".uno:Shrink") {
+    if (!args.isEmpty()) {
+      m_fontSizeStepError = m_error = tr(
+          "Font-size adjustment does not accept unverified arguments");
+      emit changed();
+    } else {
+      stepFontSize(uno == ".uno:Grow", m_epoch, m_textContextGeneration);
+    }
     return;
   }
   if (isListActionCommand(uno)) {
@@ -9119,6 +9289,25 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   case LOK_CALLBACK_STATE_CHANGED: {
     const auto i = payload.indexOf('=');
     const auto uno = QString::fromUtf8(payload.left(i));
+    if (i > 0 && uno == ".uno:FontHeight") {
+      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      bool ok = false;
+      const double points = value.toDouble(&ok);
+      m_fontHeightKnown = ok && std::isfinite(points) && points >= 0.0 &&
+          points <= 10000.0;
+      m_fontHeightPoints = m_fontHeightKnown ? points : 0.0;
+      m_fontHeightContextGeneration =
+          m_fontHeightKnown ? m_textContextGeneration : 0;
+      if (m_pendingFontSizeStepIntent &&
+          m_pendingFontSizeStepContextGeneration == m_textContextGeneration &&
+          m_fontHeightKnown &&
+          std::abs(points - m_pendingFontSizeStepTarget) <= 0.051) {
+        m_fontSizeStepTargetObserved = true;
+        if (m_fontSizeStepResultConfirmed)
+          finishFontSizeStep(true, {});
+      }
+      emit changed();
+    }
     if (i > 0 && (uno == ".uno:StatePageNumber" ||
                   uno == ".uno:StateWordCount")) {
       const auto value = QString::fromUtf8(payload.mid(i + 1));
@@ -9239,6 +9428,20 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   }
   case LOK_CALLBACK_UNO_COMMAND_RESULT: {
     const auto result = QJsonDocument::fromJson(payload).object();
+    if (m_pendingFontSizeStepIntent &&
+        result.value("commandName").toString() ==
+            m_pendingFontSizeStepCommand) {
+      if (result.value("success") == QJsonValue(true)) {
+        m_fontSizeStepResultConfirmed = true;
+        if (m_fontSizeStepTargetObserved)
+          finishFontSizeStep(true, {});
+      } else {
+        finishFontSizeStep(
+            false,
+            tr("LibreOffice did not confirm the font-size adjustment; unsaved state remains protected. Reopen before retrying"),
+            true);
+      }
+    }
     if (!m_pendingWrapCommand.isEmpty() &&
         result.value("commandName").toString() == m_pendingWrapCommand) {
       m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;

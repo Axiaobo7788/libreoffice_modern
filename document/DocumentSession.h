@@ -166,6 +166,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(quint64 textContextGeneration READ textContextGeneration NOTIFY textContextChanged)
   Q_PROPERTY(QStringList fontFamilies READ fontFamilies NOTIFY changed)
   Q_PROPERTY(QString fontCatalogueError READ fontCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool increaseFontSizeAvailable READ increaseFontSizeAvailable NOTIFY changed)
+  Q_PROPERTY(bool decreaseFontSizeAvailable READ decreaseFontSizeAvailable NOTIFY changed)
+  Q_PROPERTY(bool fontSizeStepPending READ fontSizeStepPending NOTIFY changed)
+  Q_PROPERTY(QString fontSizeStepError READ fontSizeStepError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
   Q_PROPERTY(QString styleCatalogueError READ styleCatalogueError NOTIFY changed)
   Q_PROPERTY(quint64 paragraphStyleCatalogueGeneration READ paragraphStyleCatalogueGeneration NOTIFY changed)
@@ -424,6 +428,16 @@ public:
   QString formulaObjectError() const { return m_formulaObjectError; }
   QStringList fontFamilies() const { return m_ready ? m_fontFamilies : QStringList(); }
   QString fontCatalogueError() const { return m_ready ? m_fontCatalogueError : QString(); }
+  bool increaseFontSizeAvailable() const {
+    return fontSizeStepAvailable(true);
+  }
+  bool decreaseFontSizeAvailable() const {
+    return fontSizeStepAvailable(false);
+  }
+  bool fontSizeStepPending() const {
+    return m_pendingFontSizeStepIntent != 0;
+  }
+  QString fontSizeStepError() const { return m_fontSizeStepError; }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
   QString styleCatalogueError() const { return m_ready ? m_styleCatalogueError : QString(); }
   bool dirty() const { return m_dirty; }
@@ -835,7 +849,7 @@ public:
         textToTablePending() || sortPending() || wordCountPending() ||
         documentPropertiesPending() ||
         copyPending() ||
-        formatPaintbrushPending();
+        formatPaintbrushPending() || fontSizeStepPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -844,6 +858,10 @@ public:
         : QString();
   }
   quint64 textContextGeneration() const { return m_textContextGeneration; }
+  Q_INVOKABLE bool increaseFontSize(quint64 expectedEpoch,
+                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool decreaseFontSize(quint64 expectedEpoch,
+                                    quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
@@ -1087,6 +1105,9 @@ signals:
                         bool applied, QString error);
   void listActionFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                           bool applied, QString error);
+  void fontSizeStepFinished(quint64 epoch, quint64 contextGeneration,
+                            QString uno, double points, bool applied,
+                            QString error);
   void paragraphStyleUpdateFinished(quint64 epoch,
                                     quint64 contextGeneration,
                                     QString styleName, bool applied,
@@ -1157,6 +1178,18 @@ private:
   QString m_pendingListActionCommand, m_listActionError;
   bool m_listActionBlocked = false;
   QTimer *m_listActionDeadline = nullptr;
+  bool m_fontHeightKnown = false;
+  double m_fontHeightPoints = 0.0;
+  quint64 m_fontHeightContextGeneration = 0;
+  quint64 m_pendingFontSizeStepIntent = 0;
+  quint64 m_pendingFontSizeStepContextGeneration = 0;
+  QString m_pendingFontSizeStepCommand;
+  double m_pendingFontSizeStepTarget = 0.0;
+  bool m_fontSizeStepResultConfirmed = false;
+  bool m_fontSizeStepTargetObserved = false;
+  bool m_fontSizeStepBlocked = false;
+  QString m_fontSizeStepError;
+  QTimer *m_fontSizeStepDeadline = nullptr;
   quint64 m_pendingParagraphStyleIntent = 0;
   quint64 m_pendingParagraphStyleContextGeneration = 0;
   QString m_pendingParagraphStyle, m_paragraphStyleUpdateError;
@@ -1285,6 +1318,11 @@ private:
   void pumpTiles();
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
+  bool fontSizeStepAvailable(bool increase) const;
+  bool stepFontSize(bool increase, quint64 expectedEpoch,
+                    quint64 expectedContextGeneration);
+  void finishFontSizeStep(bool applied, const QString &error,
+                          bool requireRecovery = false);
   QString currentTextSelection() const;
   QString localizedFormatPaintbrushError(const QString &message) const;
   QString localizedSortError(const QString &message) const;
