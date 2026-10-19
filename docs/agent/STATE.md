@@ -64,6 +64,26 @@ IM 在正常退出前已验证恢复。host Fcitx owner `:1.11932` / PID `220204
 对 `173a2d9c44e93b9b92b33e1a8a7a3833be5c90c3` 达到 **SUCCESS**。这是 bounded
 developer-safety maintenance；Save As 与 Reviewer 边界保持原状态。
 
+后续注册收敛 source `96a4c6230ffd0eeca21bc42bd4f51220190e278c` **VERIFIED**：
+不再只隔离 native Fcitx 入口，而是让全部 **16** 个注册 Wayland GUI suite
+都通过同一 test-owned launcher 获得独立 bus、KWin socket、Fcitx、XDG/HOME 和
+LibreOffice profile；CTest 中剩余直接 `QT_QPA_PLATFORM=wayland` 注册数为 **0**。
+exact-source Architecture **13 passed / 1 expected native-case skip**，独立 native Fcitx
+**3/3 PASS**，实际 candidate/preedit/commit 与 isolated original IM restore 均成功；两个 run 中
+host PID `3316046` / IM `keyboard-us` 前后不变。child exit 23、timeout 与 `SIGKILL`
+均只回收 owned PID/root，不使用 broad cleanup。
+
+同内容候选完整 CTest **28/30**（28 suites PASS）：既有 Save As picker 仍是
+`KNOWN_UNRELATED_FAILURE / PARKED/HUMAN`，另一失败是 Line Break 后 shortcut 总数仍期待
+23 的旧测试假设。后者已改为明确验证第 24 个 `Shift+Return`，并在 exact
+source Architecture PASS，因此 qualified aggregate 为 **29/30**，不冒充第二次完整
+CTest。一条 accessibility 私有 run 的观察窗口内 host IM 曾由 `keyboard-us` 变为
+`pinyin`，但该子进程只持有私有 bus/path，无证据可归因测试；已作为 unknown
+external observation 保留，不用它证明 host safety。验证索引：
+`.local/fcitx-isolation-maintenance/verification.json`（SHA256
+`7cccc0fb0f928b3230702c8fa5fd1323d8b6f687334782bcddeed6bf4ee68c43`）。exact-head hosted
+Static quality 在本地 checkpoint 时 **NOT RUN**，push 后必须到达 terminal SUCCESS。
+
 ## 最近产品安全 checkpoint — Reload preflight
 
 该次验证应用 source：`d0f69374474190b90535a32af5ef6196f186a039`。官方 25.8.3.2
@@ -623,7 +643,7 @@ Break 直接类推实现。
 的唯一失败仍为既有 Save As picker，并保留已登记 `DelegateModel::cancel` warning。
 ignored 索引 `.local/line-break-feature-2026-10-19/verification.json` SHA256 为
 `3285637d997a93c777b73d211d6c4da2dc2f017183a814a52f105a31ac15e1b5`。注册 strong gate
-因 native Fcitx/host-session 隔离安全维护尚未闭合而 **NOT RUN**，不继承历史 PASS。
+已由上述测试自有 session 收敛验证，不再使用 host Fcitx 或宿主桌面作为 fixture。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
