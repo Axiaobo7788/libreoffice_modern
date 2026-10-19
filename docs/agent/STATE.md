@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `dce2144ab7397f4e62bf19e97af790ee225ea411` |
+| origin/main | `c4b05b46284e4e6caa7df39c30aea9493f89ecfc` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,42 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最近产品 checkpoint — Soft Hyphen bounded v1
+
+最新验证应用 source：`ad169bc08e1aaa6470b5d4d536b69ae9148428ac`。**VERIFIED WITH KNOWN
+UNRELATED FAILURE / REVIEW_PENDING。** Qt 现已连接官方
+`Insert > Formatting Mark > Insert Soft Hyphen`、`.uno:InsertSoftHyphen` 与 `Ctrl+-`，并通过 typed
+argument-free API 限制为当前 epoch 的可写、折叠 ordinary text cursor。raw 参数、stale
+epoch/text/caret、selection replacement、readonly、重复 pending 与 helper disconnect/restart 均 fail closed。
+pinned Core 对真实 mutation 仍返回 `success=false/wasModified=false`，所以 typed completion 只在 native
+history、selection、caret 与 paragraph 后置条件同时满足后确认。A11y 会把 U+00AD 归一化为可见 `-`；
+精确字符身份由保存后的 ODF oracle 证明：baseline/undo 为 0，applied/redo/reopened 为 1。
+
+exact-source targeted Formatting **5/5**、完整 Formatting **138/138**、原 Classic mouse/Return/
+`Ctrl+-`/focus/Accessible/readonly DPR2 **5/5**（9 张 PNG、report 零 QML warning）、shortcut registry
+**3/3**。registered strong gate **29/30**，唯一失败为既有 `PARKED/HUMAN` 的 Qt Quick Save As
+post-Ready picker；排除且仅排除该项的完整 DPR1 **167/167、748 captures**，report 零 QML warning，
+isolated native Fcitx **3/3**。DPR1 teardown 的 11-item engine cleanup warning、第一次漏传
+`LM_TEST_DOCUMENT` 的 Validation 初始化失败、raw false receipt/A11y normalization 与原 strong-gate
+Save As failure均作为负证据保留。最新验证记录：
+`.local/special-whitespace-soft-hyphen-feature-2026-10-20/exact-ad169bc/verification.json`（SHA256
+`ad2406829c889ac3224b70206709232c21b03e7b3ec82621b801f0a45d0f022d`）。前三个常用 Formatting Mark
+插入已组成 bounded Product Batch；selection replacement、table/protected/complex contexts 与其余五个低频
+标记继续 **DEFERRED / PLANNED**。固定 Reviewer 的封存自评和请求已准备，但消息尚未发送，因此为
+**REVIEW_PENDING**，不阻塞新的高价值 READY。
+
+
+**当前 Active Milestone：Core character formatting and document authoring remains genuinely usable（PARTIAL）。**
+连续三项 special-whitespace Feature 已达到 Product Batch 检查点；剩余低频标记的 90→95 收益低于新的
+0→70 能力。exact-head CI 闭环后，下一最高 machine-actionable READY 是官方 Formatting toolbar
+`Increase Font Size` / `Decrease Font Size`（`.uno:Grow` / `.uno:Shrink`）的 source/runtime contract
+preflight：复用已验证的 FontHeight current/mixed state，但不得从按钮名称推断 mutation、步进、边界、
+history 或 readonly。若 public LOK 契约足够，再闭合 typed action 与原 Classic 入口；否则精确 PARKED 后
+重新排序。
+
 ## 最近产品 checkpoint — Non-breaking Hyphen bounded v1
 
-最新验证应用 source：`d5807bd88a8816056cd2f8dac9b3b8aaccb5c2a2`。**VERIFIED WITH KNOWN
+历史验证应用 source：`d5807bd88a8816056cd2f8dac9b3b8aaccb5c2a2`。**VERIFIED WITH KNOWN
 UNRELATED FAILURE。** Qt 现已连接官方 `Insert > Formatting Mark > Insert Non-breaking Hyphen`、
 `.uno:InsertHardHyphen` 与 `Ctrl+Shift+-`，并使用 typed argument-free API 限制为当前 epoch 的可写、
 折叠 ordinary text cursor。raw 参数、stale epoch/text/caret、selection replacement、readonly、重复 pending
@@ -40,7 +73,7 @@ exact-source DPR2 排除且仅排除该项后 **164/164、739 captures**，repor
 Architecture Runtime、Foundation、isolated native Fcitx 与其余 suite 全部通过；16 个 private GUI run
 均记录 host Fcitx observation unchanged、owned root removed 且未使用 broad cleanup。targeted Design Lab
 teardown 的 1 个 incubation-item warning、第一次漏传 runtime 的 Validation 初始化失败和 raw preflight
-receipt/A11y 负证据均保留。最新验证记录：
+receipt/A11y 负证据均保留。历史验证记录：
 `.local/special-whitespace-hyphen-feature-2026-10-20/exact-d5807bd/verification.json`（SHA256
 `77d5887aad64c104741d97df81744709935929dfc3e00ac07d959df927e46ebe`）。selection replacement、
 table/protected/complex contexts 继续 **DEFERRED**；Soft Hyphen 与其余 formatting marks 保持独立契约。

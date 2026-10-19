@@ -2434,3 +2434,23 @@ warning，isolated native Fcitx 与其余 suite 均通过且宿主 observation �
 1 个 incubation warning、DPR2 的两个 `DelegateModel::cancel` / cleanup 16-item warning 与首次漏传
 runtime 的初始化失败继续保留。selection replacement、
 table/protected/complex contexts 为 **DEFERRED**；Soft Hyphen 与其余标记仍需独立契约。
+
+### Insert > Formatting Mark > Soft Hyphen — bounded v1（2026-10-20）
+
+官方 Writer 25.8.3.2 menu/accelerator/source 将第三项定义为 `.uno:InsertSoftHyphen`、
+`Insert Soft Hyphen`、`Ctrl+Minus`，最终插入 U+00AD。Qt 保留官方菜单顺序、命令面板与 `Ctrl+-`，
+typed argument-free API 只允许当前 epoch 的可写、折叠 ordinary text cursor；raw 参数、stale
+text/caret/epoch、selection replacement、readonly 与重复 pending 均在 native mutation 前拒绝。
+
+pinned runtime 不发布该命令 state，raw receipt 对真实 mutation 仍报告
+`success=false` / `wasModified=false`。应用要求 Undo 增加、Redo 清空、selection identity 保持、caret
+前进且 paragraph 变化后才确认完成。A11y 将 U+00AD 归一化显示为普通 `-`，因此只用于 context/caret
+后置条件；保存后的 ODF oracle 独立确认 baseline/undo 含 0 个 U+00AD，applied/redo/reopened 精确含 1 个。
+
+产品 source `ad169bc08e1aaa6470b5d4d536b69ae9148428ac` 的 exact-source Formatting **138/138**、
+Soft Hyphen targeted **5/5**、shortcut registry **3/3**。registered strong gate **29/30** 的唯一失败仍是
+既有 Save As picker；排除且仅排除该项的完整 DPR1 **167/167、748 captures**，exact DPR2 Soft Hyphen
+**5/5、9 captures**，两份 report 均为零 QML warning。isolated native Fcitx 与其余 suite 通过；DPR1
+teardown 的 11-item cleanup warning、首次漏传 `LM_TEST_DOCUMENT` 的初始化失败和 raw false receipt
+继续保留。selection replacement、table/protected/complex contexts 为 **DEFERRED**；Narrow No-break
+Space、Zero-width Space、Word Joiner、LTR Mark 与 RTL Mark 保持 **PLANNED**，不由前三项推定完成。
