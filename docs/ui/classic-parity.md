@@ -2273,3 +2273,25 @@ state，也未发布 `.uno:StateAccessibilityCheck` issue count，相关 command
 exact-source 完整 DPR2 Design Lab 又完成 **150/151**、696 captures，唯一失败仍是已登记的 Save As picker，
 report 零 QML warning。完整原生 tabs/custom properties、
 Title/Subject 写入与 pixel parity 为 **PARTIAL / PARKED / NOT RUN**，本 v1 不代表完整 Properties。
+
+### Direct EPUB export — bounded v1（2026-10-19）
+
+产品 source `6adbeb24800f4927706184bff41960978f142c17` 将官方 File > Export As > EPUB
+中 `.uno:ExportDirectToEPUB` 的直接导出身份连接到 typed `DocumentSession.exportEpub`；官方 Standard
+toolbar 中同一条目继续按 XML 的 `visible=false` 保持隐藏，带选项的 `.uno:ExportToEPUB` 继续 disabled。
+固定上游 tag `libreoffice-25.8.3.2`（source `8ca8d55c161d602844f5428fa4b58097424e324e`）和
+manifest-bound runtime 25.8.3.2（revision `f48bd21eb74b0791477f054da186b072e103d642`）共同证明
+`EPUB` filter、`application/epub+zip`、EPUB3/reflowable 默认和两个官方命令身份；Qt 没有猜测高级选项参数。
+
+真实 Writer workflow 已验证可写／readonly 直接导出、覆盖与取消、current-file/符号链接/硬链接别名拒绝、
+epoch/type/ticket 隔离、late result、timeout、helper kill/restart，以及导出前后 current URL/title、dirty、
+edit generation、Undo/Redo 与 Save acknowledgement 不变。输出必须通过实际 ZIP package oracle：首个且不压缩的
+`mimetype`、`META-INF/container.xml`、EPUB 3 OPF 和 XHTML 内容；随后独立 ODT 保存重开也通过。原 Classic
+menu/palette 的 mouse/keyboard/focus/Accessible、English/zh_CN、picker cancel/overwrite 与运行时通知均由
+实际 QML 场景覆盖。raw EPUB UNO 不能绕过 typed API。
+
+exact-source 私有 Wayland/DBus/Fcitx strong gate 中 25 个非 Design Lab suite 全部通过，完整注册结果
+**25/26**，唯一失败仍是已登记的 Qt Quick Save As picker；共享桌面原始运行同时保留该失败和两条被私有会话
+排除为桌面污染的 IME 负证据。DPR1/DPR2 qualified 矩阵结果见 STATE 和 ignored
+`.local/epub-export-preflight-2026-10-19/`。高级 EPUB options、任意 reader/layout fidelity、输出路径 TOCTOU、
+远程目标、加密/签名与 power-loss atomicity 继续 **PARTIAL / NOT VERIFIED**；本 v1 不代表完整导出或完整 Writer。

@@ -271,6 +271,28 @@ Initial standalone teardown crash and later DPR2 stale target/timeout failures r
 indexed; no old-target write/data loss is inferred from an overwrite confirmation.
 The PDF filename prefill and mixed system/toolkit locale remain observed UI gaps.
 
+Direct EPUB export uses `exportEpub(localUrl, expectedEpoch)` and separate
+`ExportEpub` / `ExportedEpub` IPC messages. The worker calls the pinned runtime's
+`saveAs(..., "epub", nullptr)` without `TakeOwnership`; it therefore preserves the
+editable document URL/title, edit generation, dirty and Save acknowledgement, and
+Undo/Redo history. EPUB and PDF share one explicitly kind-tagged portable-export
+slot, so a stale completion for one format cannot confirm or clear the other. The
+session and helper both reject relative paths, wrong suffixes, current-document
+aliases (including symlink and hard-link identities), non-regular targets, stale
+epochs, overlapping save/export, and raw `.uno:ExportToEPUB` /
+`.uno:ExportDirectToEPUB` dispatch.
+
+The package oracle requires the ZIP `mimetype` entry to be first and uncompressed,
+`META-INF/container.xml` to identify the root package, an EPUB 3 OPF package, and
+actual XHTML content. The exact source in STATE also verifies writable and readonly
+export, overwrite/cancel, timeout, helper loss/restart, a late completion after the
+document changed, and a later independent ODT save/reopen. The connected Classic
+entry is only **Export Directly as EPUB**; the options-based **EPUB...** entry stays
+disabled until its native option/state contract is available. Arbitrary reader and
+layout fidelity, advanced EPUB options, target-identity TOCTOU after validation,
+remote output, encrypted/signed documents and power-loss atomicity remain
+**PARTIAL / NOT VERIFIED**.
+
 Embedded PNG insertion is a bounded application feature (`writer.insertImage`), not an
 image-management feature. The pinned [Writer handler](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx)
 and [SDI contract](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/sdi/svx.sdi)

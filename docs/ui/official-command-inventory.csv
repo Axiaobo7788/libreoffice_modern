@@ -29,7 +29,7 @@ menu,/.uno:PickList,22,menuitem,.uno:ExportTo,Export...,True,,not-implemented,sw
 menu,/.uno:PickList/.uno:ExportAsMenu,0,menuitem,.uno:ExportToPDF,Export as PDF,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportToPDF""}"
 menu,/.uno:PickList/.uno:ExportAsMenu,1,menuitem,.uno:ExportDirectToPDF,Export Directly as PDF,True,file.exportPdf,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportDirectToPDF"", ""style"": ""text""}"
 menu,/.uno:PickList/.uno:ExportAsMenu,2,menuitem,.uno:ExportToEPUB,EPUB,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportToEPUB""}"
-menu,/.uno:PickList/.uno:ExportAsMenu,3,menuitem,.uno:ExportDirectToEPUB,EPUB,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportDirectToEPUB"", ""style"": ""text""}"
+menu,/.uno:PickList/.uno:ExportAsMenu,3,menuitem,.uno:ExportDirectToEPUB,EPUB,True,file.exportEpub,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportDirectToEPUB"", ""style"": ""text""}"
 menu,/.uno:PickList,23,menu,.uno:ExportAsMenu,Export As,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExportAsMenu""}"
 menu,/.uno:PickList/.uno:SendToMenu,0,menuitem,.uno:SendMail,Email,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SendMail""}"
 menu,/.uno:PickList/.uno:SendToMenu,1,menuitem,.uno:SendMailDocAsOOo,Email as OpenDocument Text...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SendMailDocAsOOo"", ""style"": ""text""}"
@@ -671,7 +671,7 @@ standard,,9,toolbaritem,.uno:EditDoc,Edit Mode,False,,not-implemented,sw/uiconfi
 standard,,10,toolbaritem,.uno:ReadOnlyDoc,Read Only Mode,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ReadOnlyDoc"", ""visible"": ""false""}"
 standard,,11,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,12,toolbaritem,.uno:ExportDirectToPDF,Export Directly as PDF,True,file.exportPdf,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ExportDirectToPDF""}"
-standard,,13,toolbaritem,.uno:ExportDirectToEPUB,EPUB,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ExportDirectToEPUB"", ""visible"": ""false""}"
+standard,,13,toolbaritem,.uno:ExportDirectToEPUB,EPUB,False,file.exportEpub,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ExportDirectToEPUB"", ""visible"": ""false""}"
 standard,,14,toolbaritem,.uno:Print,Print...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Print""}"
 standard,,15,toolbaritem,.uno:PrintDefault,Print Directly,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:PrintDefault"", ""visible"": ""false""}"
 standard,,16,toolbaritem,.uno:PrintPreview,Print Preview,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:PrintPreview""}"

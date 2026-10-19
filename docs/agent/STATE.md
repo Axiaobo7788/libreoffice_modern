@@ -22,7 +22,30 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 当前身份与仓库健康
 
-最新验证应用 source：`70120369d16c749f0ae120452083f4033a6eff98`；产品实现 source：
+最新验证应用 source：`6adbeb24800f4927706184bff41960978f142c17`；产品实现 source 同为
+`6adbeb24800f4927706184bff41960978f142c17`。当前新增能力是 Writer direct EPUB export bounded v1：
+官方 File > Export As 中 `.uno:ExportDirectToEPUB` 只作为 typed API 身份，应用与 helper 通过独立
+`ExportEpub` / `ExportedEpub` 协议、current epoch/type/target fence 和 non-owning `saveAs(..., "epub")`
+导出；原 `.uno:ExportToEPUB` options 入口保持 disabled，Standard toolbar 的同一直接入口继续遵守官方
+`visible=false`。真实 EPUB 必须通过 first/uncompressed `mimetype`、container、EPUB 3 OPF 和 XHTML
+package oracle；导出前后 current URL/title、dirty/edit generation、Save acknowledgement 与 Undo/Redo
+不变，随后独立 ODT 保存重开也通过。
+
+exact-source 私有 DBus/virtual KWin/Fcitx 注册强门禁 **25/26**（1658.09s）：25 个非 Design Lab suite
+全部通过，Architecture Runtime **PASS**（103.08s）、Writer Formatting **PASS**（906.23s），唯一失败是
+长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready selected-file。共享桌面原始门禁 **24/26** 还保留该
+失败及 synthetic IME newline / Fcitx second-preedit 丢失；后二者在私有会话消失，故不能归因于 EPUB。
+排除且仅排除已登记 Save As 单函数的 exact DPR1/DPR2 各 **151/151**、各 701 PNG；DPR2 复现既有
+`DelegateModel::cancel`，两档还保留 runtime libcurl 与 7/12 个 incubation cleanup warning，不宣称
+warning-free。六张 EPUB 代表图已实际检查无裁剪/溢出；English shell 下原生文件选择器仍随 host Chinese
+locale，是 mixed-toolkit locale qualification。最新验证记录：
+`.local/epub-export-preflight-2026-10-19/verification.json`（SHA256
+`c99c3d7e53b0905339c187a642e65a7ef9fa36993e969f8e1a09804e802be9ad`）。advanced options、任意 reader
+fidelity、输出 TOCTOU、remote/encrypted/signed/power-loss 与 Human Classic 视觉验收继续
+**PARTIAL / NOT VERIFIED**；固定 Reviewer 为 **REVIEW_PENDING**，远端 exact-head CI 在 push 前
+**NOT RUN**。
+
+上一验证应用 source：`70120369d16c749f0ae120452083f4033a6eff98`；产品实现 source：
 `c0c10600dd4ce7c796456465a61a36f9e45447c1`；helper 生命周期安全提交仍为
 `ed3927d761f3bca7b767942e83e1ee5e91125edc`。当前新增能力是 Writer Document Properties
 Description / Keywords bounded v1：原 File > Properties 入口只通过 typed API 打开固定 25.8.3.2
@@ -41,7 +64,7 @@ English/zh_CN 与 readonly。exact-source 完整 DPR2 又以 **150/151**、696 c
 runtime 的无效定向运行、cached EditDoc race 和并发 gate 的一次 TOC initial-ready 失败均保留为 negative
 evidence，不宣称 warning-free。
 
-最新验证记录：
+上一验证记录：
 `.local/document-properties-feature-2026-10-19/exact-7012036/verification.json`（SHA256
 `eac4f1fbfc39b44684b9b50387f1b4addd482ab412be7e5287058be305f560a2`）。Title/Subject/custom properties、
 完整原生 tabs、任意 metadata 和 Classic pixel parity 继续 **PARTIAL / PARKED / NOT RUN**；远端
@@ -483,12 +506,20 @@ stale/late、helper kill/restart、保存重叠保护、原 Classic mouse/keyboa
 完整 tabs/custom properties 与 Title/Subject 写入没有公开可靠 contract，因此留作 PARTIAL/PARKED，不用 70→95
 边界阻塞新的 0→70 能力。
 
-**当前 Active Milestone：Writer portable publishing becomes genuinely usable（direct EPUB export contract
-preflight READY）。** 重新比较独立 READY 后，官方 File > Export As > EPUB 的 0→70 用户能力高于继续扩展
-bounded metadata。下一项先固定 25.8.3.2 `.uno:ExportDirectToEPUB` / LOK store contract、实际 EPUB package、
-当前 document identity、dirty/history、readonly、alias、timeout/helper 与原 Classic 入口；优先复用已验证的
-non-owning PDF/Save a Copy request/epoch/output safety。不得把扩展名改写、未校验 ZIP 或 fixture 文件冒充
-Writer export；若 pinned runtime 不提供可靠 store contract，则精确 PARKED 后重新排序。
+**刚完成 Milestone：Writer portable publishing becomes genuinely usable（bounded direct PDF / EPUB machine
+v1 DONE；完整 publishing PARTIAL）。** source `6adbeb2` 在既有 default PDF 基础上闭合 direct EPUB 的
+non-owning identity/dirty/history、共享 portable-export kind fence、readonly、alias、stale/late、timeout、
+helper restart、实际 package oracle 与原 Classic menu/palette。options-based PDF/EPUB、高级 filter、任意
+fidelity、remote、TOCTOU、签名/加密和 power-loss atomicity 仍按事实保持 PARTIAL/NOT VERIFIED；不以
+70→95 边界阻塞新能力。该 Product Batch 的固定 Reviewer 为 **REVIEW_PENDING**，机器验收不依赖其意见。
+
+**当前 Active Milestone：Writer document session refresh becomes genuinely usable（official Reload typed
+contract preflight READY）。** 官方 File 菜单 `.uno:Reload` 是当前最高价值独立 0→70 候选。下一项先用固定
+25.8.3.2 Sfx source 与 manifest-bound runtime 核对 raw API 是否会绕过 dirty prompt、LOK document pointer
+在异步 model replacement 后是否仍安全、clean/dirty/readonly/disk-change/load-failure/helper 生命周期与
+current epoch/title/selection/history 的真实行为。不得直接把 raw `.uno:Reload` 暴露给 UI：官方 handler 对
+API 调用不会显示 VCL discard prompt，且内部替换完整 object shell；若 public LOK 不能提供安全、可确认的
+document replacement，就精确 PARKED 并重新选择，不用 fixture 或 `open()` 的表面复用冒充事务性 reload。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1086,4 +1117,10 @@ selection 的 first-key/first-column bounded v1，完整 Advanced Sort 保持 DE
 document statistics bounded common machine v1 已达到出口。Accessibility Check 随后因 public LOK 不暴露
 真实 issue catalogue/checked/count 进入 PARKED；Document Properties 又以产品 source `c0c1060` 闭合
 Description / Keywords bounded v1，完整 metadata 保持 PARTIAL。当前不存在依赖 Human/device/Reviewer 的
-全局停止理由；下一最高 machine-actionable READY 是官方 direct EPUB export contract preflight。
+全局停止理由。direct EPUB export 又以 source `6adbeb2` 闭合 non-owning identity、dirty/history、
+readonly/stale/helper/timeout、真实 package oracle 与原 Classic 入口；portable publishing bounded machine
+v1 达到出口。当前三个主要产品瓶颈仍是 public LOK 对多个高价值 native workflow 的状态／生命周期缺口、
+长期 Save As picker Human 边界，以及完整 Classic 的 Human 视觉验收；它们都不阻塞独立 investigation。
+重新比较 machine-actionable READY 后，下一项是官方 File > Reload typed contract preflight，先验证 raw API
+异步 object-shell replacement、dirty prompt bypass 与 LOK document pointer 安全，再决定是否存在可实现的
+最小事务性 reload，不能用普通 `open()` 表面复用掩盖 load-failure 数据安全边界。
