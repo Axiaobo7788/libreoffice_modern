@@ -1175,7 +1175,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-            m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled =
+            m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled =
                 m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
             const auto bookmarkIntent = m_bookmarkState->insertionIntent;
@@ -4445,7 +4445,7 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-  m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_footnoteEnabled =
+  m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_footnoteEnabled =
       m_endnoteEnabled = m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
@@ -5288,6 +5288,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertLinebreak") {
     if (args.isEmpty()) insertLineBreak(m_epoch);
     else { m_error = "Line break does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertColumnBreak") {
+    if (args.isEmpty()) insertColumnBreak(m_epoch);
+    else { m_error = "Column break does not accept unverified arguments"; emit changed(); }
     return;
   }
   if (uno == ".uno:InsertPageNumberField") {
@@ -7726,6 +7731,9 @@ bool DocumentSession::insertFootnote(quint64 expectedEpoch) {
 bool DocumentSession::insertLineBreak(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertLinebreak", expectedEpoch);
 }
+bool DocumentSession::insertColumnBreak(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertColumnBreak", expectedEpoch);
+}
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
 }
@@ -8431,6 +8439,7 @@ bool DocumentSession::startRedlineDecision(
 bool DocumentSession::insertAutomaticContent(const QString &uno,
                                              quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertLinebreak" ? lineBreakAvailable()
+      : uno == ".uno:InsertColumnBreak" ? columnBreakAvailable()
       : uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
       : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertDateField" ? fixedDateFieldAvailable()
@@ -9099,6 +9108,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       }
     }
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertColumnBreak") { m_columnBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertDateField") { m_fixedDateFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

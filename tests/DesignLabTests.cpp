@@ -6139,6 +6139,59 @@ private slots:
     if(activation==1){session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY(action->enabled);openLineBreakMenu(entry);auto *chrome=findItem("classicChrome");QVERIFY(chrome);const auto old=triggered.size();QVariantMap item{{"registryId",action->id},{"uno",action->uno}};QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,QVariant(item))));session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QCOMPARE(triggered.size(),old);QVERIFY(!session->dirty());}
     QCOMPARE(bytes(source),original);
   }
+  void classicColumnBreakWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
+    QTest::newRow("menu-mouse") << QString("menu-mouse") << 0;
+    QTest::newRow("menu-return") << QString("menu-return") << 1;
+    QTest::newRow("ctrl-shift-return") << QString("shortcut") << 2;
+  }
+  void classicColumnBreakWorkflow() {
+    QFETCH(QString,mode); QFETCH(int,activation);
+    configure(0,activation,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI columnbreak "+mode,source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object().value("commandName")==uno)return true;return false;};
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("columnbreak-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    const auto openColumnBreakMenu=[&](QQuickItem *&entry){
+      pressRenderedButton(findItem("classic-menu-3"));auto *chrome=findItem("classicChrome");auto *list=findItem("classicMenuEntries");QVERIFY(chrome&&list);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Insert"));
+      int more=-1;const auto insertItems=scriptVariant(chrome->property("currentItems")).toList();
+      for(int i=0;i<insertItems.size();++i)if(insertItems[i].toMap().value("uno").toString()==".uno:BreaksMenu"){more=i;break;}
+      QVERIFY(more>=0);list->setProperty("currentIndex",more);list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("More Breaks"));list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",1);
+      QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>())&&entry->objectName()=="classic-menu-entry-writer.columnBreak"&&entry->isVisible());
+    };
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    auto *action=commands->get("writer.columnBreak");QVERIFY(action&&!action->checkable&&!action->requiresValue);QCOMPARE(action->shortcut,QString("Ctrl+Shift+Return"));
+    QTRY_VERIFY(action->enabled&&session->columnBreakAvailable()&&session->cursorPosition()==10&&session->surroundingText()==QStringLiteral("Beta 字体测试。"));
+    QStringList snapshots;const auto savePhase=[&](const QString &phase){const auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());const auto path=prefix+" "+phase+".odt";QVERIFY(QFile::copy(target,path));snapshots.append(path);if(const auto evidence=qEnvironmentVariable("LM_FORMATTING_EVIDENCE");!evidence.isEmpty()){QVERIFY(QDir().mkpath(evidence));QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));}};
+    savePhase("baseline");QQuickItem *entry=nullptr;openColumnBreakMenu(entry);auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Insert Column Break"));QVERIFY(!accessible->state().disabled&&!accessible->state().checkable);capture("classic-columnbreak-control-"+mode);
+    const auto count=results.size(),activated=triggered.size();
+    if(activation==0)pressRenderedButton(entry);else if(activation==1){auto *list=findItem("classicMenuEntries");list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);}else{QTest::keyClick(window,Qt::Key_Escape);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return,Qt::ControlModifier|Qt::ShiftModifier);}
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,count),10000);QCOMPARE(triggered.size(),activated+1);QCOMPARE(triggered.last()[0].toString(),action->id);
+    QTRY_VERIFY(document->hasActiveFocus());QTRY_VERIFY(session->dirty()&&!session->dirtyStateUnknown());capture("classic-columnbreak-applied-"+mode);savePhase("applied");
+    auto n=results.size();QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);QTRY_VERIFY(receipt(".uno:Undo",n));savePhase("undo");
+    n=results.size();QTest::keyClick(window,Qt::Key_Y,Qt::ControlModifier);QTRY_VERIFY(receipt(".uno:Redo",n));savePhase("redo");
+    session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(!session->dirty());savePhase("reopened");
+    QProcess oracle;QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_column_break.py")};args.append(snapshots);oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),args);QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+    const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",snapshots.first(),readonly});QVERIFY(copy.waitForFinished(10000)&&copy.exitCode()==0);const auto roBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready()&&session->readOnly(),20000);QVERIFY(!action->enabled&&!session->columnBreakAvailable());openColumnBreakMenu(entry);accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible&&accessible->state().disabled);capture("classic-columnbreak-readonly-"+mode);
+    n=results.size();const auto oldTriggers=triggered.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QTest::keyClick(window,Qt::Key_Escape);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return,Qt::ControlModifier|Qt::ShiftModifier);QCOMPARE(results.size(),n);QCOMPARE(triggered.size(),oldTriggers+1);QCOMPARE(triggered.last()[0].toString(),action->id);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);
+    if(activation==1){session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY(action->enabled);openColumnBreakMenu(entry);auto *chrome=findItem("classicChrome");QVERIFY(chrome);const auto old=triggered.size();QVariantMap item{{"registryId",action->id},{"uno",action->uno}};QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,QVariant(item))));session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QCOMPARE(triggered.size(),old);QVERIFY(!session->dirty());}
+    QCOMPARE(bytes(source),original);
+  }
   void classicPageBreakWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<int>("activation");
     QTest::newRow("toolbar-mouse") << QString("toolbar") << 0;

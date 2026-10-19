@@ -2447,6 +2447,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           c->engine->m_nativeParagraphStyleObserved ? value : QString();
     }
     if (split > 0 && (uno == ".uno:InsertLinebreak" ||
+                      uno == ".uno:InsertColumnBreak" ||
                       uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
                       uno == ".uno:InsertDateField" ||
@@ -3548,6 +3549,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     invalidateTableTextContext();
   }
   if (uno == ".uno:InsertLinebreak" ||
+      uno == ".uno:InsertColumnBreak" ||
       uno == ".uno:InsertPageNumberField" ||
       uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
       uno == ".uno:InsertFootnote" ||
@@ -3600,23 +3602,30 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (auto *d = m_document.get())
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
-                              uno != ".uno:InsertLinebreak");
-  if (uno == ".uno:InsertLinebreak" && m_noteIntent && m_document) {
+                              uno != ".uno:InsertLinebreak" &&
+                                  uno != ".uno:InsertColumnBreak");
+  if ((uno == ".uno:InsertLinebreak" ||
+       uno == ".uno:InsertColumnBreak") &&
+      m_noteIntent && m_document) {
     const auto epoch = m_epoch;
     const auto pendingIntent = m_noteIntent;
     enqueue([this, epoch, pendingIntent] {
       if (m_epoch == epoch && m_noteIntent == pendingIntent &&
-          m_pendingNoteCommand == ".uno:InsertLinebreak")
-        finishLineBreak();
+          (m_pendingNoteCommand == ".uno:InsertLinebreak" ||
+           m_pendingNoteCommand == ".uno:InsertColumnBreak"))
+        finishManualBreak();
     });
   }
 }
-void LibreOfficeWorker::finishLineBreak() {
-  if (!m_noteIntent || m_pendingNoteCommand != ".uno:InsertLinebreak" ||
+void LibreOfficeWorker::finishManualBreak() {
+  if (!m_noteIntent ||
+      (m_pendingNoteCommand != ".uno:InsertLinebreak" &&
+       m_pendingNoteCommand != ".uno:InsertColumnBreak") ||
       !m_document)
     return;
   const auto epoch = m_epoch;
   const auto intent = m_noteIntent;
+  const auto command = m_pendingNoteCommand;
   const int undoAfter = historyCount(false);
   const int redoAfter = historyCount(true);
   const int cursorAfter =
@@ -3632,11 +3641,13 @@ void LibreOfficeWorker::finishLineBreak() {
                   : nullptr;
   const QByteArray paragraphAfter(raw ? raw : "");
   free(raw);
-  const bool inserted = m_noteUndoBefore >= 0 &&
+  const bool historyInserted = m_noteUndoBefore >= 0 &&
       undoAfter == m_noteUndoBefore + 1 && redoAfter == 0 &&
-      cursorAfter == m_noteCursorBefore + 1 &&
-      selectionAfter == m_noteSelectionBefore &&
-      !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore;
+      selectionAfter == m_noteSelectionBefore;
+  const bool inserted = historyInserted &&
+      (command == ".uno:InsertColumnBreak" ||
+       (cursorAfter == m_noteCursorBefore + 1 &&
+        !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore));
   const bool unchanged = m_noteUndoBefore >= 0 &&
       undoAfter == m_noteUndoBefore &&
       cursorAfter == m_noteCursorBefore &&
@@ -3652,10 +3663,11 @@ void LibreOfficeWorker::finishLineBreak() {
   if (unchanged) {
     emit editUnchanged(
         epoch, intent,
-        "LibreOffice rejected manual line break insertion without changing the document");
+        QString("LibreOffice rejected %1 without changing the document")
+            .arg(command));
     return;
   }
-  const QJsonObject result{{"commandName", ".uno:InsertLinebreak"},
+  const QJsonObject result{{"commandName", command},
                            {"success", true}, {"wasModified", true}};
   emit callback(epoch, LOK_CALLBACK_UNO_COMMAND_RESULT,
                 QJsonDocument(result).toJson(QJsonDocument::Compact));

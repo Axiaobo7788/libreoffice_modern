@@ -183,6 +183,7 @@ class FormattingTests : public QObject {
   void verifyNoteCrashRecovery(const QString &uno) {
     open("mixed script formatting.odt"); key(1028 | 0x2000);
     QTRY_VERIFY(session->lineBreakAvailable() &&
+                session->columnBreakAvailable() &&
                 session->pageNumberFieldAvailable() &&
                 session->pageCountFieldAvailable() &&
                 session->fixedDateFieldAvailable() &&
@@ -193,6 +194,8 @@ class FormattingTests : public QObject {
     auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
     const auto insert = [&] { return uno == ".uno:InsertLinebreak"
         ? session->insertLineBreak(session->documentEpoch())
+        : uno == ".uno:InsertColumnBreak"
+        ? session->insertColumnBreak(session->documentEpoch())
         : uno == ".uno:InsertPageNumberField"
         ? session->insertPageNumberField(session->documentEpoch())
         : uno == ".uno:InsertPageCountField"
@@ -209,6 +212,7 @@ class FormattingTests : public QObject {
     QVERIFY(session->dirty() && ::kill(firstPid, SIGKILL) == 0);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(), 10000);
     QVERIFY(!session->lineBreakAvailable() &&
+            !session->columnBreakAvailable() &&
             !session->pageNumberFieldAvailable() &&
             !session->pageCountFieldAvailable() &&
             !session->fixedDateFieldAvailable() &&
@@ -216,6 +220,7 @@ class FormattingTests : public QObject {
     QSignalSpy protectedClose(session.get(), &lm::DocumentSession::protectedAction);
     session->close(); QCOMPARE(protectedClose.size(), 1);
     const auto kind = uno == ".uno:InsertLinebreak" ? QString("line-break")
+        : uno == ".uno:InsertColumnBreak" ? QString("column-break")
         : uno == ".uno:InsertPageNumberField" ? QString("page-number")
         : uno == ".uno:InsertPageCountField" ? QString("page-count")
         : uno == ".uno:InsertDateField" ? QString("fixed-date")
@@ -224,6 +229,7 @@ class FormattingTests : public QObject {
     QVERIFY(QFile::copy(owned, recovered));
     session->open(QUrl::fromLocalFile(recovered), true); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QTRY_VERIFY(session->lineBreakAvailable() &&
+                session->columnBreakAvailable() &&
                 session->pageNumberFieldAvailable() &&
                 session->pageCountFieldAvailable() &&
                 session->fixedDateFieldAvailable() &&
@@ -4547,6 +4553,176 @@ private slots:
   }
   void lineBreakCrashRecovery() {
     verifyNoteCrashRecovery(".uno:InsertLinebreak");
+  }
+  void columnBreakNativeGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/column-break-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy callbacks(&native, &lm::LibreOfficeEngine::callback);
+    QSignalSpy context(&native, &lm::LibreOfficeEngine::textContext);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = fixtures.filePath("mixed script formatting.odt");
+    native.open(source, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
+    const auto enabled = [&] {
+      for (const auto &row : callbacks)
+        if (row[1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+            row[2].toByteArray() == ".uno:InsertColumnBreak=enabled")
+          return true;
+      return false;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(enabled(), 10000);
+    const auto current = [&] {
+      const auto row = context.last();
+      return qMakePair(QJsonDocument::fromJson(row[1].toByteArray())
+                           .object().value("content").toString(),
+                       row[2].toInt());
+    };
+    auto value = current();
+    native.command(".uno:InsertColumnBreak", {}, 991);
+    QTRY_COMPARE(unchanged.size(), 1);
+    native.command(".uno:InsertColumnBreak",
+                   R"({"Kind":{"type":"short","value":2}})", 992);
+    QTRY_COMPARE(unchanged.size(), 2);
+    native.insertAutomaticContent(".uno:InsertColumnBreak", value.first,
+                                  value.second, 76, 993);
+    QTRY_COMPARE(unchanged.size(), 3);
+    native.insertAutomaticContent(".uno:InsertColumnBreak",
+                                  value.first + "stale", value.second, 77,
+                                  994);
+    QTRY_COMPARE(unchanged.size(), 4);
+    native.insertAutomaticContent(".uno:InsertColumnBreak", value.first,
+                                  value.second + 1, 77, 995);
+    QTRY_COMPARE(unchanged.size(), 5);
+    context.clear();
+    native.open(fixtures.filePath("readonly mixed script.odt"), 90);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 2, 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
+    value = current();
+    native.insertAutomaticContent(".uno:InsertColumnBreak", value.first,
+                                  value.second, 90, 996);
+    QTRY_COMPARE(unchanged.size(), 6);
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
+  void columnBreakWorkflow() {
+    open("mixed script formatting.odt");
+    key(1029 | 0x2000); // Ctrl+End: controlled body insertion point.
+    const auto source = owned;
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+    QVERIFY(!sourceBytes.isEmpty());
+    auto *action = commands->get("writer.columnBreak");
+    QVERIFY(action && !action->checkable && !action->requiresValue);
+    QCOMPARE(action->uno, QStringLiteral(".uno:InsertColumnBreak"));
+    QCOMPARE(action->shortcut, QStringLiteral("Ctrl+Shift+Return"));
+    QTRY_VERIFY(action->enabled && session->columnBreakAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto target = work.path() + "/column-break workflow 中文.odt";
+    session->saveAs(QUrl::fromLocalFile(target), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    owned = target;
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/column-break-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+      if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+          !evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QVERIFY(QFile::copy(path, evidence + "/" + QFileInfo(path).fileName()));
+      }
+    };
+    savePhase("baseline");
+
+    session->command(action->uno,
+                     R"({"Kind":{"type":"short","value":2}})");
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->insertColumnBreak(session->documentEpoch() - 1));
+    QVERIFY(!session->dirty());
+    key(1026 | 0x1000); // Shift+Left: replacement is outside bounded v1.
+    QTRY_VERIFY(session->textSelectionValid());
+    QVERIFY(!session->columnBreakAvailable());
+    QVERIFY(!session->insertColumnBreak(session->documentEpoch()));
+    QVERIFY(!session->dirty());
+    key(1027);
+    QTRY_VERIFY(!session->textSelectionValid() &&
+                session->columnBreakAvailable());
+    const auto first = results.size();
+    QVERIFY(session->insertColumnBreak(session->documentEpoch()));
+    QVERIFY(!session->insertColumnBreak(session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > first, 10000);
+    const auto receipt =
+        QJsonDocument::fromJson(results.last()[0].toByteArray()).object();
+    QCOMPARE(receipt.value("commandName"), QJsonValue(action->uno));
+    QCOMPARE(receipt.value("success"), QJsonValue(true));
+    barrier();
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    savePhase("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    savePhase("undo");
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    savePhase("redo");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    savePhase("reopened");
+    QProcess oracle;
+    QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_column_break.py")};
+    args.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto readonly = work.path() + "/column-break readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    emit session->commandState(action->uno, "enabled");
+    QVERIFY(!action->enabled && !session->columnBreakAvailable());
+    QVERIFY(!session->insertColumnBreak(session->documentEpoch()));
+    session->command(action->uno);
+    barrier();
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    session->close(true);
+    QCOMPARE(bytes(source), sourceBytes);
+  }
+  void columnBreakCrashRecovery() {
+    verifyNoteCrashRecovery(".uno:InsertColumnBreak");
   }
   void pageBreakWorkflow_data() {
     QTest::addColumn<QString>("position");

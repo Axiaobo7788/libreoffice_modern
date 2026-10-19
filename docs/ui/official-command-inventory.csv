@@ -185,7 +185,7 @@ menu,/.uno:ViewMenu,32,menu,.uno:ZoomMenu,Zoom,True,,structural-reference,sw/uic
 menu,,2,menu,.uno:ViewMenu,View,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewMenu""}"
 menu,/.uno:InsertMenu,0,menuitem,.uno:InsertPagebreak,Page Break,True,writer.pageBreak,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertPagebreak""}"
 menu,/.uno:InsertMenu/.uno:BreaksMenu,0,menuitem,.uno:InsertLinebreak,Insert Manual Row Break,True,writer.lineBreak,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertLinebreak""}"
-menu,/.uno:InsertMenu/.uno:BreaksMenu,1,menuitem,.uno:InsertColumnBreak,Insert Column Break,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertColumnBreak""}"
+menu,/.uno:InsertMenu/.uno:BreaksMenu,1,menuitem,.uno:InsertColumnBreak,Insert Column Break,True,writer.columnBreak,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertColumnBreak""}"
 menu,/.uno:InsertMenu/.uno:BreaksMenu,2,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu/.uno:BreaksMenu,3,menuitem,.uno:InsertBreak,Manual Break...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertBreak""}"
 menu,/.uno:InsertMenu,1,menu,.uno:BreaksMenu,More Breaks,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BreaksMenu""}"

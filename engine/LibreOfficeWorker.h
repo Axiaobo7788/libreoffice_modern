@@ -821,7 +821,7 @@ private:
   static void onCallback(int type, const char *payload, void *context);
   int historyCount(bool redo = false) const;
   QByteArray paragraphSnapshot() const;
-  void finishLineBreak();
+  void finishManualBreak();
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
   void invalidateTableTextContext();
   void runLoop();

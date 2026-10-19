@@ -1043,8 +1043,8 @@ private slots:
     const auto originalCommands = commands->rowCount();
     const auto originalShortcuts = commands->shortcutCount();
     // Existing 20, plus the verified Classic Go to Page, Hyperlink,
-    // Formatting Marks, and manual Line Break entries.
-    QCOMPARE(originalShortcuts, 24);
+    // Formatting Marks, manual Line Break, and Column Break entries.
+    QCOMPARE(originalShortcuts, 25);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
              QString("Ctrl+K"));
@@ -1052,6 +1052,8 @@ private slots:
              QString("Ctrl+F10"));
     QCOMPARE(commands->get("writer.lineBreak")->shortcut,
              QString("Shift+Return"));
+    QCOMPARE(commands->get("writer.columnBreak")->shortcut,
+             QString("Ctrl+Shift+Return"));
     QSignalSpy hyperlinkRequests(commands.get(),
                                  &lm::CommandRegistry::insertHyperlinkRequested);
     QKeyEvent hyperlinkKey(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);

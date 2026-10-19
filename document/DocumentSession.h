@@ -492,6 +492,7 @@ public:
   // true means queued edit intent; actual mutation is observed in native callbacks.
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertLineBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertColumnBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFixedDateField(quint64 expectedEpoch);
@@ -585,6 +586,7 @@ public:
   // The typed worker therefore revalidates the native writable A11y cursor,
   // selection and history boundary before dispatch.
   bool lineBreakAvailable() const { return !m_notePending && imageInsertionAvailable(); }
+  bool columnBreakAvailable() const { return m_columnBreakEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool fixedDateFieldAvailable() const { return m_fixedDateFieldEnabled && !m_notePending && imageInsertionAvailable(); }
@@ -1312,7 +1314,8 @@ private:
   bool m_documentInsertionBlocked = false;
   bool m_pageBreakEnabled = false, m_pageBreakPending = false;
   quint64 m_pendingPageBreakIntent = 0;
-  bool m_pageNumberFieldEnabled = false, m_pageCountFieldEnabled = false,
+  bool m_columnBreakEnabled = false, m_pageNumberFieldEnabled = false,
+       m_pageCountFieldEnabled = false,
        m_fixedDateFieldEnabled = false,
        m_footnoteEnabled = false,
        m_endnoteEnabled = false, m_notePending = false;
