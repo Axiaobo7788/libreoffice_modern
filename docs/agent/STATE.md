@@ -12,13 +12,34 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `8377a97419847fcc90c1048d4b7a759a4faa38c3` |
+| origin/main | `34c1285a273a4171e2b650475faed0d086df41d3` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最近 bounded maintenance — native Fcitx 隔离
+
+**VERIFIED。** 实现 source `2f67f3081a5e13b941cd4b2160f2d6383349abd5` 将真实 Fcitx
+integration 从普通 host session 移入测试拥有的 private D-Bus、XDG/HOME、LibreOffice profile、
+virtual KWin socket 与显式 `fcitx5 -D`；CTest 注册入口自动调用 launcher，C++ 在首次
+`SetCurrentIM` 前独立验证 manifest token、UID、PID/start time、进程环境、Wayland socket 和三个
+D-Bus service owner。缺 manifest、仅 marker、foreign PID/runtime/bus 均 fail closed；
+`RESOURCE_LOCK` 只承担并发互斥，不再冒充桌面隔离。
+
+exact-source fail-closed safety **7/7**、真实 native Fcitx **3/3**、synthetic input **11/11**。
+真实运行完成拼音 candidate/preedit/commit、表格跨 cell、保存重开与删除后继续输入；private original
+IM 在正常退出前已验证恢复。host Fcitx owner `:1.11932` / PID `2202042` / IM `pinyin` 在最终运行
+前后不变；普通 child failure、timeout、child `SIGKILL` 与 wrapper `SIGTERM` 四条 fault path 也都只
+回收 manifest 记录的 owned process、删除临时 root，并保持 host observation 不变。没有使用
+`pkill` / `killall`。验证索引：`.local/fcitx-isolation-maintenance/exact-2f67f30/verification.json`
+（SHA256 `9cf5d47d054a0be41a9731b2645a7bf3346aa30652bcdc442dab950865cb6568`）。
+完整 Writer / Design Lab 产品回归本 maintenance **NOT RUN**，因为生产文档语义、命令和 QML 未改；
+下方最新验证应用 source 仍保持 `6adbeb2`。exact-head hosted Static quality 在 push 前 **NOT RUN**。
+这是 bounded developer-safety maintenance；Active Milestone 仍为 Writer document session refresh，
+下一 READY 仍是官方 File > Reload typed-contract preflight。Save As 与 Reviewer 边界保持原状态。
 
 ## 当前身份与仓库健康
 
