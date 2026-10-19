@@ -3453,6 +3453,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Reload requires a typed document replacement API");
     return;
   }
+  if (uno == ".uno:Repeat") {
+    emit editUnchanged(m_epoch, intent,
+                       "Repeat requires an observable native repeat target");
+    return;
+  }
   if (uno == ".uno:FormatPaintbrush") {
     emit editUnchanged(m_epoch, intent,
                        "Clone Formatting requires the typed state API");

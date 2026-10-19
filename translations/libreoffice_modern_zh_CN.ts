@@ -1993,6 +1993,11 @@
         <translation>重新加载需要类型安全的文档替换 API；原始命令分发不可用</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="5212"/>
+        <source>Repeat requires an observable native repeat target; raw dispatch is unavailable</source>
+        <translation>重复操作需要可观察的原生重复目标；原始命令分发不可用</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="8647"/>
         <source>Wait for the current document action to finish before saving a copy</source>
         <translation>请等待当前文档操作完成后再保存副本</translation>

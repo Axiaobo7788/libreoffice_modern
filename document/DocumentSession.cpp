@@ -5208,6 +5208,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:Repeat") {
+    m_error = tr(
+        "Repeat requires an observable native repeat target; raw dispatch is unavailable");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:ExportToPDF" || uno == ".uno:ExportDirectToPDF" ||
       uno == ".uno:ExportToEPUB" || uno == ".uno:ExportDirectToEPUB") {
     m_error = tr(

@@ -354,6 +354,71 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
     QVERIFY(shutdown.last()[0].toBool());
   }
+  void repeatRawDispatchRejected() {
+    open("mixed script formatting.odt");
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto epoch = session->documentEpoch();
+    const auto pid = session->engineProcessId();
+
+    session->command(".uno:Repeat");
+    QVERIFY(session->ready());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->engineProcessId(), pid);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(session->error().contains("observable native repeat target"));
+    QCOMPARE(results.size(), 0);
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+
+    key(1028 | 0x2000); // Ctrl+End.
+    session->paste("R");
+    barrier();
+    const auto afterEdit = session->surroundingText();
+    QVERIFY(afterEdit.contains("R"));
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+
+    session->command(".uno:Repeat");
+    QVERIFY(session->ready() && session->dirty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->engineProcessId(), pid);
+    QVERIFY(session->error().contains("observable native repeat target"));
+    QCOMPARE(results.size(), 0);
+    barrier();
+    QCOMPARE(session->surroundingText(), afterEdit);
+
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QVERIFY(session->surroundingText() != afterEdit);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QCOMPARE(session->surroundingText(), afterEdit);
+
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QVERIFY(session->ready() && !session->dirty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/repeat-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    native.open(owned, 78);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    native.command(".uno:Repeat", {}, 992);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(78));
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(992));
+    QVERIFY(unchanged.last()[2].toString().contains(
+        "observable native repeat target"));
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
   void pasteUnformattedWorkflow() {
     open("mixed script formatting.odt");
     auto *action = commands->get("edit.pasteUnformatted");
