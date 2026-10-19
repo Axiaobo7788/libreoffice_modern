@@ -20,9 +20,34 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最近产品 checkpoint — Non-breaking Hyphen bounded v1
+
+最新验证应用 source：`d5807bd88a8816056cd2f8dac9b3b8aaccb5c2a2`。**VERIFIED WITH KNOWN
+UNRELATED FAILURE。** Qt 现已连接官方 `Insert > Formatting Mark > Insert Non-breaking Hyphen`、
+`.uno:InsertHardHyphen` 与 `Ctrl+Shift+-`，并使用 typed argument-free API 限制为当前 epoch 的可写、
+折叠 ordinary text cursor。raw 参数、stale epoch/text/caret、selection replacement、readonly、重复 pending
+与 helper disconnect/restart 均 fail closed；pinned Core 的 raw receipt 即使修改成功仍为
+`success=false/wasModified=false`，因此 typed completion 由 native history、selection、caret 与 paragraph
+后置条件确认。LibreOffice A11y 会把 U+2011 显示为普通 `-`，精确字符身份只由保存后的 ODF oracle
+确认：baseline/undo 为 0，applied/redo/reopened 为 1。
+
+exact-source targeted Formatting **5/5**、完整 Formatting **135/135**、原 Classic mouse/Return/
+shortcut/focus/Accessible/readonly **5/5**（9 张 PNG、report 零 QML warning）、shortcut registry **3/3**，
+test-owned private GUI session 内 Shared Core Smoke **11/11**。registered strong gate **29/30**；完整
+Design Lab **164/165**，唯一失败均为既有 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。
+exact-source DPR2 排除且仅排除该项后 **164/164、739 captures**，report 零 QML warning；日志保留
+两个 `DelegateModel::cancel` 和 cleanup 16-item warning。
+Architecture Runtime、Foundation、isolated native Fcitx 与其余 suite 全部通过；16 个 private GUI run
+均记录 host Fcitx observation unchanged、owned root removed 且未使用 broad cleanup。targeted Design Lab
+teardown 的 1 个 incubation-item warning、第一次漏传 runtime 的 Validation 初始化失败和 raw preflight
+receipt/A11y 负证据均保留。最新验证记录：
+`.local/special-whitespace-hyphen-feature-2026-10-20/exact-d5807bd/verification.json`（SHA256
+`77d5887aad64c104741d97df81744709935929dfc3e00ac07d959df927e46ebe`）。selection replacement、
+table/protected/complex contexts 继续 **DEFERRED**；Soft Hyphen 与其余 formatting marks 保持独立契约。
+
 ## 最近产品 checkpoint — Non-breaking Space bounded v1
 
-最新验证应用 source：`4769f6a8299c46049df1d118b0a705290465aca0`。**VERIFIED WITH RETAINED
+历史验证应用 source：`4769f6a8299c46049df1d118b0a705290465aca0`。**VERIFIED WITH RETAINED
 NEGATIVE EVIDENCE。** Qt 现已连接官方 `Insert > Formatting Mark > Insert No-break Space`、
 `.uno:InsertNonBreakingSpace` 与 `Ctrl+Shift+Space`，通过 typed argument-free API 将普通正文折叠光标
 限制在当前 epoch/native context。raw 参数、stale epoch/text/caret、selection replacement、readonly、重复
@@ -43,7 +68,7 @@ warning。source privacy/i18n、handoff 68/68、validation planner 14/14、Merma
 
 第一次完整 Formatting 调用因漏传 `LM_LO_RUNTIME` 从首个 open 起失败，随后在失败继续路径崩溃；首次
 全 DPR1 又因未刷新 CMake 的 configure-time source identity 而报告旧 `1b1640e`；两者均作为
-INFRA-invalid 日志保留，未当作产品回归或 PASS。最新验证记录：
+INFRA-invalid 日志保留，未当作产品回归或 PASS。历史验证记录：
 `.local/special-whitespace-feature-2026-10-19/verification.json`（SHA256
 `4be648bcd7627788946f305de6329fb568fc9c6f79a00b5de2085e43ba294bc2`）。selection replacement、
 table/protected/complex contexts 继续 **DEFERRED**；其余 Formatting Mark 命令保持独立未实现入口。
@@ -688,12 +713,12 @@ ignored 索引 `.local/column-break-feature/exact-1b1640e/verification.json` SHA
 该 Milestone 最近为 Page、Line、Column 三种普通正文 break 增加了真实用户能力，未用 receipt 或 fixture
 冒充结果；继续深挖完整 dialog 的 90→95 收益低于下一项独立 0→70 Writer 能力。
 
-**当前 Active Milestone：Writer special whitespace becomes genuinely usable。** 第一项 Non-breaking
-Space 已由上方 source `4769f6a` 闭合 ordinary-body bounded v1；完整 special whitespace 仍为
-**PARTIAL**。下一最高 machine-actionable READY 是同一官方菜单的 **Insert Non-breaking Hyphen**：必须
-独立核对 `.uno:InsertHardHyphen`、`Ctrl+Shift+Minus`、pinned runtime receipt/A11y/history、U+2011 ODF、
-readonly/helper 与 Classic UI 契约，不能因其与 NBSP 名称相近就复用未经验证的成功判据。Soft Hyphen
-随后重新排序；selection/table/protected/complex contexts 保持高级边界，不阻塞新的 0→70 能力。
+**当前 Active Milestone：Writer special whitespace becomes genuinely usable。** Non-breaking Space
+与 Non-breaking Hyphen 已分别由 source `4769f6a` / `d5807bd` 闭合 ordinary-body bounded v1；完整
+special whitespace 仍为 **PARTIAL**。下一最高 machine-actionable READY 是同一官方菜单的
+**Insert Soft Hyphen**：必须独立核对 `.uno:InsertSoftHyphen`、官方快捷键、pinned runtime
+receipt/A11y/history、U+00AD ODF、readonly/helper 与 Classic UI 契约，不能把前两个命令的完成条件
+机械套用。selection/table/protected/complex contexts 保持高级边界，不阻塞新的 0→70 能力。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、

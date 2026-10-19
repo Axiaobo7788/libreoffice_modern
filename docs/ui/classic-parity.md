@@ -2412,3 +2412,25 @@ Accessible。exact-source Formatting **132/132**、Shared Core Smoke **11/11**�
 `DelegateModel::cancel` / cleanup engine-destruction warnings 继续保留为负证据。selection replacement、
 table/protected/complex contexts 继续
 **DEFERRED**；Non-breaking Hyphen、Soft Hyphen 等同菜单项必须独立验证，不由本工作流推定完成。
+
+### Insert > Formatting Mark > Non-breaking Hyphen — bounded v1（2026-10-20）
+
+官方 Writer 25.8.3.2 menu/accelerator/source 将该入口定义为 `.uno:InsertHardHyphen`、
+`Insert Non-breaking Hyphen`、`Ctrl+Shift+Minus`，Writer 最终插入 U+2011。当前 Qt 保留原
+`Insert > Formatting Mark` 第二项、命令面板与 `Ctrl+Shift+-` 身份，并使用 typed argument-free API；
+raw 参数、stale text/caret/epoch、selection replacement、readonly 与重复 pending 在 native mutation 前拒绝。
+
+pinned runtime 不发布该命令 state，raw receipt 即使真实修改也报告
+`success=false` / `wasModified=false`。应用只在 native Undo 增加、Redo 清空、selection identity 保持、
+caret 前进且 paragraph 变化后确认完成。LibreOffice A11y 会把 U+2011 归一化显示为普通 `-`，因此它只
+用于 context/caret 后置条件；精确字符身份由保存后的 ODF oracle 验证：baseline/undo 含 0 个 U+2011，
+applied/redo/reopened 精确含 1 个。
+
+产品 source `d5807bd88a8816056cd2f8dac9b3b8aaccb5c2a2` 的 exact-source Formatting **135/135**、
+Shared Core Smoke **11/11**、Classic targeted **5/5**（9 张 PNG、零 report QML warning）、shortcut
+registry **3/3**。registered strong gate **29/30**、完整 Design Lab **164/165**，唯一失败仍是既有
+Save As picker；exact-source DPR2 排除且仅排除该项后 **164/164、739 captures**，report 零 QML
+warning，isolated native Fcitx 与其余 suite 均通过且宿主 observation 不变。targeted teardown 的
+1 个 incubation warning、DPR2 的两个 `DelegateModel::cancel` / cleanup 16-item warning 与首次漏传
+runtime 的初始化失败继续保留。selection replacement、
+table/protected/complex contexts 为 **DEFERRED**；Soft Hyphen 与其余标记仍需独立契约。
