@@ -43,7 +43,7 @@ developer-safety maintenance；Save As 与 Reviewer 边界保持原状态。
 
 ## 最近产品安全 checkpoint — Reload preflight
 
-最新验证应用 source：`d0f69374474190b90535a32af5ef6196f186a039`。官方 25.8.3.2
+该次验证应用 source：`d0f69374474190b90535a32af5ef6196f186a039`。官方 25.8.3.2
 `SfxViewFrame::ExecReload_Impl` 在 API 调用中跳过交互式 dirty discard prompt、清除 modified 并替换
 `SfxObjectShell` / views；当前 public LOK 没有把该 replacement lifecycle、失败回滚或 document-wrapper
 失效作为可确认事务暴露。manifest-bound runtime 的 raw `.uno:Reload` 在 dirty 文档上无 command receipt，
@@ -56,12 +56,31 @@ epoch、helper PID、dirty/history；拒绝后 selection、保存与 helper shut
 **3/3**；注册强门禁 **27/28**（1614.03s），Writer Formatting **PASS**（891.90s）、Foundation
 Safety **PASS**（212.13s）、Architecture Runtime **PASS**（86.56s）、isolated native Fcitx
 **PASS**（22.04s）；唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready
-selected-file。DPR 截图矩阵因无 QML/布局/resource 改动 **NOT RUN**。最新验证记录：
+selected-file。DPR 截图矩阵因无 QML/布局/resource 改动 **NOT RUN**。该次验证记录：
 `.local/reload-preflight-2026-10-19/verification.json`（SHA256
 `ed5d74dbf0710767e1bc5f88630a0a25fa1204a62ca19cd9cd7ec24c377d1eb2`）。Reload 为
 **PARKED**；RESUME WHEN：public 25.8-compatible API 提供可确认的 document replacement、identity、
 dirty ownership、失败回滚与 stale-result contract。不能用 raw UNO、同 URL load、fixture 或临时 URL
 identity trick 冒充 Reload。
+
+## 最近产品安全 checkpoint — Repeat preflight
+
+最新验证应用 source：`b3f18b8ed6c43a1de065aed9ea52bd201f6614a5`。官方 25.8.3.2
+`SfxViewFrame::StateHistory_Impl` 仅在存在真实 `RepeatTarget`、repeat action count 且 `CanRepeat()` 时发布
+Repeat，并把具体 action comment 放入状态文字；`ExecHistory_Impl` 也直接对该 target 执行 Repeat。当前
+manifest-bound LOK 对 clean/no-history 与真实键入后的文档均未发布 `.uno:Repeat` state；键入后 raw
+Repeat 确实把正文从单个 `R` 变为两个 `R`，但 command receipt 仍为 `success=false`，一条 Undo 又只撤销
+第二个 `R`。因此 receipt、Undo label 或静态菜单均不能安全证明 availability / target identity。
+
+source `b3f18b8` 在 `DocumentSession` 与 worker 双层拒绝 raw `.uno:Repeat`，不创建假 typed API，也不启用
+原 Classic fixture。targeted guard **3/3**；Writer Formatting **126/126**（891.43s）、Foundation Safety
+**26/26**（210.61s）、注册强门禁 **27/28**（1610.70s），唯一失败仍是长期 `PARKED/HUMAN` 的 Save As
+picker；isolated native Fcitx 与 synthetic IME 均 PASS，宿主 Fcitx 只读观测前后不变。视觉验证因无
+QML/layout/resource 改动 **NOT RUN**。最新验证记录：
+`.local/repeat-preflight-2026-10-19/exact-b3f18b8/verification.json`（SHA256
+`c7855553403c67bc88f68187e59d8c367468299c3275f12384403652d0957a8b`）。Repeat 为
+**NOT IMPLEMENTED / PARKED**；RESUME WHEN：public 25.8-compatible LOK 发布可刷新、target-specific 的
+Repeat state，并允许独立确认 mutation/history/readonly。不能把 raw mutation 或 false receipt 包装成可用功能。
 
 ## 当前身份与仓库健康
 
@@ -556,13 +575,14 @@ helper restart、实际 package oracle 与原 Classic menu/palette。options-bas
 fidelity、remote、TOCTOU、签名/加密和 power-loss atomicity 仍按事实保持 PARTIAL/NOT VERIFIED；不以
 70→95 边界阻塞新能力。该 Product Batch 的固定 Reviewer 为 **REVIEW_PENDING**，机器验收不依赖其意见。
 
-**当前 Active Milestone：Writer repeat-last-action becomes genuinely usable（official Edit > Repeat
-typed-contract preflight READY）。** Reload 已按上方证据精确 PARKED。重新比较独立 0→70 能力后，
-最高 machine-actionable READY 是官方 Edit 菜单 order 2 的 `.uno:Repeat`：先用固定 25.8.3.2 source、
-manifest-bound runtime 与受控编辑/格式文档确认 command state、last-repeatable action identity、参数所有权、
-readonly、Undo/Redo、dirty、save/reopen、selection/context、helper restart 和 no-repeat/no-op 边界。不得从
-Undo label 或 UI 文本猜测 repeat target，也不得把按键 auto-repeat 当作 Writer command recurrence；若 public
-LOK 不能安全区分可重复 action 或不能确认 mutation，就精确 PARKED 后再次重排。
+**当前 Active Milestone：Writer recent-document access becomes genuinely usable（official File > Recent
+Documents bounded application contract preflight READY）。** Reload 与 Repeat 已按上方证据精确 PARKED。
+重新比较独立 0→70 能力后，最高 machine-actionable READY 是常用 File 工作流中尚完全缺失的 Recent
+Documents：先固定官方 25.8.3.2 菜单身份与行为边界，再审计现有 application/document lifecycle，决定
+Modern-owned history 的最小持久化契约。必须覆盖 canonical local identity、最近顺序与上限、重复打开、
+missing/moved file、dirty document open protection、readonly、symlink/alias、重启恢复、privacy/路径展示、
+clear-history 及原 Classic menu/focus/Accessible。不得读取或修改用户真实 LibreOffice profile，不把
+`.uno:RecentFileList` raw dispatch 或 fixture 冒充应用历史，也不把私人完整路径发布到 evidence。
 
 **上一 Milestone：Writer spelling assistance becomes genuinely usable（PARTIAL / PARKED）。**
 `.uno:SpellOnline` 的固定 25.8.3.2 源码和 native contract 已封闭：`Enable:boolean`、
@@ -1032,6 +1052,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Character Highlighting typed mutation | `.uno:CharBackColor` state 在 uniform/mixed selection 可观察，但官方 `CharBackColor.Color:long` 及三个兼容变体均无 mutation/dirty/history/ODF 变化；pinned/upstream LOK 暴露可复现 typed dispatch、Undo/Redo、readonly 与 save/reopen contract 时恢复 |
 | PARKED | Writer Print typed dispatch | 官方 `PrintOptions` 参数与 25.8.3.2 handler 已固定；两个受控 90 秒 LOK 调用均超时且无输出文件/打印队列任务；获得可重复完成回执的虚拟打印机或可靠 LOK file-print contract 时恢复 |
 | PARKED / HIGH document lifecycle | Writer Reload | official API path skips the dirty prompt and replaces the object shell; raw pinned-LOK dispatch wedges the dirty session, while a second same-URL load reuses cached content. Resume when public LOK exposes acknowledged document replacement, identity/dirty ownership, failure rollback and stale-result semantics; raw UNO and `open()` reuse remain prohibited |
+| PARKED | Writer Repeat last action | official state requires a real RepeatTarget, repeat count and CanRepeat; pinned LOK emits no `.uno:Repeat` state, while raw Repeat can mutate and still return `success=false`. Resume when public LOK exposes refreshable target-specific availability and independently confirmable mutation/history/readonly; raw dispatch is blocked at session and worker |
 | PARKED | Writer heading outline / Navigator | 固定源码与 pinned runtime 证明 public LOK 不支持实时 heading catalogue；`.uno:JumpToMark` 对两个真实 `name|outline` 目标均 `success=false` 且 caret/geometry 不移动。获得包含 text/level/stable identity 的 live catalogue 与可独立确认 caret/geometry 的稳定 native navigation contract 时恢复 |
 | PARKED / P0 native crash | Writer Page Style / orientation | 官方 Classic 入口是 `.uno:PageDialog`；pinned LOK 专用 `.uno:ToggleOrientation` 在第一个 writable 调用中于 `doc_postUnoCommand()` SIGSEGV，尚未到 Undo/readonly/save 阶段。pinned/upstream public LOK 不再在 tiled/headless Writer context 崩溃，并提供可验证 writable/readonly/history/save 契约，或出现受支持的 bounded PageDialog action transport 时恢复 |
 | DEFERRED P2 | Continue Numbering 精确 previous-list availability | Core 未发布 previous-list callback，单一列表中 Continue 也会增加 history；v1 只在 observed current list context 启用。获得权威 prior-list identity/availability state 时恢复精度工作 |

@@ -2313,3 +2313,21 @@ dirty/history 不变，selection、保存及 shutdown 仍可继续。targeted gu
 `ed5d74dbf0710767e1bc5f88630a0a25fa1204a62ca19cd9cd7ec24c377d1eb2`。Reload 入口继续
 **NOT IMPLEMENTED / PARKED**；获得受支持且可确认的 replacement lifecycle 前，不使用 raw UNO、同 URL
 load、fixture 或临时 URL identity trick 伪造功能。
+
+### Edit > Repeat typed contract preflight（2026-10-19）
+
+官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::StateHistory_Impl` 只有在当前 view shell 提供
+`RepeatTarget`、Undo manager 有 repeat action 且 `CanRepeat()` 成立时才发布 Repeat，状态文字还包含实际
+action comment；命令本身无参数且在 readonly 文档不可用。manifest-bound runtime 在 clean/no-history 和
+键入单个 `R` 后均未发布 `.uno:Repeat` state。raw Repeat 在后一个场景真实把正文变为两个 `R`，但 receipt
+仍为 `success=false`；一次 Undo 又只撤销第二个 `R`。因此不能从 raw receipt、Undo 可用性、Undo label 或
+固定菜单文字推断 Repeat target。
+
+产品 source `b3f18b8ed6c43a1de065aed9ea52bd201f6614a5` 只增加 fail-closed boundary：
+`DocumentSession` 与 worker 在 native mutation 前拒绝 raw `.uno:Repeat`，原 Classic entry 继续 disabled，
+没有伪造 typed API。targeted **3/3**、Writer Formatting **126/126**、Foundation Safety **26/26**；注册
+CTest **27/28** 的唯一失败为既有 Save As picker。visual validation 因无 QML/layout/resource 改动
+**NOT RUN**。ignored verification SHA256 为
+`c7855553403c67bc88f68187e59d8c367468299c3275f12384403652d0957a8b`。Repeat 为
+**NOT IMPLEMENTED / PARKED**；待 public LOK 暴露可刷新、target-specific 的 availability/state 以及可独立
+确认的 mutation/history/readonly 契约后恢复。
