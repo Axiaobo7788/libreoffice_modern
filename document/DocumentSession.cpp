@@ -312,6 +312,34 @@ QString DocumentSession::localizedSectionRemovalError(
 }
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
+  m_bookmarkState = new BookmarkSessionState(this);
+  m_sectionState = new SectionSessionState(this);
+  connect(m_bookmarkState->insertionDeadline, &QTimer::timeout, this,
+          [this] {
+            if (!m_bookmarkState->insertionIntent)
+              return;
+            const auto epoch = m_epoch;
+            const auto name = m_bookmarkState->insertionName;
+            const QString problem =
+                "Bookmark insertion timed out; reopen before retrying";
+            m_bookmarkState->finishInsertion(problem, true);
+            m_error = problem;
+            emit changed();
+            emit bookmarkInsertionFinished(epoch, name, false, problem);
+          });
+  connect(m_sectionState->insertionDeadline, &QTimer::timeout, this,
+          [this] {
+            if (!m_sectionState->insertionIntent)
+              return;
+            const auto epoch = m_epoch;
+            const auto name = m_sectionState->insertionName;
+            const QString problem =
+                tr("Section insertion timed out; reopen before retrying");
+            m_sectionState->finishInsertion(problem, true);
+            m_error = problem;
+            emit changed();
+            emit sectionInsertionFinished(epoch, name, {}, false, problem);
+          });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
   connect(m_pageDeadline, &QTimer::timeout, this, [this] {
@@ -554,16 +582,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableOfContentsEditFinished(epoch, generation, title, false,
                                     m_tableOfContentsEditError);
   });
-  m_sectionRenameDeadline = new QTimer(this);
-  m_sectionRenameDeadline->setSingleShot(true);
-  connect(m_sectionRenameDeadline, &QTimer::timeout, this, [this] {
-    if (!m_pendingSectionRenameIntent)
+  connect(m_sectionState->renameDeadline, &QTimer::timeout, this, [this] {
+    if (!m_sectionState->renameIntent)
       return;
     const auto epoch = m_epoch;
-    const auto name = m_pendingSectionRenameName;
-    m_pendingSectionRenameIntent = 0;
-    m_pendingSectionRenameName.clear();
-    m_sectionRenameBlocked = true;
+    const auto name = m_sectionState->renameName;
+    m_sectionState->resetRename();
+    m_sectionState->renameBlocked = true;
     // The helper owns a later operation deadline.  A request can therefore
     // still be queued or have an open native dialog when this UI deadline
     // expires.  Quarantine the entire session before releasing the visible
@@ -573,19 +598,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_ready = false;
     m_recoveryRequired = true;
     m_lifecycle = TimedOut;
-    m_sectionRenameError = m_error = localizedSectionRenameError(
+    m_sectionState->renameError = m_error = localizedSectionRenameError(
         "Section rename timed out; unsaved state remains protected");
     emit changed();
-    emit sectionRenameFinished(epoch, {}, name, false, m_sectionRenameError);
+    emit sectionRenameFinished(epoch, {}, name, false, m_sectionState->renameError);
   });
-  m_sectionRemovalDeadline = new QTimer(this);
-  m_sectionRemovalDeadline->setSingleShot(true);
-  connect(m_sectionRemovalDeadline, &QTimer::timeout, this, [this] {
-    if (!m_pendingSectionRemovalIntent)
+  connect(m_sectionState->removalDeadline, &QTimer::timeout, this, [this] {
+    if (!m_sectionState->removalIntent)
       return;
     const auto epoch = m_epoch;
-    m_pendingSectionRemovalIntent = 0;
-    m_sectionRemovalBlocked = true;
+    m_sectionState->resetRemoval();
+    m_sectionState->removalBlocked = true;
     // The native dialog may already have staged removal before either the
     // commit or history receipt reaches this process.  Do not permit Save or
     // another edit to race a late completion from the helper.
@@ -593,10 +616,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_ready = false;
     m_recoveryRequired = true;
     m_lifecycle = TimedOut;
-    m_sectionRemovalError = m_error = localizedSectionRemovalError(
+    m_sectionState->removalError = m_error = localizedSectionRemovalError(
         "Section removal timed out; unsaved state remains protected");
     emit changed();
-    emit sectionRemovalFinished(epoch, false, m_sectionRemovalError);
+    emit sectionRemovalFinished(epoch, false, m_sectionState->removalError);
   });
   m_formulaObjectDeadline = new QTimer(this);
   m_formulaObjectDeadline->setSingleShot(true);
@@ -880,25 +903,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       emit commentNavigationFinished(epoch, ticket, id, {},
                                      m_commentNavigationError);
   });
-  m_bookmarkDeletionDeadline = new QTimer(this);
-  m_bookmarkDeletionDeadline->setSingleShot(true);
-  connect(m_bookmarkDeletionDeadline, &QTimer::timeout, this, [this] {
-    if (!m_pendingBookmarkDeletionIntent)
+  connect(m_bookmarkState->deletionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_bookmarkState->deletionIntent)
       return;
     const auto epoch = m_epoch;
-    const auto generation = m_pendingBookmarkDeletionGeneration;
-    const auto name = m_pendingBookmarkDeletionName;
-    const auto intent = m_pendingBookmarkDeletionIntent;
-    m_quarantinedBookmarkDeletionIntent = intent;
-    m_pendingBookmarkDeletionIntent = 0;
-    m_pendingBookmarkDeletionGeneration = 0;
-    m_pendingBookmarkDeletionName.clear();
-    m_pendingBookmarkDeletionWasDirty = false;
-    m_pendingBookmarkDeletionWasConfirmedDirty = false;
-    m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-    m_pendingBookmarkDeletionDirtyReason.clear();
-    m_bookmarkDeletionBlocked = true;
-    m_bookmarkDeletionError = m_error = localizedBookmarkDeletionError(
+    const auto generation = m_bookmarkState->deletionGeneration;
+    const auto name = m_bookmarkState->deletionName;
+    const auto intent = m_bookmarkState->deletionIntent;
+    m_bookmarkState->resetDeletion();
+    m_bookmarkState->quarantinedDeletionIntent = intent;
+    m_bookmarkState->deletionBlocked = true;
+    m_bookmarkState->deletionError = m_error = localizedBookmarkDeletionError(
         QStringLiteral(
             "Bookmark deletion timed out; reopen before retrying. Unsaved state remains protected"));
     // The native command may still execute after the GUI deadline. Retain or
@@ -911,17 +926,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_lifecycle = TimedOut;
     emit changed();
     emit bookmarkDeletionFinished(epoch, generation, name, false,
-                                  m_bookmarkDeletionError);
+                                  m_bookmarkState->deletionError);
   });
-  m_bookmarkNavigationDeadline = new QTimer(this);
-  m_bookmarkNavigationDeadline->setSingleShot(true);
-  connect(m_bookmarkNavigationDeadline, &QTimer::timeout, this, [this] {
-    if (!m_bookmarkNavigationTicket)
+  connect(m_bookmarkState->navigationDeadline, &QTimer::timeout, this, [this] {
+    if (!m_bookmarkState->navigationTicket)
       return;
     const auto epoch = m_epoch;
-    const auto ticket = m_bookmarkNavigationTicket;
-    const auto generation = m_pendingBookmarkNavigationGeneration;
-    const auto name = m_pendingBookmarkNavigationName;
+    const auto ticket = m_bookmarkState->navigationTicket;
+    const auto generation = m_bookmarkState->navigationGeneration;
+    const auto name = m_bookmarkState->navigationName;
     // The helper may still execute the queued exact-name navigation after the
     // GUI deadline.  Its cursor is therefore unknowable until bounded helper
     // teardown/reopen; do not accept an edit that could land at that late
@@ -932,7 +945,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (epoch == m_epoch)
       emit bookmarkNavigationFinished(
           epoch, ticket, name, generation, {}, 0, {},
-          m_bookmarkNavigationError);
+          m_bookmarkState->navigationError);
   });
   m_redlineNavigationDeadline = new QTimer(this);
   m_redlineNavigationDeadline->setSingleShot(true);
@@ -1073,40 +1086,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableSelectionCommand.clear();
             m_tableSelectionBlocked = true; m_tableSelectionError = error;
             const auto bookmarkNavigationTicket =
-                m_bookmarkNavigationTicket;
+                m_bookmarkState->navigationTicket;
             const auto bookmarkNavigationGeneration =
-                m_pendingBookmarkNavigationGeneration;
+                m_bookmarkState->navigationGeneration;
             const auto bookmarkNavigationName =
-                m_pendingBookmarkNavigationName;
+                m_bookmarkState->navigationName;
             const auto bookmarkDeletionIntent =
-                m_pendingBookmarkDeletionIntent;
+                m_bookmarkState->deletionIntent;
             const auto bookmarkDeletionGeneration =
-                m_pendingBookmarkDeletionGeneration;
-            const auto bookmarkDeletionName = m_pendingBookmarkDeletionName;
-            if (bookmarkDeletionIntent)
-              m_quarantinedBookmarkDeletionIntent = bookmarkDeletionIntent;
-            m_bookmarkDeletionDeadline->stop();
-            m_pendingBookmarkDeletionIntent = 0;
-            m_pendingBookmarkDeletionGeneration = 0;
-            m_pendingBookmarkDeletionName.clear();
-            m_pendingBookmarkDeletionWasDirty = false;
-            m_pendingBookmarkDeletionWasConfirmedDirty = false;
-            m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-            m_pendingBookmarkDeletionDirtyReason.clear();
-            m_bookmarkDeletionBlocked = true;
-            m_bookmarkDeletionError = error;
-            m_bookmarkNavigationDeadline->stop();
-            m_bookmarkNavigationTicket = 0;
-            m_pendingBookmarkNavigationGeneration = 0;
-            m_pendingBookmarkNavigationName.clear();
-            m_bookmarkNavigationBlocked = true;
-            m_bookmarkNavigationError = error;
-            m_bookmarkNavigationConfirmation.clear();
-            m_bookmarkNavigationPage = 0;
-            m_selectedBookmarkName.clear();
-            m_bookmarks.clear();
-            m_bookmarkCatalogueGeneration = 0;
-            m_bookmarkCatalogueError = error;
+                m_bookmarkState->deletionGeneration;
+            const auto bookmarkDeletionName = m_bookmarkState->deletionName;
             const auto commentNavigationTicket = m_commentNavigationTicket;
             const auto commentNavigationId = m_pendingCommentNavigationId;
             m_commentNavigationDeadline->stop();
@@ -1189,32 +1178,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled =
                 m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
-            const auto bookmarkIntent = m_pendingBookmarkIntent;
-            const auto bookmarkName = m_pendingBookmarkName;
-            m_bookmarkEnabled = m_bookmarkPending = false;
-            m_bookmarkBlocked = true;
-            m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear();
-            m_bookmarkError = error;
-            const auto sectionIntent = m_pendingSectionIntent;
-            const auto sectionName = m_pendingSectionName;
-            m_sectionEnabled = m_sectionPending = false;
-            m_sectionBlocked = true;
-            m_pendingSectionIntent = 0;
-            m_pendingSectionName.clear();
-            m_sectionError = error;
-            const auto sectionRenameIntent = m_pendingSectionRenameIntent;
-            const auto sectionRenameName = m_pendingSectionRenameName;
-            m_sectionRenameDeadline->stop();
-            m_sectionRenameEnabled = false;
-            m_pendingSectionRenameIntent = 0;
-            m_pendingSectionRenameName.clear();
-            m_sectionRenameBlocked = true;
-            m_sectionRenameError = error;
-            const auto sectionRemovalIntent = m_pendingSectionRemovalIntent;
-            m_sectionRemovalDeadline->stop();
-            m_pendingSectionRemovalIntent = 0;
-            m_sectionRemovalBlocked = true;
-            m_sectionRemovalError = error;
+            const auto bookmarkIntent = m_bookmarkState->insertionIntent;
+            const auto bookmarkName = m_bookmarkState->insertionName;
+            m_bookmarkState->failDisconnected(error);
+            const auto sectionIntent = m_sectionState->insertionIntent;
+            const auto sectionName = m_sectionState->insertionName;
+            const auto sectionRenameIntent = m_sectionState->renameIntent;
+            const auto sectionRenameName = m_sectionState->renameName;
+            const auto sectionRemovalIntent = m_sectionState->removalIntent;
+            m_sectionState->failDisconnected(error);
             const auto hyperlinkIntent = m_pendingHyperlinkIntent;
             const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
             const auto hyperlinkText = m_pendingHyperlinkText;
@@ -1907,15 +1879,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::bookmarkInsertionResult, this,
           [this](quint64 epoch, quint64 intent, const QString &name,
                  bool inserted, const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingBookmarkIntent ||
-                name != m_pendingBookmarkName)
+            if (epoch != m_epoch ||
+                !m_bookmarkState->matchesInsertion(intent, name))
               return;
-            m_bookmarkPending = false;
-            m_pendingBookmarkIntent = 0;
-            m_pendingBookmarkName.clear();
-            m_bookmarkError = error;
-            m_bookmarkBlocked = !inserted &&
-                (error.contains("catalogue") || error.contains("did not expose"));
+            m_bookmarkState->finishInsertion(
+                error, !inserted && (error.contains("catalogue") ||
+                                     error.contains("did not expose")));
             m_error = error;
             emit changed();
             emit bookmarkInsertionFinished(epoch, name, inserted, error);
@@ -1923,9 +1892,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::bookmarkCatalogue, this,
           [this](quint64 epoch, quint64 generation,
                  const QStringList &bookmarks, const QString &error) {
-            if (epoch != m_epoch || m_quarantinedBookmarkDeletionIntent ||
+            if (epoch != m_epoch || m_bookmarkState->quarantinedDeletionIntent ||
                 !generation ||
-                generation <= m_bookmarkCatalogueGeneration)
+                generation <= m_bookmarkState->catalogueGeneration)
               return;
             bool identitiesValid = bookmarks.size() <= 16384;
             QSet<QString> identities;
@@ -1946,26 +1915,26 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             const bool valid = error.size() <= 4096 &&
                 (error.isEmpty() ? identitiesValid : bookmarks.isEmpty());
-            m_bookmarks = valid && error.isEmpty() ? bookmarks : QStringList();
-            m_bookmarkCatalogueGeneration = generation;
-            m_bookmarkCatalogueError = valid
+            m_bookmarkState->catalogue = valid && error.isEmpty() ? bookmarks : QStringList();
+            m_bookmarkState->catalogueGeneration = generation;
+            m_bookmarkState->catalogueError = valid
                 ? localizedBookmarkNavigationError(error)
                 : tr("Malformed bookmark catalogue");
-            if (!m_bookmarkCatalogueError.isEmpty()) {
-              m_bookmarkNavigationBlocked = true;
+            if (!m_bookmarkState->catalogueError.isEmpty()) {
+              m_bookmarkState->navigationBlocked = true;
               if (!bookmarkDeletionPending())
-                m_bookmarkDeletionBlocked = true;
-            } else if (!m_bookmarkNavigationTicket) {
-              m_bookmarkNavigationBlocked = false;
+                m_bookmarkState->deletionBlocked = true;
+            } else if (!m_bookmarkState->navigationTicket) {
+              m_bookmarkState->navigationBlocked = false;
               if (!bookmarkDeletionPending())
-                m_bookmarkDeletionBlocked = false;
+                m_bookmarkState->deletionBlocked = false;
             }
             // A new catalogue generation can reflect a moved, inserted or
             // removed mark. Do not carry a prior exact-location claim across
             // that identity boundary, even when the same name still exists.
-            m_selectedBookmarkName.clear();
-            m_bookmarkNavigationConfirmation.clear();
-            m_bookmarkNavigationPage = 0;
+            m_bookmarkState->selectedName.clear();
+            m_bookmarkState->navigationConfirmation.clear();
+            m_bookmarkState->navigationPage = 0;
             // Keep an owned navigation ticket fenced across a newer catalogue.
             // The refresh may have been queued before Go To and can therefore
             // precede a safe pre-dispatch rejection. The owned result decides:
@@ -1983,14 +1952,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool explicitlyMalformed = mutationStarted && !deleted &&
                 error == malformedError;
             if (epoch != m_epoch || !intent ||
-                intent != m_pendingBookmarkDeletionIntent ||
-                (!explicitlyMalformed &&
-                 (generation != m_pendingBookmarkDeletionGeneration ||
-                  name != m_pendingBookmarkDeletionName)))
+                !m_bookmarkState->matchesDeletion(
+                    intent, generation, name, explicitlyMalformed))
               return;
             const auto requestedGeneration =
-                m_pendingBookmarkDeletionGeneration;
-            const auto requestedName = m_pendingBookmarkDeletionName;
+                m_bookmarkState->deletionGeneration;
+            const auto requestedName = m_bookmarkState->deletionName;
             const bool canonicalSafeFailure =
                 error == QStringLiteral(
                              "The document changed before bookmark deletion") ||
@@ -2019,13 +1986,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 (error.startsWith(ambiguousPrefix + QStringLiteral(" (")) &&
                  error.endsWith(u')'));
             const bool successStateValid =
-                m_bookmarkCatalogueError.isEmpty() &&
-                m_bookmarkCatalogueGeneration > requestedGeneration &&
-                !m_bookmarks.contains(requestedName);
+                m_bookmarkState->catalogueError.isEmpty() &&
+                m_bookmarkState->catalogueGeneration > requestedGeneration &&
+                !m_bookmarkState->catalogue.contains(requestedName);
             const bool unchangedStateValid =
-                m_bookmarkCatalogueError.isEmpty() &&
-                m_bookmarkCatalogueGeneration == requestedGeneration &&
-                m_bookmarks.contains(requestedName);
+                m_bookmarkState->catalogueError.isEmpty() &&
+                m_bookmarkState->catalogueGeneration == requestedGeneration &&
+                m_bookmarkState->catalogue.contains(requestedName);
             const bool accepted = deleted && mutationStarted &&
                 error.isEmpty() && successStateValid;
             const bool safeUnchanged = !deleted && !mutationStarted &&
@@ -2037,25 +2004,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const QString problem = valid
                 ? localizedBookmarkDeletionError(error)
                 : tr("Malformed bookmark deletion result");
-            const bool wasDirty = m_pendingBookmarkDeletionWasDirty;
+            const bool wasDirty = m_bookmarkState->deletionWasDirty;
             const bool wasConfirmedDirty =
-                m_pendingBookmarkDeletionWasConfirmedDirty;
+                m_bookmarkState->deletionWasConfirmedDirty;
             const bool wasValidatedHistory =
-                m_pendingBookmarkDeletionValidatedHistoryBoundary;
+                m_bookmarkState->deletionValidatedHistoryBoundary;
             const QString previousDirtyReason =
-                m_pendingBookmarkDeletionDirtyReason;
-            m_bookmarkDeletionDeadline->stop();
-            m_pendingBookmarkDeletionIntent = 0;
-            m_pendingBookmarkDeletionGeneration = 0;
-            m_pendingBookmarkDeletionName.clear();
-            m_pendingBookmarkDeletionWasDirty = false;
-            m_pendingBookmarkDeletionWasConfirmedDirty = false;
-            m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-            m_pendingBookmarkDeletionDirtyReason.clear();
-            m_bookmarkDeletionError = m_error = problem;
+                m_bookmarkState->deletionDirtyReason;
+            m_bookmarkState->resetDeletion();
+            m_bookmarkState->deletionError = m_error = problem;
             if (accepted) {
               m_unconfirmedEdits.remove(intent);
-              m_bookmarkDeletionBlocked = false;
+              m_bookmarkState->deletionBlocked = false;
               m_validatedHistoryBoundary = true;
               m_dirty = m_confirmedDirty = true;
               m_dirtyReason =
@@ -2069,7 +2029,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               // unchanged. Restore the exact pre-reservation dirty/history
               // boundary even when editUnchanged arrived before this result.
               m_unconfirmedEdits.remove(intent);
-              m_bookmarkDeletionBlocked = false;
+              m_bookmarkState->deletionBlocked = false;
               m_confirmedDirty = wasConfirmedDirty;
               m_validatedHistoryBoundary = wasValidatedHistory;
               m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
@@ -2082,9 +2042,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               // Any post-dispatch or malformed receipt may describe a native
               // mutation whose terminal state is still in the helper. Keep the
               // edit intent protected and quarantine all document use.
-              m_quarantinedBookmarkDeletionIntent = intent;
+              m_bookmarkState->quarantinedDeletionIntent = intent;
               m_unconfirmedEdits.insert(intent);
-              m_bookmarkDeletionBlocked = true;
+              m_bookmarkState->deletionBlocked = true;
               m_dirty = true;
               m_ready = false;
               m_recoveryRequired = true;
@@ -2100,9 +2060,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                  int physicalPage, const QRectF &caret,
                  const QString &error) {
             if (epoch != m_epoch || !ticket ||
-                ticket != m_bookmarkNavigationTicket ||
-                name != m_pendingBookmarkNavigationName ||
-                generation != m_pendingBookmarkNavigationGeneration)
+                !m_bookmarkState->matchesNavigation(ticket, generation, name))
               return;
             const bool geometryValid = std::isfinite(caret.x()) &&
                 std::isfinite(caret.y()) && std::isfinite(caret.width()) &&
@@ -2115,9 +2073,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 confirmation == QStringLiteral("observed-movement") ||
                 confirmation == QStringLiteral("idempotent-unconfirmed");
             const bool successPayloadValid = generation ==
-                    m_bookmarkCatalogueGeneration &&
-                generation == m_pendingBookmarkNavigationGeneration &&
-                m_bookmarks.contains(name) && confirmationValid &&
+                    m_bookmarkState->catalogueGeneration &&
+                generation == m_bookmarkState->navigationGeneration &&
+                m_bookmarkState->catalogue.contains(name) && confirmationValid &&
                 physicalPage >= 1 && physicalPage <= m_physicalPageCount &&
                 geometryValid;
             const bool valid = error.size() <= 4096 &&
@@ -2139,24 +2097,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                               "The selected bookmark is no longer available"));
             const bool ambiguousPostDispatchFailure =
                 !valid || (!error.isEmpty() && !safePreDispatchFailure);
-            m_bookmarkNavigationDeadline->stop();
-            m_bookmarkNavigationTicket = 0;
-            m_pendingBookmarkNavigationGeneration = 0;
-            m_pendingBookmarkNavigationName.clear();
-            m_bookmarkNavigationError = problem;
+            m_bookmarkState->resetNavigation();
+            m_bookmarkState->navigationError = problem;
             if (ambiguousPostDispatchFailure) {
               // Any owned failure outside the exact pre-dispatch set can
               // arrive after .uno:GotoMark moved the native cursor. Keep the
               // old helper quarantined until bounded teardown/reopen.
               quarantineBookmarkNavigation(problem);
             } else {
-              m_bookmarkNavigationBlocked = false;
+              m_bookmarkState->navigationBlocked = false;
             }
-            m_bookmarkNavigationConfirmation =
+            m_bookmarkState->navigationConfirmation =
                 problem.isEmpty() ? confirmation : QString();
-            m_bookmarkNavigationPage =
+            m_bookmarkState->navigationPage =
                 problem.isEmpty() ? physicalPage : 0;
-            m_selectedBookmarkName =
+            m_bookmarkState->selectedName =
                 problem.isEmpty() && confirmation == QStringLiteral("exact")
                 ? name
                 : QString();
@@ -2174,12 +2129,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent,
                  const QString &requestedName, const QString &actualName,
                  bool inserted, const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingSectionIntent ||
-                requestedName != m_pendingSectionName)
+            if (epoch != m_epoch ||
+                !m_sectionState->matchesInsertion(intent, requestedName))
               return;
-            m_sectionPending = false;
-            m_pendingSectionIntent = 0;
-            m_pendingSectionName.clear();
             const bool valid = error.size() <= 4096 &&
                 ((inserted && error.isEmpty() &&
                   sectionNameError(actualName).isEmpty()) ||
@@ -2187,11 +2139,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const QString problem = valid
                 ? localizedSectionError(error)
                 : tr("Malformed section insertion result");
-            m_sectionError = problem;
-            m_sectionBlocked = !inserted &&
-                (problem.startsWith("Malformed") ||
-                 problem.contains("timed out") ||
-                 problem.contains("did not confirm"));
+            m_sectionState->finishInsertion(
+                problem,
+                !inserted &&
+                    (problem.startsWith("Malformed") ||
+                     problem.contains("timed out") ||
+                     problem.contains("did not confirm")));
             m_error = problem;
             if (inserted && valid) {
               m_unconfirmedEdits.remove(intent);
@@ -2210,8 +2163,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent,
                  const QString &previousName, const QString &requestedName,
                  bool renamed, const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingSectionRenameIntent ||
-                requestedName != m_pendingSectionRenameName)
+            if (epoch != m_epoch || !m_sectionState->matchesRename(intent) ||
+                requestedName != m_sectionState->renameName)
               return;
             const bool valid = error.size() <= 4096 &&
                 ((renamed && error.isEmpty() &&
@@ -2232,16 +2185,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                     "Section document context disappeared; unsaved state remains protected") ||
                 error == QStringLiteral(
                     "Section rename timed out; unsaved state remains protected");
-            m_sectionRenameDeadline->stop();
-            m_pendingSectionRenameIntent = 0;
-            m_pendingSectionRenameName.clear();
-            m_sectionRenameError = m_error = problem;
+            m_sectionState->resetRename();
+            m_sectionState->renameError = m_error = problem;
             // Protocol state is derived from the canonical worker payload,
             // never from translated display text.  An unresolved edit intent
             // also keeps retry blocked even for an unfamiliar future error.
-            m_sectionRenameBlocked = !accepted &&
+            m_sectionState->renameBlocked = !accepted &&
                 (protocolRequiresReopen || m_unconfirmedEdits.contains(intent));
-            if (m_sectionRenameBlocked) {
+            if (m_sectionState->renameBlocked) {
               // The native dialog may already have accepted a mutation even
               // when its close/history receipt is missing or malformed. Stop
               // all document use until a bounded helper restart establishes a
@@ -2268,7 +2219,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent,
                  const QString &previousName, bool removed,
                  bool mutationStarted, const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingSectionRemovalIntent)
+            if (epoch != m_epoch || !m_sectionState->matchesRemoval(intent))
               return;
             const bool canonicalFailure =
                 error == QStringLiteral(
@@ -2306,16 +2257,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const QString problem = valid
                 ? localizedSectionRemovalError(error)
                 : tr("Malformed section removal result");
-            m_sectionRemovalDeadline->stop();
-            m_pendingSectionRemovalIntent = 0;
-            m_sectionRemovalError = m_error = problem;
+            m_sectionState->resetRemoval();
+            m_sectionState->removalError = m_error = problem;
             if (accepted) {
               m_unconfirmedEdits.remove(intent);
-              m_sectionRemovalBlocked = false;
+              m_sectionState->removalBlocked = false;
               // The bounded v1 removes the only ordinary section.  Native
               // state callbacks may repeat this transition and will restore
               // it after Undo.
-              m_sectionRenameEnabled = false;
+              m_sectionState->renameEnabled = false;
               m_validatedHistoryBoundary = true;
               // The result is emitted only after native history grows by one.
               // Treat that bounded receipt as authoritative dirty evidence so
@@ -2330,7 +2280,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_lifecycle = Editing;
             } else if (safeUnchanged) {
               m_unconfirmedEdits.remove(intent);
-              m_sectionRemovalBlocked = false;
+              m_sectionState->removalBlocked = false;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
               if (m_unconfirmedEdits.isEmpty())
                 m_visualEditPending = false;
@@ -2341,7 +2291,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               // be trusted, may still complete in the helper.  Keep the edit
               // intent protected and quarantine all document use until a new
               // epoch is established through bounded recovery.
-              m_sectionRemovalBlocked = true;
+              m_sectionState->removalBlocked = true;
               m_dirty = true;
               m_ready = false;
               m_recoveryRequired = true;
@@ -3816,7 +3766,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::editUnchanged, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             const bool bookmarkDeletionIntent =
-                intent && intent == m_pendingBookmarkDeletionIntent;
+                intent && intent == m_bookmarkState->deletionIntent;
             const bool tableToTextIntent =
                 intent && intent == m_pendingTableToTextIntent;
             const bool textToTableIntent =
@@ -3824,7 +3774,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool sortIntent =
                 intent && intent == m_pendingSortIntent;
             if (epoch != m_epoch ||
-                intent == m_quarantinedBookmarkDeletionIntent ||
+                intent == m_bookmarkState->quarantinedDeletionIntent ||
                 intent == m_quarantinedTableToTextIntent ||
                 intent == m_quarantinedTextToTableIntent ||
                 intent == m_quarantinedSortIntent)
@@ -3855,27 +3805,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedTableOfContentsRemovalError(reason)
                 : intent == m_pendingTableOfContentsEditIntent
                 ? localizedTableOfContentsEditError(reason)
-                : intent == m_pendingSectionRenameIntent
+                : intent == m_sectionState->renameIntent
                 ? localizedSectionRenameError(reason)
-                : intent == m_pendingSectionRemovalIntent
+                : intent == m_sectionState->removalIntent
                 ? localizedSectionRemovalError(reason)
-                : intent == m_pendingSectionIntent
+                : intent == m_sectionState->insertionIntent
                 ? localizedSectionError(reason)
                 : reason;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             if (intent == m_pendingNoteIntent) {
               m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear(); m_error = reason;
             }
-            if (intent == m_pendingBookmarkIntent)
-              m_bookmarkError = m_error = reason;
+            if (intent == m_bookmarkState->insertionIntent)
+              m_bookmarkState->insertionError = m_error = reason;
             if (bookmarkDeletionIntent)
-              m_bookmarkDeletionError = m_error = displayReason;
-            if (intent == m_pendingSectionIntent)
-              m_sectionError = m_error = displayReason;
-            if (intent == m_pendingSectionRenameIntent)
-              m_sectionRenameError = m_error = displayReason;
-            if (intent == m_pendingSectionRemovalIntent)
-              m_sectionRemovalError = m_error = displayReason;
+              m_bookmarkState->deletionError = m_error = displayReason;
+            if (intent == m_sectionState->insertionIntent)
+              m_sectionState->insertionError = m_error = displayReason;
+            if (intent == m_sectionState->renameIntent)
+              m_sectionState->renameError = m_error = displayReason;
+            if (intent == m_sectionState->removalIntent)
+              m_sectionState->removalError = m_error = displayReason;
             if (intent == m_pendingHyperlinkIntent)
               m_hyperlinkError = m_error = reason;
             if (intent == m_pendingReferenceIntent)
@@ -3911,12 +3861,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // remain protected, regardless of acknowledgment order.
             if (bookmarkDeletionIntent) {
               m_confirmedDirty =
-                  m_pendingBookmarkDeletionWasConfirmedDirty;
+                  m_bookmarkState->deletionWasConfirmedDirty;
               m_validatedHistoryBoundary =
-                  m_pendingBookmarkDeletionValidatedHistoryBoundary;
-              m_dirty = m_pendingBookmarkDeletionWasDirty ||
+                  m_bookmarkState->deletionValidatedHistoryBoundary;
+              m_dirty = m_bookmarkState->deletionWasDirty ||
                   !m_unconfirmedEdits.isEmpty();
-              m_dirtyReason = m_pendingBookmarkDeletionDirtyReason;
+              m_dirtyReason = m_bookmarkState->deletionDirtyReason;
             } else if (tableToTextIntent) {
               // The paired result owns exact snapshot restoration. Until it
               // arrives, retain the dirty intent and its recovery protection.
@@ -4452,17 +4402,17 @@ void DocumentSession::resetDocument() {
   const bool interruptedCopy = copyPending();
   const auto interruptedCopyTarget = QUrl::fromLocalFile(m_copyPath);
   const auto interruptedBookmarkEpoch = m_epoch;
-  const auto interruptedBookmarkTicket = m_bookmarkNavigationTicket;
+  const auto interruptedBookmarkTicket = m_bookmarkState->navigationTicket;
   const auto interruptedBookmarkGeneration =
-      m_pendingBookmarkNavigationGeneration;
-  const auto interruptedBookmarkName = m_pendingBookmarkNavigationName;
+      m_bookmarkState->navigationGeneration;
+  const auto interruptedBookmarkName = m_bookmarkState->navigationName;
   const auto interruptedBookmarkDeletionEpoch = m_epoch;
   const auto interruptedBookmarkDeletionIntent =
-      m_pendingBookmarkDeletionIntent;
+      m_bookmarkState->deletionIntent;
   const auto interruptedBookmarkDeletionGeneration =
-      m_pendingBookmarkDeletionGeneration;
+      m_bookmarkState->deletionGeneration;
   const auto interruptedBookmarkDeletionName =
-      m_pendingBookmarkDeletionName;
+      m_bookmarkState->deletionName;
   m_exportRequest = 0;
   m_exportKind = PortableExportKind::None;
   m_copyRequest = 0;
@@ -4498,43 +4448,8 @@ void DocumentSession::resetDocument() {
   m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_footnoteEnabled =
       m_endnoteEnabled = m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
-  m_bookmarkEnabled = m_bookmarkPending = m_bookmarkBlocked = false;
-  m_pendingBookmarkIntent = 0; m_pendingBookmarkName.clear(); m_bookmarkError.clear();
-  m_bookmarkDeletionDeadline->stop();
-  m_pendingBookmarkDeletionIntent = 0;
-  m_quarantinedBookmarkDeletionIntent = 0;
-  m_pendingBookmarkDeletionGeneration = 0;
-  m_pendingBookmarkDeletionName.clear();
-  m_bookmarkDeletionBlocked = false;
-  m_bookmarkDeletionError.clear();
-  m_pendingBookmarkDeletionWasDirty = false;
-  m_pendingBookmarkDeletionWasConfirmedDirty = false;
-  m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-  m_pendingBookmarkDeletionDirtyReason.clear();
-  m_bookmarkNavigationDeadline->stop();
-  m_bookmarks.clear();
-  m_bookmarkCatalogueGeneration = 0;
-  m_bookmarkCatalogueError.clear();
-  m_bookmarkNavigationTicket = 0;
-  m_pendingBookmarkNavigationGeneration = 0;
-  m_pendingBookmarkNavigationName.clear();
-  m_bookmarkNavigationBlocked = false;
-  m_bookmarkNavigationError.clear();
-  m_bookmarkNavigationConfirmation.clear();
-  m_bookmarkNavigationPage = 0;
-  m_selectedBookmarkName.clear();
-  m_sectionEnabled = m_sectionPending = m_sectionBlocked = false;
-  m_pendingSectionIntent = 0;
-  m_pendingSectionName.clear(); m_sectionError.clear();
-  m_sectionRenameDeadline->stop();
-  m_sectionRenameEnabled = m_sectionRenameBlocked = false;
-  m_pendingSectionRenameIntent = 0;
-  m_pendingSectionRenameName.clear();
-  m_sectionRenameError.clear();
-  m_sectionRemovalDeadline->stop();
-  m_pendingSectionRemovalIntent = 0;
-  m_sectionRemovalBlocked = false;
-  m_sectionRemovalError.clear();
+  m_bookmarkState->resetAll();
+  m_sectionState->resetAll();
   m_hyperlinkEnabled = m_hyperlinkPending = m_hyperlinkBlocked = false;
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
@@ -4819,9 +4734,9 @@ quint64 DocumentSession::markEdited() {
   // Any accepted edit can move or replace the caret context. Do not retain an
   // exact bookmark-location claim across a mutation reservation, including
   // typed APIs that do not pass through key()/paste()/command().
-  m_selectedBookmarkName.clear();
-  m_bookmarkNavigationConfirmation.clear();
-  m_bookmarkNavigationPage = 0;
+  m_bookmarkState->selectedName.clear();
+  m_bookmarkState->navigationConfirmation.clear();
+  m_bookmarkState->navigationPage = 0;
   m_validatedHistoryBoundary = false;
   m_unconfirmedEdits.insert(intent);
   m_visualEditPending = true;
@@ -5018,25 +4933,22 @@ void DocumentSession::invalidateGraphicContext() {
   m_writerGraphicId.clear(); emit changed();
 }
 void DocumentSession::invalidateBookmarkNavigationSelection() {
-  if (m_selectedBookmarkName.isEmpty() &&
-      m_bookmarkNavigationConfirmation.isEmpty() &&
-      !m_bookmarkNavigationPage)
+  if (m_bookmarkState->selectedName.isEmpty() &&
+      m_bookmarkState->navigationConfirmation.isEmpty() &&
+      !m_bookmarkState->navigationPage)
     return;
-  m_selectedBookmarkName.clear();
-  m_bookmarkNavigationConfirmation.clear();
-  m_bookmarkNavigationPage = 0;
+  m_bookmarkState->selectedName.clear();
+  m_bookmarkState->navigationConfirmation.clear();
+  m_bookmarkState->navigationPage = 0;
   emit changed();
 }
 void DocumentSession::quarantineBookmarkNavigation(const QString &problem) {
-  m_bookmarkNavigationDeadline->stop();
-  m_bookmarkNavigationTicket = 0;
-  m_pendingBookmarkNavigationGeneration = 0;
-  m_pendingBookmarkNavigationName.clear();
-  m_bookmarkNavigationBlocked = true;
-  m_bookmarkNavigationError = m_error = problem;
-  m_bookmarkNavigationConfirmation.clear();
-  m_bookmarkNavigationPage = 0;
-  m_selectedBookmarkName.clear();
+  m_bookmarkState->resetNavigation();
+  m_bookmarkState->navigationBlocked = true;
+  m_bookmarkState->navigationError = m_error = problem;
+  m_bookmarkState->navigationConfirmation.clear();
+  m_bookmarkState->navigationPage = 0;
+  m_bookmarkState->selectedName.clear();
   m_ready = false;
   m_recoveryRequired = m_dirty;
   m_lifecycle = TimedOut;
@@ -5137,13 +5049,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   }
   if (bookmarkDeletionPending()) {
-    m_bookmarkDeletionError = m_error = tr(
+    m_bookmarkState->deletionError = m_error = tr(
         "Wait for bookmark deletion to finish before another document action");
     emit changed();
     return;
   }
   if (bookmarkNavigationPending()) {
-    m_bookmarkNavigationError = m_error =
+    m_bookmarkState->navigationError = m_error =
         tr("Wait for bookmark navigation to finish before another document action");
     emit changed();
     return;
@@ -5357,13 +5269,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed(); return;
   }
   if (uno == ".uno:GotoMark") {
-    m_bookmarkNavigationError = m_error = tr(
+    m_bookmarkState->navigationError = m_error = tr(
         "Use the typed bookmark navigation API; raw bookmark arguments are unavailable");
     emit changed();
     return;
   }
   if (uno == ".uno:DeleteBookmark") {
-    m_bookmarkDeletionError = m_error = tr(
+    m_bookmarkState->deletionError = m_error = tr(
         "Use the typed bookmark deletion API; raw bookmark arguments are unavailable");
     emit changed();
     return;
@@ -6767,20 +6679,20 @@ bool DocumentSession::selectTableSelection(const QString &uno, quint64 expectedE
 bool DocumentSession::bookmarkDeletionAvailable() const {
   return m_ready && m_nativeEditStateKnown && !m_readOnly &&
       !m_viewReadOnly && !m_recoveryRequired &&
-      !m_bookmarkDeletionBlocked && !bookmarkDeletionPending() &&
+      !m_bookmarkState->deletionBlocked && !bookmarkDeletionPending() &&
       !savePending() && !exportPending() && !pageNavigationPending() &&
       !findPending() && !literalReplacePending() &&
       !tableSelectionPending() && !commentNavigationPending() &&
       !redlineNavigationPending() && !exclusiveDocumentOperationPending() &&
       !bookmarkNavigationConflictPending() && m_unconfirmedEdits.isEmpty() &&
-      m_bookmarkCatalogueError.isEmpty() && m_bookmarkCatalogueGeneration &&
-      !m_bookmarks.isEmpty();
+      m_bookmarkState->catalogueError.isEmpty() && m_bookmarkState->catalogueGeneration &&
+      !m_bookmarkState->catalogue.isEmpty();
 }
 bool DocumentSession::deleteBookmark(
     const QString &name, quint64 expectedCatalogueGeneration,
     quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_bookmarkDeletionError = m_error =
+    m_bookmarkState->deletionError = m_error =
         localizedBookmarkDeletionError(reason);
     emit changed();
     return false;
@@ -6788,16 +6700,16 @@ bool DocumentSession::deleteBookmark(
   if (!bookmarkIdentityError(name).isEmpty())
     return reject(tr("Invalid bookmark identity"));
   if (expectedEpoch != m_epoch || !expectedCatalogueGeneration ||
-      expectedCatalogueGeneration != m_bookmarkCatalogueGeneration ||
+      expectedCatalogueGeneration != m_bookmarkState->catalogueGeneration ||
       !bookmarkDeletionAvailable())
     return reject(QStringLiteral(
         "Bookmark deletion requires the current writable bookmark list and native document context"));
-  if (!m_bookmarks.contains(name))
+  if (!m_bookmarkState->catalogue.contains(name))
     return reject(QStringLiteral(
         "The selected bookmark is no longer available"));
 
   const auto epoch = m_epoch;
-  const auto generation = m_bookmarkCatalogueGeneration;
+  const auto generation = m_bookmarkState->catalogueGeneration;
   const bool wasDirty = m_dirty;
   const bool wasConfirmedDirty = m_confirmedDirty;
   const bool wasValidatedHistory = m_validatedHistoryBoundary;
@@ -6805,35 +6717,35 @@ bool DocumentSession::deleteBookmark(
   // Reserve ownership before markEdited() emits changed. Reentrant UI cannot
   // queue another deletion against the same catalogue generation.
   const auto reservation = std::numeric_limits<quint64>::max();
-  m_pendingBookmarkDeletionIntent = reservation;
-  m_pendingBookmarkDeletionGeneration = generation;
-  m_pendingBookmarkDeletionName = name;
-  m_pendingBookmarkDeletionWasDirty = wasDirty;
-  m_pendingBookmarkDeletionWasConfirmedDirty = wasConfirmedDirty;
-  m_pendingBookmarkDeletionValidatedHistoryBoundary = wasValidatedHistory;
-  m_pendingBookmarkDeletionDirtyReason = previousDirtyReason;
+  m_bookmarkState->deletionIntent = reservation;
+  m_bookmarkState->deletionGeneration = generation;
+  m_bookmarkState->deletionName = name;
+  m_bookmarkState->deletionWasDirty = wasDirty;
+  m_bookmarkState->deletionWasConfirmedDirty = wasConfirmedDirty;
+  m_bookmarkState->deletionValidatedHistoryBoundary = wasValidatedHistory;
+  m_bookmarkState->deletionDirtyReason = previousDirtyReason;
   const auto intent = markEdited();
   if (epoch != m_epoch ||
-      m_pendingBookmarkDeletionIntent != reservation)
+      m_bookmarkState->deletionIntent != reservation)
     return false;
-  m_pendingBookmarkDeletionIntent = intent;
-  m_bookmarkDeletionError.clear();
+  m_bookmarkState->deletionIntent = intent;
+  m_bookmarkState->deletionError.clear();
   m_error.clear();
   emit changed();
-  if (epoch != m_epoch || generation != m_bookmarkCatalogueGeneration ||
-      intent != m_pendingBookmarkDeletionIntent ||
-      name != m_pendingBookmarkDeletionName || !m_ready ||
+  if (epoch != m_epoch || generation != m_bookmarkState->catalogueGeneration ||
+      intent != m_bookmarkState->deletionIntent ||
+      name != m_bookmarkState->deletionName || !m_ready ||
       !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
-      m_recoveryRequired || !m_bookmarks.contains(name)) {
-    if (epoch == m_epoch && intent == m_pendingBookmarkDeletionIntent) {
+      m_recoveryRequired || !m_bookmarkState->catalogue.contains(name)) {
+    if (epoch == m_epoch && intent == m_bookmarkState->deletionIntent) {
       m_unconfirmedEdits.remove(intent);
-      m_pendingBookmarkDeletionIntent = 0;
-      m_pendingBookmarkDeletionGeneration = 0;
-      m_pendingBookmarkDeletionName.clear();
-      m_pendingBookmarkDeletionWasDirty = false;
-      m_pendingBookmarkDeletionWasConfirmedDirty = false;
-      m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-      m_pendingBookmarkDeletionDirtyReason.clear();
+      m_bookmarkState->deletionIntent = 0;
+      m_bookmarkState->deletionGeneration = 0;
+      m_bookmarkState->deletionName.clear();
+      m_bookmarkState->deletionWasDirty = false;
+      m_bookmarkState->deletionWasConfirmedDirty = false;
+      m_bookmarkState->deletionValidatedHistoryBoundary = false;
+      m_bookmarkState->deletionDirtyReason.clear();
       m_confirmedDirty = wasConfirmedDirty;
       m_validatedHistoryBoundary = wasValidatedHistory;
       m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
@@ -6842,14 +6754,14 @@ bool DocumentSession::deleteBookmark(
         m_visualEditPending = false;
       if (!savePending())
         m_lifecycle = m_dirty ? Editing : DocumentOpen;
-      m_bookmarkDeletionError = m_error =
+      m_bookmarkState->deletionError = m_error =
           localizedBookmarkDeletionError(QStringLiteral(
               "The document changed before bookmark deletion"));
       emit changed();
     }
     return false;
   }
-  m_bookmarkDeletionDeadline->start(16000);
+  m_bookmarkState->deletionDeadline->start(16000);
   QMetaObject::invokeMethod(
       m_engine, [this, name, generation, epoch, intent] {
         m_engine->deleteBookmark(name, generation, epoch, intent);
@@ -6860,7 +6772,7 @@ bool DocumentSession::goToBookmark(
     const QString &name, quint64 expectedCatalogueGeneration,
     quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_bookmarkNavigationError = reason;
+    m_bookmarkState->navigationError = reason;
     emit changed();
     return false;
   };
@@ -6872,38 +6784,38 @@ bool DocumentSession::goToBookmark(
   if (name.isEmpty() || name.toUtf8().size() > 4096 || hasControl)
     return reject(tr("Invalid bookmark identity"));
   if (expectedEpoch != m_epoch || !expectedCatalogueGeneration ||
-      expectedCatalogueGeneration != m_bookmarkCatalogueGeneration ||
+      expectedCatalogueGeneration != m_bookmarkState->catalogueGeneration ||
       !bookmarkNavigationAvailable())
     return reject(tr(
         "Bookmark navigation requires the current bookmark list"));
-  if (!m_bookmarks.contains(name))
+  if (!m_bookmarkState->catalogue.contains(name))
     return reject(tr("The selected bookmark is no longer available"));
 
   const auto epoch = m_epoch;
-  const auto generation = m_bookmarkCatalogueGeneration;
-  const auto ticket = ++m_nextBookmarkNavigationTicket;
-  m_bookmarkNavigationTicket = ticket;
-  m_pendingBookmarkNavigationGeneration = generation;
-  m_pendingBookmarkNavigationName = name;
-  m_bookmarkNavigationError.clear();
-  m_bookmarkNavigationConfirmation.clear();
-  m_bookmarkNavigationPage = 0;
-  m_selectedBookmarkName.clear();
+  const auto generation = m_bookmarkState->catalogueGeneration;
+  const auto ticket = ++m_bookmarkState->nextNavigationTicket;
+  m_bookmarkState->navigationTicket = ticket;
+  m_bookmarkState->navigationGeneration = generation;
+  m_bookmarkState->navigationName = name;
+  m_bookmarkState->navigationError.clear();
+  m_bookmarkState->navigationConfirmation.clear();
+  m_bookmarkState->navigationPage = 0;
+  m_bookmarkState->selectedName.clear();
   emit changed();
-  if (epoch != m_epoch || generation != m_bookmarkCatalogueGeneration ||
-      ticket != m_bookmarkNavigationTicket || !m_ready) {
+  if (epoch != m_epoch || generation != m_bookmarkState->catalogueGeneration ||
+      ticket != m_bookmarkState->navigationTicket || !m_ready) {
     // resetDocument/catalogue replacement owns cancellation and its terminal
     // signal. Only clear a still-owned reservation here.
-    if (epoch == m_epoch && ticket == m_bookmarkNavigationTicket) {
-      m_bookmarkNavigationTicket = 0;
-      m_pendingBookmarkNavigationGeneration = 0;
-      m_pendingBookmarkNavigationName.clear();
+    if (epoch == m_epoch && ticket == m_bookmarkState->navigationTicket) {
+      m_bookmarkState->navigationTicket = 0;
+      m_bookmarkState->navigationGeneration = 0;
+      m_bookmarkState->navigationName.clear();
       return reject(tr(
           "The document changed before bookmark navigation"));
     }
     return false;
   }
-  m_bookmarkNavigationDeadline->start(15000);
+  m_bookmarkState->navigationDeadline->start(15000);
   QMetaObject::invokeMethod(
       m_engine, [this, name, generation, epoch, ticket] {
         m_engine->goToBookmark(name, generation, epoch, ticket);
@@ -7820,7 +7732,7 @@ bool DocumentSession::insertFixedDateField(quint64 expectedEpoch) {
 }
 bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_bookmarkError = reason;
+    m_bookmarkState->insertionError = reason;
     m_error = reason;
     emit changed();
     return false;
@@ -7834,35 +7746,23 @@ bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch)
   const auto epoch = m_epoch;
   // Reserve before markEdited emits signals so reentrant UI cannot queue a
   // second name while Core still owns the first request.
-  m_bookmarkPending = true;
+  m_bookmarkState->insertionPending = true;
   const auto intent = markEdited();
-  if (epoch != m_epoch || !m_bookmarkPending || !m_ready || m_readOnly)
+  if (epoch != m_epoch || !m_bookmarkState->insertionPending || !m_ready || m_readOnly)
     return false;
-  m_pendingBookmarkIntent = intent;
-  m_pendingBookmarkName = name;
-  m_bookmarkError.clear(); m_error.clear(); emit changed();
+  m_bookmarkState->insertionIntent = intent;
+  m_bookmarkState->insertionName = name;
+  m_bookmarkState->insertionError.clear(); m_error.clear(); emit changed();
   QMetaObject::invokeMethod(m_engine, [this, name, text, cursor, epoch, intent] {
     m_engine->insertBookmark(name, text, cursor, epoch, intent);
   });
-  QTimer::singleShot(15000, this, [this, epoch, intent, name] {
-    if (epoch != m_epoch || intent != m_pendingBookmarkIntent ||
-        name != m_pendingBookmarkName)
-      return;
-    m_bookmarkPending = false;
-    m_bookmarkBlocked = true;
-    m_pendingBookmarkIntent = 0;
-    m_pendingBookmarkName.clear();
-    m_bookmarkError = "Bookmark insertion timed out; reopen before retrying";
-    m_error = m_bookmarkError;
-    emit changed();
-    emit bookmarkInsertionFinished(epoch, name, false, m_bookmarkError);
-  });
+  m_bookmarkState->insertionDeadline->start(15000);
   return true;
 }
 bool DocumentSession::insertSection(const QString &name,
                                     quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_sectionError = m_error = reason;
+    m_sectionState->insertionError = m_error = reason;
     emit changed();
     return false;
   };
@@ -7873,37 +7773,24 @@ bool DocumentSession::insertSection(const QString &name,
   const auto text = m_contextText;
   const int cursor = m_contextCursor;
   const auto epoch = m_epoch;
-  m_sectionPending = true;
+  m_sectionState->insertionPending = true;
   const auto intent = markEdited();
-  if (epoch != m_epoch || !m_sectionPending || !m_ready || m_readOnly)
+  if (epoch != m_epoch || !m_sectionState->insertionPending || !m_ready || m_readOnly)
     return false;
-  m_pendingSectionIntent = intent;
-  m_pendingSectionName = name;
-  m_sectionError.clear(); m_error.clear(); emit changed();
+  m_sectionState->insertionIntent = intent;
+  m_sectionState->insertionName = name;
+  m_sectionState->insertionError.clear(); m_error.clear(); emit changed();
   QMetaObject::invokeMethod(
       m_engine, [this, name, text, cursor, epoch, intent] {
         m_engine->insertSection(name, text, cursor, epoch, intent);
       });
-  QTimer::singleShot(15000, this, [this, epoch, intent, name] {
-    if (epoch != m_epoch || intent != m_pendingSectionIntent ||
-        name != m_pendingSectionName)
-      return;
-    m_sectionPending = false;
-    m_sectionBlocked = true;
-    m_pendingSectionIntent = 0;
-    m_pendingSectionName.clear();
-    m_sectionError =
-        tr("Section insertion timed out; reopen before retrying");
-    m_error = m_sectionError;
-    emit changed();
-    emit sectionInsertionFinished(epoch, name, {}, false, m_sectionError);
-  });
+  m_sectionState->insertionDeadline->start(15000);
   return true;
 }
 bool DocumentSession::renameOnlySection(const QString &name,
                                         quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_sectionRenameError = m_error = localizedSectionRenameError(reason);
+    m_sectionState->renameError = m_error = localizedSectionRenameError(reason);
     emit changed();
     return false;
   };
@@ -7914,22 +7801,22 @@ bool DocumentSession::renameOnlySection(const QString &name,
         "Section rename is unavailable in the current native context");
   const auto epoch = m_epoch;
   const auto reservation = std::numeric_limits<quint64>::max();
-  m_pendingSectionRenameIntent = reservation;
-  m_pendingSectionRenameName = name;
+  m_sectionState->renameIntent = reservation;
+  m_sectionState->renameName = name;
   const auto intent = markEdited();
-  if (epoch != m_epoch || m_pendingSectionRenameIntent != reservation)
+  if (epoch != m_epoch || m_sectionState->renameIntent != reservation)
     return false;
-  m_pendingSectionRenameIntent = intent;
-  m_sectionRenameError.clear();
+  m_sectionState->renameIntent = intent;
+  m_sectionState->renameError.clear();
   m_error.clear();
   emit changed();
-  if (epoch != m_epoch || intent != m_pendingSectionRenameIntent ||
-      !m_ready || m_readOnly || !m_sectionRenameEnabled) {
-    if (epoch == m_epoch && intent == m_pendingSectionRenameIntent) {
+  if (epoch != m_epoch || intent != m_sectionState->renameIntent ||
+      !m_ready || m_readOnly || !m_sectionState->renameEnabled) {
+    if (epoch == m_epoch && intent == m_sectionState->renameIntent) {
       m_unconfirmedEdits.remove(intent);
-      m_pendingSectionRenameIntent = 0;
-      m_pendingSectionRenameName.clear();
-      m_sectionRenameError = m_error = localizedSectionRenameError(
+      m_sectionState->renameIntent = 0;
+      m_sectionState->renameName.clear();
+      m_sectionState->renameError = m_error = localizedSectionRenameError(
           "The document changed before the section was renamed");
       m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
       if (m_unconfirmedEdits.isEmpty())
@@ -7938,7 +7825,7 @@ bool DocumentSession::renameOnlySection(const QString &name,
     }
     return false;
   }
-  m_sectionRenameDeadline->start(16000);
+  m_sectionState->renameDeadline->start(16000);
   QMetaObject::invokeMethod(m_engine, [this, name, epoch, intent] {
     m_engine->renameOnlySection(name, epoch, intent);
   });
@@ -7946,7 +7833,7 @@ bool DocumentSession::renameOnlySection(const QString &name,
 }
 bool DocumentSession::removeOnlySection(quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
-    m_sectionRemovalError = m_error = localizedSectionRemovalError(reason);
+    m_sectionState->removalError = m_error = localizedSectionRemovalError(reason);
     emit changed();
     return false;
   };
@@ -7955,21 +7842,21 @@ bool DocumentSession::removeOnlySection(quint64 expectedEpoch) {
         "Section removal is unavailable in the current native context");
   const auto epoch = m_epoch;
   const auto reservation = std::numeric_limits<quint64>::max();
-  m_pendingSectionRemovalIntent = reservation;
+  m_sectionState->removalIntent = reservation;
   const auto intent = markEdited();
-  if (epoch != m_epoch || m_pendingSectionRemovalIntent != reservation)
+  if (epoch != m_epoch || m_sectionState->removalIntent != reservation)
     return false;
-  m_pendingSectionRemovalIntent = intent;
-  m_sectionRemovalError.clear();
+  m_sectionState->removalIntent = intent;
+  m_sectionState->removalError.clear();
   m_error.clear();
   emit changed();
-  if (epoch != m_epoch || intent != m_pendingSectionRemovalIntent ||
+  if (epoch != m_epoch || intent != m_sectionState->removalIntent ||
       !m_ready || m_readOnly || m_viewReadOnly || m_recoveryRequired ||
-      !m_nativeEditStateKnown || !m_sectionRenameEnabled) {
-    if (epoch == m_epoch && intent == m_pendingSectionRemovalIntent) {
+      !m_nativeEditStateKnown || !m_sectionState->renameEnabled) {
+    if (epoch == m_epoch && intent == m_sectionState->removalIntent) {
       m_unconfirmedEdits.remove(intent);
-      m_pendingSectionRemovalIntent = 0;
-      m_sectionRemovalError = m_error = localizedSectionRemovalError(
+      m_sectionState->removalIntent = 0;
+      m_sectionState->removalError = m_error = localizedSectionRemovalError(
           "The document changed before the section was removed");
       m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
       if (m_unconfirmedEdits.isEmpty())
@@ -7980,7 +7867,7 @@ bool DocumentSession::removeOnlySection(quint64 expectedEpoch) {
     }
     return false;
   }
-  m_sectionRemovalDeadline->start(16000);
+  m_sectionState->removalDeadline->start(16000);
   QMetaObject::invokeMethod(m_engine, [this, epoch, intent] {
     m_engine->removeOnlySection(epoch, intent);
   });
@@ -9208,9 +9095,9 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertDateField") { m_fixedDateFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertSection") { m_sectionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:EditRegion") { m_sectionRenameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertSection") { m_sectionState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:EditRegion") { m_sectionState->renameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

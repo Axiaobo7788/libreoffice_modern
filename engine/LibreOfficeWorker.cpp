@@ -1,6 +1,8 @@
 #include "LibreOfficeWorker.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
+#include "writer/bookmarks/BookmarkWorkerState.h"
+#include "writer/sections/SectionWorkerState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
@@ -366,6 +368,8 @@ void LibreOfficeWorker::DocumentDelete::operator()(
 LibreOfficeWorker::LibreOfficeWorker(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {
+  m_bookmarkState = new BookmarkWorkerState(this);
+  m_sectionState = new SectionWorkerState(this);
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
   connect(m_pageDeadline, &QTimer::timeout, this, [this] {
@@ -384,15 +388,11 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishLiteralReplace(
         "Literal replacement timed out; unsaved state remains protected");
   });
-  m_bookmarkNavigationDeadline = new QTimer(this);
-  m_bookmarkNavigationDeadline->setSingleShot(true);
-  connect(m_bookmarkNavigationDeadline, &QTimer::timeout, this, [this] {
+  connect(m_bookmarkState->navigationDeadline, &QTimer::timeout, this, [this] {
     finishBookmarkNavigation(
         "Bookmark navigation timed out; reopen before retrying");
   });
-  m_bookmarkDeletionDeadline = new QTimer(this);
-  m_bookmarkDeletionDeadline->setSingleShot(true);
-  connect(m_bookmarkDeletionDeadline, &QTimer::timeout, this, [this] {
+  connect(m_bookmarkState->deletionDeadline, &QTimer::timeout, this, [this] {
     finishBookmarkDeletion(
         "Bookmark deletion timed out; unsaved state remains protected");
   });
@@ -469,17 +469,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableOfContentsEdit(
         "Table-of-contents edit timed out; unsaved state remains protected");
   });
-  m_sectionRenameDeadline = new QTimer(this);
-  m_sectionRenameDeadline->setSingleShot(true);
-  connect(m_sectionRenameDeadline, &QTimer::timeout, this, [this] {
+  connect(m_sectionState->renameDeadline, &QTimer::timeout, this, [this] {
     cancelSectionRenameDialog();
     finishSectionRename(
         "Section rename timed out; unsaved state remains protected");
   });
-  m_sectionRemovalDeadline = new QTimer(this);
-  m_sectionRemovalDeadline->setSingleShot(true);
-  connect(m_sectionRemovalDeadline, &QTimer::timeout, this, [this] {
-    if (!m_sectionRemovalCancelSent)
+  connect(m_sectionState->removalDeadline, &QTimer::timeout, this, [this] {
+    if (!m_sectionState->removalCancelSent)
       cancelSectionRemovalDialog();
     finishSectionRemoval(
         "Section removal timed out; unsaved state remains protected");
@@ -870,59 +866,59 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                                          .arg(command));
     }
   }
-  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_bookmarkIntent &&
-      !c->engine->m_bookmarkReceiptPending) {
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_bookmarkState->intent &&
+      !c->engine->m_bookmarkState->receiptPending) {
     const auto result = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:InsertBookmark") {
-      c->engine->m_bookmarkReceiptPending = true;
+      c->engine->m_bookmarkState->receiptPending = true;
       QMetaObject::invokeMethod(c->engine, [worker = c->engine, epoch = c->epoch,
-                                           intent = c->engine->m_bookmarkIntent] {
+                                           intent = c->engine->m_bookmarkState->intent] {
         worker->enqueue([worker, epoch, intent] {
-          if (worker->m_epoch == epoch && worker->m_bookmarkIntent == intent)
+          if (worker->m_epoch == epoch && worker->m_bookmarkState->intent == intent)
             worker->finishBookmarkInsertion();
         });
       });
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
-      c->engine->m_bookmarkNavigationTicket &&
-      !c->engine->m_bookmarkNavigationReceiptObserved) {
+      c->engine->m_bookmarkState->navigationTicket &&
+      !c->engine->m_bookmarkState->navigationReceiptObserved) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:GotoMark") {
       // Writer 25.8.3.2 reports success=false even when exact bookmark
       // navigation succeeds. The receipt is only a sequencing boundary; the
       // postcondition below is established from native identity/geometry.
-      c->engine->m_bookmarkNavigationReceiptObserved = true;
+      c->engine->m_bookmarkState->navigationReceiptObserved = true;
       QMetaObject::invokeMethod(
           c->engine,
           [worker = c->engine, epoch = c->epoch,
-           ticket = c->engine->m_bookmarkNavigationTicket] {
+           ticket = c->engine->m_bookmarkState->navigationTicket] {
             worker->enqueue([worker, epoch, ticket] {
               if (worker->m_epoch == epoch &&
-                  worker->m_bookmarkNavigationTicket == ticket)
+                  worker->m_bookmarkState->navigationTicket == ticket)
                 worker->finishBookmarkNavigation();
             });
           });
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
-      c->engine->m_bookmarkDeletionIntent &&
-      !c->engine->m_bookmarkDeletionReceiptObserved) {
+      c->engine->m_bookmarkState->deletionIntent &&
+      !c->engine->m_bookmarkState->deletionReceiptObserved) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:DeleteBookmark") {
       // Writer 25.8.3.2 reports success=false/wasModified=false for both an
       // exact deletion and every verified no-op boundary. The receipt only
       // orders the postcondition query; catalogue and history prove outcome.
-      c->engine->m_bookmarkDeletionReceiptObserved = true;
+      c->engine->m_bookmarkState->deletionReceiptObserved = true;
       QMetaObject::invokeMethod(
           c->engine,
           [worker = c->engine, epoch = c->epoch,
-           intent = c->engine->m_bookmarkDeletionIntent] {
+           intent = c->engine->m_bookmarkState->deletionIntent] {
             worker->enqueue([worker, epoch, intent] {
               if (worker->m_epoch == epoch &&
-                  worker->m_bookmarkDeletionIntent == intent)
+                  worker->m_bookmarkState->deletionIntent == intent)
                 worker->finishBookmarkDeletion();
             });
           });
@@ -1320,25 +1316,25 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Sort");
     }
   }
-  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionIntent &&
-      !c->engine->m_sectionReceiptPending) {
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_sectionState->intent &&
+      !c->engine->m_sectionState->receiptPending) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:InsertSection") {
-      c->engine->m_sectionReceiptPending = true;
-      c->engine->m_sectionReceiptSuccess = result.value("success") == true;
+      c->engine->m_sectionState->receiptPending = true;
+      c->engine->m_sectionState->receiptSuccess = result.value("success") == true;
       const auto nativeResult = result.value("result").toObject();
-      c->engine->m_actualSectionName =
+      c->engine->m_sectionState->actualName =
           nativeResult.value("type") == "string"
               ? nativeResult.value("value").toString()
               : QString();
       QMetaObject::invokeMethod(
           c->engine,
           [worker = c->engine, epoch = c->epoch,
-           intent = c->engine->m_sectionIntent] {
+           intent = c->engine->m_sectionState->intent] {
             worker->enqueue([worker, epoch, intent] {
               if (worker->m_epoch == epoch &&
-                  worker->m_sectionIntent == intent)
+                  worker->m_sectionState->intent == intent)
                 worker->finishSectionInsertion();
             });
           });
@@ -1856,12 +1852,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionRenameIntent) {
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionState->renameIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (object.value("dialogid") == "EditSectionDialog" &&
         object.value("jsontype") == "dialog" &&
-        !c->engine->m_sectionRenameResponseSent) {
+        !c->engine->m_sectionState->renameResponseSent) {
       const auto windowId = object.value("id").isDouble()
           ? object.value("id").toVariant().toULongLong()
           : 0;
@@ -1918,22 +1914,22 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       } else if (!exactSingleSection) {
         failure =
             "This bounded workflow can rename only a document with one ordinary section";
-      } else if (previousName == c->engine->m_sectionRenameRequestedName) {
+      } else if (previousName == c->engine->m_sectionState->renameRequestedName) {
         failure = "Enter a different section name";
       }
-      c->engine->m_sectionRenameWindowId = windowId;
-      c->engine->m_sectionRenamePreviousName = previousName;
+      c->engine->m_sectionState->renameWindowId = windowId;
+      c->engine->m_sectionState->renamePreviousName = previousName;
       if (!failure.isEmpty()) {
-        if (!c->engine->m_sectionRenameFinishQueued) {
-          c->engine->m_sectionRenameFinishQueued = true;
+        if (!c->engine->m_sectionState->renameFinishQueued) {
+          c->engine->m_sectionState->renameFinishQueued = true;
           QMetaObject::invokeMethod(
               c->engine,
               [worker = c->engine, epoch = c->epoch,
-               intent = c->engine->m_sectionRenameIntent,
+               intent = c->engine->m_sectionState->renameIntent,
                failure] {
                 worker->enqueue([worker, epoch, intent, failure] {
                   if (worker->m_epoch != epoch ||
-                      worker->m_sectionRenameIntent != intent)
+                      worker->m_sectionState->renameIntent != intent)
                     return;
                   worker->cancelSectionRenameDialog();
                   worker->finishSectionRename(failure);
@@ -1941,22 +1937,22 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
         }
       } else {
-        c->engine->m_sectionRenameResponseSent = true;
+        c->engine->m_sectionState->renameResponseSent = true;
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_sectionRenameIntent, windowId] {
+             intent = c->engine->m_sectionState->renameIntent, windowId] {
               worker->enqueue([worker, epoch, intent, windowId] {
                 if (worker->m_epoch != epoch ||
-                    worker->m_sectionRenameIntent != intent ||
-                    worker->m_sectionRenameWindowId != windowId ||
+                    worker->m_sectionState->renameIntent != intent ||
+                    worker->m_sectionState->renameWindowId != windowId ||
                     !worker->m_document)
                   return;
                 const QByteArray nameArguments =
                     QJsonDocument(QJsonObject{
                         {"id", "curname"}, {"type", "edit"},
                         {"cmd", "change"},
-                        {"data", worker->m_sectionRenameRequestedName}})
+                        {"data", worker->m_sectionState->renameRequestedName}})
                         .toJson(QJsonDocument::Compact);
                 worker->m_document->pClass->sendDialogEvent(
                     worker->m_document.get(), windowId,
@@ -1969,34 +1965,34 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
       }
-    } else if (!c->engine->m_sectionRenameFinishQueued &&
+    } else if (!c->engine->m_sectionState->renameFinishQueued &&
                object.value("jsontype") == "dialog" &&
                object.value("action") == "close" &&
                object.value("id").isDouble() &&
                object.value("id").toVariant().toULongLong() ==
-                   c->engine->m_sectionRenameWindowId &&
-               c->engine->m_sectionRenameResponseSent) {
-      c->engine->m_sectionRenameDialogClosed = true;
-      c->engine->m_sectionRenameFinishQueued = true;
+                   c->engine->m_sectionState->renameWindowId &&
+               c->engine->m_sectionState->renameResponseSent) {
+      c->engine->m_sectionState->renameDialogClosed = true;
+      c->engine->m_sectionState->renameFinishQueued = true;
       QMetaObject::invokeMethod(
           c->engine,
           [worker = c->engine, epoch = c->epoch,
-           intent = c->engine->m_sectionRenameIntent] {
+           intent = c->engine->m_sectionState->renameIntent] {
             worker->enqueue([worker, epoch, intent] {
               if (worker->m_epoch == epoch &&
-                  worker->m_sectionRenameIntent == intent)
+                  worker->m_sectionState->renameIntent == intent)
                 worker->finishSectionRename();
             });
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionRemovalIntent) {
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionState->removalIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (object.value("dialogid") == "EditSectionDialog" &&
         object.value("jsontype") == "dialog" &&
-        !c->engine->m_sectionRemovalRemoveSent &&
-        !c->engine->m_sectionRemovalCancelSent) {
+        !c->engine->m_sectionState->removalRemoveSent &&
+        !c->engine->m_sectionState->removalCancelSent) {
       const auto windowId = object.value("id").isDouble()
           ? object.value("id").toVariant().toULongLong()
           : 0;
@@ -2066,40 +2062,40 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         failure =
             "This bounded workflow can remove only a document with one ordinary section";
       }
-      c->engine->m_sectionRemovalWindowId = windowId;
-      c->engine->m_sectionRemovalPreviousName = previousName;
+      c->engine->m_sectionState->removalWindowId = windowId;
+      c->engine->m_sectionState->removalPreviousName = previousName;
       if (!failure.isEmpty()) {
         const bool canConfirmCancel = windowId && cancelIds == 1 &&
             cancelResponses == 1 && c->engine->m_document &&
             LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
                                         sendDialogEvent);
         if (canConfirmCancel) {
-          c->engine->m_sectionRemovalCancelSent = true;
-          c->engine->m_sectionRemovalRejection = failure;
+          c->engine->m_sectionState->removalCancelSent = true;
+          c->engine->m_sectionState->removalRejection = failure;
           QMetaObject::invokeMethod(
               c->engine,
               [worker = c->engine, epoch = c->epoch,
-               intent = c->engine->m_sectionRemovalIntent] {
+               intent = c->engine->m_sectionState->removalIntent] {
                 worker->enqueue([worker, epoch, intent] {
                   if (worker->m_epoch != epoch ||
-                      worker->m_sectionRemovalIntent != intent)
+                      worker->m_sectionState->removalIntent != intent)
                     return;
                   worker->cancelSectionRemovalDialog();
                 });
               });
-        } else if (!c->engine->m_sectionRemovalFinishQueued) {
+        } else if (!c->engine->m_sectionState->removalFinishQueued) {
           // A posted modal command without a usable Cancel/close contract can
           // complete late. It is not a safe unchanged rejection even before
           // the destructive Remove response has been sent.
-          c->engine->m_sectionRemovalPhaseAmbiguous = true;
-          c->engine->m_sectionRemovalFinishQueued = true;
+          c->engine->m_sectionState->removalPhaseAmbiguous = true;
+          c->engine->m_sectionState->removalFinishQueued = true;
           QMetaObject::invokeMethod(
               c->engine,
               [worker = c->engine, epoch = c->epoch,
-               intent = c->engine->m_sectionRemovalIntent, failure] {
+               intent = c->engine->m_sectionState->removalIntent, failure] {
                 worker->enqueue([worker, epoch, intent, failure] {
                   if (worker->m_epoch != epoch ||
-                      worker->m_sectionRemovalIntent != intent)
+                      worker->m_sectionState->removalIntent != intent)
                     return;
                   worker->finishSectionRemoval(failure);
                 });
@@ -2109,15 +2105,15 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_sectionRemovalIntent, windowId] {
+             intent = c->engine->m_sectionState->removalIntent, windowId] {
               worker->enqueue([worker, epoch, intent, windowId] {
                 if (worker->m_epoch != epoch ||
-                    worker->m_sectionRemovalIntent != intent ||
-                    worker->m_sectionRemovalWindowId != windowId ||
-                    worker->m_sectionRemovalRemoveSent ||
+                    worker->m_sectionState->removalIntent != intent ||
+                    worker->m_sectionState->removalWindowId != windowId ||
+                    worker->m_sectionState->removalRemoveSent ||
                     !worker->m_document)
                   return;
-                worker->m_sectionRemovalRemoveSent = true;
+                worker->m_sectionState->removalRemoveSent = true;
                 const QByteArray removeArguments =
                     R"({"id":"remove","type":"responsebutton","cmd":"click","data":"102"})";
                 worker->m_document->pClass->sendDialogEvent(
@@ -2126,34 +2122,34 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
       }
-    } else if (c->engine->m_sectionRemovalRemoveSent &&
-               !c->engine->m_sectionRemovalOkSent &&
+    } else if (c->engine->m_sectionState->removalRemoveSent &&
+               !c->engine->m_sectionState->removalOkSent &&
                object.value("jsontype") == "dialog" &&
                object.value("action") == "update" &&
                object.value("id").isDouble() &&
                object.value("id").toVariant().toULongLong() ==
-                   c->engine->m_sectionRemovalWindowId) {
+                   c->engine->m_sectionState->removalWindowId) {
       const auto control = object.value("control").toObject();
       if (control.value("id") == "tree" &&
           control.value("type") == "treelistbox" &&
           control.value("enabled").toBool() &&
           control.value("entries").isArray() &&
           control.value("entries").toArray().isEmpty()) {
-        c->engine->m_sectionRemovalEmptyTreeObserved = true;
+        c->engine->m_sectionState->removalEmptyTreeObserved = true;
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_sectionRemovalIntent,
-             windowId = c->engine->m_sectionRemovalWindowId] {
+             intent = c->engine->m_sectionState->removalIntent,
+             windowId = c->engine->m_sectionState->removalWindowId] {
               worker->enqueue([worker, epoch, intent, windowId] {
                 if (worker->m_epoch != epoch ||
-                    worker->m_sectionRemovalIntent != intent ||
-                    worker->m_sectionRemovalWindowId != windowId ||
-                    !worker->m_sectionRemovalRemoveSent ||
-                    !worker->m_sectionRemovalEmptyTreeObserved ||
-                    worker->m_sectionRemovalOkSent || !worker->m_document)
+                    worker->m_sectionState->removalIntent != intent ||
+                    worker->m_sectionState->removalWindowId != windowId ||
+                    !worker->m_sectionState->removalRemoveSent ||
+                    !worker->m_sectionState->removalEmptyTreeObserved ||
+                    worker->m_sectionState->removalOkSent || !worker->m_document)
                   return;
-                worker->m_sectionRemovalOkSent = true;
+                worker->m_sectionState->removalOkSent = true;
                 const QByteArray okArguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
                 worker->m_document->pClass->sendDialogEvent(
@@ -2162,39 +2158,39 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
       }
-    } else if (!c->engine->m_sectionRemovalFinishQueued &&
+    } else if (!c->engine->m_sectionState->removalFinishQueued &&
                object.value("jsontype") == "dialog" &&
                object.value("action") == "close" &&
                object.value("id").isDouble() &&
                object.value("id").toVariant().toULongLong() ==
-                   c->engine->m_sectionRemovalWindowId) {
-      c->engine->m_sectionRemovalDialogClosed = true;
-      const bool cancelled = c->engine->m_sectionRemovalCancelSent &&
-          !c->engine->m_sectionRemovalRemoveSent;
-      const bool committed = c->engine->m_sectionRemovalRemoveSent &&
-          c->engine->m_sectionRemovalEmptyTreeObserved &&
-          c->engine->m_sectionRemovalOkSent;
+                   c->engine->m_sectionState->removalWindowId) {
+      c->engine->m_sectionState->removalDialogClosed = true;
+      const bool cancelled = c->engine->m_sectionState->removalCancelSent &&
+          !c->engine->m_sectionState->removalRemoveSent;
+      const bool committed = c->engine->m_sectionState->removalRemoveSent &&
+          c->engine->m_sectionState->removalEmptyTreeObserved &&
+          c->engine->m_sectionState->removalOkSent;
       // Do not expose completion until Core has published the authoritative
       // disabled transition. Otherwise an immediate Save/Undo can overtake
       // native state settlement and leave Edit Sections stale.
       if (cancelled || !committed ||
-          c->engine->m_sectionRemovalNativeDisabledObserved) {
-        c->engine->m_sectionRemovalFinishQueued = true;
+          c->engine->m_sectionState->removalNativeDisabledObserved) {
+        c->engine->m_sectionState->removalFinishQueued = true;
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_sectionRemovalIntent,
-             rejection = c->engine->m_sectionRemovalRejection] {
+             intent = c->engine->m_sectionState->removalIntent,
+             rejection = c->engine->m_sectionState->removalRejection] {
               worker->enqueue([worker, epoch, intent, rejection] {
                 if (worker->m_epoch == epoch &&
-                    worker->m_sectionRemovalIntent == intent) {
-                  if (worker->m_sectionRemovalCancelSent &&
-                      !worker->m_sectionRemovalRemoveSent)
+                    worker->m_sectionState->removalIntent == intent) {
+                  if (worker->m_sectionState->removalCancelSent &&
+                      !worker->m_sectionState->removalRemoveSent)
                     worker->finishSectionRemoval(rejection);
-                  else if (worker->m_sectionRemovalRemoveSent &&
-                           worker->m_sectionRemovalEmptyTreeObserved &&
-                           worker->m_sectionRemovalOkSent &&
-                           worker->m_sectionRemovalNativeDisabledObserved)
+                  else if (worker->m_sectionState->removalRemoveSent &&
+                           worker->m_sectionState->removalEmptyTreeObserved &&
+                           worker->m_sectionState->removalOkSent &&
+                           worker->m_sectionState->removalNativeDisabledObserved)
                     worker->finishSectionRemoval();
                   else
                     worker->finishSectionRemoval(
@@ -2458,27 +2454,27 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       else c->engine->m_noteCommandsEnabled.remove(uno);
     }
     if (split > 0 && uno == ".uno:InsertBookmark")
-      c->engine->m_bookmarkEnabled = bytes.mid(split + 1) == "enabled";
+      c->engine->m_bookmarkState->enabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertSection")
-      c->engine->m_sectionEnabled = bytes.mid(split + 1) == "enabled";
+      c->engine->m_sectionState->enabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:EditRegion") {
-      c->engine->m_sectionRenameEnabled = bytes.mid(split + 1) == "enabled";
-      if (c->engine->m_sectionRemovalIntent &&
-          c->engine->m_sectionRemovalRemoveSent &&
-          c->engine->m_sectionRemovalEmptyTreeObserved &&
-          c->engine->m_sectionRemovalOkSent &&
+      c->engine->m_sectionState->renameEnabled = bytes.mid(split + 1) == "enabled";
+      if (c->engine->m_sectionState->removalIntent &&
+          c->engine->m_sectionState->removalRemoveSent &&
+          c->engine->m_sectionState->removalEmptyTreeObserved &&
+          c->engine->m_sectionState->removalOkSent &&
           bytes.mid(split + 1) == "disabled") {
-        c->engine->m_sectionRemovalNativeDisabledObserved = true;
-        if (c->engine->m_sectionRemovalDialogClosed &&
-            !c->engine->m_sectionRemovalFinishQueued) {
-          c->engine->m_sectionRemovalFinishQueued = true;
+        c->engine->m_sectionState->removalNativeDisabledObserved = true;
+        if (c->engine->m_sectionState->removalDialogClosed &&
+            !c->engine->m_sectionState->removalFinishQueued) {
+          c->engine->m_sectionState->removalFinishQueued = true;
           QMetaObject::invokeMethod(
               c->engine,
               [worker = c->engine, epoch = c->epoch,
-               intent = c->engine->m_sectionRemovalIntent] {
+               intent = c->engine->m_sectionState->removalIntent] {
                 worker->enqueue([worker, epoch, intent] {
                   if (worker->m_epoch == epoch &&
-                      worker->m_sectionRemovalIntent == intent)
+                      worker->m_sectionState->removalIntent == intent)
                     worker->finishSectionRemoval();
                 });
               });
@@ -2930,7 +2926,7 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
                                            quint64 intent) {
   auto *d = m_document.get();
   QString error;
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     error = "Bookmark navigation is still pending";
   } else if (m_contextNeedsParagraph) {
     error = "Native paragraph context is unavailable after table navigation";
@@ -2974,7 +2970,7 @@ void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
   refreshTextContext();
 }
 void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
-  if (m_bookmarkNavigationTicket)
+  if (m_bookmarkState->navigationTicket)
     return;
   invalidateGraphicContext();
   invalidateTableTextContext();
@@ -3103,58 +3099,8 @@ void LibreOfficeWorker::close() {
   m_noteUndoBefore = m_noteCursorBefore = -1;
   m_noteSelectionBefore = -1;
   m_noteParagraphBefore.clear();
-  m_bookmarkEnabled = m_bookmarkReceiptPending = false;
-  m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
-  m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
-  m_bookmarkParagraphBefore.clear();
-  m_bookmarkCatalogue.clear();
-  m_bookmarkCatalogueGeneration = 0;
-  m_bookmarkCatalogueRefreshPending = false;
-  m_bookmarkCatalogueRefreshAgain = false;
-  m_bookmarkNavigationDeadline->stop();
-  m_bookmarkNavigationTicket = m_bookmarkNavigationGeneration = 0;
-  m_bookmarkNavigationName.clear();
-  m_bookmarkNavigationParagraphBefore.clear();
-  m_bookmarkNavigationCursorBefore = -1;
-  m_bookmarkNavigationPageBefore = 0;
-  m_bookmarkNavigationCaretBefore = {};
-  m_bookmarkNavigationUndoBefore = m_bookmarkNavigationRedoBefore = -1;
-  m_bookmarkNavigationReceiptObserved = false;
-  m_bookmarkDeletionDeadline->stop();
-  m_bookmarkDeletionIntent = m_bookmarkDeletionGeneration = 0;
-  m_bookmarkDeletionName.clear();
-  m_bookmarkDeletionCatalogueBefore.clear();
-  m_bookmarkDeletionUndoBefore = m_bookmarkDeletionRedoBefore = -1;
-  m_bookmarkDeletionReceiptObserved = false;
-  m_sectionEnabled = m_sectionReceiptPending = m_sectionReceiptSuccess = false;
-  m_pendingSectionName.clear(); m_actualSectionName.clear();
-  m_sectionIntent = 0;
-  m_sectionUndoBefore = m_sectionRedoBefore = m_sectionCursorBefore =
-      m_sectionSelectionBefore = -1;
-  m_sectionParagraphBefore.clear();
-  m_sectionRenameDeadline->stop();
-  m_sectionRenameEnabled = false;
-  m_sectionRenamePreviousName.clear();
-  m_sectionRenameRequestedName.clear();
-  m_sectionRenameIntent = m_sectionRenameWindowId = 0;
-  m_sectionRenameUndoBefore = m_sectionRenameRedoBefore =
-      m_sectionRenameCursorBefore = m_sectionRenameSelectionBefore = -1;
-  m_sectionRenameParagraphBefore.clear();
-  m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
-      m_sectionRenameFinishQueued = false;
-  m_sectionRemovalDeadline->stop();
-  m_sectionRemovalPreviousName.clear();
-  m_sectionRemovalRejection.clear();
-  m_sectionRemovalIntent = m_sectionRemovalWindowId = 0;
-  m_sectionRemovalUndoBefore = m_sectionRemovalRedoBefore =
-      m_sectionRemovalCursorBefore = m_sectionRemovalSelectionBefore = -1;
-  m_sectionRemovalParagraphBefore.clear();
-  m_sectionRemovalRemoveSent = m_sectionRemovalCancelSent =
-      m_sectionRemovalEmptyTreeObserved =
-      m_sectionRemovalOkSent = m_sectionRemovalDialogClosed =
-          m_sectionRemovalNativeDisabledObserved =
-              m_sectionRemovalFinishQueued = false;
-  m_sectionRemovalPhaseAmbiguous = false;
+  m_bookmarkState->resetAll();
+  m_sectionState->resetAll();
   m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
@@ -3432,7 +3378,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor) {
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
                          "Bookmark navigation is still pending");
@@ -3653,8 +3599,8 @@ void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expec
   if (const auto error = bookmarkNameError(name); !error.isEmpty()) {
     reject(error); return;
   }
-  if (!m_bookmarkEnabled || !m_imageViewWritable || m_bookmarkIntent ||
-      m_bookmarkDeletionIntent) {
+  if (!m_bookmarkState->enabled || !m_imageViewWritable || m_bookmarkState->intent ||
+      m_bookmarkState->deletionIntent) {
     reject("Bookmark insertion is unavailable in the current native context"); return;
   }
   if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
@@ -3669,13 +3615,13 @@ void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expec
   if (catalogue.names.contains(name)) {
     reject("A bookmark with this name already exists"); return;
   }
-  m_pendingBookmarkName = name;
-  m_bookmarkIntent = intent;
-  m_bookmarkReceiptPending = false;
-  m_bookmarkUndoBefore = historyCount(false);
-  m_bookmarkParagraphBefore = paragraphSnapshot();
-  m_bookmarkCursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
-  m_bookmarkSelectionBefore = LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+  m_bookmarkState->pendingName = name;
+  m_bookmarkState->intent = intent;
+  m_bookmarkState->receiptPending = false;
+  m_bookmarkState->undoBefore = historyCount(false);
+  m_bookmarkState->paragraphBefore = paragraphSnapshot();
+  m_bookmarkState->cursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  m_bookmarkState->selectionBefore = LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
       ? m_document->pClass->getSelectionType(m_document.get()) : -1;
   invalidateTableTextContext();
   const auto arguments = bookmarkArguments(name);
@@ -3683,34 +3629,27 @@ void LibreOfficeWorker::insertBookmark(const QString &name, const QString &expec
                                      arguments.constData(), true);
 }
 void LibreOfficeWorker::finishBookmarkInsertion() {
-  if (!m_bookmarkIntent || !m_document) return;
+  if (!m_bookmarkState->intent || !m_document) return;
   const auto epoch = m_epoch;
-  const auto intent = m_bookmarkIntent;
-  const auto name = m_pendingBookmarkName;
+  const auto intent = m_bookmarkState->intent;
+  const auto name = m_bookmarkState->pendingName;
   const auto command = bookmarkCatalogueCommand(name);
   const auto catalogue = parseBookmarkCatalogue(
       commandCatalogue(m_document.get(), command.constData()));
-  const bool inserted = catalogue.error.isEmpty() && catalogue.names.contains(name);
-  QString error = catalogue.error;
-  if (!inserted && error.isEmpty())
-    error = "LibreOffice did not expose the inserted bookmark; unsaved state remains protected";
-  if (!inserted) {
-    const bool unchanged = m_bookmarkUndoBefore >= 0 &&
-        historyCount(false) == m_bookmarkUndoBefore &&
-        paragraphSnapshot() == m_bookmarkParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) == m_bookmarkCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) == m_bookmarkSelectionBefore;
-    if (unchanged)
-      emit editUnchanged(epoch, intent,
-                         "LibreOffice rejected bookmark insertion without changing the document");
-  }
-  m_pendingBookmarkName.clear(); m_bookmarkIntent = 0;
-  m_bookmarkReceiptPending = false;
-  m_bookmarkUndoBefore = m_bookmarkCursorBefore = m_bookmarkSelectionBefore = -1;
-  m_bookmarkParagraphBefore.clear();
-  emit bookmarkInsertionResult(epoch, intent, name, inserted, error);
-  if (inserted)
+  const auto decision = m_bookmarkState->resolveInsertion(
+      catalogue.names, catalogue.error, historyCount(false),
+      paragraphSnapshot(),
+      m_document->pClass->getA11yCaretPosition(m_document.get()),
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1);
+  if (decision.unchanged)
+    emit editUnchanged(
+        epoch, intent,
+        "LibreOffice rejected bookmark insertion without changing the document");
+  emit bookmarkInsertionResult(epoch, intent, name, decision.inserted,
+                               decision.error);
+  if (decision.inserted)
     scheduleBookmarkCatalogueRefresh();
 }
 
@@ -3719,27 +3658,27 @@ void LibreOfficeWorker::refreshBookmarkCatalogue() {
     return;
   const auto parsed = parseBookmarkCatalogue(commandCatalogue(
       m_document.get(), bookmarkCatalogueCommand().constData()));
-  m_bookmarkCatalogue = parsed.error.isEmpty() ? parsed.names : QStringList();
-  ++m_bookmarkCatalogueGeneration;
-  emit bookmarkCatalogue(m_epoch, m_bookmarkCatalogueGeneration,
-                         m_bookmarkCatalogue, parsed.error);
+  m_bookmarkState->catalogue = parsed.error.isEmpty() ? parsed.names : QStringList();
+  ++m_bookmarkState->catalogueGeneration;
+  emit bookmarkCatalogue(m_epoch, m_bookmarkState->catalogueGeneration,
+                         m_bookmarkState->catalogue, parsed.error);
 }
 
 void LibreOfficeWorker::scheduleBookmarkCatalogueRefresh() {
-  if (m_bookmarkCatalogueRefreshPending) {
-    m_bookmarkCatalogueRefreshAgain = true;
+  if (m_bookmarkState->catalogueRefreshPending) {
+    m_bookmarkState->catalogueRefreshAgain = true;
     return;
   }
   const auto epoch = m_epoch;
-  m_bookmarkCatalogueRefreshPending = true;
+  m_bookmarkState->catalogueRefreshPending = true;
   QMetaObject::invokeMethod(this, [this, epoch] {
     enqueue([this, epoch] {
-      m_bookmarkCatalogueRefreshPending = false;
+      m_bookmarkState->catalogueRefreshPending = false;
       if (m_epoch == epoch)
         refreshBookmarkCatalogue();
-      if (!m_bookmarkCatalogueRefreshAgain)
+      if (!m_bookmarkState->catalogueRefreshAgain)
         return;
-      m_bookmarkCatalogueRefreshAgain = false;
+      m_bookmarkState->catalogueRefreshAgain = false;
       if (m_epoch == epoch)
         scheduleBookmarkCatalogueRefresh();
     });
@@ -3747,11 +3686,11 @@ void LibreOfficeWorker::scheduleBookmarkCatalogueRefresh() {
 }
 
 bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
-  return m_bookmarkIntent || m_bookmarkDeletionIntent || m_pageTicket ||
+  return m_bookmarkState->intent || m_bookmarkState->deletionIntent || m_pageTicket ||
       m_literalReplaceIntent || m_tableSelectionTicket ||
       m_commentNavigationTicket || m_redlineNavigationTicket || m_composing ||
-      m_noteIntent || m_sectionIntent || m_sectionRenameIntent ||
-      m_sectionRemovalIntent || m_hyperlinkIntent || m_textCaseIntent ||
+      m_noteIntent || m_sectionState->intent || m_sectionState->renameIntent ||
+      m_sectionState->removalIntent || m_hyperlinkIntent || m_textCaseIntent ||
       m_listActionIntent || m_paragraphStyleIntent ||
       m_paragraphStyleCreationIntent || m_paragraphStyleDeletionIntent ||
       m_languageIntent || m_splitCellIntent || m_tableBorderIntent ||
@@ -3772,12 +3711,12 @@ bool LibreOfficeWorker::textToTableConflictPending() const {
   // attributing the next history entry to this intent.  Keep them out of every
   // bounded native mutation/navigation already covered by the shared guard,
   // plus operations that own a selection-changing ticket themselves.
-  return m_bookmarkNavigationTicket || m_searchTicket ||
+  return m_bookmarkState->navigationTicket || m_searchTicket ||
       m_tableToTextIntent || bookmarkNavigationConflictPending();
 }
 
 bool LibreOfficeWorker::sortConflictPending() const {
-  return m_bookmarkNavigationTicket || m_searchTicket ||
+  return m_bookmarkState->navigationTicket || m_searchTicket ||
       m_tableToTextIntent || textToTableConflictPending() || m_sortIntent;
 }
 
@@ -3791,8 +3730,8 @@ void LibreOfficeWorker::goToBookmark(const QString &name,
   auto *document = m_document.get();
   if (!document || epoch != m_epoch || !ticket ||
       !bookmarkIdentityError(name).isEmpty() || !catalogueGeneration ||
-      catalogueGeneration != m_bookmarkCatalogueGeneration ||
-      m_bookmarkNavigationTicket || bookmarkNavigationConflictPending() ||
+      catalogueGeneration != m_bookmarkState->catalogueGeneration ||
+      m_bookmarkState->navigationTicket || bookmarkNavigationConflictPending() ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getPartPageRectangles) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition)) {
@@ -3802,7 +3741,7 @@ void LibreOfficeWorker::goToBookmark(const QString &name,
 
   const auto current = parseBookmarkCatalogue(commandCatalogue(
       document, bookmarkCatalogueCommand().constData()));
-  if (!current.error.isEmpty() || current.names != m_bookmarkCatalogue) {
+  if (!current.error.isEmpty() || current.names != m_bookmarkState->catalogue) {
     reject("The bookmark list changed; choose the bookmark again");
     // Keep the terminal receipt ahead of its refreshed catalogue. The GUI can
     // then distinguish a safe pre-dispatch rejection from an unexplained
@@ -3815,26 +3754,26 @@ void LibreOfficeWorker::goToBookmark(const QString &name,
     return;
   }
 
-  m_bookmarkNavigationTicket = ticket;
-  m_bookmarkNavigationName = name;
-  m_bookmarkNavigationGeneration = catalogueGeneration;
+  m_bookmarkState->navigationTicket = ticket;
+  m_bookmarkState->navigationName = name;
+  m_bookmarkState->navigationGeneration = catalogueGeneration;
   char *paragraphRaw =
       document->pClass->getA11yFocusedParagraph(document);
-  m_bookmarkNavigationParagraphBefore =
+  m_bookmarkState->navigationParagraphBefore =
       QByteArray(paragraphRaw ? paragraphRaw : "");
   free(paragraphRaw);
-  m_bookmarkNavigationCursorBefore =
+  m_bookmarkState->navigationCursorBefore =
       document->pClass->getA11yCaretPosition(document);
-  m_bookmarkNavigationCaretBefore = m_nativeCaret;
+  m_bookmarkState->navigationCaretBefore = m_nativeCaret;
   char *pagesRaw = document->pClass->getPartPageRectangles(document);
-  m_bookmarkNavigationPageBefore = physicalPageForCaret(
+  m_bookmarkState->navigationPageBefore = physicalPageForCaret(
       QByteArray(pagesRaw ? pagesRaw : ""), document->pClass->getParts(document),
       m_nativeCaret);
   free(pagesRaw);
-  m_bookmarkNavigationUndoBefore = historyCount(false);
-  m_bookmarkNavigationRedoBefore = historyCount(true);
-  m_bookmarkNavigationReceiptObserved = false;
-  m_bookmarkNavigationDeadline->start(10000);
+  m_bookmarkState->navigationUndoBefore = historyCount(false);
+  m_bookmarkState->navigationRedoBefore = historyCount(true);
+  m_bookmarkState->navigationReceiptObserved = false;
+  m_bookmarkState->navigationDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext();
   const auto arguments = goToBookmarkArguments(name);
@@ -3843,14 +3782,14 @@ void LibreOfficeWorker::goToBookmark(const QString &name,
 }
 
 void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
-  if (!m_bookmarkNavigationTicket)
+  if (!m_bookmarkState->navigationTicket)
     return;
 
   auto *document = m_document.get();
   const auto epoch = m_epoch;
-  const auto ticket = m_bookmarkNavigationTicket;
-  const auto name = m_bookmarkNavigationName;
-  const auto generation = m_bookmarkNavigationGeneration;
+  const auto ticket = m_bookmarkState->navigationTicket;
+  const auto name = m_bookmarkState->navigationName;
+  const auto generation = m_bookmarkState->navigationGeneration;
   QString error = failure;
   QString confirmation;
   QRectF caret;
@@ -3858,17 +3797,17 @@ void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
   bool refreshCatalogueAfterResult = false;
 
   if (error.isEmpty()) {
-    if (!document || generation != m_bookmarkCatalogueGeneration ||
-        !m_bookmarkNavigationReceiptObserved ||
-        m_bookmarkNavigationUndoBefore < 0 ||
-        m_bookmarkNavigationRedoBefore < 0 ||
-        historyCount(false) != m_bookmarkNavigationUndoBefore ||
-        historyCount(true) != m_bookmarkNavigationRedoBefore) {
+    if (!document || generation != m_bookmarkState->catalogueGeneration ||
+        !m_bookmarkState->navigationReceiptObserved ||
+        m_bookmarkState->navigationUndoBefore < 0 ||
+        m_bookmarkState->navigationRedoBefore < 0 ||
+        historyCount(false) != m_bookmarkState->navigationUndoBefore ||
+        historyCount(true) != m_bookmarkState->navigationRedoBefore) {
       error = "Bookmark navigation changed history unexpectedly or lost native context";
     } else {
       const auto fresh = parseBookmarkCatalogue(commandCatalogue(
           document, bookmarkCatalogueCommand().constData()));
-      if (!fresh.error.isEmpty() || fresh.names != m_bookmarkCatalogue ||
+      if (!fresh.error.isEmpty() || fresh.names != m_bookmarkState->catalogue ||
           !fresh.names.contains(name)) {
         refreshCatalogueAfterResult = true;
         error = "The bookmark list changed during navigation";
@@ -3901,10 +3840,10 @@ void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
         free(paragraphRaw);
         const int cursorAfter =
             document->pClass->getA11yCaretPosition(document);
-        const bool moved = paragraphAfter != m_bookmarkNavigationParagraphBefore ||
-            cursorAfter != m_bookmarkNavigationCursorBefore ||
-            caret != m_bookmarkNavigationCaretBefore ||
-            physicalPage != m_bookmarkNavigationPageBefore;
+        const bool moved = paragraphAfter != m_bookmarkState->navigationParagraphBefore ||
+            cursorAfter != m_bookmarkState->navigationCursorBefore ||
+            caret != m_bookmarkState->navigationCaretBefore ||
+            physicalPage != m_bookmarkState->navigationPageBefore;
         // Writer's public current-bookmark query deliberately returns no
         // identity for collapsed point bookmarks. The official exact-name
         // handler plus changed native location is bounded movement evidence;
@@ -3915,15 +3854,7 @@ void LibreOfficeWorker::finishBookmarkNavigation(const QString &failure) {
     }
   }
 
-  m_bookmarkNavigationDeadline->stop();
-  m_bookmarkNavigationTicket = m_bookmarkNavigationGeneration = 0;
-  m_bookmarkNavigationName.clear();
-  m_bookmarkNavigationParagraphBefore.clear();
-  m_bookmarkNavigationCursorBefore = -1;
-  m_bookmarkNavigationPageBefore = 0;
-  m_bookmarkNavigationCaretBefore = {};
-  m_bookmarkNavigationUndoBefore = m_bookmarkNavigationRedoBefore = -1;
-  m_bookmarkNavigationReceiptObserved = false;
+  m_bookmarkState->resetNavigation();
   refreshTextContext();
   emit bookmarkNavigationResult(
       epoch, ticket, name, generation, error.isEmpty() ? confirmation : QString(),
@@ -3944,9 +3875,9 @@ void LibreOfficeWorker::deleteBookmark(const QString &name,
   };
   auto *document = m_document.get();
   if (!document || epoch != m_epoch || !intent || !catalogueGeneration ||
-      catalogueGeneration != m_bookmarkCatalogueGeneration ||
+      catalogueGeneration != m_bookmarkState->catalogueGeneration ||
       !m_imageViewWritable || !bookmarkIdentityError(name).isEmpty() ||
-      m_bookmarkDeletionIntent || m_bookmarkNavigationTicket ||
+      m_bookmarkState->deletionIntent || m_bookmarkState->navigationTicket ||
       bookmarkNavigationConflictPending()) {
     reject("Bookmark deletion requires the current writable bookmark list and native document context");
     return;
@@ -3958,7 +3889,7 @@ void LibreOfficeWorker::deleteBookmark(const QString &name,
     reject(current.error);
     return;
   }
-  if (current.names != m_bookmarkCatalogue) {
+  if (current.names != m_bookmarkState->catalogue) {
     reject("The bookmark list changed; choose the bookmark again");
     refreshBookmarkCatalogue();
     return;
@@ -3975,14 +3906,14 @@ void LibreOfficeWorker::deleteBookmark(const QString &name,
     return;
   }
 
-  m_bookmarkDeletionIntent = intent;
-  m_bookmarkDeletionName = name;
-  m_bookmarkDeletionGeneration = catalogueGeneration;
-  m_bookmarkDeletionCatalogueBefore = current.names;
-  m_bookmarkDeletionUndoBefore = undoBefore;
-  m_bookmarkDeletionRedoBefore = redoBefore;
-  m_bookmarkDeletionReceiptObserved = false;
-  m_bookmarkDeletionDeadline->start(10000);
+  m_bookmarkState->deletionIntent = intent;
+  m_bookmarkState->deletionName = name;
+  m_bookmarkState->deletionGeneration = catalogueGeneration;
+  m_bookmarkState->deletionCatalogueBefore = current.names;
+  m_bookmarkState->deletionUndoBefore = undoBefore;
+  m_bookmarkState->deletionRedoBefore = redoBefore;
+  m_bookmarkState->deletionReceiptObserved = false;
+  m_bookmarkState->deletionDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext();
   const auto arguments = deleteBookmarkArguments(name);
@@ -3991,15 +3922,15 @@ void LibreOfficeWorker::deleteBookmark(const QString &name,
 }
 
 void LibreOfficeWorker::finishBookmarkDeletion(const QString &failure) {
-  if (!m_bookmarkDeletionIntent)
+  if (!m_bookmarkState->deletionIntent)
     return;
 
-  m_bookmarkDeletionDeadline->stop();
+  m_bookmarkState->deletionDeadline->stop();
   auto *document = m_document.get();
   const auto epoch = m_epoch;
-  const auto intent = m_bookmarkDeletionIntent;
-  const auto name = m_bookmarkDeletionName;
-  const auto generation = m_bookmarkDeletionGeneration;
+  const auto intent = m_bookmarkState->deletionIntent;
+  const auto name = m_bookmarkState->deletionName;
+  const auto generation = m_bookmarkState->deletionGeneration;
   QString error = failure;
   BookmarkCatalogue current;
   int undoAfter = -1;
@@ -4014,48 +3945,24 @@ void LibreOfficeWorker::finishBookmarkDeletion(const QString &failure) {
         "Bookmark context disappeared; unsaved state remains protected";
   }
 
-  BookmarkDeletionOutcome outcome;
-  if (document && current.error.isEmpty())
-    outcome = classifyBookmarkDeletion(
-        m_bookmarkDeletionCatalogueBefore, current.names, name,
-        m_bookmarkDeletionUndoBefore, m_bookmarkDeletionRedoBefore,
-        undoAfter, redoAfter, m_bookmarkDeletionReceiptObserved);
-  const bool deleted = outcome.deleted;
-  const bool unchanged = outcome.unchanged;
-
-  if (deleted) {
-    error.clear();
+  const auto decision = m_bookmarkState->resolveDeletion(
+      current.names, current.error, undoAfter, redoAfter);
+  error = decision.error;
+  if (decision.deleted) {
     // Publish the authoritative post-delete catalogue first. The terminal
     // result retains the request generation, while UI handlers can already
     // observe this incremented generation and exact remaining identity list.
-    m_bookmarkCatalogue = current.names;
-    ++m_bookmarkCatalogueGeneration;
-    emit bookmarkCatalogue(epoch, m_bookmarkCatalogueGeneration,
-                           m_bookmarkCatalogue, {});
-  } else if (unchanged) {
-    error = "LibreOffice did not delete this bookmark";
+    m_bookmarkState->catalogue = current.names;
+    ++m_bookmarkState->catalogueGeneration;
+    emit bookmarkCatalogue(epoch, m_bookmarkState->catalogueGeneration,
+                           m_bookmarkState->catalogue, {});
+  } else if (decision.unchanged) {
     emit editUnchanged(epoch, intent,
                        "LibreOffice rejected bookmark deletion without changing the document");
-  } else {
-    error = QString(
-        "LibreOffice did not confirm bookmark deletion; unsaved state remains protected "
-        "(receipt=%1 target=%2 catalogue=%3 undo=%4->%5 redo=%6->%7)")
-        .arg(m_bookmarkDeletionReceiptObserved)
-        .arg(name)
-        .arg(current.error.isEmpty() ? QStringLiteral("changed")
-                                     : current.error)
-        .arg(m_bookmarkDeletionUndoBefore).arg(undoAfter)
-        .arg(m_bookmarkDeletionRedoBefore).arg(redoAfter);
   }
-
-  const bool mutationStarted = deleted || !unchanged;
-  m_bookmarkDeletionIntent = m_bookmarkDeletionGeneration = 0;
-  m_bookmarkDeletionName.clear();
-  m_bookmarkDeletionCatalogueBefore.clear();
-  m_bookmarkDeletionUndoBefore = m_bookmarkDeletionRedoBefore = -1;
-  m_bookmarkDeletionReceiptObserved = false;
-  emit bookmarkDeletionResult(epoch, intent, name, generation, deleted,
-                              mutationStarted, error);
+  emit bookmarkDeletionResult(epoch, intent, name, generation,
+                              decision.deleted, decision.mutationStarted,
+                              error);
   refreshTextContext();
 }
 void LibreOfficeWorker::insertSection(const QString &name,
@@ -4070,8 +3977,8 @@ void LibreOfficeWorker::insertSection(const QString &name,
     reject(error);
     return;
   }
-  if (!m_sectionEnabled || !m_imageViewWritable || m_sectionIntent ||
-      m_sectionRenameIntent || m_sectionRemovalIntent) {
+  if (!m_sectionState->enabled || !m_imageViewWritable || m_sectionState->intent ||
+      m_sectionState->renameIntent || m_sectionState->removalIntent) {
     reject("Section insertion is unavailable in the current native context");
     return;
   }
@@ -4080,16 +3987,16 @@ void LibreOfficeWorker::insertSection(const QString &name,
     reject(error);
     return;
   }
-  m_pendingSectionName = name;
-  m_actualSectionName.clear();
-  m_sectionIntent = intent;
-  m_sectionReceiptPending = m_sectionReceiptSuccess = false;
-  m_sectionUndoBefore = historyCount(false);
-  m_sectionRedoBefore = historyCount(true);
-  m_sectionParagraphBefore = paragraphSnapshot();
-  m_sectionCursorBefore =
+  m_sectionState->pendingName = name;
+  m_sectionState->actualName.clear();
+  m_sectionState->intent = intent;
+  m_sectionState->receiptPending = m_sectionState->receiptSuccess = false;
+  m_sectionState->undoBefore = historyCount(false);
+  m_sectionState->redoBefore = historyCount(true);
+  m_sectionState->paragraphBefore = paragraphSnapshot();
+  m_sectionState->cursorBefore =
       m_document->pClass->getA11yCaretPosition(m_document.get());
-  m_sectionSelectionBefore =
+  m_sectionState->selectionBefore =
       LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
           ? m_document->pClass->getSelectionType(m_document.get())
           : -1;
@@ -4099,54 +4006,36 @@ void LibreOfficeWorker::insertSection(const QString &name,
                                      arguments.constData(), true);
 }
 void LibreOfficeWorker::finishSectionInsertion() {
-  if (!m_sectionIntent || !m_document)
+  if (!m_sectionState->intent || !m_document)
     return;
   const auto epoch = m_epoch;
-  const auto intent = m_sectionIntent;
-  const auto requested = m_pendingSectionName;
-  const auto actual = m_actualSectionName;
+  const auto intent = m_sectionState->intent;
+  const auto requested = m_sectionState->pendingName;
+  const auto actual = m_sectionState->actualName;
   const int undoAfter = historyCount(false);
   const int redoAfter = historyCount(true);
-  const bool inserted = m_sectionReceiptSuccess &&
-      sectionNameError(actual).isEmpty() &&
-      m_sectionUndoBefore >= 0 && undoAfter == m_sectionUndoBefore + 1 &&
-      m_sectionRedoBefore >= 0 && redoAfter == 0;
-  QString error;
-  if (!inserted)
-    error = "LibreOffice did not confirm one inserted section; unsaved state remains protected";
-  if (!inserted) {
-    const bool unchanged = m_sectionUndoBefore >= 0 &&
-        undoAfter == m_sectionUndoBefore &&
-        m_sectionRedoBefore >= 0 && redoAfter == m_sectionRedoBefore &&
-        paragraphSnapshot() == m_sectionParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
-            m_sectionCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) ==
-            m_sectionSelectionBefore;
-    if (unchanged)
-      emit editUnchanged(
-          epoch, intent,
-          "LibreOffice rejected section insertion without changing the document");
-  } else {
+  const auto decision = m_sectionState->resolveInsertion(
+      undoAfter, redoAfter, paragraphSnapshot(),
+      m_document->pClass->getA11yCaretPosition(m_document.get()),
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1);
+  if (decision.unchanged)
+    emit editUnchanged(
+        epoch, intent,
+        "LibreOffice rejected section insertion without changing the document");
+  if (decision.inserted) {
     // Core 25.8 does not always publish a fresh EditRegion state callback
     // after a typed InsertSection dispatch. A confirmed insertion establishes
     // the same native precondition directly: this writable document now has
     // a section that Edit Sections can inspect. The dialog contract remains
     // the final authority and still fails closed for zero/multiple entries.
-    m_sectionRenameEnabled = true;
+    m_sectionState->renameEnabled = true;
     emit callback(epoch, LOK_CALLBACK_STATE_CHANGED,
                   QByteArrayLiteral(".uno:EditRegion=enabled"));
   }
-  m_pendingSectionName.clear();
-  m_actualSectionName.clear();
-  m_sectionIntent = 0;
-  m_sectionReceiptPending = m_sectionReceiptSuccess = false;
-  m_sectionUndoBefore = m_sectionRedoBefore = m_sectionCursorBefore =
-      m_sectionSelectionBefore = -1;
-  m_sectionParagraphBefore.clear();
-  emit sectionInsertionResult(epoch, intent, requested, actual, inserted,
-                              error);
+  emit sectionInsertionResult(epoch, intent, requested, actual,
+                              decision.inserted, decision.error);
 }
 void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
                                           quint64 intent) {
@@ -4159,96 +4048,69 @@ void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
     reject(error);
     return;
   }
-  if (epoch != m_epoch || !m_document || !m_sectionRenameEnabled ||
-      !m_imageViewWritable || m_sectionRenameIntent ||
-      m_sectionRemovalIntent || m_sectionIntent ||
+  if (epoch != m_epoch || !m_document || !m_sectionState->renameEnabled ||
+      !m_imageViewWritable || m_sectionState->renameIntent ||
+      m_sectionState->removalIntent || m_sectionState->intent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_formulaObjectIntent || m_insertDocumentIntent) {
     reject("Section rename is unavailable in the current native context");
     return;
   }
-  m_sectionRenamePreviousName.clear();
-  m_sectionRenameRequestedName = name;
-  m_sectionRenameIntent = intent;
-  m_sectionRenameWindowId = 0;
-  m_sectionRenameUndoBefore = historyCount(false);
-  m_sectionRenameRedoBefore = historyCount(true);
-  m_sectionRenameParagraphBefore = paragraphSnapshot();
-  m_sectionRenameCursorBefore =
+  m_sectionState->renamePreviousName.clear();
+  m_sectionState->renameRequestedName = name;
+  m_sectionState->renameIntent = intent;
+  m_sectionState->renameWindowId = 0;
+  m_sectionState->renameUndoBefore = historyCount(false);
+  m_sectionState->renameRedoBefore = historyCount(true);
+  m_sectionState->renameParagraphBefore = paragraphSnapshot();
+  m_sectionState->renameCursorBefore =
       m_document->pClass->getA11yCaretPosition(m_document.get());
-  m_sectionRenameSelectionBefore =
+  m_sectionState->renameSelectionBefore =
       LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
           ? m_document->pClass->getSelectionType(m_document.get())
           : -1;
-  m_sectionRenameResponseSent = false;
-  m_sectionRenameDialogClosed = false;
-  m_sectionRenameFinishQueued = false;
-  m_sectionRenameDeadline->start(15000);
+  m_sectionState->renameResponseSent = false;
+  m_sectionState->renameDialogClosed = false;
+  m_sectionState->renameFinishQueued = false;
+  m_sectionState->renameDeadline->start(15000);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:EditRegion",
                                      nullptr, true);
 }
 void LibreOfficeWorker::cancelSectionRenameDialog() {
-  if (!m_document || !m_sectionRenameWindowId ||
+  if (!m_document || !m_sectionState->renameWindowId ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
   m_document->pClass->sendDialogEvent(
-      m_document.get(), m_sectionRenameWindowId, arguments.constData());
+      m_document.get(), m_sectionState->renameWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishSectionRename(const QString &failure) {
-  if (!m_sectionRenameIntent)
+  if (!m_sectionState->renameIntent)
     return;
   const auto epoch = m_epoch;
-  const auto intent = m_sectionRenameIntent;
-  const auto previous = m_sectionRenamePreviousName;
-  const auto requested = m_sectionRenameRequestedName;
-  QString error = failure;
+  const auto intent = m_sectionState->renameIntent;
+  const auto previous = m_sectionState->renamePreviousName;
+  const auto requested = m_sectionState->renameRequestedName;
   const int undoAfter = m_document ? historyCount(false) : -1;
   const int redoAfter = m_document ? historyCount(true) : -1;
-  const bool renamed = m_document && m_sectionRenameResponseSent &&
-      m_sectionRenameDialogClosed && m_sectionRenameUndoBefore >= 0 &&
-      undoAfter == m_sectionRenameUndoBefore + 1 &&
-      m_sectionRenameRedoBefore >= 0 && redoAfter == 0;
-  if (renamed) {
-    error.clear();
-  } else if (!m_document && error.isEmpty()) {
-    error =
-        "Section document context disappeared; unsaved state remains protected";
-  } else if (m_document) {
-    const bool unchanged = !m_sectionRenameResponseSent &&
-        m_sectionRenameUndoBefore >= 0 &&
-        undoAfter == m_sectionRenameUndoBefore &&
-        m_sectionRenameRedoBefore >= 0 &&
-        redoAfter == m_sectionRenameRedoBefore &&
-        paragraphSnapshot() == m_sectionRenameParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
-            m_sectionRenameCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) ==
-            m_sectionRenameSelectionBefore;
-    if (unchanged) {
-      emit editUnchanged(
-          epoch, intent,
-          "LibreOffice rejected section rename without changing the document");
-      if (error.isEmpty())
-        error = "LibreOffice rejected section rename";
-    } else if (error.isEmpty()) {
-      error =
-          "LibreOffice did not confirm section rename; unsaved state remains protected";
-    }
-  }
-  m_sectionRenameDeadline->stop();
-  m_sectionRenamePreviousName.clear();
-  m_sectionRenameRequestedName.clear();
-  m_sectionRenameIntent = m_sectionRenameWindowId = 0;
-  m_sectionRenameUndoBefore = m_sectionRenameRedoBefore =
-      m_sectionRenameCursorBefore = m_sectionRenameSelectionBefore = -1;
-  m_sectionRenameParagraphBefore.clear();
-  m_sectionRenameResponseSent = m_sectionRenameDialogClosed =
-      m_sectionRenameFinishQueued = false;
-  emit sectionRenameResult(epoch, intent, previous, requested, renamed, error);
+  const auto decision = m_sectionState->resolveRename(
+      bool(m_document), undoAfter, redoAfter,
+      m_document ? paragraphSnapshot() : QByteArray(),
+      m_document ? m_document->pClass->getA11yCaretPosition(m_document.get())
+                 : -1,
+      m_document && LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(),
+                                                getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1,
+      failure);
+  if (decision.unchanged)
+    emit editUnchanged(
+        epoch, intent,
+        "LibreOffice rejected section rename without changing the document");
+  emit sectionRenameResult(epoch, intent, previous, requested,
+                           decision.renamed, decision.error);
   refreshTextContext();
 }
 void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
@@ -4257,128 +4119,77 @@ void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
                        "Section removal rejected before mutation");
     emit sectionRemovalResult(epoch, intent, {}, false, false, reason);
   };
-  if (epoch != m_epoch || !m_document || !m_sectionRenameEnabled ||
-      !m_imageViewWritable || !intent || m_sectionRemovalIntent ||
-      m_sectionRenameIntent || m_sectionIntent ||
+  if (epoch != m_epoch || !m_document || !m_sectionState->renameEnabled ||
+      !m_imageViewWritable || !intent || m_sectionState->removalIntent ||
+      m_sectionState->renameIntent || m_sectionState->intent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_formulaObjectIntent || m_insertDocumentIntent) {
     reject("Section removal is unavailable in the current native context");
     return;
   }
-  m_sectionRemovalPreviousName.clear();
-  m_sectionRemovalRejection.clear();
-  m_sectionRemovalIntent = intent;
-  m_sectionRemovalWindowId = 0;
-  m_sectionRemovalUndoBefore = historyCount(false);
-  m_sectionRemovalRedoBefore = historyCount(true);
-  m_sectionRemovalParagraphBefore = paragraphSnapshot();
-  m_sectionRemovalCursorBefore =
+  m_sectionState->removalPreviousName.clear();
+  m_sectionState->removalRejection.clear();
+  m_sectionState->removalIntent = intent;
+  m_sectionState->removalWindowId = 0;
+  m_sectionState->removalUndoBefore = historyCount(false);
+  m_sectionState->removalRedoBefore = historyCount(true);
+  m_sectionState->removalParagraphBefore = paragraphSnapshot();
+  m_sectionState->removalCursorBefore =
       m_document->pClass->getA11yCaretPosition(m_document.get());
-  m_sectionRemovalSelectionBefore =
+  m_sectionState->removalSelectionBefore =
       LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
           ? m_document->pClass->getSelectionType(m_document.get())
           : -1;
-  m_sectionRemovalRemoveSent = false;
-  m_sectionRemovalCancelSent = false;
-  m_sectionRemovalEmptyTreeObserved = false;
-  m_sectionRemovalOkSent = false;
-  m_sectionRemovalDialogClosed = false;
-  m_sectionRemovalNativeDisabledObserved = false;
-  m_sectionRemovalFinishQueued = false;
-  m_sectionRemovalPhaseAmbiguous = false;
-  m_sectionRemovalDeadline->start(15000);
+  m_sectionState->removalRemoveSent = false;
+  m_sectionState->removalCancelSent = false;
+  m_sectionState->removalEmptyTreeObserved = false;
+  m_sectionState->removalOkSent = false;
+  m_sectionState->removalDialogClosed = false;
+  m_sectionState->removalNativeDisabledObserved = false;
+  m_sectionState->removalFinishQueued = false;
+  m_sectionState->removalPhaseAmbiguous = false;
+  m_sectionState->removalDeadline->start(15000);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:EditRegion",
                                      nullptr, true);
 }
 void LibreOfficeWorker::cancelSectionRemovalDialog() {
-  if (!m_document || !m_sectionRemovalWindowId ||
-      m_sectionRemovalDialogClosed ||
+  if (!m_document || !m_sectionState->removalWindowId ||
+      m_sectionState->removalDialogClosed ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
   m_document->pClass->sendDialogEvent(
-      m_document.get(), m_sectionRemovalWindowId, arguments.constData());
+      m_document.get(), m_sectionState->removalWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishSectionRemoval(const QString &failure) {
-  if (!m_sectionRemovalIntent)
+  if (!m_sectionState->removalIntent)
     return;
   const auto epoch = m_epoch;
-  const auto intent = m_sectionRemovalIntent;
-  const auto previous = m_sectionRemovalPreviousName;
-  QString error = failure;
-  const bool deadlineExpired = failure == QStringLiteral(
-      "Section removal timed out; unsaved state remains protected");
+  const auto intent = m_sectionState->removalIntent;
+  const auto previous = m_sectionState->removalPreviousName;
   const int undoAfter = m_document ? historyCount(false) : -1;
   const int redoAfter = m_document ? historyCount(true) : -1;
-  const bool removed = m_document && m_sectionRemovalRemoveSent &&
-      m_sectionRemovalEmptyTreeObserved && m_sectionRemovalOkSent &&
-      m_sectionRemovalDialogClosed &&
-      m_sectionRemovalNativeDisabledObserved &&
-      m_sectionRemovalUndoBefore >= 0 &&
-      undoAfter == m_sectionRemovalUndoBefore + 1 &&
-      m_sectionRemovalRedoBefore >= 0 && redoAfter == 0;
-  // A deadline can expire before EditSectionDialog publishes its first
-  // window id. The already-posted UNO command may still open that dialog
-  // later, so the missing window cannot be cancelled or classified as a safe
-  // pre-mutation rejection.
-  bool mutationStarted = m_sectionRemovalRemoveSent || deadlineExpired ||
-      m_sectionRemovalPhaseAmbiguous;
-  if (removed) {
-    error.clear();
-    m_sectionRenameEnabled = false;
-  } else if (!m_document) {
-    mutationStarted = true;
-    if (error.isEmpty())
-      error =
-          "Section document context disappeared during removal; unsaved state remains protected";
-  } else {
-    const bool unchanged = !deadlineExpired &&
-        !m_sectionRemovalPhaseAmbiguous && !m_sectionRemovalRemoveSent &&
-        (!m_sectionRemovalCancelSent || m_sectionRemovalDialogClosed) &&
-        m_sectionRemovalUndoBefore >= 0 &&
-        undoAfter == m_sectionRemovalUndoBefore &&
-        m_sectionRemovalRedoBefore >= 0 &&
-        redoAfter == m_sectionRemovalRedoBefore &&
-        paragraphSnapshot() == m_sectionRemovalParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
-            m_sectionRemovalCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) ==
-            m_sectionRemovalSelectionBefore;
-    if (unchanged) {
-      emit editUnchanged(
-          epoch, intent,
-          "LibreOffice rejected section removal without changing the document");
-      if (error.isEmpty())
-        error = "LibreOffice rejected section removal";
-    } else {
-      // Once the native Remove response is sent, or if the before/after
-      // snapshots unexpectedly differ, only a new document epoch can prove
-      // what Core committed. Surface that ambiguity instead of permitting a
-      // retry against potentially delayed dialog work.
-      mutationStarted = true;
-      if (error.isEmpty())
-        error =
-            "LibreOffice did not confirm section removal; unsaved state remains protected";
-    }
+  const auto decision = m_sectionState->resolveRemoval(
+      bool(m_document), undoAfter, redoAfter,
+      m_document ? paragraphSnapshot() : QByteArray(),
+      m_document ? m_document->pClass->getA11yCaretPosition(m_document.get())
+                 : -1,
+      m_document && LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(),
+                                                getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1,
+      failure);
+  if (decision.removed) {
+    m_sectionState->renameEnabled = false;
+  } else if (decision.unchanged) {
+    emit editUnchanged(
+        epoch, intent,
+        "LibreOffice rejected section removal without changing the document");
   }
-  m_sectionRemovalDeadline->stop();
-  m_sectionRemovalPreviousName.clear();
-  m_sectionRemovalRejection.clear();
-  m_sectionRemovalIntent = m_sectionRemovalWindowId = 0;
-  m_sectionRemovalUndoBefore = m_sectionRemovalRedoBefore =
-      m_sectionRemovalCursorBefore = m_sectionRemovalSelectionBefore = -1;
-  m_sectionRemovalParagraphBefore.clear();
-  m_sectionRemovalRemoveSent = m_sectionRemovalCancelSent =
-      m_sectionRemovalEmptyTreeObserved =
-      m_sectionRemovalOkSent = m_sectionRemovalDialogClosed =
-          m_sectionRemovalNativeDisabledObserved =
-              m_sectionRemovalFinishQueued = false;
-  m_sectionRemovalPhaseAmbiguous = false;
-  emit sectionRemovalResult(epoch, intent, previous, removed,
-                            mutationStarted, error);
+  emit sectionRemovalResult(epoch, intent, previous, decision.removed,
+                            decision.mutationStarted, decision.error);
   refreshTextContext();
 }
 QString LibreOfficeWorker::hyperlinkContextError(const QString &expected,
@@ -4432,7 +4243,7 @@ void LibreOfficeWorker::insertHyperlink(const QString &text, const QString &url,
     reject(error); return;
   }
   if (!contextGeneration || !m_hyperlinkEnabled || !m_imageViewWritable ||
-      m_hyperlinkIntent || m_bookmarkNavigationTicket) {
+      m_hyperlinkIntent || m_bookmarkState->navigationTicket) {
     reject("Hyperlink insertion is unavailable in the current native context");
     return;
   }
@@ -5226,7 +5037,7 @@ void LibreOfficeWorker::insertTableOfContents(
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
-      m_tableOfContentsEditIntent || m_bookmarkNavigationTicket) {
+      m_tableOfContentsEditIntent || m_bookmarkState->navigationTicket) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -5332,7 +5143,7 @@ void LibreOfficeWorker::updateTableOfContents(
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
       m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent ||
-      m_bookmarkNavigationTicket) {
+      m_bookmarkState->navigationTicket) {
     reject(
         "Table-of-contents update is unavailable in the current native context");
     return;
@@ -5416,7 +5227,7 @@ void LibreOfficeWorker::removeTableOfContents(
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
       m_formulaObjectIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
-      m_bookmarkNavigationTicket) {
+      m_bookmarkState->navigationTicket) {
     reject(
         "Table-of-contents removal is unavailable in the current native context");
     return;
@@ -5500,7 +5311,7 @@ void LibreOfficeWorker::editTableOfContents(
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsIntent || m_formulaObjectIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
-      m_bookmarkNavigationTicket) {
+      m_bookmarkState->navigationTicket) {
     reject(
         "Table-of-contents edit is unavailable in the current native context");
     return;
@@ -5602,7 +5413,7 @@ void LibreOfficeWorker::insertFormulaObject(
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
-      m_bookmarkNavigationTicket) {
+      m_bookmarkState->navigationTicket) {
     reject("Formula Object insertion is unavailable in the current native context");
     return;
   }
@@ -8589,7 +8400,7 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
 }
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
                             quint64 navigationTicket, quint64 expectedEpoch) {
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
                          "Bookmark navigation is still pending");
@@ -8634,7 +8445,7 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
                               int modifiers,
                               quint64 formatPaintbrushIntent) {
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     if (formatPaintbrushIntent)
       emit formatPaintbrushApplyResult(
           m_epoch, formatPaintbrushIntent, false, true,
@@ -8683,7 +8494,7 @@ void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
   }
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
-  if (m_bookmarkNavigationTicket)
+  if (m_bookmarkState->navigationTicket)
     return;
   invalidateGraphicContext();
   m_composing = type != LOK_EXT_TEXTINPUT_END;
@@ -8694,7 +8505,7 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
 }
 void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
                               quint64 intent) {
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     emit pasteResult(m_epoch, intent, false,
                      "Bookmark navigation is still pending");
     return;
@@ -8718,7 +8529,7 @@ void LibreOfficeWorker::selection() {
   }
 }
 void LibreOfficeWorker::copy(bool cut, quint64 intent) {
-  if (m_bookmarkNavigationTicket) {
+  if (m_bookmarkState->navigationTicket) {
     if (cut && intent)
       emit editUnchanged(m_epoch, intent,
                          "Bookmark navigation is still pending");

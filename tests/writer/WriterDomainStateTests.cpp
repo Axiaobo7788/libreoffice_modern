@@ -1,0 +1,284 @@
+#include "document/writer/bookmarks/BookmarkSessionState.h"
+#include "document/writer/sections/SectionSessionState.h"
+#include "engine/BookmarkActions.h"
+#include "engine/SectionActions.h"
+#include "engine/writer/bookmarks/BookmarkWorkerState.h"
+#include "engine/writer/sections/SectionWorkerState.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTimer>
+#include <QtTest>
+
+class WriterDomainStateTests : public QObject {
+  Q_OBJECT
+private slots:
+  void bookmarkActionsValidation() {
+    using namespace lm;
+    QVERIFY(bookmarkNameError(QStringLiteral("LM_Bookmark_中文")).isEmpty());
+    QVERIFY(bookmarkIdentityError(
+                QStringLiteral("Existing /,@; bookmark % 中文"))
+                .isEmpty());
+    for (const auto &name : {QString(), QStringLiteral("Bad/Name"),
+                             QStringLiteral("Bad\\Name"), QStringLiteral("Bad@Name"),
+                             QStringLiteral("Bad*Name"), QStringLiteral("Bad?Name"),
+                             QStringLiteral("Bad\"Name"), QStringLiteral("Bad,Name"),
+                             QStringLiteral("Bad#Name"), QStringLiteral("Bad;Name"),
+                             QStringLiteral("Bad\nName")})
+      QVERIFY2(!bookmarkNameError(name).isEmpty(), qPrintable(name));
+    QVERIFY(!bookmarkNameError(QString(1025, QLatin1Char('a'))).isEmpty());
+    for (const auto &identity : {QString(), QStringLiteral("Bad\nIdentity"),
+                                 QStringLiteral("Bad\x7fIdentity")})
+      QVERIFY2(!bookmarkIdentityError(identity).isEmpty(),
+               qPrintable(identity));
+    QVERIFY(!bookmarkIdentityError(QString(4097, QLatin1Char('a'))).isEmpty());
+    const auto arguments = QJsonDocument::fromJson(
+        bookmarkArguments(QStringLiteral("LM_Bookmark_中文"))).object();
+    QCOMPARE(arguments.value("Bookmark").toObject().value("type"), QJsonValue("string"));
+    QCOMPARE(arguments.value("Bookmark").toObject().value("value"),
+             QJsonValue(QStringLiteral("LM_Bookmark_中文")));
+    const auto deletionArguments = QJsonDocument::fromJson(
+        deleteBookmarkArguments(
+            QStringLiteral("Existing /,@; bookmark % 中文")))
+                                       .object();
+    QCOMPARE(deletionArguments.size(), 1);
+    QCOMPARE(deletionArguments.value("Bookmark").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(deletionArguments.value("Bookmark").toObject().value("value"),
+             QJsonValue(QStringLiteral("Existing /,@; bookmark % 中文")));
+    const auto navigationArguments = QJsonDocument::fromJson(
+        goToBookmarkArguments(
+            QStringLiteral("Existing /,@; bookmark % 中文")))
+                                         .object();
+    QCOMPARE(navigationArguments.size(), 1);
+    QCOMPARE(navigationArguments.value("GotoMark").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(navigationArguments.value("GotoMark").toObject().value("value"),
+             QJsonValue(QStringLiteral("Existing /,@; bookmark % 中文")));
+    QCOMPARE(bookmarkCatalogueCommand(QStringLiteral("space 中文")),
+             QByteArray(".uno:Bookmarks?namePrefix=space%20%E4%B8%AD%E6%96%87"));
+    QCOMPARE(currentBookmarkCommand(QStringLiteral("space % 中文")),
+             QByteArray(".uno:Bookmark?namePrefix=space%20%25%20%E4%B8%AD%E6%96%87"));
+    auto catalogue = parseBookmarkCatalogue(
+        R"({"bookmarks":[{"name":"LM_Bookmark_中文"},{"name":"other"}]})");
+    QVERIFY(catalogue.error.isEmpty());
+    QCOMPARE(catalogue.names, QStringList({QStringLiteral("LM_Bookmark_中文"), "other"}));
+    for (const auto &payload : {QByteArray(), QByteArray("{}"),
+                                QByteArray(R"({"bookmarks":[{}]})"),
+                                QByteArray(R"({"bookmarks":"wrong"})"),
+                                QByteArray(R"({"bookmarks":[{"name":"same"},{"name":"same"}]})"),
+                                QByteArray("{\"bookmarks\":[{\"name\":\"bad\\nidentity\"}]}")})
+      QVERIFY(!parseBookmarkCatalogue(payload).error.isEmpty());
+    QVERIFY(!parseBookmarkCatalogue(
+                 QByteArray(MaximumBookmarkCatalogueBytes + 1, 'x'))
+                 .error.isEmpty());
+
+    const QString target = QStringLiteral("LM Exact 中文 %");
+    const QStringList before{target, target + QStringLiteral(" extended"),
+                             QStringLiteral("LM Other α")};
+    auto after = before;
+    QVERIFY(after.removeOne(target));
+    auto outcome = classifyBookmarkDeletion(before, after, target,
+                                             0, 0, 1, 0, false);
+    QVERIFY(outcome.deleted);
+    QVERIFY(!outcome.unchanged);
+    outcome = classifyBookmarkDeletion(before, before, target,
+                                        0, 0, 0, 0, true);
+    QVERIFY(!outcome.deleted);
+    QVERIFY(outcome.unchanged);
+    // A deadline snapshot without the native receipt cannot clear the edit
+    // intent because the queued command could still execute after timeout.
+    outcome = classifyBookmarkDeletion(before, before, target,
+                                        0, 0, 0, 0, false);
+    QVERIFY(!outcome.deleted);
+    QVERIFY(!outcome.unchanged);
+    const QVariantMap resultPayload{
+        {"intent", QVariant::fromValue(quint64(7))},
+        {"name", target},
+        {"generation", QVariant::fromValue(quint64(3))},
+        {"deleted", true},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(bookmarkDeletionResultPayloadValid(resultPayload));
+    auto malformedResult = resultPayload;
+    malformedResult.remove("mutationStarted");
+    QVERIFY(!bookmarkDeletionResultPayloadValid(malformedResult));
+
+    auto current = parseCurrentBookmark(
+        R"({"bookmark":{"name":"Existing /,@; bookmark % 中文"}})");
+    QVERIFY(current.error.isEmpty());
+    QCOMPARE(current.name,
+             QStringLiteral("Existing /,@; bookmark % 中文"));
+    current = parseCurrentBookmark(R"({"bookmark":{}})");
+    QVERIFY(current.error.isEmpty());
+    QVERIFY(current.name.isEmpty());
+    for (const auto &payload : {
+             QByteArray(), QByteArray("{}"),
+             QByteArray(R"({"bookmark":"wrong"})"),
+             QByteArray("{\"bookmark\":{\"name\":\"bad\\nidentity\"}}")})
+      QVERIFY(!parseCurrentBookmark(payload).error.isEmpty());
+    const auto oversizedIdentity = QJsonDocument(QJsonObject{
+        {"bookmark", QJsonObject{{"name", QString(4097, QLatin1Char('a'))}}}})
+                                       .toJson(QJsonDocument::Compact);
+    QVERIFY(!parseCurrentBookmark(oversizedIdentity).error.isEmpty());
+  }
+  void sectionActionsValidation() {
+    using namespace lm;
+    const auto name = QStringLiteral("Example Section 中文");
+    QVERIFY(sectionNameError(name).isEmpty());
+    for (const auto &invalid : {QString(), QStringLiteral(" leading"),
+                                QStringLiteral("trailing "),
+                                QStringLiteral("line\nbreak")})
+      QVERIFY2(!sectionNameError(invalid).isEmpty(), qPrintable(invalid));
+    QVERIFY(!sectionNameError(
+                 QString(MaximumSectionNameBytes + 1, QLatin1Char('a')))
+                 .isEmpty());
+    const auto arguments =
+        QJsonDocument::fromJson(sectionArguments(name)).object();
+    QCOMPARE(arguments.size(), 1);
+    QCOMPARE(arguments.value("RegionName").toObject().value("type"),
+             QJsonValue("string"));
+    QCOMPARE(arguments.value("RegionName").toObject().value("value"),
+             QJsonValue(name));
+  }
+  void bookmarkSessionStateLifecycle() {
+    lm::BookmarkSessionState state(this);
+    state.insertionPending = true;
+    state.insertionIntent = 17;
+    state.insertionName = QStringLiteral("Example Bookmark");
+    state.insertionDeadline->start(10000);
+    QVERIFY(state.matchesInsertion(17, QStringLiteral("Example Bookmark")));
+    QVERIFY(!state.matchesInsertion(18, QStringLiteral("Example Bookmark")));
+    state.finishInsertion(QStringLiteral("rejected"), true);
+    QVERIFY(!state.insertionPending);
+    QVERIFY(!state.insertionDeadline->isActive());
+    QCOMPARE(state.insertionIntent, quint64(0));
+    QVERIFY(state.insertionName.isEmpty());
+    QCOMPARE(state.insertionError, QStringLiteral("rejected"));
+    QVERIFY(state.insertionBlocked);
+
+    state.deletionIntent = 21;
+    state.deletionGeneration = 4;
+    state.deletionName = QStringLiteral("Delete Me");
+    state.navigationTicket = 31;
+    state.navigationGeneration = 4;
+    state.navigationName = QStringLiteral("Go Here");
+    state.catalogue = {QStringLiteral("Delete Me"), QStringLiteral("Go Here")};
+    state.catalogueGeneration = 4;
+    QVERIFY(state.matchesDeletion(21, 4, QStringLiteral("Delete Me"), false));
+    QVERIFY(!state.matchesDeletion(21, 5, QStringLiteral("Delete Me"), false));
+    QVERIFY(state.matchesNavigation(31, 4, QStringLiteral("Go Here")));
+    state.failDisconnected(QStringLiteral("helper stopped"));
+    QCOMPARE(state.quarantinedDeletionIntent, quint64(21));
+    QVERIFY(state.deletionBlocked && state.navigationBlocked);
+    QVERIFY(state.catalogue.isEmpty());
+    QCOMPARE(state.catalogueGeneration, quint64(0));
+    QCOMPARE(state.deletionError, QStringLiteral("helper stopped"));
+    QCOMPARE(state.navigationError, QStringLiteral("helper stopped"));
+    state.resetAll();
+    QCOMPARE(state.quarantinedDeletionIntent, quint64(0));
+    QVERIFY(!state.deletionBlocked && !state.navigationBlocked);
+  }
+
+  void sectionSessionStateLifecycle() {
+    lm::SectionSessionState state(this);
+    state.insertionPending = true;
+    state.insertionIntent = 41;
+    state.insertionName = QStringLiteral("Example Section");
+    state.insertionDeadline->start(10000);
+    QVERIFY(state.matchesInsertion(41, QStringLiteral("Example Section")));
+    state.finishInsertion({}, false);
+    QVERIFY(!state.insertionDeadline->isActive());
+    QVERIFY(!state.insertionPending && !state.insertionBlocked);
+
+    state.renameIntent = 42;
+    state.renameName = QStringLiteral("Renamed Section");
+    state.renameDeadline->start(10000);
+    state.removalIntent = 43;
+    state.removalDeadline->start(10000);
+    QVERIFY(state.matchesRename(42));
+    QVERIFY(state.matchesRemoval(43));
+    state.failDisconnected(QStringLiteral("helper stopped"));
+    QVERIFY(!state.renameDeadline->isActive());
+    QVERIFY(!state.removalDeadline->isActive());
+    QVERIFY(state.insertionBlocked && state.renameBlocked &&
+            state.removalBlocked);
+    QCOMPARE(state.renameError, QStringLiteral("helper stopped"));
+    QCOMPARE(state.removalError, QStringLiteral("helper stopped"));
+    state.resetAll();
+    QVERIFY(!state.insertionBlocked && !state.renameBlocked &&
+            !state.removalBlocked);
+  }
+
+  void bookmarkWorkerOutcomeOwnership() {
+    lm::BookmarkWorkerState state(this);
+    state.pendingName = QStringLiteral("Inserted");
+    state.intent = 11;
+    state.undoBefore = 4;
+    state.paragraphBefore = QByteArrayLiteral("paragraph");
+    state.cursorBefore = 3;
+    state.selectionBefore = 0;
+    auto insertion = state.resolveInsertion(
+        {QStringLiteral("Inserted")}, {}, 5,
+        QByteArrayLiteral("changed"), 3, 0);
+    QVERIFY(insertion.inserted && !insertion.unchanged);
+    QVERIFY(insertion.error.isEmpty());
+    QCOMPARE(state.intent, quint64(0));
+
+    state.deletionIntent = 12;
+    state.deletionName = QStringLiteral("Delete Me");
+    state.deletionCatalogueBefore = {QStringLiteral("Delete Me"),
+                                     QStringLiteral("Keep Me")};
+    state.deletionUndoBefore = 5;
+    state.deletionRedoBefore = 0;
+    state.deletionReceiptObserved = true;
+    auto deletion = state.resolveDeletion(
+        {QStringLiteral("Keep Me")}, {}, 6, 0);
+    QVERIFY(deletion.deleted && deletion.mutationStarted);
+    QVERIFY(!deletion.unchanged && deletion.error.isEmpty());
+    QCOMPARE(state.deletionIntent, quint64(0));
+  }
+
+  void sectionWorkerOutcomeOwnership() {
+    lm::SectionWorkerState state(this);
+    state.intent = 21;
+    state.actualName = QStringLiteral("Example Section");
+    state.receiptSuccess = true;
+    state.undoBefore = 2;
+    state.redoBefore = 0;
+    state.paragraphBefore = QByteArrayLiteral("paragraph");
+    state.cursorBefore = 2;
+    state.selectionBefore = 0;
+    auto insertion = state.resolveInsertion(
+        3, 0, QByteArrayLiteral("changed"), 2, 0);
+    QVERIFY(insertion.inserted && !insertion.unchanged);
+    QVERIFY(insertion.error.isEmpty());
+
+    state.renameIntent = 22;
+    state.renameResponseSent = true;
+    state.renameDialogClosed = true;
+    state.renameUndoBefore = 3;
+    state.renameRedoBefore = 0;
+    auto rename = state.resolveRename(
+        true, 4, 0, QByteArrayLiteral("changed"), 3, 0, {});
+    QVERIFY(rename.renamed && !rename.unchanged);
+    QVERIFY(rename.error.isEmpty());
+
+    state.removalIntent = 23;
+    state.removalRemoveSent = true;
+    state.removalEmptyTreeObserved = true;
+    state.removalOkSent = true;
+    state.removalDialogClosed = true;
+    state.removalNativeDisabledObserved = true;
+    state.removalUndoBefore = 4;
+    state.removalRedoBefore = 0;
+    auto removal = state.resolveRemoval(
+        true, 5, 0, QByteArrayLiteral("changed"), 4, 0, {});
+    QVERIFY(removal.removed && removal.mutationStarted);
+    QVERIFY(!removal.unchanged && removal.error.isEmpty());
+  }
+
+};
+
+QTEST_GUILESS_MAIN(WriterDomainStateTests)
+#include "WriterDomainStateTests.moc"

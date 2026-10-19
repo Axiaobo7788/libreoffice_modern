@@ -439,7 +439,7 @@ private slots:
         saved(session.get(), &lm::DocumentSession::saved);
 
     QVERIFY(session->goToBookmark(target, generation, epoch));
-    const auto ticket = session->m_bookmarkNavigationTicket;
+    const auto ticket = session->m_bookmarkState->navigationTicket;
     QVERIFY(ticket);
     emit session->m_engine->bookmarkNavigationResult(
         epoch, ticket, target, generation, {}, 0, {},
@@ -511,9 +511,9 @@ private slots:
     // markEdited() is the common reservation path for typed mutations. It
     // must clear an exact bookmark-location claim even when a particular API
     // has no separate cursor invalidation call.
-    session->m_selectedBookmarkName = target;
-    session->m_bookmarkNavigationConfirmation = QStringLiteral("exact");
-    session->m_bookmarkNavigationPage = 8;
+    session->m_bookmarkState->selectedName = target;
+    session->m_bookmarkState->navigationConfirmation = QStringLiteral("exact");
+    session->m_bookmarkState->navigationPage = 8;
     const auto editIntent = session->markEdited();
     QVERIFY(session->selectedBookmarkName().isEmpty());
     QVERIFY(session->bookmarkNavigationConfirmation().isEmpty());
@@ -522,11 +522,11 @@ private slots:
         epoch, editIntent, QStringLiteral("Deterministic unchanged edit"));
     QTRY_VERIFY(!session->dirty());
 
-    const auto ticket = ++session->m_nextBookmarkNavigationTicket;
-    session->m_bookmarkNavigationTicket = ticket;
-    session->m_pendingBookmarkNavigationGeneration = generation;
-    session->m_pendingBookmarkNavigationName = target;
-    session->m_bookmarkNavigationDeadline->start(60000);
+    const auto ticket = ++session->m_bookmarkState->nextNavigationTicket;
+    session->m_bookmarkState->navigationTicket = ticket;
+    session->m_bookmarkState->navigationGeneration = generation;
+    session->m_bookmarkState->navigationName = target;
+    session->m_bookmarkState->navigationDeadline->start(60000);
     QSignalSpy finished(
         session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
 
@@ -572,7 +572,7 @@ private slots:
             &lm::LibreOfficeEngine::bookmarkNavigationResult);
 
     QVERIFY(session->goToBookmark(target, generation, epoch));
-    const auto ticket = session->m_bookmarkNavigationTicket;
+    const auto ticket = session->m_bookmarkState->navigationTicket;
     QVERIFY(ticket);
     emit session->m_engine->bookmarkCatalogue(
         epoch, generation + 1, names, {});
@@ -670,14 +670,14 @@ private slots:
     session->m_validatedHistoryBoundary = true;
     session->m_dirtyReason = priorReason;
     const auto intent = session->markEdited();
-    session->m_pendingBookmarkDeletionIntent = intent;
-    session->m_pendingBookmarkDeletionGeneration = generation;
-    session->m_pendingBookmarkDeletionName = target;
-    session->m_pendingBookmarkDeletionWasDirty = dirtyBefore;
-    session->m_pendingBookmarkDeletionWasConfirmedDirty = dirtyBefore;
-    session->m_pendingBookmarkDeletionValidatedHistoryBoundary = true;
-    session->m_pendingBookmarkDeletionDirtyReason = priorReason;
-    session->m_bookmarkDeletionDeadline->start(60000);
+    session->m_bookmarkState->deletionIntent = intent;
+    session->m_bookmarkState->deletionGeneration = generation;
+    session->m_bookmarkState->deletionName = target;
+    session->m_bookmarkState->deletionWasDirty = dirtyBefore;
+    session->m_bookmarkState->deletionWasConfirmedDirty = dirtyBefore;
+    session->m_bookmarkState->deletionValidatedHistoryBoundary = true;
+    session->m_bookmarkState->deletionDirtyReason = priorReason;
+    session->m_bookmarkState->deletionDeadline->start(60000);
     QSignalSpy finished(
         session.get(), &lm::DocumentSession::bookmarkDeletionFinished);
 
@@ -735,15 +735,15 @@ private slots:
             &lm::LibreOfficeEngine::bookmarkDeletionResult);
 
     QVERIFY(session->deleteBookmark(target, generation, epoch));
-    const auto intent = session->m_pendingBookmarkDeletionIntent;
+    const auto intent = session->m_bookmarkState->deletionIntent;
     QVERIFY(intent && session->bookmarkDeletionPending());
-    session->m_bookmarkDeletionDeadline->start(1);
+    session->m_bookmarkState->deletionDeadline->start(1);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 1000);
     QVERIFY(!finished.last()[3].toBool());
     QVERIFY(finished.last()[4].toString().contains("timed out"));
     const auto timeoutError = session->error();
     QVERIFY(!session->bookmarkDeletionPending());
-    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QCOMPARE(session->m_bookmarkState->quarantinedDeletionIntent, intent);
     QVERIFY(session->m_unconfirmedEdits.contains(intent));
     QVERIFY(!session->ready() && session->recoveryRequired());
     QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
@@ -762,7 +762,7 @@ private slots:
     QTest::qWait(50);
     QCOMPARE(finished.size(), 1);
     QCOMPARE(session->error(), timeoutError);
-    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QCOMPARE(session->m_bookmarkState->quarantinedDeletionIntent, intent);
     QVERIFY(session->m_unconfirmedEdits.contains(intent));
     QVERIFY(!session->ready() && session->recoveryRequired());
     QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
@@ -778,7 +778,7 @@ private slots:
     barrier();
     QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
-    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, quint64(0));
+    QCOMPARE(session->m_bookmarkState->quarantinedDeletionIntent, quint64(0));
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), diskBytes);
     source.close();
@@ -825,7 +825,7 @@ private slots:
         saved(session.get(), &lm::DocumentSession::saved);
 
     QVERIFY(session->deleteBookmark(target, generation, epoch));
-    const auto intent = session->m_pendingBookmarkDeletionIntent;
+    const auto intent = session->m_bookmarkState->deletionIntent;
     QVERIFY(intent && session->bookmarkDeletionPending());
     emit session->m_engine->bookmarkDeletionResult(
         epoch - 1, intent, target, generation, true, true, {});
@@ -864,7 +864,7 @@ private slots:
     QVERIFY(!session->ready() && session->recoveryRequired());
     QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
-    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, intent);
+    QCOMPARE(session->m_bookmarkState->quarantinedDeletionIntent, intent);
     QVERIFY(session->m_unconfirmedEdits.contains(intent));
     QVERIFY(!session->bookmarkDeletionPending() &&
             !session->bookmarkDeletionAvailable());
@@ -892,7 +892,7 @@ private slots:
     barrier();
     QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
-    QCOMPARE(session->m_quarantinedBookmarkDeletionIntent, quint64(0));
+    QCOMPARE(session->m_bookmarkState->quarantinedDeletionIntent, quint64(0));
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), diskBytes);
     source.close();
@@ -1170,9 +1170,9 @@ private slots:
     const auto epoch = session->documentEpoch();
     const auto requested = QStringLiteral("Requested Section");
     const auto intent = session->markEdited();
-    session->m_pendingSectionRenameIntent = intent;
-    session->m_pendingSectionRenameName = requested;
-    session->m_sectionRenameDeadline->start(60000);
+    session->m_sectionState->renameIntent = intent;
+    session->m_sectionState->renameName = requested;
+    session->m_sectionState->renameDeadline->start(60000);
     QSignalSpy finished(session.get(),
                         &lm::DocumentSession::sectionRenameFinished),
         saved(session.get(), &lm::DocumentSession::saved);
@@ -1187,7 +1187,7 @@ private slots:
     QVERIFY(!session->ready() && session->recoveryRequired());
     QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
-    QVERIFY(session->m_sectionRenameBlocked);
+    QVERIFY(session->m_sectionState->renameBlocked);
     QVERIFY(!session->sectionRenamePending() &&
             !session->sectionRenameAvailable());
     const auto saveCount = saved.size();
@@ -1248,11 +1248,11 @@ private slots:
     const auto epoch = session->documentEpoch();
     const auto requested = QStringLiteral("Late Rename Must Be Quarantined");
     QVERIFY(session->renameOnlySection(requested, epoch));
-    const auto intent = session->m_pendingSectionRenameIntent;
+    const auto intent = session->m_sectionState->renameIntent;
     QVERIFY(intent && session->sectionRenamePending());
     // Exercise the real application timeout handler without spending the
     // production 16-second budget.  The stopped helper cannot have completed.
-    session->m_sectionRenameDeadline->start(1);
+    session->m_sectionState->renameDeadline->start(1);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 2000);
     QVERIFY(!finished.last()[3].toBool());
     QVERIFY(finished.last()[4].toString().contains("timed out"));
@@ -1372,8 +1372,8 @@ private slots:
     const auto oldPid = session->engineProcessId();
     const auto epoch = session->documentEpoch();
     const auto intent = session->markEdited();
-    session->m_pendingSectionRemovalIntent = intent;
-    session->m_sectionRemovalDeadline->start(60000);
+    session->m_sectionState->removalIntent = intent;
+    session->m_sectionState->removalDeadline->start(60000);
     QSignalSpy finished(session.get(),
                         &lm::DocumentSession::sectionRemovalFinished),
         saved(session.get(), &lm::DocumentSession::saved);
@@ -1392,7 +1392,7 @@ private slots:
     if (!quarantined) {
       QVERIFY(session->ready() && !session->recoveryRequired());
       QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
-      QVERIFY(!session->m_sectionRemovalBlocked &&
+      QVERIFY(!session->m_sectionState->removalBlocked &&
               !session->sectionRemovalPending());
       QVERIFY(file.open(QIODevice::ReadOnly));
       QCOMPARE(file.readAll(), diskBytes);
@@ -1407,7 +1407,7 @@ private slots:
     QVERIFY(!session->ready() && session->recoveryRequired());
     QCOMPARE(session->lifecycle(), lm::DocumentSession::TimedOut);
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
-    QVERIFY(session->m_sectionRemovalBlocked);
+    QVERIFY(session->m_sectionState->removalBlocked);
     QVERIFY(!session->sectionRemovalPending() &&
             !session->sectionRemovalAvailable());
     const auto saveCount = saved.size();
@@ -1468,9 +1468,9 @@ private slots:
     });
     const auto epoch = session->documentEpoch();
     QVERIFY(session->removeOnlySection(epoch));
-    const auto intent = session->m_pendingSectionRemovalIntent;
+    const auto intent = session->m_sectionState->removalIntent;
     QVERIFY(intent && session->sectionRemovalPending());
-    session->m_sectionRemovalDeadline->start(1);
+    session->m_sectionState->removalDeadline->start(1);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 2000);
     QVERIFY(!finished.last()[1].toBool());
     QVERIFY(finished.last()[2].toString().contains("timed out"));

@@ -26,3 +26,4 @@ LmClassicChrome 1.0 LmClassicChrome.qml
 LmClassicSidebar 1.0 LmClassicSidebar.qml
 LmFindBar 1.0 LmFindBar.qml
 LmReplaceDialog 1.0 LmReplaceDialog.qml
+LmBookmarkDialog 1.0 LmBookmarkDialog.qml

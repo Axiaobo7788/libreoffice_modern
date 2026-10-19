@@ -33,6 +33,7 @@ In `HUMAN_DIRECTED` mode, complete the Human-specified WHAT and hand it back. In
 - **Milestone Done** requires the defined Features to meet their exit criteria, or explicit Human acceptance of exclusions.
 - A blocked item MUST be recorded as `PARKED` with `REASON`, attempted safe paths, and `RESUME WHEN`. `PARKED` MUST NOT stop independent READY work.
 - P0/P1 defects MUST be closed when they affect the current Feature. P2/P3 items MAY be `DEFERRED` when their opportunity cost exceeds a new 0→70 capability.
+- When a central class receives a third materially similar feature-local pending/generation/result/reset cluster, the agent SHOULD extract a domain owner while naturally touching that area, unless evidence shows the state is genuinely cross-cutting.
 
 After roughly 4–6 effective Tasks or one Feature, the agent SHOULD perform a short Strategic Review for user capability gained, workstream starvation, easy-task bias, top product bottlenecks, and Milestone marginal return. The review MUST lead back to execution.
 

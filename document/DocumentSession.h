@@ -1,5 +1,7 @@
 #pragma once
 #include "engine/LibreOfficeEngine.h"
+#include "writer/bookmarks/BookmarkSessionState.h"
+#include "writer/sections/SectionSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -584,70 +586,83 @@ public:
   bool footnoteAvailable() const { return m_footnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool endnoteAvailable() const { return m_endnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool bookmarkInsertionAvailable() const {
-    return m_bookmarkEnabled && !m_bookmarkPending && !m_bookmarkBlocked &&
+    return m_bookmarkState->enabled && !m_bookmarkState->insertionPending &&
+           !m_bookmarkState->insertionBlocked &&
            imageInsertionAvailable();
   }
-  bool bookmarkInsertionPending() const { return m_bookmarkPending; }
-  QString bookmarkInsertionError() const { return m_bookmarkError; }
+  bool bookmarkInsertionPending() const {
+    return m_bookmarkState->insertionPending;
+  }
+  QString bookmarkInsertionError() const {
+    return m_bookmarkState->insertionError;
+  }
   bool bookmarkDeletionAvailable() const;
   bool bookmarkDeletionPending() const {
-    return m_pendingBookmarkDeletionIntent != 0;
+    return m_bookmarkState->deletionIntent != 0;
   }
-  QString bookmarkDeletionError() const { return m_bookmarkDeletionError; }
+  QString bookmarkDeletionError() const {
+    return m_bookmarkState->deletionError;
+  }
   QStringList bookmarks() const {
-    return m_ready ? m_bookmarks : QStringList();
+    return m_ready ? m_bookmarkState->catalogue : QStringList();
   }
   quint64 bookmarkCatalogueGeneration() const {
-    return m_ready ? m_bookmarkCatalogueGeneration : 0;
+    return m_ready ? m_bookmarkState->catalogueGeneration : 0;
   }
   QString bookmarkCatalogueError() const {
-    return m_ready ? m_bookmarkCatalogueError : QString();
+    return m_ready ? m_bookmarkState->catalogueError : QString();
   }
   bool bookmarkNavigationAvailable() const {
     return m_ready && !m_recoveryRequired && !savePending() &&
         !exportPending() && !pageNavigationPending() && !findPending() &&
         !literalReplacePending() && !tableSelectionPending() &&
         !commentNavigationPending() && !redlineNavigationPending() &&
-        !bookmarkNavigationPending() && !m_bookmarkNavigationBlocked &&
+        !bookmarkNavigationPending() && !m_bookmarkState->navigationBlocked &&
         !exclusiveDocumentOperationPending() &&
         !bookmarkNavigationConflictPending() &&
-        m_bookmarkCatalogueError.isEmpty() &&
-        m_bookmarkCatalogueGeneration && !m_bookmarks.isEmpty();
+        m_bookmarkState->catalogueError.isEmpty() &&
+        m_bookmarkState->catalogueGeneration &&
+        !m_bookmarkState->catalogue.isEmpty();
   }
   bool bookmarkNavigationPending() const {
-    return m_bookmarkNavigationTicket != 0;
+    return m_bookmarkState->navigationTicket != 0;
   }
   QString bookmarkNavigationError() const {
-    return m_bookmarkNavigationError;
+    return m_bookmarkState->navigationError;
   }
   QString bookmarkNavigationConfirmation() const {
-    return m_ready ? m_bookmarkNavigationConfirmation : QString();
+    return m_ready ? m_bookmarkState->navigationConfirmation : QString();
   }
   int bookmarkNavigationPage() const {
-    return m_ready ? m_bookmarkNavigationPage : 0;
+    return m_ready ? m_bookmarkState->navigationPage : 0;
   }
   QString selectedBookmarkName() const {
-    return m_ready ? m_selectedBookmarkName : QString();
+    return m_ready ? m_bookmarkState->selectedName : QString();
   }
   bool sectionInsertionAvailable() const {
-    return m_sectionEnabled && !m_sectionPending && !m_sectionBlocked &&
+    return m_sectionState->enabled && !m_sectionState->insertionPending &&
+           !m_sectionState->insertionBlocked &&
            imageInsertionAvailable();
   }
-  bool sectionInsertionPending() const { return m_sectionPending; }
-  QString sectionInsertionError() const { return m_sectionError; }
+  bool sectionInsertionPending() const {
+    return m_sectionState->insertionPending;
+  }
+  QString sectionInsertionError() const {
+    return m_sectionState->insertionError;
+  }
   bool sectionRenameAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
-        !m_viewReadOnly && !m_recoveryRequired && m_sectionRenameEnabled &&
-        !m_sectionRenameBlocked && !sectionRenamePending() &&
+        !m_viewReadOnly && !m_recoveryRequired && m_sectionState->renameEnabled &&
+        !m_sectionState->renameBlocked && !sectionRenamePending() &&
         !exclusiveDocumentOperationPending() && !savePending() &&
         !exportPending();
   }
-  bool sectionRenamePending() const { return m_pendingSectionRenameIntent != 0; }
-  QString sectionRenameError() const { return m_sectionRenameError; }
+  bool sectionRenamePending() const { return m_sectionState->renameIntent != 0; }
+  QString sectionRenameError() const { return m_sectionState->renameError; }
   bool sectionRemovalAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
-        !m_viewReadOnly && !m_recoveryRequired && m_sectionRenameEnabled &&
-        !m_sectionRemovalBlocked && !sectionRemovalPending() &&
+        !m_viewReadOnly && !m_recoveryRequired && m_sectionState->renameEnabled &&
+        !m_sectionState->removalBlocked && !sectionRemovalPending() &&
         m_unconfirmedEdits.isEmpty() && !pageNavigationPending() &&
         !findPending() && !literalReplacePending() &&
         !tableSelectionPending() && !commentNavigationPending() &&
@@ -655,9 +670,9 @@ public:
         !savePending() && !exportPending();
   }
   bool sectionRemovalPending() const {
-    return m_pendingSectionRemovalIntent != 0;
+    return m_sectionState->removalIntent != 0;
   }
-  QString sectionRemovalError() const { return m_sectionRemovalError; }
+  QString sectionRemovalError() const { return m_sectionState->removalError; }
   bool hyperlinkInsertionAvailable() const {
     return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
@@ -1179,15 +1194,7 @@ private:
   QString m_tableOfContentsEditError;
   bool m_tableOfContentsEditBlocked = false;
   QTimer *m_tableOfContentsEditDeadline = nullptr;
-  bool m_sectionRenameEnabled = false;
-  quint64 m_pendingSectionRenameIntent = 0;
-  QString m_pendingSectionRenameName, m_sectionRenameError;
-  bool m_sectionRenameBlocked = false;
-  QTimer *m_sectionRenameDeadline = nullptr;
-  quint64 m_pendingSectionRemovalIntent = 0;
-  QString m_sectionRemovalError;
-  bool m_sectionRemovalBlocked = false;
-  QTimer *m_sectionRemovalDeadline = nullptr;
+  SectionSessionState *m_sectionState = nullptr;
   quint64 m_pendingFormulaObjectIntent = 0;
   quint64 m_pendingFormulaObjectContextGeneration = 0;
   QString m_formulaObjectError;
@@ -1206,30 +1213,7 @@ private:
   QString m_commentNavigationError;
   QTimer *m_commentNavigationDeadline = nullptr;
   QString m_selectedCommentId;
-  QStringList m_bookmarks;
-  quint64 m_bookmarkCatalogueGeneration = 0;
-  QString m_bookmarkCatalogueError;
-  quint64 m_pendingBookmarkDeletionIntent = 0;
-  quint64 m_quarantinedBookmarkDeletionIntent = 0;
-  quint64 m_pendingBookmarkDeletionGeneration = 0;
-  QString m_pendingBookmarkDeletionName;
-  bool m_bookmarkDeletionBlocked = false;
-  QString m_bookmarkDeletionError;
-  bool m_pendingBookmarkDeletionWasDirty = false;
-  bool m_pendingBookmarkDeletionWasConfirmedDirty = false;
-  bool m_pendingBookmarkDeletionValidatedHistoryBoundary = false;
-  QString m_pendingBookmarkDeletionDirtyReason;
-  QTimer *m_bookmarkDeletionDeadline = nullptr;
-  quint64 m_nextBookmarkNavigationTicket = 0;
-  quint64 m_bookmarkNavigationTicket = 0;
-  quint64 m_pendingBookmarkNavigationGeneration = 0;
-  QString m_pendingBookmarkNavigationName;
-  bool m_bookmarkNavigationBlocked = false;
-  QString m_bookmarkNavigationError;
-  QString m_bookmarkNavigationConfirmation;
-  int m_bookmarkNavigationPage = 0;
-  QString m_selectedBookmarkName;
-  QTimer *m_bookmarkNavigationDeadline = nullptr;
+  BookmarkSessionState *m_bookmarkState = nullptr;
   quint64 m_pendingCommentDeletionIntent = 0;
   quint64 m_pendingCommentDeletionGeneration = 0;
   QString m_pendingCommentDeletionId;
@@ -1329,13 +1313,6 @@ private:
        m_endnoteEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
   QString m_pendingNoteCommand;
-  bool m_bookmarkEnabled = false, m_bookmarkPending = false, m_bookmarkBlocked = false;
-  quint64 m_pendingBookmarkIntent = 0;
-  QString m_pendingBookmarkName, m_bookmarkError;
-  bool m_sectionEnabled = false, m_sectionPending = false;
-  bool m_sectionBlocked = false;
-  quint64 m_pendingSectionIntent = 0;
-  QString m_pendingSectionName, m_sectionError;
   bool m_hyperlinkEnabled = false, m_hyperlinkPending = false;
   bool m_hyperlinkBlocked = false;
   quint64 m_pendingHyperlinkIntent = 0;

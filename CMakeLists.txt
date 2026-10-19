@@ -13,8 +13,8 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network 
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
- document/DocumentSession.cpp document/ModernDocumentView.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
+ document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
  models/RecentDocuments.cpp
@@ -69,6 +69,8 @@ if(BUILD_TESTING)
  target_link_libraries(accessibility-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(recent-documents-tests tests/RecentDocumentsTests.cpp)
  target_link_libraries(recent-documents-tests PRIVATE lm_backend Qt6::Test)
+ qt_add_executable(writer-domain-state-tests tests/writer/WriterDomainStateTests.cpp)
+ target_link_libraries(writer-domain-state-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(design-lab-tests tests/DesignLabTests.cpp)
  target_link_libraries(design-lab-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-lab-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}" LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_SOURCE_COMMIT="${LM_SOURCE_COMMIT}")
@@ -158,6 +160,8 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1080 FIXTURES_REQUIRED
    ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=wayland")
  add_test(NAME recent-documents COMMAND recent-documents-tests -o "${LM_TEST_ROOT}/recent-documents.txt,txt")
  set_tests_properties(recent-documents PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
+ add_test(NAME writer-domain-state COMMAND writer-domain-state-tests -o "${LM_TEST_ROOT}/writer-domain-state.txt,txt")
+ set_tests_properties(writer-domain-state PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
  add_test(NAME compiled-app-smoke COMMAND libreoffice-modern --allow-system-runtime --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 40 FIXTURES_REQUIRED documents ENVIRONMENT "LM_LO_PROFILE=${LM_TEST_ROOT}/app-profile;QT_QPA_PLATFORM=wayland")
  add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
@@ -191,7 +195,7 @@ qt_add_translations(
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})
