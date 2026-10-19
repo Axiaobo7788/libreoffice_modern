@@ -20,9 +20,17 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最近产品 checkpoint — Column Break bounded v1
+
+最新验证应用 source：`1b1640ed28ced4efa8f33a99ee866544d0d5b099`。**VERIFIED WITH KNOWN
+UNRELATED FAILURE / REVIEW_PENDING。** 该 source 的 `.uno:InsertColumnBreak` typed workflow、
+真实 ODF/Undo/Redo/save/reopen、readonly/helper 与原 Classic mouse/keyboard/Accessible 证据见下方
+Active Milestone；exact-source targeted、DPR1/DPR2 均通过，完整 registered strong gate 的唯一失败仍为
+长期 `PARKED/HUMAN` 的 Save As picker。当前 hosted exact-head CI 在 push 前 **NOT RUN**。
+
 ## 最近 bounded maintenance — Writer 领域所有权拆分
 
-最新验证应用 source：`f5ada16cf93668759c07f903d5b4576f22a6a574`。**VERIFIED / REVIEW_PENDING。**
+历史验证应用 source：`f5ada16cf93668759c07f903d5b4576f22a6a574`。**VERIFIED / REVIEW_PENDING。**
 该 source 在不改变
 QML-facing API、UNO/IPC identity、dirty/history/save/readonly 语义的前提下，把 Bookmark 与 Section
 两组真实领域状态从 `DocumentSession` / `LibreOfficeWorker` 移入各自 session / worker owner；request
