@@ -801,6 +801,7 @@ private:
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
+  bool m_documentReadOnly = false;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;
   QString m_pendingNoteCommand;
@@ -821,7 +822,7 @@ private:
   static void onCallback(int type, const char *payload, void *context);
   int historyCount(bool redo = false) const;
   QByteArray paragraphSnapshot() const;
-  void finishManualBreak();
+  void finishInlineInsertion();
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
   void invalidateTableTextContext();
   void runLoop();

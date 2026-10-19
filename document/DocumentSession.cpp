@@ -5295,6 +5295,14 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Column break does not accept unverified arguments"; emit changed(); }
     return;
   }
+  if (uno == ".uno:InsertNonBreakingSpace") {
+    if (args.isEmpty()) insertNonBreakingSpace(m_epoch);
+    else {
+      m_error = tr("No-break space does not accept unverified arguments");
+      emit changed();
+    }
+    return;
+  }
   if (uno == ".uno:InsertPageNumberField") {
     if (args.isEmpty()) insertPageNumberField(m_epoch);
     else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
@@ -7734,6 +7742,9 @@ bool DocumentSession::insertLineBreak(quint64 expectedEpoch) {
 bool DocumentSession::insertColumnBreak(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertColumnBreak", expectedEpoch);
 }
+bool DocumentSession::insertNonBreakingSpace(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertNonBreakingSpace", expectedEpoch);
+}
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
 }
@@ -8440,6 +8451,7 @@ bool DocumentSession::insertAutomaticContent(const QString &uno,
                                              quint64 expectedEpoch) {
   const bool available = uno == ".uno:InsertLinebreak" ? lineBreakAvailable()
       : uno == ".uno:InsertColumnBreak" ? columnBreakAvailable()
+      : uno == ".uno:InsertNonBreakingSpace" ? nonBreakingSpaceAvailable()
       : uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
       : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertDateField" ? fixedDateFieldAvailable()

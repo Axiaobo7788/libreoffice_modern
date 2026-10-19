@@ -2698,6 +2698,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         worker->enqueue([worker] {
           worker->m_contextRefreshPending = false;
           worker->refreshTextContext();
+          if (worker->m_pendingNoteCommand ==
+                  ".uno:InsertNonBreakingSpace")
+            worker->finishInlineInsertion();
         });
       });
     }
@@ -2800,6 +2803,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     return;
   }
   const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
+  m_documentReadOnly = readOnly;
   m_documentPath = createWriter ? QString() : QFileInfo(path).absoluteFilePath();
   QString fontError;
   const auto fontFamilies = parseFontFamilies(
@@ -3096,6 +3100,7 @@ void LibreOfficeWorker::close() {
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
+  m_documentReadOnly = false;
   m_imageViewWritable = m_pageBreakEnabled = false;
   m_noteCommandsEnabled.clear(); m_pendingNoteCommand.clear(); m_noteIntent = 0;
   m_noteUndoBefore = m_noteCursorBefore = -1;
@@ -3550,11 +3555,13 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   }
   if (uno == ".uno:InsertLinebreak" ||
       uno == ".uno:InsertColumnBreak" ||
+      uno == ".uno:InsertNonBreakingSpace" ||
       uno == ".uno:InsertPageNumberField" ||
       uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
       uno == ".uno:InsertFootnote" ||
       uno == ".uno:InsertEndnote") {
     const bool nativeAvailability = uno == ".uno:InsertLinebreak" ||
+                                    uno == ".uno:InsertNonBreakingSpace" ||
                                     m_noteCommandsEnabled.contains(uno);
     QString error;
     if (!validatedAutomaticContent)
@@ -3563,7 +3570,10 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       error = "Automatic content insertion does not accept unverified arguments";
     else if (!nativeAvailability)
       error = "Automatic content insertion is unavailable in the native command state";
-    else if (uno != ".uno:InsertLinebreak" && !m_imageViewWritable)
+    else if (m_documentReadOnly)
+      error = "Automatic content insertion requires a writable document";
+    else if (uno != ".uno:InsertLinebreak" &&
+             uno != ".uno:InsertNonBreakingSpace" && !m_imageViewWritable)
       error = "Automatic content insertion requires a verified writable native view";
     else if (m_noteIntent)
       error = "Another automatic content insertion is still pending";
@@ -3603,24 +3613,28 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
                               args.isEmpty() ? nullptr : args.constData(),
                               uno != ".uno:InsertLinebreak" &&
-                                  uno != ".uno:InsertColumnBreak");
+                                  uno != ".uno:InsertColumnBreak" &&
+                                  uno != ".uno:InsertNonBreakingSpace");
   if ((uno == ".uno:InsertLinebreak" ||
-       uno == ".uno:InsertColumnBreak") &&
+       uno == ".uno:InsertColumnBreak" ||
+       uno == ".uno:InsertNonBreakingSpace") &&
       m_noteIntent && m_document) {
     const auto epoch = m_epoch;
     const auto pendingIntent = m_noteIntent;
     enqueue([this, epoch, pendingIntent] {
       if (m_epoch == epoch && m_noteIntent == pendingIntent &&
           (m_pendingNoteCommand == ".uno:InsertLinebreak" ||
-           m_pendingNoteCommand == ".uno:InsertColumnBreak"))
-        finishManualBreak();
+           m_pendingNoteCommand == ".uno:InsertColumnBreak" ||
+           m_pendingNoteCommand == ".uno:InsertNonBreakingSpace"))
+        finishInlineInsertion();
     });
   }
 }
-void LibreOfficeWorker::finishManualBreak() {
+void LibreOfficeWorker::finishInlineInsertion() {
   if (!m_noteIntent ||
       (m_pendingNoteCommand != ".uno:InsertLinebreak" &&
-       m_pendingNoteCommand != ".uno:InsertColumnBreak") ||
+       m_pendingNoteCommand != ".uno:InsertColumnBreak" &&
+       m_pendingNoteCommand != ".uno:InsertNonBreakingSpace") ||
       !m_document)
     return;
   const auto epoch = m_epoch;
@@ -3648,7 +3662,8 @@ void LibreOfficeWorker::finishManualBreak() {
       (command == ".uno:InsertColumnBreak" ||
        (cursorAfter == m_noteCursorBefore + 1 &&
         !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore));
-  const bool unchanged = m_noteUndoBefore >= 0 &&
+  const bool unchanged = command != ".uno:InsertNonBreakingSpace" &&
+      m_noteUndoBefore >= 0 &&
       undoAfter == m_noteUndoBefore &&
       cursorAfter == m_noteCursorBefore &&
       selectionAfter == m_noteSelectionBefore &&

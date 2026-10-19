@@ -493,6 +493,7 @@ public:
   Q_INVOKABLE bool insertPageBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertLineBreak(quint64 expectedEpoch);
   Q_INVOKABLE bool insertColumnBreak(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertNonBreakingSpace(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFixedDateField(quint64 expectedEpoch);
@@ -586,6 +587,7 @@ public:
   // The typed worker therefore revalidates the native writable A11y cursor,
   // selection and history boundary before dispatch.
   bool lineBreakAvailable() const { return !m_notePending && imageInsertionAvailable(); }
+  bool nonBreakingSpaceAvailable() const { return !m_notePending && imageInsertionAvailable(); }
   bool columnBreakAvailable() const { return m_columnBreakEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
