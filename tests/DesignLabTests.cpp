@@ -2867,14 +2867,16 @@ private slots:
     document->setScrollY(0);QTest::keyClick(window,Qt::Key_F3,Qt::ShiftModifier);QTRY_COMPARE_WITH_TIMEOUT(found.size(),2,10000);
     QCOMPARE(found.last()[3].toString(),text);QTRY_VERIFY(document->scrollY()>document->height());
     QTest::keyClick(window,Qt::Key_Tab);auto *previous=findItem("find-previous");QTRY_VERIFY(previous->hasActiveFocus());
-    for(const auto &name:{"find-previous","find-next","find-match-case"}) {
+    for(const auto &name:{"find-previous","find-next","find-all-reference","find-match-case"}) {
       auto *control=findItem(name);QTRY_VERIFY(control->hasActiveFocus());
       const auto rendered=QRectF(control->mapToScene(QPointF()),QSizeF(control->width(),control->height()));
       QVERIFY2(rendered.left()>=0 && rendered.right()<=window->width(),qPrintable(QString("Focused Find control outside clipped viewport: ")+name));
       auto *accessible=QAccessible::queryAccessibleInterface(control);QVERIFY(accessible && accessible->state().focused);
       if(QString(name)!="find-match-case")QTest::keyClick(window,Qt::Key_Tab);
     }
-    QTRY_COMPARE(session->pendingTileCount(),0);capture("classic-find-long-keyboard-focus");QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(findItem("find-next")->hasActiveFocus());
+    QTRY_COMPARE(session->pendingTileCount(),0);capture("classic-find-long-keyboard-focus");
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(findItem("find-all-reference")->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(findItem("find-next")->hasActiveFocus());
     // CtrlF brings the entry back even when it already owns focus after a swipe.
     query->forceActiveFocus();auto *viewport=findItem("findViewport");QVERIFY(viewport && viewport->property("contentX").isValid());
     viewport->setProperty("contentX",viewport->property("contentWidth").toDouble()-viewport->width());QVERIFY(query->hasActiveFocus());
