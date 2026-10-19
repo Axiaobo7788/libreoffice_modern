@@ -148,6 +148,8 @@ enum class Message : quint16 {
   DocumentPropertiesUpdateResult,
   ExportEpub,
   ExportedEpub,
+  LiteralFindAll,
+  LiteralFindAllResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

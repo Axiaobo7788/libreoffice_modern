@@ -743,6 +743,17 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool mat
   send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase},
                                {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::findAllLiteral(const QString &text, bool matchCase,
+                                       quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit literalFindAllResult(epoch, ticket, 0, {},
+                              "The document changed before Find All");
+    return;
+  }
+  send(Message::LiteralFindAll,
+       {{"text", text}, {"matchCase", matchCase},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
@@ -1453,6 +1464,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::LiteralSearchResult:
     emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
          p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());
+    break;
+  case Message::LiteralFindAllResult:
+    emit literalFindAllResult(epoch, p.value("ticket").toULongLong(),
+                              p.value("count").toInt(),
+                              p.value("bounds").toRectF(),
+                              p.value("error").toString());
     break;
   case Message::LiteralReplaceResult:
     emit literalReplaceResult(

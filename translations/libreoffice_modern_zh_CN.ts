@@ -2210,4 +2210,14 @@
         <translation>只能将现有的本地文档添加到历史记录</translation>
     </message>
 </context>
+<context>
+    <name>LmFindBar</name>
+    <message numerus="yes">
+        <location filename="../qml/components/LmFindBar.qml" line="77"/>
+        <source>%n matches selected</source>
+        <translation>
+            <numerusform>已选中 %n 个匹配项</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

@@ -355,11 +355,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_findDeadline, &QTimer::timeout, this, [this] {
     if (!m_findTicket) return;
     const auto epoch = m_epoch, ticket = m_findTicket;
+    const bool findAll = m_pendingFindAll;
     const QString error = "Find timed out; reopen the document before retrying";
     m_findTicket = 0; m_pendingFindText.clear();
+    m_pendingFindAll = false;
     m_findBlocked = true; m_findError = error;
     emit changed();
-    if (epoch == m_epoch) emit findFinished(epoch, ticket, false, {}, {}, error);
+    if (epoch == m_epoch) {
+      if (findAll) emit findAllFinished(epoch, ticket, 0, {}, error);
+      else emit findFinished(epoch, ticket, false, {}, {}, error);
+    }
   });
   m_literalReplaceDeadline = new QTimer(this);
   m_literalReplaceDeadline->setSingleShot(true);
@@ -1077,7 +1082,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
+            const auto findTicket = m_findTicket;
+            const bool findAll = m_pendingFindAll;
             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+            m_pendingFindAll = false;
             m_findBlocked = true; m_findError = error;
             const auto literalReplaceMatchTicket =
                 m_literalReplaceSourceMatchTicket;
@@ -1529,6 +1537,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // Observers can reopen during a receipt. Finish failure state
             // before notifying them and keep the old target immutable.
             if (pageTicket) emit pageNavigationFinished(epoch, pageTicket, page, {}, error);
+            if (findTicket) {
+              if (findAll) emit findAllFinished(epoch, findTicket, 0, {}, error);
+              else emit findFinished(epoch, findTicket, false, {}, {}, error);
+            }
             if (literalReplaceAll)
               emit literalReplaceAllFinished(epoch, false, error);
             else if (literalReplaceMatchTicket)
@@ -1767,7 +1779,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   });
   connect(m_engine, &LibreOfficeEngine::literalSearchResult, this,
           [this](quint64 epoch, quint64 ticket, bool found, const QString &selected, const QRectF &rectangle, const QString &error) {
-            if (epoch != m_epoch || !ticket || ticket != m_findTicket || m_findBlocked) return;
+            if (epoch != m_epoch || !ticket || ticket != m_findTicket ||
+                m_pendingFindAll || m_findBlocked) return;
             m_findDeadline->stop();
             const bool geometryValid = std::isfinite(rectangle.x()) && std::isfinite(rectangle.y()) &&
                 std::isfinite(rectangle.width()) && std::isfinite(rectangle.height()) &&
@@ -1786,6 +1799,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool backward = m_pendingFindBackward;
             const bool matchCase = m_pendingFindCase;
             m_findTicket = 0; m_pendingFindText.clear();
+            m_pendingFindAll = false;
             m_findError = problem; m_findBlocked = !problem.isEmpty();
             m_findMatchTicket = problem.isEmpty() && found ? ticket : 0;
             m_findMatchText = m_findMatchTicket ? query : QString();
@@ -1802,6 +1816,46 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // A changed observer may close/reopen; keep the result's identity.
             if (epoch == m_epoch) emit findFinished(epoch, ticket, problem.isEmpty() && found,
                  problem.isEmpty() ? selected : QString(), problem.isEmpty() ? rectangle : QRectF(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::literalFindAllResult, this,
+          [this](quint64 epoch, quint64 ticket, int count,
+                 const QRectF &bounds, const QString &error) {
+            if (epoch != m_epoch || !ticket || ticket != m_findTicket ||
+                !m_pendingFindAll || m_findBlocked)
+              return;
+            m_findDeadline->stop();
+            const bool geometryValid =
+                std::isfinite(bounds.x()) && std::isfinite(bounds.y()) &&
+                std::isfinite(bounds.width()) &&
+                std::isfinite(bounds.height()) && bounds.x() >= 0 &&
+                bounds.y() >= 0 && bounds.width() > 0 &&
+                bounds.height() > 0 && bounds.right() <= m_size.width() &&
+                bounds.bottom() <= m_size.height();
+            const bool successShape = count == 0
+                ? bounds.isEmpty()
+                : count > 0 && count <= 256 && geometryValid;
+            const bool failureShape = !error.isEmpty() && count == 0 &&
+                                      bounds.isEmpty();
+            const bool resultValid = error.isEmpty() ? successShape
+                                                     : failureShape;
+            const QString problem = error.size() > 4096 || !resultValid
+                ? QString("Malformed Find All result")
+                : error;
+            m_findTicket = 0;
+            m_pendingFindText.clear();
+            m_pendingFindAll = false;
+            m_findError = problem;
+            m_findBlocked = !problem.isEmpty();
+            m_findMatchTicket = m_findMatchContextGeneration = 0;
+            m_findMatchText.clear();
+            m_findMatchSelected.clear();
+            m_findMatchAwaitingContext = false;
+            emit changed();
+            if (epoch == m_epoch)
+              emit findAllFinished(epoch, ticket,
+                                   problem.isEmpty() ? count : 0,
+                                   problem.isEmpty() ? bounds : QRectF(),
+                                   problem);
           });
   connect(m_engine, &LibreOfficeEngine::literalReplaceResult, this,
           [this](quint64 epoch, quint64 intent, quint64 matchTicket,
@@ -4549,6 +4603,7 @@ void DocumentSession::resetDocument() {
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+  m_pendingFindAll = false;
   m_findBlocked = false; m_findError.clear();
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
@@ -7086,6 +7141,7 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
   const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
   m_findTicket = ticket; m_pendingFindText = text;
   m_pendingFindBackward = backward; m_pendingFindCase = matchCase;
+  m_pendingFindAll = false;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
   m_findMatchAwaitingContext = false;
@@ -7097,6 +7153,39 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
   QMetaObject::invokeMethod(m_engine, [this, text, backward, matchCase, epoch, ticket] {
     m_engine->findLiteral(text, backward, matchCase, epoch, ticket);
   });
+  return true;
+}
+bool DocumentSession::findAllLiteral(const QString &text, bool matchCase,
+                                     quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !findAvailable() ||
+      !validLiteralSearch(text)) {
+    m_findError =
+        "Find All requires a current text document and a bounded nonempty literal query";
+    emit changed();
+    return false;
+  }
+  // Find All changes only the native multi-selection. It must not create an
+  // edit intent or preserve a single-match identity for Replace Current.
+  invalidateBookmarkNavigationSelection();
+  const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
+  m_findTicket = ticket;
+  m_pendingFindText = text;
+  m_pendingFindBackward = false;
+  m_pendingFindCase = matchCase;
+  m_pendingFindAll = true;
+  m_findMatchTicket = m_findMatchContextGeneration = 0;
+  m_findMatchText.clear();
+  m_findMatchSelected.clear();
+  m_findMatchAwaitingContext = false;
+  if (!m_literalReplaceBlocked) m_literalReplaceError.clear();
+  m_findError.clear();
+  emit changed();
+  if (epoch != m_epoch || m_findTicket != ticket || !m_ready) return false;
+  m_findDeadline->start(15000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, text, matchCase, epoch, ticket] {
+        m_engine->findAllLiteral(text, matchCase, epoch, ticket);
+      });
   return true;
 }
 bool DocumentSession::replaceCurrentLiteral(

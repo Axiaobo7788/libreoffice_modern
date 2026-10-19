@@ -575,6 +575,8 @@ public:
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch);
+  Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
+                                  quint64 expectedEpoch);
   Q_INVOKABLE bool replaceCurrentLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedFindMatchTicket,
@@ -1096,6 +1098,8 @@ signals:
   void imageWrapRejected(QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+  void findAllFinished(quint64 epoch, quint64 ticket, int count,
+                       QRectF bounds, QString error);
   void literalReplaceFinished(quint64 epoch, quint64 matchTicket,
                               bool replaced, bool foundNext,
                               QString selected, QRectF rectangle,
@@ -1155,6 +1159,7 @@ private:
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   QString m_pendingFindText;
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
+  bool m_pendingFindAll = false;
   quint64 m_findMatchTicket = 0;
   quint64 m_findMatchContextGeneration = 0;
   QString m_findMatchText, m_findMatchSelected;

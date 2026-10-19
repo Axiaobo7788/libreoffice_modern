@@ -129,6 +129,13 @@ int main(int argc, char **argv) {
           send(lm::Message::LiteralSearchResult, e, {{"ticket", QVariant::fromValue(ticket)},
                {"found", found}, {"selected", selected}, {"rectangle", rectangle}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::literalFindAllResult,
+        &app, [&](quint64 e, quint64 ticket, int count, QRectF bounds,
+                  QString error) {
+          send(lm::Message::LiteralFindAllResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"count", count},
+                {"bounds", bounds}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::literalReplaceResult,
         &app, [&](quint64 e, quint64 intent, quint64 matchTicket,
                   bool replaced, bool foundNext, QString selected,
@@ -703,6 +710,11 @@ int main(int argc, char **argv) {
               case Message::LiteralSearch:
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong());
+                break;
+              case Message::LiteralFindAll:
+                worker->findAllLiteral(data.value("text").toString(),
+                    data.value("matchCase").toBool(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::LiteralReplace:
                 if (data.value("all").toBool())

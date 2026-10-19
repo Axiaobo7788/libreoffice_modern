@@ -49,6 +49,15 @@ Rectangle {
         }
         if (root.visible) query.forceActiveFocus()
     }
+    function runAll() {
+        if (requestEpoch !== documentSession.documentEpoch || !documentSession.findAvailable || !query.text.length) return
+        const text = query.text
+        const caseSensitive = matchCase.checked
+        if (documentSession.findAllLiteral(text, caseSensitive, requestEpoch)) {
+            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; matchedText = ""; resultText = ""
+        }
+        if (root.visible) query.forceActiveFocus()
+    }
     Keys.onEscapePressed: closeRequested()
     Connections {
         target: documentSession
@@ -58,6 +67,15 @@ Rectangle {
             if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
             root.matchedText = found && !error ? selected : ""
             root.resultText = error || (found ? LmTheme.tr("Match selected", "已选中匹配内容") : LmTheme.tr("Search key not found", "未找到查找内容"))
+        }
+        function onFindAllFinished(epoch, ticket, count, bounds, error) {
+            if (!root.visible || epoch !== root.requestEpoch || ticket !== root.pendingTicket) return
+            root.pendingTicket = 0
+            if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
+            root.matchedText = ""
+            root.resultText = error || (count > 0
+                ? qsTr("%n matches selected", "", count)
+                : LmTheme.tr("Search key not found", "未找到查找内容"))
         }
         function onLiteralReplaceFinished(epoch, matchTicket, replaced,
                                            foundNext, selected, rectangle, error) {
@@ -70,8 +88,8 @@ Rectangle {
                              "已替换当前匹配；没有更多结果"))
         }
     }
-    // Official findbar.xml order. FindAll/diacritics/replace remain explicit
-    // disabled reference entries; this slice has no guessed replacement API.
+    // Official findbar.xml order. Diacritics remains an explicit disabled
+    // reference entry; search and replacement use bounded typed APIs.
     Flickable {
         id: viewport
         objectName: "findViewport"
@@ -100,7 +118,7 @@ Rectangle {
             }
             LmButton { objectName: "find-previous"; text: LmTheme.tr("Find Previous", "查找上一项"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(true) }
             LmButton { objectName: "find-next"; text: LmTheme.tr("Find Next", "查找下一项"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(false) }
-            LmButton { objectName: "find-all-reference"; text: LmTheme.tr("Find All", "查找全部"); enabled: false; Accessible.description: LmTheme.tr("Not implemented", "尚未实现") }
+            LmButton { objectName: "find-all-reference"; text: LmTheme.tr("Find All", "查找全部"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.runAll() }
             CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: LmTheme.tr("Match Case", "匹配大小写"); Accessible.name: text; onToggled: { root.resultText = ""; root.matchedText = "" } }
             CheckBox { objectName: "find-diacritics-reference"; height: LmTheme.controlHeight; text: LmTheme.tr("Match Diacritics", "匹配变音符号"); enabled: false; Accessible.name: text; Accessible.description: LmTheme.tr("Not implemented", "尚未实现") }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }

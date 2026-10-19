@@ -743,6 +743,103 @@ private slots:
     QVERIFY(f.open(QIODevice::ReadOnly));QCOMPARE(f.readAll(),original);
     QVERIFY(QFile::exists(source));
   }
+  void literalFindAllWorkflow() {
+    open("search validation.odt");
+    key(1028 | 0x2000); // Ctrl+Home.
+    QTRY_VERIFY(session->findAvailable());
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::findAllFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto baseline = work.path() + "/find-all-baseline.odt";
+    QVERIFY(QFile::copy(owned, baseline));
+    QVERIFY(!session->findAllLiteral({}, false, session->documentEpoch()));
+    QVERIFY(!session->findAllLiteral("alpha", false,
+                                     session->documentEpoch() - 1));
+    QVERIFY(!session->dirty() && !session->findPending());
+
+    QVERIFY(session->findAllLiteral("alpha", false,
+                                    session->documentEpoch()));
+    QVERIFY(session->findPending());
+    QVERIFY(!session->findAllLiteral("alpha", false,
+                                     session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QCOMPARE(finished.last()[0].toULongLong(), session->documentEpoch());
+    QVERIFY(finished.last()[1].toULongLong() > 0);
+    QCOMPARE(finished.last()[2].toInt(), 3);
+    const auto allBounds = finished.last()[3].toRectF();
+    QVERIFY(!allBounds.isEmpty());
+    QVERIFY(finished.last()[4].toString().isEmpty());
+    barrier();
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(session->findMatchTicket(), quint64(0));
+    QVERIFY(!session->literalReplaceAvailable());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+
+    QVERIFY(session->findAllLiteral("alpha", true,
+                                    session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QCOMPARE(finished.last()[2].toInt(), 1);
+    QVERIFY(!finished.last()[3].toRectF().isEmpty() &&
+            finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->dirty());
+
+    QVERIFY(session->findAllLiteral("NO_MATCH_37B9", false,
+                                    session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QCOMPARE(finished.last()[2].toInt(), 0);
+    QVERIFY(finished.last()[3].toRectF().isEmpty() &&
+            finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->dirty());
+
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto searched = work.path() + "/find-all-searched.odt";
+    QVERIFY(QFile::copy(owned, searched));
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_literal_find_all.py"),
+         baseline, searched});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY(session->findAvailable());
+
+    const auto readonly = work.path() + "/find-all readonly \u4e2d\u6587.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    QTRY_VERIFY(session->findAvailable());
+    QVERIFY(session->findAllLiteral("\u4e2d\u6587\u67e5\u627e", false,
+                                    session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 10000);
+    QCOMPARE(finished.last()[2].toInt(), 2);
+    QVERIFY(finished.last()[4].toString().isEmpty() && !session->dirty());
+    session->close();
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
   void literalReplaceWorkflow() {
     open("search validation.odt");
     key(1028 | 0x2000);
@@ -1080,6 +1177,7 @@ private slots:
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/find-native-profile";
     lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
     QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),results(&native,&lm::LibreOfficeEngine::literalSearchResult),
+      allResults(&native,&lm::LibreOfficeEngine::literalFindAllResult),
       unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
     native.open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("search validation.odt"),77);
     QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
@@ -1089,6 +1187,11 @@ private slots:
     QTRY_COMPARE(unchanged.size(),1);QCOMPARE(unchanged.last()[1].toULongLong(),quint64(995));
     native.findLiteral("alpha",false,false,77,12);QTRY_COMPARE_WITH_TIMEOUT(results.size(),3,10000);
     QCOMPARE(results.last()[1].toULongLong(),quint64(12));QVERIFY(results.last()[2].toBool() && results.last()[5].toString().isEmpty());
+    native.findAllLiteral("alpha",false,76,20);QTRY_COMPARE(allResults.size(),1);QVERIFY(!allResults.last()[4].toString().isEmpty());
+    native.findAllLiteral(QString(1025,'x'),false,77,21);QTRY_COMPARE(allResults.size(),2);QVERIFY(!allResults.last()[4].toString().isEmpty());
+    native.findAllLiteral("alpha",false,77,22);QTRY_COMPARE_WITH_TIMEOUT(allResults.size(),3,10000);
+    QCOMPARE(allResults.last()[1].toULongLong(),quint64(22));QCOMPARE(allResults.last()[2].toInt(),3);
+    QVERIFY(!allResults.last()[3].toRectF().isEmpty() && allResults.last()[4].toString().isEmpty());
     native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
   }
   void literalFindLifecycle() {
@@ -1096,7 +1199,9 @@ private slots:
 #ifdef Q_OS_UNIX
     const auto epoch=session->documentEpoch();const auto pid=session->engineProcessId();QVERIFY(pid>0 && ::kill(pid,SIGSTOP)==0);
     auto resume=qScopeGuard([pid]{::kill(pid,SIGCONT);});
-    QSignalSpy finished(session.get(),&lm::DocumentSession::findFinished),raw(session.get(),&lm::DocumentSession::commandResult);
+    QSignalSpy finished(session.get(),&lm::DocumentSession::findFinished),
+      allFinished(session.get(),&lm::DocumentSession::findAllFinished),
+      raw(session.get(),&lm::DocumentSession::commandResult);
     QVERIFY(session->findLiteral("alpha",false,false,epoch));QVERIFY(!session->dirty() && session->findPending());
     QTRY_VERIFY_WITH_TIMEOUT(!session->findPending(),18000);QVERIFY(!session->findAvailable() && !session->dirty());
     QCOMPARE(finished.size(),1);QVERIFY(finished.last()[5].toString().contains("timed out"));
@@ -1108,8 +1213,13 @@ private slots:
     const auto count=finished.size();QVERIFY(session->findLiteral("alpha",false,false,session->documentEpoch()));session->close(true);
     session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QCOMPARE(finished.size(),count);QTRY_VERIFY(session->findAvailable());
     const auto secondPid=session->engineProcessId();QVERIFY(secondPid>0 && ::kill(secondPid,SIGSTOP)==0);
-    QVERIFY(session->findLiteral("alpha",false,false,session->documentEpoch()));QVERIFY(::kill(secondPid,SIGKILL)==0);
-    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->findPending(),10000);QVERIFY(!session->dirty() && !session->recoveryRequired() && !session->findAvailable());
+    QVERIFY(session->findAllLiteral("alpha",false,session->documentEpoch()));QVERIFY(::kill(secondPid,SIGKILL)==0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !session->findPending(),10000);QCOMPARE(allFinished.size(),1);
+    QVERIFY(!allFinished.last()[4].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->recoveryRequired() && !session->findAvailable());
+    session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QTRY_VERIFY(session->findAvailable());
+    QVERIFY(session->findAllLiteral("alpha",false,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(allFinished.size(),2,10000);
+    QCOMPARE(allFinished.last()[2].toInt(),3);QVERIFY(allFinished.last()[4].toString().isEmpty() && !session->dirty());
 #endif
   }
   void footnoteWorkflow() {

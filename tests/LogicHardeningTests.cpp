@@ -948,6 +948,18 @@ private slots:
     QCOMPARE(args.value("SearchItem.AlgorithmType2").toObject(), (QJsonObject{{"type","short"},{"value",1}}));
     QCOMPARE(args.value("SearchItem.TransliterateFlags").toObject().value("value").toInt(), 0x40000000);
     QCOMPARE(args.value("SearchItem.Backward").toObject().value("value"), QJsonValue(true));
+    const auto findAllArgs = QJsonDocument::fromJson(
+        lm::literalFindAllArguments("\u4e2d\u6587 alpha", true)).object();
+    QCOMPARE(findAllArgs.value("SearchItem.Command").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(findAllArgs.value("SearchItem.Backward").toObject().value("value"),
+             QJsonValue(false));
+    QCOMPARE(findAllArgs.value("SearchItem.TransliterateFlags")
+                 .toObject()
+                 .value("value")
+                 .toInt(),
+             0x40000000);
+    QVERIFY(lm::literalFindAllArguments({}, false).isEmpty());
     QVERIFY(lm::validLiteralReplacement(QString()));
     QVERIFY(lm::validLiteralReplacement(QStringLiteral("替换 Beta")));
     for (const auto &text : {QString(1025, 'x'), QString("a\nb"),
@@ -983,6 +995,21 @@ private slots:
         QByteArray(payload).replace("\"false\"","\"true\""),QByteArray(payload).replace("\"0\"","\"1\""),
         QByteArray(payload).replace("586","-1"),QByteArray(payload).replace("586","9999999999999"),QByteArray(65537,'x')})
       QVERIFY(lm::literalSearchRectangle(bad,"alpha").isEmpty());
+    const QByteArray allPayload = R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280"},{"part":"0","rectangles":"2064,1418,520,280;2064,1698,100,200"},{"part":"0","rectangles":"3680,1418,586,280"}]})";
+    const auto all = lm::literalFindAllSelection(allPayload, "alpha");
+    QVERIFY(all.valid); QCOMPARE(all.count, 3);
+    QCOMPARE(all.bounds, QRectF(1418, 1418, 2848, 480));
+    for (const auto &bad : QList<QByteArray>{
+             "{}", QByteArray(allPayload).replace("alpha", "different"),
+             QByteArray(allPayload).replace("\"true\"", "\"false\""),
+             QByteArray(allPayload).replace("\"0\"", "\"1\""),
+             QByteArray(allPayload).replace("586", "-1"),
+             QByteArray(allPayload).replace("586", "2147483647"),
+             QByteArray(65537, 'x')}) {
+      const auto parsed = lm::literalFindAllSelection(bad, "alpha");
+      QVERIFY(!parsed.valid); QCOMPARE(parsed.count, 0);
+      QVERIFY(parsed.bounds.isEmpty());
+    }
   }
   void literalSearchMalformedReceipt() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("search validation.odt"));barrier();
@@ -1001,6 +1028,38 @@ private slots:
     QTRY_COMPARE(results.size(),1);QVERIFY(results.last()[5].toString().contains("Malformed"));
     QVERIFY(!session->findAvailable() && !session->findPending() && !session->dirty());
     QVERIFY(::kill(pid,SIGCONT)==0);barrier();QCOMPARE(results.size(),1);QVERIFY(!session->dirty());
+#endif
+  }
+  void literalFindAllMalformedReceipt() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("search validation.odt"));
+    barrier();
+    QTRY_VERIFY(session->findAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy results(session.get(), &lm::DocumentSession::findAllFinished);
+    const auto epoch = session->documentEpoch();
+    QVERIFY(session->findAllLiteral("alpha", false, epoch));
+    const auto ticket = session->m_findTicket;
+    emit session->m_engine->literalFindAllResult(
+        epoch - 1, ticket, 3, QRectF(1, 1, 20, 20), {});
+    emit session->m_engine->literalFindAllResult(
+        epoch, ticket + 1, 3, QRectF(1, 1, 20, 20), {});
+    QTest::qWait(30);
+    QVERIFY(session->findPending() && results.isEmpty());
+    emit session->m_engine->literalFindAllResult(
+        epoch, ticket, 3, QRectF(), {});
+    QTRY_COMPARE(results.size(), 1);
+    QVERIFY(results.last()[4].toString().contains("Malformed"));
+    QVERIFY(!session->findAvailable() && !session->findPending() &&
+            !session->dirty());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    barrier();
+    QCOMPARE(results.size(), 1);
+    QVERIFY(!session->dirty());
 #endif
   }
   void literalReplaceMalformedReceipt() {

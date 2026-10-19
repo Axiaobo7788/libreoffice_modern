@@ -709,21 +709,27 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   }
   if (search->m_searchTicket) {
     const QByteArray bytes(payload ? payload : "");
-    if (!search->m_literalReplaceAll &&
-        type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
+    if (type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
       if (QString::fromUtf8(bytes) != search->m_searchText) search->finishLiteralSearch("Unexpected Find result identity");
       else search->m_searchNotFound = true;
-    } else if (!search->m_literalReplaceAll &&
-               type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
-      if (literalSearchRectangle(bytes, search->m_searchText).isEmpty()) search->finishLiteralSearch("Unsupported Find result geometry");
-      else {
+    } else if (type == LOK_CALLBACK_SEARCH_RESULT_SELECTION) {
+      const bool geometryValid = search->m_searchAll
+          ? literalFindAllSelection(bytes, search->m_searchText).valid
+          : !literalSearchRectangle(bytes, search->m_searchText).isEmpty();
+      if (!geometryValid) {
+        search->finishLiteralSearch(search->m_searchAll
+            ? "Unsupported Find All result geometry"
+            : "Unsupported Find result geometry");
+      } else {
         search->m_searchPayload = bytes;
-        char *mime = nullptr;
-        char *selected = search->m_document->pClass->getTextSelection(search->m_document.get(), "text/plain;charset=utf-8", &mime);
-        int length = 0;
-        if (selected) while (length <= 8192 && selected[length]) ++length;
-        search->m_searchSelected = selected && length <= 8192 ? QString::fromUtf8(selected, length) : QString();
-        free(selected); free(mime);
+        if (!search->m_searchAll) {
+          char *mime = nullptr;
+          char *selected = search->m_document->pClass->getTextSelection(search->m_document.get(), "text/plain;charset=utf-8", &mime);
+          int length = 0;
+          if (selected) while (length <= 8192 && selected[length]) ++length;
+          search->m_searchSelected = selected && length <= 8192 ? QString::fromUtf8(selected, length) : QString();
+          free(selected); free(mime);
+        }
       }
     } else if (type == LOK_CALLBACK_UNO_COMMAND_RESULT) {
       const auto result = QJsonDocument::fromJson(bytes).object();
@@ -2998,6 +3004,7 @@ void LibreOfficeWorker::close() {
   m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
   m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchAll = false;
   m_searchReceipt = m_searchNotFound = m_searchBlocked = false;
   m_literalReplaceDeadline->stop();
   m_literalReplaceIntent = m_literalReplaceMatchTicket = 0;
@@ -6693,6 +6700,7 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
     emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
   }
   m_searchTicket = ticket; m_searchText = text; m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchAll = false;
   m_searchReceipt = m_searchNotFound = false;
   // Bare LOK callbacks have no request id. One outstanding operation is
   // allowed; after a timeout, reopening is required before accepting another.
@@ -6702,22 +6710,67 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
   const auto arguments = literalSearchArguments(text, backward, matchCase);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
+void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
+                                       quint64 epoch, quint64 ticket) {
+  if (!m_document || epoch != m_epoch || !ticket ||
+      !validLiteralSearch(text) || m_searchTicket || m_searchBlocked ||
+      m_literalReplaceIntent || m_pageTicket || m_composing ||
+      m_nonTextContext) {
+    emit literalFindAllResult(
+        epoch, ticket, 0, {},
+        "Find All is unavailable for this request or native context");
+    return;
+  }
+  m_searchTicket = ticket;
+  m_searchText = text;
+  m_searchSelected.clear();
+  m_searchPayload.clear();
+  m_searchAll = true;
+  m_searchReceipt = m_searchNotFound = false;
+  // Bare LOK callbacks have no request id. One outstanding operation is
+  // allowed; after a timeout, reopening is required before accepting another.
+  m_searchDeadline->start(10000);
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  const auto arguments = literalFindAllArguments(text, matchCase);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
+}
 void LibreOfficeWorker::finishLiteralSearch(const QString &error) {
   if (!m_searchTicket) return;
   const auto ticket = m_searchTicket;
-  const auto rectangle = literalSearchRectangle(m_searchPayload, m_searchText);
-  const bool found = !m_searchNotFound && !rectangle.isEmpty();
+  const bool findAll = m_searchAll;
+  const auto findAllSelection = findAll
+      ? literalFindAllSelection(m_searchPayload, m_searchText)
+      : LiteralFindAllSelection{};
+  const auto rectangle = findAll ? findAllSelection.bounds
+                                 : literalSearchRectangle(m_searchPayload,
+                                                          m_searchText);
+  const bool found = !m_searchNotFound &&
+      (findAll ? findAllSelection.valid : !rectangle.isEmpty());
   const auto reason = !error.isEmpty() ? error :
-      (m_searchNotFound && !m_searchPayload.isEmpty()) || (found && m_searchSelected.isEmpty())
-        ? QString("Inconsistent Find selection evidence") : QString();
+      (m_searchNotFound && !m_searchPayload.isEmpty()) ||
+              (!findAll && found && m_searchSelected.isEmpty())
+          ? QString(findAll ? "Inconsistent Find All selection evidence"
+                            : "Inconsistent Find selection evidence")
+          : QString();
   const auto selected = m_searchSelected;
   m_searchDeadline->stop();
   m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
+  m_searchAll = false;
   m_searchReceipt = m_searchNotFound = false;
   if (!reason.isEmpty()) m_searchBlocked = true;
-  emit literalSearchResult(m_epoch, ticket, reason.isEmpty() && found,
-                          reason.isEmpty() && found ? selected : QString(),
-                          reason.isEmpty() && found ? rectangle : QRectF(), reason);
+  if (findAll) {
+    emit literalFindAllResult(
+        m_epoch, ticket,
+        reason.isEmpty() && found ? findAllSelection.count : 0,
+        reason.isEmpty() && found ? rectangle : QRectF(), reason);
+  } else {
+    emit literalSearchResult(m_epoch, ticket, reason.isEmpty() && found,
+                             reason.isEmpty() && found ? selected : QString(),
+                             reason.isEmpty() && found ? rectangle : QRectF(),
+                             reason);
+  }
 }
 QString LibreOfficeWorker::literalReplaceContextError(
     const QString &expected, int cursor, int anchor,

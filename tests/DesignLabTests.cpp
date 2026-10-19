@@ -2450,7 +2450,9 @@ private slots:
     session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     auto *document=window->findChild<lm::ModernDocumentView *>("documentView");QVERIFY(document);document->forceActiveFocus();
     QTRY_VERIFY(session->findAvailable() && commands->get("edit.find")->enabled);QCOMPARE(session->readOnly(),readonly);
-    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),triggered(commands.get(),&lm::CommandRegistry::triggered);
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),
+        foundAll(session.get(),&lm::DocumentSession::findAllFinished),
+        triggered(commands.get(),&lm::CommandRegistry::triggered);
     auto *bar=findItem("classicFindBar");QVERIFY(bar && !bar->isVisible());
     if(width==1440) {
       pressRenderedButton(findItem("classic-menu-1"));
@@ -2462,12 +2464,13 @@ private slots:
     else QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
     QTRY_VERIFY(bar->isVisible());auto *query=findItem("find-query");QVERIFY(query);QTRY_VERIFY(query->hasActiveFocus());
     QCOMPARE(triggered.size(),1);QVERIFY(!findItem("find-next")->isEnabled());
-    for(const auto &slot:{"find-all-reference","find-diacritics-reference"})QVERIFY(findItem(slot) && !findItem(slot)->isEnabled());
+    QVERIFY(findItem("find-all-reference") && !findItem("find-all-reference")->isEnabled());
+    QVERIFY(findItem("find-diacritics-reference") && !findItem("find-diacritics-reference")->isEnabled());
     QVERIFY(findItem("find-replace") && findItem("find-replace")->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(query);QVERIFY(accessible);QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     const auto type=[&](const QString &text){query->forceActiveFocus();QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(query->property("text").toString(),text);};
     auto *initialCase=findItem("find-match-case");if(initialCase->property("checked").toBool()) { initialCase->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!initialCase->property("checked").toBool()); }
-    type("alpha");capture("classic-find-initial-"+name);
+    type("alpha");QTRY_VERIFY(findItem("find-all-reference")->isEnabled());capture("classic-find-initial-"+name);
     int count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);
     QCOMPARE(found.last()[3].toString(),QString("Alpha"));QVERIFY(found.last()[5].toString().isEmpty() && query->hasActiveFocus() && !session->dirty());
     const auto rect=found.last()[4].toRectF();QTRY_VERIFY(document->documentRectToItem(rect).intersects(QRectF(0,0,document->width(),document->height())));
@@ -2479,6 +2482,18 @@ private slots:
       auto *match=findItem("find-match-case");match->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(match->property("checked").toBool());
       type("alpha");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("alpha"));
     }
+    auto *allCase=findItem("find-match-case");QVERIFY(allCase);
+    if(allCase->property("checked").toBool()){allCase->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!allCase->property("checked").toBool());}
+    type("alpha");auto *findAll=findItem("find-all-reference");QVERIFY(findAll && findAll->isEnabled());
+    auto *findAllAccessible=QAccessible::queryAccessibleInterface(findAll);QVERIFY(findAllAccessible && !findAllAccessible->text(QAccessible::Name).isEmpty());
+    findAll->forceActiveFocus();const auto allCount=foundAll.size();
+    if(width>=1280)pressRenderedButton(findAll);else QTest::keyClick(window,Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(foundAll.size(),allCount+1,10000);QCOMPARE(foundAll.last()[2].toInt(),3);
+    QVERIFY(foundAll.last()[4].toString().isEmpty() && query->hasActiveFocus() && !session->dirty());
+    const auto allBounds=foundAll.last()[3].toRectF();QVERIFY(!allBounds.isEmpty());
+    QTRY_VERIFY(document->documentRectToItem(allBounds).intersects(QRectF(0,0,document->width(),document->height())));
+    QTRY_VERIFY(bar->property("resultText").toString().contains("3"));
+    QCOMPARE(bar->property("matchedText").toString(),QString());
     type("中文查找");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("中文查找"));capture("classic-find-chinese-"+name);
     type("NO_MATCH_UI_BA72");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(!found.last()[2].toBool() && found.last()[5].toString().isEmpty());
     QTRY_VERIFY(!bar->property("resultText").toString().isEmpty());capture("classic-find-not-found-"+name);QVERIFY(!session->dirty());
