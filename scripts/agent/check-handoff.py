@@ -407,7 +407,8 @@ def latest_evidence(root, state, source, errors, required):
                 errors.append('Current compact evidence build identity mismatch')
 
             for name, record in results.items():
-                if name in ('configureBuild', 'ctest', 'dpr2DesignLab', 'visualValidation'):
+                if (name in ('configureBuild', 'ctest', 'visualValidation') or
+                        name.endswith('DesignLab')):
                     continue
                 if (not isinstance(record, dict) or record.get('status') != 'PASS' or
                         not isinstance(record.get('passed'), int) or
@@ -429,15 +430,34 @@ def latest_evidence(root, state, source, errors, required):
                         not isinstance(visual.get('reason'), str) or not visual.get('reason')):
                     errors.append('Current nonvisual compact evidence must preserve visual NOT RUN')
             else:
-                dpr2 = results.get('dpr2DesignLab', {})
-                if (dpr2.get('status') != 'QUALIFIED' or
-                        not isinstance(dpr2.get('passed'), int) or
-                        not isinstance(dpr2.get('total'), int) or
-                        dpr2.get('passed') + 1 != dpr2.get('total') or
-                        dpr2.get('scaleFactor') != 2 or
-                        not isinstance(dpr2.get('pngCount'), int) or dpr2.get('pngCount') < 1 or
-                        dpr2.get('onlyFailure') != 'same registered Save As fingerprint'):
-                    errors.append('Current compact DPR2 qualification mismatch')
+                design_results = [record for name, record in results.items()
+                                  if name.endswith('DesignLab') and isinstance(record, dict)]
+                scales = set()
+                has_broad_coverage = False
+                for record in design_results:
+                    passed, total = record.get('passed'), record.get('total')
+                    status = record.get('status')
+                    scale = record.get('scaleFactor')
+                    if scale in (1, 2):
+                        scales.add(scale)
+                    common_valid = (isinstance(passed, int) and isinstance(total, int) and
+                                    isinstance(record.get('pngCount'), int) and
+                                    record.get('pngCount') >= 1 and
+                                    record.get('qmlWarnings', 0) == 0)
+                    pass_valid = status == 'PASS' and common_valid and passed == total
+                    qualified_valid = (status == 'QUALIFIED' and common_valid and
+                                       passed + 1 == total and
+                                       record.get('onlyFailure') ==
+                                       'same registered Save As fingerprint')
+                    if not (pass_valid or qualified_valid):
+                        errors.append('Current compact Design Lab qualification mismatch')
+                    if common_valid and passed >= len(BASE_DESIGN):
+                        has_broad_coverage = True
+                legacy_single_dpr2 = ('dpr2DesignLab' in results and
+                                      len(design_results) == 1 and scales == {2})
+                if ((scales != {1, 2} and not legacy_single_dpr2) or
+                        not has_broad_coverage):
+                    errors.append('Current compact visual evidence needs both DPRs and one broad run')
 
             seen = set()
             compact_files = {}

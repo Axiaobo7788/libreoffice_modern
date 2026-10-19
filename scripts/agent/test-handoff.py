@@ -187,6 +187,20 @@ class EvidenceTests(unittest.TestCase):
         result = self.check(self.compact_schema(), expected='VERIFIED')
         self.assertEqual(result['repositoryHealth'], 'DEGRADED')
         self.assertEqual(result['checkedScreenshotHashes'], 1)
+
+    def test_compact_checkpoint_accepts_broad_dpr1_and_targeted_dpr2(self):
+        data = self.compact_schema()
+        broad = data['results'].pop('dpr2DesignLab')
+        broad.update(status='PASS', passed=19, total=19, scaleFactor=1,
+                     qmlWarnings=0)
+        broad.pop('onlyFailure')
+        data['results']['qualifiedDpr1DesignLab'] = broad
+        data['results']['targetedDpr2DesignLab'] = {
+            'status': 'PASS', 'passed': 5, 'total': 5, 'scaleFactor': 2,
+            'pngCount': 1, 'qmlWarnings': 0,
+        }
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['repositoryHealth'], 'DEGRADED')
         self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
 
     def test_compact_checkpoint_rejects_changed_file(self):
