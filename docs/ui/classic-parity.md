@@ -1451,6 +1451,32 @@ ignored evidence 位于 `.local/fixed-date-field-feature-2026-10-15/verification
 Time、其它 fields、Header/Footer 或完整 Page Structure 已完成。下一 READY 是
 `.uno:InsertDateFieldVar` 的独立 variable Date native contract preflight。
 
+### Automatic Document Title Field v1 — 2026-10-20
+
+固定 Writer 25.8.3.2 的 `insertfield.xml` 将 `.uno:InsertTitleField` 放在 Field popup 第七项；SDI
+定义无参数命令，`textfld.cxx` 将其映射为 DocumentInfo `DI_TITLE`。Qt 保留原 Standard `Field`
+dropdown 与 `Insert > Field` 顺序，只把该项连接到 `writer.insertTitleField`；Author、Subject 与 More
+Fields 仍保持独立 disabled fixture，没有从相邻 metadata field 猜测契约。
+
+typed API 要求当前 document epoch、原生 enabled state、可写 exact paragraph/caret context 和唯一共享
+automatic-content pending intent；raw JSON 参数、stale epoch、重复请求、selection/context 变化、readonly
+与 helper disconnect/restart 均 fail closed。Title 的显示长度由文档 metadata 决定，因此 worker 不再套用
+其它单字符 field 的 `caret + 1` 假设，而要求 native Undo `+1`、selection 不变、paragraph 改变且 caret
+前移；具体字段身份继续由保存后的 ODF oracle 证明。
+
+受控 ODT 同时固定 `dc:title` 和预期中文标题。baseline/Undo 没有 `text:title`，applied/Redo/reopened
+恰有一个值完全相同的 `<text:title>`；对应 Undo/Redo `content.xml` 哈希一致，Undo 回 clean、Redo 回
+dirty，readonly bytes 不变。原 Classic mouse/Return、document focus、Accessible 和 disabled state 在
+DPR1/DPR2 各 **3/3** 通过且 report 零 QML warning；exact-source Formatting **5/5**、完整
+writer-formatting **PASS**、Shared Core Smoke **11/11**。registered strong gate **29/30** 的唯一失败仍是
+既有 Qt Quick Save As picker；native Fcitx 在 test-owned isolation 中通过且宿主状态不变。
+
+产品 source 为 `f2be53bc52b026e07b974c9924f5339f21b3de33`；ignored evidence 索引为
+`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
+`274da3e476c92e4d8a83c59a16b80d3c33a4b005b93d586331193f4c20622544`）。fixture 缺少
+`meta.xml`、缺少 ODF manifest entry 与过长 runtime socket path 的三次失败继续保留。该 Feature 不代表
+Author/Subject、More Fields、metadata editing 或完整 field management 已完成。
+
 ### Automatic Variable Date native contract preflight — 2026-10-15
 
 固定 25.8.3.2 的 `insertfield.xml` 与 `WriterCommands.xcu` 将 `.uno:InsertDateFieldVar` 定义为 Field popup

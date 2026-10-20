@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `d47a98e1e6755d142634683334d81f03b35a380d` |
+| origin/main | `4a34ad4c6b2f02252f2aa76b03c7164763a6370d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,7 +20,36 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品安全 checkpoint — Update Selected Field fail-closed
+## 最新产品 checkpoint — Insert Title Field bounded v1
+
+最新验证应用 source：`f2be53bc52b026e07b974c9924f5339f21b3de33`。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。固定 Writer 25.8.3.2 的 Field popup、SDI 与
+`textfld.cxx` 证明 `.uno:InsertTitleField` 是无参数的 DocumentInfo `DI_TITLE` 字段插入；Qt 现已在原
+Standard Field dropdown 与 `Insert > Field` 第七项连接 typed API。命令只接受当前 epoch、可写且原生
+可用的精确正文光标，并与其它 automatic-content 插入共享单一 pending intent；generic raw JSON 参数在
+session/helper 边界前拒绝。
+
+受控 ODT 的 `dc:title` 为 `LibreOffice Modern Field Title 中文`。真实插入显示完全相同的文字并生成唯一
+`<text:title>`；Undo 删除并回 clean，Redo 恢复并回 dirty，保存重开保持字段和 metadata title。readonly、
+stale epoch、重复 pending、selection/context invalidation 与 helper 强杀/重启均 fail closed；原 Classic
+mouse/Return、document focus、Accessible 与 disabled 状态已验证。exact-source targeted Formatting
+**5/5**，DPR1/DPR2 Classic 各 **3/3** 且 report 零 QML warning，完整 writer-formatting **PASS**，
+Shared Core Smoke **11/11**。registered strong gate **29/30**，唯一失败仍为长期 `PARKED/HUMAN` 的 Qt
+Quick Save As post-Ready picker；isolated native Fcitx **PASS**，宿主 service/PID/current IM 前后不变。
+
+首次 fixture 缺少 `meta.xml`、第二次缺少对应 ODF manifest entry，以及过长 test-owned
+`XDG_RUNTIME_DIR` 导致 `QLocalServer` listen error 17 的失败均保留；修正的是测试输入/运行根，不是降低
+产品断言。验证索引：`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
+`274da3e476c92e4d8a83c59a16b80d3c33a4b005b93d586331193f4c20622544`）。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Title Field 已闭合普通用户 bounded v1；Update All 与 Update Selected Field 继续按各自证据 PARKED，完整
+field management 仍 PARTIAL。下一最高 machine-actionable READY 是同一官方 metadata-field 组的
+`.uno:InsertAuthorField` 独立 source/runtime preflight；不得从 Title 的 handler 邻接关系推定 native state、
+history 或显示语义。Author/Subject 如能各自闭合，可与 Title 组成一次有意义的 Product Batch 后触发固定
+Reviewer；任一 contract 不足则精确 PARKED 并重新排序。
+
+## 最近产品安全 checkpoint — Update Selected Field fail-closed
 
 最新验证应用 source：`69e1c0ce477406e85e6afa9270ea05b0169d327e`。状态为 **PARKED WITH
 VERIFIED FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。固定 25.8.3.2 源码确认
