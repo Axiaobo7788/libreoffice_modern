@@ -202,6 +202,7 @@ public:
   void save(const QString &path, quint64 request);
   void exportPdf(const QString &path, quint64 epoch, quint64 request);
   void exportEpub(const QString &path, quint64 epoch, quint64 request);
+  void exportHtml(const QString &path, quint64 epoch, quint64 request);
   void saveCopy(const QString &path, quint64 epoch, quint64 request);
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
   void refreshTextContext();
@@ -225,6 +226,7 @@ signals:
   void saved(quint64 epoch, quint64 request, bool success);
   void exportedPdf(quint64 epoch, quint64 request, bool success);
   void exportedEpub(quint64 epoch, quint64 request, bool success);
+  void exportedHtml(quint64 epoch, quint64 request, bool success);
   void savedCopy(quint64 epoch, quint64 request, bool success);
   void stopped();
   void textContext(quint64 epoch, QByteArray paragraph, int cursor);

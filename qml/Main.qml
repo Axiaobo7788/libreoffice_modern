@@ -47,7 +47,9 @@ LmApplicationWindow {
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
     property QtObject epubExportDialog: null
     readonly property bool epubExportOpen: epubExportDialog !== null && epubExportDialog.visible
-    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen
+    property QtObject htmlExportDialog: null
+    readonly property bool htmlExportOpen: htmlExportDialog !== null && htmlExportDialog.visible
+    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen || root.htmlExportOpen
     property QtObject imageInsertionDialog: null
     readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
     property QtObject documentInsertionDialog: null
@@ -103,7 +105,10 @@ LmApplicationWindow {
     property alias commentInsertionDialog: commentDialog
     readonly property bool commentInsertionOpen: commentDialog.visible
     property int exportNoticeState: 0
-    readonly property string exportNotice: exportNoticeState === 4
+    readonly property string exportNotice: exportNoticeState === 6
+        ? qsTr("HTML exported. Unsaved edits remain in the editable document.")
+        : exportNoticeState === 5 ? qsTr("HTML exported.")
+        : exportNoticeState === 4
         ? qsTr("EPUB exported. Unsaved edits remain in the editable document.")
         : exportNoticeState === 3 ? qsTr("EPUB exported.")
         : exportNoticeState === 2
@@ -562,6 +567,15 @@ LmApplicationWindow {
         openFilePicker(target, "epub", documentSession.documentEpoch,
                        false, false, true)
     }
+    function requestHtmlExport() {
+        const command = commandRegistry.get("file.exportHtml")
+        if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.wordCountOpen || root.documentPropertiesOpen || foreignFormat.visible || unsaved.visible) return
+        const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".html")
+        root.copyNoticeState = 0
+        root.exportNoticeState = 0
+        openFilePicker(target, "html", documentSession.documentEpoch,
+                       false, false, false, true)
+    }
     function requestSaveCopy() {
         const command = commandRegistry.get("file.saveCopy")
         if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.wordCountOpen || root.documentPropertiesOpen || foreignFormat.visible || unsaved.visible) return
@@ -593,15 +607,16 @@ LmApplicationWindow {
                 root.nameStandardDialogButtons(root.Overlay.overlay)
         })
     }
-    function openFilePicker(target, format, epoch, pdf, copy, epub) {
+    function openFilePicker(target, format, epoch, pdf, copy, epub, html) {
         if (root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
-        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true, epubExportMode: epub === true})
+        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true, epubExportMode: epub === true, htmlExportMode: html === true})
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
         else if (epub === true) root.epubExportDialog = picker
+        else if (html === true) root.htmlExportDialog = picker
         else if (copy === true) root.saveCopyDialog = picker
         else root.saveAsDialog = picker
         const current = target.toString()
@@ -649,6 +664,7 @@ LmApplicationWindow {
         function onSaveCopyRequested() { root.requestSaveCopy() }
         function onExportPdfRequested() { root.requestPdfExport() }
         function onExportEpubRequested() { root.requestEpubExport() }
+        function onExportHtmlRequested() { root.requestHtmlExport() }
     }
     Connections {
         target: documentSession
@@ -692,6 +708,11 @@ LmApplicationWindow {
             root.exportNoticeEpoch = documentSession.documentEpoch
             root.exportNoticeState = success
                 ? (documentSession.dirty ? 4 : 3) : 0
+        }
+        function onExportedHtml(success, target) {
+            root.exportNoticeEpoch = documentSession.documentEpoch
+            root.exportNoticeState = success
+                ? (documentSession.dirty ? 6 : 5) : 0
         }
         function onSavedCopy(success, target) {
             root.copyNoticeEpoch = documentSession.documentEpoch
@@ -1081,6 +1102,8 @@ LmApplicationWindow {
                 pdfExportDialog.requestEpoch !== documentSession.documentEpoch)) pdfExportDialog.close()
             if (root.epubExportOpen && (!documentSession.ready ||
                 epubExportDialog.requestEpoch !== documentSession.documentEpoch)) epubExportDialog.close()
+            if (root.htmlExportOpen && (!documentSession.ready ||
+                htmlExportDialog.requestEpoch !== documentSession.documentEpoch)) htmlExportDialog.close()
             if (root.saveCopyOpen && (!documentSession.ready ||
                 saveCopyDialog.requestEpoch !== documentSession.documentEpoch)) saveCopyDialog.close()
             if (root.saveAsDialog !== null && saveAsDialog.visible && (!documentSession.ready ||
@@ -3266,9 +3289,10 @@ LmApplicationWindow {
         })
     } }
     Component { id: saveAsComponent; FileDialog {
-        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : epubExportMode ? "epubExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
+        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : epubExportMode ? "epubExportDialog" : htmlExportMode ? "htmlExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
         property bool pdfExportMode: false
         property bool epubExportMode: false
+        property bool htmlExportMode: false
         property bool saveCopyMode: false
         parentWindow: root
         // Keep the Qt fallback in the existing window: a separate Window
@@ -3277,9 +3301,9 @@ LmApplicationWindow {
         popupType: Popup.Item
         property double requestEpoch: -1
         property string initialFormat: "odt"
-        title: pdfExportMode ? LmTheme.tr("Export Directly as PDF", "直接导出为 PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : saveCopyMode ? qsTr("Save a Copy") : LmTheme.tr("Save As", "另存为")
+        title: pdfExportMode ? LmTheme.tr("Export Directly as PDF", "直接导出为 PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : htmlExportMode ? qsTr("Export as HTML") : saveCopyMode ? qsTr("Save a Copy") : LmTheme.tr("Save As", "另存为")
         fileMode: FileDialog.SaveFile
-        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : htmlExportMode ? [qsTr("HTML Document (*.html)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
         defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
         // Qt's default overwrite confirmation remains enabled. Never rewrite
@@ -3288,6 +3312,7 @@ LmApplicationWindow {
             const format = selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
             if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
             else if (epubExportMode) documentSession.exportEpub(selectedFile, requestEpoch)
+            else if (htmlExportMode) documentSession.exportHtml(selectedFile, requestEpoch)
             else if (saveCopyMode) documentSession.saveCopy(selectedFile, requestEpoch)
             else if (format === "docx") {
                 foreignFormat.target = selectedFile
@@ -3297,7 +3322,7 @@ LmApplicationWindow {
             root.restoreSaveAsFocus()
         }
         onRejected: {
-            if (!pdfExportMode && !epubExportMode && !saveCopyMode
+            if (!pdfExportMode && !epubExportMode && !htmlExportMode && !saveCopyMode
                     && root.waitingForSave) {
                 root.waitingForSave = false
                 root.protectionError = LmTheme.tr("Save canceled. The document stays open.", "已取消保存。文档保持打开。")
@@ -3315,6 +3340,7 @@ LmApplicationWindow {
                 if (root.saveCopyDialog === picker) root.saveCopyDialog = null
                 if (root.pdfExportDialog === picker) root.pdfExportDialog = null
                 if (root.epubExportDialog === picker) root.epubExportDialog = null
+                if (root.htmlExportDialog === picker) root.htmlExportDialog = null
                 picker.destroy()
                 root.restoreSaveAsFocus()
             })

@@ -1055,8 +1055,8 @@ private slots:
     int from = results.size();
     owned.command(".uno:Undo");
     QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
-    QTRY_VERIFY(!owned.dirty());
     selectAll();
+    QTRY_VERIFY(!owned.dirty());
     QVERIFY(selection.last()[0].toString() !=
             QString::fromUtf8("EPUB export 中文\nSecond line"));
     QTRY_VERIFY_WITH_TIMEOUT(redoAction->enabled, 10000);
@@ -1119,6 +1119,168 @@ private slots:
     owned.close();
     QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void htmlExportIdentityHistoryAndFailure() {
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = work.path() + "/HTML source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/html-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    QSignalSpy exported(&owned, &lm::DocumentSession::exportedHtml);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy chooser(&commands, &lm::CommandRegistry::exportHtmlRequested);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy selection(&owned, &lm::DocumentSession::selectionReady);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i) {
+        const auto object =
+            QJsonDocument::fromJson(results[i][0].toByteArray()).object();
+        if (object.value("commandName") == name)
+          return true;
+      }
+      return false;
+    };
+    const auto selectAll = [&] {
+      const auto count = selection.size();
+      QVERIFY(commands.trigger("edit.selectAll"));
+      owned.requestSelection();
+      QTRY_COMPARE_WITH_TIMEOUT(selection.size(), count + 1, 10000);
+    };
+    auto *action = commands.get("file.exportHtml");
+    QVERIFY(action && !action->enabled);
+    QCOMPARE(action->uno, QString(".uno:ExportTo"));
+    QCOMPARE(action->label, QString("Export..."));
+    owned.exportHtml({}, owned.documentEpoch());
+    QCOMPARE(exported.size(), 1);
+    QVERIFY(!exported.last()[0].toBool());
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    const auto epoch = owned.documentEpoch();
+    const auto url = owned.documentUrl();
+    const auto title = owned.title();
+    QVERIFY(action->enabled && commands.trigger("file.exportHtml"));
+    QCOMPARE(chooser.size(), 1);
+    QCOMPARE(exported.size(), 1);
+    owned.command(".uno:ExportTo");
+    QVERIFY(owned.error().contains("typed export"));
+    QCOMPARE(results.size(), 0);
+    for (const auto &target :
+         {QUrl(), QUrl("https://example.invalid/export.html"),
+          QUrl::fromLocalFile(work.path() + "/wrong.odt")}) {
+      const auto count = exported.size();
+      owned.exportHtml(target, epoch);
+      QCOMPARE(exported.size(), count + 1);
+      QVERIFY(!exported.last()[0].toBool());
+      QVERIFY(!owned.dirty());
+    }
+
+    auto count = exported.size();
+#ifdef Q_OS_UNIX
+    const auto hardLink = work.path() + "/source-alias.html";
+    std::error_code error;
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(hardLink).constData()), error);
+    QVERIFY2(!error, qPrintable(QString::fromStdString(error.message())));
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(hardLink), epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    const auto symlink = work.path() + "/source-symbolic.html";
+    QVERIFY(QFile::link(source, symlink));
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(symlink), epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    QCOMPARE(bytes(source), original);
+#endif
+
+    const auto cleanTarget = work.path() + "/clean-before-edit.html";
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(cleanTarget), epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QVERIFY2(!owned.dirty(),
+             qPrintable(QString("clean HTML export marked the source dirty: %1")
+                            .arg(owned.error())));
+
+    selectAll();
+    owned.paste(QStringLiteral("HTML export 中文\nSecond line"));
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    const auto target = work.path() + "/exported 中文.HTML";
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(target), epoch);
+    QVERIFY(owned.exportPending());
+    QVERIFY(!commands.get("file.save")->enabled && !action->enabled &&
+            !commands.get("file.exportPdf")->enabled &&
+            !commands.get("file.exportEpub")->enabled);
+    owned.close();
+    QVERIFY(owned.ready());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QVERIFY(!owned.exportPending() && owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QCOMPARE(bytes(source), original);
+    const auto html = bytes(target);
+    QVERIFY(html.contains("HTML export"));
+    QVERIFY(html.contains(QStringLiteral("中文").toUtf8()));
+
+    // Export must not add a native history entry: the first Undo removes the
+    // paste rather than an export action. Writer's HTML filter changes Core's
+    // modified baseline when exporting an already-dirty document, so the
+    // session revokes clean-boundary trust until Save.
+    int from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    selectAll();
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QVERIFY(selection.last()[0].toString() !=
+            QStringLiteral("HTML export 中文\nSecond line"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get("edit.redo")->enabled, 10000);
+    from = results.size();
+    QVERIFY(commands.trigger("edit.redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    selectAll();
+    QVERIFY(owned.dirty() && owned.dirtyStateUnknown());
+    QCOMPARE(selection.last()[0].toString(),
+             QStringLiteral("HTML export 中文\nSecond line"));
+    owned.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    QCOMPARE(owned.documentUrl(), url);
+    QVERIFY(bytes(source) != original);
+
+    const auto readOnly = fixtureDir.filePath("readonly formatting.odt");
+    const auto readOnlyBytes = bytes(readOnly);
+    owned.open(QUrl::fromLocalFile(readOnly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    QVERIFY(action->enabled);
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(work.path() + "/stale.html"), epoch);
+    QCOMPARE(exported.size(), count + 1);
+    QVERIFY(!exported.last()[0].toBool());
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(work.path() + "/readonly.html"),
+                     owned.documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool() && owned.readOnly() &&
+            !owned.dirty());
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(readOnly));
+    owned.close();
+    QTRY_VERIFY(!owned.ready() && !owned.exportPending());
+  }
   void epubExportNativeBypassProtection() {
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
@@ -1136,6 +1298,8 @@ private slots:
         config, std::make_shared<std::atomic<quint64>>(0));
     QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
     QSignalSpy exported(&native, &lm::LibreOfficeEngine::exportedEpub);
+    QSignalSpy exportedPdf(&native, &lm::LibreOfficeEngine::exportedPdf);
+    QSignalSpy exportedHtml(&native, &lm::LibreOfficeEngine::exportedHtml);
     QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
     constexpr quint64 epoch = 411;
     native.open(source, epoch);
@@ -1157,6 +1321,28 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
     QVERIFY(!exported.last()[2].toBool());
     QCOMPARE(bytes(source), original);
+    const auto pdfHardLink = work.path() + "/native hardlink.pdf";
+    error.clear();
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(pdfHardLink).constData()),
+        error);
+    QVERIFY2(!error, qPrintable(QString::fromStdString(error.message())));
+    native.exportPdf(pdfHardLink, epoch, 4);
+    QTRY_COMPARE_WITH_TIMEOUT(exportedPdf.size(), 1, 10000);
+    QVERIFY(!exportedPdf.last()[2].toBool());
+    QCOMPARE(bytes(source), original);
+    const auto htmlHardLink = work.path() + "/native hardlink.html";
+    error.clear();
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(htmlHardLink).constData()),
+        error);
+    QVERIFY2(!error, qPrintable(QString::fromStdString(error.message())));
+    native.exportHtml(htmlHardLink, epoch, 5);
+    QTRY_COMPARE_WITH_TIMEOUT(exportedHtml.size(), 1, 10000);
+    QVERIFY(!exportedHtml.last()[2].toBool());
+    QCOMPARE(bytes(source), original);
 #endif
     const auto valid = work.path() + "/native valid.epub";
     native.exportEpub(valid, epoch, 3);
@@ -1168,6 +1354,19 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(), expectedReceipts, 10000);
     QVERIFY(exported.last()[2].toBool());
     QVERIFY(bytes(valid).startsWith("PK"));
+    QCOMPARE(bytes(source), original);
+    const auto validPdf = work.path() + "/native valid.pdf";
+    const auto pdfReceiptCount = exportedPdf.size();
+    native.exportPdf(validPdf, epoch, 6);
+    QTRY_COMPARE_WITH_TIMEOUT(exportedPdf.size(), pdfReceiptCount + 1, 10000);
+    QVERIFY(exportedPdf.last()[2].toBool());
+    QVERIFY(bytes(validPdf).startsWith("%PDF-"));
+    const auto validHtml = work.path() + "/native valid.html";
+    const auto htmlReceiptCount = exportedHtml.size();
+    native.exportHtml(validHtml, epoch, 7);
+    QTRY_COMPARE_WITH_TIMEOUT(exportedHtml.size(), htmlReceiptCount + 1, 10000);
+    QVERIFY(exportedHtml.last()[2].toBool());
+    QVERIFY(bytes(validHtml).contains("<html"));
     QCOMPARE(bytes(source), original);
     native.shutdown();
     QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);

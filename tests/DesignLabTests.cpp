@@ -7575,6 +7575,202 @@ private slots:
                  0);
   }
 
+  void classicHtmlExportWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/HTML UI source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *action = commands->get("file.exportHtml");
+    QVERIFY(document && chrome && action && action->enabled);
+    QCOMPARE(action->uno, QString(".uno:ExportTo"));
+    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedHtml);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy chooser(commands.get(),
+                       &lm::CommandRegistry::exportHtmlRequested);
+    QPointer<QObject> picker;
+    QQuickItem *filename = nullptr;
+    const auto currentPicker = [&] {
+      return window->property("htmlExportDialog").value<QObject *>();
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("html-export-failure");
+      if (auto *dialog = currentPicker())
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      QCoreApplication::processEvents();
+    });
+    const auto openPicker = [&] {
+      QVERIFY(commands->trigger("file.exportHtml"));
+      QTRY_VERIFY((picker = currentPicker()) &&
+                  picker->property("visible").toBool());
+      QTRY_VERIFY((filename = visibleFileNameField()));
+      QCOMPARE(filename->window(), window);
+      QCOMPARE(picker->property("fileMode").toInt(), 2);
+      QCOMPARE(picker->property("nameFilters").toStringList(),
+               QStringList{uiLanguage->locale() == "zh_CN"
+                               ? QString::fromUtf8("HTML 文档 (*.html)")
+                               : QString("HTML Document (*.html)")});
+      QCOMPARE(picker->property("defaultSuffix").toString(),
+               QString("html"));
+    };
+    const auto chooseName = [&](const QString &name) {
+      filename->forceActiveFocus();
+      QTRY_VERIFY(filename->hasActiveFocus());
+      QGuiApplication::clipboard()->setText(name);
+      QTest::keyClick(filename->window(), Qt::Key_A, Qt::ControlModifier);
+      QTest::keyClick(filename->window(), Qt::Key_V, Qt::ControlModifier);
+      QTRY_COMPARE(filename->property("text").toString(), name);
+    };
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    openPicker();
+    capture("classic-html-export-picker", true, filename->window());
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(exported.isEmpty() && saved.isEmpty() && !session->dirty());
+
+    // The original Classic File > Export... row is the bounded HTML entry;
+    // generated reference data and row order remain untouched.
+    pressRenderedButton(findItem("classic-menu-0"));
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    const auto mappedItems =
+        scriptVariant(chrome->property("currentItems")).toList();
+    int mappedIndex = -1;
+    for (int i = 0; i < mappedItems.size(); ++i) {
+      const auto item = mappedItems[i].toMap();
+      if (item.value("uno").toString() == ".uno:ExportTo") {
+        mappedIndex = i;
+        QCOMPARE(item.value("registryId").toString(),
+                 QString("file.exportHtml"));
+        QCOMPARE(item.value("order").toInt(), 22);
+        break;
+      }
+    }
+    QVERIFY(mappedIndex >= 0);
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                      Q_ARG(int, mappedIndex),
+                                      Q_ARG(int, 0)));
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.exportHtml")) &&
+                entry->isVisible() && entry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible);
+    QCOMPARE(entryAccessible->text(QAccessible::Name), QString("Export..."));
+    capture("classic-html-export-official-menu");
+    pressRenderedButton(entry);
+    QTRY_COMPARE(chooser.size(), 2); // direct picker, then Classic menu row
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    session->requestSelection();
+    QTRY_VERIFY(!selection.isEmpty());
+    session->paste(QStringLiteral("HTML UI export 中文\nSecond line"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    const auto url = session->documentUrl();
+    const auto title = session->title();
+    const auto target = temporary.path() + "/HTML UI exported 中文.html";
+    openPicker();
+    chooseName(QFileInfo(target).fileName());
+    auto *saveButton = standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(saveButton);
+    auto *saveAccessible = QAccessible::queryAccessibleInterface(saveButton);
+    QVERIFY(saveAccessible &&
+            !saveAccessible->text(QAccessible::Name).isEmpty());
+    for (int i = 0; i < 8 && !saveButton->hasActiveFocus(); ++i)
+      QTest::keyClick(filename->window(), Qt::Key_Tab);
+    QTRY_VERIFY(saveButton->hasActiveFocus());
+    capture("classic-html-export-dirty-selection", true,
+            filename->window());
+    QTest::keyClick(filename->window(), Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QVERIFY(session->dirty() && !session->exportPending());
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(session->documentUrl(), url);
+    QCOMPARE(session->title(), title);
+    QVERIFY(bytes(target).contains("HTML UI export"));
+    QVERIFY(bytes(target).contains(QStringLiteral("中文").toUtf8()));
+    auto *notice = findItem("documentErrorNotice");
+    QTRY_VERIFY(notice && notice->isVisible());
+    QCOMPARE(notice->property("severity").toString(), QString("success"));
+    QVERIFY(notice->property("text").toString().contains("Unsaved edits"));
+    capture("classic-html-export-confirmed-unsaved");
+
+    configure(0, 0, false, false, "zh");
+    QTRY_COMPARE(notice->property("text").toString(),
+                 QString::fromUtf8("HTML 已导出。可编辑文档中仍有未保存的更改。"));
+    openPicker();
+    QTRY_COMPARE(picker->property("title").toString(),
+                 QString::fromUtf8("导出为 HTML"));
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{QString::fromUtf8("HTML 文档 (*.html)")});
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    configure(0, 0, false, false, "en");
+
+    // An already-open picker belongs to its document epoch and must close
+    // before a replacement document can be exported.
+    openPicker();
+    const auto pickerEpoch = session->documentEpoch();
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != pickerEpoch,
+                             20000);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(exported.size(), 1);
+
+    const auto readOnly = temporary.path() + "/readonly HTML UI.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly formatting.odt"),
+                        readOnly));
+    const auto readOnlyBytes = bytes(readOnly);
+    session->open(QUrl::fromLocalFile(readOnly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(action->enabled);
+    const auto readOnlyTarget = temporary.path() + "/readonly UI.html";
+    openPicker();
+    chooseName(QFileInfo(readOnlyTarget).fileName());
+    saveButton = standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(saveButton);
+    pressRenderedButton(saveButton);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QVERIFY(session->readOnly() && !session->dirty());
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(readOnly));
+    capture("classic-html-export-readonly");
+    session->close();
+    QTRY_VERIFY(!session->ready());
+    QVERIFY(!action->enabled);
+    QTRY_COMPARE(window->findChildren<QObject *>("htmlExportDialog").size(),
+                 0);
+  }
+
   void classicSaveCopyWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

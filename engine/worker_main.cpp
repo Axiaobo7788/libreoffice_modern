@@ -619,6 +619,11 @@ int main(int argc, char **argv) {
           send(lm::Message::ExportedEpub, e,
                {{"request", QVariant::fromValue(request)}, {"ok", ok}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::exportedHtml, &app,
+        [&](quint64 e, quint64 request, bool ok) {
+          send(lm::Message::ExportedHtml, e,
+               {{"request", QVariant::fromValue(request)}, {"ok", ok}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::savedCopy, &app,
         [&](quint64 e, quint64 request, bool ok) {
           send(lm::Message::SavedCopy, e,
@@ -1123,6 +1128,10 @@ int main(int argc, char **argv) {
                 break;
               case Message::ExportEpub:
                 worker->exportEpub(data.value("path").toString(), e,
+                                   data.value("request").toULongLong());
+                break;
+              case Message::ExportHtml:
+                worker->exportHtml(data.value("path").toString(), e,
                                    data.value("request").toULongLong());
                 break;
               case Message::SaveCopy:

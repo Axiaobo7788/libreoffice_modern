@@ -1390,6 +1390,15 @@ void LibreOfficeEngine::exportEpub(const QString &path, quint64 epoch,
   send(Message::ExportEpub,
        {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
+void LibreOfficeEngine::exportHtml(const QString &path, quint64 epoch,
+                                   quint64 request) {
+  if (epoch != m_epoch) {
+    emit exportedHtml(epoch, request, false);
+    return;
+  }
+  send(Message::ExportHtml,
+       {{"path", path}, {"request", QVariant::fromValue(request)}});
+}
 void LibreOfficeEngine::saveCopy(const QString &path, quint64 epoch,
                                  quint64 request) {
   const QFileInfo target(path);
@@ -1464,6 +1473,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ExportedEpub:
     emit exportedEpub(epoch, p.value("request").toULongLong(),
+                      p.value("ok").toBool());
+    break;
+  case Message::ExportedHtml:
+    emit exportedHtml(epoch, p.value("request").toULongLong(),
                       p.value("ok").toBool());
     break;
   case Message::SavedCopy:

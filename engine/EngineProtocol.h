@@ -148,6 +148,8 @@ enum class Message : quint16 {
   DocumentPropertiesUpdateResult,
   ExportEpub,
   ExportedEpub,
+  ExportHtml,
+  ExportedHtml,
   LiteralFindAll,
   LiteralFindAllResult,
   FieldsUpdateResult,

@@ -1767,6 +1767,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (exporting) {
               if (exportKind == PortableExportKind::Epub)
                 emit exportedEpub(false, exportTarget);
+              else if (exportKind == PortableExportKind::Html)
+                emit exportedHtml(false, exportTarget);
               else
                 emit exportedPdf(false, exportTarget);
             }
@@ -4173,6 +4175,33 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit exportedEpub(ok, target);
           });
+  connect(m_engine, &LibreOfficeEngine::exportedHtml, this,
+          [this](quint64 e, quint64 request, bool ok) {
+            if (e != m_epoch || !request || request != m_exportRequest ||
+                m_exportKind != PortableExportKind::Html || !m_ready)
+              return;
+            const auto target = QUrl::fromLocalFile(m_exportPath);
+            m_exportRequest = 0;
+            m_exportKind = PortableExportKind::None;
+            if (ok) {
+              m_error.clear();
+              if (m_dirty) {
+                // Writer's HTML filter changes Core's modified baseline when
+                // storeToURL runs on an already-dirty document. A later Redo
+                // can otherwise report ModifiedStatus=false even though it
+                // restored unsaved content. Keep history usable, but stop
+                // trusting false-clean callbacks until a real Save creates a
+                // new editable-document baseline.
+                m_validatedHistoryBoundary = false;
+                m_dirtyReason = tr(
+                    "HTML export changed the native modified baseline; Save is required to confirm a clean document");
+              }
+            } else
+              m_error = tr(
+                  "HTML export failed; output file state may be incomplete");
+            emit changed();
+            emit exportedHtml(ok, target);
+          });
   connect(m_engine, &LibreOfficeEngine::savedCopy, this,
           [this](quint64 e, quint64 request, bool ok) {
             if (e != m_epoch || !request || request != m_copyRequest ||
@@ -4910,6 +4939,8 @@ void DocumentSession::resetDocument() {
   if (interruptedExport) {
     if (interruptedExportKind == PortableExportKind::Epub)
       emit exportedEpub(false, interruptedTarget);
+    else if (interruptedExportKind == PortableExportKind::Html)
+      emit exportedHtml(false, interruptedTarget);
     else
       emit exportedPdf(false, interruptedTarget);
   }
@@ -5449,7 +5480,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   }
   if (uno == ".uno:ExportToPDF" || uno == ".uno:ExportDirectToPDF" ||
-      uno == ".uno:ExportToEPUB" || uno == ".uno:ExportDirectToEPUB") {
+      uno == ".uno:ExportToEPUB" || uno == ".uno:ExportDirectToEPUB" ||
+      uno == ".uno:ExportTo") {
     m_error = tr(
         "Use the typed export API; raw native dialog dispatch is unavailable");
     emit changed();
@@ -9170,14 +9202,32 @@ void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::exportEpub(const QUrl &url, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Epub);
 }
+void DocumentSession::exportHtml(const QUrl &url, quint64 expectedEpoch) {
+  exportPortable(url, expectedEpoch, PortableExportKind::Html);
+}
 void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
                                      PortableExportKind kind) {
-  const bool epub = kind == PortableExportKind::Epub;
+  const auto label = [kind] {
+    if (kind == PortableExportKind::Epub)
+      return QStringLiteral("EPUB");
+    if (kind == PortableExportKind::Html)
+      return QStringLiteral("HTML");
+    return QStringLiteral("PDF");
+  }();
+  const auto suffix = [kind] {
+    if (kind == PortableExportKind::Epub)
+      return QStringLiteral("epub");
+    if (kind == PortableExportKind::Html)
+      return QStringLiteral("html");
+    return QStringLiteral("pdf");
+  }();
   const auto reject = [this, target = url, kind](const QString &error) {
     m_error = error;
     emit changed();
     if (kind == PortableExportKind::Epub)
       emit exportedEpub(false, target);
+    else if (kind == PortableExportKind::Html)
+      emit exportedHtml(false, target);
     else
       emit exportedPdf(false, target);
   };
@@ -9185,94 +9235,78 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
       literalReplacePending())
     return;
   if (textToTablePending()) {
-    reject(epub ? tr("Wait for Text to Table to finish before EPUB export")
-                : tr("Wait for Text to Table to finish before PDF export"));
+    reject(tr("Wait for Text to Table to finish before %1 export").arg(label));
     return;
   }
   if (sortPending()) {
-    reject(epub ? tr("Wait for Sort to finish before EPUB export")
-                : tr("Wait for Sort to finish before PDF export"));
+    reject(tr("Wait for Sort to finish before %1 export").arg(label));
     return;
   }
   if (documentPropertiesPending()) {
-    reject(epub
-               ? tr("Wait for Document Properties to finish before EPUB export")
-               : tr("Wait for Document Properties to finish before PDF export"));
+    reject(tr("Wait for Document Properties to finish before %1 export")
+               .arg(label));
     return;
   }
   if (bookmarkDeletionPending()) {
-    reject(epub ? tr("Wait for bookmark deletion to finish before EPUB export")
-                : tr("Wait for bookmark deletion to finish before PDF export"));
+    reject(tr("Wait for bookmark deletion to finish before %1 export")
+               .arg(label));
     return;
   }
   if (bookmarkNavigationPending()) {
-    reject(epub
-               ? tr("Wait for bookmark navigation to finish before EPUB export")
-               : tr("Wait for bookmark navigation to finish before PDF export"));
+    reject(tr("Wait for bookmark navigation to finish before %1 export")
+               .arg(label));
     return;
   }
   if (tableOfContentsPending()) {
-    reject(epub
-               ? tr("Wait for table-of-contents insertion to finish before EPUB export")
-               : tr("Wait for table-of-contents insertion to finish before PDF export"));
+    reject(tr("Wait for table-of-contents insertion to finish before %1 export")
+               .arg(label));
     return;
   }
   if (tableOfContentsUpdatePending()) {
-    reject(epub
-               ? tr("Wait for table-of-contents update to finish before EPUB export")
-               : tr("Wait for table-of-contents update to finish before PDF export"));
+    reject(tr("Wait for table-of-contents update to finish before %1 export")
+               .arg(label));
     return;
   }
   if (fieldsUpdatePending()) {
-    reject(epub ? tr("Wait for field update to finish before EPUB export")
-                : tr("Wait for field update to finish before PDF export"));
+    reject(tr("Wait for field update to finish before %1 export").arg(label));
     return;
   }
   if (tableOfContentsRemovalPending()) {
-    reject(epub
-               ? tr("Wait for table-of-contents removal to finish before EPUB export")
-               : tr("Wait for table-of-contents removal to finish before PDF export"));
+    reject(tr("Wait for table-of-contents removal to finish before %1 export")
+               .arg(label));
     return;
   }
   if (tableOfContentsEditPending()) {
-    reject(epub
-               ? tr("Wait for table-of-contents edit to finish before EPUB export")
-               : tr("Wait for table-of-contents edit to finish before PDF export"));
+    reject(tr("Wait for table-of-contents edit to finish before %1 export")
+               .arg(label));
     return;
   }
   if (sectionRenamePending()) {
-    reject(epub ? tr("Wait for section rename to finish before EPUB export")
-                : tr("Wait for section rename to finish before PDF export"));
+    reject(tr("Wait for section rename to finish before %1 export").arg(label));
     return;
   }
   if (sectionRemovalPending()) {
-    reject(epub ? tr("Wait for section removal to finish before EPUB export")
-                : tr("Wait for section removal to finish before PDF export"));
+    reject(tr("Wait for section removal to finish before %1 export").arg(label));
     return;
   }
   if (formulaObjectPending()) {
-    reject(epub
-               ? tr("Wait for Formula Object insertion to finish before EPUB export")
-               : tr("Wait for Formula Object insertion to finish before PDF export"));
+    reject(tr("Wait for Formula Object insertion to finish before %1 export")
+               .arg(label));
     return;
   }
   if (reviewOperationPending()) {
-    reject(epub ? tr("Wait for review actions to finish before EPUB export")
-                : tr("Wait for review actions to finish before PDF export"));
+    reject(tr("Wait for review actions to finish before %1 export").arg(label));
     return;
   }
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
-    reject(epub
-               ? tr("The document changed or is unavailable; choose EPUB export again")
-               : tr("The document changed or is unavailable; choose PDF export again"));
+    reject(tr("The document changed or is unavailable; choose %1 export again")
+               .arg(label));
     return;
   }
   const auto path = url.toLocalFile();
   if (url.isEmpty() || !url.isLocalFile() || path.isEmpty() ||
-      QFileInfo(path).suffix().compare(epub ? "epub" : "pdf",
-                                      Qt::CaseInsensitive)) {
-    reject(epub ? tr("Choose a local EPUB filename")
-                : tr("Choose a local PDF filename"));
+      QFileInfo(path).suffix().compare(suffix, Qt::CaseInsensitive)) {
+    reject(tr("Choose a local %1 filename").arg(label));
     return;
   }
   std::error_code error;
@@ -9282,9 +9316,8 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   const bool sameFile = std::filesystem::equivalent(QFile::encodeName(path).constData(), QFile::encodeName(m_path).constData(), error);
 #endif
   if (path == m_path || sameFile || (error && error != std::errc::no_such_file_or_directory)) {
-    reject(epub
-               ? tr("EPUB export cannot overwrite the editable document or an unverified file alias")
-               : tr("PDF export cannot overwrite the editable document or an unverified file alias"));
+    reject(tr("%1 export cannot overwrite the editable document or an unverified file alias")
+               .arg(label));
     return;
   }
   m_exportRequest = ++m_nextExportRequest;
@@ -9296,6 +9329,8 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   QMetaObject::invokeMethod(m_engine, [this, path, epoch, request, kind] {
     if (kind == PortableExportKind::Epub)
       m_engine->exportEpub(path, epoch, request);
+    else if (kind == PortableExportKind::Html)
+      m_engine->exportHtml(path, epoch, request);
     else
       m_engine->exportPdf(path, epoch, request);
   });
@@ -9309,12 +9344,17 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     m_ready = false;
     m_recoveryRequired = m_dirty;
     m_lifecycle = TimedOut;
-    m_error = kind == PortableExportKind::Epub
-        ? tr("EPUB export confirmation timed out; output file state is unknown")
-        : tr("PDF export confirmation timed out; output file state is unknown");
+    const QString timedOutLabel = kind == PortableExportKind::Epub
+        ? QStringLiteral("EPUB")
+        : kind == PortableExportKind::Html ? QStringLiteral("HTML")
+                                           : QStringLiteral("PDF");
+    m_error = tr("%1 export confirmation timed out; output file state is unknown")
+                  .arg(timedOutLabel);
     emit changed();
     if (kind == PortableExportKind::Epub)
       emit exportedEpub(false, target);
+    else if (kind == PortableExportKind::Html)
+      emit exportedHtml(false, target);
     else
       emit exportedPdf(false, target);
   });
