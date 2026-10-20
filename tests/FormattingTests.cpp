@@ -327,6 +327,52 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void updateAllRawDispatchRejected() {
+    open("field update validation.odt");
+    QFile baseline(owned);
+    QVERIFY(baseline.open(QIODevice::ReadOnly));
+    const auto baselineBytes = baseline.readAll();
+    baseline.close();
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+
+    session->command(".uno:UpdateAll");
+    QVERIFY(session->error().contains("separately verified typed APIs"));
+    QVERIFY(session->ready() && !session->dirty() &&
+            !session->dirtyStateUnknown());
+    QCOMPARE(results.size(), 0);
+    session->command(".uno:UpdateAllLinks");
+    QVERIFY(session->error().contains("external-link refresh"));
+    QVERIFY(session->ready() && !session->dirty() &&
+            !session->dirtyStateUnknown());
+    QCOMPARE(results.size(), 0);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/update-all-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    native.open(owned, 79);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    native.command(".uno:UpdateAll", {}, 993);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(993));
+    QVERIFY(unchanged.last()[2].toString().contains("verified typed APIs"));
+    native.command(".uno:UpdateAllLinks", {}, 994);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 2, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(994));
+    QVERIFY(unchanged.last()[2].toString().contains("external-link refresh"));
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
+    QVERIFY(shutdown.last()[0].toBool());
+
+    QFile unchangedFile(owned);
+    QVERIFY(unchangedFile.open(QIODevice::ReadOnly));
+    QCOMPARE(unchangedFile.readAll(), baselineBytes);
+  }
   void reloadRawDispatchRejected() {
     open();
     QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);

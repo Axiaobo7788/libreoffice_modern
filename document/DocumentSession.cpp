@@ -5562,6 +5562,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
+    m_error = tr(
+        "Update All and external-link refresh require separately verified typed APIs");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:RemoveTableOf") {
     m_tableOfContentsRemovalError = m_error = tr(
         "Use the typed table-of-contents removal API");

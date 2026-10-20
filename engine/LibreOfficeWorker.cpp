@@ -3509,6 +3509,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     updateFields(m_epoch, intent);
     return;
   }
+  if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Update All and external-link refresh require verified typed APIs");
+    return;
+  }
   if (uno == ".uno:RemoveTableOf") {
     emit editUnchanged(
         m_epoch, intent,
