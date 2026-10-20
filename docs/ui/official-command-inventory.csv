@@ -395,7 +395,11 @@ menu,/.uno:FormatMenu,24,menu,.uno:FormatFrameMenu,Frame and Object,True,,struct
 menu,/.uno:FormatMenu,25,menuitem,.uno:NameGroup,Name...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NameGroup"", ""style"": ""text""}"
 menu,/.uno:FormatMenu,26,menuitem,.uno:ObjectTitleDescription,Alt Text...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ObjectTitleDescription"", ""style"": ""text""}"
 menu,/.uno:FormatMenu,27,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu,28,menuitem,.uno:AnchorMenu,Anchor Menu,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AnchorMenu""}"
+menu,/.uno:FormatMenu,28,menuitem,.uno:AnchorMenu,Anchor Menu,True,,connected-action-submenu,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AnchorMenu""}"
+menu,/.uno:FormatMenu/.uno:AnchorMenu,0,menuitem,.uno:SetAnchorToPara,To Paragraph,True,writer.imageAnchorParagraph,connected,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorToPara"", ""style"": ""radio""}"
+menu,/.uno:FormatMenu/.uno:AnchorMenu,1,menuitem,.uno:SetAnchorAtChar,To Character,True,writer.imageAnchorCharacter,connected,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorAtChar"", ""style"": ""radio""}"
+menu,/.uno:FormatMenu/.uno:AnchorMenu,2,menuitem,.uno:SetAnchorToChar,As Character,True,writer.imageAnchorAsCharacter,connected,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorToChar"", ""style"": ""radio""}"
+menu,/.uno:FormatMenu/.uno:AnchorMenu,3,menuitem,.uno:SetAnchorToFrame,To Frame,True,,not-implemented,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorToFrame"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:WrapMenu,0,menuitem,.uno:WrapOff,None,True,writer.imageWrapNone,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOff""}"
 menu,/.uno:FormatMenu/.uno:WrapMenu,1,menuitem,.uno:WrapOn,Parallel,True,writer.imageWrapParallel,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapOn""}"
 menu,/.uno:FormatMenu/.uno:WrapMenu,2,menuitem,.uno:WrapIdeal,Optimal,True,writer.imageWrapOptimal,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WrapIdeal""}"

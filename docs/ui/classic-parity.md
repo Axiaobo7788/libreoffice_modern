@@ -2682,4 +2682,29 @@ Figure+Table **4/4**、6 captures，两个 report 均零 QML warning。candidate
 registered strong gate **29/30**，Design Lab **175/176**；唯一失败仍是既有 `PARKED/HUMAN` Qt Quick
 Save As picker。frame/object/drawing target、自定义 category/numbering/position/options、
 nested/merged/protected/复杂上下文继续 **DEFERRED / PARTIAL**；该 common v1 不等于完整 Caption 或完整
-Classic。下一 READY 已转向新的 0→70 内容能力 `.uno:DrawText` Text Box contract preflight。
+Classic。Text Box 的 pinned-runtime bare/explicit/visible-area/no-notify/painted probes 其实已于
+2026-10-18 完成且均为 no-op，因此保持 PARKED，不重复调查或强制 dispatch。重新排序后转向
+已有真实 mutation/history/ODF 证据、但尚未接入的 selected-image anchor action-only 切片。
+
+### Format > Anchor — selected-image action-only v1（2026-10-21）
+
+官方 Writer popup `sw/uiconfig/swriter/popupmenu/anchor.xml`（pinned SHA256
+`824c947d0684a3afde596c3f3d9dd84a23a0719ef0b0fc5b86255601a3ef3bb3`）依次定义 To
+Paragraph、To Character、As Character、To Frame 四个 radio 项。application source
+`e5d7bacd22401daab43dc93885558efb409bd956` 在原 `Format > Anchor` 位置连接前三条无参数命令；
+To Frame 保持 disabled。当前 runtime 的六个 command-values query 均为空，因此 v1 只呈现 action，
+不以最后请求伪造 checked/current anchor state。
+
+DocumentSession 与 helper 都要求 exact epoch、selected graphic ID/generation、writable state、单一 ticket
+与可靠 Undo/Redo snapshot。selection invalidation、stale/late result、timeout、helper disconnect/restart 和
+readonly 均 fail closed；pending 期间 generic command 不能污染 mutation attribution。三种真实应用、
+Undo/Redo、dirty、save/reopen 及独立 ODF `text:anchor-type`/正文/image bytes oracle 均通过。
+
+registered `image-wrap`、三种 isolated workflow、Shared Core Smoke **11/11** 通过；DPR1/DPR2 原 Classic
+mouse/Return/Space/focus/Accessible/readonly 各 **5/5**。完整 CTest 首次保留 Design Lab stale picker
+`QPointer` SIGSEGV；validation sources `5eaa734`、`20d8a5f` 修复测试生命周期与 Qt fallback synthetic
+double-click 后，完整 Design Lab **179/180**，唯一失败是已登记 `PARKED/HUMAN` Save As picker。
+
+该结论不是完整 image management：当前 anchor radio state、To Frame、To Page、图片替换/压缩/crop 与
+复杂保护上下文继续 PARTIAL/PARKED。下一独立 0→70 candidate 是 `.uno:ChangePicture` contract
+preflight；没有参数与 lifecycle 证据前保持 disabled。

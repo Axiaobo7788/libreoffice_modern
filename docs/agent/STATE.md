@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `437f70b8864a08ab611920a93cf77ed4f2a84760` |
+| origin/main | `c72c0c2c9adc6dc5798440043da7fba070c809d8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,7 +20,36 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
+## 最新产品 checkpoint — Selected-image anchor action-only v1
+
+最新验证应用 source：`e5d7bacd22401daab43dc93885558efb409bd956`；测试同步 source：
+`20d8a5fcaa7d7d51aea7c3634872e5ebdbb4b21a`。状态为 **VERIFIED WITH KNOWN UNRELATED
+FAILURE**。Qt 在官方 `Format > Anchor` 位置接入 popup source
+`sw/uiconfig/swriter/popupmenu/anchor.xml` 的前三条无参数命令：To Paragraph、To Character、As
+Character；To Frame 保持 disabled。pinned runtime 不提供可靠 current-anchor query，因此三项是明确的
+action-only v1，没有从最后请求伪造 radio/checked 状态。
+
+Session/helper 双层绑定 document epoch、graphic ID/generation、ticket、history、readonly 与 helper
+lifecycle；pending 时 generic UNO 也被阻止，避免无关 command 污染 timeout history。真实 mutation、
+Undo/Redo、dirty、save/reopen、selection invalidation、stale/late result、helper disconnect/restart 与
+readonly 均覆盖；独立 ODF oracle 验证三种精确 `text:anchor-type`、正文及 embedded image bytes/pixels。
+
+三种 native workflow 均在 test-owned isolated GUI 中 PASS，宿主 Fcitx service/PID/current IM 前后不变；
+registered `image-wrap` PASS，Shared Core Smoke **11/11**，Classic DPR1/DPR2 anchor 各 **5/5**。
+exact application 的完整 CTest 首次为 **29/30**：全部非 Design Lab 测试通过，Design Lab 在既有
+embedded-image picker 的 stale `QPointer` 解引用中 SIGSEGV；负证据保留。测试 source 随后以公开
+FileDialog delegate 单击契约修复生命周期/合成双击问题，完整 Design Lab **179/180**，唯一失败回到长期
+`PARKED/HUMAN` 的 Save As post-Ready picker。ignored 验证索引：
+`.local/image-anchor-feature-2026-10-21/verification.json`（SHA256
+`7407cbdb7548690e752d038c6319429ae4b24134215cb12390138d6bf1294144`）。
+
+selected-image 的 insert、wrap、anchor action、caption 普通路径已形成 bounded common slice；完整图片
+管理继续 **PARTIAL**。当前 anchor state 仍 **PARKED**，不阻塞新能力。重新比较 0→70 价值后，下一
+最高 machine-actionable READY 是官方 `Format > Image > Replace Image`（`.uno:ChangePicture`）的
+独立 source/runtime contract preflight：先证明目标 identity、文件参数或受支持 action transport、
+history、readonly、save/reopen 与 teardown；不得把 Insert Image 或 native dialog 猜成替换契约。
+
+## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 
 最新验证应用 source：`eb7f03a90013c2194ac55b59df36919ac581ee17`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留原 `Format > Paragraph…` 入口，通过
@@ -47,10 +76,12 @@ Classic 各 **3/3** 且各 3 captures，report source 均为 `eb7f03a` 且零 QM
 process cleanup。初次缺 runtime、recovery 预期诊断、1080 秒超时与 Save As 失败继续作为负证据保留。
 
 Paragraph before/after spacing（`.uno:ULSpacing`）、selection/mixed state 和其它 Paragraph dialog 设置
-继续 **PARKED / PARTIAL**；这些 90→95 边界不阻塞新能力。**当前 Active Milestone 仍是 Writer
-dynamic-content maintenance remains genuinely usable（PARTIAL）**。完成本 checkpoint 后回到原调度：下一最高
-machine-actionable READY 仍是官方 Insert order 12 `.uno:DrawText` / `Text Box` 的独立 source/runtime
-contract preflight，须先证明 target、interaction、history、readonly、save/reopen 与 teardown。
+继续 **PARKED / PARTIAL**；这些 90→95 边界不阻塞新能力。重新核对覆盖表与 ignored evidence 后，
+`.uno:DrawText` / Text Box 已确认于 2026-10-18 完成五种 pinned-runtime probe 并因全部 no-op 进入
+**PARKED**，不得重复或强制 dispatch。Dynamic-content 当前剩余的 Chart/Frame/Text Box 都有已记录的
+native blocker，因此该 Milestone 保持 **PARTIAL / PARKED**，转入新的 selected-image placement 产品切片。
+该 checkpoint 的后继已完成上方 selected-image anchor action-only v1；当前 checked/current-state 缺失仍
+PARKED，不从最后请求推断。
 
 ## 最新产品 checkpoint — Insert Caption table + selected-image bounded common v1
 
