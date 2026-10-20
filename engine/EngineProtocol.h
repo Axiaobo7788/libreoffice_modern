@@ -155,6 +155,8 @@ enum class Message : quint16 {
   FieldsUpdateResult,
   InsertTableCaption,
   TableCaptionResult,
+  InsertImageCaption,
+  ImageCaptionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

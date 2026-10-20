@@ -497,6 +497,16 @@ int main(int argc, char **argv) {
                 {"caption", caption}, {"inserted", inserted},
                 {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::imageCaptionResult,
+        &app, [&](quint64 e, quint64 intent, quint64 graphicGeneration,
+                  const QString &graphicId, const QString &caption,
+                  bool inserted, const QString &error) {
+          send(lm::Message::ImageCaptionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"graphicGeneration", QVariant::fromValue(graphicGeneration)},
+                {"graphicId", graphicId}, {"caption", caption},
+                {"inserted", inserted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::formulaObjectResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   bool inserted, const QString &error) {
@@ -1064,6 +1074,13 @@ int main(int argc, char **argv) {
                     data.value("rows").toInt(), data.value("columns").toInt(),
                     data.value("generation").toULongLong(),
                     data.value("tableGeneration").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertImageCaption:
+                worker->insertImageCaption(
+                    data.value("caption").toString(),
+                    data.value("graphicId").toString(),
+                    data.value("graphicGeneration").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertFormulaObject:

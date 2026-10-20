@@ -31,6 +31,24 @@
 #include <cmath>
 #include <limits>
 namespace lm {
+namespace {
+bool validCaptionText(const QString &caption) {
+  if (caption.isEmpty() || caption.size() > 256)
+    return false;
+  for (qsizetype i = 0; i < caption.size(); ++i) {
+    const auto character = caption.at(i);
+    if (character.category() == QChar::Other_Control ||
+        character == QChar::LineSeparator ||
+        character == QChar::ParagraphSeparator ||
+        (character.isHighSurrogate() &&
+         (i + 1 >= caption.size() ||
+          !caption.at(++i).isLowSurrogate())) ||
+        character.isLowSurrogate())
+      return false;
+  }
+  return true;
+}
+} // namespace
 QString DocumentSession::localizedFormatPaintbrushError(
     const QString &message) const {
   if (message == QStringLiteral(
@@ -604,6 +622,30 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit tableCaptionFinished(epoch, generation, tableGeneration, caption,
                               false, m_tableCaptionError);
+  });
+  m_imageCaptionDeadline = new QTimer(this);
+  m_imageCaptionDeadline->setSingleShot(true);
+  connect(m_imageCaptionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingImageCaptionIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingImageCaptionGraphicGeneration;
+    const auto id = m_pendingImageCaptionGraphicId;
+    const auto caption = m_pendingImageCaptionText;
+    m_pendingImageCaptionIntent =
+        m_pendingImageCaptionGraphicGeneration = 0;
+    m_pendingImageCaptionGraphicId.clear();
+    m_pendingImageCaptionText.clear();
+    m_imageCaptionBlocked = true;
+    m_imageCaptionError = m_error = tr(
+        "Caption insertion timed out; reopen before retrying. Unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit imageCaptionFinished(epoch, generation, id, caption, false,
+                              m_imageCaptionError);
   });
   m_tableOfContentsUpdateDeadline = new QTimer(this);
   m_tableOfContentsUpdateDeadline->setSingleShot(true);
@@ -1412,6 +1454,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingTableCaptionText.clear();
             m_tableCaptionBlocked = true;
             m_tableCaptionError = error;
+            const auto imageCaptionIntent = m_pendingImageCaptionIntent;
+            const auto imageCaptionGeneration =
+                m_pendingImageCaptionGraphicGeneration;
+            const auto imageCaptionId = m_pendingImageCaptionGraphicId;
+            const auto imageCaptionText = m_pendingImageCaptionText;
+            m_imageCaptionDeadline->stop();
+            m_pendingImageCaptionIntent =
+                m_pendingImageCaptionGraphicGeneration = 0;
+            m_pendingImageCaptionGraphicId.clear();
+            m_pendingImageCaptionText.clear();
+            m_imageCaptionBlocked = true;
+            m_imageCaptionError = error;
             const auto tableOfContentsUpdateIntent =
                 m_pendingTableOfContentsUpdateIntent;
             const auto tableOfContentsUpdateGeneration =
@@ -1785,6 +1839,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, tableCaptionGeneration,
                   tableCaptionTableGeneration, tableCaptionText, false,
                   error);
+            if (imageCaptionIntent)
+              emit imageCaptionFinished(
+                  epoch, imageCaptionGeneration, imageCaptionId,
+                  imageCaptionText, false, error);
             if (tableOfContentsUpdateIntent)
               emit tableOfContentsUpdateFinished(
                   epoch, tableOfContentsUpdateGeneration, false, error);
@@ -3438,6 +3496,41 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                       caption,
                                       inserted && problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::imageCaptionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 graphicGeneration,
+                 const QString &graphicId, const QString &caption,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingImageCaptionIntent ||
+                graphicGeneration !=
+                    m_pendingImageCaptionGraphicGeneration ||
+                graphicId != m_pendingImageCaptionGraphicId ||
+                caption != m_pendingImageCaptionText)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : tr("Malformed image-caption result");
+            m_imageCaptionDeadline->stop();
+            m_pendingImageCaptionIntent =
+                m_pendingImageCaptionGraphicGeneration = 0;
+            m_pendingImageCaptionGraphicId.clear();
+            m_pendingImageCaptionText.clear();
+            m_imageCaptionError = m_error = problem;
+            m_imageCaptionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm") ||
+                problem.contains("unsupported");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit imageCaptionFinished(
+                epoch, graphicGeneration, graphicId, caption,
+                inserted && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::tableOfContentsUpdateResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  bool updated, const QString &error) {
@@ -4120,6 +4213,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsEditError = m_error = displayReason;
             if (intent == m_pendingTableCaptionIntent)
               m_tableCaptionError = m_error = displayReason;
+            if (intent == m_pendingImageCaptionIntent)
+              m_imageCaptionError = m_error = displayReason;
             if (tableToTextIntent)
               m_tableToTextError = m_error = reason;
             if (textToTableIntent)
@@ -4892,6 +4987,13 @@ void DocumentSession::resetDocument() {
   m_pendingTableCaptionText.clear();
   m_tableCaptionError.clear();
   m_tableCaptionBlocked = false;
+  m_imageCaptionDeadline->stop();
+  m_pendingImageCaptionIntent =
+      m_pendingImageCaptionGraphicGeneration = 0;
+  m_pendingImageCaptionGraphicId.clear();
+  m_pendingImageCaptionText.clear();
+  m_imageCaptionError.clear();
+  m_imageCaptionBlocked = false;
   m_tableOfContentsUpdateDeadline->stop();
   m_tableOfContentsUpdateEnabled = false;
   m_pendingTableOfContentsUpdateIntent =
@@ -5625,9 +5727,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
-  if (tableCaptionPending()) {
-    m_tableCaptionError = m_error = tr(
-        "Wait for table-caption insertion to finish before another document action");
+  if (tableCaptionPending() || imageCaptionPending()) {
+    m_error = tr(
+        "Wait for caption insertion to finish before another document action");
+    if (tableCaptionPending())
+      m_tableCaptionError = m_error;
+    if (imageCaptionPending())
+      m_imageCaptionError = m_error;
     emit changed();
     return;
   }
@@ -5695,7 +5801,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   if (uno == ".uno:InsertCaptionDialog") {
     m_tableCaptionError = m_error = tr(
-        "Use the typed table-caption API; raw native dialog access is unavailable");
+        "Use the typed caption API; raw native dialog access is unavailable");
+    m_imageCaptionError = m_error;
     emit changed();
     return;
   }
@@ -8057,19 +8164,7 @@ bool DocumentSession::insertTableCaption(
     return false;
   };
   const auto normalized = caption.trimmed();
-  bool validCaption = !normalized.isEmpty() && normalized.size() <= 256;
-  for (qsizetype i = 0; validCaption && i < normalized.size(); ++i) {
-    const auto character = normalized.at(i);
-    if (character.category() == QChar::Other_Control ||
-        character == QChar::LineSeparator ||
-        character == QChar::ParagraphSeparator ||
-        (character.isHighSurrogate() &&
-         (i + 1 >= normalized.size() ||
-          !normalized.at(++i).isLowSurrogate())) ||
-        character.isLowSurrogate())
-      validCaption = false;
-  }
-  if (!validCaption)
+  if (!validCaptionText(normalized))
     return reject(tr(
         "Enter one non-empty caption line of at most 256 characters"));
   if (expectedEpoch != m_epoch ||
@@ -8123,6 +8218,66 @@ bool DocumentSession::insertTableCaption(
         m_engine->insertTableCaption(
             normalized, context, cursor, row, column, rows, columns,
             generation, tableGeneration, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::insertImageCaption(
+    const QString &caption, quint64 expectedEpoch,
+    const QString &expectedGraphicId,
+    quint64 expectedGraphicGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_imageCaptionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto normalized = caption.trimmed();
+  if (!validCaptionText(normalized))
+    return reject(tr(
+        "Enter one non-empty caption line of at most 256 characters"));
+  if (expectedEpoch != m_epoch || expectedGraphicId != m_writerGraphicId ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      !imageCaptionAvailable())
+    return reject(tr(
+        "Caption insertion requires the current writable image selection; choose the action again"));
+  const auto epoch = m_epoch;
+  const auto graphicId = m_writerGraphicId;
+  const auto graphicGeneration = m_graphicGeneration;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingImageCaptionIntent = reservation;
+  m_pendingImageCaptionGraphicGeneration = graphicGeneration;
+  m_pendingImageCaptionGraphicId = graphicId;
+  m_pendingImageCaptionText = normalized;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingImageCaptionIntent != reservation)
+    return false;
+  m_pendingImageCaptionIntent = intent;
+  m_imageCaptionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || graphicId != m_writerGraphicId ||
+      graphicGeneration != m_graphicGeneration ||
+      intent != m_pendingImageCaptionIntent || !m_ready || m_readOnly ||
+      !m_nativeEditStateKnown || m_viewReadOnly ||
+      !m_graphicSelectionKnown || !m_graphicSelectionActive) {
+    if (epoch == m_epoch && intent == m_pendingImageCaptionIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingImageCaptionIntent =
+          m_pendingImageCaptionGraphicGeneration = 0;
+      m_pendingImageCaptionGraphicId.clear();
+      m_pendingImageCaptionText.clear();
+      m_imageCaptionError = m_error = tr(
+          "The selected image changed before caption insertion was sent");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_imageCaptionDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, normalized, graphicId, graphicGeneration, epoch, intent] {
+        m_engine->insertImageCaption(normalized, graphicId,
+                                     graphicGeneration, epoch, intent);
       });
   return true;
 }
@@ -9580,9 +9735,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
-  if (tableCaptionPending()) {
-    m_tableCaptionError = m_error = tr(
-        "Wait for table-caption insertion to finish before saving");
+  if (tableCaptionPending() || imageCaptionPending()) {
+    m_error = tr("Wait for caption insertion to finish before saving");
+    if (tableCaptionPending())
+      m_tableCaptionError = m_error;
+    if (imageCaptionPending())
+      m_imageCaptionError = m_error;
     emit changed();
     emit saved(false);
     return;
@@ -9690,9 +9848,12 @@ void DocumentSession::save(const QUrl &url) {
     emit saved(false);
     return;
   }
-  if (tableCaptionPending()) {
-    m_tableCaptionError = m_error = tr(
-        "Wait for table-caption insertion to finish before saving");
+  if (tableCaptionPending() || imageCaptionPending()) {
+    m_error = tr("Wait for caption insertion to finish before saving");
+    if (tableCaptionPending())
+      m_tableCaptionError = m_error;
+    if (imageCaptionPending())
+      m_imageCaptionError = m_error;
     emit changed();
     emit saved(false);
     return;

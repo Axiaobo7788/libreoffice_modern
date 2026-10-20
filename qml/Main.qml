@@ -490,8 +490,11 @@ LmApplicationWindow {
                 || root.wordCountOpen || root.documentPropertiesOpen
                 || foreignFormat.visible || unsaved.visible) return
         captionDialog.requestEpoch = documentSession.documentEpoch
+        captionDialog.target = documentSession.captionTarget
         captionDialog.requestContextGeneration = documentSession.textContextGeneration
         captionDialog.requestTableContextGeneration = documentSession.tableContextGeneration
+        captionDialog.requestGraphicId = documentSession.graphicSelectionId
+        captionDialog.requestGraphicGeneration = documentSession.graphicSelectionGeneration
         captionDialog.waiting = false
         captionDialog.problem = ""
         captionText.text = ""
@@ -855,9 +858,22 @@ LmApplicationWindow {
                                         tableContextGeneration, caption,
                                         inserted, error) {
             if (!captionDialog.visible || !captionDialog.waiting
+                    || captionDialog.target !== "table"
                     || epoch !== captionDialog.requestEpoch
                     || contextGeneration !== captionDialog.requestContextGeneration
                     || tableContextGeneration !== captionDialog.requestTableContextGeneration
+                    || caption !== captionText.text.trim()) return
+            captionDialog.waiting = false
+            captionDialog.problem = error
+            if (inserted) captionDialog.close()
+        }
+        function onImageCaptionFinished(epoch, graphicGeneration, graphicId,
+                                        caption, inserted, error) {
+            if (!captionDialog.visible || !captionDialog.waiting
+                    || captionDialog.target !== "image"
+                    || epoch !== captionDialog.requestEpoch
+                    || graphicGeneration !== captionDialog.requestGraphicGeneration
+                    || graphicId !== captionDialog.requestGraphicId
                     || caption !== captionText.text.trim()) return
             captionDialog.waiting = false
             captionDialog.problem = error
@@ -2025,9 +2041,12 @@ LmApplicationWindow {
     }
     LmDialog {
         id: captionDialog; objectName: "tableCaptionDialog"; anchors.centerIn: parent
+        property string target: ""
         property double requestEpoch: -1
         property double requestContextGeneration: -1
         property double requestTableContextGeneration: -1
+        property string requestGraphicId: ""
+        property double requestGraphicGeneration: -1
         property bool waiting: false
         property string problem: ""
         title: qsTr("Caption")
@@ -2038,11 +2057,18 @@ LmApplicationWindow {
         function submit() {
             if (!captionAccept.enabled) return
             problem = ""
-            waiting = documentSession.insertTableCaption(
-                        captionText.text.trim(), requestEpoch,
-                        requestContextGeneration,
-                        requestTableContextGeneration)
-            if (!waiting) problem = documentSession.tableCaptionError
+            waiting = target === "image"
+                    ? documentSession.insertImageCaption(
+                          captionText.text.trim(), requestEpoch,
+                          requestGraphicId, requestGraphicGeneration)
+                    : documentSession.insertTableCaption(
+                          captionText.text.trim(), requestEpoch,
+                          requestContextGeneration,
+                          requestTableContextGeneration)
+            if (!waiting)
+                problem = target === "image"
+                        ? documentSession.imageCaptionError
+                        : documentSession.tableCaptionError
         }
         Shortcut {
             sequences: ["Return", "Enter"]
@@ -2057,12 +2083,18 @@ LmApplicationWindow {
                 id: captionText; objectName: "tableCaptionText"
                 Layout.fillWidth: true; enabled: !captionDialog.waiting
                 maximumLength: 256; selectByMouse: true
-                Accessible.name: qsTr("Table caption text")
-                Accessible.description: qsTr("Text for the numbered caption above the current Writer table")
+                Accessible.name: captionDialog.target === "image"
+                        ? qsTr("Image caption text")
+                        : qsTr("Table caption text")
+                Accessible.description: captionDialog.target === "image"
+                        ? qsTr("Text for the numbered caption below the selected Writer image")
+                        : qsTr("Text for the numbered caption above the current Writer table")
             }
             Text {
                 Layout.fillWidth: true; color: LmTheme.muted; wrapMode: Text.WordWrap
-                text: qsTr("This bounded workflow uses Writer's native Table category, Arabic numbering, and Above position. Advanced caption options remain in LibreOffice's full dialog.")
+                text: captionDialog.target === "image"
+                        ? qsTr("This bounded workflow uses Writer's native Figure category, Arabic numbering, and Below position. Advanced caption options remain in LibreOffice's full dialog.")
+                        : qsTr("This bounded workflow uses Writer's native Table category, Arabic numbering, and Above position. Advanced caption options remain in LibreOffice's full dialog.")
             }
             Text {
                 Layout.fillWidth: true; visible: captionDialog.problem !== ""
@@ -2076,13 +2108,21 @@ LmApplicationWindow {
                     text: qsTr("Insert")
                     enabled: !captionDialog.waiting
                              && captionDialog.requestEpoch === documentSession.documentEpoch
-                             && captionDialog.requestContextGeneration === documentSession.textContextGeneration
-                             && captionDialog.requestTableContextGeneration === documentSession.tableContextGeneration
-                             && documentSession.tableCaptionAvailable
+                             && (captionDialog.target === "image"
+                                 ? captionDialog.requestGraphicId === documentSession.graphicSelectionId
+                                   && captionDialog.requestGraphicGeneration === documentSession.graphicSelectionGeneration
+                                   && documentSession.imageCaptionAvailable
+                                 : captionDialog.requestContextGeneration === documentSession.textContextGeneration
+                                   && captionDialog.requestTableContextGeneration === documentSession.tableContextGeneration
+                                   && documentSession.tableCaptionAvailable)
                              && captionText.text.trim().length > 0
                              && !captionText.inputMethodComposing
-                    Accessible.name: qsTr("Insert table caption")
-                    Accessible.description: qsTr("Insert a numbered caption above the current Writer table")
+                    Accessible.name: captionDialog.target === "image"
+                            ? qsTr("Insert image caption")
+                            : qsTr("Insert table caption")
+                    Accessible.description: captionDialog.target === "image"
+                            ? qsTr("Insert a numbered caption below the selected Writer image")
+                            : qsTr("Insert a numbered caption above the current Writer table")
                     onClicked: captionDialog.submit()
                 }
                 LmButton {

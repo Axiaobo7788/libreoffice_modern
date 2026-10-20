@@ -11,6 +11,7 @@
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QFile>
+#include <QImage>
 #include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1926,6 +1927,122 @@ private slots:
     QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
     QCOMPARE(bytes(readonly), readonlyBytes);
     capture("classic-table-caption-readonly");
+  }
+  void classicImageCaptionWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/image caption UI source.odt";
+    const auto png = temporary.path() + "/image caption UI.png";
+    QVERIFY(QFile::copy(fixture, source));
+    QImage image(240, 120, QImage::Format_ARGB32);
+    image.fill(QColor(26, 115, 232));
+    QVERIFY(image.save(png, "PNG"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageCaptionFinished);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto *dialog = window->findChild<QObject *>("tableCaptionDialog");
+    auto *document = findItem("documentView");
+    QVERIFY(dialog && document);
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed()) capture("image-caption-ui-failure");
+      QMetaObject::invokeMethod(dialog, "close");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 1, false, false, "en");
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText() ==
+                    QStringLiteral("Beta 字体测试。") &&
+                session->cursorPosition() == 10 &&
+                session->imageInsertionAvailable());
+    const auto from = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->imageCaptionAvailable(), 15000);
+    auto *action = commands->get("writer.insertTableCaption");
+    QVERIFY(action && action->enabled);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+      pressRenderedButton(top);
+    else {
+      pressRenderedButton(findItem("classicCollapsedMenu"));
+      QQuickItem *insert = nullptr;
+      QTRY_VERIFY((insert = findItem("classic-menu-entry-.uno:InsertMenu")) &&
+                  insert->isVisible());
+      pressRenderedButton(insert);
+    }
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertTableCaption")) &&
+                entry->isVisible() && entry->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    QCoreApplication::processEvents();
+    entry = findItem("classic-menu-entry-writer.insertTableCaption");
+    const auto visibleEntry =
+        entry->mapRectToItem(list, entry->boundingRect())
+            .intersected(list->boundingRect());
+    QTest::mouseClick(window, Qt::LeftButton, {},
+                      list->mapToScene(visibleEntry.center()).toPoint());
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(dialog->property("target").toString(), QString("image"));
+    auto *text = findItem("tableCaptionText");
+    auto *accept = findItem("tableCaptionAccept");
+    QVERIFY(text && accept);
+    QTRY_VERIFY(text->hasActiveFocus());
+    auto *textA11y = QAccessible::queryAccessibleInterface(text);
+    auto *acceptA11y = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(textA11y && acceptA11y);
+    QCOMPARE(textA11y->text(QAccessible::Name),
+             QString("Image caption text"));
+    QVERIFY(textA11y->text(QAccessible::Description).contains("below"));
+    QCOMPARE(acceptA11y->text(QAccessible::Name),
+             QString("Insert image caption"));
+    // Runtime translation must update the open dialog and its accessible
+    // strings without changing the selected Writer object or document state.
+    configure(0, 1, false, false, "zh");
+    QTRY_COMPARE(textA11y->text(QAccessible::Name), QString("图片题注文本"));
+    QTRY_COMPARE(acceptA11y->text(QAccessible::Name),
+                 QString("插入图片题注"));
+    configure(0, 1, false, false, "en");
+    QTRY_COMPARE(textA11y->text(QAccessible::Name),
+                 QString("Image caption text"));
+    QTRY_VERIFY(text->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("UI image caption 中文");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY(accept->isEnabled());
+    capture("classic-image-caption-dialog");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(), 0, 10000);
+    capture("classic-image-caption-applied");
+
   }
   void classicTableStructureWorkflow_data() {
     QTest::addColumn<QString>("mode");QTest::addColumn<QString>("id");QTest::addColumn<int>("activation");

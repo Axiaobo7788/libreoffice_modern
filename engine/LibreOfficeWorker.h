@@ -84,6 +84,9 @@ public:
                           int columns, quint64 contextGeneration,
                           quint64 tableContextGeneration, quint64 epoch,
                           quint64 intent);
+  void insertImageCaption(const QString &caption, const QString &graphicId,
+                          quint64 graphicGeneration, quint64 epoch,
+                          quint64 intent);
   void updateTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
@@ -346,6 +349,9 @@ signals:
                           quint64 contextGeneration,
                           quint64 tableContextGeneration, QString caption,
                           bool inserted, QString error);
+  void imageCaptionResult(quint64 epoch, quint64 intent,
+                          quint64 graphicGeneration, QString graphicId,
+                          QString caption, bool inserted, QString error);
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);
@@ -669,9 +675,12 @@ private:
   void cancelTableCaptionDialog();
   bool m_tableCaptionEnabled = false;
   QString m_tableCaptionText;
+  QString m_tableCaptionGraphicId;
   quint64 m_tableCaptionIntent = 0;
   quint64 m_tableCaptionContextGeneration = 0;
   quint64 m_tableCaptionTableContextGeneration = 0;
+  quint64 m_tableCaptionGraphicGeneration = 0;
+  bool m_tableCaptionImageTarget = false;
   quint64 m_tableCaptionWindowId = 0;
   int m_tableCaptionUndoBefore = -1;
   int m_tableCaptionRedoBefore = -1;

@@ -796,6 +796,26 @@
         <source>Save a Copy</source>
         <translation>保存副本</translation>
     </message>
+    <message>
+        <source>Image caption text</source>
+        <translation>图片题注文本</translation>
+    </message>
+    <message>
+        <source>Text for the numbered caption below the selected Writer image</source>
+        <translation>所选 Writer 图片下方带编号题注的文本</translation>
+    </message>
+    <message>
+        <source>This bounded workflow uses Writer&apos;s native Figure category, Arabic numbering, and Below position. Advanced caption options remain in LibreOffice&apos;s full dialog.</source>
+        <translation>此有界工作流使用 Writer 原生的“插图”类别、阿拉伯数字编号和“下方”位置。高级题注选项仍保留在 LibreOffice 完整对话框中。</translation>
+    </message>
+    <message>
+        <source>Insert image caption</source>
+        <translation>插入图片题注</translation>
+    </message>
+    <message>
+        <source>Insert a numbered caption below the selected Writer image</source>
+        <translation>在所选 Writer 图片下方插入带编号的题注</translation>
+    </message>
 </context>
 <context>
     <name>QObject</name>
@@ -2528,6 +2548,30 @@
         <location filename="../document/DocumentSession.cpp" line="9373"/>
         <source>Save a Copy confirmation timed out; output file state is unknown</source>
         <translation>保存副本确认超时；输出文件状态未知</translation>
+    </message>
+    <message>
+        <source>Malformed image-caption result</source>
+        <translation>图片题注结果格式错误</translation>
+    </message>
+    <message>
+        <source>Wait for caption insertion to finish before saving</source>
+        <translation>请等待题注插入完成后再保存</translation>
+    </message>
+    <message>
+        <source>Caption insertion requires the current writable image selection; choose the action again</source>
+        <translation>题注插入需要当前可写的图片选区；请重新选择此操作</translation>
+    </message>
+    <message>
+        <source>The selected image changed before caption insertion was sent</source>
+        <translation>发送题注插入请求前，所选图片已发生变化</translation>
+    </message>
+    <message>
+        <source>Wait for caption insertion to finish before another document action</source>
+        <translation>请等待题注插入完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <source>Use the typed caption API; raw native dialog access is unavailable</source>
+        <translation>请使用类型化题注 API；无法直接访问原生对话框</translation>
     </message>
 </context>
 <context>

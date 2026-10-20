@@ -87,6 +87,12 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableCaptionAvailable READ tableCaptionAvailable NOTIFY changed)
   Q_PROPERTY(bool tableCaptionPending READ tableCaptionPending NOTIFY changed)
   Q_PROPERTY(QString tableCaptionError READ tableCaptionError NOTIFY changed)
+  Q_PROPERTY(bool imageCaptionAvailable READ imageCaptionAvailable NOTIFY changed)
+  Q_PROPERTY(bool imageCaptionPending READ imageCaptionPending NOTIFY changed)
+  Q_PROPERTY(QString imageCaptionError READ imageCaptionError NOTIFY changed)
+  Q_PROPERTY(QString captionTarget READ captionTarget NOTIFY changed)
+  Q_PROPERTY(QString graphicSelectionId READ graphicSelectionId NOTIFY changed)
+  Q_PROPERTY(quint64 graphicSelectionGeneration READ graphicSelectionGeneration NOTIFY changed)
   Q_PROPERTY(bool formulaObjectAvailable READ formulaObjectAvailable NOTIFY changed)
   Q_PROPERTY(bool formulaObjectPending READ formulaObjectPending NOTIFY changed)
   Q_PROPERTY(QString formulaObjectError READ formulaObjectError NOTIFY changed)
@@ -430,6 +436,7 @@ public:
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && m_tableCaptionEnabled &&
         !m_tableCaptionBlocked && !tableCaptionPending() &&
+        !imageCaptionPending() &&
         !exclusiveDocumentOperationPending() && !savePending() &&
         !exportPending() && m_graphicSelectionKnown &&
         !m_graphicSelectionActive && m_contextNoSelection &&
@@ -442,6 +449,28 @@ public:
     return m_pendingTableCaptionIntent != 0;
   }
   QString tableCaptionError() const { return m_tableCaptionError; }
+  bool imageCaptionAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && m_tableCaptionEnabled &&
+        !m_imageCaptionBlocked && !imageCaptionPending() &&
+        !tableCaptionPending() && !exclusiveDocumentOperationPending() &&
+        !savePending() && !exportPending() && m_graphicSelectionKnown &&
+        m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+        m_graphicGeneration != 0;
+  }
+  bool imageCaptionPending() const {
+    return m_pendingImageCaptionIntent != 0;
+  }
+  QString imageCaptionError() const { return m_imageCaptionError; }
+  QString captionTarget() const {
+    if (tableCaptionAvailable())
+      return QStringLiteral("table");
+    if (imageCaptionAvailable())
+      return QStringLiteral("image");
+    return {};
+  }
+  QString graphicSelectionId() const { return m_writerGraphicId; }
+  quint64 graphicSelectionGeneration() const { return m_graphicGeneration; }
   bool formulaObjectAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && !m_formulaObjectBlocked &&
@@ -587,6 +616,10 @@ public:
       const QString &caption, quint64 expectedEpoch,
       quint64 expectedContextGeneration,
       quint64 expectedTableContextGeneration);
+  Q_INVOKABLE bool insertImageCaption(
+      const QString &caption, quint64 expectedEpoch,
+      const QString &expectedGraphicId,
+      quint64 expectedGraphicGeneration);
   Q_INVOKABLE bool insertFormulaObject(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
@@ -1202,6 +1235,9 @@ signals:
   void tableCaptionFinished(quint64 epoch, quint64 contextGeneration,
                             quint64 tableContextGeneration, QString caption,
                             bool inserted, QString error);
+  void imageCaptionFinished(quint64 epoch, quint64 graphicGeneration,
+                            QString graphicId, QString caption,
+                            bool inserted, QString error);
   void formulaObjectFinished(quint64 epoch, quint64 contextGeneration,
                              bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
@@ -1318,6 +1354,13 @@ private:
   QString m_tableCaptionError;
   bool m_tableCaptionBlocked = false;
   QTimer *m_tableCaptionDeadline = nullptr;
+  quint64 m_pendingImageCaptionIntent = 0;
+  quint64 m_pendingImageCaptionGraphicGeneration = 0;
+  QString m_pendingImageCaptionGraphicId;
+  QString m_pendingImageCaptionText;
+  QString m_imageCaptionError;
+  bool m_imageCaptionBlocked = false;
+  QTimer *m_imageCaptionDeadline = nullptr;
   SectionSessionState *m_sectionState = nullptr;
   quint64 m_pendingFormulaObjectIntent = 0;
   quint64 m_pendingFormulaObjectContextGeneration = 0;

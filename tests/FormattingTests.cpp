@@ -16,6 +16,7 @@
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QFile>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
@@ -9035,7 +9036,7 @@ private slots:
     savePhase("baseline", snapshots);
 
     session->command(".uno:InsertCaptionDialog");
-    QVERIFY(session->tableCaptionError().contains("typed table-caption API"));
+    QVERIFY(session->tableCaptionError().contains("typed caption API"));
     QVERIFY(!session->dirty());
     const auto epoch = session->documentEpoch();
     const auto generation = session->textContextGeneration();
@@ -9251,6 +9252,253 @@ private slots:
     QVERIFY(!session->ready() && session->recoveryRequired() &&
             session->dirty());
     QFile unchanged(owned); QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    session->close(true);
+#endif
+  }
+  void imageCaptionWorkflow() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+End.
+    const auto png = work.path() + "/caption selected image 中文.png";
+    QImage image(240, 120, QImage::Format_ARGB32);
+    image.fill(QColor(26, 115, 232));
+    for (int y = 0; y < image.height(); ++y)
+      for (int x = image.width() / 2; x < image.width(); ++x)
+        image.setPixelColor(x, y, QColor(244, 180, 0));
+    QVERIFY(image.save(png, "PNG"));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageCaptionFinished);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->imageCaptionAvailable(), 10000);
+    QVERIFY(!session->tableCaptionAvailable());
+    QCOMPARE(session->captionTarget(), QStringLiteral("image"));
+    auto *action = commands->get("writer.insertTableCaption");
+    QVERIFY(action && action->enabled &&
+            action->uno == ".uno:InsertCaptionDialog");
+    QStringList snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto before = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), before + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/image-caption-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+    };
+    savePhase("baseline");
+
+    session->command(".uno:InsertCaptionDialog");
+    QVERIFY(session->imageCaptionError().contains("typed caption API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto id = session->graphicSelectionId();
+    const auto generation = session->graphicSelectionGeneration();
+    QVERIFY(!id.isEmpty() && generation);
+    QVERIFY(!session->insertImageCaption("stale epoch", epoch - 1, id,
+                                         generation));
+    QVERIFY(!session->insertImageCaption("stale image", epoch,
+                                         id + "-stale", generation));
+    QVERIFY(!session->insertImageCaption("stale generation", epoch, id,
+                                         generation + 1));
+    QVERIFY(!session->dirty());
+
+    const QString caption = QStringLiteral("Selected image 中文");
+    QVERIFY(session->insertImageCaption(caption, epoch, id, generation));
+    QVERIFY(session->imageCaptionPending() && session->dirty());
+    QVERIFY(!session->insertImageCaption(caption, epoch, id, generation));
+    QVERIFY(!action->enabled);
+    const auto saveWhilePending = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveWhilePending + 1, 3000);
+    QVERIFY(!saved.last()[0].toBool());
+    session->command(".uno:Undo");
+    QVERIFY(session->imageCaptionError().contains("finish"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QCOMPARE(finished.last()[0].toULongLong(), epoch);
+    QCOMPARE(finished.last()[1].toULongLong(), generation);
+    QCOMPARE(finished.last()[2].toString(), id);
+    QCOMPARE(finished.last()[3].toString(), caption);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QVERIFY(!session->imageCaptionPending() && session->dirty() &&
+            !session->dirtyStateUnknown());
+    savePhase("applied");
+
+    from = results.size();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    savePhase("undone");
+    from = results.size();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    savePhase("redone");
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/image-caption-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    snapshots.append(reopened);
+
+    QProcess oracle;
+    QStringList arguments{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_image_caption.py"), caption};
+    arguments.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), arguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto readonly = work.path() + "/image-caption-readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    emit session->commandState(".uno:InsertCaptionDialog", "enabled");
+    QVERIFY(!session->imageCaptionAvailable() && !action->enabled);
+    QVERIFY(!session->insertImageCaption("readonly", session->documentEpoch(),
+                                         id, generation));
+    session->command(".uno:InsertCaptionDialog");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void imageCaptionCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    const auto png = work.path() + "/caption crash image.png";
+    QImage image(120, 80, QImage::Format_ARGB32);
+    image.fill(QColor(23, 158, 86));
+    QVERIFY(image.save(png, "PNG"));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic", from), 10000);
+    QTRY_VERIFY(session->imageCaptionAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto id = session->graphicSelectionId();
+    const auto generation = session->graphicSelectionGeneration();
+    const auto epoch = session->documentEpoch();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageCaptionFinished);
+    QVERIFY(session->insertImageCaption("Crash image caption", epoch, id,
+                                        generation));
+    QVERIFY(session->imageCaptionPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool() &&
+            !finished.last()[5].toString().isEmpty());
+    QVERIFY(!session->imageCaptionPending() &&
+            !session->imageCaptionAvailable() && session->dirty());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/image-caption-recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void imageCaptionLateResult() {
+#ifdef Q_OS_UNIX
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    const auto png = work.path() + "/caption late image.png";
+    QImage image(120, 80, QImage::Format_ARGB32);
+    image.fill(QColor(219, 68, 55));
+    QVERIFY(image.save(png, "PNG"));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic", from), 10000);
+    QTRY_VERIFY(session->imageCaptionAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto id = session->graphicSelectionId();
+    const auto generation = session->graphicSelectionGeneration();
+    const auto epoch = session->documentEpoch();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageCaptionFinished);
+    QVERIFY(session->insertImageCaption("Late image caption", epoch, id,
+                                        generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 19000);
+    QVERIFY(!finished.last()[4].toBool() &&
+            finished.last()[5].toString().contains("timed out"));
+    QVERIFY(!session->ready() && session->recoveryRequired() &&
+            session->dirty() && !session->imageCaptionPending());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    QTest::qWait(3000);
+    QCOMPARE(finished.size(), 1);
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
     QCOMPARE(unchanged.readAll(), sourceBytes);
     session->close(true);
 #endif

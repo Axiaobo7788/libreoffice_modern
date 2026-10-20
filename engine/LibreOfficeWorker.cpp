@@ -40,7 +40,7 @@ namespace lm {
 namespace {
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
 
-bool validTableCaption(const QString &caption) {
+bool validCaption(const QString &caption) {
   if (caption.isEmpty() || caption.size() > 256)
     return false;
   for (qsizetype i = 0; i < caption.size(); ++i) {
@@ -509,8 +509,9 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_tableCaptionDeadline->setSingleShot(true);
   connect(m_tableCaptionDeadline, &QTimer::timeout, this, [this] {
     cancelTableCaptionDialog();
-    finishTableCaption(
-        "Table-caption insertion timed out; unsaved state remains protected");
+    finishTableCaption(m_tableCaptionImageTarget
+        ? "Image-caption insertion timed out; unsaved state remains protected"
+        : "Table-caption insertion timed out; unsaved state remains protected");
   });
   m_tableOfContentsUpdateDeadline = new QTimer(this);
   m_tableOfContentsUpdateDeadline->setSingleShot(true);
@@ -1854,15 +1855,18 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       const auto category = findDialogControl(object, "category", "combobox");
       const auto numbering = findDialogControl(object, "numbering", "listbox");
       const auto position = findDialogControl(object, "position", "listbox");
+      const bool imageTarget = c->engine->m_tableCaptionImageTarget;
       const bool contract = windowId && okResponse && cancelResponse &&
           caption.value("enabled") == true &&
           category.value("enabled") == true &&
-          category.value("text") == "Table" &&
-          category.value("selectedEntries").toArray() == QJsonArray{"2"} &&
+          category.value("text") == (imageTarget ? "Figure" : "Table") &&
+          category.value("selectedEntries").toArray() ==
+              QJsonArray{imageTarget ? "5" : "2"} &&
           numbering.value("enabled") == true &&
           numbering.value("selectedEntries").toArray() == QJsonArray{"6"} &&
           position.value("enabled") == true &&
-          position.value("selectedEntries").toArray() == QJsonArray{"0"} &&
+          position.value("selectedEntries").toArray() ==
+              QJsonArray{imageTarget ? "1" : "0"} &&
           c->engine->m_document &&
           LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
                                       sendDialogEvent);
@@ -1879,8 +1883,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                       worker->m_tableCaptionIntent != intent)
                     return;
                   worker->cancelTableCaptionDialog();
-                  worker->finishTableCaption(
-                      "LibreOffice returned an unsupported table-caption dialog contract");
+                  worker->finishTableCaption(worker->m_tableCaptionImageTarget
+                      ? "LibreOffice returned an unsupported image-caption dialog contract"
+                      : "LibreOffice returned an unsupported table-caption dialog contract");
                 });
               });
         }
@@ -3395,8 +3400,11 @@ void LibreOfficeWorker::close() {
   m_tableCaptionDeadline->stop();
   m_tableCaptionEnabled = false;
   m_tableCaptionText.clear();
+  m_tableCaptionGraphicId.clear();
   m_tableCaptionIntent = m_tableCaptionContextGeneration =
       m_tableCaptionTableContextGeneration = 0;
+  m_tableCaptionGraphicGeneration = 0;
+  m_tableCaptionImageTarget = false;
   m_tableCaptionWindowId = 0;
   m_tableCaptionUndoBefore = m_tableCaptionRedoBefore =
       m_tableCaptionCursorBefore = m_tableCaptionSelectionBefore = -1;
@@ -5503,7 +5511,7 @@ void LibreOfficeWorker::insertTableCaption(
   };
   auto *document = m_document.get();
   if (!document || epoch != m_epoch || !intent || !contextGeneration ||
-      !tableContextGeneration || !validTableCaption(caption) ||
+      !tableContextGeneration || !validCaption(caption) ||
       !m_tableCaptionEnabled || !m_imageViewWritable ||
       m_tableCaptionIntent || bookmarkNavigationConflictPending() ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
@@ -5530,9 +5538,12 @@ void LibreOfficeWorker::insertTableCaption(
     return;
   }
   m_tableCaptionText = caption;
+  m_tableCaptionGraphicId.clear();
   m_tableCaptionIntent = intent;
   m_tableCaptionContextGeneration = contextGeneration;
   m_tableCaptionTableContextGeneration = tableContextGeneration;
+  m_tableCaptionGraphicGeneration = 0;
+  m_tableCaptionImageTarget = false;
   m_tableCaptionUndoBefore = undoBefore;
   m_tableCaptionRedoBefore = redoBefore;
   m_tableCaptionParagraphBefore = paragraphSnapshot();
@@ -5545,6 +5556,56 @@ void LibreOfficeWorker::insertTableCaption(
   m_tableCaptionFinishQueued = false;
   m_tableCaptionDeadline->start(15000);
   invalidateTableTextContext();
+  document->pClass->postUnoCommand(
+      document, ".uno:InsertCaptionDialog", nullptr, true);
+}
+void LibreOfficeWorker::insertImageCaption(
+    const QString &caption, const QString &graphicId,
+    quint64 graphicGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Image-caption insertion rejected before mutation");
+    emit imageCaptionResult(epoch, intent, graphicGeneration, graphicId,
+                            caption, false, reason);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !intent || graphicId.isEmpty() ||
+      !graphicGeneration || !validCaption(caption) || !m_tableCaptionEnabled ||
+      !m_imageViewWritable || m_tableCaptionIntent ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+    reject("Caption insertion is unavailable for the current native image selection");
+    return;
+  }
+  if (!m_graphicSelectionKnown || !m_graphicSelectionActive ||
+      graphicId != m_writerGraphicId ||
+      graphicGeneration != m_graphicGeneration) {
+    reject("The selected image changed before caption insertion");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Caption insertion requires observable document history");
+    return;
+  }
+  m_tableCaptionText = caption;
+  m_tableCaptionGraphicId = graphicId;
+  m_tableCaptionIntent = intent;
+  m_tableCaptionContextGeneration = 0;
+  m_tableCaptionTableContextGeneration = 0;
+  m_tableCaptionGraphicGeneration = graphicGeneration;
+  m_tableCaptionImageTarget = true;
+  m_tableCaptionUndoBefore = undoBefore;
+  m_tableCaptionRedoBefore = redoBefore;
+  m_tableCaptionParagraphBefore.clear();
+  m_tableCaptionCursorBefore = document->pClass->getA11yCaretPosition(document);
+  m_tableCaptionSelectionBefore = document->pClass->getSelectionType(document);
+  m_tableCaptionWindowId = 0;
+  m_tableCaptionResponseSent = false;
+  m_tableCaptionDialogClosed = false;
+  m_tableCaptionFinishQueued = false;
+  m_tableCaptionDeadline->start(15000);
   document->pClass->postUnoCommand(
       document, ".uno:InsertCaptionDialog", nullptr, true);
 }
@@ -5564,6 +5625,9 @@ void LibreOfficeWorker::finishTableCaption(const QString &failure) {
   const auto intent = m_tableCaptionIntent;
   const auto generation = m_tableCaptionContextGeneration;
   const auto tableGeneration = m_tableCaptionTableContextGeneration;
+  const auto graphicGeneration = m_tableCaptionGraphicGeneration;
+  const auto graphicId = m_tableCaptionGraphicId;
+  const bool imageTarget = m_tableCaptionImageTarget;
   const auto caption = m_tableCaptionText;
   QString error = failure;
   const bool inserted = m_document && m_tableCaptionResponseSent &&
@@ -5573,13 +5637,18 @@ void LibreOfficeWorker::finishTableCaption(const QString &failure) {
   if (inserted) {
     error.clear();
   } else if (!m_document && error.isEmpty()) {
-    error =
-        "Table-caption document context disappeared; unsaved state remains protected";
+    error = imageTarget
+        ? "Image-caption document context disappeared; unsaved state remains protected"
+        : "Table-caption document context disappeared; unsaved state remains protected";
   } else if (m_document) {
     const bool unchanged = !m_tableCaptionResponseSent &&
         historyCount(false) == m_tableCaptionUndoBefore &&
         historyCount(true) == m_tableCaptionRedoBefore &&
-        paragraphSnapshot() == m_tableCaptionParagraphBefore &&
+        (imageTarget
+             ? m_writerGraphicId == graphicId &&
+                 m_graphicGeneration == graphicGeneration &&
+                 m_graphicSelectionKnown && m_graphicSelectionActive
+             : paragraphSnapshot() == m_tableCaptionParagraphBefore) &&
         m_document->pClass->getA11yCaretPosition(m_document.get()) ==
             m_tableCaptionCursorBefore &&
         m_document->pClass->getSelectionType(m_document.get()) ==
@@ -5587,26 +5656,38 @@ void LibreOfficeWorker::finishTableCaption(const QString &failure) {
     if (unchanged) {
       emit editUnchanged(
           epoch, intent,
-          "LibreOffice rejected table-caption insertion without changing the document");
+          imageTarget
+              ? "LibreOffice rejected image-caption insertion without changing the document"
+              : "LibreOffice rejected table-caption insertion without changing the document");
       if (error.isEmpty())
-        error = "LibreOffice rejected table-caption insertion";
+        error = imageTarget
+            ? "LibreOffice rejected image-caption insertion"
+            : "LibreOffice rejected table-caption insertion";
     } else {
-      error =
-          "LibreOffice did not confirm table-caption insertion; unsaved state remains protected";
+      error = imageTarget
+          ? "LibreOffice did not confirm image-caption insertion; unsaved state remains protected"
+          : "LibreOffice did not confirm table-caption insertion; unsaved state remains protected";
     }
   }
   m_tableCaptionDeadline->stop();
   m_tableCaptionText.clear();
+  m_tableCaptionGraphicId.clear();
   m_tableCaptionIntent = m_tableCaptionContextGeneration =
       m_tableCaptionTableContextGeneration = 0;
+  m_tableCaptionGraphicGeneration = 0;
   m_tableCaptionWindowId = 0;
   m_tableCaptionUndoBefore = m_tableCaptionRedoBefore =
       m_tableCaptionCursorBefore = m_tableCaptionSelectionBefore = -1;
   m_tableCaptionParagraphBefore.clear();
   m_tableCaptionResponseSent = m_tableCaptionDialogClosed =
       m_tableCaptionFinishQueued = false;
-  emit tableCaptionResult(epoch, intent, generation, tableGeneration, caption,
-                          inserted, error);
+  m_tableCaptionImageTarget = false;
+  if (imageTarget)
+    emit imageCaptionResult(epoch, intent, graphicGeneration, graphicId,
+                            caption, inserted, error);
+  else
+    emit tableCaptionResult(epoch, intent, generation, tableGeneration,
+                            caption, inserted, error);
   refreshTextContext();
 }
 QString LibreOfficeWorker::tableOfContentsUpdateContextError(

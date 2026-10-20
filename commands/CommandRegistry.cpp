@@ -581,7 +581,8 @@ void CommandRegistry::refreshValueAvailability() {
     }
   }
   if (auto *action = get("writer.insertTableCaption")) {
-    const bool enabled = m_session->tableCaptionAvailable();
+    const bool enabled = m_session->tableCaptionAvailable() ||
+        m_session->imageCaptionAvailable();
     if (action->enabled != enabled || action->stateObserved ||
         action->checked || !action->value.isEmpty()) {
       action->enabled = enabled;

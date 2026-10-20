@@ -1150,6 +1150,23 @@ void LibreOfficeEngine::insertTableCaption(
         {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertImageCaption(
+    const QString &caption, const QString &graphicId,
+    quint64 graphicGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Image-caption insertion rejected before mutation: stale document");
+    emit imageCaptionResult(epoch, intent, graphicGeneration, graphicId,
+                            caption, false,
+                            "The document changed before caption insertion");
+    return;
+  }
+  send(Message::InsertImageCaption,
+       {{"caption", caption}, {"graphicId", graphicId},
+        {"graphicGeneration", QVariant::fromValue(graphicGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertFormulaObject(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -1845,6 +1862,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("tableGeneration").toULongLong(),
         p.value("caption").toString(), p.value("inserted").toBool(),
         p.value("error").toString());
+    break;
+  case Message::ImageCaptionResult:
+    emit imageCaptionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("graphicGeneration").toULongLong(),
+        p.value("graphicId").toString(), p.value("caption").toString(),
+        p.value("inserted").toBool(), p.value("error").toString());
     break;
   case Message::FormulaObjectResult:
     emit formulaObjectResult(epoch, p.value("intent").toULongLong(),
