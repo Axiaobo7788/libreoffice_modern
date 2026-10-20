@@ -23,7 +23,7 @@ flowchart TD
     FormatTransfer["DONE: Clone Formatting one-shot bounded v1 / persistent and advanced contexts DEFERRED"]
     ContentImport["DONE: Text from File bounded ODT import v1 / advanced formats PARTIAL"]
     Lifecycle["IN PROGRESS: New + Classic Close bounded v1 DONE / Reload + Print PARKED"]
-    ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + current-table Caption bounded v1 DONE / other Caption targets PARTIAL"]
+    ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + table/selected-image Caption bounded common v1 DONE / Text Box and advanced targets PARTIAL"]
     Language["PARTIAL: common language v1 DONE / automatic spellcheck runtime-profile lifecycle PARKED"]
     TocManage["IN PROGRESS: default TOC insert + current update/edit-title/removal bounded v1 DONE / advanced index management PARTIAL"]
     Sections["IN PROGRESS: named ordinary section insert + exact-one rename/remove bounded v1 DONE / multi-target and advanced options PARTIAL"]

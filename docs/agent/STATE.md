@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-20**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-21**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `01ecc547581934be5fad9d41c40877d45b22ed6f` |
+| origin/main | `5b781e17697ffb4a83548bac1af5f8e5f83e7862` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,42 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Insert Caption current-table bounded v1
+## 最新产品 checkpoint — Insert Caption table + selected-image bounded common v1
 
-最新验证应用 source：`6bb5bf6c51252580b696b0a2414b33784fd24ed0`；同一 checkpoint 还包含
+最新验证应用 source：`5b781e17697ffb4a83548bac1af5f8e5f83e7862`。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留官方 Insert 菜单 order 16 的单一
+`.uno:InsertCaptionDialog` / `Caption...` 身份，并在既有 current-table v1 之外加入当前已选中、可写图片的
+typed workflow。固定 Writer 25.8.3.2 的真实 native dialog 证明图片目标使用 Figure category（index 5）、
+Arabic numbering（index 6）和 Below position（index 1）；worker 必须逐项匹配该 JSDIALOG contract 后才会
+写入 caption 并点击 OK，不从图片 geometry、菜单名或 table contract 猜目标。
+
+Session/helper 双层绑定 document epoch、graphic ID/generation、单 pending intent、readonly/history 与 helper
+lifecycle。选区变化、stale/late result、timeout、disconnect/restart 均 fail closed；成功要求原生 dialog
+response/close、Undo 精确 `+1`、Redo `0`。ODF oracle 验证唯一图片保持、`Figure 1: Selected image 中文`、
+`text:sequence name="Figure"` value `1` / formula `ooow:Figure+1`，Undo 删除题注而保留图片，Redo 与
+save/reopen 恢复完全相同的 sequence/caption。
+
+exact-source Formatting **6/6**、DPR1 Figure+Table Caption **4/4**；candidate 完整 writer-formatting
+**PASS 1076.52s**，Shared Core Smoke **11/11**，DPR2 **4/4**、6 captures，DPR1/DPR2 report 均零 QML
+warning。registered strong gate **29/30**；Design Lab **175/176**，唯一失败仍为长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。isolated native Fcitx 与 test-owned smoke 均
+PASS，launcher 观察到宿主 service/PID/current IM 前后不变。第一次 UI run 的同步 focus 断言、第二次在
+`Ctrl+End` context callback 前过早插图的 stale-context 拒绝，以及 native preflight 两次在 dialog 打开时
+销毁 document 的 core dump 都作为负证据保留。ignored 验证索引：
+最新验证记录：`.local/image-caption-feature-2026-10-20/verification.json`（SHA256
+`e2c3afef851e325e16a4f7d7c02181e7438c315d0282e97dffcd3b6b34b4ab6b`）。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Table + selected-image Caption 已达到 bounded common v1；frame/drawing/object target、自定义
+category/numbering/position/options 和复杂 nested/protected contexts 继续 **DEFERRED / PARTIAL**，不再用
+Caption 的 90→95 阻塞新能力。下一最高 machine-actionable READY 是官方 Insert order 12
+`.uno:DrawText` / `Text Box` 的独立 source/runtime contract preflight；必须先证明 target、交互、history、
+readonly、save/reopen 与 teardown，不能把 Qt-only drawing fixture 当作 Writer Text Box。该 Caption Product
+Batch 的固定 Reviewer 复核在 exact-head push 后执行；Reviewer 不阻塞该独立 READY。
+
+## 最近产品 checkpoint — Insert Caption current-table bounded v1
+
+历史验证应用 source：`6bb5bf6c51252580b696b0a2414b33784fd24ed0`；同一 checkpoint 还包含
 Foundation 旧 HTML recovery spy/断言修复 `eb7db53de5f620c4d76484683a2af23f4c30e393`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把官方 Insert 菜单 order 16 的
 `.uno:InsertCaptionDialog` / `Caption...` 接到当前可写、普通单层 table cell 的 bounded typed workflow。
@@ -50,7 +83,7 @@ preflight：先证明 graphic-selection target identity、实际 dialog category
 
 ## 最新产品 checkpoint — Guarded HTML export bounded v1
 
-最新验证应用 source：`de32c4787b2263e304c34c9f4edc395ce5f00284`（产品实现提交
+历史验证应用 source：`de32c4787b2263e304c34c9f4edc395ce5f00284`（产品实现提交
 `37354bddb95375fa022ff8eed3ed4c2a7b7ee1e6`，其后仅增加 recovery 测试）。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把官方 File 菜单 order 22 的
 `.uno:ExportTo` / `Export...` 身份连接到明确限定为 HTML 的 typed picker；没有伪造 LibreOffice
@@ -71,7 +104,7 @@ helper 强杀、quarantine、重启与恢复后导出）、Formatting 相邻独�
 Core Smoke **11/11**。registered strong gate **29/30**；Foundation、Logic、Formatting、Architecture、
 isolated native Fcitx、A11y 与 compiled smoke 全部通过，唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick
 Save As post-Ready selected-file fingerprint。宿主 Fcitx service/PID/current IM 前后不变。ignored
-最新验证记录：`.local/html-export-feature-2026-10-20/verification.json`（SHA256
+历史验证记录：`.local/html-export-feature-2026-10-20/verification.json`（SHA256
 `f4c33d2983f1ce496f39ac831e2a8c0530ae6d5a165bdf0b16eee228a782c7b4`）。
 
 **当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
