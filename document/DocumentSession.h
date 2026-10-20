@@ -72,6 +72,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString paragraphIndentsError READ paragraphIndentsError NOTIFY changed)
   Q_PROPERTY(bool imageAnchorPending READ imageAnchorPending NOTIFY changed)
   Q_PROPERTY(QString imageAnchorError READ imageAnchorError NOTIFY changed)
+  Q_PROPERTY(bool imageReplacementAvailable READ imageReplacementAvailable NOTIFY changed)
+  Q_PROPERTY(bool imageReplacementPending READ imageReplacementPending NOTIFY changed)
+  Q_PROPERTY(QString imageReplacementError READ imageReplacementError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -942,7 +945,7 @@ public:
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
         documentPropertiesPending() || paragraphIndentsPending() ||
-        imageAnchorPending() ||
+        imageAnchorPending() || imageReplacementPending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending();
   }
@@ -1066,6 +1069,8 @@ public:
   QString tableSelectionError() const { return m_tableSelectionError; }
   bool tableInsertionAvailable() const { return imageInsertionAvailable(); }
   Q_INVOKABLE bool insertImage(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE bool replaceImage(const QUrl &url, quint64 expectedEpoch,
+                                quint64 expectedGraphicGeneration);
   Q_INVOKABLE bool insertDocument(const QUrl &url, quint64 expectedEpoch);
   bool documentInsertionAvailable() const {
     return !m_documentInsertionBlocked && !documentInsertionPending() &&
@@ -1084,6 +1089,19 @@ public:
   bool imageAnchorAvailable(const QString &uno) const;
   bool imageAnchorPending() const { return m_pendingImageAnchorIntent != 0; }
   QString imageAnchorError() const { return m_imageAnchorError; }
+  bool imageReplacementAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired &&
+        !m_imageReplacementBlocked && !imageReplacementPending() &&
+        !exclusiveDocumentOperationPending() && !savePending() &&
+        !exportPending() && m_graphicSelectionKnown &&
+        m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+        m_graphicGeneration != 0;
+  }
+  bool imageReplacementPending() const {
+    return m_pendingImageReplacementIntent != 0;
+  }
+  QString imageReplacementError() const { return m_imageReplacementError; }
   bool imageInsertionAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired &&
            !literalReplacePending() && !exclusiveDocumentOperationPending() &&
@@ -1220,6 +1238,9 @@ signals:
   void imageAnchorFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QString uno, bool applied,
                            QString error);
+  void imageReplacementFinished(quint64 epoch, quint64 graphicGeneration,
+                                QString graphicId, bool replaced,
+                                QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void findAllFinished(quint64 epoch, quint64 ticket, int count,
@@ -1514,6 +1535,12 @@ private:
   QString m_imageAnchorError;
   bool m_imageAnchorBlocked = false;
   QTimer *m_imageAnchorDeadline = nullptr;
+  quint64 m_pendingImageReplacementIntent = 0;
+  quint64 m_pendingImageReplacementGraphicGeneration = 0;
+  QString m_pendingImageReplacementGraphicId;
+  QString m_imageReplacementError;
+  bool m_imageReplacementBlocked = false;
+  QTimer *m_imageReplacementDeadline = nullptr;
   quint64 m_pendingDocumentInsertionIntent = 0;
   QString m_pendingDocumentInsertionName;
   QString m_documentInsertionError;

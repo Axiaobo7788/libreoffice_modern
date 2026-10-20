@@ -14,6 +14,7 @@ class QLocalServer;
 class QLocalSocket;
 class QProcess;
 class QTemporaryDir;
+class QTemporaryFile;
 namespace lm {
 bool tableToTextResultPayloadValid(const QVariantMap &payload);
 bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
@@ -206,6 +207,9 @@ public:
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void replaceImage(const QByteArray &png, const QString &graphicId,
+                    quint64 graphicGeneration, quint64 epoch,
+                    quint64 intent);
   void insertDocument(const QString &path, const QString &sourceName,
                       const QByteArray &expectedSha256,
                       const QString &expectedText, int cursor,
@@ -424,6 +428,9 @@ signals:
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
                          QString error);
+  void imageReplacementResult(quint64 epoch, quint64 intent,
+                              quint64 generation, QString id,
+                              bool replaced, QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -448,5 +455,6 @@ private:
   bool m_stopping = false, m_stopped = false, m_openPending = false;
   bool m_shutdownInProgress = false;
   std::unique_ptr<QTemporaryDir> m_profile;
+  std::unique_ptr<QTemporaryFile> m_imageReplacementSnapshot;
 };
 } // namespace lm

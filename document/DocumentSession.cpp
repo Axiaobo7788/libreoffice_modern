@@ -799,6 +799,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit imageAnchorFinished(epoch, generation, id, uno, false,
                              m_imageAnchorError);
   });
+  m_imageReplacementDeadline = new QTimer(this);
+  m_imageReplacementDeadline->setSingleShot(true);
+  connect(m_imageReplacementDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingImageReplacementIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingImageReplacementGraphicGeneration;
+    const auto id = m_pendingImageReplacementGraphicId;
+    m_pendingImageReplacementIntent =
+        m_pendingImageReplacementGraphicGeneration = 0;
+    m_pendingImageReplacementGraphicId.clear();
+    m_imageReplacementBlocked = true;
+    m_imageReplacementError = m_error =
+        "Image replacement timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit imageReplacementFinished(epoch, generation, id, false,
+                                  m_imageReplacementError);
+  });
   m_splitTableCellDeadline = new QTimer(this);
   m_splitTableCellDeadline->setSingleShot(true);
   connect(m_splitTableCellDeadline, &QTimer::timeout, this, [this] {
@@ -1371,6 +1389,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingImageAnchorCommand.clear();
             m_imageAnchorBlocked = true;
             m_imageAnchorError = error;
+            const auto imageReplacementIntent =
+                m_pendingImageReplacementIntent;
+            const auto imageReplacementGeneration =
+                m_pendingImageReplacementGraphicGeneration;
+            const auto imageReplacementId =
+                m_pendingImageReplacementGraphicId;
+            m_imageReplacementDeadline->stop();
+            m_pendingImageReplacementIntent =
+                m_pendingImageReplacementGraphicGeneration = 0;
+            m_pendingImageReplacementGraphicId.clear();
+            m_imageReplacementBlocked = true;
+            m_imageReplacementError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -1861,6 +1891,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit imageAnchorFinished(
                   epoch, imageAnchorGeneration, imageAnchorId,
                   imageAnchorCommand, false, error);
+            if (imageReplacementIntent)
+              emit imageReplacementFinished(
+                  epoch, imageReplacementGeneration, imageReplacementId,
+                  false, error);
             if (splitCellIntent)
               emit splitTableCellFinished(
                   epoch, splitCellGeneration, splitCellAmount,
@@ -4765,6 +4799,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         emit imageAnchorFinished(epoch, generation, id, uno,
                                  applied && problem.isEmpty(), problem);
       });
+  connect(
+      m_engine, &LibreOfficeEngine::imageReplacementResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &id, bool replaced, const QString &error) {
+        if (epoch != m_epoch || !intent ||
+            intent != m_pendingImageReplacementIntent ||
+            generation != m_pendingImageReplacementGraphicGeneration ||
+            id != m_pendingImageReplacementGraphicId)
+          return;
+        const bool valid = !id.isEmpty() && error.size() <= 4096 &&
+            ((replaced && error.isEmpty()) ||
+             (!replaced && !error.isEmpty()));
+        const QString problem = valid
+            ? error
+            : QStringLiteral("Malformed image-replacement result");
+        m_imageReplacementDeadline->stop();
+        m_pendingImageReplacementIntent =
+            m_pendingImageReplacementGraphicGeneration = 0;
+        m_pendingImageReplacementGraphicId.clear();
+        m_imageReplacementError = m_error = problem;
+        m_imageReplacementBlocked = problem.startsWith("Malformed") ||
+            problem.contains("timed out") ||
+            problem.contains("did not confirm") ||
+            problem.contains("disappeared");
+        if (replaced && problem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_validatedHistoryBoundary = true;
+        }
+        emit changed();
+        emit imageReplacementFinished(epoch, generation, id,
+                                      replaced && problem.isEmpty(), problem);
+      });
   connect(m_engine, &LibreOfficeEngine::tableStructureRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -5081,6 +5147,12 @@ void DocumentSession::resetDocument() {
   m_pendingImageAnchorCommand.clear();
   m_imageAnchorError.clear();
   m_imageAnchorBlocked = false;
+  m_imageReplacementDeadline->stop();
+  m_pendingImageReplacementIntent =
+      m_pendingImageReplacementGraphicGeneration = 0;
+  m_pendingImageReplacementGraphicId.clear();
+  m_imageReplacementError.clear();
+  m_imageReplacementBlocked = false;
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
   m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled = m_footnoteEnabled =
       m_endnoteEnabled = m_notePending = false;
@@ -6319,6 +6391,14 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit imageAnchorFinished(m_epoch, m_graphicGeneration,
                              m_writerGraphicId, uno, false,
                              m_imageAnchorError);
+    return;
+  }
+  if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
+    m_imageReplacementError = m_error =
+        uno == ".uno:ChangePicture"
+            ? "Replace Image requires the validated selected-image API"
+            : "Image insertion requires the validated picker API";
+    emit changed();
     return;
   }
   // Writer25.8 SDI/ExecMoveMisc and native evidence verify this as read-only
@@ -9877,6 +9957,71 @@ bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
   QMetaObject::invokeMethod(m_engine, [this, path=file.absoluteFilePath(), text, cursor, epoch, intent] {
     m_engine->insertImage(path, text, cursor, epoch, intent);
   });
+  return true;
+}
+bool DocumentSession::replaceImage(
+    const QUrl &url, quint64 expectedEpoch,
+    quint64 expectedGraphicGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_imageReplacementError = m_error = reason;
+    emit changed();
+    emit imageReplacementFinished(m_epoch, expectedGraphicGeneration,
+                                  m_writerGraphicId, false, reason);
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      !imageReplacementAvailable())
+    return reject(
+        "Image replacement requires the current writable image selection; choose it again");
+  const QFileInfo file(url.toLocalFile());
+  if (url.isEmpty() || !url.isLocalFile() || !file.isAbsolute() ||
+      !file.isFile() || !file.isReadable() || file.size() < 1 ||
+      file.size() > 16 * 1024 * 1024 ||
+      file.suffix().compare("png", Qt::CaseInsensitive))
+    return reject("Choose a local PNG within the 16 MiB file budget");
+  QFile source(file.absoluteFilePath());
+  if (!source.open(QIODevice::ReadOnly))
+    return reject("The replacement PNG could not be read");
+  const QByteArray png = source.readAll();
+  if (png.size() != file.size())
+    return reject("The replacement PNG changed while reading");
+  const auto epoch = m_epoch;
+  const auto generation = m_graphicGeneration;
+  const auto id = m_writerGraphicId;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingImageReplacementIntent = reservation;
+  m_pendingImageReplacementGraphicGeneration = generation;
+  m_pendingImageReplacementGraphicId = id;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingImageReplacementIntent != reservation)
+    return false;
+  m_pendingImageReplacementIntent = intent;
+  m_imageReplacementError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_graphicGeneration ||
+      id != m_writerGraphicId ||
+      intent != m_pendingImageReplacementIntent || !m_ready || m_readOnly ||
+      m_viewReadOnly) {
+    if (epoch == m_epoch && intent == m_pendingImageReplacementIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingImageReplacementIntent =
+          m_pendingImageReplacementGraphicGeneration = 0;
+      m_pendingImageReplacementGraphicId.clear();
+      m_imageReplacementError = m_error =
+          "The selected image changed before image replacement was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_imageReplacementDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, png, id, generation, epoch, intent] {
+        m_engine->replaceImage(png, id, generation, epoch, intent);
+      });
   return true;
 }
 bool DocumentSession::insertDocument(const QUrl &url,

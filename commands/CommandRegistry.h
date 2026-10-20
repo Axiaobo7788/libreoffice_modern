@@ -57,6 +57,7 @@ signals:
   void exportEpubRequested();
   void exportHtmlRequested();
   void insertImageRequested();
+  void replaceImageRequested();
   void insertDocumentRequested();
   void insertTableRequested();
   void splitTableCellRequested();

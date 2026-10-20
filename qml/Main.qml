@@ -581,6 +581,20 @@ LmApplicationWindow {
         picker.currentFolder = current.slice(0, current.lastIndexOf("/") + 1)
         picker.open()
     }
+    function requestImageReplacement() {
+        const command = commandRegistry.get("writer.replaceImage")
+        if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.tableCaptionOpen || root.wordCountOpen || root.documentPropertiesOpen || root.paragraphIndentOpen || foreignFormat.visible || unsaved.visible) return
+        const picker = imageInsertionComponent.createObject(root, {
+            replacementMode: true,
+            requestEpoch: documentSession.documentEpoch,
+            requestGraphicGeneration: documentSession.graphicSelectionGeneration
+        })
+        if (!picker) return
+        root.imageInsertionDialog = picker
+        const current = documentSession.documentUrl.toString()
+        picker.currentFolder = current.slice(0, current.lastIndexOf("/") + 1)
+        picker.open()
+    }
     function requestDocumentInsertion() {
         const command = commandRegistry.get("writer.insertDocument")
         if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.tableCaptionOpen || root.wordCountOpen || root.documentPropertiesOpen || root.paragraphIndentOpen || foreignFormat.visible || unsaved.visible) return
@@ -711,6 +725,7 @@ LmApplicationWindow {
         function onEditTableOfContentsRequested() { root.requestTableOfContentsEdit() }
         function onInsertCommentRequested() { root.requestCommentInsertion() }
         function onInsertImageRequested() { root.requestImageInsertion() }
+        function onReplaceImageRequested() { root.requestImageReplacement() }
         function onInsertDocumentRequested() { root.requestDocumentInsertion() }
         function onSaveAsRequested() { root.requestSaveAs() }
         function onSaveCopyRequested() { root.requestSaveCopy() }
@@ -1178,7 +1193,10 @@ LmApplicationWindow {
             if (root.exportNoticeEpoch !== documentSession.documentEpoch) root.exportNoticeState = 0
             if (root.copyNoticeEpoch !== documentSession.documentEpoch) root.copyNoticeState = 0
             if (root.imageInsertionOpen && (!documentSession.ready ||
-                imageInsertionDialog.requestEpoch !== documentSession.documentEpoch)) imageInsertionDialog.close()
+                imageInsertionDialog.requestEpoch !== documentSession.documentEpoch ||
+                (imageInsertionDialog.replacementMode &&
+                 imageInsertionDialog.requestGraphicGeneration !==
+                     documentSession.graphicSelectionGeneration))) imageInsertionDialog.close()
             if (root.documentInsertionOpen && (!documentSession.ready ||
                 documentInsertionDialog.requestEpoch !== documentSession.documentEpoch)) documentInsertionDialog.close()
             if (root.pdfExportOpen && (!documentSession.ready ||
@@ -3444,12 +3462,22 @@ LmApplicationWindow {
         }
     }
     Component { id: imageInsertionComponent; FileDialog {
-        id: imagePicker; objectName: "imageInsertionDialog"
+        id: imagePicker
+        objectName: replacementMode ? "imageReplacementDialog" : "imageInsertionDialog"
         parentWindow: root; popupType: Popup.Item
         property double requestEpoch: -1
-        title: LmTheme.tr("Insert Image (embedded PNG)", "插入图像（嵌入 PNG）")
+        property double requestGraphicGeneration: -1
+        property bool replacementMode: false
+        title: replacementMode ? qsTr("Replace Image")
+                               : qsTr("Insert Image (embedded PNG)")
         fileMode: FileDialog.OpenFile; nameFilters: ["PNG images (*.png)"]
-        onAccepted: documentSession.insertImage(selectedFile, requestEpoch)
+        onAccepted: {
+            if (replacementMode)
+                documentSession.replaceImage(selectedFile, requestEpoch,
+                                             requestGraphicGeneration)
+            else
+                documentSession.insertImage(selectedFile, requestEpoch)
+        }
         onVisibleChanged: if (!visible) Qt.callLater(function() {
             if (imagePicker.visible) return
             if (root.imageInsertionDialog === imagePicker) root.imageInsertionDialog = null

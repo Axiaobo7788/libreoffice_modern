@@ -163,6 +163,8 @@ enum class Message : quint16 {
   ParagraphIndentsResult,
   UpdateParagraphIndents,
   ParagraphIndentsUpdateResult,
+  ReplaceImage,
+  ImageReplacementResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

@@ -6,6 +6,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QEventLoop>
+#include <QFile>
 #include <QFileInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -14,6 +15,7 @@
 #include <QScopedValueRollback>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QUuid>
 #include <cstring>
@@ -467,6 +469,7 @@ void LibreOfficeEngine::shutdown() {
   delete m_process;
   m_process = nullptr;
   m_pending.clear();
+  m_imageReplacementSnapshot.reset();
   // Only the unique directory owned by this helper is removed, after its
   // process has stopped. Never delete an arbitrary configured parent/profile.
   m_profile.reset();
@@ -1421,6 +1424,44 @@ void LibreOfficeEngine::insertImage(const QString &path, const QString &expected
   send(Message::InsertImage, {{"path", path}, {"text", expectedText}, {"cursor", cursor},
                              {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::replaceImage(const QByteArray &png,
+                                     const QString &graphicId,
+                                     quint64 graphicGeneration,
+                                     quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Image replacement rejected before mutation: stale document");
+    emit imageReplacementResult(
+        epoch, intent, graphicGeneration, graphicId, false,
+        "The document changed before image replacement");
+    return;
+  }
+  if (!m_profile || png.isEmpty() || png.size() > 16 * 1024 * 1024) {
+    emit editUnchanged(epoch, intent,
+                       "Image replacement rejected before mutation");
+    emit imageReplacementResult(epoch, intent, graphicGeneration, graphicId,
+                                false, "The replacement PNG is unavailable");
+    return;
+  }
+  auto snapshot = std::make_unique<QTemporaryFile>(
+      QDir(m_profile->path()).filePath("replace-image-client-XXXXXX.png"));
+  if (!snapshot->open() || snapshot->write(png) != png.size() ||
+      !snapshot->flush()) {
+    emit editUnchanged(epoch, intent,
+                       "Image replacement rejected before mutation");
+    emit imageReplacementResult(
+        epoch, intent, graphicGeneration, graphicId, false,
+        "Image replacement could not create its private client snapshot");
+    return;
+  }
+  snapshot->close();
+  m_imageReplacementSnapshot = std::move(snapshot);
+  send(Message::ReplaceImage,
+       {{"path", m_imageReplacementSnapshot->fileName()}, {"id", graphicId},
+        {"generation", QVariant::fromValue(graphicGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertDocument(
     const QString &path, const QString &sourceName,
     const QByteArray &expectedSha256, const QString &expectedText, int cursor,
@@ -1659,6 +1700,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("id").toString(),
         p.value("uno").toString(), p.value("applied").toBool(),
         p.value("error").toString());
+    break;
+  case Message::ImageReplacementResult:
+    emit imageReplacementResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("id").toString(),
+        p.value("replaced").toBool(), p.value("error").toString());
+    m_imageReplacementSnapshot.reset();
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());

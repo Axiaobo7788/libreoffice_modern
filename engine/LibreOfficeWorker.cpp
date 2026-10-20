@@ -22,6 +22,7 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <QAbstractEventDispatcher>
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -572,6 +573,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_imageAnchorDeadline, &QTimer::timeout, this, [this] {
     finishImageAnchor(
         "Image anchoring timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  m_imageReplacementDeadline = new QTimer(this);
+  m_imageReplacementDeadline->setSingleShot(true);
+  connect(m_imageReplacementDeadline, &QTimer::timeout, this, [this] {
+    finishImageReplacement(
+        "Image replacement timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_splitCellDeadline = new QTimer(this);
   m_splitCellDeadline->setSingleShot(true);
@@ -1803,6 +1810,30 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_imageAnchorEpoch == epoch &&
                     worker->m_imageAnchorIntent == intent)
                   worker->finishImageAnchor();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_imageReplacementIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:InsertGraphic") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishImageReplacement(
+            "LibreOffice returned a malformed image-replacement receipt; unsaved state remains protected");
+      } else {
+        c->engine->m_imageReplacementReceipt = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine,
+             epoch = c->engine->m_imageReplacementEpoch,
+             intent = c->engine->m_imageReplacementIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_imageReplacementEpoch == epoch &&
+                    worker->m_imageReplacementIntent == intent)
+                  worker->finishImageReplacement();
               });
             });
       }
@@ -3458,6 +3489,15 @@ void LibreOfficeWorker::close() {
   m_composing = false;
   m_nonTextContext = false;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
+  m_imageReplacementDeadline->stop();
+  m_imageReplacementId.clear();
+  m_imageReplacementIntent = m_imageReplacementGeneration =
+      m_imageReplacementEpoch = 0;
+  m_imageReplacementUndoBefore = m_imageReplacementRedoBefore =
+      m_imageReplacementCaretBefore = m_imageReplacementSelectionBefore = -1;
+  m_imageReplacementParagraphBefore.clear();
+  m_imageReplacementReceipt = false;
+  m_imageReplacementSnapshot.reset();
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
   m_documentReadOnly = false;
@@ -4012,6 +4052,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit imageAnchorResult(m_epoch, intent, m_graphicGeneration,
                            m_writerGraphicId, uno, false,
                            "Use the validated image anchor API");
+    return;
+  }
+  if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Rejected raw image insertion/replacement command");
     return;
   }
   invalidateGraphicContext();
@@ -9272,6 +9318,148 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
       {"FileName", QJsonObject{{"type", "string"}, {"value", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded)}}},
       {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}}).toJson(QJsonDocument::Compact);
   d->pClass->postUnoCommand(d, ".uno:InsertGraphic", args.constData(), true);
+}
+void LibreOfficeWorker::replaceImage(const QString &path,
+                                     const QString &graphicId,
+                                     quint64 graphicGeneration,
+                                     quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Image replacement rejected before mutation");
+    emit imageReplacementResult(epoch, intent, graphicGeneration, graphicId,
+                                false, reason);
+  };
+  auto *document = m_document.get();
+  if (!document || !intent || epoch != m_epoch || graphicId.isEmpty() ||
+      graphicId != m_writerGraphicId || !graphicGeneration ||
+      graphicGeneration != m_graphicGeneration || !m_graphicSelectionKnown ||
+      !m_graphicSelectionActive || m_composing || m_imageReplacementIntent ||
+      m_imageAnchorIntent) {
+    reject("The selected image changed or image replacement is unavailable");
+    return;
+  }
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object()
+                            .value("success");
+  free(raw);
+  if ((readOnly != QJsonValue(false) &&
+       readOnly != QJsonValue(QStringLiteral("false"))) ||
+      !m_imageViewWritable || m_documentReadOnly) {
+    reject("Image replacement requires a verified writable document");
+    return;
+  }
+  QFile source(path);
+  const QFileInfo info(source);
+  if (!info.isAbsolute() || !info.isFile() || !info.isReadable() ||
+      info.suffix().compare("png", Qt::CaseInsensitive) ||
+      info.size() < 1 || info.size() > 16 * 1024 * 1024 ||
+      !source.open(QIODevice::ReadOnly)) {
+    reject("Choose a readable PNG within the 16 MiB file budget");
+    return;
+  }
+  const QByteArray bytes = source.readAll();
+  source.close();
+  QBuffer imageBuffer;
+  imageBuffer.setData(bytes);
+  imageBuffer.open(QIODevice::ReadOnly);
+  QImageReader reader(&imageBuffer, "png");
+  const auto size = reader.size();
+  if (bytes.size() != info.size() || reader.format() != "png" ||
+      !size.isValid() || size.width() < 1 || size.height() < 1 ||
+      qint64(size.width()) * size.height() * 8 > 64 * 1024 * 1024 ||
+      reader.read().isNull()) {
+    reject("Choose a valid PNG within the 64 MiB decoded image budget");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Image replacement could not establish native history state");
+    return;
+  }
+  auto snapshot = std::make_unique<QTemporaryFile>(
+      QDir(m_config.profile).filePath("replace-image-XXXXXX.png"));
+  if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
+      !snapshot->flush()) {
+    reject("Image replacement could not create its private source snapshot");
+    return;
+  }
+  snapshot->close();
+  m_imageReplacementId = graphicId;
+  m_imageReplacementIntent = intent;
+  m_imageReplacementGeneration = graphicGeneration;
+  m_imageReplacementEpoch = epoch;
+  m_imageReplacementUndoBefore = undoBefore;
+  m_imageReplacementRedoBefore = redoBefore;
+  m_imageReplacementParagraphBefore = paragraphSnapshot();
+  m_imageReplacementCaretBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_imageReplacementSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType)
+          ? document->pClass->getSelectionType(document)
+          : -1;
+  m_imageReplacementReceipt = false;
+  m_imageReplacementSnapshot = std::move(snapshot);
+  m_imageReplacementDeadline->start(15000);
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"FileName", QJsonObject{{"type", "string"},
+                                {"value", QUrl::fromLocalFile(
+                                              m_imageReplacementSnapshot->fileName())
+                                              .toString(QUrl::FullyEncoded)}}},
+      {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}})
+                             .toJson(QJsonDocument::Compact);
+  document->pClass->postUnoCommand(document, ".uno:InsertGraphic",
+                                    arguments.constData(), true);
+}
+void LibreOfficeWorker::finishImageReplacement(const QString &failure) {
+  if (!m_imageReplacementIntent)
+    return;
+  const auto epoch = m_imageReplacementEpoch;
+  const auto intent = m_imageReplacementIntent;
+  const auto generation = m_imageReplacementGeneration;
+  const auto id = m_imageReplacementId;
+  QString error = failure;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool replaced = m_document && epoch == m_epoch &&
+      m_imageReplacementReceipt && m_imageReplacementUndoBefore >= 0 &&
+      undoAfter == m_imageReplacementUndoBefore + 1 && redoAfter == 0;
+  if (replaced) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Image-replacement document context disappeared; unsaved state remains protected";
+  } else if (m_document && epoch == m_epoch) {
+    const bool unchanged = undoAfter == m_imageReplacementUndoBefore &&
+        redoAfter == m_imageReplacementRedoBefore &&
+        paragraphSnapshot() == m_imageReplacementParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_imageReplacementCaretBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_imageReplacementSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the selected image unchanged");
+      if (error.isEmpty())
+        error = "LibreOffice did not replace the selected image";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm image replacement; unsaved state remains protected";
+    }
+  }
+  m_imageReplacementDeadline->stop();
+  m_imageReplacementId.clear();
+  m_imageReplacementIntent = m_imageReplacementGeneration =
+      m_imageReplacementEpoch = 0;
+  m_imageReplacementUndoBefore = m_imageReplacementRedoBefore =
+      m_imageReplacementCaretBefore = m_imageReplacementSelectionBefore = -1;
+  m_imageReplacementParagraphBefore.clear();
+  m_imageReplacementReceipt = false;
+  m_imageReplacementSnapshot.reset();
+  emit imageReplacementResult(epoch, intent, generation, id, replaced, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::insertDocument(
     const QString &path, const QString &sourceName,

@@ -10,6 +10,7 @@
 #include <QCryptographicHash>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
 #include <QJSValue>
@@ -7420,6 +7421,146 @@ private slots:
     session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !action->enabled && !tool->isEnabled());emit session->commandState(".uno:InsertGraphic","enabled");QVERIFY(!action->enabled && !commands->trigger("writer.insertImage"));
     QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-image-readonly");
+  }
+  void classicReplaceImageEntry() {
+    configure(0, 1, false, false, "en", 0);
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/Replace Image UI source.odt";
+    const auto png = temporary.path() + "/Replace Image UI original.png";
+    QVERIFY(QFile::copy(fixture, source));
+    QImage image(160, 96, QImage::Format_ARGB32);
+    image.fill(QColor(196, 46, 68));
+    QVERIFY(image.save(png, "PNG"));
+    session->open(QUrl::fromLocalFile(source));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-replace-image-failure", true);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->imageInsertionAvailable(),
+                             20000);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    session->command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
+    from = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", from));
+    auto *action = commands->get("writer.replaceImage");
+    QTRY_VERIFY_WITH_TIMEOUT(action && action->enabled &&
+                                 session->imageReplacementAvailable(),
+                             10000);
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    const auto menus = scriptVariant(chrome->property("menus")).toList();
+    int formatIndex = -1;
+    for (int i = 0; i < menus.size(); ++i)
+      if (menus[i].toMap()["uno"] == QString(".uno:FormatMenu"))
+        formatIndex = i;
+    QVERIFY(formatIndex >= 0);
+    const auto openReplaceEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem(QString("classic-menu-%1").arg(formatIndex)));
+      auto *list = findItem("classicMenuEntries");
+      if (!list)
+        return nullptr;
+      const auto formatItems = scriptVariant(chrome->property("currentItems")).toList();
+      int imageMenuIndex = -1;
+      for (int i = 0; i < formatItems.size(); ++i)
+        if (formatItems[i].toMap()["uno"] ==
+            QString(".uno:FormatImageMenu"))
+          imageMenuIndex = i;
+      if (imageMenuIndex < 0)
+        return nullptr;
+      list->setProperty("currentIndex", imageMenuIndex);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QElapsedTimer wait;
+      wait.start();
+      while (chrome->property("menuTitle").toString() != QString("Image") &&
+             wait.elapsed() < 5000) {
+        QCoreApplication::processEvents();
+        QTest::qWait(10);
+      }
+      if (chrome->property("menuTitle").toString() != QString("Image"))
+        return nullptr;
+      return findItem("classic-menu-entry-writer.replaceImage");
+    };
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = openReplaceEntry()) && entry->isVisible());
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Replace Image"));
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    const auto imageItems = scriptVariant(chrome->property("currentItems")).toList();
+    int replaceIndex = -1;
+    for (int i = 0; i < imageItems.size(); ++i)
+      if (imageItems[i].toMap()["registryId"] ==
+          QString("writer.replaceImage"))
+        replaceIndex = i;
+    QVERIFY(replaceIndex >= 0);
+    menuList->setProperty("currentIndex", replaceIndex);
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QPointer<QObject> picker;
+    QTRY_VERIFY((picker = window->property("imageInsertionDialog")
+                              .value<QObject *>()) &&
+                picker->property("visible").toBool());
+    QCOMPARE(picker->objectName(), QString("imageReplacementDialog"));
+    QCOMPARE(picker->property("title").toString(), QString("Replace Image"));
+    QCOMPARE(picker->property("requestEpoch").toULongLong(),
+             session->documentEpoch());
+    QCOMPARE(picker->property("requestGraphicGeneration").toULongLong(),
+             session->graphicSelectionGeneration());
+    configure(0, 1, false, false, "zh", 0);
+    QTRY_COMPARE(picker->property("title").toString(), QString("替换图像"));
+    configure(0, 1, false, false, "en", 0);
+    QTRY_COMPARE(picker->property("title").toString(),
+                 QString("Replace Image"));
+    capture("classic-replace-image-picker-keyboard", true);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QTRY_VERIFY((entry = openReplaceEntry()) && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY((picker = window->property("imageInsertionDialog")
+                              .value<QObject *>()) &&
+                picker->property("visible").toBool());
+    capture("classic-replace-image-picker-mouse", true);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    auto *document = window->findChild<QQuickItem *>("documentView");
+    QVERIFY(document);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    from = results.size();
+    session->command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
+    QTRY_VERIFY(!action->enabled && !session->imageReplacementAvailable());
+    QTRY_VERIFY((entry = openReplaceEntry()) && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    pressRenderedButton(entry);
+    QTest::keyClick(window, Qt::Key_Return);
+    QVERIFY(!window->property("imageInsertionDialog").value<QObject *>());
   }
   void classicDocumentInsertionWorkflow() {
     configure(0, 1, false, false, "en");

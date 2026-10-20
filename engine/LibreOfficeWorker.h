@@ -202,6 +202,9 @@ public:
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
+  void replaceImage(const QString &path, const QString &graphicId,
+                    quint64 graphicGeneration, quint64 epoch,
+                    quint64 intent);
   void insertDocument(const QString &path, const QString &sourceName,
                       const QByteArray &expectedSha256,
                       const QString &expectedText, int cursor,
@@ -419,6 +422,9 @@ signals:
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
                          QString error);
+  void imageReplacementResult(quint64 epoch, quint64 intent,
+                              quint64 generation, QString id,
+                              bool replaced, QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -881,6 +887,7 @@ private:
   quint64 m_tableContextGeneration = 0;
   void invalidateGraphicContext();
   void finishImageAnchor(const QString &error = {});
+  void finishImageReplacement(const QString &error = {});
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
@@ -891,6 +898,18 @@ private:
   int m_imageAnchorCaretBefore = -1, m_imageAnchorSelectionBefore = -1;
   QByteArray m_imageAnchorParagraphBefore;
   QTimer *m_imageAnchorDeadline = nullptr;
+  QString m_imageReplacementId;
+  quint64 m_imageReplacementIntent = 0;
+  quint64 m_imageReplacementGeneration = 0;
+  quint64 m_imageReplacementEpoch = 0;
+  int m_imageReplacementUndoBefore = -1;
+  int m_imageReplacementRedoBefore = -1;
+  int m_imageReplacementCaretBefore = -1;
+  int m_imageReplacementSelectionBefore = -1;
+  QByteArray m_imageReplacementParagraphBefore;
+  bool m_imageReplacementReceipt = false;
+  std::unique_ptr<QTemporaryFile> m_imageReplacementSnapshot;
+  QTimer *m_imageReplacementDeadline = nullptr;
   bool m_documentReadOnly = false;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;

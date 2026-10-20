@@ -127,6 +127,15 @@ int main(int argc, char **argv) {
                 {"id", id}, {"uno", uno}, {"applied", applied},
                 {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageReplacementResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, QString id,
+            bool replaced, QString error) {
+          send(lm::Message::ImageReplacementResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"id", id}, {"replaced", replaced}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::physicalPageCountChanged, &app,
         [&](quint64 e, int count, int current) { send(lm::Message::PhysicalPageCount, e, {{"count", count}, {"current", current}}); });
     QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
@@ -850,6 +859,12 @@ int main(int argc, char **argv) {
               case Message::ImageAnchor:
                 worker->imageAnchor(
                     data.value("uno").toString(), data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ReplaceImage:
+                worker->replaceImage(
+                    data.value("path").toString(), data.value("id").toString(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

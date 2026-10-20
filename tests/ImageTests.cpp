@@ -21,6 +21,210 @@ class ImageTests : public QObject {
   QTemporaryDir work;
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
+  void imageReplacementWorkflow() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/replacement source 中文.odt";
+    const auto originalPng = work.path() + "/replacement original.png";
+    const auto replacementPng = work.path() + "/replacement new.png";
+    const auto expectedReplacementPng =
+        work.path() + "/replacement expected snapshot.png";
+    QVERIFY(QFile::copy(fixture, source));
+    QImage original(240, 120, QImage::Format_ARGB32);
+    original.fill(QColor(220, 32, 48));
+    QImage replacement(180, 180, QImage::Format_ARGB32);
+    replacement.fill(QColor(32, 96, 220));
+    QVERIFY(original.save(originalPng, "PNG"));
+    QVERIFY(replacement.save(replacementPng, "PNG"));
+    QVERIFY(QFile::copy(replacementPng, expectedReplacementPng));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/replacement-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy replacements(&owned,
+                            &lm::DocumentSession::imageReplacementFinished);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy pickerRequests(&registry,
+                              &lm::CommandRegistry::replaceImageRequested);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+
+    auto *action = registry.get("writer.replaceImage");
+    QVERIFY(action && !action->enabled);
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    auto from = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
+    from = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(originalPng),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", from));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageReplacementAvailable() &&
+                                 action->enabled,
+                             10000);
+
+    const auto baseline = work.path() + "/replacement baseline.odt";
+    const auto applied = work.path() + "/replacement applied.odt";
+    const auto undone = work.path() + "/replacement undo.odt";
+    const auto redone = work.path() + "/replacement redo.odt";
+    const auto reopened = work.path() + "/replacement reopened.odt";
+    save(baseline);
+    const auto epoch = owned.documentEpoch();
+    const auto generation = owned.graphicSelectionGeneration();
+
+    // Official ChangePicture is the menu identity only. Raw UNO and stale
+    // object tokens must not bypass the typed replacement contract.
+    owned.command(".uno:ChangePicture");
+    QVERIFY(owned.imageReplacementError().contains("validated"));
+    QVERIFY(!owned.dirty());
+    QVERIFY(!owned.replaceImage(QUrl::fromLocalFile(replacementPng), epoch - 1,
+                                generation));
+    QVERIFY(!owned.replaceImage(QUrl::fromLocalFile(replacementPng), epoch,
+                                generation + 1));
+    QVERIFY(!owned.dirty());
+    QVERIFY(registry.trigger("writer.replaceImage"));
+    QCOMPARE(pickerRequests.size(), 1);
+    QVERIFY(!owned.imageReplacementPending());
+
+    const auto replacementFrom = replacements.size();
+    QVERIFY(owned.replaceImage(QUrl::fromLocalFile(replacementPng), epoch,
+                               generation));
+    QVERIFY(owned.imageReplacementPending() && owned.dirty() &&
+            !action->enabled);
+    // The selected source is captured synchronously. Later path changes must
+    // not alter what the helper receives.
+    QImage changed(32, 32, QImage::Format_ARGB32);
+    changed.fill(QColor(40, 210, 90));
+    QVERIFY(changed.save(replacementPng, "PNG"));
+    QTRY_VERIFY_WITH_TIMEOUT(replacements.size() > replacementFrom &&
+                                 replacements.last()[3].toBool(),
+                             10000);
+    QVERIFY(replacements.last()[4].toString().isEmpty());
+    QVERIFY(!owned.imageReplacementPending() && owned.dirty() &&
+            !owned.dirtyStateUnknown());
+    save(applied);
+
+    // A real selection change invalidates the old graphic generation without
+    // changing dirty/history state.
+    const auto staleGeneration = owned.graphicSelectionGeneration();
+    from = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
+    QTRY_VERIFY(!owned.imageReplacementAvailable());
+    QVERIFY(!owned.replaceImage(QUrl::fromLocalFile(replacementPng),
+                                owned.documentEpoch(), staleGeneration));
+    QVERIFY(!owned.dirty());
+
+    from = results.size();
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", from));
+    save(undone);
+    from = results.size();
+    QTRY_VERIFY(registry.get("edit.redo")->enabled);
+    QVERIFY(registry.trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", from));
+    save(redone);
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    save(reopened);
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_replacement.py"),
+         originalPng, expectedReplacementPng, applied, baseline, undone,
+         redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/replacement readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", baseline, readonly});
+    QVERIFY(copy.waitForFinished(10000));
+    QVERIFY(copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !action->enabled);
+    QVERIFY(!owned.replaceImage(QUrl::fromLocalFile(replacementPng),
+                                owned.documentEpoch(),
+                                owned.graphicSelectionGeneration()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QCOMPARE(bytes(source), sourceBytes);
+
+#ifdef Q_OS_UNIX
+    // A helper exit while the typed edit is pending must retain dirty/recovery
+    // protection and clear the in-flight replacement reservation.
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    from = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
+    from = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(originalPng),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", from));
+    QTRY_VERIFY(owned.imageReplacementAvailable());
+    const auto pid = owned.engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    QVERIFY(owned.replaceImage(QUrl::fromLocalFile(replacementPng),
+                               owned.documentEpoch(),
+                               owned.graphicSelectionGeneration()));
+    QVERIFY(owned.imageReplacementPending() && owned.dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(owned.recoveryRequired() && !owned.ready(),
+                             10000);
+    QVERIFY(owned.dirty() && !owned.imageReplacementPending() &&
+            !action->enabled);
+#endif
+
+    if (const auto evidence = qEnvironmentVariable("LM_IMAGE_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {source, originalPng, expectedReplacementPng,
+                               baseline, applied, undone, redone, reopened,
+                               readonly})
+        QVERIFY(QFile::copy(path,
+                            evidence + "/" + QFileInfo(path).fileName()));
+      QFile report(evidence + "/replacement-workflow.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(oracle.readAllStandardOutput());
+    }
+  }
   void imageWrapNativeGuard() {
     const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture=dir.filePath("mixed script formatting.odt");

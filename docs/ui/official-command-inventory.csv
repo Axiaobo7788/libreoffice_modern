@@ -360,7 +360,7 @@ menu,/.uno:FormatMenu,21,menuseparator,,,True,,structural-reference,sw/uiconfig/
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,0,menuitem,.uno:Crop,Crop,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Crop""}"
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,2,menuitem,.uno:ExternalEdit,Edit with External Tool,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExternalEdit""}"
-menu,/.uno:FormatMenu/.uno:FormatImageMenu,3,menuitem,.uno:ChangePicture,Replace Image,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangePicture""}"
+menu,/.uno:FormatMenu/.uno:FormatImageMenu,3,menuitem,.uno:ChangePicture,Replace Image,True,writer.replaceImage,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangePicture""}"
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,4,menuitem,.uno:CompressGraphic,Compress Image,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CompressGraphic""}"
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,5,menuitem,.uno:SaveGraphic,Save Image,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SaveGraphic""}"
 menu,/.uno:FormatMenu/.uno:FormatImageMenu,6,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
