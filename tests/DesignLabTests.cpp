@@ -9,6 +9,7 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QFile>
 #include <QJSValue>
 #include <QJsonArray>
@@ -35,6 +36,12 @@
 #include <csignal>
 #endif
 #include <algorithm>
+class DesignExternalUrlCapture : public QObject {
+  Q_OBJECT
+public:
+  QList<QUrl> urls;
+  Q_INVOKABLE void capture(const QUrl &url) { urls.append(url); }
+};
 class DesignLabTests : public QObject {
   Q_OBJECT
   QTemporaryDir temporary;
@@ -4198,6 +4205,7 @@ private slots:
       if(QTest::currentTestFailed())capture("hyperlink-failure-"+mode);
       if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
       if(auto *dialog=window->findChild<QObject *>("hyperlinkInsertionDialog"))QMetaObject::invokeMethod(dialog,"close");
+      if(auto *dialog=window->findChild<QObject *>("hyperlinkOpenDialog"))QMetaObject::invokeMethod(dialog,"close");
       session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
     });
     session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
@@ -4248,6 +4256,65 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());capture("classic-hyperlink-applied-"+mode);
     auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QSignalSpy found(session.get(),&lm::DocumentSession::findFinished),
+        openRequested(session.get(),&lm::DocumentSession::hyperlinkOpenRequested),
+        openFinished(session.get(),&lm::DocumentSession::hyperlinkOpenFinished);
+    if(!selected){
+      QVERIFY(session->findLiteral(display,false,true,session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(),1,10000);QVERIFY(found.last()[2].toBool());
+    }
+    DesignExternalUrlCapture openedUrls;
+    QDesktopServices::setUrlHandler("https",&openedUrls,"capture");
+    auto resetUrlHandler=qScopeGuard([]{QDesktopServices::unsetUrlHandler("https");});
+    if(activation==0){
+      auto *view=qobject_cast<lm::ModernDocumentView *>(document);QVERIFY(view);
+      const auto linkRect=found.last()[4].toRectF();
+      const auto itemRect=view->documentRectToItem(linkRect);
+      QTRY_VERIFY(itemRect.intersects(QRectF(0,0,view->width(),view->height())));
+      const auto point=view->mapToScene(itemRect.center()).toPoint();
+      QTest::mouseClick(window,Qt::LeftButton,Qt::ControlModifier,point);
+    }else{
+      QVERIFY(session->requestHyperlinkOpenAtCursor(session->documentEpoch()));
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(openRequested.size(),1,10000);
+    auto *openDialog=window->findChild<QObject *>("hyperlinkOpenDialog");QVERIFY(openDialog);
+    QTRY_VERIFY(openDialog->property("visible").toBool());
+    auto *openUrl=findItem("hyperlinkOpenUrl"),*openAccept=findItem("hyperlinkOpenAccept"),
+        *openCancel=findItem("hyperlinkOpenCancel");
+    QVERIFY(openUrl && openAccept && openCancel);
+    QCOMPARE(openUrl->property("text").toString(),url);QTRY_VERIFY(openCancel->hasActiveFocus());
+    auto *openUrlAccessible=QAccessible::queryAccessibleInterface(openUrl);QVERIFY(openUrlAccessible);
+    QCOMPARE(openUrlAccessible->text(QAccessible::Name),QString("Link address"));
+    auto *openAcceptAccessible=QAccessible::queryAccessibleInterface(openAccept);QVERIFY(openAcceptAccessible);
+    QCOMPARE(openAcceptAccessible->text(QAccessible::Name),QString("Open link in default browser"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(openDialog->property("title").toString(),
+                 QString::fromUtf8("打开链接"));
+    QTRY_COMPARE(openAccept->property("text").toString(),
+                 QString::fromUtf8("打开"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(openUrl)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("链接地址"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(openAccept)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("在默认浏览器中打开链接"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(openDialog->property("title").toString(),
+                 QString("Open Link"));
+    QTRY_COMPARE(openAccept->property("text").toString(), QString("Open"));
+    capture("classic-hyperlink-open-confirmation-"+mode);
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!openDialog->property("visible").toBool());
+    QTRY_COMPARE(openFinished.size(),1);QVERIFY(!openFinished.last()[3].toBool());
+    QVERIFY(openedUrls.urls.isEmpty() && !session->dirty());QTRY_VERIFY(document->hasActiveFocus());
+
+    QVERIFY(session->requestHyperlinkOpenAtCursor(session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(openRequested.size(),2,10000);
+    QTRY_VERIFY(openDialog->property("visible").toBool());
+    pressRenderedButton(openAccept);
+    QTRY_COMPARE(openedUrls.urls.size(),1);QCOMPARE(openedUrls.urls.first(),QUrl(url));
+    QTRY_COMPARE(openFinished.size(),2);QVERIFY(openFinished.last()[3].toBool());
+    QTRY_VERIFY(!openDialog->property("visible").toBool());
+    QVERIFY(!session->dirty());QTRY_VERIFY(document->hasActiveFocus());
     if(activation==0){
       const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
         {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});

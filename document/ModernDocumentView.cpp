@@ -586,7 +586,17 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONDOWN);
 }
 void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
+  const bool followHyperlink =
+      e->button() == Qt::LeftButton &&
+      e->modifiers() == Qt::ControlModifier && m_session &&
+      m_session->ready();
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONUP);
+  // The tiled Writer runtime does not follow a link from the raw Ctrl+mouse
+  // event. Queue the verified argument-free command behind the release event,
+  // so it resolves the hyperlink at the cursor that LibreOffice just placed.
+  // Off-link clicks remain a native no-op because no URL is supplied by Qt.
+  if (followHyperlink)
+    m_session->requestHyperlinkOpenAtCursor(m_session->documentEpoch());
 }
 void ModernDocumentView::mouseMoveEvent(QMouseEvent *e) {
   postMouse(e, LOK_MOUSEEVENT_MOUSEMOVE);

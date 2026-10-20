@@ -122,6 +122,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool hyperlinkInsertionAvailable READ hyperlinkInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool hyperlinkInsertionPending READ hyperlinkInsertionPending NOTIFY changed)
   Q_PROPERTY(QString hyperlinkInsertionError READ hyperlinkInsertionError NOTIFY changed)
+  Q_PROPERTY(bool hyperlinkOpenPending READ hyperlinkOpenPending NOTIFY changed)
+  Q_PROPERTY(QUrl hyperlinkOpenUrl READ hyperlinkOpenUrl NOTIFY changed)
+  Q_PROPERTY(quint64 hyperlinkOpenRequestId READ hyperlinkOpenRequestId NOTIFY changed)
+  Q_PROPERTY(QString hyperlinkOpenError READ hyperlinkOpenError NOTIFY changed)
   Q_PROPERTY(bool referenceInsertionAvailable READ referenceInsertionAvailable NOTIFY changed)
   Q_PROPERTY(bool referenceInsertionPending READ referenceInsertionPending NOTIFY changed)
   Q_PROPERTY(QString referenceInsertionError READ referenceInsertionError NOTIFY changed)
@@ -540,6 +544,11 @@ public:
   Q_INVOKABLE bool insertHyperlink(const QString &text, const QString &url,
                                    quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool confirmHyperlinkOpen(quint64 expectedEpoch,
+                                       quint64 expectedRequestId);
+  Q_INVOKABLE bool cancelHyperlinkOpen(quint64 expectedEpoch,
+                                      quint64 expectedRequestId);
+  Q_INVOKABLE bool requestHyperlinkOpenAtCursor(quint64 expectedEpoch);
   Q_INVOKABLE bool insertSpecialCharacter(
       const QString &symbols, const QString &fontName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
@@ -727,6 +736,10 @@ public:
   }
   bool hyperlinkInsertionPending() const { return m_hyperlinkPending; }
   QString hyperlinkInsertionError() const { return m_hyperlinkError; }
+  bool hyperlinkOpenPending() const { return !m_hyperlinkOpenUrl.isEmpty(); }
+  QUrl hyperlinkOpenUrl() const { return m_hyperlinkOpenUrl; }
+  quint64 hyperlinkOpenRequestId() const { return m_hyperlinkOpenRequestId; }
+  QString hyperlinkOpenError() const { return m_hyperlinkOpenError; }
   bool referenceInsertionAvailable() const {
     return m_referenceEnabled && !m_referencePending && !m_referenceBlocked &&
            imageInsertionAvailable();
@@ -1085,6 +1098,9 @@ signals:
   void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString text, QString url, bool inserted,
                                   QString error);
+  void hyperlinkOpenRequested(quint64 epoch, quint64 requestId, QUrl url);
+  void hyperlinkOpenFinished(quint64 epoch, quint64 requestId, QUrl url,
+                             bool opened, QString error);
   void referenceInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString target, bool inserted, QString error);
   void commentInsertionFinished(quint64 epoch, quint64 contextGeneration,
@@ -1394,6 +1410,10 @@ private:
   quint64 m_pendingHyperlinkIntent = 0;
   quint64 m_pendingHyperlinkContextGeneration = 0;
   QString m_pendingHyperlinkText, m_pendingHyperlinkUrl, m_hyperlinkError;
+  QUrl m_hyperlinkOpenUrl;
+  quint64 m_hyperlinkOpenRequestId = 0;
+  quint64 m_nextHyperlinkOpenRequestId = 0;
+  QString m_hyperlinkOpenError;
   bool m_referenceEnabled = false, m_referencePending = false;
   bool m_referenceBlocked = false;
   quint64 m_pendingReferenceIntent = 0;

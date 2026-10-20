@@ -85,7 +85,9 @@ LmApplicationWindow {
     property alias sectionRenameDialog: sectionRenamePopup
     readonly property bool sectionInsertionOpen: sectionDialog.visible || sectionRenamePopup.visible
     property alias hyperlinkInsertionDialog: hyperlinkDialog
+    property alias hyperlinkOpenDialog: openLinkDialog
     readonly property bool hyperlinkInsertionOpen: hyperlinkDialog.visible
+                                                   || openLinkDialog.visible
     property alias referenceInsertionDialog: referenceDialog
     readonly property bool referenceInsertionOpen: referenceDialog.visible
     property alias specialCharacterDialog: specialDialog
@@ -401,6 +403,31 @@ LmApplicationWindow {
         hyperlinkText.text = documentSession.hyperlinkSelectionText
         hyperlinkUrl.text = "https://"
         hyperlinkDialog.open()
+    }
+    function presentHyperlinkOpen(epoch, requestId, url) {
+        if (epoch !== documentSession.documentEpoch
+                || requestId !== documentSession.hyperlinkOpenRequestId
+                || !documentSession.hyperlinkOpenPending)
+            return
+        if (root.designMode || root.scaleMode || root.saveAsOpen
+                || root.portableExportOpen || root.documentInsertionOpen
+                || root.imageInsertionOpen || root.tableInsertionOpen
+                || root.splitTableCellOpen || root.tablePropertiesOpen
+                || root.tableConversionOpen || root.bookmarkInsertionOpen
+                || root.sectionInsertionOpen || hyperlinkDialog.visible
+                || root.referenceInsertionOpen || root.commentInsertionOpen
+                || root.goToPageOpen || root.literalReplaceOpen
+                || root.specialCharacterOpen || root.tableOfContentsOpen
+                || root.wordCountOpen || root.documentPropertiesOpen
+                || foreignFormat.visible || unsaved.visible || palette.visible) {
+            documentSession.cancelHyperlinkOpen(epoch, requestId)
+            return
+        }
+        openLinkDialog.requestEpoch = epoch
+        openLinkDialog.requestId = requestId
+        openLinkDialog.targetUrl = url.toString()
+        openLinkDialog.problem = ""
+        openLinkDialog.open()
     }
     function requestReferenceInsertion() {
         const command = commandRegistry.get("writer.insertReference")
@@ -735,6 +762,17 @@ LmApplicationWindow {
             hyperlinkDialog.waiting = false; hyperlinkDialog.problem = error
             if (inserted) hyperlinkDialog.close()
         }
+        function onHyperlinkOpenRequested(epoch, requestId, url) {
+            root.presentHyperlinkOpen(epoch, requestId, url)
+        }
+        function onHyperlinkOpenFinished(epoch, requestId, url, opened, error) {
+            if (!openLinkDialog.visible || epoch !== openLinkDialog.requestEpoch
+                    || requestId !== openLinkDialog.requestId)
+                return
+            openLinkDialog.problem = error
+            if (opened || error === "")
+                openLinkDialog.close()
+        }
         function onReferenceInsertionFinished(epoch, contextGeneration, target, inserted, error) {
             if (!referenceDialog.visible || !referenceDialog.waiting || epoch !== referenceDialog.requestEpoch || contextGeneration !== referenceDialog.requestContextGeneration || target !== referenceTarget.text) return
             referenceDialog.waiting = false; referenceDialog.problem = error
@@ -1009,7 +1047,8 @@ LmApplicationWindow {
             if (root.bookmarkInsertionOpen && (!documentSession.ready || bookmarkDialog.requestEpoch !== documentSession.documentEpoch)) bookmarkDialog.close()
             if (sectionDialog.visible && (!documentSession.ready || sectionDialog.requestEpoch !== documentSession.documentEpoch)) sectionDialog.close()
             if (sectionRenamePopup.visible && (!documentSession.ready || sectionRenamePopup.requestEpoch !== documentSession.documentEpoch)) sectionRenamePopup.close()
-            if (root.hyperlinkInsertionOpen && (!documentSession.ready || hyperlinkDialog.requestEpoch !== documentSession.documentEpoch || hyperlinkDialog.requestContextGeneration !== documentSession.textContextGeneration)) hyperlinkDialog.close()
+            if (hyperlinkDialog.visible && (!documentSession.ready || hyperlinkDialog.requestEpoch !== documentSession.documentEpoch || hyperlinkDialog.requestContextGeneration !== documentSession.textContextGeneration)) hyperlinkDialog.close()
+            if (openLinkDialog.visible && (!documentSession.hyperlinkOpenPending || !documentSession.ready || openLinkDialog.requestEpoch !== documentSession.documentEpoch || openLinkDialog.requestId !== documentSession.hyperlinkOpenRequestId)) openLinkDialog.close()
             if (root.referenceInsertionOpen && (!documentSession.ready || referenceDialog.requestEpoch !== documentSession.documentEpoch || referenceDialog.requestContextGeneration !== documentSession.textContextGeneration)) referenceDialog.close()
             if (root.specialCharacterOpen && (!documentSession.ready || specialCharacterDialog.requestEpoch !== documentSession.documentEpoch || specialCharacterDialog.requestContextGeneration !== documentSession.textContextGeneration)) specialCharacterDialog.close()
             if (tocDialog.visible && (!documentSession.ready || tableOfContentsDialog.requestEpoch !== documentSession.documentEpoch || tableOfContentsDialog.requestContextGeneration !== documentSession.textContextGeneration)) tableOfContentsDialog.close()
@@ -2054,6 +2093,81 @@ LmApplicationWindow {
                     onClicked: hyperlinkDialog.submit()
                 }
                 LmButton { objectName: "hyperlinkInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !hyperlinkDialog.waiting; onClicked: hyperlinkDialog.close() }
+            }
+        }
+    }
+    LmDialog {
+        id: openLinkDialog
+        objectName: "hyperlinkOpenDialog"
+        anchors.centerIn: parent
+        property double requestEpoch: -1
+        property double requestId: -1
+        property string targetUrl: ""
+        property string problem: ""
+        title: qsTr("Open Link")
+        width: Math.min(520, root.width - 32)
+        standardButtons: Dialog.NoButton
+        closePolicy: Popup.CloseOnEscape
+        onOpened: openLinkCancel.forceActiveFocus()
+        onClosed: {
+            documentSession.cancelHyperlinkOpen(requestEpoch, requestId)
+            root.restoreSaveAsFocus()
+        }
+        function acceptTarget() {
+            problem = ""
+            if (!documentSession.confirmHyperlinkOpen(requestEpoch, requestId))
+                problem = documentSession.hyperlinkOpenError
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: LmTheme.spacing
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Open this link in your default browser?")
+                color: LmTheme.text
+                wrapMode: Text.WordWrap
+            }
+            TextArea {
+                id: openLinkUrl
+                objectName: "hyperlinkOpenUrl"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 84
+                text: openLinkDialog.targetUrl
+                readOnly: true
+                selectByMouse: true
+                wrapMode: Text.WrapAnywhere
+                Accessible.name: qsTr("Link address")
+                Accessible.description: qsTr("The web address requested by the Writer document")
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: openLinkDialog.problem !== ""
+                text: openLinkDialog.problem
+                color: LmTheme.error
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: LmTheme.spacing
+                LmButton {
+                    id: openLinkAccept
+                    objectName: "hyperlinkOpenAccept"
+                    text: qsTr("Open")
+                    enabled: openLinkDialog.requestEpoch === documentSession.documentEpoch
+                             && openLinkDialog.requestId === documentSession.hyperlinkOpenRequestId
+                             && documentSession.hyperlinkOpenPending
+                    Accessible.name: qsTr("Open link in default browser")
+                    Accessible.description: qsTr("Leave LibreOffice Modern to open this web address")
+                    onClicked: openLinkDialog.acceptTarget()
+                }
+                LmButton {
+                    id: openLinkCancel
+                    objectName: "hyperlinkOpenCancel"
+                    text: qsTr("Cancel")
+                    Accessible.name: qsTr("Cancel opening link")
+                    Accessible.description: qsTr("Keep the web address closed")
+                    onClicked: openLinkDialog.close()
+                }
             }
         }
     }

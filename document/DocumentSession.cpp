@@ -17,6 +17,7 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QCryptographicHash>
+#include <QDesktopServices>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -1254,11 +1255,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
             const auto hyperlinkText = m_pendingHyperlinkText;
             const auto hyperlinkUrl = m_pendingHyperlinkUrl;
+            const auto hyperlinkOpenRequest = m_hyperlinkOpenRequestId;
+            const auto hyperlinkOpenUrl = m_hyperlinkOpenUrl;
             m_hyperlinkEnabled = m_hyperlinkPending = false;
             m_hyperlinkBlocked = true;
             m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
             m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
             m_hyperlinkError = error;
+            m_hyperlinkOpenRequestId = 0;
+            m_hyperlinkOpenUrl.clear();
+            m_hyperlinkOpenError = hyperlinkOpenRequest
+                ? tr("The hyperlink request was cancelled because LibreOffice disconnected")
+                : QString();
             const auto textCaseIntent = m_pendingTextCaseIntent;
             const auto textCaseGeneration = m_pendingTextCaseContextGeneration;
             const auto textCaseCommand = m_pendingTextCaseCommand;
@@ -1646,6 +1654,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit hyperlinkInsertionFinished(epoch, hyperlinkGeneration,
                                                hyperlinkText, hyperlinkUrl,
                                                false, error);
+            if (hyperlinkOpenRequest)
+              emit hyperlinkOpenFinished(epoch, hyperlinkOpenRequest,
+                                         hyperlinkOpenUrl, false,
+                                         m_hyperlinkOpenError);
             if (textCaseIntent)
               emit textCaseFinished(epoch, textCaseGeneration,
                                     textCaseCommand, false, error);
@@ -4630,6 +4642,9 @@ void DocumentSession::resetDocument() {
   m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
   m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
   m_hyperlinkError.clear();
+  m_hyperlinkOpenUrl.clear();
+  m_hyperlinkOpenRequestId = 0;
+  m_hyperlinkOpenError.clear();
   m_referenceEnabled = m_referencePending = m_referenceBlocked = false;
   m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
   m_pendingReferenceTarget.clear(); m_referenceError.clear();
@@ -5686,6 +5701,15 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
     m_error = "Use the typed hyperlink API; raw dialog and mutation commands are unavailable";
     emit changed(); return;
+  }
+  if (uno == ".uno:OpenHyperlinkOnCursor") {
+    if (args.isEmpty())
+      requestHyperlinkOpenAtCursor(m_epoch);
+    else {
+      m_error = tr("Open Hyperlink does not accept unverified arguments");
+      emit changed();
+    }
+    return;
   }
   if (uno == ".uno:InsertReferenceField" || uno == ".uno:InsertField") {
     m_error = "Use the typed cross-reference API; raw dialog and field commands are unavailable";
@@ -8383,6 +8407,55 @@ bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
   });
   return true;
 }
+bool DocumentSession::confirmHyperlinkOpen(quint64 expectedEpoch,
+                                           quint64 expectedRequestId) {
+  if (expectedEpoch != m_epoch || !expectedRequestId ||
+      expectedRequestId != m_hyperlinkOpenRequestId ||
+      m_hyperlinkOpenUrl.isEmpty() || !m_ready || m_recoveryRequired) {
+    m_hyperlinkOpenError =
+        tr("The document or hyperlink request changed before it was opened");
+    emit changed();
+    return false;
+  }
+  const auto epoch = m_epoch;
+  const auto request = m_hyperlinkOpenRequestId;
+  const auto target = m_hyperlinkOpenUrl;
+  m_hyperlinkOpenRequestId = 0;
+  m_hyperlinkOpenUrl.clear();
+  const bool opened = QDesktopServices::openUrl(target);
+  m_hyperlinkOpenError = opened
+      ? QString()
+      : tr("The operating system did not accept this hyperlink target");
+  emit changed();
+  emit hyperlinkOpenFinished(epoch, request, target, opened,
+                             m_hyperlinkOpenError);
+  return opened;
+}
+bool DocumentSession::cancelHyperlinkOpen(quint64 expectedEpoch,
+                                          quint64 expectedRequestId) {
+  if (expectedEpoch != m_epoch || !expectedRequestId ||
+      expectedRequestId != m_hyperlinkOpenRequestId ||
+      m_hyperlinkOpenUrl.isEmpty())
+    return false;
+  const auto target = m_hyperlinkOpenUrl;
+  m_hyperlinkOpenRequestId = 0;
+  m_hyperlinkOpenUrl.clear();
+  m_hyperlinkOpenError.clear();
+  emit changed();
+  emit hyperlinkOpenFinished(expectedEpoch, expectedRequestId, target, false,
+                             {});
+  return true;
+}
+bool DocumentSession::requestHyperlinkOpenAtCursor(quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
+      hyperlinkOpenPending() || exclusiveDocumentOperationPending() ||
+      savePending() || exportPending())
+    return false;
+  QMetaObject::invokeMethod(m_engine, [this] {
+    m_engine->command(".uno:OpenHyperlinkOnCursor", {}, 0);
+  });
+  return true;
+}
 bool DocumentSession::insertReference(
     const QString &target, quint64 expectedEpoch,
     quint64 expectedContextGeneration) {
@@ -9496,6 +9569,32 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (changedContext) emit changed();
   }
   switch (type) {
+  case LOK_CALLBACK_HYPERLINK_CLICKED: {
+    QString problem;
+    const auto target = externalHyperlinkTarget(payload, &problem);
+    if (target.isEmpty()) {
+      m_hyperlinkOpenError =
+          tr("LibreOffice returned an unavailable hyperlink target");
+      emit changed();
+      break;
+    }
+    if (m_hyperlinkOpenRequestId) {
+      const auto previousRequest = m_hyperlinkOpenRequestId;
+      const auto previousUrl = m_hyperlinkOpenUrl;
+      emit hyperlinkOpenFinished(
+          m_epoch, previousRequest, previousUrl, false,
+          tr("A newer hyperlink request replaced this request"));
+    }
+    if (++m_nextHyperlinkOpenRequestId == 0)
+      ++m_nextHyperlinkOpenRequestId;
+    m_hyperlinkOpenRequestId = m_nextHyperlinkOpenRequestId;
+    m_hyperlinkOpenUrl = target;
+    m_hyperlinkOpenError.clear();
+    emit changed();
+    emit hyperlinkOpenRequested(m_epoch, m_hyperlinkOpenRequestId,
+                                m_hyperlinkOpenUrl);
+    break;
+  }
   case LOK_CALLBACK_INVALIDATE_TILES:
     m_visualEditPending = false;
     invalidate(payload);

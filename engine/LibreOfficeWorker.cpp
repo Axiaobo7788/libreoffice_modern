@@ -3442,6 +3442,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Text from File requires the typed API");
     return;
   }
+  if (uno == ".uno:OpenHyperlinkOnCursor" && !args.isEmpty()) {
+    emit editUnchanged(m_epoch, intent,
+                       "Open Hyperlink does not accept arguments");
+    return;
+  }
   if (uno == ".uno:SaveACopy") {
     emit editUnchanged(m_epoch, intent,
                        "Save a Copy requires the typed ODT copy API");
