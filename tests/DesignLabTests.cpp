@@ -7304,6 +7304,10 @@ private slots:
     document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
     QPointer<QObject> picker;
     const auto currentPicker=[&] {return window->property("imageInsertionDialog").value<QObject *>();};
+    const auto selectedFile=[&] {
+      auto *current=currentPicker();
+      return current ? current->property("selectedFile").toUrl() : QUrl();
+    };
     const auto cleanup=qScopeGuard([&] {
       if(QTest::currentTestFailed())capture("image-insertion-failure");
       if(auto *dialog=currentPicker())QMetaObject::invokeMethod(dialog,"close");
@@ -7356,7 +7360,7 @@ private slots:
     const auto chooseName=[&](const QString &name) {
       QVERIFY(commands->trigger("writer.insertImage"));QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());QTRY_VERIFY((fileList=renderedList()));
       QQuickItem *row=nullptr;QTRY_VERIFY((row=rowNamed(fileList,name)));pressRenderedButton(row);
-      QTRY_COMPARE(picker->property("selectedFile").toUrl(),QUrl::fromLocalFile(temporary.path()+"/"+name));
+      QTRY_COMPARE(selectedFile(),QUrl::fromLocalFile(temporary.path()+"/"+name));
     };
     auto n=rejected.size();chooseName(QFileInfo(invalid.fileName()).fileName());if(QTest::currentTestFailed())return;
     auto *accept=standardRoleButton(window->contentItem(),0);QVERIFY(accept);pressRenderedButton(accept);
@@ -7372,7 +7376,7 @@ private slots:
     int from=results.size();chooseName(QFileInfo(png).fileName());if(QTest::currentTestFailed())return;
     // OpenFile has no filename editor: select the actual rendered PNG row,
     // then Tab to its standard accept button and Return.
-    QTRY_COMPARE(picker->property("selectedFile").toUrl(),QUrl::fromLocalFile(png));
+    QTRY_COMPARE(selectedFile(),QUrl::fromLocalFile(png));
     accept=standardRoleButton(window->contentItem(),0);QVERIFY(accept);
     for(int i=0;i<8 && !accept->hasActiveFocus();++i)QTest::keyClick(window,Qt::Key_Tab);
     QTRY_VERIFY(accept->hasActiveFocus());QTest::keyClick(window,Qt::Key_Return);
