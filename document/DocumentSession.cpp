@@ -136,6 +136,38 @@ QString DocumentSession::localizedTableOfContentsUpdateError(
     return tr("Table-of-contents update timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedFieldsUpdateError(
+    const QString &message) const {
+  if (message == QStringLiteral("Malformed field-update result"))
+    return tr("Malformed field-update result");
+  if (message == QStringLiteral(
+                     "The document changed before its fields were updated"))
+    return tr("The document changed before its fields were updated");
+  if (message == QStringLiteral("Field update rejected before mutation"))
+    return tr("Field update rejected before mutation");
+  if (message == QStringLiteral(
+                     "Field update rejected before mutation: stale document"))
+    return tr("Field update rejected before mutation: stale document");
+  if (message == QStringLiteral(
+                     "Field update is unavailable in the current native context"))
+    return tr("Field update is unavailable in the current native context");
+  if (message == QStringLiteral(
+                     "LibreOffice did not expose reliable field-update history state"))
+    return tr("LibreOffice did not expose reliable field-update history state");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed field-update receipt; unsaved state remains protected"))
+    return tr("LibreOffice returned a malformed field-update receipt; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Field update changed native Undo/Redo history unexpectedly; unsaved state remains protected"))
+    return tr("Field update changed native Undo/Redo history unexpectedly; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Field-update document context disappeared; unsaved state remains protected"))
+    return tr("Field-update document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Field update timed out; unsaved state remains protected"))
+    return tr("Field update timed out; unsaved state remains protected");
+  return message;
+}
 QString DocumentSession::localizedTableOfContentsRemovalError(
     const QString &message) const {
   if (message == QStringLiteral(
@@ -561,6 +593,19 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit tableOfContentsUpdateFinished(epoch, generation, false,
                                        m_tableOfContentsUpdateError);
+  });
+  m_fieldsUpdateDeadline = new QTimer(this);
+  m_fieldsUpdateDeadline->setSingleShot(true);
+  connect(m_fieldsUpdateDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingFieldsUpdateIntent)
+      return;
+    const auto epoch = m_epoch;
+    m_pendingFieldsUpdateIntent = 0;
+    m_fieldsUpdateBlocked = true;
+    m_fieldsUpdateError = m_error = tr(
+        "Field update timed out; reopen before retrying. Unsaved state remains protected");
+    emit changed();
+    emit fieldsUpdateFinished(epoch, false, m_fieldsUpdateError);
   });
   m_tableOfContentsRemovalDeadline = new QTimer(this);
   m_tableOfContentsRemovalDeadline->setSingleShot(true);
@@ -1328,6 +1373,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsUpdateContextGeneration = 0;
             m_tableOfContentsUpdateBlocked = true;
             m_tableOfContentsUpdateError = error;
+            const auto fieldsUpdateIntent = m_pendingFieldsUpdateIntent;
+            m_fieldsUpdateDeadline->stop();
+            m_pendingFieldsUpdateIntent = 0;
+            m_fieldsUpdateBlocked = true;
+            m_fieldsUpdateError = error;
             const auto tableOfContentsRemovalIntent =
                 m_pendingTableOfContentsRemovalIntent;
             const auto tableOfContentsRemovalGeneration =
@@ -1680,6 +1730,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsUpdateIntent)
               emit tableOfContentsUpdateFinished(
                   epoch, tableOfContentsUpdateGeneration, false, error);
+            if (fieldsUpdateIntent)
+              emit fieldsUpdateFinished(epoch, false, error);
             if (tableOfContentsRemovalIntent)
               emit tableOfContentsRemovalFinished(
                   epoch, tableOfContentsRemovalGeneration, false, error);
@@ -3324,6 +3376,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit tableOfContentsUpdateFinished(
                 epoch, generation, updated && problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::fieldsUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, bool refreshed,
+                 const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingFieldsUpdateIntent)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((refreshed && error.isEmpty()) ||
+                 (!refreshed && !error.isEmpty()));
+            const QString rawProblem = valid
+                ? error
+                : QStringLiteral("Malformed field-update result");
+            const QString problem = localizedFieldsUpdateError(rawProblem);
+            m_fieldsUpdateDeadline->stop();
+            m_pendingFieldsUpdateIntent = 0;
+            m_fieldsUpdateError = m_error = problem;
+            m_fieldsUpdateBlocked = rawProblem.startsWith("Malformed") ||
+                rawProblem.contains("timed out") ||
+                rawProblem.contains("unexpectedly") ||
+                rawProblem.contains("disappeared");
+            if (refreshed && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            }
+            emit changed();
+            emit fieldsUpdateFinished(epoch,
+                                      refreshed && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::tableOfContentsRemovalResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  bool removed, const QString &error) {
@@ -3886,6 +3970,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ? localizedBookmarkDeletionError(reason)
                 : intent == m_pendingTableOfContentsUpdateIntent
                 ? localizedTableOfContentsUpdateError(reason)
+                : intent == m_pendingFieldsUpdateIntent
+                ? localizedFieldsUpdateError(reason)
                 : intent == m_pendingTableOfContentsRemovalIntent
                 ? localizedTableOfContentsRemovalError(reason)
                 : intent == m_pendingTableOfContentsEditIntent
@@ -3931,6 +4017,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_literalReplaceError = m_error = reason;
             if (intent == m_pendingTableOfContentsUpdateIntent)
               m_tableOfContentsUpdateError = m_error = displayReason;
+            if (intent == m_pendingFieldsUpdateIntent)
+              m_fieldsUpdateError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsRemovalIntent)
               m_tableOfContentsRemovalError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsEditIntent)
@@ -4676,6 +4764,10 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsUpdateContextGeneration = 0;
   m_tableOfContentsUpdateError.clear();
   m_tableOfContentsUpdateBlocked = false;
+  m_fieldsUpdateDeadline->stop();
+  m_pendingFieldsUpdateIntent = 0;
+  m_fieldsUpdateError.clear();
+  m_fieldsUpdateBlocked = false;
   m_tableOfContentsRemovalDeadline->stop();
   m_pendingTableOfContentsRemovalIntent =
       m_pendingTableOfContentsRemovalContextGeneration = 0;
@@ -5354,6 +5446,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (fieldsUpdatePending()) {
+    m_error = tr(
+        "Wait for field update to finish before another document action");
+    emit changed();
+    return;
+  }
   if (tableOfContentsRemovalPending()) {
     m_error = tr(
         "Wait for table-of-contents removal to finish before another document action");
@@ -5455,6 +5553,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:UpdateCurIndex") {
     m_tableOfContentsUpdateError = m_error = tr(
         "Use the typed table-of-contents update API; the raw command is unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:UpdateFields") {
+    m_fieldsUpdateError = m_error = tr(
+        "Use the typed Update Fields API; the raw command is unavailable");
     emit changed();
     return;
   }
@@ -7819,6 +7923,43 @@ bool DocumentSession::updateTableOfContents(
       });
   return true;
 }
+bool DocumentSession::updateFields(quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_fieldsUpdateError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !fieldsUpdateAvailable())
+    return reject(tr(
+        "Update Fields requires the current writable document; choose the action again"));
+  const auto epoch = m_epoch;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingFieldsUpdateIntent = reservation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingFieldsUpdateIntent != reservation)
+    return false;
+  m_pendingFieldsUpdateIntent = intent;
+  m_fieldsUpdateError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || intent != m_pendingFieldsUpdateIntent || !m_ready ||
+      m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == m_pendingFieldsUpdateIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingFieldsUpdateIntent = 0;
+      m_fieldsUpdateError = m_error = tr(
+          "The document context changed before its fields were updated");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_fieldsUpdateDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, epoch, intent] { m_engine->updateFields(epoch, intent); });
+  return true;
+}
 bool DocumentSession::removeTableOfContents(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
@@ -8988,6 +9129,11 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
                : tr("Wait for table-of-contents update to finish before PDF export"));
     return;
   }
+  if (fieldsUpdatePending()) {
+    reject(epub ? tr("Wait for field update to finish before EPUB export")
+                : tr("Wait for field update to finish before PDF export"));
+    return;
+  }
   if (tableOfContentsRemovalPending()) {
     reject(epub
                ? tr("Wait for table-of-contents removal to finish before EPUB export")
@@ -9125,6 +9271,12 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (fieldsUpdatePending()) {
+    m_error = tr("Wait for field update to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (tableOfContentsRemovalPending()) {
     m_error = tr("Wait for table-of-contents removal to finish before saving");
     emit changed();
@@ -9218,6 +9370,12 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (tableOfContentsUpdatePending()) {
     m_error = tr("Wait for table-of-contents update to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (fieldsUpdatePending()) {
+    m_error = tr("Wait for field update to finish before saving");
     emit changed();
     emit saved(false);
     return;

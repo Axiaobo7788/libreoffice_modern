@@ -75,6 +75,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableOfContentsUpdateAvailable READ tableOfContentsUpdateAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsUpdatePending READ tableOfContentsUpdatePending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsUpdateError READ tableOfContentsUpdateError NOTIFY changed)
+  Q_PROPERTY(bool fieldsUpdateAvailable READ fieldsUpdateAvailable NOTIFY changed)
+  Q_PROPERTY(bool fieldsUpdatePending READ fieldsUpdatePending NOTIFY changed)
+  Q_PROPERTY(QString fieldsUpdateError READ fieldsUpdateError NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsRemovalAvailable READ tableOfContentsRemovalAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsRemovalPending READ tableOfContentsRemovalPending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsRemovalError READ tableOfContentsRemovalError NOTIFY changed)
@@ -366,6 +369,14 @@ public:
   QString tableOfContentsUpdateError() const {
     return m_tableOfContentsUpdateError;
   }
+  bool fieldsUpdateAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && !m_fieldsUpdateBlocked &&
+        !fieldsUpdatePending() && !exclusiveDocumentOperationPending() &&
+        !savePending() && !exportPending();
+  }
+  bool fieldsUpdatePending() const { return m_pendingFieldsUpdateIntent != 0; }
+  QString fieldsUpdateError() const { return m_fieldsUpdateError; }
   bool tableOfContentsRemovalAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
@@ -536,6 +547,7 @@ public:
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool updateFields(quint64 expectedEpoch);
   Q_INVOKABLE bool removeTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool editTableOfContents(
@@ -837,8 +849,9 @@ public:
     return bookmarkNavigationPending() || bookmarkDeletionPending() ||
         reviewOperationPending() ||
         tableOfContentsPending() ||
-        tableOfContentsUpdatePending() || tableOfContentsRemovalPending() ||
-        tableOfContentsEditPending() || sectionRenamePending() ||
+        tableOfContentsUpdatePending() || fieldsUpdatePending() ||
+        tableOfContentsRemovalPending() || tableOfContentsEditPending() ||
+        sectionRenamePending() ||
         sectionRemovalPending() ||
         formulaObjectPending() || documentInsertionPending() ||
         listActionPending() ||
@@ -1135,6 +1148,7 @@ signals:
   void tableOfContentsUpdateFinished(quint64 epoch,
                                      quint64 contextGeneration,
                                      bool updated, QString error);
+  void fieldsUpdateFinished(quint64 epoch, bool refreshed, QString error);
   void tableOfContentsRemovalFinished(quint64 epoch,
                                       quint64 contextGeneration,
                                       bool removed, QString error);
@@ -1234,6 +1248,10 @@ private:
   QString m_tableOfContentsUpdateError;
   bool m_tableOfContentsUpdateBlocked = false;
   QTimer *m_tableOfContentsUpdateDeadline = nullptr;
+  quint64 m_pendingFieldsUpdateIntent = 0;
+  QString m_fieldsUpdateError;
+  bool m_fieldsUpdateBlocked = false;
+  QTimer *m_fieldsUpdateDeadline = nullptr;
   quint64 m_pendingTableOfContentsRemovalIntent = 0;
   quint64 m_pendingTableOfContentsRemovalContextGeneration = 0;
   QString m_tableOfContentsRemovalError;
@@ -1332,6 +1350,7 @@ private:
   QString localizedFormatPaintbrushError(const QString &message) const;
   QString localizedSortError(const QString &message) const;
   QString localizedTableOfContentsUpdateError(const QString &message) const;
+  QString localizedFieldsUpdateError(const QString &message) const;
   QString localizedTableOfContentsRemovalError(const QString &message) const;
   QString localizedTableOfContentsEditError(const QString &message) const;
   QString localizedBookmarkDeletionError(const QString &message) const;

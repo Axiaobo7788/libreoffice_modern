@@ -385,6 +385,26 @@ for name, readonly in [('table of contents validation.odt', False),
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# A range bookmark and deliberately stale cached text cross-reference provide
+# a deterministic field-update contract. Writer preserves the cached reference
+# on load; its argument-free .uno:UpdateFields refreshes it from the source.
+field_update_content = format_content[:format_content.index('<office:body>')] + '''<office:body><office:text>
+<text:p><text:bookmark-start text:name="LM_FieldTarget"/>NewTarget<text:bookmark-end text:name="LM_FieldTarget"/></text:p>
+<text:p>Ref: <text:bookmark-ref text:reference-format="text" text:ref-name="LM_FieldTarget">Old target</text:bookmark-ref></text:p>
+</office:text></office:body></office:document-content>'''
+for name, readonly in [('field update validation.odt', False),
+                       ('readonly field update.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', field_update_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = ('<manifest:file-entry manifest:full-path="settings.xml" '
+                 'manifest:media-type="text/xml"/>') if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 import struct
 import zlib
 def png_chunk(kind, data):

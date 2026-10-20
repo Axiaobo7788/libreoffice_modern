@@ -956,6 +956,22 @@ void LibreOfficeEngine::updateTableOfContents(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::updateFields(quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Field update rejected before mutation: stale document");
+    emit fieldsUpdateResult(
+        epoch, intent, false,
+        "The document changed before its fields were updated");
+    return;
+  }
+  send(Message::Command,
+       {{"uno", QStringLiteral(".uno:UpdateFields")},
+        {"args", QByteArray()},
+        {"validatedFieldsUpdate", true},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::removeTableOfContents(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -1713,6 +1729,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("updated").toBool(),
         p.value("error").toString());
+    break;
+  case Message::FieldsUpdateResult:
+    emit fieldsUpdateResult(epoch, p.value("intent").toULongLong(),
+                            p.value("refreshed").toBool(),
+                            p.value("error").toString());
     break;
   case Message::TableOfContentsRemovalResult:
     emit tableOfContentsRemovalResult(

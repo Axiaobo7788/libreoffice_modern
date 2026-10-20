@@ -150,6 +150,7 @@ enum class Message : quint16 {
   ExportedEpub,
   LiteralFindAll,
   LiteralFindAllResult,
+  FieldsUpdateResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

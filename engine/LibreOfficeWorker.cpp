@@ -456,6 +456,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishTableOfContentsUpdate(
         "Table-of-contents update timed out; unsaved state remains protected");
   });
+  m_fieldsUpdateDeadline = new QTimer(this);
+  m_fieldsUpdateDeadline->setSingleShot(true);
+  connect(m_fieldsUpdateDeadline, &QTimer::timeout, this, [this] {
+    finishFieldsUpdate(
+        "Field update timed out; unsaved state remains protected");
+  });
   m_tableOfContentsRemovalDeadline = new QTimer(this);
   m_tableOfContentsRemovalDeadline->setSingleShot(true);
   connect(m_tableOfContentsRemovalDeadline, &QTimer::timeout, this, [this] {
@@ -2233,6 +2239,32 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_fieldsUpdateIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:UpdateFields") {
+      if (!result.value("success").isBool()) {
+        c->engine->finishFieldsUpdate(
+            "LibreOffice returned a malformed field-update receipt; unsaved state remains protected");
+      } else if (!c->engine->m_fieldsUpdateFinishQueued) {
+        // Writer 25.8 reports success=false even when fields are refreshed.
+        // Exact unchanged Undo/Redo history is the stable command invariant;
+        // controlled document tests own the visible field-value oracle.
+        c->engine->m_fieldsUpdateFinishQueued = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_fieldsUpdateIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_fieldsUpdateIntent == intent)
+                  worker->finishFieldsUpdate();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_tableOfContentsRemovalIntent) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3202,6 +3234,10 @@ void LibreOfficeWorker::close() {
       m_tableOfContentsUpdateSelectionBefore = -1;
   m_tableOfContentsUpdateParagraphBefore.clear();
   m_tableOfContentsUpdateFinishQueued = false;
+  m_fieldsUpdateDeadline->stop();
+  m_fieldsUpdateIntent = 0;
+  m_fieldsUpdateUndoBefore = m_fieldsUpdateRedoBefore = -1;
+  m_fieldsUpdateFinishQueued = false;
   m_tableOfContentsRemovalDeadline->stop();
   m_tableOfContentsRemovalIntent =
       m_tableOfContentsRemovalContextGeneration = 0;
@@ -3393,7 +3429,8 @@ QByteArray LibreOfficeWorker::paragraphSnapshot() const {
 void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
-                                const QString &text, int cursor) {
+                                const QString &text, int cursor,
+                                bool validatedFieldsUpdate) {
   if (m_bookmarkState->navigationTicket) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
@@ -3461,6 +3498,15 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents update requires the typed current-index API");
+    return;
+  }
+  if (uno == ".uno:UpdateFields") {
+    if (!validatedFieldsUpdate || !args.isEmpty()) {
+      emit editUnchanged(m_epoch, intent,
+                         "Field update requires the typed API");
+      return;
+    }
+    updateFields(m_epoch, intent);
     return;
   }
   if (uno == ".uno:RemoveTableOf") {
@@ -3819,6 +3865,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
       m_specialCharacterIntent || m_insertDocumentIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
+      m_fieldsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
@@ -5333,6 +5380,60 @@ void LibreOfficeWorker::finishTableOfContentsUpdate(const QString &failure) {
   m_tableOfContentsUpdateParagraphBefore.clear();
   m_tableOfContentsUpdateFinishQueued = false;
   emit tableOfContentsUpdateResult(epoch, intent, generation, updated, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::updateFields(quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Field update rejected before mutation");
+    emit fieldsUpdateResult(epoch, intent, false, reason);
+  };
+  if (epoch != m_epoch || !intent || !m_document || m_documentReadOnly ||
+      !m_imageViewWritable || m_fieldsUpdateIntent ||
+      bookmarkNavigationConflictPending()) {
+    reject("Field update is unavailable in the current native context");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("LibreOffice did not expose reliable field-update history state");
+    return;
+  }
+  m_fieldsUpdateIntent = intent;
+  m_fieldsUpdateUndoBefore = undoBefore;
+  m_fieldsUpdateRedoBefore = redoBefore;
+  m_fieldsUpdateFinishQueued = false;
+  m_fieldsUpdateDeadline->start(15000);
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:UpdateFields",
+                                     nullptr, true);
+}
+void LibreOfficeWorker::finishFieldsUpdate(const QString &failure) {
+  if (!m_fieldsUpdateIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_fieldsUpdateIntent;
+  QString error = failure;
+  bool refreshed = false;
+  if (m_document && error.isEmpty()) {
+    const int undoAfter = historyCount(false);
+    const int redoAfter = historyCount(true);
+    if (undoAfter == m_fieldsUpdateUndoBefore &&
+        redoAfter == m_fieldsUpdateRedoBefore) {
+      refreshed = true;
+    } else {
+      error =
+          "Field update changed native Undo/Redo history unexpectedly; unsaved state remains protected";
+    }
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Field-update document context disappeared; unsaved state remains protected";
+  }
+  m_fieldsUpdateDeadline->stop();
+  m_fieldsUpdateIntent = 0;
+  m_fieldsUpdateUndoBefore = m_fieldsUpdateRedoBefore = -1;
+  m_fieldsUpdateFinishQueued = false;
+  emit fieldsUpdateResult(epoch, intent, refreshed, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::removeTableOfContents(

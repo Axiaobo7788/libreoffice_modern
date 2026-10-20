@@ -35,7 +35,9 @@ public:
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0,
                bool validatedPageBreak = false,
                bool validatedAutomaticContent = false,
-               const QString &text = {}, int cursor = -1);
+               const QString &text = {}, int cursor = -1,
+               bool validatedFieldsUpdate = false);
+  void updateFields(quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void goToBookmark(const QString &name, quint64 catalogueGeneration,
@@ -336,6 +338,8 @@ signals:
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);
+  void fieldsUpdateResult(quint64 epoch, quint64 intent, bool refreshed,
+                          QString error);
   void tableOfContentsRemovalResult(quint64 epoch, quint64 intent,
                                     quint64 contextGeneration, bool removed,
                                     QString error);
@@ -663,6 +667,12 @@ private:
   QByteArray m_tableOfContentsUpdateParagraphBefore;
   bool m_tableOfContentsUpdateFinishQueued = false;
   QTimer *m_tableOfContentsUpdateDeadline = nullptr;
+  void finishFieldsUpdate(const QString &error = {});
+  quint64 m_fieldsUpdateIntent = 0;
+  int m_fieldsUpdateUndoBefore = -1;
+  int m_fieldsUpdateRedoBefore = -1;
+  bool m_fieldsUpdateFinishQueued = false;
+  QTimer *m_fieldsUpdateDeadline = nullptr;
   void finishTableOfContentsRemoval(const QString &error = {});
   quint64 m_tableOfContentsRemovalIntent = 0;
   quint64 m_tableOfContentsRemovalContextGeneration = 0;

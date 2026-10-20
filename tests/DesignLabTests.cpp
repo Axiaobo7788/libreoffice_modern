@@ -4861,6 +4861,141 @@ private slots:
       capture("classic-table-of-contents-update-readonly");
     }
   }
+  void classicFieldUpdateWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<int>("activation");
+    QTest::newRow("update-fields-menu-mouse") << QString("menu-mouse") << 0;
+    QTest::newRow("update-fields-menu-keyboard")
+        << QString("menu-keyboard") << 1;
+    QTest::newRow("update-fields-f9") << QString("shortcut") << 2;
+  }
+  void classicFieldUpdateWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(int, activation);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("field update validation.odt");
+    const auto source = temporary.path() + "/UI fields " + mode + ".odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("field-update-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QVERIFY(!session->dirty());
+
+    auto *action = commands->get("writer.updateFields");
+    QTRY_VERIFY(action && action->uno == ".uno:UpdateFields" &&
+                action->shortcut == "F9" && action->enabled &&
+                session->fieldsUpdateAvailable());
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fieldsUpdateFinished);
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openUpdateMenu = [&](QQuickItem *&entry) {
+      if (auto *top = findItem("classic-menu-8"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *tools = nullptr;
+        QTRY_VERIFY((tools = findItem(
+                         "classic-menu-entry-.uno:ToolsMenu")) &&
+                    tools->isVisible());
+        pressRenderedButton(tools);
+      }
+      auto *submenu = findCurrentEntry("classic-menu-entry-.uno:UpdateMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      entry = nullptr;
+      QTRY_VERIFY((entry = findCurrentEntry(
+                       "classic-menu-entry-writer.updateFields")) &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    if (activation != 2) {
+      openUpdateMenu(entry);
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Fields"));
+      capture("classic-field-update-" + mode);
+      if (activation == 1) {
+        auto *list = findItem("classicMenuEntries");
+        QVERIFY(list);
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(entry);
+      }
+    } else {
+      capture("classic-field-update-shortcut");
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_F9);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[1].toBool(),
+             qPrintable(finished.last()[2].toString()));
+    QCOMPARE(triggered.size(), 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.updateFields"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    if (activation == 0) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                                .dir().filePath("readonly field update.odt");
+      const auto readonlyBytes = bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      QTRY_VERIFY(!action->enabled && !session->fieldsUpdateAvailable());
+      openUpdateMenu(entry);
+      QVERIFY(!entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      auto *list = findItem("classicMenuEntries");
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-field-update-readonly");
+    }
+  }
   void classicTableOfContentsEditWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<bool>("keyboard");

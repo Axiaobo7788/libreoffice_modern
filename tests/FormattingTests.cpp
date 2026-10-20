@@ -8914,6 +8914,192 @@ private slots:
     session->close(true);
 #endif
   }
+  void fieldUpdateWorkflow() {
+    open("field update validation.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto *action = commands->get("writer.updateFields");
+    QVERIFY(action && action->uno == ".uno:UpdateFields" &&
+            action->shortcut == "F9" && !action->checkable &&
+            !action->requiresValue);
+    QTRY_VERIFY(session->fieldsUpdateAvailable() && action->enabled);
+    QVERIFY(!action->stateObserved && !action->checked &&
+            action->value.isEmpty());
+
+    session->command(".uno:UpdateFields");
+    QVERIFY(session->error().contains("typed Update Fields API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    QVERIFY(!session->updateFields(epoch - 1));
+    QVERIFY(!session->dirty());
+
+    // Seed exactly one ordinary edit so the update can prove it does not add
+    // another history entry. The fixture itself owns a stale cached reference.
+    session->command(".uno:GoToEndOfDoc");
+    barrier();
+    session->key(LOK_KEYEVENT_KEYINPUT, 'Z', 0);
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/fields-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+    };
+    const auto verify = [&](const QString &path, const QString &target,
+                            const QString &reference) {
+      QProcess oracle;
+      oracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_field_update.py"), path,
+           "--target", target, "--reference", reference});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    // The package is still untouched: opening plus one in-memory edit must not
+    // rewrite or auto-refresh its deliberately stale cached field.
+    verify(owned, QStringLiteral("NewTarget"), QStringLiteral("Old target"));
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fieldsUpdateFinished);
+    QVERIFY(commands->trigger("writer.updateFields"));
+    QVERIFY(session->fieldsUpdatePending() && !action->enabled);
+    QVERIFY(!session->updateFields(epoch));
+    QVERIFY(!commands->get("file.save")->enabled &&
+            !commands->get("file.saveAs")->enabled &&
+            !commands->get("file.exportPdf")->enabled &&
+            !commands->get("file.exportEpub")->enabled);
+    const auto rejectedSaveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), rejectedSaveCount + 1, 5000);
+    QVERIFY(!saved.last()[0].toBool() && session->fieldsUpdatePending());
+    session->command(".uno:Undo");
+    QVERIFY(session->error().contains("Wait for field update"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[1].toBool(),
+             qPrintable(finished.last()[2].toString()));
+    barrier();
+    QTRY_VERIFY(!session->fieldsUpdatePending() && session->dirty() &&
+                !session->dirtyStateUnknown());
+    savePhase("updated");
+    const auto updated = work.path() + "/fields-updated.odt";
+    verify(updated, QStringLiteral("NewTarget"), QStringLiteral("NewTarget"));
+
+    // Update Fields itself must not consume an Undo entry. The only Undo is
+    // the controlled trailing character; refreshing preserves the native stack.
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                commands->get("edit.redo")->enabled);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    savePhase("undone");
+    const auto undone = work.path() + "/fields-undone.odt";
+    verify(undone, QStringLiteral("NewTarget"), QStringLiteral("NewTarget"));
+
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    savePhase("redone");
+    const auto redone = work.path() + "/fields-redone.odt";
+    verify(redone, QStringLiteral("NewTarget"), QStringLiteral("NewTarget"));
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/fields-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    verify(reopened, QStringLiteral("NewTarget"), QStringLiteral("NewTarget"));
+
+    const auto readonly =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("readonly field update.odt");
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY(!session->fieldsUpdateAvailable() && !action->enabled);
+    QVERIFY(!session->updateFields(session->documentEpoch()));
+    session->command(".uno:UpdateFields");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QCOMPARE(bytes(readonly), readonlyBytes);
+  }
+  void fieldUpdateCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("field update validation.odt");
+    QTRY_VERIFY(session->fieldsUpdateAvailable());
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fieldsUpdateFinished);
+    QVERIFY(session->updateFields(session->documentEpoch()));
+    QVERIFY(session->fieldsUpdatePending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[1].toBool() &&
+            !finished.last()[2].toString().isEmpty());
+    QVERIFY(!session->fieldsUpdatePending() &&
+            !session->fieldsUpdateAvailable());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    unchanged.close();
+    const auto recovered = work.path() + "/field update recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->fieldsUpdateAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void fieldUpdateLateResult() {
+#ifdef Q_OS_UNIX
+    open("field update validation.odt");
+    QTRY_VERIFY(session->fieldsUpdateAvailable());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::fieldsUpdateFinished);
+    QVERIFY(session->updateFields(session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 18000);
+    QVERIFY(!finished.last()[1].toBool() &&
+            finished.last()[2].toString().contains("timed out"));
+    QVERIFY(session->dirty() && session->dirtyStateUnknown() &&
+            !session->fieldsUpdateAvailable());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+    QTest::qWait(2500);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->dirty() && !session->fieldsUpdateAvailable());
+    QSignalSpy protectedClose(session.get(),
+                              &lm::DocumentSession::protectedAction);
+    session->close();
+    QCOMPARE(protectedClose.size(), 1);
+    session->close(true);
+#endif
+  }
   void tableOfContentsEditWorkflow() {
     open("table of contents validation.odt");
     QTRY_VERIFY(session->tableOfContentsAvailable());

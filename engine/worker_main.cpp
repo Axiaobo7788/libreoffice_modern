@@ -384,6 +384,14 @@ int main(int argc, char **argv) {
                 {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::fieldsUpdateResult, &app,
+        [&](quint64 e, quint64 intent, bool refreshed,
+            const QString &error) {
+          send(lm::Message::FieldsUpdateResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"refreshed", refreshed}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::tableOfContentsRemovalResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation, bool removed,
             const QString &error) {
@@ -701,7 +709,9 @@ int main(int argc, char **argv) {
                                 data.value("intent").toULongLong(),
                                 data.value("validatedPageBreak").toBool(),
                                 data.value("validatedAutomaticContent").toBool(),
-                                data.value("text").toString(), data.value("cursor", -1).toInt());
+                                data.value("text").toString(),
+                                data.value("cursor", -1).toInt(),
+                                data.value("validatedFieldsUpdate").toBool());
                 break;
               case Message::GoToPage:
                 worker->goToPage(data.value("page").toInt(), data.value("text").toString(),
