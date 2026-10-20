@@ -8999,6 +8999,262 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void tableCaptionWorkflow() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+End: controlled collapsed insertion cursor.
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableCaptionFinished);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertTable(2, 2, session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableCaptionAvailable(), 10000);
+    auto *action = commands->get("writer.insertTableCaption");
+    QVERIFY(action && action->uno == ".uno:InsertCaptionDialog" &&
+            !action->checkable && !action->requiresValue && action->enabled);
+
+    const auto savePhase = [&](const QString &phase, QStringList &snapshots) {
+      const auto before = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), before + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = work.path() + "/table-caption-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, path));
+      snapshots.append(path);
+    };
+    QStringList snapshots;
+    savePhase("baseline", snapshots);
+
+    session->command(".uno:InsertCaptionDialog");
+    QVERIFY(session->tableCaptionError().contains("typed table-caption API"));
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto tableGeneration = session->tableContextGeneration();
+    QVERIFY(tableGeneration > 0);
+    QVERIFY(!session->insertTableCaption("", epoch, generation,
+                                         tableGeneration));
+    QVERIFY(!session->insertTableCaption(QString(257, 'x'), epoch, generation,
+                                         tableGeneration));
+    QVERIFY(!session->insertTableCaption("two\nlines", epoch, generation,
+                                         tableGeneration));
+    QVERIFY(!session->insertTableCaption("stale epoch", epoch - 1,
+                                         generation, tableGeneration));
+    QVERIFY(!session->insertTableCaption("stale text", epoch,
+                                         generation - 1, tableGeneration));
+    QVERIFY(!session->insertTableCaption("stale table", epoch, generation,
+                                         tableGeneration - 1));
+    QVERIFY(!session->dirty());
+
+    key(1282); // Move to the next real cell and invalidate both contexts.
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->tableContextGeneration() != tableGeneration, 10000);
+    QVERIFY(!session->insertTableCaption(
+        "stale cell", session->documentEpoch(),
+        session->textContextGeneration(), tableGeneration));
+    QVERIFY(!session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableCaptionAvailable(), 10000);
+
+    const QString caption = QStringLiteral("Example caption 中文");
+    const auto requestEpoch = session->documentEpoch();
+    const auto requestGeneration = session->textContextGeneration();
+    const auto requestTableGeneration = session->tableContextGeneration();
+    QVERIFY(session->insertTableCaption(caption, requestEpoch,
+                                         requestGeneration,
+                                         requestTableGeneration));
+    QVERIFY(session->tableCaptionPending() && session->dirty());
+    QVERIFY(!session->insertTableCaption(caption, requestEpoch,
+                                          requestGeneration,
+                                          requestTableGeneration));
+    QVERIFY(!action->enabled);
+    const auto saveWhilePending = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveWhilePending + 1, 3000);
+    QVERIFY(!saved.last()[0].toBool());
+    session->command(".uno:Undo");
+    QVERIFY(session->tableCaptionError().contains("finish"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QCOMPARE(finished.last()[0].toULongLong(), requestEpoch);
+    QCOMPARE(finished.last()[1].toULongLong(), requestGeneration);
+    QCOMPARE(finished.last()[2].toULongLong(), requestTableGeneration);
+    QCOMPARE(finished.last()[3].toString(), caption);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    barrier();
+    QVERIFY(!session->tableCaptionPending() && session->dirty() &&
+            !session->dirtyStateUnknown());
+    savePhase("applied", snapshots);
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QVERIFY(session->dirty());
+    savePhase("undone", snapshots);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QVERIFY(session->dirty());
+    savePhase("redone", snapshots);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/table-caption-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+    snapshots.append(reopened);
+
+    QProcess oracle;
+    QStringList oracleArguments{
+        QStringLiteral(LM_TEST_SCRIPTS "/verify_table_caption.py")};
+    oracleArguments.append(snapshots);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), oracleArguments);
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+
+    const auto readonly = work.path() + "/table-caption-readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", snapshots.first(), readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    QFile readonlyFile(readonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    emit session->commandState(".uno:InsertCaptionDialog", "enabled");
+    QVERIFY(!session->tableCaptionAvailable() && !action->enabled);
+    QVERIFY(!session->insertTableCaption(
+        "readonly", session->documentEpoch(),
+        session->textContextGeneration(), session->tableContextGeneration()));
+    session->command(".uno:InsertCaptionDialog");
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void tableCaptionCrashRecovery() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertTable(1, 1, session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+    session->paste("A1 recovery anchor");
+    barrier();
+    QTRY_COMPARE(session->surroundingText(),
+                 QStringLiteral("A1 recovery anchor"));
+    QTRY_VERIFY(session->tableCaptionAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+#ifdef Q_OS_UNIX
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableCaptionFinished);
+    QVERIFY(session->insertTableCaption(
+        "Crash caption", session->documentEpoch(),
+        session->textContextGeneration(), session->tableContextGeneration()));
+    QVERIFY(session->tableCaptionPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0); resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool() &&
+            !finished.last()[5].toString().isEmpty());
+    QVERIFY(!session->tableCaptionPending() &&
+            !session->tableCaptionAvailable() && session->dirty());
+    QFile unchanged(owned); QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes); unchanged.close();
+    const auto recovered = work.path() + "/table-caption-recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+    key(1028);
+    key(1029 | 0x1000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                              QStringLiteral("A1 recovery anchor"), 10000);
+    key(1028); // Collapse the real selection at the start of that cell.
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableCaptionAvailable(), 10000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void tableCaptionLateResult() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto from = results.size();
+    QVERIFY(session->insertTable(1, 1, session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+    barrier(); QTRY_VERIFY(session->tableCaptionAvailable());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save(); QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+#ifdef Q_OS_UNIX
+    QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll(); source.close();
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableCaptionFinished);
+    QVERIFY(session->insertTableCaption(
+        "Late caption", session->documentEpoch(),
+        session->textContextGeneration(), session->tableContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 19000);
+    QVERIFY(!finished.last()[4].toBool() &&
+            finished.last()[5].toString().contains("timed out"));
+    QVERIFY(!session->ready() && session->recoveryRequired() &&
+            session->dirty() && !session->tableCaptionPending());
+    QVERIFY(::kill(pid, SIGCONT) == 0); resume.dismiss();
+    QTest::qWait(3000);
+    QCOMPARE(finished.size(), 1); // Late native result stays fenced.
+    QVERIFY(!session->ready() && session->recoveryRequired() &&
+            session->dirty());
+    QFile unchanged(owned); QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), sourceBytes);
+    session->close(true);
+#endif
+  }
   void tableOfContentsWorkflow() {
     open("table of contents validation.odt");
     auto *action = commands->get("writer.insertTableOfContents");

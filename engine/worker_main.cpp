@@ -486,6 +486,17 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"inserted", inserted}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::tableCaptionResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  quint64 tableGeneration, const QString &caption,
+                  bool inserted, const QString &error) {
+          send(lm::Message::TableCaptionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"tableGeneration", QVariant::fromValue(tableGeneration)},
+                {"caption", caption}, {"inserted", inserted},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::formulaObjectResult,
         &app, [&](quint64 e, quint64 intent, quint64 generation,
                   bool inserted, const QString &error) {
@@ -1043,6 +1054,16 @@ int main(int argc, char **argv) {
                 worker->insertTableOfContents(
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertTableCaption:
+                worker->insertTableCaption(
+                    data.value("caption").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("row").toInt(), data.value("column").toInt(),
+                    data.value("rows").toInt(), data.value("columns").toInt(),
+                    data.value("generation").toULongLong(),
+                    data.value("tableGeneration").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertFormulaObject:

@@ -81,6 +81,11 @@ public:
   void insertTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void insertTableCaption(const QString &caption, const QString &expectedText,
+                          int cursor, int row, int column, int rows,
+                          int columns, quint64 contextGeneration,
+                          quint64 tableContextGeneration, quint64 epoch,
+                          quint64 intent);
   void updateTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
@@ -341,6 +346,10 @@ signals:
   void tableOfContentsResult(quint64 epoch, quint64 intent,
                              quint64 contextGeneration, bool inserted,
                              QString error);
+  void tableCaptionResult(quint64 epoch, quint64 intent,
+                          quint64 contextGeneration,
+                          quint64 tableContextGeneration, QString caption,
+                          bool inserted, QString error);
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);

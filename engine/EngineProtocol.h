@@ -153,6 +153,8 @@ enum class Message : quint16 {
   LiteralFindAll,
   LiteralFindAllResult,
   FieldsUpdateResult,
+  InsertTableCaption,
+  TableCaptionResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

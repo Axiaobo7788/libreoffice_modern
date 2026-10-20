@@ -1737,6 +1737,196 @@ private slots:
     const auto ro=temporary.path()+"/readonly Table UI.odt";QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),ro));const auto roBytes=bytes(ro);session->open(QUrl::fromLocalFile(ro));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !action->enabled && !tool->isEnabled());emit session->commandState(".uno:InsertTable","enabled");QVERIFY(!action->enabled && !commands->trigger("writer.insertTable"));QVERIFY(!session->dirty());QCOMPARE(bytes(ro),roBytes);capture("classic-table-readonly");
   }
+  void classicTableCaptionWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/caption UI source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::tableCaptionFinished);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object().value("commandName") == name)
+          return true;
+      return false;
+    };
+    auto *dialog = window->findChild<QObject *>("tableCaptionDialog");
+    auto *document = findItem("documentView");
+    QVERIFY(dialog && document);
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed()) capture("table-caption-ui-failure");
+      QMetaObject::invokeMethod(dialog, "close");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      QCoreApplication::processEvents();
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText() ==
+                    QStringLiteral("Beta 字体测试。") &&
+                session->cursorPosition() == session->surroundingText().size() &&
+                session->tableInsertionAvailable());
+    auto from = results.size();
+    QVERIFY(session->insertTable(2, 2, session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableCaptionAvailable(), 10000);
+    auto *action = commands->get("writer.insertTableCaption");
+    QVERIFY(action && action->enabled &&
+            action->uno == ".uno:InsertCaptionDialog");
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto baseline = temporary.path() + "/caption UI baseline.odt";
+    QVERIFY(QFile::copy(source, baseline));
+
+    const auto openInsert = [&] {
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *insert = nullptr;
+        QTRY_VERIFY((insert = findItem("classic-menu-entry-.uno:InsertMenu")) &&
+                    insert->isVisible());
+        pressRenderedButton(insert);
+      }
+    };
+    openInsert();
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    QQuickItem *entry = nullptr;
+    for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+      list->setProperty("currentIndex", i);
+      QCoreApplication::processEvents();
+      auto *candidate = list->property("currentItem").value<QQuickItem *>();
+      if (candidate && candidate->objectName() ==
+                           "classic-menu-entry-writer.insertTableCaption")
+        entry = candidate;
+    }
+    QTRY_VERIFY(entry && entry->isVisible() && entry->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    QCoreApplication::processEvents();
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertTableCaption")) &&
+                entry->isVisible());
+    capture("classic-table-caption-official-menu");
+    const auto visibleEntry =
+        entry->mapRectToItem(list, entry->boundingRect())
+            .intersected(list->boundingRect());
+    QVERIFY(visibleEntry.width() > 0 &&
+            visibleEntry.height() >= entry->height() - 1.0);
+    QSignalSpy entryClicks(entry, SIGNAL(clicked()));
+    QTest::mouseClick(window, Qt::LeftButton, {},
+                      list->mapToScene(visibleEntry.center()).toPoint());
+    QTRY_COMPARE(entryClicks.size(), 1); // Real mouse activation.
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *text = findItem("tableCaptionText");
+    auto *accept = findItem("tableCaptionAccept");
+    auto *cancel = findItem("tableCaptionCancel");
+    QVERIFY(text && accept && cancel);
+    QTRY_VERIFY(text->hasActiveFocus());
+    QVERIFY(!accept->isEnabled());
+    auto *textA11y = QAccessible::queryAccessibleInterface(text);
+    auto *acceptA11y = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(textA11y && acceptA11y);
+    QCOMPARE(textA11y->text(QAccessible::Name),
+             QString("Table caption text"));
+    QVERIFY(textA11y->text(QAccessible::Description).contains("above"));
+    QCOMPARE(acceptA11y->text(QAccessible::Name),
+             QString("Insert table caption"));
+    pressRenderedButton(cancel);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    // Runtime translation updates the already-instantiated dialog and its
+    // accessibility strings without changing the Writer document language.
+    configure(0, 1, false, false, "zh");
+    QVERIFY(commands->trigger("writer.insertTableCaption"));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_COMPARE(dialog->property("title").toString(), QString("题注"));
+    QTRY_COMPARE(textA11y->text(QAccessible::Name), QString("表格题注文本"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    configure(0, 1, false, false, "en");
+    QTRY_VERIFY(action->enabled);
+
+    // Keyboard traversal of the same original Insert menu must reach the
+    // typed entry, then Return in the field must submit the real workflow.
+    openInsert();
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    bool reached = false;
+    for (int i = 0; i < list->property("count").toInt(); ++i) {
+      auto *current = list->property("currentItem").value<QQuickItem *>();
+      if (current && current->objectName() ==
+                         "classic-menu-entry-writer.insertTableCaption") {
+        reached = true;
+        break;
+      }
+      QTest::keyClick(window, Qt::Key_Down);
+    }
+    QVERIFY(reached);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                text->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("Example caption 中文");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(text->property("text").toString(),
+                 QString("Example caption 中文"));
+    QTRY_VERIFY(accept->isEnabled());
+    capture("classic-table-caption-dialog");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(), 0, 10000);
+    capture("classic-table-caption-applied");
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    const auto readonly = temporary.path() + "/caption UI readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", baseline, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openInsert();
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertTableCaption")) &&
+                entry->isVisible());
+    QVERIFY(!entry->isEnabled() && !action->enabled);
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    QCoreApplication::processEvents();
+    pressRenderedButton(entry);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-table-caption-readonly");
+  }
   void classicTableStructureWorkflow_data() {
     QTest::addColumn<QString>("mode");QTest::addColumn<QString>("id");QTest::addColumn<int>("activation");
     QTest::newRow("rows-before") << QString("rows-before") << QString("writer.tableRowsBefore") << 0;

@@ -79,6 +79,11 @@ public:
   void insertTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void insertTableCaption(const QString &caption, const QString &expectedText,
+                          int cursor, int row, int column, int rows,
+                          int columns, quint64 contextGeneration,
+                          quint64 tableContextGeneration, quint64 epoch,
+                          quint64 intent);
   void updateTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
@@ -337,6 +342,10 @@ signals:
   void tableOfContentsResult(quint64 epoch, quint64 intent,
                              quint64 contextGeneration, bool inserted,
                              QString error);
+  void tableCaptionResult(quint64 epoch, quint64 intent,
+                          quint64 contextGeneration,
+                          quint64 tableContextGeneration, QString caption,
+                          bool inserted, QString error);
   void tableOfContentsUpdateResult(quint64 epoch, quint64 intent,
                                    quint64 contextGeneration, bool updated,
                                    QString error);
@@ -656,6 +665,23 @@ private:
   bool m_tableOfContentsDialogClosed = false;
   bool m_tableOfContentsFinishQueued = false;
   QTimer *m_tableOfContentsDeadline = nullptr;
+  void finishTableCaption(const QString &error = {});
+  void cancelTableCaptionDialog();
+  bool m_tableCaptionEnabled = false;
+  QString m_tableCaptionText;
+  quint64 m_tableCaptionIntent = 0;
+  quint64 m_tableCaptionContextGeneration = 0;
+  quint64 m_tableCaptionTableContextGeneration = 0;
+  quint64 m_tableCaptionWindowId = 0;
+  int m_tableCaptionUndoBefore = -1;
+  int m_tableCaptionRedoBefore = -1;
+  int m_tableCaptionCursorBefore = -1;
+  int m_tableCaptionSelectionBefore = -1;
+  QByteArray m_tableCaptionParagraphBefore;
+  bool m_tableCaptionResponseSent = false;
+  bool m_tableCaptionDialogClosed = false;
+  bool m_tableCaptionFinishQueued = false;
+  QTimer *m_tableCaptionDeadline = nullptr;
   void finishTableOfContentsUpdate(const QString &error = {});
   QString tableOfContentsUpdateContextError(const QString &expected,
                                             int cursor,

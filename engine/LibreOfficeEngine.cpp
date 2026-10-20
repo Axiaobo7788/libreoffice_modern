@@ -1129,6 +1129,27 @@ void LibreOfficeEngine::insertTableOfContents(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertTableCaption(
+    const QString &caption, const QString &expectedText, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 tableContextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Table-caption insertion rejected before mutation: stale document");
+    emit tableCaptionResult(epoch, intent, contextGeneration,
+                            tableContextGeneration, caption, false,
+                            "The document changed before caption insertion");
+    return;
+  }
+  send(Message::InsertTableCaption,
+       {{"caption", caption}, {"text", expectedText}, {"cursor", cursor},
+        {"row", row}, {"column", column}, {"rows", rows},
+        {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertFormulaObject(
     const QString &expectedText, int cursor, quint64 contextGeneration,
     quint64 epoch, quint64 intent) {
@@ -1816,6 +1837,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                p.value("generation").toULongLong(),
                                p.value("inserted").toBool(),
                                p.value("error").toString());
+    break;
+  case Message::TableCaptionResult:
+    emit tableCaptionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("tableGeneration").toULongLong(),
+        p.value("caption").toString(), p.value("inserted").toBool(),
+        p.value("error").toString());
     break;
   case Message::FormulaObjectResult:
     emit formulaObjectResult(epoch, p.value("intent").toULongLong(),

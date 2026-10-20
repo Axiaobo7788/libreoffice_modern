@@ -40,6 +40,23 @@ namespace lm {
 namespace {
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
 
+bool validTableCaption(const QString &caption) {
+  if (caption.isEmpty() || caption.size() > 256)
+    return false;
+  for (qsizetype i = 0; i < caption.size(); ++i) {
+    const auto character = caption.at(i);
+    if (character.category() == QChar::Other_Control ||
+        character == QChar::LineSeparator ||
+        character == QChar::ParagraphSeparator ||
+        (character.isHighSurrogate() &&
+         (i + 1 >= caption.size() ||
+          !caption.at(++i).isLowSurrogate())) ||
+        character.isLowSurrogate())
+      return false;
+  }
+  return true;
+}
+
 QString boundedTextSelectionIdentity(_LibreOfficeKitDocument *document,
                                      QByteArray *sha256, int *utf8Bytes) {
   if (!document ||
@@ -487,6 +504,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     cancelTableOfContentsDialog();
     finishTableOfContents(
         "Table-of-contents insertion timed out; unsaved state remains protected");
+  });
+  m_tableCaptionDeadline = new QTimer(this);
+  m_tableCaptionDeadline->setSingleShot(true);
+  connect(m_tableCaptionDeadline, &QTimer::timeout, this, [this] {
+    cancelTableCaptionDialog();
+    finishTableCaption(
+        "Table-caption insertion timed out; unsaved state remains protected");
   });
   m_tableOfContentsUpdateDeadline = new QTimer(this);
   m_tableOfContentsUpdateDeadline->setSingleShot(true);
@@ -1811,6 +1835,105 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_tableCaptionIntent) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (object.value("dialogid") == "InsertCaptionDialog" &&
+        object.value("jsontype") == "dialog" &&
+        !c->engine->m_tableCaptionResponseSent) {
+      const auto windowId = object.value("id").toVariant().toULongLong();
+      bool okResponse = false, cancelResponse = false;
+      for (const auto value : object.value("responses").toArray()) {
+        const auto response = value.toObject();
+        okResponse |= response.value("id") == "ok" &&
+            response.value("response").toInt() == 1;
+        cancelResponse |= response.value("id") == "cancel" &&
+            response.value("response").toInt() == 0;
+      }
+      const auto caption = findDialogControl(object, "caption_edit", "edit");
+      const auto category = findDialogControl(object, "category", "combobox");
+      const auto numbering = findDialogControl(object, "numbering", "listbox");
+      const auto position = findDialogControl(object, "position", "listbox");
+      const bool contract = windowId && okResponse && cancelResponse &&
+          caption.value("enabled") == true &&
+          category.value("enabled") == true &&
+          category.value("text") == "Table" &&
+          category.value("selectedEntries").toArray() == QJsonArray{"2"} &&
+          numbering.value("enabled") == true &&
+          numbering.value("selectedEntries").toArray() == QJsonArray{"6"} &&
+          position.value("enabled") == true &&
+          position.value("selectedEntries").toArray() == QJsonArray{"0"} &&
+          c->engine->m_document &&
+          LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
+                                      sendDialogEvent);
+      if (!contract) {
+        if (!c->engine->m_tableCaptionFinishQueued) {
+          c->engine->m_tableCaptionWindowId = windowId;
+          c->engine->m_tableCaptionFinishQueued = true;
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               intent = c->engine->m_tableCaptionIntent] {
+                worker->enqueue([worker, epoch, intent] {
+                  if (worker->m_epoch != epoch ||
+                      worker->m_tableCaptionIntent != intent)
+                    return;
+                  worker->cancelTableCaptionDialog();
+                  worker->finishTableCaption(
+                      "LibreOffice returned an unsupported table-caption dialog contract");
+                });
+              });
+        }
+      } else {
+        c->engine->m_tableCaptionWindowId = windowId;
+        c->engine->m_tableCaptionResponseSent = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableCaptionIntent, windowId] {
+              worker->enqueue([worker, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch ||
+                    worker->m_tableCaptionIntent != intent ||
+                    worker->m_tableCaptionWindowId != windowId ||
+                    !worker->m_document)
+                  return;
+                const QByteArray captionArguments =
+                    QJsonDocument(QJsonObject{
+                        {"id", "caption_edit"}, {"type", "edit"},
+                        {"cmd", "change"},
+                        {"data", worker->m_tableCaptionText}})
+                        .toJson(QJsonDocument::Compact);
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    captionArguments.constData());
+                const QByteArray okArguments =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId,
+                    okArguments.constData());
+              });
+            });
+      }
+    } else if (!c->engine->m_tableCaptionFinishQueued &&
+               object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   c->engine->m_tableCaptionWindowId &&
+               c->engine->m_tableCaptionResponseSent) {
+      c->engine->m_tableCaptionDialogClosed = true;
+      c->engine->m_tableCaptionFinishQueued = true;
+      QMetaObject::invokeMethod(
+          c->engine,
+          [worker = c->engine, epoch = c->epoch,
+           intent = c->engine->m_tableCaptionIntent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_tableCaptionIntent == intent)
+                worker->finishTableCaption();
+            });
+          });
+    }
+  }
   if (type == LOK_CALLBACK_JSDIALOG &&
       c->engine->m_tableOfContentsEditIntent) {
     const auto object = QJsonDocument::fromJson(
@@ -2567,6 +2690,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     if (split > 0 && uno == ".uno:InsertMultiIndex")
       c->engine->m_tableOfContentsEnabled =
           bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertCaptionDialog")
+      c->engine->m_tableCaptionEnabled =
+          bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:UpdateCurIndex")
       c->engine->m_tableOfContentsUpdateEnabled =
           bytes.mid(split + 1) == "enabled";
@@ -3068,6 +3194,7 @@ void LibreOfficeWorker::close() {
   // The bounded TOC adapter owns an asynchronous native dialog. Close it
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
+  cancelTableCaptionDialog();
   cancelTableOfContentsEditDialog();
   cancelSectionRenameDialog();
   cancelSectionRemovalDialog();
@@ -3265,6 +3392,17 @@ void LibreOfficeWorker::close() {
   m_tableOfContentsParagraphBefore.clear();
   m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
       m_tableOfContentsFinishQueued = false;
+  m_tableCaptionDeadline->stop();
+  m_tableCaptionEnabled = false;
+  m_tableCaptionText.clear();
+  m_tableCaptionIntent = m_tableCaptionContextGeneration =
+      m_tableCaptionTableContextGeneration = 0;
+  m_tableCaptionWindowId = 0;
+  m_tableCaptionUndoBefore = m_tableCaptionRedoBefore =
+      m_tableCaptionCursorBefore = m_tableCaptionSelectionBefore = -1;
+  m_tableCaptionParagraphBefore.clear();
+  m_tableCaptionResponseSent = m_tableCaptionDialogClosed =
+      m_tableCaptionFinishQueued = false;
   m_tableOfContentsUpdateDeadline->stop();
   m_tableOfContentsUpdateEnabled = false;
   m_tableOfContentsUpdateIntent =
@@ -3927,6 +4065,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_fieldsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_tableCaptionIntent ||
       m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
@@ -4282,6 +4421,7 @@ void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
       m_sectionState->removalIntent || m_sectionState->intent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_tableCaptionIntent ||
       m_formulaObjectIntent || m_insertDocumentIntent) {
     reject("Section rename is unavailable in the current native context");
     return;
@@ -4353,6 +4493,7 @@ void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
       m_sectionState->renameIntent || m_sectionState->intent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_tableCaptionIntent ||
       m_formulaObjectIntent || m_insertDocumentIntent) {
     reject("Section removal is unavailable in the current native context");
     return;
@@ -5266,7 +5407,8 @@ void LibreOfficeWorker::insertTableOfContents(
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
-      m_tableOfContentsEditIntent || m_bookmarkState->navigationTicket) {
+      m_tableOfContentsEditIntent || m_tableCaptionIntent ||
+      m_bookmarkState->navigationTicket) {
     reject(
         "Table-of-contents insertion is unavailable in the current native context");
     return;
@@ -5349,6 +5491,124 @@ void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
   emit tableOfContentsResult(epoch, intent, generation, inserted, error);
   refreshTextContext();
 }
+void LibreOfficeWorker::insertTableCaption(
+    const QString &caption, const QString &expectedText, int cursor, int row,
+    int column, int rows, int columns, quint64 contextGeneration,
+    quint64 tableContextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Table-caption insertion rejected before mutation");
+    emit tableCaptionResult(epoch, intent, contextGeneration,
+                            tableContextGeneration, caption, false, reason);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !intent || !contextGeneration ||
+      !tableContextGeneration || !validTableCaption(caption) ||
+      !m_tableCaptionEnabled || !m_imageViewWritable ||
+      m_tableCaptionIntent || bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+    reject("Caption insertion is unavailable in the current native table context");
+    return;
+  }
+  if (const auto error = insertionContextError(expectedText, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  if (tableContextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      row >= rows || column >= columns) {
+    reject("The table cell changed before caption insertion");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Caption insertion requires observable document history");
+    return;
+  }
+  m_tableCaptionText = caption;
+  m_tableCaptionIntent = intent;
+  m_tableCaptionContextGeneration = contextGeneration;
+  m_tableCaptionTableContextGeneration = tableContextGeneration;
+  m_tableCaptionUndoBefore = undoBefore;
+  m_tableCaptionRedoBefore = redoBefore;
+  m_tableCaptionParagraphBefore = paragraphSnapshot();
+  m_tableCaptionCursorBefore =
+      document->pClass->getA11yCaretPosition(document);
+  m_tableCaptionSelectionBefore = document->pClass->getSelectionType(document);
+  m_tableCaptionWindowId = 0;
+  m_tableCaptionResponseSent = false;
+  m_tableCaptionDialogClosed = false;
+  m_tableCaptionFinishQueued = false;
+  m_tableCaptionDeadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(
+      document, ".uno:InsertCaptionDialog", nullptr, true);
+}
+void LibreOfficeWorker::cancelTableCaptionDialog() {
+  if (!m_document || !m_tableCaptionWindowId ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray arguments =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(
+      m_document.get(), m_tableCaptionWindowId, arguments.constData());
+}
+void LibreOfficeWorker::finishTableCaption(const QString &failure) {
+  if (!m_tableCaptionIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableCaptionIntent;
+  const auto generation = m_tableCaptionContextGeneration;
+  const auto tableGeneration = m_tableCaptionTableContextGeneration;
+  const auto caption = m_tableCaptionText;
+  QString error = failure;
+  const bool inserted = m_document && m_tableCaptionResponseSent &&
+      m_tableCaptionDialogClosed && m_tableCaptionUndoBefore >= 0 &&
+      historyCount(false) == m_tableCaptionUndoBefore + 1 &&
+      historyCount(true) == 0;
+  if (inserted) {
+    error.clear();
+  } else if (!m_document && error.isEmpty()) {
+    error =
+        "Table-caption document context disappeared; unsaved state remains protected";
+  } else if (m_document) {
+    const bool unchanged = !m_tableCaptionResponseSent &&
+        historyCount(false) == m_tableCaptionUndoBefore &&
+        historyCount(true) == m_tableCaptionRedoBefore &&
+        paragraphSnapshot() == m_tableCaptionParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_tableCaptionCursorBefore &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_tableCaptionSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(
+          epoch, intent,
+          "LibreOffice rejected table-caption insertion without changing the document");
+      if (error.isEmpty())
+        error = "LibreOffice rejected table-caption insertion";
+    } else {
+      error =
+          "LibreOffice did not confirm table-caption insertion; unsaved state remains protected";
+    }
+  }
+  m_tableCaptionDeadline->stop();
+  m_tableCaptionText.clear();
+  m_tableCaptionIntent = m_tableCaptionContextGeneration =
+      m_tableCaptionTableContextGeneration = 0;
+  m_tableCaptionWindowId = 0;
+  m_tableCaptionUndoBefore = m_tableCaptionRedoBefore =
+      m_tableCaptionCursorBefore = m_tableCaptionSelectionBefore = -1;
+  m_tableCaptionParagraphBefore.clear();
+  m_tableCaptionResponseSent = m_tableCaptionDialogClosed =
+      m_tableCaptionFinishQueued = false;
+  emit tableCaptionResult(epoch, intent, generation, tableGeneration, caption,
+                          inserted, error);
+  refreshTextContext();
+}
 QString LibreOfficeWorker::tableOfContentsUpdateContextError(
     const QString &expected, int cursor, quint64 epoch) const {
   const auto error = insertionContextError(expected, cursor, epoch);
@@ -5371,6 +5631,7 @@ void LibreOfficeWorker::updateTableOfContents(
   if (!contextGeneration || !m_imageViewWritable ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
+      m_tableCaptionIntent ||
       m_formulaObjectIntent || m_specialCharacterIntent || m_textCaseIntent ||
       m_bookmarkState->navigationTicket) {
     reject(
@@ -5508,6 +5769,7 @@ void LibreOfficeWorker::removeTableOfContents(
   if (!contextGeneration || !m_imageViewWritable ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsEditIntent || m_tableOfContentsIntent ||
+      m_tableCaptionIntent ||
       m_formulaObjectIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
       m_bookmarkState->navigationTicket) {
@@ -5592,7 +5854,7 @@ void LibreOfficeWorker::editTableOfContents(
   if (!contextGeneration || title.isEmpty() || title.size() > 256 ||
       !m_imageViewWritable || m_tableOfContentsEditIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
-      m_tableOfContentsIntent || m_formulaObjectIntent ||
+      m_tableOfContentsIntent || m_tableCaptionIntent || m_formulaObjectIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
       m_bookmarkState->navigationTicket) {
     reject(
@@ -5695,6 +5957,7 @@ void LibreOfficeWorker::insertFormulaObject(
   if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
+      m_tableCaptionIntent ||
       m_specialCharacterIntent || m_textCaseIntent ||
       m_bookmarkState->navigationTicket) {
     reject("Formula Object insertion is unavailable in the current native context");

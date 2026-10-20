@@ -578,6 +578,33 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit tableOfContentsFinished(epoch, generation, false,
                                  m_tableOfContentsError);
   });
+  m_tableCaptionDeadline = new QTimer(this);
+  m_tableCaptionDeadline->setSingleShot(true);
+  connect(m_tableCaptionDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingTableCaptionIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingTableCaptionContextGeneration;
+    const auto tableGeneration =
+        m_pendingTableCaptionTableContextGeneration;
+    const auto caption = m_pendingTableCaptionText;
+    m_pendingTableCaptionIntent = m_pendingTableCaptionContextGeneration =
+        m_pendingTableCaptionTableContextGeneration = 0;
+    m_pendingTableCaptionText.clear();
+    m_tableCaptionBlocked = true;
+    m_tableCaptionError = m_error = tr(
+        "Caption insertion timed out; reopen before retrying. Unsaved state remains protected");
+    // A late native dialog response could still mutate the helper document.
+    // Fence this epoch and retain the unresolved edit guard until an explicit
+    // reopen replaces the helper; never accept a late result as current state.
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit tableCaptionFinished(epoch, generation, tableGeneration, caption,
+                              false, m_tableCaptionError);
+  });
   m_tableOfContentsUpdateDeadline = new QTimer(this);
   m_tableOfContentsUpdateDeadline->setSingleShot(true);
   connect(m_tableOfContentsUpdateDeadline, &QTimer::timeout, this, [this] {
@@ -1371,6 +1398,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsContextGeneration = 0;
             m_tableOfContentsBlocked = true;
             m_tableOfContentsError = error;
+            const auto tableCaptionIntent = m_pendingTableCaptionIntent;
+            const auto tableCaptionGeneration =
+                m_pendingTableCaptionContextGeneration;
+            const auto tableCaptionTableGeneration =
+                m_pendingTableCaptionTableContextGeneration;
+            const auto tableCaptionText = m_pendingTableCaptionText;
+            m_tableCaptionDeadline->stop();
+            m_tableCaptionEnabled = false;
+            m_pendingTableCaptionIntent =
+                m_pendingTableCaptionContextGeneration =
+                    m_pendingTableCaptionTableContextGeneration = 0;
+            m_pendingTableCaptionText.clear();
+            m_tableCaptionBlocked = true;
+            m_tableCaptionError = error;
             const auto tableOfContentsUpdateIntent =
                 m_pendingTableOfContentsUpdateIntent;
             const auto tableOfContentsUpdateGeneration =
@@ -1739,6 +1780,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsIntent)
               emit tableOfContentsFinished(epoch, tableOfContentsGeneration,
                                             false, error);
+            if (tableCaptionIntent)
+              emit tableCaptionFinished(
+                  epoch, tableCaptionGeneration,
+                  tableCaptionTableGeneration, tableCaptionText, false,
+                  error);
             if (tableOfContentsUpdateIntent)
               emit tableOfContentsUpdateFinished(
                   epoch, tableOfContentsUpdateGeneration, false, error);
@@ -3357,6 +3403,41 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                          inserted && problem.isEmpty(),
                                          problem);
           });
+  connect(m_engine, &LibreOfficeEngine::tableCaptionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 quint64 tableGeneration, const QString &caption,
+                 bool inserted, const QString &error) {
+            if (epoch != m_epoch || intent != m_pendingTableCaptionIntent ||
+                generation != m_pendingTableCaptionContextGeneration ||
+                tableGeneration !=
+                    m_pendingTableCaptionTableContextGeneration ||
+                caption != m_pendingTableCaptionText)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : tr("Malformed table-caption result");
+            m_tableCaptionDeadline->stop();
+            m_pendingTableCaptionIntent =
+                m_pendingTableCaptionContextGeneration =
+                    m_pendingTableCaptionTableContextGeneration = 0;
+            m_pendingTableCaptionText.clear();
+            m_tableCaptionError = m_error = problem;
+            m_tableCaptionBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm") ||
+                problem.contains("unsupported");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit tableCaptionFinished(epoch, generation, tableGeneration,
+                                      caption,
+                                      inserted && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::tableOfContentsUpdateResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  bool updated, const QString &error) {
@@ -4037,6 +4118,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_tableOfContentsRemovalError = m_error = displayReason;
             if (intent == m_pendingTableOfContentsEditIntent)
               m_tableOfContentsEditError = m_error = displayReason;
+            if (intent == m_pendingTableCaptionIntent)
+              m_tableCaptionError = m_error = displayReason;
             if (tableToTextIntent)
               m_tableToTextError = m_error = reason;
             if (textToTableIntent)
@@ -4802,6 +4885,13 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsContextGeneration = 0;
   m_tableOfContentsError.clear();
   m_tableOfContentsBlocked = false;
+  m_tableCaptionDeadline->stop();
+  m_tableCaptionEnabled = false;
+  m_pendingTableCaptionIntent = m_pendingTableCaptionContextGeneration =
+      m_pendingTableCaptionTableContextGeneration = 0;
+  m_pendingTableCaptionText.clear();
+  m_tableCaptionError.clear();
+  m_tableCaptionBlocked = false;
   m_tableOfContentsUpdateDeadline->stop();
   m_tableOfContentsUpdateEnabled = false;
   m_pendingTableOfContentsUpdateIntent =
@@ -5535,6 +5625,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (tableCaptionPending()) {
+    m_tableCaptionError = m_error = tr(
+        "Wait for table-caption insertion to finish before another document action");
+    emit changed();
+    return;
+  }
   if (reviewOperationPending()) {
     m_error = "Wait for the current review decision to finish before another document action";
     emit changed();
@@ -5594,6 +5690,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertMultiIndex") {
     m_tableOfContentsError = m_error =
         "Use the typed table-of-contents API; the native dialog command is unavailable directly";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:InsertCaptionDialog") {
+    m_tableCaptionError = m_error = tr(
+        "Use the typed table-caption API; raw native dialog access is unavailable");
     emit changed();
     return;
   }
@@ -7945,6 +8047,85 @@ bool DocumentSession::insertTableOfContents(
       });
   return true;
 }
+bool DocumentSession::insertTableCaption(
+    const QString &caption, quint64 expectedEpoch,
+    quint64 expectedContextGeneration,
+    quint64 expectedTableContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableCaptionError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto normalized = caption.trimmed();
+  bool validCaption = !normalized.isEmpty() && normalized.size() <= 256;
+  for (qsizetype i = 0; validCaption && i < normalized.size(); ++i) {
+    const auto character = normalized.at(i);
+    if (character.category() == QChar::Other_Control ||
+        character == QChar::LineSeparator ||
+        character == QChar::ParagraphSeparator ||
+        (character.isHighSurrogate() &&
+         (i + 1 >= normalized.size() ||
+          !normalized.at(++i).isLowSurrogate())) ||
+        character.isLowSurrogate())
+      validCaption = false;
+  }
+  if (!validCaption)
+    return reject(tr(
+        "Enter one non-empty caption line of at most 256 characters"));
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      expectedTableContextGeneration != m_tableContextGeneration ||
+      !tableCaptionAvailable())
+    return reject(tr(
+        "Caption insertion requires the current writable table cell; choose the action again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto tableGeneration = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingTableCaptionIntent = reservation;
+  m_pendingTableCaptionContextGeneration = generation;
+  m_pendingTableCaptionTableContextGeneration = tableGeneration;
+  m_pendingTableCaptionText = normalized;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingTableCaptionIntent != reservation)
+    return false;
+  m_pendingTableCaptionIntent = intent;
+  m_tableCaptionError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      tableGeneration != m_tableContextGeneration ||
+      intent != m_pendingTableCaptionIntent || !m_ready || m_readOnly ||
+      !m_tableContextValid || row != m_tableRow || column != m_tableColumn ||
+      rows != m_tableRows || columns != m_tableColumns ||
+      !m_contextNoSelection || !textContextValid()) {
+    if (epoch == m_epoch && intent == m_pendingTableCaptionIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingTableCaptionIntent = m_pendingTableCaptionContextGeneration =
+          m_pendingTableCaptionTableContextGeneration = 0;
+      m_pendingTableCaptionText.clear();
+      m_tableCaptionError = m_error = tr(
+          "The table cell changed before caption insertion was sent");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_tableCaptionDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, normalized, context, cursor, row, column, rows, columns,
+       generation, tableGeneration, epoch, intent] {
+        m_engine->insertTableCaption(
+            normalized, context, cursor, row, column, rows, columns,
+            generation, tableGeneration, epoch, intent);
+      });
+  return true;
+}
 bool DocumentSession::updateTableOfContents(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
@@ -9399,6 +9580,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (tableCaptionPending()) {
+    m_tableCaptionError = m_error = tr(
+        "Wait for table-caption insertion to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (tableOfContentsUpdatePending()) {
     m_error = tr("Wait for table-of-contents update to finish before saving");
     emit changed();
@@ -9498,6 +9686,13 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (tableOfContentsPending()) {
     m_error = "Wait for table-of-contents insertion to finish before saving";
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (tableCaptionPending()) {
+    m_tableCaptionError = m_error = tr(
+        "Wait for table-caption insertion to finish before saving");
     emit changed();
     emit saved(false);
     return;
@@ -9753,6 +9948,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertCaptionDialog") { m_tableCaptionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:ShowTrackedChanges" &&

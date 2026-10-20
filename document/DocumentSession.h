@@ -84,6 +84,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool tableOfContentsEditAvailable READ tableOfContentsEditAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsEditPending READ tableOfContentsEditPending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsEditError READ tableOfContentsEditError NOTIFY changed)
+  Q_PROPERTY(bool tableCaptionAvailable READ tableCaptionAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableCaptionPending READ tableCaptionPending NOTIFY changed)
+  Q_PROPERTY(QString tableCaptionError READ tableCaptionError NOTIFY changed)
   Q_PROPERTY(bool formulaObjectAvailable READ formulaObjectAvailable NOTIFY changed)
   Q_PROPERTY(bool formulaObjectPending READ formulaObjectPending NOTIFY changed)
   Q_PROPERTY(QString formulaObjectError READ formulaObjectError NOTIFY changed)
@@ -423,6 +426,22 @@ public:
   QString tableOfContentsEditError() const {
     return m_tableOfContentsEditError;
   }
+  bool tableCaptionAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && m_tableCaptionEnabled &&
+        !m_tableCaptionBlocked && !tableCaptionPending() &&
+        !exclusiveDocumentOperationPending() && !savePending() &&
+        !exportPending() && m_graphicSelectionKnown &&
+        !m_graphicSelectionActive && m_contextNoSelection &&
+        textContextValid() && m_tableContextValid &&
+        m_tableContextGeneration && m_tableRows > 0 && m_tableColumns > 0 &&
+        m_tableRow >= 0 && m_tableRow < m_tableRows &&
+        m_tableColumn >= 0 && m_tableColumn < m_tableColumns;
+  }
+  bool tableCaptionPending() const {
+    return m_pendingTableCaptionIntent != 0;
+  }
+  QString tableCaptionError() const { return m_tableCaptionError; }
   bool formulaObjectAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && !m_formulaObjectBlocked &&
@@ -564,6 +583,10 @@ public:
   Q_INVOKABLE bool editTableOfContents(
       const QString &title, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertTableCaption(
+      const QString &caption, quint64 expectedEpoch,
+      quint64 expectedContextGeneration,
+      quint64 expectedTableContextGeneration);
   Q_INVOKABLE bool insertFormulaObject(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertReference(const QString &target,
@@ -867,6 +890,7 @@ public:
         tableOfContentsPending() ||
         tableOfContentsUpdatePending() || fieldsUpdatePending() ||
         tableOfContentsRemovalPending() || tableOfContentsEditPending() ||
+        tableCaptionPending() ||
         sectionRenamePending() ||
         sectionRemovalPending() ||
         formulaObjectPending() || documentInsertionPending() ||
@@ -1175,6 +1199,9 @@ signals:
   void tableOfContentsEditFinished(quint64 epoch,
                                    quint64 contextGeneration, QString title,
                                    bool edited, QString error);
+  void tableCaptionFinished(quint64 epoch, quint64 contextGeneration,
+                            quint64 tableContextGeneration, QString caption,
+                            bool inserted, QString error);
   void formulaObjectFinished(quint64 epoch, quint64 contextGeneration,
                              bool inserted, QString error);
   void selectionHandleGeometry(bool start, QByteArray payload);
@@ -1283,6 +1310,14 @@ private:
   QString m_tableOfContentsEditError;
   bool m_tableOfContentsEditBlocked = false;
   QTimer *m_tableOfContentsEditDeadline = nullptr;
+  bool m_tableCaptionEnabled = false;
+  quint64 m_pendingTableCaptionIntent = 0;
+  quint64 m_pendingTableCaptionContextGeneration = 0;
+  quint64 m_pendingTableCaptionTableContextGeneration = 0;
+  QString m_pendingTableCaptionText;
+  QString m_tableCaptionError;
+  bool m_tableCaptionBlocked = false;
+  QTimer *m_tableCaptionDeadline = nullptr;
   SectionSessionState *m_sectionState = nullptr;
   quint64 m_pendingFormulaObjectIntent = 0;
   quint64 m_pendingFormulaObjectContextGeneration = 0;
