@@ -68,6 +68,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.imageWrapBefore", "Before", "image", ".uno:WrapLeft", "", "Image"},
       {"writer.imageWrapAfter", "After", "image", ".uno:WrapRight", "", "Image"},
       {"writer.imageWrapThrough", "Through", "image", ".uno:WrapThrough", "", "Image"},
+      {"writer.imageAnchorParagraph", "To Paragraph", "image", ".uno:SetAnchorToPara", "", "Image"},
+      {"writer.imageAnchorCharacter", "To Character", "image", ".uno:SetAnchorAtChar", "", "Image"},
+      {"writer.imageAnchorAsCharacter", "As Character", "image", ".uno:SetAnchorToChar", "", "Image"},
       {"writer.pageBreak", "Page Break", "page-break", ".uno:InsertPagebreak", "Ctrl+Return", "Insert"},
       {"writer.lineBreak", "Insert Manual Row Break", "", ".uno:InsertLinebreak", "Shift+Return", "Insert"},
       {"writer.columnBreak", "Insert Column Break", "", ".uno:InsertColumnBreak", "Ctrl+Shift+Return", "Insert"},
@@ -215,7 +218,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
-          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
+          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -777,6 +780,17 @@ void CommandRegistry::refreshValueAvailability() {
       if (enabled != c->enabled) { c->enabled = enabled; emit c->stateChanged(); }
       continue;
     }
+    if (c->id.startsWith("writer.imageAnchor")) {
+      const bool enabled = m_session->imageAnchorAvailable(c->uno);
+      if (c->enabled != enabled || c->stateObserved || c->checked ||
+          !c->value.isEmpty()) {
+        c->enabled = enabled;
+        c->stateObserved = c->checked = false;
+        c->value.clear();
+        emit c->stateChanged();
+      }
+      continue;
+    }
     const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
@@ -956,6 +970,9 @@ void CommandRegistry::execute(Command *c) {
     emit paragraphDialogRequested();
   else if (id.startsWith("writer.imageWrap"))
     m_session->imageWrap(c->uno, m_session->documentEpoch());
+  else if (id.startsWith("writer.imageAnchor"))
+    m_session->imageAnchor(c->uno, m_session->documentEpoch(),
+                           m_session->graphicSelectionGeneration());
   else if (id.startsWith("writer.tableSelect"))
     m_session->selectTableSelection(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.table"))

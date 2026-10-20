@@ -10,6 +10,13 @@ inline bool isImageWrapCommand(const QString &uno) {
          uno == ".uno:WrapIdeal" || uno == ".uno:WrapLeft" ||
          uno == ".uno:WrapRight" || uno == ".uno:WrapThrough";
 }
+// Writer 25.8.3.2 anchor popup slots verified as argument-free mutations.
+// Current checked state is not exposed by pinned LOK, so callers must present
+// these as actions rather than a radio group.
+inline bool isImageAnchorCommand(const QString &uno) {
+  return uno == ".uno:SetAnchorToPara" || uno == ".uno:SetAnchorAtChar" ||
+         uno == ".uno:SetAnchorToChar";
+}
 // GRAPHIC_SELECTION identifies a selected Writer image. IDs are opaque and
 // document-local; clipboard selection type and SVG exports are not substitutes.
 inline QString writerGraphicId(const QByteArray &payload) {

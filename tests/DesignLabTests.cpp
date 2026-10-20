@@ -7162,6 +7162,126 @@ private slots:
     n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-image-wrap-readonly-"+mode);
   }
+  void classicImageAnchorWorkflow_data() {
+    QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("id");
+    QTest::addColumn<QString>("uno"); QTest::addColumn<int>("activation");
+    QTest::newRow("paragraph-mouse") << QString("paragraph")
+        << QString("writer.imageAnchorParagraph")
+        << QString(".uno:SetAnchorToPara") << 0;
+    QTest::newRow("character-return") << QString("character")
+        << QString("writer.imageAnchorCharacter")
+        << QString(".uno:SetAnchorAtChar") << 1;
+    QTest::newRow("as-character-space") << QString("as-character")
+        << QString("writer.imageAnchorAsCharacter")
+        << QString(".uno:SetAnchorToChar") << 2;
+  }
+  void classicImageAnchorWorkflow() {
+    QFETCH(QString,mode); QFETCH(QString,id); QFETCH(QString,uno);
+    QFETCH(int,activation);
+    configure(0,0,false,false,"en"); window->resize(1440,900);
+    window->setProperty("designMode",false); window->setProperty("scaleMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI anchor "+mode;
+    const auto source=prefix+" source 中文.odt",png=prefix+" image 中文.png";
+    QVERIFY(QFile::copy(fixture,source));
+    QImage image(240,120,QImage::Format_ARGB32); image.fill(QColor(62,92,212));
+    for(int y=20;y<100;++y)for(int x=120;x<220;++x)
+      image.setPixelColor(x,y,QColor(242,174,38));
+    QVERIFY(image.save(png,"PNG"));
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult);
+    QSignalSpy anchors(session.get(),&lm::DocumentSession::imageAnchorFinished);
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved);
+    QSignalSpy triggered(commands.get(),&lm::CommandRegistry::triggered);
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object().value("commandName")==name)return true;return false;};
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("image-anchor-ui-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready()&&session->imageInsertionAvailable(),20000);
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText()==QStringLiteral("Beta 字体测试。")&&
+                             session->cursorPosition()==10&&
+                             session->imageInsertionAvailable(),10000);
+    auto n=results.size();QVERIFY(session->insertImage(QUrl::fromLocalFile(png),session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic",n),10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->imageAnchorAvailable(uno),10000);
+    if(mode=="character"){
+      const auto from=anchors.size();
+      QVERIFY(session->imageAnchor(".uno:SetAnchorToPara",session->documentEpoch(),session->graphicSelectionGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(anchors.size(),from+1,10000);QVERIFY(anchors.last()[4].toBool());
+    }
+    const auto baseline=prefix+" baseline.odt",applied=prefix+" applied.odt";
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());
+    auto *action=commands->get(id);QVERIFY(action&&action->uno==uno&&action->enabled);
+    QVERIFY(!action->checkable&&!action->checked&&!action->stateObserved);
+    const auto openAnchor=[&]{
+      if(auto *top=findItem("classic-menu-4");top&&top->isVisible())pressRenderedButton(top);
+      else{
+        pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *format=nullptr;
+        QTRY_VERIFY((format=findItem("classic-menu-entry-.uno:FormatMenu"))&&format->isVisible());pressRenderedButton(format);
+      }
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->forceActiveFocus();list->setProperty("currentIndex",0);
+      for(int i=0;i<28;++i)QTest::keyClick(window,Qt::Key_Down);
+      QTRY_COMPARE(list->property("currentIndex").toInt(),28);
+      QQuickItem *anchor=nullptr;QTRY_VERIFY((anchor=findItem("classic-menu-entry-.uno:AnchorMenu"))&&anchor->isVisible());
+      QTRY_VERIFY(anchor->mapToItem(list,QPointF(anchor->width()/2,anchor->height()/2)).y()>0&&
+                  anchor->mapToItem(list,QPointF(anchor->width()/2,anchor->height()/2)).y()<list->height());
+      pressRenderedButton(anchor);
+    };
+    openAnchor();QQuickItem *entry=nullptr;
+    capture("classic-image-anchor-menu-"+mode,true);
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-"+id))&&entry->isVisible());
+    QVERIFY2(entry->isEnabled(),qPrintable(QString("entry disabled: action=%1 available=%2 generation=%3 error=%4")
+        .arg(action->enabled).arg(session->imageAnchorAvailable(uno))
+        .arg(session->graphicSelectionGeneration())
+        .arg(session->imageAnchorError())));
+    const auto ids=QStringList{"writer.imageAnchorParagraph","writer.imageAnchorCharacter","writer.imageAnchorAsCharacter"};
+    const auto labels=QStringList{"To Paragraph","To Character","As Character"};
+    for(int i=0;i<ids.size();++i){
+      auto *item=findItem("classic-menu-entry-"+ids[i]);QVERIFY(item&&item->isEnabled());
+      auto *accessible=QAccessible::queryAccessibleInterface(item);QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name),labels[i]);
+      QVERIFY(!accessible->state().disabled&&!accessible->state().checkable&&!accessible->state().checked);
+    }
+    auto *frame=findItem("classic-menu-entry-.uno:SetAnchorToFrame");
+    QVERIFY(frame&&!frame->isEnabled());
+    auto *frameAccessible=QAccessible::queryAccessibleInterface(frame);
+    QVERIFY(frameAccessible&&frameAccessible->state().disabled);
+    QCOMPARE(frameAccessible->text(QAccessible::Name),
+             QString("To Frame — not implemented"));
+    checkLabels(window->contentItem());
+    const auto from=anchors.size(),triggerFrom=triggered.size();
+    if(activation==0)pressRenderedButton(entry);
+    else if(activation==1){
+      auto *list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",0);list->forceActiveFocus();
+      QTest::keyClick(window,Qt::Key_Down);
+      QCOMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"classic-menu-entry-"+id);
+      QTest::keyClick(window,Qt::Key_Return);
+    }else{
+      entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(anchors.size(),from+1,10000);QVERIFY(anchors.last()[4].toBool());
+    QTRY_COMPARE(triggered.size(),triggerFrom+1);QCOMPARE(triggered.last()[0].toString(),id);
+    QTRY_VERIFY(document->hasActiveFocus());QVERIFY(session->dirty()&&!session->dirtyStateUnknown());
+    capture("classic-image-anchor-applied-"+mode);
+    session->save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),2,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());
+    if(mode=="paragraph"){
+      const auto readonly=prefix+" readonly.odt";
+      QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",baseline,readonly});
+      QVERIFY(copy.waitForFinished(10000)&&copy.exitCode()==0);
+      session->open(QUrl::fromLocalFile(readonly),true);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+      openAnchor();
+      for(const auto &commandId:ids){auto *item=findItem("classic-menu-entry-"+commandId);QVERIFY(item&&!item->isEnabled());QVERIFY(QAccessible::queryAccessibleInterface(item)->state().disabled);}
+      entry=findItem("classic-menu-entry-"+id);const auto rejected=anchors.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
+      QCOMPARE(anchors.size(),rejected);QVERIFY(!session->dirty());capture("classic-image-anchor-readonly");
+    }
+  }
   void classicEmbeddedImageWorkflow() {
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);

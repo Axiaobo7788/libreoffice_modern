@@ -45,6 +45,8 @@ enum class Message : quint16 {
   GraphicContext,
   ImageWrap,
   ImageWrapRejected,
+  ImageAnchor,
+  ImageAnchorResult,
   LiteralSearch,
   LiteralSearchResult,
   LiteralReplace,

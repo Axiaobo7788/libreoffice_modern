@@ -208,6 +208,8 @@ public:
                       quint64 epoch, quint64 intent);
   void imageWrap(const QString &uno, const QString &id, quint64 generation,
                  quint64 epoch, quint64 intent);
+  void imageAnchor(const QString &uno, const QString &id, quint64 generation,
+                   quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers,
@@ -414,6 +416,9 @@ signals:
                                    bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
+                         QString id, QString uno, bool applied,
+                         QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -875,9 +880,17 @@ private:
   int m_tableRow = -1, m_tableColumn = -1;
   quint64 m_tableContextGeneration = 0;
   void invalidateGraphicContext();
+  void finishImageAnchor(const QString &error = {});
   QString m_writerGraphicId;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
+  QString m_imageAnchorCommand, m_imageAnchorId;
+  quint64 m_imageAnchorIntent = 0, m_imageAnchorGeneration = 0,
+          m_imageAnchorEpoch = 0;
+  int m_imageAnchorUndoBefore = -1, m_imageAnchorRedoBefore = -1;
+  int m_imageAnchorCaretBefore = -1, m_imageAnchorSelectionBefore = -1;
+  QByteArray m_imageAnchorParagraphBefore;
+  QTimer *m_imageAnchorDeadline = nullptr;
   bool m_documentReadOnly = false;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;

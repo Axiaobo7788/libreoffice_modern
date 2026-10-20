@@ -780,6 +780,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     if (epoch == m_epoch)
       emit tableSelectionFinished(epoch, ticket, false, m_tableSelectionError);
   });
+  m_imageAnchorDeadline = new QTimer(this);
+  m_imageAnchorDeadline->setSingleShot(true);
+  connect(m_imageAnchorDeadline, &QTimer::timeout, this, [this] {
+    if (!m_pendingImageAnchorIntent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_pendingImageAnchorGraphicGeneration;
+    const auto id = m_pendingImageAnchorGraphicId;
+    const auto uno = m_pendingImageAnchorCommand;
+    m_pendingImageAnchorIntent = m_pendingImageAnchorGraphicGeneration = 0;
+    m_pendingImageAnchorGraphicId.clear();
+    m_pendingImageAnchorCommand.clear();
+    m_imageAnchorBlocked = true;
+    m_imageAnchorError = m_error =
+        "Image anchoring timed out; reopen before retrying. Unsaved state remains protected";
+    emit changed();
+    emit imageAnchorFinished(epoch, generation, id, uno, false,
+                             m_imageAnchorError);
+  });
   m_splitTableCellDeadline = new QTimer(this);
   m_splitTableCellDeadline->setSingleShot(true);
   connect(m_splitTableCellDeadline, &QTimer::timeout, this, [this] {
@@ -1340,6 +1359,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_formatPaintbrushTarget = false;
             m_formatPaintbrushBlocked = true;
             m_formatPaintbrushError = error;
+            const auto imageAnchorIntent = m_pendingImageAnchorIntent;
+            const auto imageAnchorGeneration =
+                m_pendingImageAnchorGraphicGeneration;
+            const auto imageAnchorId = m_pendingImageAnchorGraphicId;
+            const auto imageAnchorCommand = m_pendingImageAnchorCommand;
+            m_imageAnchorDeadline->stop();
+            m_pendingImageAnchorIntent =
+                m_pendingImageAnchorGraphicGeneration = 0;
+            m_pendingImageAnchorGraphicId.clear();
+            m_pendingImageAnchorCommand.clear();
+            m_imageAnchorBlocked = true;
+            m_imageAnchorError = error;
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
@@ -1826,6 +1857,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit languageSelectionFinished(
                   epoch, languageGeneration, languageScope, languageName,
                   false, error);
+            if (imageAnchorIntent)
+              emit imageAnchorFinished(
+                  epoch, imageAnchorGeneration, imageAnchorId,
+                  imageAnchorCommand, false, error);
             if (splitCellIntent)
               emit splitTableCellFinished(
                   epoch, splitCellGeneration, splitCellAmount,
@@ -4695,6 +4730,41 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             m_error = reason; emit changed(); emit imageWrapRejected(reason);
           });
+  connect(
+      m_engine, &LibreOfficeEngine::imageAnchorResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &id, const QString &uno, bool applied,
+             const QString &error) {
+        if (epoch != m_epoch || !intent ||
+            intent != m_pendingImageAnchorIntent ||
+            generation != m_pendingImageAnchorGraphicGeneration ||
+            id != m_pendingImageAnchorGraphicId ||
+            uno != m_pendingImageAnchorCommand)
+          return;
+        const bool valid = isImageAnchorCommand(uno) && !id.isEmpty() &&
+            error.size() <= 4096 &&
+            ((applied && error.isEmpty()) ||
+             (!applied && !error.isEmpty()));
+        const QString problem = valid
+            ? error
+            : QStringLiteral("Malformed image-anchor result");
+        m_imageAnchorDeadline->stop();
+        m_pendingImageAnchorIntent =
+            m_pendingImageAnchorGraphicGeneration = 0;
+        m_pendingImageAnchorGraphicId.clear();
+        m_pendingImageAnchorCommand.clear();
+        m_imageAnchorError = m_error = problem;
+        m_imageAnchorBlocked = problem.startsWith("Malformed") ||
+            problem.contains("timed out") ||
+            problem.contains("did not confirm");
+        if (applied && problem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_validatedHistoryBoundary = true;
+        }
+        emit changed();
+        emit imageAnchorFinished(epoch, generation, id, uno,
+                                 applied && problem.isEmpty(), problem);
+      });
   connect(m_engine, &LibreOfficeEngine::tableStructureRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -5005,6 +5075,12 @@ void DocumentSession::resetDocument() {
   m_unconfirmedEdits.clear();
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+  m_imageAnchorDeadline->stop();
+  m_pendingImageAnchorIntent = m_pendingImageAnchorGraphicGeneration = 0;
+  m_pendingImageAnchorGraphicId.clear();
+  m_pendingImageAnchorCommand.clear();
+  m_imageAnchorError.clear();
+  m_imageAnchorBlocked = false;
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
   m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled = m_footnoteEnabled =
       m_endnoteEnabled = m_notePending = false;
@@ -5309,7 +5385,8 @@ DocumentSession::CommandSemantics
 DocumentSession::commandSemantics(const QString &uno) {
   if (uno == ".uno:Copy")
     return ReadOnly;
-  if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable")
+  if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable" ||
+      uno == ".uno:GoToEndOfDoc")
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
@@ -6235,6 +6312,15 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
     return;
   }
+  if (isImageAnchorCommand(uno)) {
+    m_imageAnchorError = m_error =
+        "Image anchoring requires the validated selected-image API";
+    emit changed();
+    emit imageAnchorFinished(m_epoch, m_graphicGeneration,
+                             m_writerGraphicId, uno, false,
+                             m_imageAnchorError);
+    return;
+  }
   // Writer25.8 SDI/ExecMoveMisc and native evidence verify this as read-only
   // cursor navigation, only with its empty argument contract.
   if (uno == ".uno:JumpToNextTable" && !args.isEmpty()) {
@@ -6314,6 +6400,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       m_error = "Table row/column actions do not accept unverified arguments";
       emit changed(); emit tableStructureRejected(m_error);
     }
+    return;
+  }
+  if (imageAnchorPending()) {
+    m_imageAnchorError = m_error =
+        "Wait for image anchoring to finish before sending another command";
+    emit changed();
     return;
   }
   if (!m_ready)
@@ -6486,6 +6578,7 @@ QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const
 bool DocumentSession::imageWrapAvailable(const QString &uno) const {
   return isImageWrapCommand(uno) && m_imageWrapEnabled.contains(uno) &&
          !m_writerGraphicId.isEmpty() && m_graphicGeneration && m_pendingWrapCommand.isEmpty() &&
+         !imageAnchorPending() &&
          m_ready && !m_readOnly && !m_recoveryRequired &&
          !exclusiveDocumentOperationPending() && !savePending() && !exportPending();
 }
@@ -6508,6 +6601,67 @@ bool DocumentSession::imageWrap(const QString &uno, quint64 expectedEpoch) {
     m_error = "Image wrap has no native acknowledgement; unsaved state remains protected";
     emit changed(); emit imageWrapRejected(m_error);
   });
+  return true;
+}
+bool DocumentSession::imageAnchorAvailable(const QString &uno) const {
+  return isImageAnchorCommand(uno) && !m_imageAnchorBlocked &&
+      !imageAnchorPending() && m_pendingWrapCommand.isEmpty() &&
+      m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !exclusiveDocumentOperationPending() &&
+      !savePending() && !exportPending() && m_graphicSelectionKnown &&
+      m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+      m_graphicGeneration != 0;
+}
+bool DocumentSession::imageAnchor(const QString &uno, quint64 expectedEpoch,
+                                  quint64 expectedGraphicGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_imageAnchorError = m_error = reason;
+    emit changed();
+    emit imageAnchorFinished(m_epoch, expectedGraphicGeneration,
+                             m_writerGraphicId, uno, false, reason);
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      !imageAnchorAvailable(uno))
+    return reject(
+        "Image anchoring requires the current writable image selection; choose it again");
+  const auto epoch = m_epoch;
+  const auto generation = m_graphicGeneration;
+  const auto id = m_writerGraphicId;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingImageAnchorIntent = reservation;
+  m_pendingImageAnchorGraphicGeneration = generation;
+  m_pendingImageAnchorGraphicId = id;
+  m_pendingImageAnchorCommand = uno;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingImageAnchorIntent != reservation)
+    return false;
+  m_pendingImageAnchorIntent = intent;
+  m_imageAnchorError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_graphicGeneration ||
+      id != m_writerGraphicId || intent != m_pendingImageAnchorIntent ||
+      !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == m_pendingImageAnchorIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingImageAnchorIntent =
+          m_pendingImageAnchorGraphicGeneration = 0;
+      m_pendingImageAnchorGraphicId.clear();
+      m_pendingImageAnchorCommand.clear();
+      m_imageAnchorError = m_error =
+          "The selected image changed before image anchoring was sent";
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  m_imageAnchorDeadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, uno, id, generation, epoch, intent] {
+        m_engine->imageAnchor(uno, id, generation, epoch, intent);
+      });
   return true;
 }
 bool DocumentSession::tableStructureAvailable(const QString &uno) const {

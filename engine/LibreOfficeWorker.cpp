@@ -567,6 +567,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
     finishTableSelection("Table selection timed out; reopen before retrying");
   });
+  m_imageAnchorDeadline = new QTimer(this);
+  m_imageAnchorDeadline->setSingleShot(true);
+  connect(m_imageAnchorDeadline, &QTimer::timeout, this, [this] {
+    finishImageAnchor(
+        "Image anchoring timed out; reopen before retrying. Unsaved state remains protected");
+  });
   m_splitCellDeadline = new QTimer(this);
   m_splitCellDeadline->setSingleShot(true);
   connect(m_splitCellDeadline, &QTimer::timeout, this, [this] {
@@ -1772,6 +1778,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableCellVerticalAlignmentIntent == intent)
                   worker->finishTableCellVerticalAlignment();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_imageAnchorIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_imageAnchorCommand) {
+      if (!result.value("success").isBool()) {
+        c->engine->finishImageAnchor(
+            "LibreOffice returned a malformed image-anchor receipt; unsaved state remains protected");
+      } else {
+        // These Writer SfxVoidItem slots report success=false for verified
+        // mutations. Native history is the bounded completion signal.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->engine->m_imageAnchorEpoch,
+             intent = c->engine->m_imageAnchorIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_imageAnchorEpoch == epoch &&
+                    worker->m_imageAnchorIntent == intent)
+                  worker->finishImageAnchor();
               });
             });
       }
@@ -3973,6 +4004,14 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isImageWrapCommand(uno)) {
     emit editUnchanged(m_epoch, intent, "Image wrapping requires its validated object token");
     emit imageWrapRejected(m_epoch, intent, "Use the validated image wrap API");
+    return;
+  }
+  if (isImageAnchorCommand(uno)) {
+    if (intent) emit editUnchanged(m_epoch, intent,
+                                   "Rejected raw image-anchor command");
+    emit imageAnchorResult(m_epoch, intent, m_graphicGeneration,
+                           m_writerGraphicId, uno, false,
+                           "Use the validated image anchor API");
     return;
   }
   invalidateGraphicContext();
@@ -9391,6 +9430,104 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
   // A prior queued input invalidates this token before returning to VCL. Its
   // callback flush then supplies the next selection; never query clipboard/SVG.
   d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::imageAnchor(const QString &uno, const QString &id,
+                                    quint64 generation, quint64 epoch,
+                                    quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Image anchor rejected before mutation");
+    emit imageAnchorResult(epoch, intent, generation, id, uno, false, reason);
+  };
+  auto *d = m_document.get();
+  if (!d || !intent || epoch != m_epoch || !isImageAnchorCommand(uno) ||
+      id.isEmpty() || id != m_writerGraphicId || !generation ||
+      generation != m_graphicGeneration || !m_graphicSelectionKnown ||
+      !m_graphicSelectionActive || m_composing || m_imageAnchorIntent) {
+    reject("The selected image changed or image anchoring is unavailable");
+    return;
+  }
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                         .object()
+                         .value("success");
+  free(raw);
+  if ((state != QJsonValue(false) &&
+       state != QJsonValue(QStringLiteral("false"))) ||
+      !m_imageViewWritable) {
+    reject("Image anchoring requires a verified writable document");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Image anchoring could not establish native history state");
+    return;
+  }
+  m_imageAnchorCommand = uno;
+  m_imageAnchorId = id;
+  m_imageAnchorIntent = intent;
+  m_imageAnchorGeneration = generation;
+  m_imageAnchorEpoch = epoch;
+  m_imageAnchorUndoBefore = undoBefore;
+  m_imageAnchorRedoBefore = redoBefore;
+  m_imageAnchorParagraphBefore = paragraphSnapshot();
+  m_imageAnchorCaretBefore = d->pClass->getA11yCaretPosition(d);
+  m_imageAnchorSelectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_imageAnchorDeadline->start(15000);
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishImageAnchor(const QString &failure) {
+  if (!m_imageAnchorIntent)
+    return;
+  const auto epoch = m_imageAnchorEpoch;
+  const auto intent = m_imageAnchorIntent;
+  const auto generation = m_imageAnchorGeneration;
+  const auto id = m_imageAnchorId;
+  const auto uno = m_imageAnchorCommand;
+  QString error = failure;
+  bool applied = false;
+  if (m_document && epoch == m_epoch && m_imageAnchorUndoBefore >= 0 &&
+      m_imageAnchorRedoBefore >= 0)
+    applied = historyCount(false) == m_imageAnchorUndoBefore + 1 &&
+              historyCount(true) == 0;
+  if (!m_document && error.isEmpty())
+    error =
+        "Image-anchor document context disappeared; unsaved state remains protected";
+  if (!applied && m_document && epoch == m_epoch) {
+    const bool unchanged =
+        historyCount(false) == m_imageAnchorUndoBefore &&
+        historyCount(true) == m_imageAnchorRedoBefore &&
+        paragraphSnapshot() == m_imageAnchorParagraphBefore &&
+        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+            m_imageAnchorCaretBefore &&
+        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
+        m_document->pClass->getSelectionType(m_document.get()) ==
+            m_imageAnchorSelectionBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the image anchor unchanged");
+      if (error.isEmpty())
+        error = "The requested image anchor is already present or unavailable";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm image anchoring; unsaved state remains protected";
+    }
+  }
+  if (applied)
+    error.clear();
+  m_imageAnchorDeadline->stop();
+  m_imageAnchorCommand.clear();
+  m_imageAnchorId.clear();
+  m_imageAnchorIntent = m_imageAnchorGeneration = m_imageAnchorEpoch = 0;
+  m_imageAnchorUndoBefore = m_imageAnchorRedoBefore =
+      m_imageAnchorCaretBefore = m_imageAnchorSelectionBefore = -1;
+  m_imageAnchorParagraphBefore.clear();
+  emit imageAnchorResult(epoch, intent, generation, id, uno, applied, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
                             quint64 navigationTicket, quint64 expectedEpoch) {

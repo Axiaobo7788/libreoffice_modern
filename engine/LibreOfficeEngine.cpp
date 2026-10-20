@@ -1448,6 +1448,21 @@ void LibreOfficeEngine::imageWrap(const QString &uno, const QString &id, quint64
   send(Message::ImageWrap, {{"uno", uno}, {"id", id}, {"generation", QVariant::fromValue(generation)},
                           {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::imageAnchor(const QString &uno, const QString &id,
+                                    quint64 generation, quint64 epoch,
+                                    quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent,
+                       "Image anchor rejected before mutation: stale document");
+    emit imageAnchorResult(epoch, intent, generation, id, uno, false,
+                           "The document changed before image anchoring");
+    return;
+  }
+  send(Message::ImageAnchor,
+       {{"uno", uno}, {"id", id},
+        {"generation", QVariant::fromValue(generation)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::key(int t, int c, int k, quint64 intent,
                             quint64 navigationTicket, quint64 expectedEpoch) {
   if (navigationTicket && expectedEpoch != m_epoch) return;
@@ -1637,6 +1652,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ImageWrapRejected:
     emit imageWrapRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
+    break;
+  case Message::ImageAnchorResult:
+    emit imageAnchorResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("id").toString(),
+        p.value("uno").toString(), p.value("applied").toBool(),
+        p.value("error").toString());
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());

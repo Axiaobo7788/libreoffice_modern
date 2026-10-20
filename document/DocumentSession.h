@@ -70,6 +70,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool paragraphIndentsAvailable READ paragraphIndentsAvailable NOTIFY changed)
   Q_PROPERTY(bool paragraphIndentsPending READ paragraphIndentsPending NOTIFY changed)
   Q_PROPERTY(QString paragraphIndentsError READ paragraphIndentsError NOTIFY changed)
+  Q_PROPERTY(bool imageAnchorPending READ imageAnchorPending NOTIFY changed)
+  Q_PROPERTY(QString imageAnchorError READ imageAnchorError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -940,6 +942,7 @@ public:
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
         documentPropertiesPending() || paragraphIndentsPending() ||
+        imageAnchorPending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending();
   }
@@ -1076,6 +1079,11 @@ public:
   }
   Q_INVOKABLE bool imageWrap(const QString &uno, quint64 expectedEpoch);
   bool imageWrapAvailable(const QString &uno) const;
+  Q_INVOKABLE bool imageAnchor(const QString &uno, quint64 expectedEpoch,
+                               quint64 expectedGraphicGeneration);
+  bool imageAnchorAvailable(const QString &uno) const;
+  bool imageAnchorPending() const { return m_pendingImageAnchorIntent != 0; }
+  QString imageAnchorError() const { return m_imageAnchorError; }
   bool imageInsertionAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired &&
            !literalReplacePending() && !exclusiveDocumentOperationPending() &&
@@ -1209,6 +1217,9 @@ signals:
   void formatPaintbrushApplyFinished(quint64 epoch, bool applied,
                                      QString error);
   void imageWrapRejected(QString error);
+  void imageAnchorFinished(quint64 epoch, quint64 graphicGeneration,
+                           QString graphicId, QString uno, bool applied,
+                           QString error);
   void pageNavigationFinished(quint64 epoch, quint64 ticket, int page, QRectF caret, QString error);
   void findFinished(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void findAllFinished(quint64 epoch, quint64 ticket, int count,
@@ -1497,6 +1508,12 @@ private:
   QString m_writerGraphicId, m_pendingWrapCommand;
   quint64 m_graphicGeneration = 0, m_pendingWrapIntent = 0;
   QSet<QString> m_imageWrapEnabled;
+  quint64 m_pendingImageAnchorIntent = 0;
+  quint64 m_pendingImageAnchorGraphicGeneration = 0;
+  QString m_pendingImageAnchorGraphicId, m_pendingImageAnchorCommand;
+  QString m_imageAnchorError;
+  bool m_imageAnchorBlocked = false;
+  QTimer *m_imageAnchorDeadline = nullptr;
   quint64 m_pendingDocumentInsertionIntent = 0;
   QString m_pendingDocumentInsertionName;
   QString m_documentInsertionError;

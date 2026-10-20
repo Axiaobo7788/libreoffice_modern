@@ -117,6 +117,16 @@ int main(int argc, char **argv) {
         [&](quint64 e, quint64 intent, QString reason) {
           send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageAnchorResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, QString id,
+            QString uno, bool applied, QString error) {
+          send(lm::Message::ImageAnchorResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"id", id}, {"uno", uno}, {"applied", applied},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::physicalPageCountChanged, &app,
         [&](quint64 e, int count, int current) { send(lm::Message::PhysicalPageCount, e, {{"count", count}, {"current", current}}); });
     QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
@@ -836,6 +846,12 @@ int main(int argc, char **argv) {
               case Message::ImageWrap:
                 worker->imageWrap(data.value("uno").toString(), data.value("id").toString(),
                                   data.value("generation").toULongLong(), e, data.value("intent").toULongLong());
+                break;
+              case Message::ImageAnchor:
+                worker->imageAnchor(
+                    data.value("uno").toString(), data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::TableStructure:
                 worker->tableStructure(data.value("uno").toString(), data.value("text").toString(),

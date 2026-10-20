@@ -171,6 +171,246 @@ private slots:
     }
 #endif
   }
+  void imageAnchorWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("uno");
+    QTest::addColumn<QString>("id");
+    QTest::newRow("paragraph") << "paragraph" << ".uno:SetAnchorToPara"
+                                << "writer.imageAnchorParagraph";
+    QTest::newRow("character") << "character" << ".uno:SetAnchorAtChar"
+                                << "writer.imageAnchorCharacter";
+    QTest::newRow("as-character") << "as-character"
+                                   << ".uno:SetAnchorToChar"
+                                   << "writer.imageAnchorAsCharacter";
+  }
+  void imageAnchorWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(QString, uno);
+    QFETCH(QString, id);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto prefix = work.path() + "/anchor " + mode;
+    const auto source = prefix + " source 中文.odt";
+    const auto png = prefix + " image.png";
+    QVERIFY(QFile::copy(fixture, source));
+    QImage image(240, 120, QImage::Format_ARGB32);
+    image.fill(QColor(62, 92, 212));
+    for (int y = 20; y < 100; ++y)
+      for (int x = 120; x < 220; ++x)
+        image.setPixelColor(x, y, QColor(242, 174, 38));
+    QVERIFY(image.save(png, "PNG"));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      if (!file.open(QIODevice::ReadOnly))
+        return QByteArray();
+      return file.readAll();
+    };
+    const auto original = bytes(source);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy anchors(&owned, &lm::DocumentSession::imageAnchorFinished);
+    QSignalSpy triggered(&registry, &lm::CommandRegistry::triggered);
+    auto *action = registry.get(id);
+    QVERIFY(action && !action->enabled && !action->checkable &&
+            !action->stateObserved);
+    QVERIFY(!owned.imageAnchor(uno, owned.documentEpoch(), 0));
+    QVERIFY(!owned.dirty());
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    auto n = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+    n = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", n));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageAnchorAvailable(uno) &&
+                                 action->enabled,
+                             10000);
+    QVERIFY(!action->checkable && !action->checked &&
+            !action->stateObserved);
+    // InsertGraphic defaults to To Character. Give that row a verified
+    // paragraph baseline so every target below must create one history entry.
+    if (mode == "character") {
+      auto *paragraph = registry.get("writer.imageAnchorParagraph");
+      QTRY_VERIFY(paragraph && paragraph->enabled);
+      const auto from = anchors.size();
+      QVERIFY(registry.trigger(paragraph->id));
+      QTRY_COMPARE_WITH_TIMEOUT(anchors.size(), from + 1, 10000);
+      QVERIFY(anchors.last()[4].toBool());
+    }
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    auto saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      const auto expectedSaveCount = saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), expectedSaveCount, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+    save(baseline);
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled, 10000);
+    const auto epoch = owned.documentEpoch();
+    const auto generation = owned.graphicSelectionGeneration();
+    QVERIFY(!owned.imageAnchor(uno, epoch - 1, generation));
+    QVERIFY(!owned.imageAnchor(uno, epoch, generation + 1));
+    QVERIFY(!owned.dirty());
+    owned.command(uno);
+    QVERIFY(!owned.dirty());
+    QVERIFY(owned.imageAnchorError().contains("validated"));
+    const auto anchorFrom = anchors.size();
+    QVERIFY(registry.trigger(id));
+    QCOMPARE(triggered.last()[0].toString(), id);
+    QVERIFY(owned.imageAnchorPending() && owned.dirty());
+    QVERIFY(!action->enabled);
+    QVERIFY(!owned.imageAnchor(uno, epoch,
+                               owned.graphicSelectionGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(anchors.size(), anchorFrom + 2, 10000);
+    QVERIFY(anchors.last()[4].toBool());
+    QVERIFY(anchors.last()[5].toString().isEmpty());
+    QVERIFY(!owned.imageAnchorPending() && owned.dirty() &&
+            !owned.dirtyStateUnknown());
+    save(applied);
+
+    // Reapplying the current action is a verified no-op: it must not leave a
+    // false dirty state or claim a successful mutation.
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled, 10000);
+    auto from = anchors.size();
+    QVERIFY(registry.trigger(id));
+    QTRY_COMPARE_WITH_TIMEOUT(anchors.size(), from + 1, 10000);
+    QVERIFY(!anchors.last()[4].toBool());
+    QVERIFY(anchors.last()[5].toString().contains("already present"));
+    QTRY_VERIFY(!owned.dirty());
+
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    save(undone);
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.redo")->enabled);
+    QVERIFY(registry.trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    save(redone);
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    QVERIFY(!action->enabled);
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    save(reopened);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_anchor.py"),
+                  mode, baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", baseline, readonly});
+    QVERIFY(copy.waitForFinished(10000));
+    QVERIFY(copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly() && !action->enabled);
+    QVERIFY(!owned.imageAnchor(uno, owned.documentEpoch(),
+                               owned.graphicSelectionGeneration()));
+    QVERIFY(!registry.trigger(id));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QCOMPARE(bytes(source), original);
+
+    // A real selection change invalidates the captured graphic generation.
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    n = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+    n = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", n));
+    QTRY_VERIFY(owned.imageAnchorAvailable(uno));
+    save(prefix + " selection baseline.odt");
+    const auto staleGeneration = owned.graphicSelectionGeneration();
+    n = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+    QTRY_VERIFY(!owned.imageAnchorAvailable(uno));
+    QVERIFY(!owned.imageAnchor(uno, owned.documentEpoch(), staleGeneration));
+    QVERIFY(!owned.dirty());
+
+#ifdef Q_OS_UNIX
+    if (mode == "paragraph") {
+      owned.open(QUrl::fromLocalFile(source), true);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          owned.ready() && owned.imageInsertionAvailable(), 20000);
+      n = results.size();
+      owned.command(".uno:GoToEndOfDoc");
+      QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+      n = results.size();
+      QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),
+                                owned.documentEpoch()));
+      QTRY_VERIFY(receipt(".uno:InsertGraphic", n));
+      QTRY_VERIFY(owned.imageAnchorAvailable(uno));
+      const auto pid = owned.engineProcessId();
+      QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+      auto resume = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+      QVERIFY(owned.imageAnchor(uno, owned.documentEpoch(),
+                                owned.graphicSelectionGeneration()));
+      QVERIFY(owned.dirty());
+      const auto commandFrom = results.size();
+      owned.command(".uno:Bold");
+      QCOMPARE(results.size(), commandFrom);
+      QVERIFY(owned.imageAnchorError().contains("finish"));
+      QVERIFY(::kill(pid, SIGKILL) == 0);
+      resume.dismiss();
+      QTRY_VERIFY_WITH_TIMEOUT(owned.recoveryRequired() && !owned.ready(),
+                               10000);
+      QVERIFY(owned.dirty() && !owned.imageAnchorPending() &&
+              !action->enabled);
+      QSignalSpy protection(&owned, &lm::DocumentSession::protectedAction);
+      owned.close();
+      QCOMPARE(protection.size(), 1);
+    }
+#endif
+    if (const auto evidence = qEnvironmentVariable("LM_IMAGE_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {source, png, baseline, applied, undone, redone,
+                               reopened, readonly})
+        QVERIFY(QFile::copy(path,
+                            evidence + "/" + QFileInfo(path).fileName()));
+      QFile report(evidence + "/anchor-" + mode + "-odf.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(oracle.readAllStandardOutput());
+    }
+  }
 };
 QTEST_MAIN(ImageTests)
 #include "ImageTests.moc"
