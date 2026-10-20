@@ -22,7 +22,8 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 最新产品 checkpoint — Selected-image anchor action-only v1
 
-最新验证应用 source：`e5d7bacd22401daab43dc93885558efb409bd956`；测试同步 source：
+最新验证应用 source：`ff7ccc93de2168f62dee38253fbfebdeeae14804`；产品实现 source：
+`e5d7bacd22401daab43dc93885558efb409bd956`；测试同步 source：
 `20d8a5fcaa7d7d51aea7c3634872e5ebdbb4b21a`。状态为 **VERIFIED WITH KNOWN UNRELATED
 FAILURE**。Qt 在官方 `Format > Anchor` 位置接入 popup source
 `sw/uiconfig/swriter/popupmenu/anchor.xml` 的前三条无参数命令：To Paragraph、To Character、As
@@ -39,9 +40,9 @@ registered `image-wrap` PASS，Shared Core Smoke **11/11**，Classic DPR1/DPR2 a
 exact application 的完整 CTest 首次为 **29/30**：全部非 Design Lab 测试通过，Design Lab 在既有
 embedded-image picker 的 stale `QPointer` 解引用中 SIGSEGV；负证据保留。测试 source 随后以公开
 FileDialog delegate 单击契约修复生命周期/合成双击问题，完整 Design Lab **179/180**，唯一失败回到长期
-`PARKED/HUMAN` 的 Save As post-Ready picker。ignored 验证索引：
+`PARKED/HUMAN` 的 Save As post-Ready picker。最新验证记录：
 `.local/image-anchor-feature-2026-10-21/verification.json`（SHA256
-`7407cbdb7548690e752d038c6319429ae4b24134215cb12390138d6bf1294144`）。
+`61b2cd18848450e274e87e058fde7a9c378de32448068e5133b8bf0929cf766a`）。
 
 selected-image 的 insert、wrap、anchor action、caption 普通路径已形成 bounded common slice；完整图片
 管理继续 **PARTIAL**。当前 anchor state 仍 **PARKED**，不阻塞新能力。重新比较 0→70 价值后，下一
@@ -67,7 +68,7 @@ runtime retranslation。
 
 exact-source Writer domain state **9/9**、真实 Paragraph workflow **3/3**（16.331s）、DPR1/DPR2
 Classic 各 **3/3** 且各 3 captures，report source 均为 `eb7f03a` 且零 QML warning。ignored 记录
-最新验证记录：`.local/paragraph-indent-feature-2026-10-21/verification.json`（SHA256
+历史验证记录：`.local/paragraph-indent-feature-2026-10-21/verification.json`（SHA256
 `795fa57792e2b4db79e7c8cd9b3fcedfe8bb83598a9e9f4a94f649ec94eff4eb`）。candidate 完整 writer-formatting 在注册 watchdog
 从 1080 秒有依据上调到 1200 秒后 **PASS 1090.56s**；该变更未改产品 request deadline 或注册
 的其它语义。registered strong gate 合并结论 **29/30**，唯一失败是长期
