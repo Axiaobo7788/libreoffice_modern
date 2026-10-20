@@ -1131,6 +1131,7 @@ private slots:
         ::kill(crashPid, SIGKILL);
     });
     bool failureStateComplete = false;
+    QSignalSpy htmlExported(&owned, &lm::DocumentSession::exportedHtml);
     const auto failureReceipt = connect(
         &owned, &lm::DocumentSession::exportedHtml, this,
         [&](bool ok, const QUrl &failedTarget) {
@@ -1140,26 +1141,28 @@ private slots:
                 !owned.ready() && !owned.exportPending() &&
                 owned.recoveryRequired();
         });
-    count = exported.size();
+    count = htmlExported.size();
     owned.exportHtml(QUrl::fromLocalFile(work.path() + "/crash.html"),
                      owned.documentEpoch());
     QVERIFY(owned.exportPending() && ::kill(crashPid, SIGKILL) == 0);
-    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(htmlExported.size(), count + 1, 10000);
     disconnect(failureReceipt);
-    QVERIFY(!exported.last()[0].toBool() && failureStateComplete);
+    QVERIFY(!htmlExported.last()[0].toBool() && failureStateComplete);
     QVERIFY(owned.dirty() && owned.recoveryRequired());
 
     owned.open(url, true);
     QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
     QVERIFY(owned.engineProcessId() != crashPid);
     const auto recoveredTarget = work.path() + "/recovered.html";
-    count = exported.size();
+    count = htmlExported.size();
     owned.exportHtml(QUrl::fromLocalFile(recoveredTarget),
                      owned.documentEpoch());
-    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
-    QVERIFY(exported.last()[0].toBool() && !owned.exportPending() &&
+    QTRY_COMPARE_WITH_TIMEOUT(htmlExported.size(), count + 1, 10000);
+    QVERIFY(htmlExported.last()[0].toBool() && !owned.exportPending() &&
             !owned.dirty());
-    QVERIFY(bytes(recoveredTarget).contains("HTML export"));
+    const auto recoveredHtml = bytes(recoveredTarget);
+    QVERIFY(recoveredHtml.contains("EPUB export"));
+    QVERIFY(!recoveredHtml.contains("HTML crash recovery"));
 #else
     qInfo("HTML helper disconnect/restart NOT RUN: requires Unix signals");
 #endif
