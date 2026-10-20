@@ -2517,3 +2517,21 @@ ODF oracle 验证。
 warning。只读截图中 Fields 保持官方位置但正确禁用。Update All、Update Index、Links、Charts、
 Update Selected Field 与 Page Formatting 仍是可见 disabled reference；它们没有从本次 v1 推定完成，
 完整 Field/Classic/Writer 继续 **PARTIAL**。
+
+### Tools > Update > Update All / Links — fail-closed PARKED（2026-10-20）
+
+同版本官方 `sw/source/uibase/shells/basesh.cxx` 的 `FN_UPDATE_ALL` handler 明确先调用
+`EmbeddedObjectContainer::setUserAllowsLinkUpdate(true)`，再由 `LinkManager::UpdateAllLinks` 刷新全部
+links，并继续 dispatch Fields、All Indexes 与 Charts，随后 reformat 及更新 OLE previews。它因此不是
+已验证 `.uno:UpdateFields` 的扩大版，也不能仅凭菜单相邻关系复用字段更新契约。
+
+当前 public LOK/session 无法在执行前提供完整 external-target catalogue、用户信任/提示、目标 identity、
+失败范围与 rollback 结果。产品 source `5be6748d15587eb52193a41c724c42cb859b6f7d` 因而在
+DocumentSession 和 helper 两层拒绝 generic raw `.uno:UpdateAll` 与 `.uno:UpdateAllLinks`；没有执行一次
+可能访问外部资源的探测来换取表面 PASS。exact targeted **3/3** 证明两个入口都在 mutation 前拒绝、
+dirty/history 与受控 ODT 字节不变、worker 返回匹配 epoch/intent 的 `editUnchanged`。完整 registered gate
+**29/30** 的唯一失败仍是既有 Save As picker；Shared Core Smoke **11/11**。
+
+**PARKED / RESUME WHEN：**受支持的 public API 能列举全部目标并提供 trust/prompt/result/rollback
+contract，或出现可证明不触及外部资源的独立有界 target set。官方菜单入口继续 disabled reference；
+这条安全边界不把 Index、Charts、Update Selected Field 或完整 field management 宣称完成。

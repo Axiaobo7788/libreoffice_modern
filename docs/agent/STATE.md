@@ -12,13 +12,34 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `2cfc2a6f983f975391b1b2c6b87307e312416d31` |
+| origin/main | `d96d331c02add6c6a873c2503cd0c3a7df42cd1e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最近产品安全 checkpoint — Update All / external-link refresh
+
+最新验证应用 source：`5be6748d15587eb52193a41c724c42cb859b6f7d`。状态为 **PARKED WITH
+VERIFIED FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2
+`basesh.cxx` 的 `FN_UPDATE_ALL` handler 会先调用
+`EmbeddedObjectContainer::setUserAllowsLinkUpdate(true)`，随后更新全部 links，并串行触发 fields、indexes、
+charts、reformat 与 OLE preview；这不是已闭合 `.uno:UpdateFields` 的安全同义操作。当前 public LOK/session
+没有提供完整 external-target catalogue、信任/提示、target identity、rollback 与结果契约，因此
+`.uno:UpdateAll` 和 `.uno:UpdateAllLinks` 的 generic raw dispatch 现由 session/helper 双层显式拒绝。
+
+定向 exact-source 测试 **3/3**：可写受控 ODT 的 dirty/history/字节身份不变，direct helper 对两个命令均
+返回匹配 epoch/intent 的 `editUnchanged`。registered strong gate **29/30**；writer-formatting、
+foundation-safety、architecture-runtime、test-owned native Fcitx 等其余 29 suite 全部通过，唯一失败为长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker，负证据保留且未重跑到绿。Shared Core Smoke
+**11/11**，source identity 精确、working patch 为空；隔离记录证明宿主 Fcitx owner/PID/current IM 前后不变。
+
+**REASON：**无法在自动更新前列举并授权 external links/charts/OLE targets，也无法给出完整失败/回滚语义。
+**ATTEMPTED：**固定官方源码/SDI/command identity，验证当前 runtime 边界，并在两层 raw path fail closed。
+**RESUME WHEN：**受支持的 public API 提供完整 target catalogue、信任/提示、结果与 rollback contract，或
+存在可证明不触及外部资源的独立有界 target set。该 PARKED 项不阻塞其它 dynamic-content / Writer READY。
 
 ## 最近产品 checkpoint — Update Fields bounded v1
 
@@ -39,8 +60,9 @@ DPR1/DPR2 原 Classic mouse/keyboard/F9/readonly/focus/Accessible 各 **5/5**，
 shortcut-count 失败均作为 ignored 负证据保留；后者已由 exact architecture test 与完整门禁确认修复。
 
 **当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
-Update Fields 普通 v1 已闭合；这不等同于 Update All、index/link refresh、selected-field actions 或完整
-field management。下一项产品 READY 在 exact-head CI 后按新的 0→70 用户能力重新排序；不得从本命令
+Update Fields 普通 v1 已闭合；Update All / external-link refresh 已按上方证据 fail closed 并 PARKED；
+这不等同于 index、selected-field actions 或完整 field management。下一项产品 READY 在 exact-head CI 后
+按新的 0→70 用户能力重新排序；不得从本命令
 推断相邻 Update actions 共用相同生命周期或成功语义。固定 Reviewer 尚未到 Product Batch 边界，保持
 **REVIEW_PENDING**，不阻塞独立 READY。
 
