@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `4a34ad4c6b2f02252f2aa76b03c7164763a6370d` |
+| origin/main | `37cee5e4cd1c436cc151677e274efc4548f95eab` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,43 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Guarded HTML export bounded v1
+
+最新验证应用 source：`de32c4787b2263e304c34c9f4edc395ce5f00284`（产品实现提交
+`37354bddb95375fa022ff8eed3ed4c2a7b7ee1e6`，其后仅增加 recovery 测试）。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把官方 File 菜单 order 22 的
+`.uno:ExportTo` / `Export...` 身份连接到明确限定为 HTML 的 typed picker；没有伪造 LibreOffice
+原生通用 Export dialog 或高级 filter options。可写 dirty、clean 与 readonly 文档均通过真实
+Writer `html` filter，输出包含英文/中文正文；当前 ODT identity、title 和 source bytes 在 export
+阶段不变，raw native dialog dispatch 不能绕过 typed API。
+
+session/worker 双层拒绝 current-file、符号链接、硬链接、错误后缀与未验证 target，复用
+epoch/request/type、exclusive-operation、timeout、close、helper disconnect/restart 边界。真实负证据表明：
+Writer 在已经 dirty 的文档上执行 HTML `storeToURL` 会改变 Core 的 modified baseline；Undo 后虽然正文
+恢复，Redo 可恢复未保存正文却报告 false-clean。应用因此在 dirty HTML export 成功后撤销
+clean-history boundary 信任，允许 Undo/Redo 继续使用，但在一次真实 Save 前保守保持 dirty/unknown，避免
+静默漏报未保存内容。该 native baseline 行为保持 **DEFERRED**，没有用猜测的 `.uno:Modified` 重置。
+
+应用 source `37354bd`、validation source `de32c47` 的 Foundation HTML/worker identity **2/2**（含 test-owned
+helper 强杀、quarantine、重启与恢复后导出）、Formatting 相邻独占操作 **8/8**、DPR1/DPR2
+实际 Classic workflow 各 **3/3**（各 5 张受控截图，report 零 QML warning）、test-owned GUI 中 Shared
+Core Smoke **11/11**。registered strong gate **29/30**；Foundation、Logic、Formatting、Architecture、
+isolated native Fcitx、A11y 与 compiled smoke 全部通过，唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick
+Save As post-Ready selected-file fingerprint。宿主 Fcitx service/PID/current IM 前后不变。ignored
+最新验证记录：`.local/html-export-feature-2026-10-20/verification.json`（SHA256
+`f4c33d2983f1ce496f39ac831e2a8c0530ae6d5a165bdf0b16eee228a782c7b4`）。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Title、Page Number、Page Count、Fixed Date 与 Update Fields 已形成 bounded common machine slice；本轮对
+Variable Time、Author、Subject 和 Print Preview 的独立固定源码/runtime preflight 都未获得可执行 state
+contract，均精确 PARKED，没有从相邻 handler 或命令名称猜测功能。重新比较 0→70 用户价值后，下一最高
+machine-actionable READY 是官方 `Insert > Caption...`（`.uno:InsertCaptionDialog`）对当前图片/表格上下文的
+source/runtime contract preflight：先确认 native target identity、dialog/action transport、history、readonly、
+save/reopen 与 teardown；证据不足则 PARKED 并继续跨 workstream 调度，不能用 Qt-only caption fixture 冒充功能。
+
 ## 最新产品 checkpoint — Insert Title Field bounded v1
 
-最新验证应用 source：`f2be53bc52b026e07b974c9924f5339f21b3de33`。状态为
+历史验证应用 source：`f2be53bc52b026e07b974c9924f5339f21b3de33`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。固定 Writer 25.8.3.2 的 Field popup、SDI 与
 `textfld.cxx` 证明 `.uno:InsertTitleField` 是无参数的 DocumentInfo `DI_TITLE` 字段插入；Qt 现已在原
 Standard Field dropdown 与 `Insert > Field` 第七项连接 typed API。命令只接受当前 epoch、可写且原生
@@ -39,7 +73,7 @@ Quick Save As post-Ready picker；isolated native Fcitx **PASS**，宿主 servic
 
 首次 fixture 缺少 `meta.xml`、第二次缺少对应 ODF manifest entry，以及过长 test-owned
 `XDG_RUNTIME_DIR` 导致 `QLocalServer` listen error 17 的失败均保留；修正的是测试输入/运行根，不是降低
-产品断言。最新验证记录：`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
+产品断言。历史验证记录：`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
 `58d91a3d60e5e0e36d8231de4a025005c806a0a58e08e21bd7134ab7510bf3db`）。
 
 **当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**

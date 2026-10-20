@@ -1477,6 +1477,23 @@ writer-formatting **PASS**、Shared Core Smoke **11/11**。registered strong gat
 `meta.xml`、缺少 ODF manifest entry 与过长 runtime socket path 的三次失败继续保留。该 Feature 不代表
 Author/Subject、More Fields、metadata editing 或完整 field management 已完成。
 
+### Adjacent field and Print Preview contract preflights — 2026-10-20
+
+固定 25.8.3.2 source 分别确认 Variable Time、Author、Subject 和 Print Preview 的官方身份；这只证明
+command intent，不证明当前 public LOK 可安全执行。manifest-bound runtime 对
+`.uno:InsertTimeFieldVar`、`.uno:InsertAuthorField`、`.uno:InsertTopicField` 都没有发布可用 state；后两条
+官方无参数直发也不修改正文/history/dirty。Author/Subject 探针在 deadline 后销毁 Core document 时出现
+SIGSEGV，该 teardown 负证据保留，不能把无 mutation 误写为安全实现。`.uno:PrintPreview` 虽由官方定义为
+异步 bool toggle，但当前 runtime 同样不发布初始 state 或 command values，因此未强制 dispatch。
+
+四项均保持可见 disabled fixture / **PARKED**，没有新增 Registry/API/UI。ignored verification SHA256
+依次为 Variable Time `3eee02e8795775939181b3b5b46bbc50f39dc51dbeee3451254104d3c302d5ff`、
+Author `cf7bf3632bca448994a50de705c866eb74c5289df8ce17416b0bfa2cef7e0cfb`、Subject
+`7ac8bf92d5ed4f2eb145c4ec77ddda73ab2dffb26167444abb1d7689204833ff`、Print Preview
+`0d14ff5baefd377f93e0a9797291a69cf004c87d0be912382d351ad6bf57bc56`。恢复条件是 public LOK 提供
+可刷新 state、可确认 mutation/toggle、history/readonly/save 或 view lifecycle 及安全 teardown；不得从相邻
+handler、SfxBoolItem 或命令名称推断可用性。
+
 ### Automatic Variable Date native contract preflight — 2026-10-15
 
 固定 25.8.3.2 的 `insertfield.xml` 与 `WriterCommands.xcu` 将 `.uno:InsertDateFieldVar` 定义为 Field popup
@@ -2358,6 +2375,29 @@ exact-source 私有 Wayland/DBus/Fcitx strong gate 中 25 个非 Design Lab suit
 排除为桌面污染的 IME 负证据。DPR1/DPR2 qualified 矩阵结果见 STATE 和 ignored
 `.local/epub-export-preflight-2026-10-19/`。高级 EPUB options、任意 reader/layout fidelity、输出路径 TOCTOU、
 远程目标、加密/签名与 power-loss atomicity 继续 **PARTIAL / NOT VERIFIED**；本 v1 不代表完整导出或完整 Writer。
+
+### Guarded HTML export — bounded v1（2026-10-20）
+
+产品 source `37354bddb95375fa022ff8eed3ed4c2a7b7ee1e6` 保留官方 File 菜单 order 22 的
+`.uno:ExportTo` / `Export...` 入口和标签，但 Qt picker 明确只提供 HTML；没有把该有界实现冒充
+LibreOffice 通用 Export dialog。typed `DocumentSession.exportHtml` 使用 Writer `html` filter，保持当前
+editable URL/title/source bytes，支持 writable clean/dirty 与 readonly 文档，并由真实输出验证中英文正文。
+session/helper 双层 target guard 拒绝 current path、hardlink、symlink、错误 suffix 与未验证 alias；raw
+`.uno:ExportTo` 不能绕过 epoch/request/type、exclusive operation、timeout、close 与 recovery fence。
+
+真实 preflight 暴露一个不能隐藏的 Core 语义：dirty 文档 HTML `storeToURL` 会改写 native modified
+baseline。Undo 能恢复原正文但仍 dirty；若无应用保护，Redo 恢复未保存正文后 Core 可能回报 false-clean。
+产品现在只在 dirty HTML export 成功后撤销 clean-history boundary 信任，继续允许 Undo/Redo，但在一次真实
+Save 前保守保持 dirty/unknown。没有发送猜测的 `.uno:Modified`，也没有清除用户未保存状态。
+
+应用 source `37354bd`、validation source `de32c47` 的 Foundation HTML/worker identity **2/2**（含 test-owned
+helper 强杀、quarantine、重启与恢复后导出）、Formatting 相邻独占操作 **8/8**、DPR1/DPR2
+Classic workflow 各 **3/3** 且各 5 张截图、Shared Core Smoke **11/11**。registered CTest **29/30**，唯一
+失败为既有 Qt Quick Save As post-Ready picker；其余 Foundation、Logic、Formatting、Architecture、隔离
+native Fcitx、A11y 与 compiled smoke 全部通过。ignored evidence 索引：
+`.local/html-export-feature-2026-10-20/verification.json`（SHA256
+`f4c33d2983f1ce496f39ac831e2a8c0530ae6d5a165bdf0b16eee228a782c7b4`）。advanced filters、外链资源
+打包、任意 web fidelity、remote/加密/签名、TOCTOU 与 power-loss atomicity 继续 **PARTIAL / NOT VERIFIED**。
 
 ### File > Reload typed contract preflight（2026-10-19）
 
