@@ -51,7 +51,7 @@ history、readonly、save/reopen 与 teardown；不得把 Insert Image 或 nativ
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 
-最新验证应用 source：`eb7f03a90013c2194ac55b59df36919ac581ee17`。状态为
+历史验证应用 source：`eb7f03a90013c2194ac55b59df36919ac581ee17`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留原 `Format > Paragraph…` 入口，通过
 `writer.paragraphDialog` 打开有界 direct-indent 对话框。worker 必须先打开并校验官方 native
 `ParagraphPropertiesDialog` 及三个 indent controls，再使用 typed `.uno:LeftRightParaMargin`
