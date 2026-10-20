@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5b781e17697ffb4a83548bac1af5f8e5f83e7862` |
+| origin/main | `437f70b8864a08ab611920a93cf77ed4f2a84760` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,41 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
+
+最新验证应用 source：`eb7f03a90013c2194ac55b59df36919ac581ee17`。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留原 `Format > Paragraph…` 入口，通过
+`writer.paragraphDialog` 打开有界 direct-indent 对话框。worker 必须先打开并校验官方 native
+`ParagraphPropertiesDialog` 及三个 indent controls，再使用 typed `.uno:LeftRightParaMargin`
+`LRSpace.*` 成员写入，最后重新打开 native dialog 读回精确值。原 public state callback 仍不可信，
+没有被当作当前值。
+
+该 v1 只接受 writable ordinary text 的 collapsed caret；任何文本 selection/mixed context 及 readonly
+均 fail closed。Session/helper 双层绑定 epoch、context generation、ticket、history 与 helper lifecycle，
+拒绝 raw `.uno:ParagraphDialog` / `.uno:LeftRightParaMargin`。真实 apply、Undo/Redo、dirty、save/reopen、
+stale/late result、selection invalidation、disconnect/restart 与 readonly 已覆盖；独立 ODF oracle 验证受控
+Alpha 段落的 `fo:margin-left`。原 Classic 入口覆盖 mouse/keyboard/focus/Accessible、readonly 与中英
+runtime retranslation。
+
+exact-source Writer domain state **9/9**、真实 Paragraph workflow **3/3**（16.331s）、DPR1/DPR2
+Classic 各 **3/3** 且各 3 captures，report source 均为 `eb7f03a` 且零 QML warning。ignored 记录
+最新验证记录：`.local/paragraph-indent-feature-2026-10-21/verification.json`（SHA256
+`795fa57792e2b4db79e7c8cd9b3fcedfe8bb83598a9e9f4a94f649ec94eff4eb`）。candidate 完整 writer-formatting 在注册 watchdog
+从 1080 秒有依据上调到 1200 秒后 **PASS 1090.56s**；该变更未改产品 request deadline 或注册
+的其它语义。registered strong gate 合并结论 **29/30**，唯一失败是长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。Shared Core Smoke **11/11**；隔离 run
+`20261021-032523-9aeeeb4f62` 证明宿主 Fcitx bus/service/PID/current IM 前后不变且没有 broad
+process cleanup。初次缺 runtime、recovery 预期诊断、1080 秒超时与 Save As 失败继续作为负证据保留。
+
+Paragraph before/after spacing（`.uno:ULSpacing`）、selection/mixed state 和其它 Paragraph dialog 设置
+继续 **PARKED / PARTIAL**；这些 90→95 边界不阻塞新能力。**当前 Active Milestone 仍是 Writer
+dynamic-content maintenance remains genuinely usable（PARTIAL）**。完成本 checkpoint 后回到原调度：下一最高
+machine-actionable READY 仍是官方 Insert order 12 `.uno:DrawText` / `Text Box` 的独立 source/runtime
+contract preflight，须先证明 target、interaction、history、readonly、save/reopen 与 teardown。
+
 ## 最新产品 checkpoint — Insert Caption table + selected-image bounded common v1
 
-最新验证应用 source：`5b781e17697ffb4a83548bac1af5f8e5f83e7862`。状态为
+历史验证应用 source：`5b781e17697ffb4a83548bac1af5f8e5f83e7862`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留官方 Insert 菜单 order 16 的单一
 `.uno:InsertCaptionDialog` / `Caption...` 身份，并在既有 current-table v1 之外加入当前已选中、可写图片的
 typed workflow。固定 Writer 25.8.3.2 的真实 native dialog 证明图片目标使用 Figure category（index 5）、
@@ -42,7 +74,7 @@ warning。registered strong gate **29/30**；Design Lab **175/176**，唯一失�
 PASS，launcher 观察到宿主 service/PID/current IM 前后不变。第一次 UI run 的同步 focus 断言、第二次在
 `Ctrl+End` context callback 前过早插图的 stale-context 拒绝，以及 native preflight 两次在 dialog 打开时
 销毁 document 的 core dump 都作为负证据保留。ignored 验证索引：
-最新验证记录：`.local/image-caption-feature-2026-10-20/verification.json`（SHA256
+历史验证记录：`.local/image-caption-feature-2026-10-20/verification.json`（SHA256
 `e2c3afef851e325e16a4f7d7c02181e7438c315d0282e97dffcd3b6b34b4ab6b`）。
 
 **当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**

@@ -1992,7 +1992,7 @@ ignored verification 位于
 Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
 Writer 继续 **PARTIAL**。
 
-### Paragraph indent / spacing typed contract — PARKED（2026-10-17）
+### Paragraph direct indents — bounded collapsed-paragraph v1（2026-10-21）
 
 固定 LibreOffice `libreoffice-25.8.3.2` 的 `svx.sdi`、`svxitems.sdi`、Writer text shell 与 paragraph
 dialog source 证明：`.uno:LeftRightParaMargin` 使用扁平 `LRSpace.TextLeftMargin`、
@@ -2002,15 +2002,28 @@ dialog source 证明：`.uno:LeftRightParaMargin` 使用扁平 `LRSpace.TextLeft
 0.5/0.2/0.25in，将 423/635 写成 0.1665/0.25in，并由独立 ODF 与 Undo/Redo 复核。Core 对两个真实
 mutation 都回报 `success=false` / `wasModified=false`，因此回执不能单独判断成功。
 
-当前 public LOK 无法安全支撑显示当前值的 Paragraph UI：`LeftRightParaMargin` 只在初始化发布一次
-`0,0` structured state，之后普通 uniform/mixed selection、光标切换和真实 mutation 都没有刷新；
-`ULSpacing` 没有 state callback，两个 `getCommandValues()` 也始终为空。复用初始化值会在普通用户路径
-显示并覆盖陈旧数据，所以没有新增 Registry/API/UI，也没有把 set-only fixture 宣称为功能。ignored
-mutation/state 结果 SHA256 为
-`03feb94d951b717d2cc09e8f754a626faf9ecb27c1969916b15cac106512a39b` /
-`65aff961670cd48ea33b55a77284ca85d1f23e27326c37938582da61cf0ff707`。获得可刷新并能表达 mixed 的
-public state/query contract，或 Human 明确接受不显示当前值的 set-only 产品形态时恢复；完整 paragraph
-layout、Classic 与 Writer 继续 **PARTIAL / PARKED**。
+原 public LOK state blocker 仍然成立：`LeftRightParaMargin` 只在初始化发布一次陈旧
+`0,0` structured state，`ULSpacing` 没有 state callback，两个 `getCommandValues()` 始终为空。新的决定性
+runtime 证据是：在 collapsed caret 的 ordinary paragraph 上，官方 native
+`ParagraphPropertiesDialog` JSDIALOG 可精确读出 `spinED_LEFTINDENT`、`spinED_RIGHTINDENT`和
+`spinED_FLINEINDENT`。Qt 因此只在这个可验证上下文打开有界对话框；worker 每次先打开并校验
+官方 dialog identity/controls，再以扁平 typed `LRSpace.*` 成员应用三项 indent，最后重新打开
+native dialog 完成精确 readback。
+
+Session/helper 双层拒绝 raw `.uno:ParagraphDialog` / `.uno:LeftRightParaMargin`，并绑定 document
+epoch、context generation、ticket、readonly、history 与 helper lifecycle。成功路径验证 Undo/Redo、
+dirty、save/reopen；独立 ODF oracle 确认受控 Alpha 段落的 `fo:margin-left`。selection 改变、
+stale/late result、disconnect/restart 与 timeout 全部 fail closed。原 `Format > Paragraph…` 入口已覆盖
+mouse、keyboard、focus、Accessible、readonly 以及中英 runtime retranslation；DPR1/DPR2 代表场景均
+**3/3** 且零 QML warning。
+
+不安全推定 mixed state：任何文本 selection 目前都 fail closed，只接受 collapsed caret。段前/段后
+spacing（`.uno:ULSpacing`）、mixed values 和其它 Paragraph dialog 设置继续 **PARTIAL / PARKED**，不由本
+v1 冒充完成。应用 source `eb7f03a`的 writer-formatting 完整 suite **PASS 1090.56s**；registered
+strong gate 合并结论为 **29/30**，唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As picker。
+Shared Core Smoke **11/11**，隔离 launcher 证明宿主 Fcitx service/PID/current IM 前后不变。最初
+1080 秒 watchdog 于已完成所有 test function 后超时的负证据保留；只将注册的 process timeout
+上调到 1200 秒，没有改变产品 request deadline 或其它 CTest 语义。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
 
