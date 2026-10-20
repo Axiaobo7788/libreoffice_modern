@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `d96d331c02add6c6a873c2503cd0c3a7df42cd1e` |
+| origin/main | `d47a98e1e6755d142634683334d81f03b35a380d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,39 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — External web hyperlink opening bounded v1
+## 最新产品安全 checkpoint — Update Selected Field fail-closed
 
-最新验证应用 source：`64da8ff997530e93dceff837b496f2c827be823b`。状态为
+最新验证应用 source：`69e1c0ce477406e85e6afa9270ea05b0169d327e`。状态为 **PARKED WITH
+VERIFIED FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。固定 25.8.3.2 源码确认
+`.uno:UpdateSelectedField` 只更新当前 cursor field，并创建独立 Undo；但 manifest-bound runtime 不发布
+该命令或 field dialog 的 state/value，也不提供可由 Qt 验证的 current-field identity。受控双 reference
+文档证明命令会把当前 `Ref: Old target` 更新为 `Ref: NewTarget`，同时另一个 reference 也刷新；原始
+command receipt 仍为 `success=false`。一次 Undo 虽把 history 从 2 降到 1，却没有把当前可见 field
+恢复为 `Ref: Old target`，所以不能把 history count 冒充正确 Undo/Redo 语义。
+
+generic raw `.uno:UpdateSelectedField` 现由 session/helper 双层在 mutation 前拒绝，原 Classic 入口继续
+disabled reference。exact-source targeted fields **6/6**、完整 writer-formatting **PASS**、Shared Core
+Smoke **11/11**；registered strong gate **29/30**，唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save
+As post-Ready picker。isolated native Fcitx **PASS**，宿主 service/PID/current IM 前后不变。首次 targeted
+运行使用过长 `XDG_RUNTIME_DIR` 导致 Unix socket `EEXIST` 的失败日志保留；改用短 test-owned runtime 根后
+通过，不将环境失败归为产品缺陷。最新验证记录：
+`.local/update-selected-field-preflight-2026-10-20/verification.json`（SHA256
+`ec0e94798badce7748866affbd4ed481c6e7465fbb177c0148b260858c3bfafa`）。
+
+**REASON：**public LOK 缺少权威 current-field identity，且真实 Undo 后可见 field 结果错误。
+**ATTEMPTED：**固定官方 handler/Undo source，运行两-reference native mutation/history 探针，并在两层
+generic dispatch fail closed。
+**RESUME WHEN：**public LOK 提供稳定 current-field identity/state，且 pinned/upstream runtime 的 exact
+update → Undo → Redo 可见值、dirty/history 与 save/reopen 契约通过。该项不阻塞其它 dynamic-content READY。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Update Fields 和受控 external web follow/open 已闭合 bounded v1；Update All/external-link refresh 与
+Update Selected Field 均按各自真实 contract PARKED。下一项必须重新比较其它 0→70 Writer 能力，不因
+连续相邻 Update 菜单项继续深挖同一 blocker。
+
+## 最近产品 checkpoint — External web hyperlink opening bounded v1
+
+历史验证应用 source：`64da8ff997530e93dceff837b496f2c827be823b`。状态为
 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把真实 Writer 文档中的 Ctrl+单击链接连接到
 argument-free `.uno:OpenHyperlinkOnCursor`，只接受当前 epoch 的
 `LOK_CALLBACK_HYPERLINK_CLICKED` 所返回目标；URL 经过严格 UTF-8、长度、控制字符、scheme、host 与
@@ -48,7 +78,7 @@ DEFERRED/PARKED 边界，不能把当前安全 follow workflow 扩大为完整 h
 
 ## 最近产品安全 checkpoint — Update All / external-link refresh
 
-最新验证应用 source：`5be6748d15587eb52193a41c724c42cb859b6f7d`。状态为 **PARKED WITH
+历史验证应用 source：`5be6748d15587eb52193a41c724c42cb859b6f7d`。状态为 **PARKED WITH
 VERIFIED FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2
 `basesh.cxx` 的 `FN_UPDATE_ALL` handler 会先调用
 `EmbeddedObjectContainer::setUserAllowsLinkUpdate(true)`，随后更新全部 links，并串行触发 fields、indexes、
@@ -61,7 +91,7 @@ charts、reformat 与 OLE preview；这不是已闭合 `.uno:UpdateFields` 的�
 foundation-safety、architecture-runtime、test-owned native Fcitx 等其余 29 suite 全部通过，唯一失败为长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker，负证据保留且未重跑到绿。Shared Core Smoke
 **11/11**，source identity 精确、working patch 为空；隔离记录证明宿主 Fcitx owner/PID/current IM 前后不变。
-最新验证记录：`.local/update-all-guard-feature/exact-5be6748/verification.json`（SHA256
+历史验证记录：`.local/update-all-guard-feature/exact-5be6748/verification.json`（SHA256
 `d80e76b0aef15b52a682638959f93ec5f4df0d653423afd823f73533edee63a0`）。
 
 **REASON：**无法在自动更新前列举并授权 external links/charts/OLE targets，也无法给出完整失败/回滚语义。
@@ -1299,6 +1329,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | 状态 | 项目 | 原因 / Resume when |
 | --- | --- | --- |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权生产 Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
+| PARKED / P1 native history | Update Selected Field | 官方 handler 依赖 cursor field；public LOK 不发布 current-field identity/state，真实双 reference preflight 的一次 Undo 未恢复当前可见 field。获得稳定 identity 及 exact update→Undo→Redo/dirty/save 契约后恢复；raw session/helper dispatch 已 fail closed |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | `commandsAndClipboard` 在当前 source 和未包含本批改动的 `4b03871` 基线均无法读回 Ctrl+C 文本；在可控 Wayland clipboard owner/compositor 环境复现并定位后恢复，不误归因 Table Borders |
 | PARKED | Table Merge Undo 丢失合并前格式 | native Core 行为负例，当前 batch 无安全局部补偿；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED / P1 native history | Current-cell Table Formula | `.uno:InsertFormula` 参数与真实 mutation/save 已固定，但原空单元格一次 Undo 会移除 `table:formula` 后把计算结果保留为普通文字；public LOK 无当前公式值或替代原子 setter。manifest-bound Core 修复 `SwUndoTableNumFormat` 空文本恢复并通过 set→Undo→Redo/dirty/save，或提供正确 history 的 public API 后恢复；不以 sentinel、额外 Undo 或应用层清空补偿 |

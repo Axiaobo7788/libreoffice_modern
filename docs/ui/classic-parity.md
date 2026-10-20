@@ -2557,3 +2557,25 @@ dirty/history 与受控 ODT 字节不变、worker 返回匹配 epoch/intent 的 
 **PARKED / RESUME WHEN：**受支持的 public API 能列举全部目标并提供 trust/prompt/result/rollback
 contract，或出现可证明不触及外部资源的独立有界 target set。官方菜单入口继续 disabled reference；
 这条安全边界不把 Index、Charts、Update Selected Field 或完整 field management 宣称完成。
+
+### Tools > Update > Update Selected Field — fail-closed PARKED（2026-10-20）
+
+官方 25.8.3.2 `FN_UPDATE_SEL_FIELD` handler 先读取 cursor 当前 field，再调用 `UpdateOneField`；官方
+document-fields 实现为该操作创建独立 Undo。当前 public LOK 不发布 `.uno:UpdateSelectedField`、
+`.uno:FieldDialog` 或 `.uno:ConvertSelectedField` state/value，因此 Qt 无法确认 cursor 是否仍处于同一个
+field，也不能用菜单位置、选区文字或相邻命令猜测 identity。
+
+受控双 bookmark-reference 文档的 native preflight 证明该命令确实 mutation：当前 field 从
+`Ref: Old target` 变为 `Ref: NewTarget`，另一个 reference 也立即显示新 target，而 command receipt 为
+`success=false`。Undo count 从 1 增到 2；执行一次 Undo 后 history 变为 undo=1/redo=1，但当前可见 field
+仍为 `Ref: NewTarget`，没有恢复原值。这是阻止产品接入的 P1 history 负证据，不用表面 history count
+或全局 refresh 把它包装成成功。
+
+source `69e1c0ce477406e85e6afa9270ea05b0169d327e` 在 DocumentSession 与 helper 两层拒绝 generic raw
+dispatch；原 Classic 行保持正确 disabled reference，官方数据、顺序和 command identity 未改变。
+exact targeted fields **6/6**、writer-formatting PASS、Shared Core Smoke **11/11**，registered strong
+gate **29/30** 只保留既有 Save As picker。
+
+**PARKED / RESUME WHEN：**public LOK 提供稳定 current-field identity/state，且 exact
+update → Undo → Redo 的可见值、dirty/history、readonly 和 save/reopen 契约在 pinned/upstream runtime
+全部通过。此边界不阻塞其它 field 或 Writer 能力。
