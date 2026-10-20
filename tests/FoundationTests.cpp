@@ -1116,6 +1116,53 @@ private slots:
             !owned.dirty());
     QCOMPARE(bytes(readOnly), readOnlyBytes);
     QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(readOnly));
+
+#ifdef Q_OS_UNIX
+    // A helper disconnect must complete the HTML receipt before recovery and
+    // must not let a late success escape into the replacement document.
+    owned.open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
+    owned.paste(QStringLiteral(" HTML crash recovery"));
+    QTRY_VERIFY(owned.dirty());
+    const auto crashPid = pid_t(owned.engineProcessId());
+    QVERIFY(crashPid > 0 && ::kill(crashPid, SIGSTOP) == 0);
+    const auto cleanup = qScopeGuard([&owned, crashPid] {
+      if (owned.engineProcessId() == crashPid)
+        ::kill(crashPid, SIGKILL);
+    });
+    bool failureStateComplete = false;
+    const auto failureReceipt = connect(
+        &owned, &lm::DocumentSession::exportedHtml, this,
+        [&](bool ok, const QUrl &failedTarget) {
+          if (!ok && failedTarget.fileName() == "crash.html")
+            failureStateComplete =
+                owned.lifecycle() == lm::DocumentSession::Crashed &&
+                !owned.ready() && !owned.exportPending() &&
+                owned.recoveryRequired();
+        });
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(work.path() + "/crash.html"),
+                     owned.documentEpoch());
+    QVERIFY(owned.exportPending() && ::kill(crashPid, SIGKILL) == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    disconnect(failureReceipt);
+    QVERIFY(!exported.last()[0].toBool() && failureStateComplete);
+    QVERIFY(owned.dirty() && owned.recoveryRequired());
+
+    owned.open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
+    QVERIFY(owned.engineProcessId() != crashPid);
+    const auto recoveredTarget = work.path() + "/recovered.html";
+    count = exported.size();
+    owned.exportHtml(QUrl::fromLocalFile(recoveredTarget),
+                     owned.documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), count + 1, 10000);
+    QVERIFY(exported.last()[0].toBool() && !owned.exportPending() &&
+            !owned.dirty());
+    QVERIFY(bytes(recoveredTarget).contains("HTML export"));
+#else
+    qInfo("HTML helper disconnect/restart NOT RUN: requires Unix signals");
+#endif
     owned.close();
     QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
