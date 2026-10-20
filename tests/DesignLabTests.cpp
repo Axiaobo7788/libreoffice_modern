@@ -7359,8 +7359,19 @@ private slots:
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());QTRY_VERIFY_WITH_TIMEOUT(session->ready() && action->enabled,20000);QVERIFY(session->documentEpoch()!=oldEpoch);
     const auto chooseName=[&](const QString &name) {
       QVERIFY(commands->trigger("writer.insertImage"));QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());QTRY_VERIFY((fileList=renderedList()));
-      QQuickItem *row=nullptr;QTRY_VERIFY((row=rowNamed(fileList,name)));pressRenderedButton(row);
-      QTRY_COMPARE(selectedFile(),QUrl::fromLocalFile(temporary.path()+"/"+name));
+      const auto expected=QUrl::fromLocalFile(temporary.path()+"/"+name);
+      QQuickItem *row=nullptr;QTRY_VERIFY((row=rowNamed(fileList,name)));
+      // Qt's public AbstractButton::click() exercises the rendered delegate's
+      // clicked -> highlightFile path without carrying QTest's synthetic
+      // double-click state across earlier picker rows. A doubleClicked signal
+      // would choose the file and destroy the dialog before the explicit
+      // accept-button keyboard/mouse paths below can be verified.
+      if(selectedFile()!=expected) {
+        row->ensurePolished();
+        QVERIFY(row->isVisible() && row->width()>0 && row->height()>0);
+        QVERIFY(QMetaObject::invokeMethod(row,"click"));
+      }
+      QTRY_COMPARE(selectedFile(),expected);
     };
     auto n=rejected.size();chooseName(QFileInfo(invalid.fileName()).fileName());if(QTest::currentTestFailed())return;
     auto *accept=standardRoleButton(window->contentItem(),0);QVERIFY(accept);pressRenderedButton(accept);
