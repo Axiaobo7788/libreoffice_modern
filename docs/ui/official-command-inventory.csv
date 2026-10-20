@@ -228,7 +228,7 @@ menu,/.uno:InsertMenu/.uno:InsertFrameMenu,0,menuitem,.uno:InsertFrameInteract,I
 menu,/.uno:InsertMenu/.uno:InsertFrameMenu,1,menuitem,.uno:InsertFrame,Frame,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFrame""}"
 menu,/.uno:InsertMenu,14,menu,.uno:InsertFrameMenu,Frame,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFrameMenu""}"
 menu,/.uno:InsertMenu,15,menuitem,.uno:FontworkGalleryFloater,Insert Fontwork,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FontworkGalleryFloater""}"
-menu,/.uno:InsertMenu,16,menuitem,.uno:InsertCaptionDialog,Caption...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertCaptionDialog"", ""style"": ""text""}"
+menu,/.uno:InsertMenu,16,menuitem,.uno:InsertCaptionDialog,Caption...,True,writer.insertTableCaption,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertCaptionDialog"", ""style"": ""text""}"
 menu,/.uno:InsertMenu,17,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:InsertMenu,18,menuitem,.uno:HyperlinkDialog,Hyperlink...,True,writer.insertHyperlink,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HyperlinkDialog""}"
 menu,/.uno:InsertMenu,19,menuitem,.uno:InsertBookmark,Bookmark...,True,writer.insertBookmark,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertBookmark"", ""style"": ""text""}"

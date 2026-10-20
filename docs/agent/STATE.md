@@ -12,13 +12,41 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `37cee5e4cd1c436cc151677e274efc4548f95eab` |
+| origin/main | `01ecc547581934be5fad9d41c40877d45b22ed6f` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Insert Caption current-table bounded v1
+
+最新验证应用 source：`6bb5bf6c51252580b696b0a2414b33784fd24ed0`；同一 checkpoint 还包含
+Foundation 旧 HTML recovery spy/断言修复 `eb7db53de5f620c4d76484683a2af23f4c30e393`。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把官方 Insert 菜单 order 16 的
+`.uno:InsertCaptionDialog` / `Caption...` 接到当前可写、普通单层 table cell 的 bounded typed workflow。
+worker 驱动真实 native `InsertCaptionDialog` JSDIALOG，要求精确的 `caption_edit`、Table category、
+Arabic numbering、Above position 与 OK/Cancel transport；generic raw command 不能绕过 typed API。
+
+Session/worker 复用 document epoch、text/table context generation、单 pending ticket、readonly/history 与
+helper lifecycle guard。selection invalidation、stale/late result、disconnect/restart 和 timeout 均 fail closed；
+成功由 dialog response/close 及 exact Undo `+1`、Redo `0` 共同确认，dirty 继续由 native ModifiedStatus
+持有。独立 ODF oracle 验证 `Table 1: Example caption 中文`、精确 Table sequence、Undo/Redo、
+save/reopen 以及 table/cell 结构。exact-source Formatting **5/5**、DPR1/DPR2 Classic 各 **3/3**
+且各四张受控截图、report 零 QML warning，Shared Core Smoke **11/11**。candidate registered gate
+**28/30** 中 Caption/product suites 全部通过；修复并独立复验 Foundation stale assertion 后合并结果
+**29/30**，唯一失败仍为长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。isolated GUI
+记录证明宿主 Fcitx service/PID/current IM 前后不变。ignored 验证索引：
+`.local/table-caption-feature-2026-10-20/verification.json`（SHA256
+`08195b74019b08eb0639c27b0d73d56df8c296cb18f44fe16f0a992063fc5285`）。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+current-table Caption v1 已闭合普通用户路径；Figure/image、frame/object/drawing、category/numbering/position/
+options 和复杂表格目标继续 **DEFERRED / PARTIAL**。重新比较依赖解锁与 0→70 用户价值后，下一最高
+machine-actionable READY 是当前图片 target 的独立 `.uno:InsertCaptionDialog` official/native contract
+preflight：先证明 graphic-selection target identity、实际 dialog category/position、history、readonly、save/reopen
+和 teardown，再决定是否扩展 typed API；不得从 table dialog 数值或可见图片 geometry 推定契约。
 
 ## 最新产品 checkpoint — Guarded HTML export bounded v1
 

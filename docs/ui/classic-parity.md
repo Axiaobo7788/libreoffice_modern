@@ -2645,3 +2645,25 @@ gate **29/30** 只保留既有 Save As picker。
 **PARKED / RESUME WHEN：**public LOK 提供稳定 current-field identity/state，且 exact
 update → Undo → Redo 的可见值、dirty/history、readonly 和 save/reopen 契约在 pinned/upstream runtime
 全部通过。此边界不阻塞其它 field 或 Writer 能力。
+
+### Insert > Caption — bounded current-table v1（2026-10-20）
+
+官方 Writer 25.8.3.2 menubar 将 `Caption...` 放在 Insert 菜单 order 16，并以
+`.uno:InsertCaptionDialog` 打开原生 `InsertCaptionDialog`。产品 source
+`6bb5bf6c51252580b696b0a2414b33784fd24ed0` 保留该命令身份和位置，但只在当前可写、
+普通单层 table cell 上提供明确有界的 Qt 输入框；worker 使用真实 native JSDIALOG transport，要求
+`caption_edit`、Table category、Arabic numbering、Above position 与 OK response 的精确控件/值契约，
+没有从命令名猜 JSON 参数，也没有把 Qt fixture 当作 Writer mutation。
+
+Session/worker 双层要求当前 document epoch、text/table context generation、单一 pending ticket 与可靠
+history；selection/context 变化、stale/late result、readonly、helper disconnect/restart 以及 timeout 均 fail
+closed。成功后由真实 response、dialog close、Undo `+1`、Redo `0` 共同确认；dirty 由 native
+ModifiedStatus 持有。独立 ODF oracle 验证可见 `Table 1: Example caption 中文` 与精确
+`text:sequence name="Table"`，Undo/Redo、save/reopen、表格/单元格结构均保持正确。
+
+exact-source Formatting **5/5**、Shared Core Smoke **11/11**；DPR1/DPR2 Classic 各 **3/3**、各四张
+受控截图且 report 零 QML warning。registered strong gate 的产品 suite 全部通过；合并 Foundation 旧断言
+修复后的结果为 **29/30**，唯一失败仍是既有 `PARKED/HUMAN` Qt Quick Save As picker。Figure/image、
+frame/object/drawing target、category/numbering/position/options、nested/merged/protected/复杂表格继续
+**DEFERRED / PARTIAL**；该 v1 不等于完整 Caption 或完整 Classic。下一 READY 是当前图片 target 的独立
+official/native contract preflight，必须先证明 target identity、dialog values、history、readonly 和 save/reopen。
