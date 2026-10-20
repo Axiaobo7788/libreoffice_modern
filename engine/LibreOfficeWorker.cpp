@@ -2489,6 +2489,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                       uno == ".uno:InsertPageNumberField" ||
                       uno == ".uno:InsertPageCountField" ||
                       uno == ".uno:InsertDateField" ||
+                      uno == ".uno:InsertTitleField" ||
                       uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_noteCommandsEnabled.insert(uno);
       else c->engine->m_noteCommandsEnabled.remove(uno);
@@ -3632,6 +3633,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
       uno == ".uno:InsertSoftHyphen" ||
       uno == ".uno:InsertPageNumberField" ||
       uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
+      uno == ".uno:InsertTitleField" ||
       uno == ".uno:InsertFootnote" ||
       uno == ".uno:InsertEndnote") {
     const bool nativeAvailability = uno == ".uno:InsertLinebreak" ||
@@ -3746,6 +3748,9 @@ void LibreOfficeWorker::finishInlineInsertion() {
       selectionAfter == m_noteSelectionBefore;
   const bool inserted = historyInserted &&
       (command == ".uno:InsertColumnBreak" ||
+       (command == ".uno:InsertTitleField" &&
+        cursorAfter > m_noteCursorBefore &&
+        !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore) ||
        (cursorAfter == m_noteCursorBefore + 1 &&
         !paragraphAfter.isEmpty() && paragraphAfter != m_noteParagraphBefore));
   const bool unchanged = command != ".uno:InsertNonBreakingSpace" &&

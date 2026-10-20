@@ -1239,7 +1239,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-            m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled =
+            m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled =
                 m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
             m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
             const auto bookmarkIntent = m_bookmarkState->insertionIntent;
@@ -4633,7 +4633,7 @@ void DocumentSession::resetDocument() {
   m_tableCommandsEnabled.clear();
   m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
-  m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_footnoteEnabled =
+  m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled = m_footnoteEnabled =
       m_endnoteEnabled = m_notePending = false;
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
@@ -5688,6 +5688,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertDateField") {
     if (args.isEmpty()) insertFixedDateField(m_epoch);
     else { m_error = "Fixed date field does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertTitleField") {
+    if (args.isEmpty()) insertTitleField(m_epoch);
+    else { m_error = tr("Title field does not accept unverified arguments"); emit changed(); }
     return;
   }
   if (uno == ".uno:InsertFootnote") {
@@ -8215,6 +8220,9 @@ bool DocumentSession::insertPageCountField(quint64 expectedEpoch) {
 bool DocumentSession::insertFixedDateField(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertDateField", expectedEpoch);
 }
+bool DocumentSession::insertTitleField(quint64 expectedEpoch) {
+  return insertAutomaticContent(".uno:InsertTitleField", expectedEpoch);
+}
 bool DocumentSession::insertBookmark(const QString &name, quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_bookmarkState->insertionError = reason;
@@ -8964,6 +8972,7 @@ bool DocumentSession::insertAutomaticContent(const QString &uno,
       : uno == ".uno:InsertPageNumberField" ? pageNumberFieldAvailable()
       : uno == ".uno:InsertPageCountField" ? pageCountFieldAvailable()
       : uno == ".uno:InsertDateField" ? fixedDateFieldAvailable()
+      : uno == ".uno:InsertTitleField" ? titleFieldAvailable()
       : uno == ".uno:InsertFootnote" ? footnoteAvailable()
       : uno == ".uno:InsertEndnote" ? endnoteAvailable() : false;
   if (expectedEpoch != m_epoch || !available) {
@@ -9695,6 +9704,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertDateField") { m_fixedDateFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertTitleField") { m_titleFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }

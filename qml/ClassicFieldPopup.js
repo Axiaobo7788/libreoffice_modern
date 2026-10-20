@@ -15,7 +15,7 @@ var items = [
     {uno: ".uno:InsertDateFieldVar", label: "Date (variable)", separator: false, visible: true, registryId: "", order: 4},
     {uno: ".uno:InsertTimeField", label: "Time (fixed)", separator: false, visible: true, registryId: "", order: 5},
     {uno: ".uno:InsertTimeFieldVar", label: "Time (variable)", separator: false, visible: true, registryId: "", order: 6},
-    {uno: ".uno:InsertTitleField", label: "Title", separator: false, visible: true, registryId: "", order: 7},
+    {uno: ".uno:InsertTitleField", label: "Title", separator: false, visible: true, registryId: "writer.insertTitleField", order: 7},
     {uno: ".uno:InsertAuthorField", label: "First Author", separator: false, visible: true, registryId: "", order: 8},
     {uno: ".uno:InsertTopicField", label: "Subject", separator: false, visible: true, registryId: "", order: 9},
     {uno: "", label: "", separator: true, visible: true, registryId: "", order: 10},

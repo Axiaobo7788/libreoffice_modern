@@ -807,6 +807,7 @@ void LibreOfficeEngine::insertAutomaticContent(const QString &uno,
       uno != ".uno:InsertSoftHyphen" &&
       uno != ".uno:InsertPageNumberField" &&
       uno != ".uno:InsertPageCountField" && uno != ".uno:InsertDateField" &&
+      uno != ".uno:InsertTitleField" &&
       uno != ".uno:InsertFootnote" &&
       uno != ".uno:InsertEndnote") {
     emit editUnchanged(epoch, intent,

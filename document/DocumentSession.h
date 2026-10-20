@@ -528,6 +528,7 @@ public:
   Q_INVOKABLE bool insertPageNumberField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertPageCountField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFixedDateField(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertTitleField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
@@ -633,6 +634,7 @@ public:
   bool pageNumberFieldAvailable() const { return m_pageNumberFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool pageCountFieldAvailable() const { return m_pageCountFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool fixedDateFieldAvailable() const { return m_fixedDateFieldEnabled && !m_notePending && imageInsertionAvailable(); }
+  bool titleFieldAvailable() const { return m_titleFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool footnoteAvailable() const { return m_footnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool endnoteAvailable() const { return m_endnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool bookmarkInsertionAvailable() const {
@@ -1401,6 +1403,7 @@ private:
   bool m_columnBreakEnabled = false, m_pageNumberFieldEnabled = false,
        m_pageCountFieldEnabled = false,
        m_fixedDateFieldEnabled = false,
+       m_titleFieldEnabled = false,
        m_footnoteEnabled = false,
        m_endnoteEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
