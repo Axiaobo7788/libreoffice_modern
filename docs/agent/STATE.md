@@ -20,6 +20,32 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — External web hyperlink opening bounded v1
+
+最新验证应用 source：`64da8ff997530e93dceff837b496f2c827be823b`。状态为
+**VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 现已把真实 Writer 文档中的 Ctrl+单击链接连接到
+argument-free `.uno:OpenHyperlinkOnCursor`，只接受当前 epoch 的
+`LOK_CALLBACK_HYPERLINK_CLICKED` 所返回目标；URL 经过严格 UTF-8、长度、控制字符、scheme、host 与
+userinfo 校验，只允许 http/https。应用在调用平台 URL handler 前显示明确确认框，默认焦点为 Cancel；
+取消、陈旧 request/epoch、重开、reset、helper 断开/重启均不能打开目标。readonly 文档允许安全导航，
+操作不改变 dirty 或 Undo/Redo history，generic raw command 参数在 session/helper 双层拒绝。
+
+pinned runtime 的直接 Ctrl+mouse 即使命中精确链接 rectangle 也未发出 callback，因此产品路径在真实
+LOK mouse release 后再排队官方无参数 command；off-link 仍由 Core 安全 no-op，不从 Qt 文本或 geometry
+猜 URL。exact-source targeted Formatting **4/4**、完整 writer-formatting **PASS**、Shared Core Smoke
+**11/11**，DPR2 原 Classic workflow **5/5**（13 captures），完整 Design Lab **171/172**（760 captures）；
+所有 hyperlink 场景与中英 runtime retranslation、mouse/Escape/Open、focus/Accessible 均通过，report
+零 QML warning。registered strong gate **29/30**，唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As
+post-Ready selected-file fingerprint；没有重跑到绿。验证索引：
+`.local/hyperlink-open-feature/exact-64da8ff/verification.json`（SHA256
+`83ab06394988f06acc2d9f68ad5f05f1d09882d8ac71709ad1cea4c82a748624`）。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Update Fields 与受控外部 web hyperlink follow/open 已闭合 bounded v1；Update All / external-link refresh
+继续按下方契约 PARKED。mail/file/document-internal target、链接编辑/移除和复杂 selection 属于独立
+DEFERRED/PARKED 边界，不能把当前安全 follow workflow 扩大为完整 hyperlink management。exact-head CI
+闭环后重新排序下一项 0→70 Writer READY；Feature checkpoint 不是自治停止条件。
+
 ## 最近产品安全 checkpoint — Update All / external-link refresh
 
 最新验证应用 source：`5be6748d15587eb52193a41c724c42cb859b6f7d`。状态为 **PARKED WITH

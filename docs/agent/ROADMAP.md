@@ -44,7 +44,7 @@ flowchart TD
     A11yCheck["BLOCKED: Accessibility Check deck/content and online count lack public LOK contract"]
     DocumentMetadata["DONE: Properties Description/Keywords bounded v1 / full metadata PARTIAL"]
     Epub["DONE: direct EPUB non-owning export bounded v1 / advanced options PARTIAL"]
-    Notes["IN PROGRESS: Notes/Bookmark/Hyperlink/页码Reference普通v1 + Bookmark Go To/Delete bounded v1 DONE / rename-protection PARTIAL"]
+    Notes["IN PROGRESS: Notes/Bookmark/Hyperlink插入与受控external web open/页码Reference普通v1 + Bookmark Go To/Delete bounded v1 DONE / rename-protection PARTIAL"]
     Review["IN PROGRESS: Comments基础管理 + Track Changes决定/移至下一条/显示切换v1 DONE / edit-reply-resolve-record PARKED"]
     PageStructure["IN PROGRESS: 三字段v1 DONE / Header-Footer、Navigator、Page orientation PARKED"]
     FieldMaintenance["IN PROGRESS: Update Fields bounded v1 DONE / Update All与external-link refresh PARKED / index与selected-field PARTIAL"]

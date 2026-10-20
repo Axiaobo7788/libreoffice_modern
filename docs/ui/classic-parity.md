@@ -1109,6 +1109,28 @@ Ctrl+K 陈旧断言已修复并以 architecture-runtime 14/14 重跑；最终 ex
 targets、编辑/移除链接、跨段/保护/复杂选区与 Human 视觉继续 NOT IMPLEMENTED / NOT RUN；完整
 References、Classic 和 Writer 仍 PARTIAL。
 
+### Open external Web Hyperlink v1 — 2026-10-20
+
+已有 `.uno:SetHyperlink` 插入流程之外，真实 Writer 画布现在支持 Ctrl+单击后有界打开外部 web link。
+Qt 先把 LOK mouse release 排入同一 document queue，再发送已验证无参数的
+`.uno:OpenHyperlinkOnCursor`；目标只来自当前 epoch 的
+`LOK_CALLBACK_HYPERLINK_CLICKED`，不从 visible text、selection 或 tile geometry 猜测。固定 runtime
+的负证据表明，仅发送原始 Ctrl+mouse 即使命中精确链接 rectangle 也不产生该 callback，因此组合路径是
+当前可验证的最小官方 action。off-link 仍由 Core no-op。
+
+收到目标后应用先显示 modal confirmation，Cancel 初始聚焦，URL 可选择；只有当前 request 的 Open 会调用
+平台 URL handler。严格 parser 拒绝超过 8 KiB、非法/非 round-trip UTF-8、控制字符、userinfo、无 host
+以及非 http/https scheme。取消、supersede、stale epoch/request、reset/reopen、helper disconnect/restart
+均 fail closed；readonly 可导航且 dirty、Undo/Redo history、保存重开 identity 不变。generic raw
+`.uno:OpenHyperlinkOnCursor` 参数在 session/helper 双层拒绝。
+
+产品 source `64da8ff` 的 targeted Formatting **4/4**、完整 writer-formatting PASS、Shared Core Smoke
+**11/11**；registered strong gate **29/30**，唯一失败为未改动且已 PARKED 的 Save As picker。完整
+Design Lab **171/172、760 captures**，DPR2 原 Classic hyperlink 场景 **5/5、13 captures**；mouse、
+Escape/Cancel、Open、focus/Accessible、English/zh_CN runtime retranslation 均通过，两份 report 都无 QML
+warning。图片显示对话框布局无裁剪；Human/官方 VCL pixel parity 仍 NOT RUN。mail/file/document-internal
+target、编辑/移除链接与复杂 selection 继续 DEFERRED/PARKED；完整 hyperlink/Classic/Writer 仍 PARTIAL。
+
 ### Bookmark page-number cross-reference v1 — 2026-10-14
 
 官方 Standard 顺序 49 和 Insert 菜单顺序 20 的 `.uno:InsertReferenceField` 保持 Writer 25.8.3.2
