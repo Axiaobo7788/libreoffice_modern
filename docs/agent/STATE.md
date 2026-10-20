@@ -39,8 +39,8 @@ Quick Save As post-Ready picker；isolated native Fcitx **PASS**，宿主 servic
 
 首次 fixture 缺少 `meta.xml`、第二次缺少对应 ODF manifest entry，以及过长 test-owned
 `XDG_RUNTIME_DIR` 导致 `QLocalServer` listen error 17 的失败均保留；修正的是测试输入/运行根，不是降低
-产品断言。验证索引：`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
-`274da3e476c92e4d8a83c59a16b80d3c33a4b005b93d586331193f4c20622544`）。
+产品断言。最新验证记录：`.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
+`58d91a3d60e5e0e36d8231de4a025005c806a0a58e08e21bd7134ab7510bf3db`）。
 
 **当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
 Title Field 已闭合普通用户 bounded v1；Update All 与 Update Selected Field 继续按各自证据 PARKED，完整
@@ -51,7 +51,7 @@ Reviewer；任一 contract 不足则精确 PARKED 并重新排序。
 
 ## 最近产品安全 checkpoint — Update Selected Field fail-closed
 
-最新验证应用 source：`69e1c0ce477406e85e6afa9270ea05b0169d327e`。状态为 **PARKED WITH
+历史验证应用 source：`69e1c0ce477406e85e6afa9270ea05b0169d327e`。状态为 **PARKED WITH
 VERIFIED FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。固定 25.8.3.2 源码确认
 `.uno:UpdateSelectedField` 只更新当前 cursor field，并创建独立 Undo；但 manifest-bound runtime 不发布
 该命令或 field dialog 的 state/value，也不提供可由 Qt 验证的 current-field identity。受控双 reference
@@ -64,7 +64,7 @@ disabled reference。exact-source targeted fields **6/6**、完整 writer-format
 Smoke **11/11**；registered strong gate **29/30**，唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save
 As post-Ready picker。isolated native Fcitx **PASS**，宿主 service/PID/current IM 前后不变。首次 targeted
 运行使用过长 `XDG_RUNTIME_DIR` 导致 Unix socket `EEXIST` 的失败日志保留；改用短 test-owned runtime 根后
-通过，不将环境失败归为产品缺陷。最新验证记录：
+通过，不将环境失败归为产品缺陷。历史验证记录：
 `.local/update-selected-field-preflight-2026-10-20/verification.json`（SHA256
 `ec0e94798badce7748866affbd4ed481c6e7465fbb177c0148b260858c3bfafa`）。
 

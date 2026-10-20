@@ -1473,7 +1473,7 @@ writer-formatting **PASS**、Shared Core Smoke **11/11**。registered strong gat
 
 产品 source 为 `f2be53bc52b026e07b974c9924f5339f21b3de33`；ignored evidence 索引为
 `.local/title-field-feature/exact-f2be53b/verification.json`（SHA256
-`274da3e476c92e4d8a83c59a16b80d3c33a4b005b93d586331193f4c20622544`）。fixture 缺少
+`58d91a3d60e5e0e36d8231de4a025005c806a0a58e08e21bd7134ab7510bf3db`）。fixture 缺少
 `meta.xml`、缺少 ODF manifest entry 与过长 runtime socket path 的三次失败继续保留。该 Feature 不代表
 Author/Subject、More Fields、metadata editing 或完整 field management 已完成。
 
