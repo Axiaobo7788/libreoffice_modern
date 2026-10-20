@@ -2494,3 +2494,26 @@ Formatting-toolbar entries stay hidden; no extra toolbar button was invented.
 Mixed-size stepping remains **DEFERRED** until a public state contract exposes
 the per-segment boundary information. This bounded uniform selection/caret v1
 does not claim complete character formatting or complete Classic parity.
+
+### Tools > Update > Fields — bounded v1（2026-10-20）
+
+LibreOffice Writer 25.8.3.2 的 `WriterCommands.xcu` 将 `.uno:UpdateFields` 标为 `Fields`，
+`Accelerators.xcu` 将 Writer 的 `F9` 绑定到同一命令；`swriter.sdi` 定义无参数
+`SfxVoidItem UpdateFields`，`basesh.cxx` 最终调用 `SwViewShell::UpdateFields(true)`。当前 Qt 保留原
+`Tools > Update > Fields` 位置、F9、命令面板和官方标签，并只通过 typed argument-free API 分发；
+generic raw `.uno:UpdateFields` 及带参数调用均拒绝。
+
+工作流只允许当前 epoch 的可写文档，并要求可靠 native Undo/Redo history、无 recovery/save/export 或
+其它独占操作。selection invalidation、重复 pending、stale/late result、timeout、helper disconnect/restart
+均 fail closed；readonly 前置不产生 dirty/history，成功后的 dirty 由 native ModifiedStatus 回调持有。
+pinned runtime 对真实更新仍返回 `success=false`，所以布尔 receipt 不是完成证据。受控 fixture 使用
+range bookmark：bookmark source 从 `Old target` 变为 `NewTarget` 后，F9 将缓存 reference 从
+`Old target` 更新为 `NewTarget`，Undo/Redo count 保持不变；save/reopen 后的 `content.xml` 由独立
+ODF oracle 验证。
+
+产品 source `14cab8b437e4d500334c98f85eeb832929602ad4` 的 exact-source 完整 registered CTest
+**30/30**、writer-formatting PASS、Architecture Runtime PASS、Shared Core Smoke **11/11**；
+原 Classic DPR1/DPR2 mouse、keyboard、F9、readonly、focus/Accessible 各 **5/5**，report 零 QML
+warning。只读截图中 Fields 保持官方位置但正确禁用。Update All、Update Index、Links、Charts、
+Update Selected Field 与 Page Formatting 仍是可见 disabled reference；它们没有从本次 v1 推定完成，
+完整 Field/Classic/Writer 继续 **PARTIAL**。

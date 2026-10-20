@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `c4b05b46284e4e6caa7df39c30aea9493f89ecfc` |
+| origin/main | `2cfc2a6f983f975391b1b2c6b87307e312416d31` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,7 +20,31 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最近产品 checkpoint — Literal Find All bounded v1
+## 最近产品 checkpoint — Update Fields bounded v1
+
+最新验证应用 source：`14cab8b437e4d500334c98f85eeb832929602ad4`。状态为 **VERIFIED WITH
+RETAINED NEGATIVE EVIDENCE / REVIEW_PENDING**。Qt 现已把官方 `Tools > Update > Fields` 与 `F9`
+连接到 argument-free typed `.uno:UpdateFields` API；generic raw dispatch 被 session/helper 双层拒绝。
+命令只允许当前 epoch 的可写文档，在可靠 native Undo/Redo history、无恢复/保存/导出或其它独占操作时
+启动。selection invalidation、重复请求、stale/late result、timeout、helper disconnect/restart 均有明确
+guard；readonly 和失败前置不会产生 dirty 或 history，成功更新由 native ModifiedStatus 持有 dirty。
+
+受控 ODT 使用 range bookmark：source 从 `Old target` 改为 `NewTarget` 后，缓存的 bookmark reference
+由 `Old target` 更新为 `NewTarget`；pinned Core 原始 command receipt 仍为 `success=false`，因此产品不把
+布尔回执冒充事实，而以 readonly/history 不变量、dirty/save/reopen 和独立 ODF oracle 闭合工作流。
+exact-source writer-formatting、Design Lab、Architecture Runtime 与完整 registered CTest **30/30**；
+Shared Core Smoke **11/11**，test-owned private GUI run 记录宿主 Fcitx service/PID/current IM 前后不变。
+DPR1/DPR2 原 Classic mouse/keyboard/F9/readonly/focus/Accessible 各 **5/5**，截图报告零 QML warning。
+第一次漏传 runtime、Find/paste 删除 bookmark、per-character key 输入只保留首字符、以及旧 pre-final
+shortcut-count 失败均作为 ignored 负证据保留；后者已由 exact architecture test 与完整门禁确认修复。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Update Fields 普通 v1 已闭合；这不等同于 Update All、index/link refresh、selected-field actions 或完整
+field management。下一项产品 READY 在 exact-head CI 后按新的 0→70 用户能力重新排序；不得从本命令
+推断相邻 Update actions 共用相同生命周期或成功语义。固定 Reviewer 尚未到 Product Batch 边界，保持
+**REVIEW_PENDING**，不阻塞独立 READY。
+
+## 历史产品 checkpoint — Literal Find All bounded v1
 
 最新验证应用 source：`5854833621376daf29375c17acf105870f6621bc`；产品实现提交为
 `2c815038a1d0751399ea1bfc8ffa5c567e3379d8`，后两笔提交只同步测试 focus 顺序和代表性截图。
@@ -1384,6 +1408,6 @@ Description / Keywords bounded v1，完整 metadata 保持 PARTIAL。当前不�
 readonly/stale/helper/timeout、真实 package oracle 与原 Classic 入口；portable publishing bounded machine
 v1 达到出口。当前三个主要产品瓶颈仍是 public LOK 对多个高价值 native workflow 的状态／生命周期缺口、
 长期 Save As picker Human 边界，以及完整 Classic 的 Human 视觉验收；它们都不阻塞独立 investigation。
-重新比较 machine-actionable READY 后，下一项是官方 File > Reload typed contract preflight，先验证 raw API
-异步 object-shell replacement、dirty prompt bypass 与 LOK document pointer 安全，再决定是否存在可实现的
-最小事务性 reload，不能用普通 `open()` 表面复用掩盖 load-failure 数据安全边界。
+Reload 已按上方精确负证据进入 PARKED，不再列为 READY。随后 Literal Find All 与本轮 Update Fields
+bounded v1 均已闭合；当前必须在 exact-head CI 后重新比较新的 0→70 用户能力，不把 Update All 或其它
+相邻命令视为自动继承本次 typed contract。
