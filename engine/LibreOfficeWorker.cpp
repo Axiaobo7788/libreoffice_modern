@@ -3514,6 +3514,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     updateFields(m_epoch, intent);
     return;
   }
+  if (uno == ".uno:UpdateSelectedField") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Update Selected Field requires a verified current-field identity and Undo/Redo contract");
+    return;
+  }
   if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
     emit editUnchanged(
         m_epoch, intent,

@@ -335,7 +335,7 @@ class FormattingTests : public QObject {
   }
 private slots:
   void initTestCase() { QVERIFY(work.isValid()); }
-  void updateAllRawDispatchRejected() {
+  void unsafeFieldUpdateRawDispatchRejected() {
     open("field update validation.odt");
     QFile baseline(owned);
     QVERIFY(baseline.open(QIODevice::ReadOnly));
@@ -343,6 +343,11 @@ private slots:
     baseline.close();
     QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
 
+    session->command(".uno:UpdateSelectedField");
+    QVERIFY(session->error().contains("current-field identity"));
+    QVERIFY(session->ready() && !session->dirty() &&
+            !session->dirtyStateUnknown());
+    QCOMPARE(results.size(), 0);
     session->command(".uno:UpdateAll");
     QVERIFY(session->error().contains("separately verified typed APIs"));
     QVERIFY(session->ready() && !session->dirty() &&
@@ -363,13 +368,18 @@ private slots:
     QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
     native.open(owned, 79);
     QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
-    native.command(".uno:UpdateAll", {}, 993);
+    native.command(".uno:UpdateSelectedField", {}, 992);
     QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(992));
+    QVERIFY(unchanged.last()[2].toString().contains("current-field identity"));
+    native.command(".uno:UpdateAll", {}, 993);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 2, 10000);
     QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
     QCOMPARE(unchanged.last()[1].toULongLong(), quint64(993));
     QVERIFY(unchanged.last()[2].toString().contains("verified typed APIs"));
     native.command(".uno:UpdateAllLinks", {}, 994);
-    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 2, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 3, 10000);
     QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
     QCOMPARE(unchanged.last()[1].toULongLong(), quint64(994));
     QVERIFY(unchanged.last()[2].toString().contains("external-link refresh"));

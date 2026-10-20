@@ -5577,6 +5577,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:UpdateSelectedField") {
+    m_error = tr(
+        "Update Selected Field requires a verified current-field identity and Undo/Redo contract");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
     m_error = tr(
         "Update All and external-link refresh require separately verified typed APIs");
