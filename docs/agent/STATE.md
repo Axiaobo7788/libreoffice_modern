@@ -35,6 +35,8 @@ charts、reformat 与 OLE preview；这不是已闭合 `.uno:UpdateFields` 的�
 foundation-safety、architecture-runtime、test-owned native Fcitx 等其余 29 suite 全部通过，唯一失败为长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker，负证据保留且未重跑到绿。Shared Core Smoke
 **11/11**，source identity 精确、working patch 为空；隔离记录证明宿主 Fcitx owner/PID/current IM 前后不变。
+最新验证记录：`.local/update-all-guard-feature/exact-5be6748/verification.json`（SHA256
+`d80e76b0aef15b52a682638959f93ec5f4df0d653423afd823f73533edee63a0`）。
 
 **REASON：**无法在自动更新前列举并授权 external links/charts/OLE targets，也无法给出完整失败/回滚语义。
 **ATTEMPTED：**固定官方源码/SDI/command identity，验证当前 runtime 边界，并在两层 raw path fail closed。
@@ -43,7 +45,7 @@ foundation-safety、architecture-runtime、test-owned native Fcitx 等其余 29 
 
 ## 最近产品 checkpoint — Update Fields bounded v1
 
-最新验证应用 source：`14cab8b437e4d500334c98f85eeb832929602ad4`。状态为 **VERIFIED WITH
+历史验证应用 source：`14cab8b437e4d500334c98f85eeb832929602ad4`。状态为 **VERIFIED WITH
 RETAINED NEGATIVE EVIDENCE / REVIEW_PENDING**。Qt 现已把官方 `Tools > Update > Fields` 与 `F9`
 连接到 argument-free typed `.uno:UpdateFields` API；generic raw dispatch 被 session/helper 双层拒绝。
 命令只允许当前 epoch 的可写文档，在可靠 native Undo/Redo history、无恢复/保存/导出或其它独占操作时
@@ -68,7 +70,7 @@ Update Fields 普通 v1 已闭合；Update All / external-link refresh 已按上
 
 ## 历史产品 checkpoint — Literal Find All bounded v1
 
-最新验证应用 source：`5854833621376daf29375c17acf105870f6621bc`；产品实现提交为
+历史验证应用 source：`5854833621376daf29375c17acf105870f6621bc`；产品实现提交为
 `2c815038a1d0751399ea1bfc8ffa5c567e3379d8`，后两笔提交只同步测试 focus 顺序和代表性截图。
 状态为 **VERIFIED WITH KNOWN UNRELATED FAILURE / REVIEW_PENDING**。Qt 现已把原 Find Bar 的
 `Find All` 入口连接到 `.uno:ExecuteSearch` `SearchItem.Command=1` typed API，并严格解析同 query、
@@ -84,7 +86,7 @@ targeted Logic **4/4**、Formatting workflow **3/3**、Classic workflow **5/5**�
 **29/30**，其余 suite（含 isolated native Fcitx **3/3** 和 isolation safety **7/7**）通过，唯一失败仍为
 既有 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。完整 DPR1 Design Lab **168/169**、750 张
 PNG，只保留同一 Save As fingerprint；exact-head targeted DPR1 **5/5**、DPR2 **6/6**，报告均零 QML
-warning。首次漏传 runtime、错误比较 ODT ZIP 容器字节及完整门禁的 Save As 负例均保留。最新验证记录：
+warning。首次漏传 runtime、错误比较 ODT ZIP 容器字节及完整门禁的 Save As 负例均保留。历史验证记录：
 `.local/find-all-feature/exact-2c81503/verification.json`（SHA256
 `27775c2780624187ae1bd0bb473325f866fa66a5822cec65acec8b27884f1d7f`）。
 
