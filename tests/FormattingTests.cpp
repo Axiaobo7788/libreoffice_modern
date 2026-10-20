@@ -11099,6 +11099,202 @@ private slots:
     QTRY_VERIFY(session->documentPropertiesAvailable());
 #endif
   }
+  void paragraphIndentDialogWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("writer.paragraphDialog");
+    QVERIFY(action && action->uno == ".uno:ParagraphDialog" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->paragraphIndentsAvailable() && action->enabled);
+    key(1028 | 0x2000); // Ctrl+Home, then enter the first paragraph.
+    key(1027);
+    key(1026 | 0x1000); // Shift+Left: selected paragraph state is not inferred.
+    QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
+    QVERIFY(!session->requestParagraphIndents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+    key(1027); // Right: restore a collapsed caret in the current paragraph.
+    QTRY_VERIFY(session->paragraphIndentsAvailable() && action->enabled);
+    QSignalSpy requested(commands.get(),
+                         &lm::CommandRegistry::paragraphDialogRequested);
+    QVERIFY(commands->trigger("writer.paragraphDialog"));
+    QCOMPARE(requested.size(), 1);
+
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::paragraphIndentsPrepared);
+    QSignalSpy updated(session.get(),
+                       &lm::DocumentSession::paragraphIndentsUpdated);
+    QVariantMap preparedData;
+    quint64 preparationTicket = 0;
+    const auto prepare = [&]() {
+      const auto count = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable(), 10000);
+      QVERIFY(session->requestParagraphIndents(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 15000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      preparedData = prepared.last()[3].toMap();
+      preparationTicket = prepared.last()[2].toULongLong();
+      QVERIFY(preparationTicket && preparedData.value("unit") == "in");
+    };
+    prepare();
+    const auto initial = preparedData;
+    const double initialBefore = initial.value("beforeText").toDouble();
+    const double targetBefore = initialBefore + 0.5 <=
+            initial.value("beforeMax").toDouble()
+        ? initialBefore + 0.5 : initialBefore - 0.5;
+
+    session->command(".uno:LeftRightParaMargin",
+                     R"({"LRSpace.TextLeftMargin":{"type":"long","value":1270}})");
+    QVERIFY(session->paragraphIndentsError().contains("typed"));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->updateParagraphIndents(
+        targetBefore, initial.value("afterText").toDouble(),
+        initial.value("firstLine").toDouble(), session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket + 1));
+    QVERIFY(!session->dirty());
+
+    key(1027); // Move the real caret so the prepared generation becomes stale.
+    QVERIFY(!session->updateParagraphIndents(
+        targetBefore, initial.value("afterText").toDouble(),
+        initial.value("firstLine").toDouble(), session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket));
+    QVERIFY(!session->dirty());
+    prepare();
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto ticket = preparationTicket;
+    const auto updateCount = updated.size();
+    QVERIFY(session->updateParagraphIndents(
+        targetBefore, preparedData.value("afterText").toDouble(),
+        preparedData.value("firstLine").toDouble(), epoch, generation,
+        ticket));
+    QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
+            !session->paragraphIndentsAvailable());
+    QSignalSpy blockedParagraphSave(session.get(),
+                                    &lm::DocumentSession::saved);
+    session->save();
+    QCOMPARE(blockedParagraphSave.size(), 1);
+    QVERIFY(!blockedParagraphSave.last()[0].toBool());
+    QVERIFY(!session->savePending() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 15000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[2].toULongLong(), ticket);
+    const auto applied = updated.last()[3].toMap();
+    QVERIFY(qAbs(applied.value("beforeText").toDouble() - targetBefore) <
+            0.006);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->paragraphIndentsAvailable());
+    prepare();
+    QVERIFY(qAbs(preparedData.value("beforeText").toDouble() -
+                 initialBefore) < 0.006);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->paragraphIndentsAvailable());
+    prepare();
+    QVERIFY(qAbs(preparedData.value("beforeText").toDouble() - targetBefore) <
+            0.006);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess odfOracle;
+    odfOracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_paragraph_indents.py"),
+         owned, QString::number(targetBefore, 'f', 4)});
+    QVERIFY2(odfOracle.waitForFinished(10000),
+             qPrintable(odfOracle.errorString()));
+    QVERIFY2(odfOracle.exitStatus() == QProcess::NormalExit &&
+                 odfOracle.exitCode() == 0,
+             qPrintable(QString::fromUtf8(odfOracle.readAllStandardError())));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QVERIFY(qAbs(preparedData.value("beforeText").toDouble() - targetBefore) <
+            0.006);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    const auto readonly = work.path() + "/paragraph indents readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
+    QVERIFY(!session->requestParagraphIndents(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QFile original(owned);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const auto originalBytes = original.readAll();
+    original.close();
+    const auto crashTicket = preparationTicket;
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    const auto crashCount = updated.size();
+    QVERIFY(session->updateParagraphIndents(
+        preparedData.value("beforeText").toDouble() + 0.25,
+        preparedData.value("afterText").toDouble(),
+        preparedData.value("firstLine").toDouble(),
+        session->documentEpoch(), session->textContextGeneration(),
+        crashTicket));
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), crashCount + 1, 10000);
+    QVERIFY(!updated.last()[4].toBool());
+    QVERIFY(updated.last()[5].toString().contains("disconnected"));
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            !session->ready() && !session->paragraphIndentsPending());
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    // SIGKILL leaves Core's lock file. The old identity must remain
+    // non-editable until that lock is resolved outside the application.
+    QTRY_COMPARE(states.value(".uno:EditDoc"), QString("false"));
+    QTRY_VERIFY(session->readOnly());
+    QVERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), originalBytes);
+    unchanged.close();
+
+    const auto recovered = work.path() +
+        "/fresh paragraph indents recovery 中文.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->paragraphIndentsAvailable());
+    QVERIFY(action->enabled && !session->dirty() &&
+            !session->recoveryRequired());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

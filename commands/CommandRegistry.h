@@ -66,6 +66,7 @@ signals:
   void sortRequested(QString mode);
   void wordCountRequested();
   void documentPropertiesRequested();
+  void paragraphDialogRequested();
   void createParagraphStyleRequested();
   void insertBookmarkRequested();
   void insertSectionRequested();

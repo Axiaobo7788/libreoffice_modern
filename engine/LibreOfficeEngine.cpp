@@ -1,6 +1,7 @@
 #include "LibreOfficeEngine.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
+#include "writer/formatting/ParagraphIndentState.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -217,6 +218,51 @@ bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload) {
     return !mutationStarted && !error.isEmpty() &&
         (data.isEmpty() || documentPropertiesDataValid(data));
   return data.isEmpty() && mutationStarted && !error.isEmpty();
+}
+bool paragraphIndentsResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  return success
+      ? !mutationObserved && error.isEmpty() && paragraphIndentDataValid(data)
+      : data.isEmpty() && !error.isEmpty();
+}
+bool paragraphIndentsUpdateResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("updated").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("intent").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool updated = payload.value("updated").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  if (updated)
+    return !unchanged && mutationStarted && error.isEmpty() &&
+        paragraphIndentDataValid(data);
+  if (unchanged)
+    return !mutationStarted && !error.isEmpty() && data.isEmpty();
+  return mutationStarted && !error.isEmpty() && data.isEmpty();
 }
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
@@ -710,6 +756,45 @@ void LibreOfficeEngine::updateDocumentProperties(
         {"expectedKeywords", expectedKeywords},
         {"expectedComments", expectedComments},
         {"keywords", keywords}, {"comments", comments},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::requestParagraphIndents(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket || !contextGeneration ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size()) {
+    emit paragraphIndentsResult(
+        epoch, ticket, contextGeneration, {}, false, false,
+        "Paragraph indents rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::RequestParagraphIndents,
+       {{"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::updateParagraphIndents(
+    const QVariantMap &expected, const QVariantMap &target,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !intent || !contextGeneration ||
+      !paragraphIndentDataValid(expected) ||
+      !paragraphIndentDataValid(target) ||
+      paragraphIndentValuesEqual(expected, target) ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size()) {
+    emit editUnchanged(epoch, intent,
+                       "Paragraph indents rejected before mutation");
+    emit paragraphIndentsUpdateResult(
+        epoch, intent, contextGeneration, {}, false, true, false,
+        "Paragraph indents rejected: stale, invalid, or unchanged values");
+    return;
+  }
+  send(Message::UpdateParagraphIndents,
+       {{"expected", expected}, {"target", target},
+        {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
@@ -1693,6 +1778,35 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       break;
     }
     emit documentPropertiesUpdateResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("updated").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::ParagraphIndentsResult:
+    if (!paragraphIndentsResultPayloadValid(p)) {
+      emit paragraphIndentsResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          p.value("mutationObserved").toBool(),
+          "Malformed Paragraph indents result");
+      break;
+    }
+    emit paragraphIndentsResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(),
+        p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::ParagraphIndentsUpdateResult:
+    if (!paragraphIndentsUpdateResultPayloadValid(p)) {
+      emit paragraphIndentsUpdateResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), {}, false, false, true,
+          "Malformed Paragraph indents update; unsaved state remains protected");
+      break;
+    }
+    emit paragraphIndentsUpdateResult(
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("updated").toBool(), p.value("unchanged").toBool(),

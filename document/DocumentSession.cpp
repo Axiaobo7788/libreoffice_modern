@@ -14,6 +14,7 @@
 #include "engine/LiteralSearch.h"
 #include "engine/ListActions.h"
 #include "engine/LanguageSelection.h"
+#include "engine/writer/formatting/ParagraphIndentState.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QCryptographicHash>
@@ -365,6 +366,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
   m_sectionState = new SectionSessionState(this);
+  m_paragraphIndentState = new ParagraphIndentSessionState(this);
   connect(m_bookmarkState->insertionDeadline, &QTimer::timeout, this,
           [this] {
             if (!m_bookmarkState->insertionIntent)
@@ -1016,6 +1018,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit documentPropertiesUpdated(epoch, generation, ticket, {}, false,
                                    m_documentPropertiesError);
   });
+  connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    if (m_paragraphIndentState->ticket) {
+      const auto generation = m_paragraphIndentState->contextGeneration;
+      const auto ticket = m_paragraphIndentState->ticket;
+      m_paragraphIndentState->ticket =
+          m_paragraphIndentState->contextGeneration = 0;
+      m_paragraphIndentState->blocked = true;
+      m_paragraphIndentState->error = m_error =
+          tr("Paragraph indents timed out; reopen before retrying");
+      emit changed();
+      emit paragraphIndentsPrepared(epoch, generation, ticket, {}, false,
+                                    m_paragraphIndentState->error);
+      return;
+    }
+    if (!m_paragraphIndentState->intent)
+      return;
+    const auto generation = m_paragraphIndentState->contextGeneration;
+    const auto ticket = m_paragraphIndentState->preparationTicket;
+    m_paragraphIndentState->blocked = true;
+    m_paragraphIndentState->error = m_error = tr(
+        "Paragraph indents timed out; unsaved state remains protected. Reopen before retrying");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    m_paragraphIndentState->intent = 0;
+    m_paragraphIndentState->preparationTicket = 0;
+    m_paragraphIndentState->targetData.clear();
+    emit changed();
+    emit paragraphIndentsUpdated(epoch, generation, ticket, {}, false,
+                                 m_paragraphIndentState->error);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -1665,6 +1700,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_documentPropertiesBlocked = true;
             m_documentPropertiesError = tr(
                 "Document Properties helper disconnected; reopen before retrying");
+            const auto paragraphIndentTicket =
+                m_paragraphIndentState->ticket;
+            const auto paragraphIndentIntent =
+                m_paragraphIndentState->intent;
+            const auto paragraphIndentGeneration =
+                m_paragraphIndentState->contextGeneration;
+            const auto paragraphIndentPreparationTicket =
+                m_paragraphIndentState->preparationTicket;
+            m_paragraphIndentState->reset();
+            m_paragraphIndentState->blocked = true;
+            m_paragraphIndentState->error = tr(
+                "Paragraph indents helper disconnected; reopen before retrying");
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -1827,6 +1874,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, documentPropertiesGeneration,
                   documentPropertiesPreparationTicket, {}, false,
                   m_documentPropertiesError);
+            if (paragraphIndentTicket)
+              emit paragraphIndentsPrepared(
+                  epoch, paragraphIndentGeneration, paragraphIndentTicket,
+                  {}, false, m_paragraphIndentState->error);
+            if (paragraphIndentIntent)
+              emit paragraphIndentsUpdated(
+                  epoch, paragraphIndentGeneration,
+                  paragraphIndentPreparationTicket, {}, false,
+                  m_paragraphIndentState->error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -3399,6 +3455,116 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             accepted ? data : QVariantMap(), accepted,
             accepted ? QString() : m_documentPropertiesError);
       });
+  connect(m_engine, &LibreOfficeEngine::paragraphIndentsResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            auto *state = m_paragraphIndentState;
+            if (epoch != m_epoch || !ticket || ticket != state->ticket ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            state->ticket = state->contextGeneration = 0;
+            const bool current = generation == m_textContextGeneration;
+            const bool accepted = success && current && !mutationObserved;
+            QString problem = error;
+            if (success && !current)
+              problem = tr(
+                  "The document context changed before Paragraph indents completed");
+            else if (!success && problem.isEmpty())
+              problem = mutationObserved
+                  ? tr("Paragraph indents changed native history while reading; unsaved state remains protected")
+                  : tr("Paragraph indents could not be read safely; reopen before retrying");
+            if (accepted) {
+              state->preparedTicket = ticket;
+              state->preparedContextGeneration = generation;
+              state->preparedData = data;
+              state->error.clear();
+              m_error.clear();
+            } else {
+              state->preparedTicket = state->preparedContextGeneration = 0;
+              state->preparedData.clear();
+              state->error = m_error = problem;
+              state->blocked = !success || mutationObserved;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit paragraphIndentsPrepared(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::paragraphIndentsUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &data, bool updated, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+            auto *state = m_paragraphIndentState;
+            if (epoch != m_epoch || !intent || intent != state->intent ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            const auto ticket = state->preparationTicket;
+            const auto target = state->targetData;
+            const bool wasDirty = state->wasDirty;
+            const bool wasConfirmedDirty = state->wasConfirmedDirty;
+            const bool wasValidatedHistory = state->validatedHistoryBoundary;
+            const auto previousDirtyReason = state->dirtyReason;
+            const bool current = generation == m_textContextGeneration;
+            const bool exact = paragraphIndentValuesEqual(data, target);
+            const bool accepted = updated && current && exact && error.isEmpty();
+            const bool safeUnchanged = unchanged && !mutationStarted && current;
+            QString problem = error;
+            if (updated && (!current || !exact))
+              problem = tr(
+                  "The document context changed before Paragraph indents were confirmed");
+            if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = m_dirty = true;
+              m_validatedHistoryBoundary = true;
+              m_dirtyReason =
+                  "Native Paragraph dialog read-back confirms unsaved indents";
+              state->error.clear();
+              m_error.clear();
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = wasConfirmedDirty;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirtyReason = previousDirtyReason;
+              state->error = m_error = problem;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              state->blocked = true;
+              state->error = m_error = problem.isEmpty()
+                  ? tr("Paragraph indents could not be confirmed; unsaved state remains protected")
+                  : problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            state->intent = state->contextGeneration =
+                state->preparationTicket = 0;
+            state->targetData.clear();
+            state->wasDirty = state->wasConfirmedDirty =
+                state->validatedHistoryBoundary = false;
+            state->dirtyReason.clear();
+            state->preparedTicket = state->preparedContextGeneration = 0;
+            state->preparedData.clear();
+            emit changed();
+            emit paragraphIndentsUpdated(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, accepted ? QString() : state->error);
+          });
   connect(m_engine, &LibreOfficeEngine::specialCharacterResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &symbols, const QString &fontName,
@@ -5091,6 +5257,7 @@ void DocumentSession::resetDocument() {
   m_pendingDocumentPropertiesDirtyReason.clear();
   m_documentPropertiesBlocked = false;
   m_documentPropertiesError.clear();
+  m_paragraphIndentState->reset();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
@@ -5629,6 +5796,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (paragraphIndentsPending()) {
+    m_paragraphIndentState->error = m_error = tr(
+        "Wait for Paragraph indents to finish before another document action");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
@@ -6083,6 +6256,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:DeleteStyle") {
     m_paragraphStyleDeletionError = m_error =
         "Paragraph-style deletion requires the typed API";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:ParagraphDialog" ||
+      uno == ".uno:LeftRightParaMargin") {
+    m_paragraphIndentState->error = m_error = tr(
+        "Paragraph indents requires the typed API");
     emit changed();
     return;
   }
@@ -7282,6 +7462,150 @@ bool DocumentSession::updateDocumentProperties(
             expected.value("keywords").toString(),
             expected.value("comments").toString(), keywords, comments,
             generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::paragraphIndentsAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !m_paragraphIndentState->blocked &&
+      !paragraphIndentsPending() && !savePending() && !exportPending() &&
+      !findPending() && !literalReplacePending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_graphicSelectionKnown && !m_graphicSelectionActive &&
+      textContextValid() && m_contextNoSelection;
+}
+bool DocumentSession::requestParagraphIndents(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_paragraphIndentState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !paragraphIndentsAvailable())
+    return reject(tr(
+        "Paragraph indents requires the current writable Writer text context"));
+  auto ticket = ++m_paragraphIndentState->nextTicket;
+  if (!ticket)
+    ticket = ++m_paragraphIndentState->nextTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_paragraphIndentState->preparedTicket =
+      m_paragraphIndentState->preparedContextGeneration = 0;
+  m_paragraphIndentState->preparedData.clear();
+  m_paragraphIndentState->ticket = ticket;
+  m_paragraphIndentState->contextGeneration = generation;
+  m_paragraphIndentState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_paragraphIndentState->ticket || !m_ready) {
+    if (epoch == m_epoch && ticket == m_paragraphIndentState->ticket) {
+      m_paragraphIndentState->ticket =
+          m_paragraphIndentState->contextGeneration = 0;
+      m_paragraphIndentState->error = m_error = tr(
+          "The document context changed before Paragraph indents was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_paragraphIndentState->deadline->start(25000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine, [this, text, cursor, anchor, generation, epoch, ticket] {
+        m_engine->requestParagraphIndents(text, cursor, anchor, generation,
+                                          epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::updateParagraphIndents(
+    double beforeText, double afterText, double firstLine,
+    quint64 expectedEpoch, quint64 expectedContextGeneration,
+    quint64 expectedPreparationTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_paragraphIndentState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  auto *state = m_paragraphIndentState;
+  if (!std::isfinite(beforeText) || !std::isfinite(afterText) ||
+      !std::isfinite(firstLine) || expectedEpoch != m_epoch ||
+      !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != state->preparedTicket ||
+      expectedContextGeneration != state->preparedContextGeneration ||
+      !paragraphIndentDataValid(state->preparedData) ||
+      !paragraphIndentsAvailable())
+    return reject(tr(
+        "Paragraph indents requires the current prepared writable text context"));
+  QVariantMap target = state->preparedData;
+  target.insert("beforeText", beforeText);
+  target.insert("afterText", afterText);
+  target.insert("firstLine", firstLine);
+  if (!paragraphIndentDataValid(target))
+    return reject(tr("Paragraph indent values are outside the supported range"));
+  if (paragraphIndentValuesEqual(state->preparedData, target))
+    return reject(tr("Paragraph indent values are unchanged"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto expected = state->preparedData;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  state->preparationTicket = expectedPreparationTicket;
+  state->contextGeneration = generation;
+  state->targetData = target;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->validatedHistoryBoundary = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != state->intent || !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == state->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_confirmedDirty = state->wasConfirmedDirty;
+      m_dirty = state->wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary = state->validatedHistoryBoundary;
+      m_dirtyReason = state->dirtyReason;
+      state->intent = state->contextGeneration =
+          state->preparationTicket = 0;
+      state->targetData.clear();
+      state->wasDirty = state->wasConfirmedDirty =
+          state->validatedHistoryBoundary = false;
+      state->dirtyReason.clear();
+      state->preparedTicket = state->preparedContextGeneration = 0;
+      state->preparedData.clear();
+      state->error = m_error = tr(
+          "The document context changed before Paragraph indents was sent");
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(25000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, expected, target, text, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->updateParagraphIndents(expected, target, text, cursor,
+                                         anchor, generation, epoch, intent);
       });
   return true;
 }
@@ -9583,6 +9907,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
                .arg(label));
     return;
   }
+  if (paragraphIndentsPending()) {
+    const auto problem = tr(
+        "Wait for Paragraph indents to finish before %1 export").arg(label);
+    m_paragraphIndentState->error = problem;
+    reject(problem);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before %1 export")
                .arg(label));
@@ -9717,6 +10048,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (paragraphIndentsPending()) {
+    m_paragraphIndentState->error = m_error = tr(
+        "Wait for Paragraph indents to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_error = tr("Wait for bookmark deletion to finish before saving");
     emit changed();
@@ -9826,6 +10164,13 @@ void DocumentSession::save(const QUrl &url) {
   }
   if (documentPropertiesPending()) {
     m_error = tr("Wait for Document Properties to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (paragraphIndentsPending()) {
+    m_paragraphIndentState->error = m_error = tr(
+        "Wait for Paragraph indents to finish before saving");
     emit changed();
     emit saved(false);
     return;

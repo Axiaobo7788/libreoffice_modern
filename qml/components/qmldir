@@ -27,3 +27,4 @@ LmClassicSidebar 1.0 LmClassicSidebar.qml
 LmFindBar 1.0 LmFindBar.qml
 LmReplaceDialog 1.0 LmReplaceDialog.qml
 LmBookmarkDialog 1.0 LmBookmarkDialog.qml
+LmParagraphIndentDialog 1.0 LmParagraphIndentDialog.qml

@@ -1,10 +1,14 @@
 #include "document/writer/bookmarks/BookmarkSessionState.h"
 #include "document/writer/sections/SectionSessionState.h"
+#include "document/writer/formatting/ParagraphIndentSessionState.h"
 #include "engine/BookmarkActions.h"
+#include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
+#include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/sections/SectionWorkerState.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
@@ -276,6 +280,108 @@ private slots:
         true, 5, 0, QByteArrayLiteral("changed"), 4, 0, {});
     QVERIFY(removal.removed && removal.mutationStarted);
     QVERIFY(!removal.unchanged && removal.error.isEmpty());
+  }
+
+  void paragraphIndentContractAndStateOwnership() {
+    using namespace lm;
+    const auto field = [](const char *id, double value, double minimum,
+                          double maximum) {
+      return QJsonObject{{"id", id}, {"type", "formattedfield"},
+                         {"enabled", true}, {"value", value},
+                         {"min", minimum}, {"max", maximum}};
+    };
+    const QJsonObject dialog{
+        {"dialogid", "ParagraphPropertiesDialog"}, {"jsontype", "dialog"},
+        {"type", "dialog"}, {"id", 73},
+        {"responses", QJsonArray{
+             QJsonObject{{"id", "ok"}, {"response", 1}},
+             QJsonObject{{"id", "cancel"}, {"response", 0}}}},
+        {"children", QJsonArray{
+             field("spinED_LEFTINDENT", 0.5, -6.94, 22.0),
+             field("spinED_RIGHTINDENT", 0.25, -6.94, 22.0),
+             field("spinED_FLINEINDENT", -0.2, -6.94, 22.0)}}};
+    QString error;
+    const auto values = paragraphIndentDialogData(dialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(paragraphIndentDataValid(values));
+    QCOMPARE(values.value("unit"), QVariant(QStringLiteral("in")));
+    QCOMPARE(values.value("beforeText").toDouble(), 0.5);
+    QCOMPARE(values.value("afterText").toDouble(), 0.25);
+    QCOMPARE(values.value("firstLine").toDouble(), -0.2);
+
+    auto target = values;
+    target.insert("beforeText", 0.75);
+    QVERIFY(!paragraphIndentValuesEqual(values, target));
+    const auto arguments =
+        QJsonDocument::fromJson(paragraphIndentArguments(target)).object();
+    QCOMPARE(arguments.value("LRSpace.TextLeftMargin").toObject()
+                 .value("type"), QJsonValue("long"));
+    QCOMPARE(arguments.value("LRSpace.TextLeftMargin").toObject()
+                 .value("value"), QJsonValue(1905));
+    QCOMPARE(arguments.value("LRSpace.RightMargin").toObject()
+                 .value("value"), QJsonValue(635));
+    QCOMPARE(arguments.value("LRSpace.FirstLineIndent").toObject()
+                 .value("value"), QJsonValue(-508));
+
+    auto invalidDialog = dialog;
+    invalidDialog.insert("dialogid", "ForeignDialog");
+    QVERIFY(paragraphIndentDialogData(invalidDialog, &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+    auto outOfRange = target;
+    outOfRange.insert("beforeText", 50.0);
+    QVERIFY(!paragraphIndentDataValid(outOfRange));
+    QVERIFY(paragraphIndentArguments(outOfRange).isEmpty());
+
+    const QVariantMap preparedPayload{
+        {"ticket", QVariant::fromValue(quint64(9))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", values},
+        {"success", true}, {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(paragraphIndentsResultPayloadValid(preparedPayload));
+    auto malformedPrepared = preparedPayload;
+    malformedPrepared.insert("mutationObserved", 0);
+    QVERIFY(!paragraphIndentsResultPayloadValid(malformedPrepared));
+    const QVariantMap updatedPayload{
+        {"intent", QVariant::fromValue(quint64(10))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", target},
+        {"updated", true}, {"unchanged", false},
+        {"mutationStarted", true}, {"error", QString()}};
+    QVERIFY(paragraphIndentsUpdateResultPayloadValid(updatedPayload));
+    auto contradictoryUpdate = updatedPayload;
+    contradictoryUpdate.insert("unchanged", true);
+    QVERIFY(!paragraphIndentsUpdateResultPayloadValid(contradictoryUpdate));
+
+    ParagraphIndentSessionState sessionState(this);
+    sessionState.nextTicket = 5;
+    sessionState.ticket = 5;
+    sessionState.contextGeneration = 4;
+    sessionState.preparedTicket = 5;
+    sessionState.preparedContextGeneration = 4;
+    sessionState.preparedData = values;
+    sessionState.intent = 11;
+    sessionState.preparationTicket = 5;
+    sessionState.targetData = target;
+    sessionState.blocked = true;
+    sessionState.deadline->start(10000);
+    sessionState.reset();
+    QCOMPARE(sessionState.nextTicket, quint64(5));
+    QVERIFY(!sessionState.deadline->isActive());
+    QVERIFY(!sessionState.ticket && !sessionState.intent);
+    QVERIFY(sessionState.preparedData.isEmpty() &&
+            sessionState.targetData.isEmpty());
+    QVERIFY(!sessionState.blocked && sessionState.error.isEmpty());
+
+    ParagraphIndentWorkerState workerState(this);
+    workerState.ticket = 8;
+    workerState.intent = 12;
+    workerState.data = values;
+    workerState.target = target;
+    workerState.mutationStarted = true;
+    workerState.deadline->start(10000);
+    workerState.reset();
+    QVERIFY(!workerState.ticket && !workerState.intent);
+    QVERIFY(workerState.data.isEmpty() && workerState.target.isEmpty());
+    QVERIFY(!workerState.mutationStarted &&
+            !workerState.deadline->isActive());
   }
 
 };

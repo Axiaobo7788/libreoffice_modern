@@ -2,6 +2,7 @@
 #include "engine/LibreOfficeEngine.h"
 #include "writer/bookmarks/BookmarkSessionState.h"
 #include "writer/sections/SectionSessionState.h"
+#include "writer/formatting/ParagraphIndentSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -66,6 +67,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool documentPropertiesAvailable READ documentPropertiesAvailable NOTIFY changed)
   Q_PROPERTY(bool documentPropertiesPending READ documentPropertiesPending NOTIFY changed)
   Q_PROPERTY(QString documentPropertiesError READ documentPropertiesError NOTIFY changed)
+  Q_PROPERTY(bool paragraphIndentsAvailable READ paragraphIndentsAvailable NOTIFY changed)
+  Q_PROPERTY(bool paragraphIndentsPending READ paragraphIndentsPending NOTIFY changed)
+  Q_PROPERTY(QString paragraphIndentsError READ paragraphIndentsError NOTIFY changed)
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
@@ -935,7 +939,7 @@ public:
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
-        documentPropertiesPending() ||
+        documentPropertiesPending() || paragraphIndentsPending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending();
   }
@@ -1036,6 +1040,19 @@ public:
   }
   QString documentPropertiesError() const {
     return m_documentPropertiesError;
+  }
+  Q_INVOKABLE bool requestParagraphIndents(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool updateParagraphIndents(
+      double beforeText, double afterText, double firstLine,
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
+      quint64 expectedPreparationTicket);
+  bool paragraphIndentsAvailable() const;
+  bool paragraphIndentsPending() const {
+    return m_paragraphIndentState->ticket || m_paragraphIndentState->intent;
+  }
+  QString paragraphIndentsError() const {
+    return m_paragraphIndentState->error;
   }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
@@ -1139,6 +1156,12 @@ signals:
                                  quint64 preparationTicket,
                                  QVariantMap data, bool updated,
                                  QString error);
+  void paragraphIndentsPrepared(quint64 epoch, quint64 contextGeneration,
+                                quint64 ticket, QVariantMap data,
+                                bool success, QString error);
+  void paragraphIndentsUpdated(quint64 epoch, quint64 contextGeneration,
+                               quint64 preparationTicket, QVariantMap data,
+                               bool updated, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -1642,6 +1665,7 @@ private:
   QString m_documentPropertiesError;
   bool m_documentPropertiesBlocked = false;
   QTimer *m_documentPropertiesDeadline = nullptr;
+  ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

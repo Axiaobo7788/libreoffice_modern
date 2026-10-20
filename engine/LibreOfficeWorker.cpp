@@ -3,6 +3,7 @@
 #include "SectionActions.h"
 #include "writer/bookmarks/BookmarkWorkerState.h"
 #include "writer/sections/SectionWorkerState.h"
+#include "writer/formatting/ParagraphIndentState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
@@ -425,6 +426,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     : m_config(std::move(c)), m_latest(std::move(latest)) {
   m_bookmarkState = new BookmarkWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
+  m_paragraphIndentState = new ParagraphIndentWorkerState(this);
+  connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
+    cancelParagraphIndentDialog();
+    finishParagraphIndents(
+        "Paragraph indents timed out; reopen before retrying. Unsaved state remains protected");
+  });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
   connect(m_pageDeadline, &QTimer::timeout, this, [this] {
@@ -1109,6 +1116,37 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_paragraphIndentState->intent &&
+      c->engine->m_paragraphIndentState->mutationStarted &&
+      !c->engine->m_paragraphIndentState->readback) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:LeftRightParaMargin") {
+      auto *worker = c->engine;
+      const auto epoch = c->epoch;
+      const auto intent = worker->m_paragraphIndentState->intent;
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_paragraphIndentState->intent == intent)
+              worker->finishParagraphIndents(
+                  "LibreOffice returned a malformed Paragraph indent receipt; unsaved state remains protected");
+          });
+        });
+      } else {
+        QTimer::singleShot(300, worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_paragraphIndentState->intent == intent)
+              worker->beginParagraphIndentReadback();
+          });
+        });
+      }
+    }
+  }
   if (type == LOK_CALLBACK_JSDIALOG &&
       (c->engine->m_documentPropertiesTicket ||
        c->engine->m_documentPropertiesIntent)) {
@@ -1197,6 +1235,83 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                !worker->m_documentPropertiesWindowId) {
       queueFailure(
           "LibreOffice opened an unexpected dialog for Document Properties");
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_paragraphIndentState->ticket ||
+       c->engine->m_paragraphIndentState->intent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    auto *state = worker->m_paragraphIndentState;
+    const auto epoch = c->epoch;
+    const auto ticket = state->ticket;
+    const auto intent = state->intent;
+    const auto queueFailure = [worker, state, epoch, ticket, intent](
+                                  const QString &error) {
+      if (state->finishQueued)
+        return;
+      state->finishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, state, epoch, ticket, intent,
+                                         error] {
+        worker->enqueue([worker, state, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch || state->ticket != ticket ||
+              state->intent != intent)
+            return;
+          worker->cancelParagraphIndentDialog();
+          worker->finishParagraphIndents(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "ParagraphPropertiesDialog" &&
+        !state->windowId) {
+      state->windowId = object.value("id").toVariant().toULongLong();
+      QString contractError;
+      const auto data = paragraphIndentDialogData(object, &contractError);
+      if (!contractError.isEmpty() || !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        queueFailure(contractError.isEmpty()
+                         ? QStringLiteral("Paragraph native dialog control is unavailable")
+                         : contractError);
+      } else {
+        state->data = data;
+        state->responseSent = true;
+        const auto windowId = state->windowId;
+        QTimer::singleShot(300, worker,
+                           [worker, state, epoch, ticket, intent, windowId] {
+          if (worker->m_epoch != epoch || state->ticket != ticket ||
+              state->intent != intent || state->windowId != windowId ||
+              !worker->m_document)
+            return;
+          const QByteArray cancel =
+              R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+          worker->m_document->pClass->sendDialogEvent(
+              worker->m_document.get(), windowId, cancel.constData());
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   state->windowId) {
+      state->dialogClosed = true;
+      if (!state->responseSent || state->data.isEmpty()) {
+        queueFailure("LibreOffice closed Paragraph before returning indent values");
+      } else if (!state->finishQueued) {
+        state->finishQueued = true;
+        QTimer::singleShot(200, worker, [worker, state, epoch, ticket, intent] {
+          worker->enqueue([worker, state, epoch, ticket, intent] {
+            if (worker->m_epoch == epoch && state->ticket == ticket &&
+                state->intent == intent)
+              worker->finishParagraphIndents();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !state->windowId) {
+      queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCountTicket) {
@@ -3305,6 +3420,8 @@ void LibreOfficeWorker::close() {
   m_documentPropertiesMutationStarted =
       m_documentPropertiesResponseSent = m_documentPropertiesDialogClosed =
           m_documentPropertiesFinishQueued = false;
+  cancelParagraphIndentDialog();
+  m_paragraphIndentState->reset();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -4079,7 +4196,8 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
-      m_documentPropertiesTicket || m_documentPropertiesIntent;
+      m_documentPropertiesTicket || m_documentPropertiesIntent ||
+      m_paragraphIndentState->ticket || m_paragraphIndentState->intent;
 }
 
 bool LibreOfficeWorker::textToTableConflictPending() const {
@@ -8819,6 +8937,209 @@ void LibreOfficeWorker::finishDocumentProperties(const QString &failure) {
         (updated || unchanged) ? data : QVariantMap(), updated, unchanged,
         mutationStarted && !unchanged, error);
   }
+}
+QString LibreOfficeWorker::paragraphIndentContextError(
+    const QString &expectedText, int cursor, int anchor, quint64 epoch) const {
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !m_imageViewWritable || m_composing ||
+      m_nonTextContext || m_contextNeedsParagraph ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition))
+    return "Paragraph indents require the current writable native text context";
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object().value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Paragraph indents require a verified writable document";
+  raw = document->pClass->getA11yFocusedParagraph(document);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = document->pClass->getSelectionType(document);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      anchor == cursor && ((start == -1 && end == -1) ||
+                           (start == cursor && end == cursor));
+  if (!context.contains("content") ||
+      context.value("content").toString() != expectedText ||
+      document->pClass->getA11yCaretPosition(document) != cursor ||
+      !collapsed)
+    return "The native text selection changed before Paragraph indents";
+  return {};
+}
+
+void LibreOfficeWorker::requestParagraphIndents(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit paragraphIndentsResult(epoch, ticket, contextGeneration, {}, false,
+                                false, error);
+  };
+  if (!ticket || !contextGeneration || m_paragraphIndentState->ticket ||
+      m_paragraphIndentState->intent || bookmarkNavigationConflictPending() ||
+      !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Paragraph indents are unavailable for this document context");
+    return;
+  }
+  if (const auto error = paragraphIndentContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Paragraph indents could not establish native history state");
+    return;
+  }
+  auto *state = m_paragraphIndentState;
+  state->ticket = ticket;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore = m_document->pClass->getSelectionType(m_document.get());
+  state->deadline->start(20000);
+  beginParagraphIndentReadback();
+}
+
+void LibreOfficeWorker::updateParagraphIndents(
+    const QVariantMap &expected, const QVariantMap &target,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent, "Paragraph indents rejected before mutation");
+    emit paragraphIndentsUpdateResult(epoch, intent, contextGeneration, {},
+                                      false, true, false, error);
+  };
+  if (!intent || !contextGeneration || m_paragraphIndentState->ticket ||
+      m_paragraphIndentState->intent || !paragraphIndentDataValid(expected) ||
+      !paragraphIndentDataValid(target) ||
+      paragraphIndentValuesEqual(expected, target) ||
+      expected.value("beforeMin") != target.value("beforeMin") ||
+      expected.value("beforeMax") != target.value("beforeMax") ||
+      expected.value("afterMin") != target.value("afterMin") ||
+      expected.value("afterMax") != target.value("afterMax") ||
+      expected.value("firstMin") != target.value("firstMin") ||
+      expected.value("firstMax") != target.value("firstMax") ||
+      bookmarkNavigationConflictPending()) {
+    reject("Paragraph indents require current prepared values");
+    return;
+  }
+  if (const auto error = paragraphIndentContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  const auto arguments = paragraphIndentArguments(target);
+  if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
+    reject("Paragraph indents could not establish native mutation state");
+    return;
+  }
+  auto *state = m_paragraphIndentState;
+  state->intent = intent;
+  state->contextGeneration = contextGeneration;
+  state->expected = expected;
+  state->target = target;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore = m_document->pClass->getSelectionType(m_document.get());
+  state->mutationStarted = true;
+  state->deadline->start(20000);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:LeftRightParaMargin", arguments.constData(), true);
+}
+
+void LibreOfficeWorker::beginParagraphIndentReadback() {
+  auto *state = m_paragraphIndentState;
+  if ((!state->ticket && !state->intent) || !m_document)
+    return;
+  state->windowId = 0;
+  state->data.clear();
+  state->responseSent = state->dialogClosed = state->finishQueued = false;
+  state->readback = state->intent != 0;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:ParagraphDialog", nullptr, true);
+}
+
+void LibreOfficeWorker::cancelParagraphIndentDialog() {
+  auto *state = m_paragraphIndentState;
+  if (!state->windowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+                                      cancel.constData());
+}
+
+void LibreOfficeWorker::finishParagraphIndents(const QString &failure) {
+  auto *state = m_paragraphIndentState;
+  if (!state->ticket && !state->intent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = state->ticket;
+  const auto intent = state->intent;
+  const auto generation = state->contextGeneration;
+  const auto data = state->data;
+  const auto target = state->target;
+  const bool mutationStarted = state->mutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged = m_document && state->undoBefore >= 0 &&
+      state->redoBefore >= 0 && undoAfter == state->undoBefore &&
+      redoAfter == state->redoBefore;
+  const bool dialogComplete = m_document && state->responseSent &&
+      state->dialogClosed && paragraphIndentDataValid(data);
+  const bool readComplete = ticket && failure.isEmpty() && dialogComplete &&
+      historyUnchanged;
+  const bool updated = intent && failure.isEmpty() && dialogComplete &&
+      paragraphIndentValuesEqual(data, target) &&
+      undoAfter == state->undoBefore + 1 && redoAfter == 0;
+  const bool unchanged = intent && failure.isEmpty() && dialogComplete &&
+      paragraphIndentValuesEqual(data, state->expected) && historyUnchanged &&
+      paragraphSnapshot() == state->paragraphBefore &&
+      m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+          state->cursorBefore &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          state->selectionBefore;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error = "Paragraph indent context disappeared; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error = "LibreOffice did not confirm Paragraph indent values";
+  else if (intent && !updated && !unchanged && error.isEmpty())
+    error = "LibreOffice did not confirm Paragraph indent changes; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left Paragraph indents unchanged";
+  state->reset();
+  if (ticket) {
+    emit paragraphIndentsResult(epoch, ticket, generation,
+                                readComplete ? data : QVariantMap(),
+                                readComplete, !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left Paragraph indents unchanged");
+    emit paragraphIndentsUpdateResult(
+        epoch, intent, generation, updated ? data : QVariantMap(), updated,
+        unchanged, mutationStarted && !unchanged, error);
+  }
+  refreshTextContext();
 }
 void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected, int cursor,
                                     int row, int column, int rows, int columns,

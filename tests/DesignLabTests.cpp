@@ -11867,6 +11867,166 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
   }
+  void classicParagraphIndentWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI paragraph indents source.odt";
+    const auto readonly =
+        temporary.path() + "/UI paragraph indents readonly.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::paragraphIndentsPrepared),
+        updated(session.get(), &lm::DocumentSession::paragraphIndentsUpdated),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("paragraph-indents-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("paragraphIndentDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-4"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.paragraphDialog"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable(), 10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.paragraphDialog");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:ParagraphDialog" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
+    const auto mouseTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.paragraphDialog"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 15000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("paragraphIndentDialog");
+    auto *before = findItem("paragraphIndentBeforeText");
+    auto *after = findItem("paragraphIndentAfterText");
+    auto *first = findItem("paragraphIndentFirstLine");
+    auto *apply = findItem("paragraphIndentApply");
+    auto *cancel = findItem("paragraphIndentCancel");
+    QVERIFY(dialog && before && after && first && apply && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(before->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(before);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Before text indent"));
+    QVERIFY(accessible->text(QAccessible::Description).contains(
+        "left page margin"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(after->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(before->hasActiveFocus());
+    capture("classic-paragraph-indents-dialog");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(updated.size(), 0);
+
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 15000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(before->hasActiveFocus());
+    const int current = before->property("value").toInt();
+    const int minimum = before->property("from").toInt();
+    const int maximum = before->property("to").toInt();
+    const int target = current + 50 <= maximum ? current + 50
+                                               : current - 50;
+    QVERIFY(target >= minimum && target <= maximum && target != current);
+    before->setProperty("value", target);
+    QVERIFY(apply->isEnabled());
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("段落"));
+    accessible = QAccessible::queryAccessibleInterface(before);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("文本之前缩进"));
+    capture("classic-paragraph-indents-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(), QString("Paragraph"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 15000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
+    QCOMPARE(prepared.size(), 2);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    capture("classic-paragraph-indents-readonly");
+  }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
