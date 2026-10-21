@@ -2708,3 +2708,30 @@ double-click 后，完整 Design Lab **179/180**，唯一失败是已登记 `PAR
 该结论不是完整 image management：当前 anchor radio state、To Frame、To Page、图片替换/压缩/crop 与
 复杂保护上下文继续 PARTIAL/PARKED。下一独立 0→70 candidate 是 `.uno:ChangePicture` contract
 preflight；没有参数与 lifecycle 证据前保持 disabled。
+
+### Format > Image > Replace Image — bounded selected-image PNG v1（2026-10-21）
+
+官方 Writer `sw/uiconfig/swriter/menubar/menubar.xml` 在 `Format > Image` order 3 定义
+`.uno:ChangePicture` / Replace Image。application source
+`9764dc07a961558f985d48aec1ee88918192964a` 在原位置接入 `writer.replaceImage`；该 UNO 只保留为
+Classic UI identity。pinned runtime 的 selected-frame 实验确认实际有界 transport 是在当前精确图片选区
+上向 `.uno:InsertGraphic` 发送 `FileName:string`、`AsLink:boolean=false`。实现没有猜测
+`.uno:ChangePicture` 参数，也没有改变官方菜单顺序或原始 reference 数据身份。
+
+DocumentSession 在进入异步 engine 队列前读取并限制 PNG bytes，engine/helper 各自持有 private snapshot；
+即使调用后原文件被覆盖，替换仍使用已捕获内容。Session/helper 双层要求 exact epoch、graphic
+ID/generation、writable state、单一 ticket 与可靠 history；selection invalidation、stale/late result、
+timeout、helper disconnect/restart 和 readonly 均 fail closed。成功要求 receipt 已观察且 Undo 精确 `+1`、
+Redo `0`；dirty 由 native ModifiedStatus 持有。独立 ODF oracle 验证红色原图被调用前捕获的蓝色 PNG
+精确替换，Undo 恢复红色，Redo 和 save/reopen 恢复蓝色，同时正文、anchor 与 geometry 不变。
+
+Image suite **14/14**、替换 targeted **3/3**；DPR1/DPR2 原 Classic picker 各 **3/3**、各 2 captures、
+零 QML warning，覆盖 mouse、Return、focus、Accessible、选区失效及打开 picker 后 en/zh_CN 热切换。
+Shared Core Smoke 子测试 **11/11**，但一次隔离 wrapper 的宿主 CurrentInputMethod 前后观察不一致作为
+负证据保留；随后 no-op probe 与注册 native Fcitx gate 证明 test-owned bus/compositor/Fcitx 且宿主
+service/PID/current IM 不变。完整注册 CTest **29/30**；本 Feature 与全部非 Design Lab 测试通过，唯一
+失败仍为既有 `PARKED/HUMAN` Save As post-Ready picker。
+
+该 v1 只接受本地、可解码、预算内 PNG，并替换当前精确选中的 embedded graphic。JPEG、链接图片、
+多选、裁剪、压缩、另存图片、外部编辑、复杂保护上下文与完整 image management 继续
+**DEFERRED / PARTIAL**；Crop 的 native teardown crash 继续 **PARKED**。

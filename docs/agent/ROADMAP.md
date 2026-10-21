@@ -30,7 +30,7 @@ flowchart TD
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
     SaveCopy["DONE: ODT Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
     Pdf["DONE: 默认 PDF 导出 v1 身份/dirty/真实 UI / 高级未验收"]
-    Image["DONE: 嵌入 PNG v1 / Undo保存离线重开 / 高级未验收"]
+    Image["IN PROGRESS: 嵌入 PNG + selected-image 替换 bounded v1 DONE / 完整图片管理 PARTIAL"]
     Table["DONE: basic Table v1 有界机器出口 / 完整Table未验收"]
     ImageWrap["DONE: 六种图片环绕v1 / 原入口与保存history / 高级PARTIAL"]
     ImageAnchor["IN PROGRESS: 三种anchor action-only v1 DONE / 当前radio状态与To Frame BLOCKED"]
@@ -160,8 +160,8 @@ flowchart TD
     classDef active fill:#e5efff,stroke:#24579c,color:#132c50;
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
-    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Image,Table,ImageWrap,Find,FormatTransfer,ContentImport done;
-    class Ui,Commands,Formatting,ViewAids,ParagraphLayout,Clipboard,Language,TocManage,Sections,Lifecycle,ManualBreaks,TableManagement,TableFormatting,ImageAnchor,Notes,Review,PageStructure,FieldMaintenance,Interaction,A11y,A11yCheck,Reviewer,Dev,Daily active;
+    class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Table,ImageWrap,Find,FormatTransfer,ContentImport done;
+    class Ui,Commands,Formatting,ViewAids,ParagraphLayout,Clipboard,Language,TocManage,Sections,Lifecycle,ManualBreaks,TableManagement,TableFormatting,Image,ImageAnchor,Notes,Review,PageStructure,FieldMaintenance,Interaction,A11y,A11yCheck,Reviewer,Dev,Daily active;
     class SortWorkflows,DocumentStats,DocumentMetadata,Epub,Html done;
     class FullA11y,Runtime,Human,A11yCheck blocked;
     class Platforms,Baseline,Release,Advanced planned;

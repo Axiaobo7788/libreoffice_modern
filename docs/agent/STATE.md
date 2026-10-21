@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `c72c0c2c9adc6dc5798440043da7fba070c809d8` |
+| origin/main | `44aecd7d11f09013825e43a43cbfc7f3ad2c2822` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,35 +20,40 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Selected-image anchor action-only v1
+## 最新产品 checkpoint — Selected-image Replace Image bounded PNG v1
 
-最新验证应用 source：`ff7ccc93de2168f62dee38253fbfebdeeae14804`；产品实现 source：
-`e5d7bacd22401daab43dc93885558efb409bd956`；测试同步 source：
-`20d8a5fcaa7d7d51aea7c3634872e5ebdbb4b21a`。状态为 **VERIFIED WITH KNOWN UNRELATED
-FAILURE**。Qt 在官方 `Format > Anchor` 位置接入 popup source
-`sw/uiconfig/swriter/popupmenu/anchor.xml` 的前三条无参数命令：To Paragraph、To Character、As
-Character；To Frame 保持 disabled。pinned runtime 不提供可靠 current-anchor query，因此三项是明确的
-action-only v1，没有从最后请求伪造 radio/checked 状态。
+最新验证应用 source：`9764dc07a961558f985d48aec1ee88918192964a`。状态为 **VERIFIED WITH KNOWN
+UNRELATED FAILURE**。Qt 在官方 `Format > Image` order 3 的 `.uno:ChangePicture` / Replace Image
+位置接入 `writer.replaceImage`。该 UNO 只作为官方 Classic UI identity；真实 mutation 使用经过 native
+selected-frame 实验确认的 typed transport，在 helper 内部向 `.uno:InsertGraphic` 发送私有 PNG snapshot
+的 `FileName:string` 与 `AsLink:boolean=false`，没有猜测 `.uno:ChangePicture` 的参数或把 Insert Image
+入口冒充替换。
 
-Session/helper 双层绑定 document epoch、graphic ID/generation、ticket、history、readonly 与 helper
-lifecycle；pending 时 generic UNO 也被阻止，避免无关 command 污染 timeout history。真实 mutation、
-Undo/Redo、dirty、save/reopen、selection invalidation、stale/late result、helper disconnect/restart 与
-readonly 均覆盖；独立 ODF oracle 验证三种精确 `text:anchor-type`、正文及 embedded image bytes/pixels。
+Session/helper 双层绑定 document epoch、selected graphic ID/generation、ticket、writable/readonly、
+history 与 helper lifecycle。文件内容在排队前同步读取，并在 engine/helper 两侧转存到 test-owned/private
+snapshot，消除用户选中后原文件变化的 TOCTOU；selection invalidation、stale/late result、timeout、helper
+disconnect/restart 均 fail closed。成功要求 command receipt、精确 Undo `+1` / Redo `0` 与像素 oracle
+共同成立；dirty 继续由 native ModifiedStatus 持有。真实替换、Undo/Redo、save/reopen、readonly 与
+helper recovery 已覆盖，独立 ODF oracle 证明原图红色像素被预先捕获的蓝色 PNG 精确替换，正文、anchor
+与 geometry 保持不变。
 
-三种 native workflow 均在 test-owned isolated GUI 中 PASS，宿主 Fcitx service/PID/current IM 前后不变；
-registered `image-wrap` PASS，Shared Core Smoke **11/11**，Classic DPR1/DPR2 anchor 各 **5/5**。
-exact application 的完整 CTest 首次为 **29/30**：全部非 Design Lab 测试通过，Design Lab 在既有
-embedded-image picker 的 stale `QPointer` 解引用中 SIGSEGV；负证据保留。测试 source 随后以公开
-FileDialog delegate 单击契约修复生命周期/合成双击问题，完整 Design Lab **179/180**，唯一失败回到长期
-`PARKED/HUMAN` 的 Save As post-Ready picker。最新验证记录：
-`.local/image-anchor-feature-2026-10-21/verification.json`（SHA256
-`61b2cd18848450e274e87e058fde7a9c378de32448068e5133b8bf0929cf766a`）。
+exact-source Image suite **14/14**，替换 targeted **3/3**；Classic DPR1/DPR2 各 **3/3**、各 2 张受控
+截图且 QML warnings 为零；runtime Qt translation workflow **3/3**，已打开 picker 的中英热切换、
+keyboard/mouse/focus/Accessible 与选区失效均通过。Shared Core Smoke 子测试 **11/11**，但一次 wrapper
+前后宿主 CurrentInputMethod 从 `pinyin` 变为 `keyboard-us` 的观察不一致继续作为负证据保留，不能当作
+host-safety PASS；随后无操作隔离 probe 及注册 `architecture-native-fcitx-isolated` 都证明 test-owned
+bus/compositor/Fcitx，宿主 service/PID/current IM 不变。完整注册 CTest **29/30**，所有非 Design Lab
+测试及本 Feature 通过；唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。
+关键 ignored evidence：`.local/image-replacement-feature-v2-2026-10-21/`，替换 oracle SHA256
+`26c7520f4ead3fada885f1196e1ae2259cafb1e0c40dcc3f109b0b99614b03e6`，完整 CTest log SHA256
+`55dd41953bd932608b76da2f0e3b68e1a0561e64a153e0c1221a395ac13d0930`。
 
-selected-image 的 insert、wrap、anchor action、caption 普通路径已形成 bounded common slice；完整图片
-管理继续 **PARTIAL**。当前 anchor state 仍 **PARKED**，不阻塞新能力。重新比较 0→70 价值后，下一
-最高 machine-actionable READY 是官方 `Format > Image > Replace Image`（`.uno:ChangePicture`）的
-独立 source/runtime contract preflight：先证明目标 identity、文件参数或受支持 action transport、
-history、readonly、save/reopen 与 teardown；不得把 Insert Image 或 native dialog 猜成替换契约。
+selected-image 的 insert、wrap、anchor action、caption、PNG replace 普通路径已形成 bounded common
+slice；完整图片管理继续 **PARTIAL**。Crop 因 native teardown crash 仍 **PARKED**，anchor current-state
+仍 **PARKED**。重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方
+`Format > Image > Save Image`（`.uno:SaveGraphic`）的独立 source/runtime contract preflight：先证明当前
+目标 identity、非修改型导出 transport、文件 bytes、readonly、stale/helper lifecycle 与 dirty/history
+不变量；不得猜 native file picker 或直接复用 Insert/Replace 参数。
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 
