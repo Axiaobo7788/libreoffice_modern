@@ -20,7 +20,38 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Selected-image Replace Image bounded PNG v1
+## 最新产品 checkpoint — Automatic Spell Checking bounded English v1
+
+最新验证应用 source：`b7cc42690c4969c0b888a205fcb59c9e336e493e`。状态为 **VERIFIED WITH
+KNOWN UNRELATED FAILURE**。Qt 保留官方 Tools 菜单与 Standard default-hidden slot 的
+`.uno:SpellOnline` identity，通过 `writer.spellOnline` typed API 分发精确 `Enable:boolean`；
+raw generic UNO 在 session/helper 双层 fail closed。只有当 SHA256 固定的 LibreOffice English
+dictionaries 2025.04.01 OXT 在首次 office init 前被安装并在 helper-owned 隔离 profile 中核对
+extension id/version/registered state 后，入口才 enabled；无词典时保持 visible but disabled。
+
+Session/helper 双层绑定 epoch、ticket、native state、history 与 helper lifecycle。真实 off/on tile、
+visible-cursor `mispelledWord`、Shift+F7、Tools menu mouse/keyboard/focus/Accessible、readonly、
+dirty/history 不变、save/reopen、helper SIGKILL/restart、独立 ODF `content.xml` oracle 及 packaged-runtime
+auto-discovery 均通过。词典打包进入 runtime manifest，入口清除外部 override，不读写用户
+LibreOffice profile。开发中曾发现 shell `unopkg` 的 `javaldx` 会写 runtime `user/`，该路径已换成
+direct `unopkg.bin` 并保留 negative evidence；后续重验 runtime 未被修改。
+
+针对性门禁 **5/5**、Shared Core Smoke **11/11**、writer-formatting **154/154**、完整注册
+CTest 原始 **31/33**。两个本 Feature 引起的失败均是测试清单的陈旧数量假设：
+Standard 库存 `32→33` 和 shortcut `29→30`；改为同时校验 32 个 default-rendered 图标、
+33 个库存哈希及显式 Shift+F7 后，Design correction **5/5**、architecture correction **3/3**。
+因此 qualified registered gate 为 **32/33**，唯一剩余是长期 `PARKED/HUMAN` 的 Qt Quick Save As
+post-Ready picker，未归因于本 Feature。ignored evidence：
+`.local/spell-online-feature-2026-10-21/verification.json`（SHA256
+`6fd02bb008ad3d941ac982eaf9c230a3e427b9e881ebf631d83a821a49432c87`）。
+
+当前插入的 bounded maintenance 是 **i18n ownership correction**：在开始新 Writer Feature 前，将
+production `LmTheme.tr(English, Chinese)` 调用降为零，保留中文于 tracked Qt Linguist TS catalogue，
+并删除手写中文 command map。它不改变产品 Milestone。维护完成后重新调度 proofreading；
+当前最高价值候选是复用已可用的受控词典，闭合 `.uno:SpellingAndGrammarDialog` 的单次
+JSDialog lifecycle/action 切片。该对话框仍 **DEFERRED**，不由 Automatic Spell Checking 的完成扩大声明。
+
+## 近期产品 checkpoint — Selected-image Replace Image bounded PNG v1
 
 最新验证应用 source：`9764dc07a961558f985d48aec1ee88918192964a`。状态为 **VERIFIED WITH KNOWN
 UNRELATED FAILURE**。Qt 在官方 `Format > Image` order 3 的 `.uno:ChangePicture` / Replace Image
@@ -1581,8 +1612,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
-| DEFERRED | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，但 runtime 无 dictionary，仓库无 lifecycle/action adapter；盲目第二次 toggle 会使 Core 崩溃；具备受控字典包和有界 JSDialog transport 后恢复 |
-| PARKED / HIGH runtime-profile lifecycle | Automatic spell checking | `.uno:SpellOnline` typed state/history/readonly 与 user-profile dictionary 下的真实拼写标记已验证；默认 runtime 无词典，bundled/shared 注册在 pinned LOK 中不产生拼写结果。待可许可 dictionary artifact 能在 office init 前受支持地安装到每个隔离 user profile，并有 availability/rollback/restart/package 证据时恢复；不暴露 state-only 假开关 |
+| DEFERRED | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，受控词典打包已由 Automatic Spell Checking v1 闭合，但仓库仍无该 modeless dialog 的 lifecycle/action adapter；盲目第二次 toggle 会使 Core 崩溃。完成 i18n ownership maintenance 后，在有界 JSDialog transport 与可确定 teardown 下恢复 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |

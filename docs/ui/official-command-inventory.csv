@@ -569,7 +569,7 @@ menu,/.uno:FormatFormMenu/.uno:ContentControlsMenu,7,menuitem,.uno:ContentContro
 menu,/.uno:FormatFormMenu,33,menu,.uno:ContentControlsMenu,Content Controls,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ContentControlsMenu""}"
 menu,,7,menu,.uno:FormatFormMenu,Form,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatFormMenu""}"
 menu,/.uno:ToolsMenu,0,menuitem,.uno:SpellingAndGrammarDialog,Spelling,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpellingAndGrammarDialog""}"
-menu,/.uno:ToolsMenu,1,menuitem,.uno:SpellOnline,Auto Spellcheck,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpellOnline""}"
+menu,/.uno:ToolsMenu,1,menuitem,.uno:SpellOnline,Auto Spellcheck,True,writer.spellOnline,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpellOnline""}"
 menu,/.uno:ToolsMenu,2,menuitem,.uno:ThesaurusDialog,Thesaurus...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ThesaurusDialog"", ""style"": ""text""}"
 menu,/.uno:ToolsMenu/.uno:LanguageMenu,0,menuitem,.uno:SetLanguageSelectionMenu,For Selection,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetLanguageSelectionMenu""}"
 menu,/.uno:ToolsMenu/.uno:LanguageMenu,1,menuitem,.uno:SetLanguageParagraphMenu,For Paragraph,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetLanguageParagraphMenu""}"
@@ -693,7 +693,7 @@ standard,,27,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/t
 standard,,28,toolbaritem,.uno:SearchDialog,Find and Replace...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SearchDialog""}"
 standard,,29,toolbaritem,.uno:Navigator,Navigator,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Navigator"", ""visible"": ""false""}"
 standard,,30,toolbaritem,.uno:SpellingAndGrammarDialog,Spelling,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellingAndGrammarDialog""}"
-standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellOnline"", ""visible"": ""false""}"
+standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,writer.spellOnline,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellOnline"", ""visible"": ""false""}"
 standard,,32,toolbaritem,.uno:ControlCodes,Formatting Marks,True,view.formattingMarks,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ControlCodes""}"
 standard,,33,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,34,toolbaritem,.uno:InsertTable,Table,True,writer.insertTable,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertTable""}"

@@ -1573,15 +1573,39 @@ raw `.uno:WordCountDialog` 不能绕过 typed API。测试同步 source
 这是请求时 snapshot，不宣称复制了官方 modeless dialog 打开期间的 live refresh、每个 locale 或
 VCL pixel parity。这些保持 **DEFERRED / PARTIAL**，不阻塞普通文档统计 bounded v1。
 
+### Automatic Spell Checking — bounded English v1（2026-10-21）
+
+产品 source `b7cc42690c4969c0b888a205fcb59c9e336e493e` 保留官方 Tools 菜单与 Standard toolbar
+中的 `.uno:SpellOnline` identity，但只允许 `writer.spellOnline` 的 typed boolean API 分发精确
+`Enable:boolean`。helper 在第一次 `lok_init_2` 之前，将 SHA256 固定为
+`39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8` 的 LibreOffice
+English dictionaries 2025.04.01 OXT 安装到 app-owned 隔离 profile，并核对 extension id、
+version 和 registered state。安装器使用独立 HOME/XDG 目录与自有进程清理，不读写
+用户 LibreOffice profile；无可验证词典时原入口保持 visible but disabled，不暴露
+state-only 假功能。
+
+Session/helper 双层绑定 document epoch、ticket、native state、dictionary availability 与
+Undo/Redo history；迟到回复、timeout、helper 断开/重启均 fail closed。真实 off/on tile 差异、
+visible-cursor `mispelledWord`、Shift+F7、Tools menu mouse/keyboard/focus/Accessible、readonly、
+dirty/history 不变、save/reopen 及独立 ODF `content.xml` oracle 已验证。发行打包会将
+同一固定 OXT 纳入 runtime manifest，并在打包入口清除外部 dictionary override。
+
+当前只声明受控 `en-US` 自动拼写线。完整 `Spelling and Grammar` 建议/替换对话框、
+多语种词典和个人词典管理仍为 **PARTIAL / DEFERRED**。ignored evidence：
+`.local/spell-online-feature-2026-10-21/verification.json`（SHA256
+`6fd02bb008ad3d941ac982eaf9c230a3e427b9e881ebf631d83a821a49432c87`）。
+
 ### Spelling and Grammar native contract — DEFERRED（2026-10-15）
 
 固定 25.8.3.2 源码与匹配 `engine/lok25` headers 的真实探针确认：
 `.uno:SpellingAndGrammarDialog` 单次打开返回成功并发出结构化 `LOK_CALLBACK_JSDIALOG`，其中包含 language、
 errorsentence、suggestions、Ignore/Change/Change All/Undo/Close 等原生 controls；当前受控 runtime 同时显示
-`No dictionary available`。仓库尚无 JSDialog lifecycle/action transport，且盲目再次 dispatch 同一 UNO 会在
+`No dictionary available`。现有 automatic-spellcheck v1 已提供可追溯词典打包，但仓库尚无
+Spelling dialog 的 JSDialog lifecycle/action transport，且盲目再次 dispatch 同一 UNO 会在
 `SwSpellDialogChildWindow::LoseFocus()` 路径触发 Core SIGSEGV。因此 Standard/Tools 原入口继续 disabled；
-不能把单次 receipt 或 `SpellOnline=true` 当作可用拼写功能。恢复条件是有界 JSDialog 生命周期/动作适配器及
-可追溯字典打包证据。ignored evidence：`.local/spelling-grammar-preflight-2026-10-15/verification.json`
+不能把单次 receipt 或 `SpellOnline=true` 当作完整建议/替换对话框。恢复条件是有界 JSDialog
+生命周期/动作适配器与可确定 teardown，不重复实现词典打包。ignored evidence：
+`.local/spelling-grammar-preflight-2026-10-15/verification.json`
 （SHA256 `06c26baf9bd303e559ddd368af447ace58476c756e60efb34ff63ffe1549249c`）。
 
 ### New Writer workflow — bounded v1（2026-10-15）
