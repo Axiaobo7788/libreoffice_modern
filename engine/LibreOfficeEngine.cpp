@@ -157,6 +157,92 @@ bool wordCountResultPayloadValid(const QVariantMap &payload) {
       data.value("standardizedPagesVisible").metaType() ==
           QMetaType::fromType<bool>();
 }
+namespace {
+bool spellingDialogDataValid(const QVariantMap &data) {
+  if (data.size() != 7 ||
+      data.value("title").metaType() != QMetaType::fromType<QString>() ||
+      data.value("language").metaType() != QMetaType::fromType<QString>() ||
+      data.value("suggestions").metaType() !=
+          QMetaType::fromType<QVariantList>() ||
+      data.value("errorImage").metaType() != QMetaType::fromType<QString>() ||
+      data.value("identity").metaType() != QMetaType::fromType<QByteArray>() ||
+      data.value("changeLabel").metaType() != QMetaType::fromType<QString>() ||
+      data.value("closeLabel").metaType() != QMetaType::fromType<QString>())
+    return false;
+  if (data.value("title").toString().isEmpty() ||
+      data.value("title").toString().size() > 512 ||
+      data.value("language").toString().isEmpty() ||
+      data.value("language").toString().size() > 256 ||
+      data.value("changeLabel").toString().isEmpty() ||
+      data.value("changeLabel").toString().size() > 256 ||
+      data.value("closeLabel").toString().isEmpty() ||
+      data.value("closeLabel").toString().size() > 256 ||
+      data.value("identity").toByteArray().size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256))
+    return false;
+  const auto image = data.value("errorImage").toString();
+  if (!image.startsWith(QStringLiteral("data:image/png;base64,")) ||
+      image.size() > 4 * 1024 * 1024)
+    return false;
+  const auto suggestions = data.value("suggestions").toList();
+  if (suggestions.isEmpty() || suggestions.size() > 256)
+    return false;
+  for (const auto &suggestion : suggestions)
+    if (suggestion.metaType() != QMetaType::fromType<QString>() ||
+        suggestion.toString().isEmpty() || suggestion.toString().size() > 512)
+      return false;
+  return true;
+}
+}
+bool spellingDialogResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  return success ? !mutationObserved && error.isEmpty() &&
+                       spellingDialogDataValid(data)
+                 : data.isEmpty() && !error.isEmpty();
+}
+bool spellingSuggestionResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("changed").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("intent").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool changed = payload.value("changed").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  if (changed)
+    return !unchanged && mutationStarted && error.isEmpty() &&
+        spellingDialogDataValid(data);
+  if (unchanged)
+    return !changed && !mutationStarted && data.isEmpty() && !error.isEmpty();
+  return mutationStarted && !error.isEmpty() && data.isEmpty();
+}
 static bool documentPropertiesDataValid(const QVariantMap &data) {
   if (data.size() != 4)
     return false;
@@ -726,6 +812,38 @@ void LibreOfficeEngine::requestWordCount(quint64 contextGeneration,
   send(Message::RequestWordCount,
        {{"generation", QVariant::fromValue(contextGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::requestSpellingDialog(quint64 contextGeneration,
+                                              quint64 epoch,
+                                              quint64 ticket) {
+  if (epoch != m_epoch || !contextGeneration || !ticket) {
+    emit spellingDialogResult(
+        epoch, ticket, contextGeneration, {}, false, false,
+        "Spelling rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::RequestSpellingDialog,
+       {{"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::applySpellingSuggestion(
+    const QByteArray &identity, const QString &suggestion,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !contextGeneration || !intent ||
+      identity.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      suggestion.isEmpty() || suggestion.size() > 512) {
+    emit editUnchanged(epoch, intent,
+                       "Spelling rejected before mutation");
+    emit spellingSuggestionResult(
+        epoch, intent, contextGeneration, {}, false, true, false,
+        "Spelling requires the current prepared suggestion");
+    return;
+  }
+  send(Message::ApplySpellingSuggestion,
+       {{"identity", identity}, {"suggestion", suggestion},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::requestDocumentProperties(
     quint64 contextGeneration, quint64 epoch, quint64 ticket) {
@@ -1838,6 +1956,35 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("success").toBool(),
         p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::SpellingDialogResult:
+    if (!spellingDialogResultPayloadValid(p)) {
+      emit spellingDialogResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          p.value("mutationObserved").toBool(),
+          "Malformed Spelling dialog result");
+      break;
+    }
+    emit spellingDialogResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(),
+        p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::SpellingSuggestionResult:
+    if (!spellingSuggestionResultPayloadValid(p)) {
+      emit spellingSuggestionResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), {}, false, false, true,
+          "Malformed Spelling result; unsaved state remains protected");
+      break;
+    }
+    emit spellingSuggestionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("changed").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
   case Message::DocumentPropertiesResult:
     if (!documentPropertiesResultPayloadValid(p)) {

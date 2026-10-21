@@ -180,6 +180,12 @@ public:
       quint64 epoch, quint64 intent);
   void requestWordCount(quint64 contextGeneration, quint64 epoch,
                         quint64 ticket);
+  void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
+                             quint64 ticket);
+  void applySpellingSuggestion(const QByteArray &identity,
+                               const QString &suggestion,
+                               quint64 contextGeneration, quint64 epoch,
+                               quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
   void updateDocumentProperties(const QString &expectedTitle,
@@ -298,6 +304,14 @@ signals:
   void wordCountResult(quint64 epoch, quint64 ticket,
                        quint64 contextGeneration, QVariantMap data,
                        bool success, bool mutationObserved, QString error);
+  void spellingDialogResult(quint64 epoch, quint64 ticket,
+                            quint64 contextGeneration, QVariantMap data,
+                            bool success, bool mutationObserved,
+                            QString error);
+  void spellingSuggestionResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool changed, bool unchanged,
+      bool mutationStarted, QString error);
   void documentPropertiesResult(quint64 epoch, quint64 ticket,
                                 quint64 contextGeneration, QVariantMap data,
                                 bool success, bool mutationObserved,
@@ -641,6 +655,30 @@ private:
   bool m_wordCountDialogClosed = false;
   bool m_wordCountFinishQueued = false;
   QTimer *m_wordCountDeadline = nullptr;
+  void beginSpellingDialog();
+  void cancelSpellingDialog();
+  void finishSpellingDialog(const QString &error = {});
+  bool spellingDialogReady() const;
+  quint64 m_spellingTicket = 0;
+  quint64 m_spellingIntent = 0;
+  quint64 m_spellingContextGeneration = 0;
+  int m_spellingUndoBefore = -1;
+  int m_spellingRedoBefore = -1;
+  quint64 m_spellingWindowId = 0;
+  QVariantMap m_spellingData;
+  QByteArray m_spellingExpectedIdentity;
+  QString m_spellingExpectedSuggestion;
+  QString m_spellingTitle;
+  QString m_spellingLanguage;
+  QVariantList m_spellingSuggestions;
+  QString m_spellingErrorImage;
+  QString m_spellingChangeLabel;
+  QString m_spellingCloseLabel;
+  bool m_spellingResponseSent = false;
+  bool m_spellingDialogClosed = false;
+  bool m_spellingMutationStarted = false;
+  bool m_spellingFinishQueued = false;
+  QTimer *m_spellingDeadline = nullptr;
   void beginDocumentPropertiesReadback();
   void postNextDocumentPropertiesUpdate();
   void cancelDocumentPropertiesDialog();

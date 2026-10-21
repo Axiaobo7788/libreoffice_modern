@@ -6372,6 +6372,182 @@ private slots:
     QVERIFY(finished.last()[3].toString().isEmpty() && !session->dirty());
     capture("classic-automatic-spellcheck-readonly");
   }
+  void classicSpellingDialogWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() +
+        "/UI spelling correction source 中文.odt";
+    const auto pristine = temporary.path() +
+        "/UI spelling correction keyboard.odt";
+    const auto readonly = temporary.path() +
+        "/UI spelling correction readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+                        source));
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+                        pristine));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("readonly spelling validation.odt"), readonly));
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::spellingDialogPrepared),
+        applied(session.get(),
+                &lm::DocumentSession::spellingSuggestionApplied),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("spelling-dialog-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("spellingDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-8"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.spellingGrammar"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->spellcheckDictionaryAvailable() &&
+                                 session->spellingDialogAvailable(),
+                             10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.spellingGrammar");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:SpellingAndGrammarDialog" &&
+            action->shortcut == "F7" && action->arguments.isEmpty() &&
+            !action->checkable && !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QVERIFY(accessible->text(QAccessible::Name).startsWith("Spelling"));
+    const auto mouseTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.spellingGrammar"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("spellingDialog");
+    auto *change = findItem("spellingChange");
+    auto *close = findItem("spellingClose");
+    auto *suggestion = findItem("spellingSuggestion");
+    auto *sentence = findItem("spellingErrorSentence");
+    QVERIFY(dialog && change && close && suggestion && sentence);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(change->hasActiveFocus());
+    QCOMPARE(suggestion->property("text").toString(),
+             QString("propeller"));
+    QVERIFY(sentence->property("source").toString().startsWith(
+        QStringLiteral("data:image/png;base64,")));
+    accessible = QAccessible::queryAccessibleInterface(change);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QVERIFY(accessible->text(QAccessible::Name).contains("propeller"));
+    accessible = QAccessible::queryAccessibleInterface(sentence);
+    QVERIFY(accessible &&
+            accessible->text(QAccessible::Name) ==
+                QString("Sentence containing the spelling error"));
+    capture("classic-spelling-dialog");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 20000);
+    QVERIFY2(applied.last()[3].toBool(),
+             qPrintable(applied.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    session->open(QUrl::fromLocalFile(pristine), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->spellingDialogAvailable(),
+                             30000);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(change->hasActiveFocus());
+    close->forceActiveFocus();
+    accessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    document->forceActiveFocus();
+    const auto shortcutTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_F7);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), shortcutTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 3, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QMetaObject::invokeMethod(dialog, "close");
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->spellingDialogAvailable() &&
+                                 !action->enabled,
+                             10000);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto readonlyTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::keyClick(window, Qt::Key_F7);
+    QCOMPARE(triggered.size(), readonlyTriggerCount);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    capture("classic-spelling-dialog-readonly");
+  }
   void classicFormatPaintbrushEntryWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

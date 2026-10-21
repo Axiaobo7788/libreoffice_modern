@@ -455,271 +455,277 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="108"/>
-        <source>Previous</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../commands/CommandRegistry.cpp" line="109"/>
-        <source>Next</source>
+        <source>Spelling...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="110"/>
-        <source>Accept</source>
+        <source>Previous</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished">接受</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="111"/>
-        <source>Accept and Move to Next</source>
+        <source>Next</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="112"/>
-        <source>Reject</source>
+        <source>Accept</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished">拒绝</translation>
+        <translation type="unfinished">接受</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="113"/>
-        <source>Reject and Move to Next</source>
+        <source>Accept and Move to Next</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="114"/>
+        <source>Reject</source>
+        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation type="unfinished">拒绝</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="115"/>
+        <source>Reject and Move to Next</source>
+        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="116"/>
         <source>Accept All</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished">全部接受</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="115"/>
+        <location filename="../commands/CommandRegistry.cpp" line="117"/>
         <source>Reject All</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished">全部拒绝</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="116"/>
+        <location filename="../commands/CommandRegistry.cpp" line="118"/>
         <source>Insert Table...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="117"/>
+        <location filename="../commands/CommandRegistry.cpp" line="119"/>
         <source>Insert Rows Above</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="118"/>
+        <location filename="../commands/CommandRegistry.cpp" line="120"/>
         <source>Insert Rows Below</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="119"/>
+        <location filename="../commands/CommandRegistry.cpp" line="121"/>
         <source>Insert Columns Before</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="120"/>
+        <location filename="../commands/CommandRegistry.cpp" line="122"/>
         <source>Insert Columns After</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="121"/>
+        <location filename="../commands/CommandRegistry.cpp" line="123"/>
         <source>Delete Rows</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="122"/>
+        <location filename="../commands/CommandRegistry.cpp" line="124"/>
         <source>Delete Columns</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="123"/>
+        <location filename="../commands/CommandRegistry.cpp" line="125"/>
         <source>Delete Table</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="124"/>
+        <location filename="../commands/CommandRegistry.cpp" line="126"/>
         <source>Select Cell</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="125"/>
+        <location filename="../commands/CommandRegistry.cpp" line="127"/>
         <source>Select Row</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="126"/>
+        <location filename="../commands/CommandRegistry.cpp" line="128"/>
         <source>Select Column</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="127"/>
+        <location filename="../commands/CommandRegistry.cpp" line="129"/>
         <source>Select Table</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="128"/>
+        <location filename="../commands/CommandRegistry.cpp" line="130"/>
         <source>Split Cells...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="129"/>
+        <location filename="../commands/CommandRegistry.cpp" line="131"/>
         <source>Text to Table...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="130"/>
+        <location filename="../commands/CommandRegistry.cpp" line="132"/>
         <source>Table to Text...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="131"/>
-        <location filename="../commands/CommandRegistry.cpp" line="132"/>
+        <location filename="../commands/CommandRegistry.cpp" line="133"/>
+        <location filename="../commands/CommandRegistry.cpp" line="134"/>
         <source>Sort...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="133"/>
+        <location filename="../commands/CommandRegistry.cpp" line="135"/>
         <source>Word Count...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="134"/>
+        <location filename="../commands/CommandRegistry.cpp" line="136"/>
         <source>Fields</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="135"/>
+        <location filename="../commands/CommandRegistry.cpp" line="137"/>
         <source>Table Properties...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="136"/>
+        <location filename="../commands/CommandRegistry.cpp" line="138"/>
         <source>Insert Image (PNG)</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="137"/>
+        <location filename="../commands/CommandRegistry.cpp" line="139"/>
         <source>Replace Image</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished">替换图像</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="138"/>
+        <location filename="../commands/CommandRegistry.cpp" line="140"/>
         <source>Text from File...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="139"/>
+        <location filename="../commands/CommandRegistry.cpp" line="141"/>
         <source>Export Directly as PDF</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>直接导出为 PDF</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="140"/>
+        <location filename="../commands/CommandRegistry.cpp" line="142"/>
         <source>Export Directly as EPUB</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished">直接导出为 EPUB</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="141"/>
+        <location filename="../commands/CommandRegistry.cpp" line="143"/>
         <source>Export...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="142"/>
+        <location filename="../commands/CommandRegistry.cpp" line="144"/>
         <source>Align left</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>左对齐</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="144"/>
+        <location filename="../commands/CommandRegistry.cpp" line="146"/>
         <source>Center</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>居中</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="146"/>
+        <location filename="../commands/CommandRegistry.cpp" line="148"/>
         <source>Align right</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>右对齐</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="148"/>
+        <location filename="../commands/CommandRegistry.cpp" line="150"/>
         <source>Justified</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="150"/>
+        <location filename="../commands/CommandRegistry.cpp" line="152"/>
         <source>Heading 1</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>标题 1</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="152"/>
+        <location filename="../commands/CommandRegistry.cpp" line="154"/>
         <source>Go to Page...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="153"/>
+        <location filename="../commands/CommandRegistry.cpp" line="155"/>
         <source>Find...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="154"/>
+        <location filename="../commands/CommandRegistry.cpp" line="156"/>
         <source>Select all</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="156"/>
+        <location filename="../commands/CommandRegistry.cpp" line="158"/>
         <source>Copy</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="157"/>
+        <location filename="../commands/CommandRegistry.cpp" line="159"/>
         <source>Cut</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>剪切</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="158"/>
+        <location filename="../commands/CommandRegistry.cpp" line="160"/>
         <source>Paste</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>粘贴</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="159"/>
+        <location filename="../commands/CommandRegistry.cpp" line="161"/>
         <source>Paste Unformatted Text</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>粘贴为无格式文本</translation>
@@ -1104,63 +1110,63 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmClassicChrome</name>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="304"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="309"/>
         <source>Menus</source>
         <translation>菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="306"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="311"/>
         <source>Writer menus</source>
         <translation>Writer 菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="389"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="394"/>
         <source>Embed a PNG at the current text cursor</source>
         <translation>在当前文本光标处嵌入 PNG</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="389"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="394"/>
         <source>Replace the currently selected image with an embedded PNG</source>
         <translation>用嵌入的 PNG 替换当前选中的图像</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="389"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="394"/>
         <source>Basic table at a text cursor; up to 32 rows/columns and 256 cells</source>
         <translation>在文本光标处插入基本表格；最多 32 行/列和 256 格</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="389"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="394"/>
         <source>List levels only; paragraph indent is not implemented</source>
         <translation>仅支持列表层级；段落缩进尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="393"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="476"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="398"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="481"/>
         <source>%1 — not implemented</source>
         <translation>%1 — 尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="396"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="401"/>
         <source>%1 · list levels only; paragraph indent not implemented</source>
         <translation>%1 · 仅列表层级；段落缩进尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="398"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="403"/>
         <source>%1 · reference slot; not implemented</source>
         <translation>%1 · 参考位置；尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="439"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="444"/>
         <source>Back</source>
         <translation>返回</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="441"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="446"/>
         <source>Close menu</source>
         <translation>关闭菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="481"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="486"/>
         <source>Unavailable entries document the official structure.</source>
         <translation>不可用条目用于记录官方结构。</translation>
     </message>
@@ -1927,1275 +1933,1311 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="3087"/>
+        <location filename="../qml/Main.qml" line="3265"/>
         <source>Convert Table to Text</source>
         <translation>表格转换为文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3114"/>
+        <location filename="../qml/Main.qml" line="3292"/>
         <source>Separate text at:</source>
         <translation>文本分隔符：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2624"/>
-        <location filename="../qml/Main.qml" line="2629"/>
-        <location filename="../qml/Main.qml" line="3121"/>
-        <location filename="../qml/Main.qml" line="3126"/>
+        <location filename="../qml/Main.qml" line="2688"/>
+        <location filename="../qml/Main.qml" line="2693"/>
+        <location filename="../qml/Main.qml" line="3299"/>
+        <location filename="../qml/Main.qml" line="3304"/>
         <source>Tabs</source>
         <translation>制表符</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3127"/>
+        <location filename="../qml/Main.qml" line="3305"/>
         <source>Use one tab between converted table cells</source>
         <translation>转换后每个表格单元格之间使用一个制表符</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2654"/>
-        <location filename="../qml/Main.qml" line="3142"/>
+        <location filename="../qml/Main.qml" line="2718"/>
+        <location filename="../qml/Main.qml" line="3320"/>
         <source>Convert</source>
         <translation>转换</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3152"/>
+        <location filename="../qml/Main.qml" line="3330"/>
         <source>Convert table to text</source>
         <translation>表格转换为文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3153"/>
+        <location filename="../qml/Main.qml" line="3331"/>
         <source>Convert the current Writer table to tab-separated paragraphs</source>
         <translation>将当前 Writer 表格转换为以制表符分隔的段落</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1253"/>
+        <location filename="../qml/Main.qml" line="1317"/>
         <source>About</source>
         <translation>关于</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="106"/>
+        <location filename="../qml/Main.qml" line="109"/>
         <source>HTML exported. Unsaved edits remain in the editable document.</source>
         <translation>HTML 已导出。可编辑文档中仍有未保存的更改。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="107"/>
+        <location filename="../qml/Main.qml" line="110"/>
         <source>HTML exported.</source>
         <translation>HTML 已导出。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1240"/>
-        <location filename="../qml/Main.qml" line="3588"/>
+        <location filename="../qml/Main.qml" line="1304"/>
+        <location filename="../qml/Main.qml" line="3766"/>
         <source>Appearance</source>
         <translation>外观</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Foundation validation</source>
         <translation>基础验证</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1421"/>
+        <location filename="../qml/Main.qml" line="1485"/>
         <source>Insert Section</source>
         <translation>插入区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1447"/>
+        <location filename="../qml/Main.qml" line="1511"/>
         <source>Name:</source>
         <translation>名称：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1455"/>
+        <location filename="../qml/Main.qml" line="1519"/>
         <source>Section name</source>
         <translation>区域名称</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1456"/>
+        <location filename="../qml/Main.qml" line="1520"/>
         <source>Name for the new document section</source>
         <translation>新文档区域的名称</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1467"/>
+        <location filename="../qml/Main.qml" line="1531"/>
         <source>This bounded workflow inserts a named content section. Link, protection, hiding, conditions and columns remain available in LibreOffice&apos;s full dialog.</source>
         <translation>此有界工作流插入一个具名内容区域。链接、保护、隐藏、条件和分栏功能仍可在 LibreOffice 完整对话框中使用。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1477"/>
-        <location filename="../qml/Main.qml" line="1830"/>
-        <location filename="../qml/Main.qml" line="1928"/>
-        <location filename="../qml/Main.qml" line="1988"/>
-        <location filename="../qml/Main.qml" line="2142"/>
-        <location filename="../qml/Main.qml" line="2229"/>
-        <location filename="../qml/Main.qml" line="2297"/>
-        <location filename="../qml/Main.qml" line="2445"/>
+        <location filename="../qml/Main.qml" line="1541"/>
+        <location filename="../qml/Main.qml" line="1894"/>
+        <location filename="../qml/Main.qml" line="1992"/>
+        <location filename="../qml/Main.qml" line="2052"/>
+        <location filename="../qml/Main.qml" line="2206"/>
+        <location filename="../qml/Main.qml" line="2293"/>
+        <location filename="../qml/Main.qml" line="2361"/>
+        <location filename="../qml/Main.qml" line="2509"/>
         <source>Insert</source>
         <translation>插入</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="109"/>
+        <location filename="../qml/Main.qml" line="112"/>
         <source>EPUB exported. Unsaved edits remain in the editable document.</source>
         <translation>EPUB 已导出。可编辑文档仍有未保存的修改。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="110"/>
+        <location filename="../qml/Main.qml" line="113"/>
         <source>EPUB exported.</source>
         <translation>EPUB 已导出。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="112"/>
+        <location filename="../qml/Main.qml" line="115"/>
         <source>PDF exported. Unsaved edits remain in the editable document.</source>
         <translation>PDF 已导出。可编辑文档仍有未保存的修改。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="113"/>
+        <location filename="../qml/Main.qml" line="116"/>
         <source>PDF exported.</source>
         <translation>PDF 已导出。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1764"/>
+        <location filename="../qml/Main.qml" line="1828"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1478"/>
+        <location filename="../qml/Main.qml" line="1542"/>
         <source>Insert document section</source>
         <translation>插入文档区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1479"/>
+        <location filename="../qml/Main.qml" line="1543"/>
         <source>Insert the named section at the current text cursor</source>
         <translation>在当前文本光标处插入具名区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1506"/>
+        <location filename="../qml/Main.qml" line="1570"/>
         <source>Sections</source>
         <translation>区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1554"/>
+        <location filename="../qml/Main.qml" line="1618"/>
         <source>New name:</source>
         <translation>新名称：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1563"/>
+        <location filename="../qml/Main.qml" line="1627"/>
         <source>New section name</source>
         <translation>新区域名称</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1564"/>
+        <location filename="../qml/Main.qml" line="1628"/>
         <source>Rename the document&apos;s only section</source>
         <translation>重命名文档中唯一的区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1624"/>
+        <location filename="../qml/Main.qml" line="1688"/>
         <source>Rename</source>
         <translation>重命名</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1625"/>
+        <location filename="../qml/Main.qml" line="1689"/>
         <source>Rename document section</source>
         <translation>重命名文档区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1626"/>
+        <location filename="../qml/Main.qml" line="1690"/>
         <source>Apply the new name to the document&apos;s only section</source>
         <translation>将新名称应用到文档中唯一的区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2012"/>
+        <location filename="../qml/Main.qml" line="2076"/>
         <source>Edit Table of Contents</source>
         <translation>编辑目录</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2035"/>
+        <location filename="../qml/Main.qml" line="2099"/>
         <source>New title:</source>
         <translation>新标题：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2040"/>
+        <location filename="../qml/Main.qml" line="2104"/>
         <source>Table of contents title</source>
         <translation>目录标题</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2041"/>
+        <location filename="../qml/Main.qml" line="2105"/>
         <source>Enter a new title for the current table of contents</source>
         <translation>为当前目录输入新标题</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2045"/>
+        <location filename="../qml/Main.qml" line="2109"/>
         <source>This bounded workflow changes only the current table of contents title. Advanced index options remain available in LibreOffice&apos;s full dialog.</source>
         <translation>此有界工作流只修改当前目录标题。高级索引选项仍可在 LibreOffice 完整对话框中使用。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2056"/>
+        <location filename="../qml/Main.qml" line="2120"/>
         <source>Apply</source>
         <translation>应用</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2063"/>
+        <location filename="../qml/Main.qml" line="2127"/>
         <source>Apply table of contents title</source>
         <translation>应用目录标题</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2064"/>
+        <location filename="../qml/Main.qml" line="2128"/>
         <source>Change the title of the current table of contents</source>
         <translation>修改当前目录的标题</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1398"/>
-        <location filename="../qml/Main.qml" line="1490"/>
-        <location filename="../qml/Main.qml" line="1617"/>
-        <location filename="../qml/Main.qml" line="1714"/>
-        <location filename="../qml/Main.qml" line="1779"/>
-        <location filename="../qml/Main.qml" line="1839"/>
-        <location filename="../qml/Main.qml" line="1938"/>
-        <location filename="../qml/Main.qml" line="1999"/>
-        <location filename="../qml/Main.qml" line="2069"/>
-        <location filename="../qml/Main.qml" line="2164"/>
-        <location filename="../qml/Main.qml" line="2240"/>
-        <location filename="../qml/Main.qml" line="2306"/>
-        <location filename="../qml/Main.qml" line="2377"/>
-        <location filename="../qml/Main.qml" line="2451"/>
-        <location filename="../qml/Main.qml" line="2570"/>
-        <location filename="../qml/Main.qml" line="2672"/>
-        <location filename="../qml/Main.qml" line="2796"/>
-        <location filename="../qml/Main.qml" line="3065"/>
-        <location filename="../qml/Main.qml" line="3159"/>
-        <location filename="../qml/Main.qml" line="3439"/>
-        <location filename="../qml/Main.qml" line="3581"/>
-        <location filename="../qml/Main.qml" line="3615"/>
+        <location filename="../qml/Main.qml" line="1462"/>
+        <location filename="../qml/Main.qml" line="1554"/>
+        <location filename="../qml/Main.qml" line="1681"/>
+        <location filename="../qml/Main.qml" line="1778"/>
+        <location filename="../qml/Main.qml" line="1843"/>
+        <location filename="../qml/Main.qml" line="1903"/>
+        <location filename="../qml/Main.qml" line="2002"/>
+        <location filename="../qml/Main.qml" line="2063"/>
+        <location filename="../qml/Main.qml" line="2133"/>
+        <location filename="../qml/Main.qml" line="2228"/>
+        <location filename="../qml/Main.qml" line="2304"/>
+        <location filename="../qml/Main.qml" line="2370"/>
+        <location filename="../qml/Main.qml" line="2441"/>
+        <location filename="../qml/Main.qml" line="2515"/>
+        <location filename="../qml/Main.qml" line="2634"/>
+        <location filename="../qml/Main.qml" line="2736"/>
+        <location filename="../qml/Main.qml" line="2860"/>
+        <location filename="../qml/Main.qml" line="3243"/>
+        <location filename="../qml/Main.qml" line="3337"/>
+        <location filename="../qml/Main.qml" line="3617"/>
+        <location filename="../qml/Main.qml" line="3759"/>
+        <location filename="../qml/Main.qml" line="3793"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1569"/>
+        <location filename="../qml/Main.qml" line="1633"/>
         <source>This bounded workflow renames or removes a section only when LibreOffice reports exactly one ordinary section. Removing the section keeps its content in the document. Documents with multiple or unsupported section configurations remain unchanged.</source>
         <translation>此受限工作流仅在 LibreOffice 报告文档恰好包含一个普通区域时，才会重命名或移除该区域。移除区域后，其内容仍保留在文档中。包含多个区域或不受支持区域配置的文档将保持不变。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1577"/>
+        <location filename="../qml/Main.qml" line="1641"/>
         <source>Removing the section keeps its content in the document. Choose Apply removal to continue.</source>
         <translation>移除区域后，其内容仍保留在文档中。选择“应用移除”以继续。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1595"/>
+        <location filename="../qml/Main.qml" line="1659"/>
         <source>Apply removal</source>
         <translation>应用移除</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1595"/>
+        <location filename="../qml/Main.qml" line="1659"/>
         <source>Remove</source>
         <translation>移除</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1597"/>
+        <location filename="../qml/Main.qml" line="1661"/>
         <source>Apply section removal</source>
         <translation>应用区域移除</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1598"/>
+        <location filename="../qml/Main.qml" line="1662"/>
         <source>Remove document section</source>
         <translation>移除文档区域</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1600"/>
+        <location filename="../qml/Main.qml" line="1664"/>
         <source>Remove the section wrapper and retain its content</source>
         <translation>移除区域结构并保留其中的内容</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1601"/>
+        <location filename="../qml/Main.qml" line="1665"/>
         <source>Prepare to remove the document&apos;s only section while retaining its content</source>
         <translation>准备移除文档中唯一的区域，同时保留其中的内容</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2086"/>
+        <location filename="../qml/Main.qml" line="2150"/>
         <source>Caption</source>
         <translation>题注</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2115"/>
+        <location filename="../qml/Main.qml" line="2179"/>
         <source>Caption text:</source>
         <translation>题注文本：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2122"/>
+        <location filename="../qml/Main.qml" line="2186"/>
         <source>Table caption text</source>
         <translation>表格题注文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2125"/>
+        <location filename="../qml/Main.qml" line="2189"/>
         <source>Text for the numbered caption above the current Writer table</source>
         <translation>当前 Writer 表格上方带编号题注的文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2131"/>
+        <location filename="../qml/Main.qml" line="2195"/>
         <source>This bounded workflow uses Writer&apos;s native Table category, Arabic numbering, and Above position. Advanced caption options remain in LibreOffice&apos;s full dialog.</source>
         <translation>此有界工作流使用 Writer 原生的“表格”类别、阿拉伯数字编号和“上方”位置。高级题注选项仍保留在 LibreOffice 完整对话框中。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2156"/>
+        <location filename="../qml/Main.qml" line="2220"/>
         <source>Insert table caption</source>
         <translation>插入表格题注</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2159"/>
+        <location filename="../qml/Main.qml" line="2223"/>
         <source>Insert a numbered caption above the current Writer table</source>
         <translation>在当前 Writer 表格上方插入带编号的题注</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2318"/>
+        <location filename="../qml/Main.qml" line="2382"/>
         <source>Open Link</source>
         <translation>打开链接</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2337"/>
+        <location filename="../qml/Main.qml" line="2401"/>
         <source>Open this link in your default browser?</source>
         <translation>要在默认浏览器中打开此链接吗？</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2350"/>
+        <location filename="../qml/Main.qml" line="2414"/>
         <source>Link address</source>
         <translation>链接地址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2351"/>
+        <location filename="../qml/Main.qml" line="2415"/>
         <source>The web address requested by the Writer document</source>
         <translation>Writer 文档请求打开的网页地址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1235"/>
-        <location filename="../qml/Main.qml" line="2366"/>
+        <location filename="../qml/Main.qml" line="1299"/>
+        <location filename="../qml/Main.qml" line="2430"/>
         <source>Open</source>
         <translation>打开</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="522"/>
+        <location filename="../qml/Main.qml" line="553"/>
         <source>LibreOffice Modern</source>
         <translation>LibreOffice Modern</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1207"/>
+        <location filename="../qml/Main.qml" line="1271"/>
         <source>Saving stopped without confirmation. Unsaved edits have not been recovered.</source>
         <translation>保存已停止，未获得确认。未保存修改尚未恢复。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1214"/>
+        <location filename="../qml/Main.qml" line="1278"/>
         <source>Saving did not confirm all edits. The document stays open.</source>
         <translation>未确认所有修改已保存。文档保持打开。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1235"/>
-        <location filename="../qml/Main.qml" line="1338"/>
+        <location filename="../qml/Main.qml" line="1299"/>
+        <location filename="../qml/Main.qml" line="1402"/>
         <source>Open document</source>
         <translation>打开文档</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1236"/>
+        <location filename="../qml/Main.qml" line="1300"/>
         <source>Command menu</source>
         <translation>命令菜单</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1238"/>
+        <location filename="../qml/Main.qml" line="1302"/>
         <source>Command palette</source>
         <translation>命令搜索</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1239"/>
+        <location filename="../qml/Main.qml" line="1303"/>
         <source>Toggle dark mode</source>
         <translation>切换深色模式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1244"/>
+        <location filename="../qml/Main.qml" line="1308"/>
         <source>Design Lab · UI fixture</source>
         <translation>设计实验室 · UI 样例</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1244"/>
+        <location filename="../qml/Main.qml" line="1308"/>
         <source>Open an ODT or DOCX</source>
         <translation>打开 ODT 或 DOCX</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1247"/>
+        <location filename="../qml/Main.qml" line="1311"/>
         <source>Doc</source>
         <translation>文档</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1247"/>
+        <location filename="../qml/Main.qml" line="1311"/>
         <source>Document</source>
         <translation>文档</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1248"/>
+        <location filename="../qml/Main.qml" line="1312"/>
         <source>Design Lab</source>
         <translation>设计实验室</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1250"/>
+        <location filename="../qml/Main.qml" line="1314"/>
         <source>Scale</source>
         <translation>规模</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1250"/>
+        <location filename="../qml/Main.qml" line="1314"/>
         <source>Models &amp; scale</source>
         <translation>模型与规模</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1252"/>
-        <location filename="../qml/Main.qml" line="1252"/>
+        <location filename="../qml/Main.qml" line="1316"/>
+        <location filename="../qml/Main.qml" line="1316"/>
         <source>Inspector</source>
         <translation>检查器</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1286"/>
+        <location filename="../qml/Main.qml" line="1350"/>
         <source>Opening document…</source>
         <translation>正在打开文档…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1286"/>
+        <location filename="../qml/Main.qml" line="1350"/>
         <source>Open or drop an ODT / DOCX for real LibreOffice rendering.</source>
         <translation>打开或拖入 ODT / DOCX 验证真实 LibreOffice 渲染。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>UI fixtures</source>
         <translation>UI 设计样例</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Lazy models</source>
         <translation>惰性模型</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Exporting PDF…</source>
         <translation>正在导出 PDF…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Saving…</source>
         <translation>正在保存…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Unsaved state unknown — save to confirm</source>
         <translation>修改状态未知，请保存确认</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Unsaved changes</source>
         <translation>未保存的修改</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Read-only Writer</source>
         <translation>只读 Writer</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Writer · live LOK</source>
         <translation>Writer · 真实 LOK</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1355"/>
+        <location filename="../qml/Main.qml" line="1419"/>
         <source>Go to Page</source>
         <translation>转到页</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1375"/>
+        <location filename="../qml/Main.qml" line="1439"/>
         <source>Page:</source>
         <translation>页码：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1385"/>
+        <location filename="../qml/Main.qml" line="1449"/>
         <source>Page number</source>
         <translation>页码</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1386"/>
+        <location filename="../qml/Main.qml" line="1450"/>
         <source>Physical page in this document</source>
         <translation>文档的物理页码</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1388"/>
+        <location filename="../qml/Main.qml" line="1452"/>
         <source>of %1</source>
         <translation>共 %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1647"/>
+        <location filename="../qml/Main.qml" line="1711"/>
         <source>New Style from Selection</source>
         <translation>从选择新建样式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1671"/>
+        <location filename="../qml/Main.qml" line="1735"/>
         <source>Style name:</source>
         <translation>样式名称：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1681"/>
+        <location filename="../qml/Main.qml" line="1745"/>
         <source>New paragraph style name</source>
         <translation>新段落样式名称</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1682"/>
+        <location filename="../qml/Main.qml" line="1746"/>
         <source>Creates a unique paragraph style from the current paragraph formatting.</source>
         <translation>根据当前段落格式创建唯一的段落样式。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1697"/>
+        <location filename="../qml/Main.qml" line="1761"/>
         <source>Create</source>
         <translation>创建</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1730"/>
+        <location filename="../qml/Main.qml" line="1794"/>
         <source>Delete Style</source>
         <translation>删除样式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1748"/>
+        <location filename="../qml/Main.qml" line="1812"/>
         <source>Delete paragraph style “%1”? Paragraphs using it may be reassigned to another style.</source>
         <translation>删除段落样式“%1”？使用它的段落可能会被重新指定为其他样式。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1792"/>
+        <location filename="../qml/Main.qml" line="1856"/>
         <source>Cross-reference</source>
         <translation>交叉引用</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1813"/>
+        <location filename="../qml/Main.qml" line="1877"/>
         <source>Bookmark:</source>
         <translation>书签：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1818"/>
+        <location filename="../qml/Main.qml" line="1882"/>
         <source>Cross-reference bookmark</source>
         <translation>交叉引用书签</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1819"/>
+        <location filename="../qml/Main.qml" line="1883"/>
         <source>Exact name of an existing bookmark. Inserts its page number.</source>
         <translation>现有书签的准确名称。插入其页码。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1823"/>
+        <location filename="../qml/Main.qml" line="1887"/>
         <source>Reference format: page number</source>
         <translation>引用格式：页码</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1851"/>
+        <location filename="../qml/Main.qml" line="1915"/>
         <source>Special Character</source>
         <translation>特殊字符</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1884"/>
+        <location filename="../qml/Main.qml" line="1948"/>
         <source>Insert one or more Unicode characters. This bounded selector uses Writer&apos;s typed insertion contract; it is not the complete LibreOffice character map.</source>
         <translation>插入一个或多个 Unicode 字符。此有界选择器使用 Writer 的类型化插入契约，尚不是 LibreOffice 完整字符映射表。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1886"/>
+        <location filename="../qml/Main.qml" line="1950"/>
         <source>Characters:</source>
         <translation>字符：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1891"/>
+        <location filename="../qml/Main.qml" line="1955"/>
         <source>Special characters</source>
         <translation>特殊字符</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1892"/>
+        <location filename="../qml/Main.qml" line="1956"/>
         <source>Unicode characters to insert at the current Writer selection</source>
         <translation>在当前 Writer 选区插入的 Unicode 字符</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1894"/>
+        <location filename="../qml/Main.qml" line="1958"/>
         <source>Common characters:</source>
         <translation>常用字符：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1906"/>
+        <location filename="../qml/Main.qml" line="1970"/>
         <source>Add character %1</source>
         <translation>添加字符 %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1911"/>
+        <location filename="../qml/Main.qml" line="1975"/>
         <source>Font for inserted characters:</source>
         <translation>插入字符的字体：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1915"/>
+        <location filename="../qml/Main.qml" line="1979"/>
         <source>Keep current formatting</source>
         <translation>保留当前格式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1916"/>
+        <location filename="../qml/Main.qml" line="1980"/>
         <source>Special-character font</source>
         <translation>特殊字符字体</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1917"/>
+        <location filename="../qml/Main.qml" line="1981"/>
         <source>Keep the current formatting or apply an available document font only to the inserted characters</source>
         <translation>保留当前格式，或仅对插入字符应用可用的文档字体</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1951"/>
+        <location filename="../qml/Main.qml" line="2015"/>
         <source>Table of Contents</source>
         <translation>目录</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1973"/>
+        <location filename="../qml/Main.qml" line="2037"/>
         <source>Insert Writer&apos;s default table of contents from heading levels 1–10 at the current text cursor.</source>
         <translation>在当前文本光标处插入 Writer 默认目录，收集 1–10 级标题。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1977"/>
+        <location filename="../qml/Main.qml" line="2041"/>
         <source>The generated table is protected from direct edits. Advanced index options are not part of this bounded version.</source>
         <translation>生成的目录受保护，不能直接编辑。此有界版本尚不包含高级索引选项。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1993"/>
+        <location filename="../qml/Main.qml" line="2057"/>
         <source>Insert default table of contents</source>
         <translation>插入默认目录</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1994"/>
+        <location filename="../qml/Main.qml" line="2058"/>
         <source>Insert a protected Writer table of contents from heading levels 1–10</source>
         <translation>插入收集 1–10 级标题的受保护 Writer 目录</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2177"/>
+        <location filename="../qml/Main.qml" line="2241"/>
         <source>Comment</source>
         <translation>批注</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2199"/>
+        <location filename="../qml/Main.qml" line="2263"/>
         <source>Comment text:</source>
         <translation>批注内容：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2211"/>
+        <location filename="../qml/Main.qml" line="2275"/>
         <source>Comment text</source>
         <translation>批注内容</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2212"/>
+        <location filename="../qml/Main.qml" line="2276"/>
         <source>Text stored in the Writer comment</source>
         <translation>存储在 Writer 批注中的文字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2215"/>
+        <location filename="../qml/Main.qml" line="2279"/>
         <source>Author:</source>
         <translation>作者：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2222"/>
+        <location filename="../qml/Main.qml" line="2286"/>
         <source>Comment author</source>
         <translation>批注作者</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2223"/>
+        <location filename="../qml/Main.qml" line="2287"/>
         <source>Author stored with the comment</source>
         <translation>与批注一同存储的作者</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2251"/>
+        <location filename="../qml/Main.qml" line="2315"/>
         <source>Hyperlink</source>
         <translation>超链接</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2274"/>
+        <location filename="../qml/Main.qml" line="2338"/>
         <source>Text:</source>
         <translation>文字：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2280"/>
+        <location filename="../qml/Main.qml" line="2344"/>
         <source>Hyperlink text</source>
         <translation>超链接文字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2282"/>
+        <location filename="../qml/Main.qml" line="2346"/>
         <source>The current selected text is preserved</source>
         <translation>保留当前选中的文字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2283"/>
+        <location filename="../qml/Main.qml" line="2347"/>
         <source>Text shown in the document</source>
         <translation>文档中显示的文字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2285"/>
+        <location filename="../qml/Main.qml" line="2349"/>
         <source>URL:</source>
         <translation>网址：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2290"/>
+        <location filename="../qml/Main.qml" line="2354"/>
         <source>Hyperlink URL</source>
         <translation>超链接网址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2291"/>
+        <location filename="../qml/Main.qml" line="2355"/>
         <source>A complete http or https web address</source>
         <translation>完整的 http 或 https 网页地址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2370"/>
+        <location filename="../qml/Main.qml" line="2434"/>
         <source>Open link in default browser</source>
         <translation>在默认浏览器中打开链接</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2371"/>
+        <location filename="../qml/Main.qml" line="2435"/>
         <source>Leave LibreOffice Modern to open this web address</source>
         <translation>离开 LibreOffice Modern 并打开此网页地址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2378"/>
+        <location filename="../qml/Main.qml" line="2442"/>
         <source>Cancel opening link</source>
         <translation>取消打开链接</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2379"/>
+        <location filename="../qml/Main.qml" line="2443"/>
         <source>Keep the web address closed</source>
         <translation>不打开此网页地址</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2392"/>
+        <location filename="../qml/Main.qml" line="2456"/>
         <source>Insert Table</source>
         <translation>插入表格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2412"/>
+        <location filename="../qml/Main.qml" line="2476"/>
         <source>Columns:</source>
         <translation>列数：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2421"/>
+        <location filename="../qml/Main.qml" line="2485"/>
         <source>Columns</source>
         <translation>列数</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2422"/>
+        <location filename="../qml/Main.qml" line="2486"/>
         <source>1 to 32 columns</source>
         <translation>1 到 32 列</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2424"/>
+        <location filename="../qml/Main.qml" line="2488"/>
         <source>Rows:</source>
         <translation>行数：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2433"/>
+        <location filename="../qml/Main.qml" line="2497"/>
         <source>Rows</source>
         <translation>行数</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2434"/>
+        <location filename="../qml/Main.qml" line="2498"/>
         <source>1 to 32 rows</source>
         <translation>1 到 32 行</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2440"/>
+        <location filename="../qml/Main.qml" line="2504"/>
         <source>Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.</source>
         <translation>基本表格：最多 256 个单元格。名称、样式和表头设置尚未实现。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2463"/>
+        <location filename="../qml/Main.qml" line="2527"/>
         <source>Split Cells</source>
         <translation>拆分单元格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2493"/>
+        <location filename="../qml/Main.qml" line="2557"/>
         <source>Split cell into:</source>
         <translation>拆分为：</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2511"/>
+        <location filename="../qml/Main.qml" line="2575"/>
         <source>Number of cells</source>
         <translation>单元格数量</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2512"/>
+        <location filename="../qml/Main.qml" line="2576"/>
         <source>2 to 20 cells</source>
         <translation>2 到 20 个单元格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2516"/>
+        <location filename="../qml/Main.qml" line="2580"/>
         <source>Direction</source>
         <translation>方向</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2524"/>
+        <location filename="../qml/Main.qml" line="2588"/>
         <source>Horizontally</source>
         <translation>水平</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2533"/>
+        <location filename="../qml/Main.qml" line="2597"/>
         <source>Vertically</source>
         <translation>垂直</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2542"/>
+        <location filename="../qml/Main.qml" line="2606"/>
         <source>Into equal proportions</source>
         <translation>按相同比例</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2587"/>
+        <location filename="../qml/Main.qml" line="2651"/>
         <source>Convert Text to Table</source>
         <translation>文本转换为表格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2617"/>
+        <location filename="../qml/Main.qml" line="2681"/>
         <source>Separate Text At</source>
         <translation>文本分隔方式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2630"/>
+        <location filename="../qml/Main.qml" line="2694"/>
         <source>Use tabs to separate table cells</source>
         <translation>使用制表符分隔表格单元格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2635"/>
+        <location filename="../qml/Main.qml" line="2699"/>
         <source>Tabs separate the selected text into table cells.</source>
         <translation>制表符会将所选文本分隔为表格单元格。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2665"/>
+        <location filename="../qml/Main.qml" line="2729"/>
         <source>Convert text to table</source>
         <translation>文本转换为表格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2666"/>
+        <location filename="../qml/Main.qml" line="2730"/>
         <source>Convert the selected tab-separated Writer text to a table</source>
         <translation>将所选以制表符分隔的 Writer 文本转换为表格</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2692"/>
-        <location filename="../qml/Main.qml" line="2775"/>
+        <location filename="../qml/Main.qml" line="2756"/>
+        <location filename="../qml/Main.qml" line="2839"/>
         <source>Sort</source>
         <translation>排序</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2725"/>
+        <location filename="../qml/Main.qml" line="2789"/>
         <source>Sort the selected table rows by the first column.</source>
         <translation>按第一列对所选表格行排序。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2726"/>
+        <location filename="../qml/Main.qml" line="2790"/>
         <source>Sort the selected paragraphs by their text.</source>
         <translation>按文本对所选段落排序。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2735"/>
+        <location filename="../qml/Main.qml" line="2799"/>
         <source>Ascending</source>
         <translation>升序</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2741"/>
+        <location filename="../qml/Main.qml" line="2805"/>
         <source>Ascending sort order</source>
         <translation>升序排列</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2746"/>
+        <location filename="../qml/Main.qml" line="2810"/>
         <source>Descending</source>
         <translation>降序</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2751"/>
+        <location filename="../qml/Main.qml" line="2815"/>
         <source>Descending sort order</source>
         <translation>降序排列</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2755"/>
+        <location filename="../qml/Main.qml" line="2819"/>
         <source>Basic Sort uses the official first-key alphanumeric, case-insensitive row defaults. Advanced Sort options remain unavailable.</source>
         <translation>基础排序采用官方的第一关键字、字母数字、不区分大小写及按行默认设置。高级排序选项暂不可用。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2788"/>
+        <location filename="../qml/Main.qml" line="2852"/>
         <source>Sort selected table rows</source>
         <translation>排序所选表格行</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2789"/>
+        <location filename="../qml/Main.qml" line="2853"/>
         <source>Sort selected paragraphs</source>
         <translation>排序所选段落</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2790"/>
+        <location filename="../qml/Main.qml" line="2854"/>
         <source>Apply the selected basic Writer sort order</source>
         <translation>应用所选的 Writer 基础排序顺序</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2815"/>
+        <location filename="../qml/Main.qml" line="2882"/>
+        <source>Spelling</source>
+        <translation>拼写检查</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2917"/>
+        <source>Sentence containing the spelling error</source>
+        <translation>包含拼写错误的句子</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2918"/>
+        <source>Native LibreOffice spelling context image</source>
+        <translation>LibreOffice 原生拼写上下文图像</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2922"/>
+        <source>Suggested correction</source>
+        <translation>建议的更正</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2934"/>
+        <source>Suggested correction: %1</source>
+        <translation>建议的更正：%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2950"/>
+        <source>Correct</source>
+        <translation>更正</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2956"/>
+        <source>Replace the current misspelled word with the verified native suggestion</source>
+        <translation>使用已验证的原生建议替换当前拼写错误的单词</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2993"/>
         <source>Word Count</source>
         <translation>字数统计</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2926"/>
-        <location filename="../qml/Main.qml" line="3064"/>
+        <location filename="../qml/Main.qml" line="2973"/>
+        <location filename="../qml/Main.qml" line="3104"/>
+        <location filename="../qml/Main.qml" line="3242"/>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2943"/>
+        <location filename="../qml/Main.qml" line="3121"/>
         <source>Document Properties</source>
         <translation>文档属性</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2987"/>
+        <location filename="../qml/Main.qml" line="3165"/>
         <source>Description and keywords are stored in the Writer document. Title and subject remain available through LibreOffice until their public write contract is verified.</source>
         <translation>说明和关键字会存储在 Writer 文档中。在公开写入契约得到验证前，标题和主题仍可通过 LibreOffice 使用。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2993"/>
+        <location filename="../qml/Main.qml" line="3171"/>
         <source>Keywords</source>
         <translation>关键字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3004"/>
+        <location filename="../qml/Main.qml" line="3182"/>
         <source>Separate keywords with commas</source>
         <translation>用逗号分隔关键字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3005"/>
+        <location filename="../qml/Main.qml" line="3183"/>
         <source>Document keywords</source>
         <translation>文档关键字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3006"/>
+        <location filename="../qml/Main.qml" line="3184"/>
         <source>Keywords stored in the Writer document metadata</source>
         <translation>存储在 Writer 文档元数据中的关键字</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3011"/>
+        <location filename="../qml/Main.qml" line="3189"/>
         <source>Description</source>
         <translation>说明</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3024"/>
-        <location filename="../qml/Main.qml" line="3025"/>
+        <location filename="../qml/Main.qml" line="3202"/>
+        <location filename="../qml/Main.qml" line="3203"/>
         <source>Document description</source>
         <translation>文档说明</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3026"/>
+        <location filename="../qml/Main.qml" line="3204"/>
         <source>Description stored in the Writer document metadata</source>
         <translation>存储在 Writer 文档元数据中的说明</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3192"/>
+        <location filename="../qml/Main.qml" line="3370"/>
         <source>Table Properties</source>
         <translation>表格属性</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3250"/>
+        <location filename="../qml/Main.qml" line="3428"/>
         <source>Borders</source>
         <translation>边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3256"/>
+        <location filename="../qml/Main.qml" line="3434"/>
         <source>Choose a border arrangement for the current cell.</source>
         <translation>为当前单元格选择边框排列。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3285"/>
+        <location filename="../qml/Main.qml" line="3463"/>
         <source>Cell vertical alignment</source>
         <translation>单元格垂直对齐</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3291"/>
+        <location filename="../qml/Main.qml" line="3469"/>
         <source>Align content to the top, center, or bottom of the current cell.</source>
         <translation>将内容与当前单元格的顶部、居中或底部对齐。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3316"/>
+        <location filename="../qml/Main.qml" line="3494"/>
         <source>Applies an official Writer cell vertical-alignment action; current checked state is unavailable</source>
         <translation>应用 Writer 官方单元格垂直对齐操作；当前选中状态不可用</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3323"/>
+        <location filename="../qml/Main.qml" line="3501"/>
         <source>Cell background</source>
         <translation>单元格背景</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3329"/>
+        <location filename="../qml/Main.qml" line="3507"/>
         <source>Apply No Fill or an official LibreOffice standard palette color to the current cell.</source>
         <translation>为当前单元格应用无填充或 LibreOffice 官方标准调色板颜色。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3339"/>
+        <location filename="../qml/Main.qml" line="3517"/>
         <source>No Fill</source>
         <translation>无填充</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3344"/>
+        <location filename="../qml/Main.qml" line="3522"/>
         <source>No Fill cell background</source>
         <translation>单元格背景无填充</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3351"/>
+        <location filename="../qml/Main.qml" line="3529"/>
         <source>Choose Color…</source>
         <translation>选择颜色…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3356"/>
+        <location filename="../qml/Main.qml" line="3534"/>
         <source>Choose cell background color</source>
         <translation>选择单元格背景颜色</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3392"/>
+        <location filename="../qml/Main.qml" line="3570"/>
         <source>Official LibreOffice standard palette cell background</source>
         <translation>LibreOffice 官方标准调色板单元格背景</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3674"/>
         <source>Export Directly as PDF</source>
         <translation>直接导出为 PDF</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3674"/>
         <source>Save As</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3520"/>
+        <location filename="../qml/Main.qml" line="3698"/>
         <source>Save canceled. The document stays open.</source>
         <translation>已取消保存。文档保持打开。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3545"/>
+        <location filename="../qml/Main.qml" line="3723"/>
         <source>Non-standard file format</source>
         <translation>非标准文件格式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3557"/>
+        <location filename="../qml/Main.qml" line="3735"/>
         <source>Some formatting or content may not be preserved in Word DOCX format. Use OpenDocument (ODT) to keep LibreOffice&apos;s native format, or explicitly choose DOCX.</source>
         <translation>Word DOCX 格式可能无法保留部分格式或内容。可使用 LibreOffice 原生 OpenDocument（ODT）格式，或明确选择 DOCX。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3562"/>
+        <location filename="../qml/Main.qml" line="3740"/>
         <source>Use ODT Format</source>
         <translation>使用 ODT 格式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3574"/>
+        <location filename="../qml/Main.qml" line="3752"/>
         <source>Use Word DOCX Format</source>
         <translation>使用 Word DOCX 格式</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3591"/>
+        <location filename="../qml/Main.qml" line="3769"/>
         <source>Layout: %1</source>
         <translation>布局：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3592"/>
+        <location filename="../qml/Main.qml" line="3770"/>
         <source>Skin: %1</source>
         <translation>皮肤：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3593"/>
+        <location filename="../qml/Main.qml" line="3771"/>
         <source>Density: %1</source>
         <translation>密度：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3593"/>
+        <location filename="../qml/Main.qml" line="3771"/>
         <source>Compact</source>
         <translation>紧凑</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3593"/>
+        <location filename="../qml/Main.qml" line="3771"/>
         <source>Standard</source>
         <translation>标准</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3593"/>
+        <location filename="../qml/Main.qml" line="3771"/>
         <source>Touch</source>
         <translation>触控</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3594"/>
+        <location filename="../qml/Main.qml" line="3772"/>
         <source>Color: %1</source>
         <translation>配色：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3594"/>
+        <location filename="../qml/Main.qml" line="3772"/>
         <source>Follow system</source>
         <translation>跟随系统</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3594"/>
+        <location filename="../qml/Main.qml" line="3772"/>
         <source>Dark</source>
         <translation>深色</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3594"/>
+        <location filename="../qml/Main.qml" line="3772"/>
         <source>Light</source>
         <translation>浅色</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3595"/>
+        <location filename="../qml/Main.qml" line="3773"/>
         <source>High contrast</source>
         <translation>高对比度</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3598"/>
+        <location filename="../qml/Main.qml" line="3776"/>
         <source>Chinese</source>
         <translation>中文</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3598"/>
+        <location filename="../qml/Main.qml" line="3776"/>
         <source>English</source>
         <translation>英语</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3601"/>
+        <location filename="../qml/Main.qml" line="3779"/>
         <source>System Native is a platform research target. This lab uses semantic skins on the Qt Basic foundation.</source>
         <translation>System Native 是平台研究目标。本实验室在 Qt Basic 基础上切换语义皮肤。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3606"/>
+        <location filename="../qml/Main.qml" line="3784"/>
         <source>Protect unsaved changes</source>
         <translation>保护未保存修改</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3609"/>
+        <location filename="../qml/Main.qml" line="3787"/>
         <source>PDF export is running. Wait for confirmation, or cancel this close request to keep working.</source>
         <translation>PDF 正在导出。请等待确认，或取消关闭请求以继续工作。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3609"/>
+        <location filename="../qml/Main.qml" line="3787"/>
         <source>The document helper stopped. Unsaved edits have not been recovered. Save is unavailable; Discard explicitly abandons these edits.</source>
         <translation>文档 helper 已停止。未保存的修改尚未恢复。无法保存；选择放弃将明确丢弃这些修改。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3609"/>
+        <location filename="../qml/Main.qml" line="3787"/>
         <source>Save confirmed changes before continuing, discard them, or keep this document open.</source>
         <translation>请确认保存后继续、放弃修改，或保持此文档打开。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3613"/>
+        <location filename="../qml/Main.qml" line="3791"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3614"/>
+        <location filename="../qml/Main.qml" line="3792"/>
         <source>Discard</source>
         <translation>放弃</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3619"/>
+        <location filename="../qml/Main.qml" line="3797"/>
         <source>Dialog specimen</source>
         <translation>对话框样例</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3619"/>
+        <location filename="../qml/Main.qml" line="3797"/>
         <source>Fixture dialog. Enter accepts, Escape dismisses. It does not modify the Writer document.</source>
         <translation>设计样例对话框。Enter 确认，Escape 关闭，不修改 Writer 文档。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3620"/>
+        <location filename="../qml/Main.qml" line="3798"/>
         <source>Foundation &amp; Design Lab</source>
         <translation>基础与设计实验室</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3620"/>
+        <location filename="../qml/Main.qml" line="3798"/>
         <source>Qt Quick presentation · C++ sessions, commands and models · isolated LibreOfficeKit helper. Design fixtures validate the UI specification; complete Writer development remains a later phase.</source>
         <translation>Qt Quick 展示 · C++ 会话、命令与模型 · 隔离的 LibreOfficeKit helper。设计样例用于验证 UI 规范，完整 Writer 开发属于后续阶段。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3058"/>
+        <location filename="../qml/Main.qml" line="3236"/>
         <source>Store the description and keywords in this Writer document</source>
         <translation>将说明和关键字存储到此 Writer 文档中</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3452"/>
+        <location filename="../qml/Main.qml" line="3630"/>
         <source>Replace Image</source>
         <translation>替换图像</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3453"/>
+        <location filename="../qml/Main.qml" line="3631"/>
         <source>Insert Image (embedded PNG)</source>
         <translation>插入图像（嵌入 PNG）</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3474"/>
-        <location filename="../qml/Main.qml" line="3498"/>
+        <location filename="../qml/Main.qml" line="3652"/>
+        <location filename="../qml/Main.qml" line="3676"/>
         <source>OpenDocument Text (*.odt)</source>
         <translation>OpenDocument 文本 (*.odt)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3674"/>
         <source>Export Directly as EPUB</source>
         <translation>直接导出为 EPUB</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3674"/>
         <source>Export as HTML</source>
         <translation>导出为 HTML</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3498"/>
+        <location filename="../qml/Main.qml" line="3676"/>
         <source>EPUB Document (*.epub)</source>
         <translation>EPUB 电子书文档 (*.epub)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3498"/>
+        <location filename="../qml/Main.qml" line="3676"/>
         <source>HTML Document (*.html)</source>
         <translation>HTML 文档 (*.html)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3598"/>
+        <location filename="../qml/Main.qml" line="3776"/>
         <source>Language: %1</source>
         <translation>语言：%1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1394"/>
-        <location filename="../qml/Main.qml" line="2559"/>
-        <location filename="../qml/Main.qml" line="3046"/>
-        <location filename="../qml/Main.qml" line="3602"/>
+        <location filename="../qml/Main.qml" line="1458"/>
+        <location filename="../qml/Main.qml" line="2623"/>
+        <location filename="../qml/Main.qml" line="3224"/>
+        <location filename="../qml/Main.qml" line="3780"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="117"/>
+        <location filename="../qml/Main.qml" line="120"/>
         <source>Copy saved. Unsaved edits remain in the editable document.</source>
         <translation>副本已保存。可编辑文档仍有未保存的修改。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="118"/>
+        <location filename="../qml/Main.qml" line="121"/>
         <source>Copy saved.</source>
         <translation>副本已保存。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1305"/>
+        <location filename="../qml/Main.qml" line="1369"/>
         <source>Saving a copy…</source>
         <translation>正在保存副本…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3057"/>
+        <location filename="../qml/Main.qml" line="3235"/>
         <source>Apply document properties</source>
         <translation>应用文档属性</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3496"/>
+        <location filename="../qml/Main.qml" line="3674"/>
         <source>Save a Copy</source>
         <translation>保存副本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2121"/>
+        <location filename="../qml/Main.qml" line="2185"/>
         <source>Image caption text</source>
         <translation>图片题注文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2124"/>
+        <location filename="../qml/Main.qml" line="2188"/>
         <source>Text for the numbered caption below the selected Writer image</source>
         <translation>所选 Writer 图片下方带编号题注的文本</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2130"/>
+        <location filename="../qml/Main.qml" line="2194"/>
         <source>This bounded workflow uses Writer&apos;s native Figure category, Arabic numbering, and Below position. Advanced caption options remain in LibreOffice&apos;s full dialog.</source>
         <translation>此有界工作流使用 Writer 原生的“插图”类别、阿拉伯数字编号和“下方”位置。高级题注选项仍保留在 LibreOffice 完整对话框中。</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2155"/>
+        <location filename="../qml/Main.qml" line="2219"/>
         <source>Insert image caption</source>
         <translation>插入图片题注</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2158"/>
+        <location filename="../qml/Main.qml" line="2222"/>
         <source>Insert a numbered caption below the selected Writer image</source>
         <translation>在所选 Writer 图片下方插入带编号的题注</translation>
     </message>
@@ -3397,48 +3439,48 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>TableBorderPresets</name>
     <message>
-        <location filename="../qml/Main.qml" line="3183"/>
+        <location filename="../qml/Main.qml" line="3361"/>
         <source>None</source>
         <extracomment>LibreOffice-originated labels kept in the Qt catalogue until authoritative localized command metadata is available.</extracomment>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3184"/>
+        <location filename="../qml/Main.qml" line="3362"/>
         <source>Left</source>
         <translation>左边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3185"/>
+        <location filename="../qml/Main.qml" line="3363"/>
         <source>Right</source>
         <translation>右边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3186"/>
+        <location filename="../qml/Main.qml" line="3364"/>
         <source>Left and Right</source>
         <translation>左右边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3187"/>
+        <location filename="../qml/Main.qml" line="3365"/>
         <source>Top</source>
         <translation>上边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3188"/>
+        <location filename="../qml/Main.qml" line="3366"/>
         <source>Bottom</source>
         <translation>下边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3189"/>
+        <location filename="../qml/Main.qml" line="3367"/>
         <source>Top and Bottom</source>
         <translation>上下边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3190"/>
+        <location filename="../qml/Main.qml" line="3368"/>
         <source>Outer</source>
         <translation>外边框</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3277"/>
+        <location filename="../qml/Main.qml" line="3455"/>
         <source>%1 border arrangement</source>
         <translation>边框排列：%1</translation>
     </message>
@@ -3446,22 +3488,22 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>TableCellAlignment</name>
     <message>
-        <location filename="../qml/Main.qml" line="3300"/>
+        <location filename="../qml/Main.qml" line="3478"/>
         <source>Top</source>
         <translation>顶部</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3301"/>
+        <location filename="../qml/Main.qml" line="3479"/>
         <source>Center</source>
         <translation>居中</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3302"/>
+        <location filename="../qml/Main.qml" line="3480"/>
         <source>Bottom</source>
         <translation>底部</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3313"/>
+        <location filename="../qml/Main.qml" line="3491"/>
         <source>%1 cell vertical alignment</source>
         <translation>单元格垂直对齐：%1</translation>
     </message>
@@ -3515,7 +3557,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="83"/>
-        <location filename="../document/DocumentSession.cpp" line="1232"/>
+        <location filename="../document/DocumentSession.cpp" line="1270"/>
         <source>Clone Formatting state update timed out; reopen before retrying</source>
         <translation>格式刷状态更新超时；请重新打开文档后重试</translation>
     </message>
@@ -3620,7 +3662,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="229"/>
-        <location filename="../document/DocumentSession.cpp" line="9106"/>
+        <location filename="../document/DocumentSession.cpp" line="9447"/>
         <source>The document changed before the table of contents was edited</source>
         <translation>编辑目录前文档已发生变化</translation>
     </message>
@@ -3711,7 +3753,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="309"/>
-        <location filename="../document/DocumentSession.cpp" line="8089"/>
+        <location filename="../document/DocumentSession.cpp" line="8430"/>
         <source>The document changed before bookmark navigation</source>
         <translation>文档已更改，无法继续书签导航</translation>
     </message>
@@ -3729,7 +3771,7 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <location filename="../document/DocumentSession.cpp" line="272"/>
         <location filename="../document/DocumentSession.cpp" line="318"/>
-        <location filename="../document/DocumentSession.cpp" line="8068"/>
+        <location filename="../document/DocumentSession.cpp" line="8409"/>
         <source>The selected bookmark is no longer available</source>
         <translation>所选书签已不可用</translation>
     </message>
@@ -3755,7 +3797,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="333"/>
-        <location filename="../document/DocumentSession.cpp" line="1145"/>
+        <location filename="../document/DocumentSession.cpp" line="1183"/>
         <source>Bookmark navigation timed out; reopen before retrying</source>
         <translation>书签导航超时；请重新打开后重试</translation>
     </message>
@@ -3928,826 +3970,887 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="1032"/>
+        <source>Spelling timed out; reopen before retrying</source>
+        <translation>拼写检查超时；请重新打开后再试</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1051"/>
+        <source>Spelling correction timed out; unsaved state remains protected</source>
+        <translation>拼写更正超时；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1070"/>
         <source>Document Properties timed out; reopen before retrying</source>
         <translation>文档属性操作超时；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1044"/>
+        <location filename="../document/DocumentSession.cpp" line="1082"/>
         <source>Document Properties timed out; unsaved state remains protected. Reopen before retrying</source>
         <translation>文档属性操作超时；未保存状态仍受保护。请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1067"/>
+        <location filename="../document/DocumentSession.cpp" line="1105"/>
         <source>Paragraph indents timed out; reopen before retrying</source>
         <translation>段落缩进操作超时；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1078"/>
+        <location filename="../document/DocumentSession.cpp" line="1116"/>
         <source>Paragraph indents timed out; unsaved state remains protected. Reopen before retrying</source>
         <translation>段落缩进操作超时；未保存状态仍受保护。请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1216"/>
+        <location filename="../document/DocumentSession.cpp" line="1254"/>
         <source>Automatic spellcheck update timed out; reopen before retrying</source>
         <translation>自动拼写检查更新超时；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1461"/>
+        <location filename="../document/DocumentSession.cpp" line="1499"/>
         <source>The hyperlink request was cancelled because LibreOffice disconnected</source>
         <translation>LibreOffice 已断开连接，超链接请求已取消</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1767"/>
+        <location filename="../document/DocumentSession.cpp" line="1805"/>
         <source>Word Count helper disconnected; reopen before retrying</source>
         <translation>字数统计辅助进程已断开；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1790"/>
+        <location filename="../document/DocumentSession.cpp" line="1824"/>
+        <source>Spelling helper disconnected; reopen before retrying</source>
+        <translation>拼写检查辅助进程已断开；请重新打开后再试</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="1847"/>
         <source>Document Properties helper disconnected; reopen before retrying</source>
         <translation>文档属性辅助进程已断开；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1802"/>
+        <location filename="../document/DocumentSession.cpp" line="1859"/>
         <source>Paragraph indents helper disconnected; reopen before retrying</source>
         <translation>段落缩进操作的辅助进程已断开；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2333"/>
+        <location filename="../document/DocumentSession.cpp" line="2399"/>
         <source>Malformed bookmark catalogue</source>
         <translation>书签目录格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2417"/>
+        <location filename="../document/DocumentSession.cpp" line="2483"/>
         <source>Malformed bookmark deletion result</source>
         <translation>书签删除结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2499"/>
+        <location filename="../document/DocumentSession.cpp" line="2565"/>
         <source>Malformed bookmark navigation result</source>
         <translation>书签导航结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2552"/>
+        <location filename="../document/DocumentSession.cpp" line="2618"/>
         <source>Malformed section insertion result</source>
         <translation>区域插入结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2587"/>
+        <location filename="../document/DocumentSession.cpp" line="2653"/>
         <source>Malformed section rename result</source>
         <translation>区域重命名结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="2670"/>
+        <location filename="../document/DocumentSession.cpp" line="2736"/>
         <source>Malformed section removal result</source>
         <translation>区域移除结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3187"/>
+        <location filename="../document/DocumentSession.cpp" line="3253"/>
         <source>Malformed Text to Table selection identity result</source>
         <translation>文本转换为表格的选区标识结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3191"/>
+        <location filename="../document/DocumentSession.cpp" line="3257"/>
         <source>The text selection changed before Text to Table was prepared</source>
         <translation>在准备文本转换为表格之前，文本选区已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3229"/>
+        <location filename="../document/DocumentSession.cpp" line="3295"/>
         <source>Malformed Text to Table result; unsaved state remains protected</source>
         <translation>文本转换为表格结果格式错误；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3307"/>
+        <location filename="../document/DocumentSession.cpp" line="3373"/>
         <source>Malformed Sort selection identity result</source>
         <translation>排序选区身份结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3311"/>
+        <location filename="../document/DocumentSession.cpp" line="3377"/>
         <source>The selection changed before Sort was prepared</source>
         <translation>排序准备完成前选区已改变</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3351"/>
+        <location filename="../document/DocumentSession.cpp" line="3417"/>
         <source>Malformed Sort result; unsaved state remains protected</source>
         <translation>排序结果格式错误；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3408"/>
+        <location filename="../document/DocumentSession.cpp" line="3474"/>
         <source>The document context changed before Word Count completed</source>
         <translation>字数统计完成前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3411"/>
+        <location filename="../document/DocumentSession.cpp" line="3477"/>
         <source>Word Count changed native history; unsaved state remains protected</source>
         <translation>字数统计改变了原生历史记录；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3412"/>
+        <location filename="../document/DocumentSession.cpp" line="3478"/>
         <source>Word Count could not be read safely; reopen before retrying</source>
         <translation>无法安全读取字数统计；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3447"/>
+        <location filename="../document/DocumentSession.cpp" line="3531"/>
+        <source>Spelling changed native history; unsaved state remains protected</source>
+        <translation>拼写检查更改了原生历史记录；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3532"/>
+        <source>Spelling could not be read safely; reopen before retrying</source>
+        <translation>无法安全读取拼写检查信息；请重新打开后再试</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3599"/>
+        <source>LibreOffice left the spelling correction unchanged</source>
+        <translation>LibreOffice 未应用拼写更正</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3604"/>
+        <source>Spelling correction could not be confirmed; unsaved state remains protected</source>
+        <translation>无法确认拼写更正；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="3631"/>
         <source>The document context changed before Document Properties completed</source>
         <translation>文档属性完成前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3451"/>
+        <location filename="../document/DocumentSession.cpp" line="3635"/>
         <source>Document Properties changed native history; unsaved state remains protected</source>
         <translation>文档属性改变了原生历史记录；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3452"/>
+        <location filename="../document/DocumentSession.cpp" line="3636"/>
         <source>Document Properties could not be read safely; reopen before retrying</source>
         <translation>无法安全读取文档属性；请重新打开文档后重试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3507"/>
+        <location filename="../document/DocumentSession.cpp" line="3691"/>
         <source>The document context changed before Document Properties was confirmed</source>
         <translation>文档属性得到确认前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3532"/>
+        <location filename="../document/DocumentSession.cpp" line="3716"/>
         <source>Document Properties could not be confirmed; unsaved state remains protected</source>
         <translation>无法确认文档属性；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3572"/>
+        <location filename="../document/DocumentSession.cpp" line="3756"/>
         <source>The document context changed before Paragraph indents completed</source>
         <translation>段落缩进操作完成前文档上下文已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3576"/>
+        <location filename="../document/DocumentSession.cpp" line="3760"/>
         <source>Paragraph indents changed native history while reading; unsaved state remains protected</source>
         <translation>读取段落缩进时原生历史记录发生变化；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3577"/>
+        <location filename="../document/DocumentSession.cpp" line="3761"/>
         <source>Paragraph indents could not be read safely; reopen before retrying</source>
         <translation>无法安全读取段落缩进；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3622"/>
+        <location filename="../document/DocumentSession.cpp" line="3806"/>
         <source>The document context changed before Paragraph indents were confirmed</source>
         <translation>确认段落缩进前文档上下文已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3646"/>
+        <location filename="../document/DocumentSession.cpp" line="3830"/>
         <source>Paragraph indents could not be confirmed; unsaved state remains protected</source>
         <translation>无法确认段落缩进；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3745"/>
+        <location filename="../document/DocumentSession.cpp" line="3929"/>
         <source>Malformed table-caption result</source>
         <translation>表格题注结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3819"/>
+        <location filename="../document/DocumentSession.cpp" line="4003"/>
         <source>Malformed table-of-contents update result</source>
         <translation>目录更新结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3884"/>
+        <location filename="../document/DocumentSession.cpp" line="4068"/>
         <source>Malformed table-of-contents removal result</source>
         <translation>目录删除结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3918"/>
+        <location filename="../document/DocumentSession.cpp" line="4102"/>
         <source>Malformed table-of-contents edit result</source>
         <translation>目录编辑结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4363"/>
+        <location filename="../document/DocumentSession.cpp" line="4547"/>
         <source>Malformed Clone Formatting state result</source>
         <translation>格式刷状态结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4392"/>
+        <location filename="../document/DocumentSession.cpp" line="4576"/>
         <source>Malformed Clone Formatting apply result</source>
         <translation>格式刷应用结果格式无效</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4626"/>
+        <location filename="../document/DocumentSession.cpp" line="4810"/>
         <source>PDF export failed; output file state may be incomplete</source>
         <translation>PDF 导出失败；输出文件状态可能不完整</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4643"/>
+        <location filename="../document/DocumentSession.cpp" line="4827"/>
         <source>EPUB export failed; output file state may be incomplete</source>
         <translation>EPUB 导出失败；输出文件状态可能不完整</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4668"/>
+        <location filename="../document/DocumentSession.cpp" line="4852"/>
         <source>HTML export changed the native modified baseline; Save is required to confirm a clean document</source>
         <translation>HTML 导出改变了原生修改基线；必须保存才能确认文档已处于干净状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4672"/>
+        <location filename="../document/DocumentSession.cpp" line="4856"/>
         <source>HTML export failed; output file state may be incomplete</source>
         <translation>HTML 导出失败；输出文件状态可能不完整</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4783"/>
+        <location filename="../document/DocumentSession.cpp" line="4967"/>
         <source>The text selection changed; choose Text to Table again</source>
         <translation>文本选区已更改；请重新选择“文本转换为表格”</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4789"/>
+        <location filename="../document/DocumentSession.cpp" line="4973"/>
         <source>The selection changed; choose Sort again</source>
         <translation>选区已改变；请重新选择“排序”</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4934"/>
+        <location filename="../document/DocumentSession.cpp" line="5118"/>
         <source>The document changed; choose Text from File again.</source>
         <translation>文档已发生变化；请重新选择“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4936"/>
+        <location filename="../document/DocumentSession.cpp" line="5120"/>
         <source>Text from File is unavailable in the current document context.</source>
         <translation>当前文档上下文中不可用“文件中的文本”。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4938"/>
+        <location filename="../document/DocumentSession.cpp" line="5122"/>
         <source>Choose a valid local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择有效的本地 OpenDocument 文本文件，且大小不超过 32 MiB。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4940"/>
+        <location filename="../document/DocumentSession.cpp" line="5124"/>
         <source>The selected document changed before it could be imported. Choose it again.</source>
         <translation>所选文档在导入前已发生变化。请重新选择。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4942"/>
+        <location filename="../document/DocumentSession.cpp" line="5126"/>
         <source>The selected document could not be copied into the isolated import profile.</source>
         <translation>无法将所选文档复制到隔离的导入配置文件中。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4944"/>
+        <location filename="../document/DocumentSession.cpp" line="5128"/>
         <source>LibreOffice rejected the selected document without changing the current document.</source>
         <translation>LibreOffice 已拒绝所选文档，当前文档未发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4946"/>
+        <location filename="../document/DocumentSession.cpp" line="5130"/>
         <source>LibreOffice did not confirm document insertion; unsaved state remains protected.</source>
         <translation>LibreOffice 未确认文档插入；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4948"/>
+        <location filename="../document/DocumentSession.cpp" line="5132"/>
         <source>Document insertion timed out; unsaved state remains protected.</source>
         <translation>文档插入超时；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4950"/>
+        <location filename="../document/DocumentSession.cpp" line="5134"/>
         <source>LibreOffice returned an invalid document insertion result; unsaved state remains protected.</source>
         <translation>LibreOffice 返回了无效的文档插入结果；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4952"/>
+        <location filename="../document/DocumentSession.cpp" line="5136"/>
         <source>The document session ended during insertion; unsaved state remains protected.</source>
         <translation>文档会话在插入期间结束；未保存状态仍受保护。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5505"/>
+        <location filename="../document/DocumentSession.cpp" line="5703"/>
         <source>Bookmark navigation cancelled because the document changed</source>
         <translation>文档已更改，书签导航已取消</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5594"/>
+        <location filename="../document/DocumentSession.cpp" line="5792"/>
         <source>Font-size adjustment requires the current document selection; choose the action again</source>
         <translation>字号调整需要当前文档选区；请重新选择该操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5598"/>
+        <location filename="../document/DocumentSession.cpp" line="5796"/>
         <source>Font-size adjustment is unavailable for a mixed-size selection</source>
         <translation>无法调整混合字号选区的字号</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5603"/>
+        <location filename="../document/DocumentSession.cpp" line="5801"/>
         <source>The selected text is already at the font-size limit</source>
         <translation>所选文本已达到字号限制</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5604"/>
+        <location filename="../document/DocumentSession.cpp" line="5802"/>
         <source>Font-size adjustment requires an available writable text selection</source>
         <translation>字号调整需要可用的可写文本选区</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5636"/>
+        <location filename="../document/DocumentSession.cpp" line="5834"/>
         <source>The document selection changed before the font-size adjustment was sent</source>
         <translation>发送字号调整前文档选区已改变</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5980"/>
+        <location filename="../document/DocumentSession.cpp" line="6178"/>
         <source>Wait for bookmark deletion to finish before another document action</source>
         <translation>请等待书签删除完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5987"/>
+        <location filename="../document/DocumentSession.cpp" line="6185"/>
         <source>Wait for bookmark navigation to finish before another document action</source>
         <translation>请等待书签导航完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5992"/>
+        <location filename="../document/DocumentSession.cpp" line="6190"/>
         <source>Wait for Text to Table to finish before another document action</source>
         <translation>请等待“文本转换为表格”完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5999"/>
+        <location filename="../document/DocumentSession.cpp" line="6197"/>
         <source>Wait for Sort to finish before another document action</source>
         <translation>请等待排序完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6005"/>
+        <location filename="../document/DocumentSession.cpp" line="6203"/>
         <source>Wait for Word Count to finish before another document action</source>
         <translation>请等待字数统计完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6010"/>
+        <location filename="../document/DocumentSession.cpp" line="6209"/>
+        <source>Wait for Spelling to finish before another document action</source>
+        <translation>请等待拼写检查完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="6214"/>
         <source>Wait for Document Properties to finish before another document action</source>
         <translation>请等待文档属性操作完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6016"/>
+        <location filename="../document/DocumentSession.cpp" line="6220"/>
         <source>Wait for Paragraph indents to finish before another document action</source>
         <translation>请等待段落缩进操作完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6023"/>
+        <location filename="../document/DocumentSession.cpp" line="6227"/>
         <source>Use the typed Sort API; raw native dialog dispatch is unavailable</source>
         <translation>请使用类型化排序 API；不允许直接分发原生对话框命令</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6028"/>
+        <location filename="../document/DocumentSession.cpp" line="6232"/>
         <source>Use the typed Word Count API; raw native dialog dispatch is unavailable</source>
         <translation>请使用类型化字数统计 API；原始原生对话框分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6035"/>
+        <location filename="../document/DocumentSession.cpp" line="6238"/>
+        <source>Use the typed Spelling API; raw native dialog dispatch is unavailable</source>
+        <translation>请使用类型化拼写检查 API；不允许直接调度原生对话框</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="6245"/>
         <source>Use the typed Document Properties API; raw metadata dispatch is unavailable</source>
         <translation>请使用类型化文档属性 API；原始元数据命令分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6042"/>
+        <location filename="../document/DocumentSession.cpp" line="6252"/>
         <source>Use the typed Text from File API; raw file arguments are unavailable.</source>
         <translation>请使用类型安全的“文件中的文本” API；原始文件参数不可用。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6066"/>
+        <location filename="../document/DocumentSession.cpp" line="6276"/>
         <source>Use the typed export API; raw native dialog dispatch is unavailable</source>
         <translation>请使用带类型的导出 API；无法分派原生对话框命令</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6072"/>
+        <location filename="../document/DocumentSession.cpp" line="6282"/>
         <source>Wait for table-of-contents update to finish before another document action</source>
         <translation>请等待目录更新完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6078"/>
+        <location filename="../document/DocumentSession.cpp" line="6288"/>
         <source>Wait for field update to finish before another document action</source>
         <translation>请等待字段更新完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6084"/>
+        <location filename="../document/DocumentSession.cpp" line="6294"/>
         <source>Wait for table-of-contents removal to finish before another document action</source>
         <translation>请等待目录删除完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6090"/>
+        <location filename="../document/DocumentSession.cpp" line="6300"/>
         <source>Wait for table-of-contents edit to finish before another document action</source>
         <translation>请等待目录编辑完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6096"/>
+        <location filename="../document/DocumentSession.cpp" line="6306"/>
         <source>Wait for section rename to finish before another document action</source>
         <translation>请等待区域重命名完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6102"/>
+        <location filename="../document/DocumentSession.cpp" line="6312"/>
         <source>Wait for section removal to finish before another document action</source>
         <translation>请等待区域移除完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6135"/>
+        <location filename="../document/DocumentSession.cpp" line="6345"/>
         <source>Wait for Clone Formatting to finish before another document action</source>
         <translation>请等待格式刷完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6141"/>
+        <location filename="../document/DocumentSession.cpp" line="6351"/>
         <source>Use the typed Clone Formatting API; raw arguments are unavailable</source>
         <translation>请使用类型安全的格式刷 API；原始参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6159"/>
+        <location filename="../document/DocumentSession.cpp" line="6369"/>
         <source>Font-size adjustment does not accept unverified arguments</source>
         <translation>字号调整不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6199"/>
+        <location filename="../document/DocumentSession.cpp" line="6409"/>
         <source>Use the typed table-of-contents update API; the raw command is unavailable</source>
         <translation>请使用类型安全的目录更新 API；原始命令不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6205"/>
+        <location filename="../document/DocumentSession.cpp" line="6415"/>
         <source>Use the typed Update Fields API; the raw command is unavailable</source>
         <translation>请使用类型安全的字段更新 API；原始命令不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6211"/>
+        <location filename="../document/DocumentSession.cpp" line="6421"/>
         <source>Update Selected Field requires a verified current-field identity and Undo/Redo contract</source>
         <translation>更新选定字段需要经过验证的当前字段身份和撤销/重做契约</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6217"/>
+        <location filename="../document/DocumentSession.cpp" line="6427"/>
         <source>Update All and external-link refresh require separately verified typed APIs</source>
         <translation>“全部更新”和外部链接刷新需要分别验证的类型化 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6223"/>
+        <location filename="../document/DocumentSession.cpp" line="6433"/>
         <source>Use the typed table-of-contents removal API</source>
         <translation>请使用类型安全的目录删除 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6229"/>
+        <location filename="../document/DocumentSession.cpp" line="6439"/>
         <source>Use the typed table-of-contents edit API</source>
         <translation>请使用有类型的目录编辑 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6254"/>
+        <location filename="../document/DocumentSession.cpp" line="6464"/>
         <source>Use the typed automatic spellcheck API</source>
         <translation>请使用类型化的自动拼写检查 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6264"/>
+        <location filename="../document/DocumentSession.cpp" line="6474"/>
         <source>Use the typed bookmark navigation API; raw bookmark arguments are unavailable</source>
         <translation>请使用类型化书签导航 API；原始书签参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6270"/>
+        <location filename="../document/DocumentSession.cpp" line="6480"/>
         <source>Use the typed bookmark deletion API; raw bookmark arguments are unavailable</source>
         <translation>请使用类型化书签删除 API；原始书签参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6293"/>
+        <location filename="../document/DocumentSession.cpp" line="6503"/>
         <source>No-break space does not accept unverified arguments</source>
         <translation>不换行空格不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6301"/>
+        <location filename="../document/DocumentSession.cpp" line="6511"/>
         <source>Non-breaking hyphen does not accept unverified arguments</source>
         <translation>不换行连字符不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6309"/>
+        <location filename="../document/DocumentSession.cpp" line="6519"/>
         <source>Soft hyphen does not accept unverified arguments</source>
         <translation>软连字符不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6331"/>
+        <location filename="../document/DocumentSession.cpp" line="6541"/>
         <source>Title field does not accept unverified arguments</source>
         <translation>标题字段不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6356"/>
+        <location filename="../document/DocumentSession.cpp" line="6566"/>
         <source>Open Hyperlink does not accept unverified arguments</source>
         <translation>打开超链接不接受未经验证的参数</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6371"/>
+        <location filename="../document/DocumentSession.cpp" line="6581"/>
         <source>Section insertion requires the typed section API</source>
         <translation>区域插入需要类型安全的区域 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6376"/>
+        <location filename="../document/DocumentSession.cpp" line="6586"/>
         <source>Section management requires the typed section API</source>
         <translation>区域管理需要使用类型化区域 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6503"/>
+        <location filename="../document/DocumentSession.cpp" line="6713"/>
         <source>Paragraph indents requires the typed API</source>
         <translation>段落缩进需要使用类型化 API</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6539"/>
+        <location filename="../document/DocumentSession.cpp" line="6749"/>
         <source>Use the typed Text to Table API; raw arguments are unavailable</source>
         <translation>请使用类型安全的“文本转换为表格” API；原始参数不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6545"/>
+        <location filename="../document/DocumentSession.cpp" line="6755"/>
         <source>Use the typed table conversion APIs; the direction-sensitive raw command is unavailable</source>
         <translation>请使用类型安全的表格转换 API；方向相关的原始命令不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7253"/>
+        <location filename="../document/DocumentSession.cpp" line="7463"/>
         <source>Text to Table requires the current writable native text selection outside a table; choose it again</source>
         <translation>“文本转换为表格”需要表格外当前可写的原生文本选区；请重新选择</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7282"/>
+        <location filename="../document/DocumentSession.cpp" line="7492"/>
         <source>The text selection changed before Text to Table preparation was sent</source>
         <translation>在发送“文本转换为表格”准备请求前，文本选区已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7315"/>
+        <location filename="../document/DocumentSession.cpp" line="7525"/>
         <source>Text to Table requires the prepared current text selection; choose it again</source>
         <translation>“文本转换为表格”需要已准备的当前文本选区；请重新选择</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7355"/>
+        <location filename="../document/DocumentSession.cpp" line="7565"/>
         <source>The text selection changed before Text to Table was reserved</source>
         <translation>在保留“文本转换为表格”操作前，文本选区已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7381"/>
+        <location filename="../document/DocumentSession.cpp" line="7591"/>
         <source>The text selection changed before Text to Table was sent</source>
         <translation>在发送“文本转换为表格”请求前，文本选区已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7436"/>
+        <location filename="../document/DocumentSession.cpp" line="7646"/>
         <source>Sort requires the current writable text or table selection</source>
         <translation>排序需要当前可写的文本选区或表格选区</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7465"/>
+        <location filename="../document/DocumentSession.cpp" line="7675"/>
         <source>The selection changed before Sort preparation was sent</source>
         <translation>发送排序准备请求前选区已改变</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7499"/>
+        <location filename="../document/DocumentSession.cpp" line="7709"/>
         <source>Sort requires the prepared current selection; choose it again</source>
         <translation>排序需要已准备的当前选区；请重新选择</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7540"/>
+        <location filename="../document/DocumentSession.cpp" line="7750"/>
         <source>The selection changed before Sort was reserved</source>
         <translation>保留排序操作前选区已改变</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7559"/>
+        <location filename="../document/DocumentSession.cpp" line="7769"/>
         <source>The selection changed before Sort was sent</source>
         <translation>发送排序请求前选区已改变</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7603"/>
+        <location filename="../document/DocumentSession.cpp" line="7813"/>
         <source>Word Count requires the current Writer document context</source>
         <translation>字数统计需要当前 Writer 文档上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7619"/>
+        <location filename="../document/DocumentSession.cpp" line="7829"/>
         <source>The document context changed before Word Count was sent</source>
         <translation>发送字数统计请求前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7648"/>
+        <location filename="../document/DocumentSession.cpp" line="7861"/>
+        <source>Spelling requires the current Writer document and verified dictionary</source>
+        <translation>拼写检查需要当前 Writer 文档和已验证的词典</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7880"/>
+        <location filename="../document/DocumentSession.cpp" line="7944"/>
+        <source>The document context changed before Spelling was sent</source>
+        <translation>发送拼写检查请求前文档上下文已变更</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7913"/>
+        <source>Spelling correction requires the current prepared writable suggestion</source>
+        <translation>拼写更正需要当前已准备的可写建议</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7989"/>
         <source>Document Properties requires the current Writer document context</source>
         <translation>文档属性需要当前 Writer 文档上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7667"/>
-        <location filename="../document/DocumentSession.cpp" line="7739"/>
+        <location filename="../document/DocumentSession.cpp" line="8008"/>
+        <location filename="../document/DocumentSession.cpp" line="8080"/>
         <source>The document context changed before Document Properties was sent</source>
         <translation>发送文档属性请求前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7691"/>
+        <location filename="../document/DocumentSession.cpp" line="8032"/>
         <source>Document Properties values are too large or contain unsupported characters</source>
         <translation>文档属性值过大或包含不受支持的字符</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7702"/>
+        <location filename="../document/DocumentSession.cpp" line="8043"/>
         <source>Document Properties requires the current prepared writable document</source>
         <translation>文档属性需要当前已准备的可写文档</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7707"/>
+        <location filename="../document/DocumentSession.cpp" line="8048"/>
         <source>Document Properties values are unchanged</source>
         <translation>文档属性值未发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7794"/>
+        <location filename="../document/DocumentSession.cpp" line="8135"/>
         <source>Paragraph indents requires the current writable Writer text context</source>
         <translation>段落缩进需要当前可写的 Writer 文本上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7814"/>
-        <location filename="../document/DocumentSession.cpp" line="7896"/>
+        <location filename="../document/DocumentSession.cpp" line="8155"/>
+        <location filename="../document/DocumentSession.cpp" line="8237"/>
         <source>The document context changed before Paragraph indents was sent</source>
         <translation>发送段落缩进请求前文档上下文已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7850"/>
+        <location filename="../document/DocumentSession.cpp" line="8191"/>
         <source>Paragraph indents requires the current prepared writable text context</source>
         <translation>段落缩进需要当前已准备的可写文本上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7857"/>
+        <location filename="../document/DocumentSession.cpp" line="8198"/>
         <source>Paragraph indent values are outside the supported range</source>
         <translation>段落缩进值超出支持范围</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7859"/>
+        <location filename="../document/DocumentSession.cpp" line="8200"/>
         <source>Paragraph indent values are unchanged</source>
         <translation>段落缩进值未发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7977"/>
-        <location filename="../document/DocumentSession.cpp" line="8061"/>
+        <location filename="../document/DocumentSession.cpp" line="8318"/>
+        <location filename="../document/DocumentSession.cpp" line="8402"/>
         <source>Invalid bookmark identity</source>
         <translation>无效的书签标识</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8065"/>
+        <location filename="../document/DocumentSession.cpp" line="8406"/>
         <source>Bookmark navigation requires the current bookmark list</source>
         <translation>书签导航需要当前书签列表</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8799"/>
-        <location filename="../document/DocumentSession.cpp" line="8866"/>
+        <location filename="../document/DocumentSession.cpp" line="9140"/>
+        <location filename="../document/DocumentSession.cpp" line="9207"/>
         <source>Enter one non-empty caption line of at most 256 characters</source>
         <translation>请输入一行非空题注，最多 256 个字符</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8805"/>
+        <location filename="../document/DocumentSession.cpp" line="9146"/>
         <source>Caption insertion requires the current writable table cell; choose the action again</source>
         <translation>题注插入需要当前可写的表格单元格；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8837"/>
+        <location filename="../document/DocumentSession.cpp" line="9178"/>
         <source>The table cell changed before caption insertion was sent</source>
         <translation>表格单元格在发送题注插入请求前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8925"/>
+        <location filename="../document/DocumentSession.cpp" line="9266"/>
         <source>Table-of-contents update requires the current writable index cursor; choose the action again</source>
         <translation>目录更新需要当前可写的目录光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8950"/>
+        <location filename="../document/DocumentSession.cpp" line="9291"/>
         <source>The document context changed before the table of contents was updated</source>
         <translation>文档上下文在更新目录前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8973"/>
+        <location filename="../document/DocumentSession.cpp" line="9314"/>
         <source>Update Fields requires the current writable document; choose the action again</source>
         <translation>更新字段需要当前可写文档；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8990"/>
+        <location filename="../document/DocumentSession.cpp" line="9331"/>
         <source>The document context changed before its fields were updated</source>
         <translation>文档上下文在字段更新前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9013"/>
+        <location filename="../document/DocumentSession.cpp" line="9354"/>
         <source>Table-of-contents removal requires the current writable index cursor; choose the action again</source>
         <translation>删除目录需要当前可写目录中的光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9038"/>
+        <location filename="../document/DocumentSession.cpp" line="9379"/>
         <source>The document context changed before the table of contents was removed</source>
         <translation>删除目录前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9076"/>
+        <location filename="../document/DocumentSession.cpp" line="9417"/>
         <source>Enter a single non-empty table-of-contents title of at most 256 characters</source>
         <translation>请输入不超过 256 个字符的单行非空目录标题</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9081"/>
+        <location filename="../document/DocumentSession.cpp" line="9422"/>
         <source>Table-of-contents edit requires the current writable index cursor; choose the action again</source>
         <translation>目录编辑需要当前可写目录光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9262"/>
+        <location filename="../document/DocumentSession.cpp" line="9603"/>
         <source>Section insertion requires an available writable text cursor; choose the action again</source>
         <translation>区域插入需要可用的可写文本光标，请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9429"/>
+        <location filename="../document/DocumentSession.cpp" line="9770"/>
         <source>The document or hyperlink request changed before it was opened</source>
         <translation>文档或超链接请求在打开前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9441"/>
+        <location filename="../document/DocumentSession.cpp" line="9782"/>
         <source>The operating system did not accept this hyperlink target</source>
         <translation>操作系统未接受此超链接目标</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9863"/>
+        <location filename="../document/DocumentSession.cpp" line="10204"/>
         <source>Automatic spellcheck requires a current native state and an isolated dictionary</source>
         <translation>自动拼写检查需要当前原生状态和隔离词典</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10299"/>
+        <location filename="../document/DocumentSession.cpp" line="10640"/>
         <source>Wait for Text to Table to finish before %1 export</source>
         <translation>请等待“文本转换为表格”完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10303"/>
+        <location filename="../document/DocumentSession.cpp" line="10644"/>
         <source>Wait for Sort to finish before %1 export</source>
         <translation>请等待排序完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10307"/>
+        <location filename="../document/DocumentSession.cpp" line="10648"/>
         <source>Wait for Document Properties to finish before %1 export</source>
         <translation>请等待文档属性操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10312"/>
+        <location filename="../document/DocumentSession.cpp" line="10653"/>
         <source>Wait for Paragraph indents to finish before %1 export</source>
         <translation>请等待段落缩进操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10319"/>
+        <location filename="../document/DocumentSession.cpp" line="10660"/>
         <source>Wait for bookmark deletion to finish before %1 export</source>
         <translation>请等待书签删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10324"/>
+        <location filename="../document/DocumentSession.cpp" line="10665"/>
         <source>Wait for bookmark navigation to finish before %1 export</source>
         <translation>请等待书签导航完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10329"/>
+        <location filename="../document/DocumentSession.cpp" line="10670"/>
         <source>Wait for table-of-contents insertion to finish before %1 export</source>
         <translation>请等待目录插入完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10334"/>
+        <location filename="../document/DocumentSession.cpp" line="10675"/>
         <source>Wait for table-of-contents update to finish before %1 export</source>
         <translation>请等待目录更新完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10339"/>
+        <location filename="../document/DocumentSession.cpp" line="10680"/>
         <source>Wait for field update to finish before %1 export</source>
         <translation>请等待字段更新完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10343"/>
+        <location filename="../document/DocumentSession.cpp" line="10684"/>
         <source>Wait for table-of-contents removal to finish before %1 export</source>
         <translation>请等待目录删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10348"/>
+        <location filename="../document/DocumentSession.cpp" line="10689"/>
         <source>Wait for table-of-contents edit to finish before %1 export</source>
         <translation>请等待目录编辑完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10353"/>
+        <location filename="../document/DocumentSession.cpp" line="10694"/>
         <source>Wait for section rename to finish before %1 export</source>
         <translation>请等待区域重命名完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10357"/>
+        <location filename="../document/DocumentSession.cpp" line="10698"/>
         <source>Wait for section removal to finish before %1 export</source>
         <translation>请等待区域删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10361"/>
+        <location filename="../document/DocumentSession.cpp" line="10702"/>
         <source>Wait for Formula Object insertion to finish before %1 export</source>
         <translation>请等待公式对象插入完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10366"/>
+        <location filename="../document/DocumentSession.cpp" line="10707"/>
         <source>Wait for review actions to finish before %1 export</source>
         <translation>请等待审阅操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10370"/>
+        <location filename="../document/DocumentSession.cpp" line="10711"/>
         <source>The document changed or is unavailable; choose %1 export again</source>
         <translation>文档已更改或不可用；请重新选择 %1 导出</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10377"/>
+        <location filename="../document/DocumentSession.cpp" line="10718"/>
         <source>Choose a local %1 filename</source>
         <translation>请选择本地 %1 文件名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10387"/>
+        <location filename="../document/DocumentSession.cpp" line="10728"/>
         <source>%1 export cannot overwrite the editable document or an unverified file alias</source>
         <translation>%1 导出不能覆盖可编辑文档或未经验证的文件别名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10419"/>
+        <location filename="../document/DocumentSession.cpp" line="10760"/>
         <source>%1 export confirmation timed out; output file state is unknown</source>
         <translation>%1 导出确认超时；输出文件状态未知</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10494"/>
-        <location filename="../document/DocumentSession.cpp" line="10614"/>
+        <location filename="../document/DocumentSession.cpp" line="10835"/>
+        <location filename="../document/DocumentSession.cpp" line="10955"/>
         <source>Wait for field update to finish before saving</source>
         <translation>请等待字段更新完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10734"/>
+        <location filename="../document/DocumentSession.cpp" line="11075"/>
         <source>LibreOffice returned an unavailable hyperlink target</source>
         <translation>LibreOffice 返回了不可用的超链接目标</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10743"/>
+        <location filename="../document/DocumentSession.cpp" line="11084"/>
         <source>A newer hyperlink request replaced this request</source>
         <translation>此请求已被较新的超链接请求替换</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10963"/>
+        <location filename="../document/DocumentSession.cpp" line="11304"/>
         <source>LibreOffice did not confirm the font-size adjustment; unsaved state remains protected. Reopen before retrying</source>
         <translation>LibreOffice 未确认字号调整；未保存状态仍受保护。请重新打开文档后重试</translation>
     </message>
@@ -4757,98 +4860,98 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>区域插入超时；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9892"/>
+        <location filename="../document/DocumentSession.cpp" line="10233"/>
         <source>Clone Formatting requires the current writable native state</source>
         <translation>格式刷需要当前可写的原生状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10137"/>
+        <location filename="../document/DocumentSession.cpp" line="10478"/>
         <source>Text from File requires the current writable text cursor.</source>
         <translation>“文件中的文本”需要当前可写的文本光标。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10145"/>
+        <location filename="../document/DocumentSession.cpp" line="10486"/>
         <source>Choose a local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择大小不超过 32 MiB 的本地 OpenDocument 文本文件。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10148"/>
+        <location filename="../document/DocumentSession.cpp" line="10489"/>
         <source>The selected document cannot be read.</source>
         <translation>无法读取所选文档。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10151"/>
+        <location filename="../document/DocumentSession.cpp" line="10492"/>
         <source>The selected document changed while it was being read.</source>
         <translation>所选文档在读取期间已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10160"/>
+        <location filename="../document/DocumentSession.cpp" line="10501"/>
         <source>The document changed before insertion.</source>
         <translation>文档在插入前已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10435"/>
-        <location filename="../document/DocumentSession.cpp" line="10555"/>
+        <location filename="../document/DocumentSession.cpp" line="10776"/>
+        <location filename="../document/DocumentSession.cpp" line="10896"/>
         <source>Wait for Text to Table to finish before saving</source>
         <translation>请等待“文本转换为表格”完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10441"/>
-        <location filename="../document/DocumentSession.cpp" line="10561"/>
+        <location filename="../document/DocumentSession.cpp" line="10782"/>
+        <location filename="../document/DocumentSession.cpp" line="10902"/>
         <source>Wait for Sort to finish before saving</source>
         <translation>请等待排序完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10447"/>
-        <location filename="../document/DocumentSession.cpp" line="10567"/>
+        <location filename="../document/DocumentSession.cpp" line="10788"/>
+        <location filename="../document/DocumentSession.cpp" line="10908"/>
         <source>Wait for Document Properties to finish before saving</source>
         <translation>请等待文档属性操作完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10453"/>
-        <location filename="../document/DocumentSession.cpp" line="10573"/>
+        <location filename="../document/DocumentSession.cpp" line="10794"/>
+        <location filename="../document/DocumentSession.cpp" line="10914"/>
         <source>Wait for Paragraph indents to finish before saving</source>
         <translation>请等待段落缩进操作完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10460"/>
-        <location filename="../document/DocumentSession.cpp" line="10580"/>
+        <location filename="../document/DocumentSession.cpp" line="10801"/>
+        <location filename="../document/DocumentSession.cpp" line="10921"/>
         <source>Wait for bookmark deletion to finish before saving</source>
         <translation>请等待书签删除完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10466"/>
-        <location filename="../document/DocumentSession.cpp" line="10586"/>
+        <location filename="../document/DocumentSession.cpp" line="10807"/>
+        <location filename="../document/DocumentSession.cpp" line="10927"/>
         <source>Wait for bookmark navigation to finish before saving</source>
         <translation>请等待书签导航完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10488"/>
-        <location filename="../document/DocumentSession.cpp" line="10608"/>
+        <location filename="../document/DocumentSession.cpp" line="10829"/>
+        <location filename="../document/DocumentSession.cpp" line="10949"/>
         <source>Wait for table-of-contents update to finish before saving</source>
         <translation>请等待目录更新完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10500"/>
-        <location filename="../document/DocumentSession.cpp" line="10620"/>
+        <location filename="../document/DocumentSession.cpp" line="10841"/>
+        <location filename="../document/DocumentSession.cpp" line="10961"/>
         <source>Wait for table-of-contents removal to finish before saving</source>
         <translation>请等待目录删除完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10506"/>
-        <location filename="../document/DocumentSession.cpp" line="10626"/>
+        <location filename="../document/DocumentSession.cpp" line="10847"/>
+        <location filename="../document/DocumentSession.cpp" line="10967"/>
         <source>Wait for table-of-contents edit to finish before saving</source>
         <translation>请等待目录编辑完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10512"/>
-        <location filename="../document/DocumentSession.cpp" line="10632"/>
+        <location filename="../document/DocumentSession.cpp" line="10853"/>
+        <location filename="../document/DocumentSession.cpp" line="10973"/>
         <source>Wait for section rename to finish before saving</source>
         <translation>请等待区域重命名完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10518"/>
-        <location filename="../document/DocumentSession.cpp" line="10638"/>
+        <location filename="../document/DocumentSession.cpp" line="10859"/>
+        <location filename="../document/DocumentSession.cpp" line="10979"/>
         <source>Wait for section removal to finish before saving</source>
         <translation>请等待区域移除完成后再保存</translation>
     </message>
@@ -4858,121 +4961,121 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>表格转换为文本操作超时；请重新打开文档后再试。未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3094"/>
+        <location filename="../document/DocumentSession.cpp" line="3160"/>
         <source>Malformed Table to Text result; unsaved state remains protected</source>
         <translation>表格转换为文本结果格式无效；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6533"/>
+        <location filename="../document/DocumentSession.cpp" line="6743"/>
         <source>Use the typed Table to Text API; raw delimiters are unavailable</source>
         <translation>请使用类型化的表格转换为文本 API；原始分隔符不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7150"/>
+        <location filename="../document/DocumentSession.cpp" line="7360"/>
         <source>Table to Text v1 accepts only the tab delimiter</source>
         <translation>表格转换为文本 v1 仅接受制表符分隔符</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7154"/>
+        <location filename="../document/DocumentSession.cpp" line="7364"/>
         <source>Table to Text requires the current writable ordinary single-level table cell; choose it again</source>
         <translation>表格转换为文本需要当前可写的普通单层表格单元格；请重新选择该单元格</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="7205"/>
+        <location filename="../document/DocumentSession.cpp" line="7415"/>
         <source>The table cell changed before Table to Text was sent</source>
         <translation>表格单元格在发送表格转换为文本请求前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="4688"/>
+        <location filename="../document/DocumentSession.cpp" line="4872"/>
         <source>Save a Copy failed; output file state may be incomplete</source>
         <translation>保存副本失败；输出文件可能不完整</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="1818"/>
+        <location filename="../document/DocumentSession.cpp" line="1875"/>
         <source>%1; Save a Copy output file state is unknown</source>
         <translation>%1；保存副本的输出文件状态未知</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5975"/>
+        <location filename="../document/DocumentSession.cpp" line="6173"/>
         <source>Wait for Save a Copy to finish before another document action</source>
         <translation>请等待保存副本完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="5019"/>
-        <location filename="../document/DocumentSession.cpp" line="5067"/>
-        <location filename="../document/DocumentSession.cpp" line="5106"/>
-        <location filename="../document/DocumentSession.cpp" line="5133"/>
+        <location filename="../document/DocumentSession.cpp" line="5203"/>
+        <location filename="../document/DocumentSession.cpp" line="5251"/>
+        <location filename="../document/DocumentSession.cpp" line="5290"/>
+        <location filename="../document/DocumentSession.cpp" line="5317"/>
         <source>Wait for Save a Copy to finish before changing documents</source>
         <translation>请等待保存副本完成后再更换文档</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6047"/>
+        <location filename="../document/DocumentSession.cpp" line="6257"/>
         <source>Use the typed Save a Copy API; raw dialog dispatch is unavailable</source>
         <translation>请使用类型化的保存副本 API；原始对话框分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6052"/>
+        <location filename="../document/DocumentSession.cpp" line="6262"/>
         <source>Reload requires a typed document replacement API; raw dispatch is unavailable</source>
         <translation>重新加载需要类型安全的文档替换 API；原始命令分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6058"/>
+        <location filename="../document/DocumentSession.cpp" line="6268"/>
         <source>Repeat requires an observable native repeat target; raw dispatch is unavailable</source>
         <translation>重复操作需要可观察的原生重复目标；原始命令分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10187"/>
+        <location filename="../document/DocumentSession.cpp" line="10528"/>
         <source>Wait for the current document action to finish before saving a copy</source>
         <translation>请等待当前文档操作完成后再保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10191"/>
+        <location filename="../document/DocumentSession.cpp" line="10532"/>
         <source>The document changed or is unavailable; choose Save a Copy again</source>
         <translation>文档已改变或不可用；请重新选择保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10200"/>
+        <location filename="../document/DocumentSession.cpp" line="10541"/>
         <source>Choose an absolute local ODT filename for Save a Copy</source>
         <translation>请选择绝对本地 ODT 文件名以保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10228"/>
+        <location filename="../document/DocumentSession.cpp" line="10569"/>
         <source>Save a Copy cannot overwrite the editable document or an unverified file alias</source>
         <translation>保存副本不能覆盖可编辑文档或未经验证的文件别名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10253"/>
+        <location filename="../document/DocumentSession.cpp" line="10594"/>
         <source>Save a Copy confirmation timed out; output file state is unknown</source>
         <translation>保存副本确认超时；输出文件状态未知</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="3780"/>
+        <location filename="../document/DocumentSession.cpp" line="3964"/>
         <source>Malformed image-caption result</source>
         <translation>图片题注结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10478"/>
-        <location filename="../document/DocumentSession.cpp" line="10598"/>
+        <location filename="../document/DocumentSession.cpp" line="10819"/>
+        <location filename="../document/DocumentSession.cpp" line="10939"/>
         <source>Wait for caption insertion to finish before saving</source>
         <translation>请等待题注插入完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8871"/>
+        <location filename="../document/DocumentSession.cpp" line="9212"/>
         <source>Caption insertion requires the current writable image selection; choose the action again</source>
         <translation>题注插入需要当前可写的图片选区；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="8899"/>
+        <location filename="../document/DocumentSession.cpp" line="9240"/>
         <source>The selected image changed before caption insertion was sent</source>
         <translation>发送题注插入请求前，所选图片已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6120"/>
+        <location filename="../document/DocumentSession.cpp" line="6330"/>
         <source>Wait for caption insertion to finish before another document action</source>
         <translation>请等待题注插入完成后再执行其他文档操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="6192"/>
+        <location filename="../document/DocumentSession.cpp" line="6402"/>
         <source>Use the typed caption API; raw native dialog access is unavailable</source>
         <translation>请使用类型化题注 API；无法直接访问原生对话框</translation>
     </message>

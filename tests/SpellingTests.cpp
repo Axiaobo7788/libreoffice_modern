@@ -271,6 +271,193 @@ private slots:
             session.engineProcessId() != firstPid && !session.dirty());
 #endif
   }
+
+  void spellingDialogWorkflow() {
+    const auto dictionary = qEnvironmentVariable("LM_TEST_DICTIONARY_EXTENSION");
+    QVERIFY2(!dictionary.isEmpty(),
+             "LM_TEST_DICTIONARY_EXTENSION is required for this native gate");
+    QTemporaryDir work;
+    QVERIFY(work.isValid());
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/spelling correction 中文.odt";
+    const auto readonly = work.path() + "/readonly spelling correction.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), owned));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("readonly spelling validation.odt"), readonly));
+    const auto readonlyOriginal = bytes(readonly);
+    QVERIFY(!bytes(owned).isEmpty() && !readonlyOriginal.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/profile";
+    config.dictionaryExtension = dictionary;
+    lm::DocumentSession session(config);
+    lm::CommandRegistry commands(&session);
+    session.open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready() || !session.error().isEmpty(),
+                             30000);
+    QVERIFY2(session.ready(), qPrintable(session.error()));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.spellcheckDictionaryAvailable() &&
+                                 session.spellingDialogAvailable(),
+                             10000);
+
+    auto *action = commands.get("writer.spellingGrammar");
+    QVERIFY(action && action->uno == ".uno:SpellingAndGrammarDialog" &&
+            action->shortcut == "F7" && !action->checkable &&
+            !action->requiresValue && action->enabled);
+    QSignalSpy requested(&commands, &lm::CommandRegistry::spellingRequested);
+    QVERIFY(commands.trigger("writer.spellingGrammar"));
+    QCOMPARE(requested.size(), 1);
+
+    QSignalSpy prepared(&session,
+                        &lm::DocumentSession::spellingDialogPrepared);
+    QSignalSpy applied(&session,
+                       &lm::DocumentSession::spellingSuggestionApplied);
+    const auto epoch = session.documentEpoch();
+    const auto generation = session.textContextGeneration();
+    QVERIFY(!session.requestSpellingDialog(epoch - 1, generation));
+    QVERIFY(!session.requestSpellingDialog(epoch, generation + 1));
+    QVERIFY(!session.dirty());
+    session.command(".uno:SpellingAndGrammarDialog");
+    QVERIFY(session.spellingDialogError().contains("typed"));
+    QVERIFY(!session.dirty());
+
+    QVERIFY(session.requestSpellingDialog(epoch, generation));
+    QVERIFY(session.spellingDialogPending());
+    QVERIFY(!session.spellingDialogAvailable());
+    QVERIFY(!session.requestSpellingDialog(epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QCOMPARE(prepared.last()[0].toULongLong(), epoch);
+    const auto preparedGeneration = prepared.last()[1].toULongLong();
+    QCOMPARE(preparedGeneration, session.textContextGeneration());
+    const auto ticket = prepared.last()[2].toULongLong();
+    const auto data = prepared.last()[3].toMap();
+    const auto suggestions = data.value("suggestions").toList();
+    QVERIFY(ticket && data.size() == 7 && !suggestions.isEmpty());
+    QCOMPARE(data.value("language").toString(), QStringLiteral("English (USA)"));
+    QCOMPARE(suggestions.first().toString(), QStringLiteral("propeller"));
+    QVERIFY(data.value("identity").toByteArray().size() ==
+            QCryptographicHash::hashLength(QCryptographicHash::Sha256));
+    QVERIFY(data.value("errorImage").toString().startsWith(
+        QStringLiteral("data:image/png;base64,")));
+    QVERIFY(!session.spellingDialogPending() && !session.dirty());
+    QVERIFY(!commands.get("edit.undo")->enabled &&
+            !commands.get("edit.redo")->enabled);
+
+    QVERIFY(!session.applySpellingSuggestion(
+        QStringLiteral("not the prepared suggestion"), epoch,
+        preparedGeneration,
+        ticket));
+    QVERIFY(!session.applySpellingSuggestion(
+        suggestions.first().toString(), epoch, preparedGeneration,
+        ticket + 1));
+    QVERIFY(!session.dirty());
+
+    QVERIFY2(session.applySpellingSuggestion(suggestions.first().toString(),
+                                              epoch, preparedGeneration,
+                                              ticket),
+             qPrintable(QStringLiteral("%1 (expected generation %2, current %3)")
+                            .arg(session.spellingDialogError())
+                            .arg(preparedGeneration)
+                            .arg(session.textContextGeneration())));
+    QVERIFY(session.spellingDialogPending() && session.dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 20000);
+    QVERIFY2(applied.last()[3].toBool(),
+             qPrintable(applied.last()[4].toString()));
+    QVERIFY(!session.spellingDialogPending() && session.dirty() &&
+            !session.dirtyStateUnknown() && !session.recoveryRequired());
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get("edit.undo")->enabled, 5000);
+
+    QVERIFY(commands.trigger("edit.undo"));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(!session.dirty() &&
+                                 commands.get("edit.redo")->enabled,
+                             5000);
+    QVERIFY(commands.trigger("edit.redo"));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.dirty() &&
+                                 commands.get("edit.undo")->enabled,
+                             5000);
+
+    QSignalSpy saved(&session, &lm::DocumentSession::saved);
+    session.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session.dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_spelling_correction.py"),
+                  owned, QStringLiteral("qqqspellerror"),
+                  QStringLiteral("propeller")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    session.open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 20000);
+    barrier(session);
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+
+    session.open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready() && session.readOnly(), 20000);
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(!session.spellingDialogAvailable() &&
+                                 !action->enabled,
+                             10000);
+    const auto readOnlyEpoch = session.documentEpoch();
+    const auto readOnlyGeneration = session.textContextGeneration();
+    QVERIFY(!session.requestSpellingDialog(readOnlyEpoch,
+                                           readOnlyGeneration));
+    QVERIFY(!session.applySpellingSuggestion(
+        QStringLiteral("propeller"),
+        readOnlyEpoch, readOnlyGeneration,
+        ticket));
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+    session.close(true);
+    QCOMPARE(bytes(readonly), readonlyOriginal);
+
+#ifdef Q_OS_UNIX
+    const auto recovery = work.path() + "/spelling dialog recovery.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+                        recovery));
+    session.open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 30000);
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.spellingDialogAvailable(), 10000);
+    const auto crashEpoch = session.documentEpoch();
+    const auto preparedBeforeCrash = prepared.size();
+    QVERIFY(session.requestSpellingDialog(crashEpoch,
+                                          session.textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), preparedBeforeCrash + 1, 20000);
+    QVERIFY(prepared.last()[4].toBool());
+    const auto crashPid = session.engineProcessId();
+    QVERIFY(crashPid > 0 && ::kill(crashPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([crashPid] { ::kill(crashPid, SIGCONT); });
+    const auto resultCount = applied.size();
+    const auto crashData = prepared.last()[3].toMap();
+    QVERIFY(session.applySpellingSuggestion(
+        crashData.value("suggestions").toList().first().toString(),
+        crashEpoch, prepared.last()[1].toULongLong(),
+        prepared.last()[2].toULongLong()));
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), resultCount + 1, 10000);
+    QVERIFY(!applied.last()[3].toBool());
+    QVERIFY(applied.last()[4].toString().contains("disconnected"));
+    QVERIFY(!session.ready() && session.recoveryRequired() &&
+            session.dirty() && !session.spellingDialogPending());
+    session.open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 30000);
+    barrier(session);
+    QVERIFY(session.engineProcessId() > 0 &&
+            session.engineProcessId() != crashPid);
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+    QTRY_VERIFY(session.spellingDialogAvailable());
+#endif
+  }
 };
 
 QTEST_MAIN(SpellingTests)

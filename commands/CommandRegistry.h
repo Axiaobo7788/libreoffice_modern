@@ -66,6 +66,7 @@ signals:
   void convertTableToTextRequested();
   void sortRequested(QString mode);
   void wordCountRequested();
+  void spellingRequested();
   void documentPropertiesRequested();
   void paragraphDialogRequested();
   void createParagraphStyleRequested();

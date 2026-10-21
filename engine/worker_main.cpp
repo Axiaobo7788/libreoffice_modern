@@ -285,6 +285,29 @@ int main(int argc, char **argv) {
                 {"mutationObserved", mutationObserved}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::spellingDialogResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::SpellingDialogResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::spellingSuggestionResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool changed, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::SpellingSuggestionResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"changed", changed},
+                {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::documentPropertiesResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QVariantMap &data, bool success, bool mutationObserved,
@@ -979,6 +1002,18 @@ int main(int argc, char **argv) {
                 worker->requestWordCount(
                     data.value("generation").toULongLong(), e,
                     data.value("ticket").toULongLong());
+                break;
+              case Message::RequestSpellingDialog:
+                worker->requestSpellingDialog(
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::ApplySpellingSuggestion:
+                worker->applySpellingSuggestion(
+                    data.value("identity").toByteArray(),
+                    data.value("suggestion").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
                 break;
               case Message::RequestDocumentProperties:
                 worker->requestDocumentProperties(

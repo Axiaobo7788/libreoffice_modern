@@ -1020,6 +1020,44 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit wordCountFinished(epoch, generation, ticket, {}, false,
                            m_wordCountError);
   });
+  m_spellingDialogDeadline = new QTimer(this);
+  m_spellingDialogDeadline->setSingleShot(true);
+  connect(m_spellingDialogDeadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    if (m_spellingDialogTicket) {
+      const auto generation = m_spellingDialogContextGeneration;
+      const auto ticket = m_spellingDialogTicket;
+      m_spellingDialogTicket = m_spellingDialogContextGeneration = 0;
+      m_spellingDialogBlocked = true;
+      m_spellingDialogError = m_error = tr(
+          "Spelling timed out; reopen before retrying");
+      emit changed();
+      emit spellingDialogPrepared(epoch, generation, ticket, {}, false,
+                                  m_spellingDialogError);
+      return;
+    }
+    if (!m_pendingSpellingDialogIntent)
+      return;
+    const auto generation = m_pendingSpellingDialogContextGeneration;
+    const auto preparationTicket =
+        m_pendingSpellingDialogPreparationTicket;
+    m_pendingSpellingDialogIntent = 0;
+    m_pendingSpellingDialogPreparationTicket = 0;
+    m_pendingSpellingDialogContextGeneration = 0;
+    m_preparedSpellingDialogTicket =
+        m_preparedSpellingDialogContextGeneration = 0;
+    m_preparedSpellingDialogData.clear();
+    m_spellingDialogBlocked = true;
+    m_spellingDialogError = m_error = tr(
+        "Spelling correction timed out; unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit spellingSuggestionApplied(epoch, generation, preparationTicket,
+                                   false, m_spellingDialogError);
+  });
   m_documentPropertiesDeadline = new QTimer(this);
   m_documentPropertiesDeadline->setSingleShot(true);
   connect(m_documentPropertiesDeadline, &QTimer::timeout, this, [this] {
@@ -1766,6 +1804,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_wordCountBlocked = true;
             m_wordCountError = tr(
                 "Word Count helper disconnected; reopen before retrying");
+            const auto spellingDialogTicket = m_spellingDialogTicket;
+            const auto spellingDialogIntent =
+                m_pendingSpellingDialogIntent;
+            const auto spellingDialogGeneration = spellingDialogTicket
+                ? m_spellingDialogContextGeneration
+                : m_pendingSpellingDialogContextGeneration;
+            const auto spellingDialogPreparationTicket =
+                m_pendingSpellingDialogPreparationTicket;
+            m_spellingDialogDeadline->stop();
+            m_spellingDialogTicket = m_spellingDialogContextGeneration = 0;
+            m_preparedSpellingDialogTicket =
+                m_preparedSpellingDialogContextGeneration = 0;
+            m_preparedSpellingDialogData.clear();
+            m_pendingSpellingDialogIntent = 0;
+            m_pendingSpellingDialogPreparationTicket = 0;
+            m_pendingSpellingDialogContextGeneration = 0;
+            m_spellingDialogBlocked = true;
+            m_spellingDialogError = tr(
+                "Spelling helper disconnected; reopen before retrying");
             const auto documentPropertiesTicket =
                 m_documentPropertiesTicket;
             const auto documentPropertiesIntent =
@@ -1964,6 +2021,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit wordCountFinished(epoch, wordCountGeneration,
                                      wordCountTicket, {}, false,
                                      m_wordCountError);
+            if (spellingDialogTicket)
+              emit spellingDialogPrepared(
+                  epoch, spellingDialogGeneration, spellingDialogTicket,
+                  {}, false, m_spellingDialogError);
+            if (spellingDialogIntent)
+              emit spellingSuggestionApplied(
+                  epoch, spellingDialogGeneration,
+                  spellingDialogPreparationTicket, false,
+                  m_spellingDialogError);
             if (documentPropertiesTicket)
               emit documentPropertiesPrepared(
                   epoch, documentPropertiesGeneration,
@@ -3428,6 +3494,124 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit wordCountFinished(epoch, generation, ticket,
                                    accepted ? data : QVariantMap(), accepted,
                                    problem.isEmpty() ? error : problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::spellingDialogResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_spellingDialogTicket ||
+                generation != m_spellingDialogContextGeneration)
+              return;
+            m_spellingDialogDeadline->stop();
+            m_spellingDialogTicket = m_spellingDialogContextGeneration = 0;
+            QString problem = error;
+            // Opening and closing the native modeless spelling dialog emits
+            // fresh cursor/selection callbacks even when the document and
+            // caret did not change.  All document input is blocked while the
+            // request is exclusive, so bind the prepared snapshot to the
+            // settled context generation after the native dialog closes.
+            const auto preparedGeneration = m_textContextGeneration;
+            const bool accepted = success && !mutationObserved &&
+                preparedGeneration != 0;
+            if (accepted) {
+              m_preparedSpellingDialogTicket = ticket;
+              m_preparedSpellingDialogContextGeneration =
+                  preparedGeneration;
+              m_preparedSpellingDialogData = data;
+              m_spellingDialogError.clear();
+              m_error.clear();
+            } else {
+              m_preparedSpellingDialogTicket =
+                  m_preparedSpellingDialogContextGeneration = 0;
+              m_preparedSpellingDialogData.clear();
+              m_spellingDialogBlocked = true;
+              if (problem.isEmpty())
+                problem = mutationObserved
+                    ? tr("Spelling changed native history; unsaved state remains protected")
+                    : tr("Spelling could not be read safely; reopen before retrying");
+              m_spellingDialogError = m_error = problem;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit spellingDialogPrepared(epoch,
+                                         accepted ? preparedGeneration
+                                                  : generation,
+                                         ticket,
+                                         accepted ? data : QVariantMap(),
+                                         accepted, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::spellingSuggestionResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &, bool applied, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingSpellingDialogIntent ||
+                generation != m_pendingSpellingDialogContextGeneration)
+              return;
+            m_spellingDialogDeadline->stop();
+            const auto preparationTicket =
+                m_pendingSpellingDialogPreparationTicket;
+            const bool wasDirty = m_pendingSpellingDialogWasDirty;
+            const bool wasConfirmedDirty =
+                m_pendingSpellingDialogWasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_pendingSpellingDialogValidatedHistoryBoundary;
+            const auto previousReason = m_pendingSpellingDialogDirtyReason;
+            m_pendingSpellingDialogIntent = 0;
+            m_pendingSpellingDialogPreparationTicket = 0;
+            m_pendingSpellingDialogContextGeneration = 0;
+            m_pendingSpellingDialogWasDirty = false;
+            m_pendingSpellingDialogWasConfirmedDirty = false;
+            m_pendingSpellingDialogValidatedHistoryBoundary = false;
+            m_pendingSpellingDialogDirtyReason.clear();
+            m_preparedSpellingDialogTicket =
+                m_preparedSpellingDialogContextGeneration = 0;
+            m_preparedSpellingDialogData.clear();
+            QString problem = error;
+            if (applied) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = true;
+              m_dirty = true;
+              m_validatedHistoryBoundary = true;
+              m_dirtyReason =
+                  "Native Spelling history confirms an unsaved correction";
+              if (!savePending())
+                m_lifecycle = Editing;
+              m_spellingDialogError.clear();
+              m_error.clear();
+            } else if (unchanged && !mutationStarted) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousReason;
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+              if (problem.isEmpty())
+                problem = tr("LibreOffice left the spelling correction unchanged");
+              m_spellingDialogError = m_error = problem;
+            } else {
+              m_spellingDialogBlocked = true;
+              m_spellingDialogError = m_error = problem.isEmpty()
+                  ? tr("Spelling correction could not be confirmed; unsaved state remains protected")
+                  : problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            emit changed();
+            emit spellingSuggestionApplied(
+                epoch, generation, preparationTicket, applied,
+                m_spellingDialogError);
           });
   connect(m_engine, &LibreOfficeEngine::documentPropertiesResult, this,
           [this](quint64 epoch, quint64 ticket, quint64 generation,
@@ -5457,6 +5641,20 @@ void DocumentSession::resetDocument() {
   m_wordCountTicket = m_wordCountContextGeneration = 0;
   m_wordCountBlocked = false;
   m_wordCountError.clear();
+  m_spellingDialogDeadline->stop();
+  m_spellingDialogTicket = m_spellingDialogContextGeneration = 0;
+  m_preparedSpellingDialogTicket =
+      m_preparedSpellingDialogContextGeneration = 0;
+  m_preparedSpellingDialogData.clear();
+  m_pendingSpellingDialogIntent = 0;
+  m_pendingSpellingDialogPreparationTicket = 0;
+  m_pendingSpellingDialogContextGeneration = 0;
+  m_pendingSpellingDialogWasDirty = false;
+  m_pendingSpellingDialogWasConfirmedDirty = false;
+  m_pendingSpellingDialogValidatedHistoryBoundary = false;
+  m_pendingSpellingDialogDirtyReason.clear();
+  m_spellingDialogBlocked = false;
+  m_spellingDialogError.clear();
   m_documentPropertiesDeadline->stop();
   m_documentPropertiesTicket = m_documentPropertiesContextGeneration = 0;
   m_preparedDocumentPropertiesTicket =
@@ -6006,6 +6204,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (spellingDialogPending()) {
+    m_spellingDialogError = m_error =
+        tr("Wait for Spelling to finish before another document action");
+    emit changed();
+    return;
+  }
   if (documentPropertiesPending()) {
     m_documentPropertiesError = m_error = tr(
         "Wait for Document Properties to finish before another document action");
@@ -6027,6 +6231,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:WordCountDialog") {
     m_wordCountError = m_error = tr(
         "Use the typed Word Count API; raw native dialog dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:SpellingAndGrammarDialog") {
+    m_spellingDialogError = m_error = tr(
+        "Use the typed Spelling API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
@@ -7625,6 +7835,137 @@ bool DocumentSession::requestWordCount(
   QMetaObject::invokeMethod(
       m_engine, [this, generation, epoch, ticket] {
         m_engine->requestWordCount(generation, epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::spellingDialogAvailable() const {
+  return m_ready && !m_readOnly && !m_viewReadOnly &&
+      m_spellcheckDictionaryAvailable &&
+      !m_recoveryRequired && !m_spellingDialogBlocked &&
+      !spellingDialogPending() && !savePending() && !exportPending() &&
+      !pageNavigationPending() && !findPending() &&
+      !literalReplacePending() && !tableSelectionPending() &&
+      !commentNavigationPending() && !redlineNavigationPending() &&
+      !exclusiveDocumentOperationPending() && m_textContextGeneration != 0;
+}
+bool DocumentSession::requestSpellingDialog(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_spellingDialogError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !spellingDialogAvailable())
+    return reject(tr(
+        "Spelling requires the current Writer document and verified dictionary"));
+  auto ticket = ++m_nextSpellingDialogTicket;
+  if (!ticket)
+    ticket = ++m_nextSpellingDialogTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  m_preparedSpellingDialogTicket =
+      m_preparedSpellingDialogContextGeneration = 0;
+  m_preparedSpellingDialogData.clear();
+  m_spellingDialogTicket = ticket;
+  m_spellingDialogContextGeneration = generation;
+  m_spellingDialogError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_spellingDialogTicket || !m_ready) {
+    if (epoch == m_epoch && ticket == m_spellingDialogTicket) {
+      m_spellingDialogTicket = m_spellingDialogContextGeneration = 0;
+      m_spellingDialogError = m_error = tr(
+          "The document context changed before Spelling was sent");
+      emit changed();
+    }
+    return false;
+  }
+  m_spellingDialogDeadline->start(25000);
+  QMetaObject::invokeMethod(m_engine, [this, generation, epoch, ticket] {
+    m_engine->requestSpellingDialog(generation, epoch, ticket);
+  });
+  return true;
+}
+bool DocumentSession::applySpellingSuggestion(
+    const QString &suggestion, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_spellingDialogError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto suggestions =
+      m_preparedSpellingDialogData.value("suggestions").toList();
+  if (expectedEpoch != m_epoch || m_readOnly || m_viewReadOnly ||
+      !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != m_preparedSpellingDialogTicket ||
+      expectedContextGeneration !=
+          m_preparedSpellingDialogContextGeneration ||
+      suggestions.isEmpty() || suggestions.first().toString() != suggestion ||
+      m_preparedSpellingDialogData.value("identity").toByteArray().size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      !spellingDialogAvailable())
+    return reject(tr(
+        "Spelling correction requires the current prepared writable suggestion"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingSpellingDialogIntent = reservation;
+  m_pendingSpellingDialogPreparationTicket = expectedPreparationTicket;
+  m_pendingSpellingDialogContextGeneration = generation;
+  m_pendingSpellingDialogWasDirty = m_dirty;
+  m_pendingSpellingDialogWasConfirmedDirty = m_confirmedDirty;
+  m_pendingSpellingDialogValidatedHistoryBoundary =
+      m_validatedHistoryBoundary;
+  m_pendingSpellingDialogDirtyReason = m_dirtyReason;
+  const auto identity =
+      m_preparedSpellingDialogData.value("identity").toByteArray();
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingSpellingDialogIntent != reservation)
+    return false;
+  m_pendingSpellingDialogIntent = intent;
+  m_spellingDialogError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_pendingSpellingDialogIntent || !m_ready || m_readOnly ||
+      m_viewReadOnly) {
+    if (epoch == m_epoch && intent == m_pendingSpellingDialogIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingSpellingDialogIntent = 0;
+      m_pendingSpellingDialogPreparationTicket = 0;
+      m_pendingSpellingDialogContextGeneration = 0;
+      m_spellingDialogError = m_error = tr(
+          "The document context changed before Spelling was sent");
+      m_confirmedDirty = m_pendingSpellingDialogWasConfirmedDirty;
+      m_validatedHistoryBoundary =
+          m_pendingSpellingDialogValidatedHistoryBoundary;
+      m_dirty = m_pendingSpellingDialogWasDirty ||
+          !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = m_pendingSpellingDialogDirtyReason;
+      m_pendingSpellingDialogWasDirty = false;
+      m_pendingSpellingDialogWasConfirmedDirty = false;
+      m_pendingSpellingDialogValidatedHistoryBoundary = false;
+      m_pendingSpellingDialogDirtyReason.clear();
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_spellingDialogDeadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, identity, suggestion, generation, epoch, intent] {
+        m_engine->applySpellingSuggestion(identity, suggestion, generation,
+                                          epoch, intent);
       });
   return true;
 }

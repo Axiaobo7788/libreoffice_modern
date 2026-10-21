@@ -22,6 +22,8 @@ bool textToTableResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionResultPayloadValid(const QVariantMap &payload);
 bool wordCountResultPayloadValid(const QVariantMap &payload);
+bool spellingDialogResultPayloadValid(const QVariantMap &payload);
+bool spellingSuggestionResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsResultPayloadValid(const QVariantMap &payload);
@@ -185,6 +187,12 @@ public:
       quint64 epoch, quint64 intent);
   void requestWordCount(quint64 contextGeneration, quint64 epoch,
                         quint64 ticket);
+  void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
+                             quint64 ticket);
+  void applySpellingSuggestion(const QByteArray &identity,
+                               const QString &suggestion,
+                               quint64 contextGeneration, quint64 epoch,
+                               quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
   void updateDocumentProperties(const QString &expectedTitle,
@@ -304,6 +312,14 @@ signals:
   void wordCountResult(quint64 epoch, quint64 ticket,
                        quint64 contextGeneration, QVariantMap data,
                        bool success, bool mutationObserved, QString error);
+  void spellingDialogResult(quint64 epoch, quint64 ticket,
+                            quint64 contextGeneration, QVariantMap data,
+                            bool success, bool mutationObserved,
+                            QString error);
+  void spellingSuggestionResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool changed, bool unchanged,
+      bool mutationStarted, QString error);
   void documentPropertiesResult(quint64 epoch, quint64 ticket,
                                 quint64 contextGeneration, QVariantMap data,
                                 bool success, bool mutationObserved,

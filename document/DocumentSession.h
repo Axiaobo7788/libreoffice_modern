@@ -64,6 +64,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool wordCountAvailable READ wordCountAvailable NOTIFY changed)
   Q_PROPERTY(bool wordCountPending READ wordCountPending NOTIFY changed)
   Q_PROPERTY(QString wordCountError READ wordCountError NOTIFY changed)
+  Q_PROPERTY(bool spellingDialogAvailable READ spellingDialogAvailable NOTIFY changed)
+  Q_PROPERTY(bool spellingDialogPending READ spellingDialogPending NOTIFY changed)
+  Q_PROPERTY(QString spellingDialogError READ spellingDialogError NOTIFY changed)
   Q_PROPERTY(bool documentPropertiesAvailable READ documentPropertiesAvailable NOTIFY changed)
   Q_PROPERTY(bool documentPropertiesPending READ documentPropertiesPending NOTIFY changed)
   Q_PROPERTY(QString documentPropertiesError READ documentPropertiesError NOTIFY changed)
@@ -976,7 +979,8 @@ public:
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
-        documentPropertiesPending() || paragraphIndentsPending() ||
+        spellingDialogPending() || documentPropertiesPending() ||
+        paragraphIndentsPending() ||
         imageAnchorPending() || imageReplacementPending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending();
@@ -1065,6 +1069,17 @@ public:
   bool wordCountAvailable() const;
   bool wordCountPending() const { return m_wordCountTicket != 0; }
   QString wordCountError() const { return m_wordCountError; }
+  Q_INVOKABLE bool requestSpellingDialog(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool applySpellingSuggestion(
+      const QString &suggestion, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
+  bool spellingDialogAvailable() const;
+  bool spellingDialogPending() const {
+    return m_spellingDialogTicket != 0 ||
+        m_pendingSpellingDialogIntent != 0;
+  }
+  QString spellingDialogError() const { return m_spellingDialogError; }
   Q_INVOKABLE bool requestDocumentProperties(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateDocumentProperties(
@@ -1205,6 +1220,13 @@ signals:
   void wordCountFinished(quint64 epoch, quint64 contextGeneration,
                          quint64 ticket, QVariantMap data, bool success,
                          QString error);
+  void spellingDialogPrepared(quint64 epoch, quint64 contextGeneration,
+                              quint64 ticket, QVariantMap data, bool success,
+                              QString error);
+  void spellingSuggestionApplied(quint64 epoch,
+                                 quint64 contextGeneration,
+                                 quint64 preparationTicket, bool changed,
+                                 QString error);
   void documentPropertiesPrepared(quint64 epoch,
                                   quint64 contextGeneration,
                                   quint64 ticket, QVariantMap data,
@@ -1735,6 +1757,22 @@ private:
   QString m_wordCountError;
   bool m_wordCountBlocked = false;
   QTimer *m_wordCountDeadline = nullptr;
+  quint64 m_nextSpellingDialogTicket = 0;
+  quint64 m_spellingDialogTicket = 0;
+  quint64 m_spellingDialogContextGeneration = 0;
+  quint64 m_preparedSpellingDialogTicket = 0;
+  quint64 m_preparedSpellingDialogContextGeneration = 0;
+  QVariantMap m_preparedSpellingDialogData;
+  quint64 m_pendingSpellingDialogIntent = 0;
+  quint64 m_pendingSpellingDialogPreparationTicket = 0;
+  quint64 m_pendingSpellingDialogContextGeneration = 0;
+  bool m_pendingSpellingDialogWasDirty = false;
+  bool m_pendingSpellingDialogWasConfirmedDirty = false;
+  bool m_pendingSpellingDialogValidatedHistoryBoundary = false;
+  QString m_pendingSpellingDialogDirtyReason;
+  QString m_spellingDialogError;
+  bool m_spellingDialogBlocked = false;
+  QTimer *m_spellingDialogDeadline = nullptr;
   quint64 m_nextDocumentPropertiesTicket = 0;
   quint64 m_documentPropertiesTicket = 0;
   quint64 m_documentPropertiesContextGeneration = 0;

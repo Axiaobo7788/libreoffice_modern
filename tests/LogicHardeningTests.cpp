@@ -1629,6 +1629,85 @@ private slots:
             {"cjkVisible", true},
             {"standardizedPagesVisible", false}};
   }
+  QVariantMap validSpellingDialogData() const {
+    return {{"title", QStringLiteral("Spelling: English (USA)")},
+            {"language", QStringLiteral("English (USA)")},
+            {"suggestions", QVariantList{QStringLiteral("propeller")}},
+            {"errorImage", QStringLiteral("data:image/png;base64,AA==")},
+            {"identity", QByteArray(32, '\x2a')},
+            {"changeLabel", QStringLiteral("Change")},
+            {"closeLabel", QStringLiteral("Close")}};
+  }
+  void spellingDialogProtocolSchemasRejectCoercionAndImpossibleStates() {
+    QVariantMap snapshot{
+        {"ticket", QVariant::fromValue<quint64>(42)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"data", validSpellingDialogData()}, {"success", true},
+        {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(lm::spellingDialogResultPayloadValid(snapshot));
+    for (const auto &key : {"ticket", "generation", "data", "success",
+                            "mutationObserved", "error"}) {
+      auto missing = snapshot;
+      missing.remove(key);
+      QVERIFY(!lm::spellingDialogResultPayloadValid(missing));
+    }
+    auto invalid = snapshot;
+    auto data = invalid.value("data").toMap();
+    data.remove("identity");
+    invalid["data"] = data;
+    QVERIFY(!lm::spellingDialogResultPayloadValid(invalid));
+    invalid = snapshot;
+    data = invalid.value("data").toMap();
+    data["identity"] = QByteArray(31, '\x2a');
+    invalid["data"] = data;
+    QVERIFY(!lm::spellingDialogResultPayloadValid(invalid));
+    invalid = snapshot;
+    data = invalid.value("data").toMap();
+    data["suggestions"] = QStringList{QStringLiteral("propeller")};
+    invalid["data"] = data;
+    QVERIFY(!lm::spellingDialogResultPayloadValid(invalid));
+    invalid = snapshot;
+    invalid["mutationObserved"] = true;
+    QVERIFY(!lm::spellingDialogResultPayloadValid(invalid));
+    snapshot["data"] = QVariantMap();
+    snapshot["success"] = false;
+    snapshot["error"] = QStringLiteral("native dialog unavailable");
+    QVERIFY(lm::spellingDialogResultPayloadValid(snapshot));
+    snapshot["error"] = QString();
+    QVERIFY(!lm::spellingDialogResultPayloadValid(snapshot));
+
+    QVariantMap correction{
+        {"intent", QVariant::fromValue<quint64>(91)},
+        {"generation", QVariant::fromValue<quint64>(7)},
+        {"data", validSpellingDialogData()}, {"changed", true},
+        {"unchanged", false}, {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(lm::spellingSuggestionResultPayloadValid(correction));
+    for (const auto &key : {"intent", "generation", "data", "changed",
+                            "unchanged", "mutationStarted", "error"}) {
+      auto missing = correction;
+      missing.remove(key);
+      QVERIFY(!lm::spellingSuggestionResultPayloadValid(missing));
+    }
+    invalid = correction;
+    invalid["unchanged"] = true;
+    QVERIFY(!lm::spellingSuggestionResultPayloadValid(invalid));
+    invalid = correction;
+    invalid["mutationStarted"] = false;
+    QVERIFY(!lm::spellingSuggestionResultPayloadValid(invalid));
+    correction["data"] = QVariantMap();
+    correction["changed"] = false;
+    correction["unchanged"] = true;
+    correction["mutationStarted"] = false;
+    correction["error"] = QStringLiteral("suggestion changed");
+    QVERIFY(lm::spellingSuggestionResultPayloadValid(correction));
+    correction["unchanged"] = false;
+    correction["mutationStarted"] = true;
+    correction["error"] = QStringLiteral("mutation state unknown");
+    QVERIFY(lm::spellingSuggestionResultPayloadValid(correction));
+    correction["error"] = QString();
+    QVERIFY(!lm::spellingSuggestionResultPayloadValid(correction));
+  }
   QVariantMap validDocumentPropertiesData() const {
     return {{"title", QStringLiteral("Example title")},
             {"subject", QStringLiteral("Example subject")},

@@ -171,6 +171,19 @@ static QString nativeDialogLabel(const QJsonObject &control) {
   label.remove(QLatin1Char('~'));
   return label;
 }
+static QByteArray spellingIdentity(const QString &language,
+                                   const QVariantList &suggestions,
+                                   const QString &errorImage) {
+  QByteArray identity;
+  identity.append(language.toUtf8());
+  identity.append('\0');
+  for (const auto &suggestion : suggestions) {
+    identity.append(suggestion.toString().toUtf8());
+    identity.append('\0');
+  }
+  identity.append(errorImage.toUtf8());
+  return QCryptographicHash::hash(identity, QCryptographicHash::Sha256);
+}
 static QVariantMap wordCountDialogData(const QJsonObject &dialog,
                                        QString *error) {
   const auto fail = [&](const QString &reason) {
@@ -630,6 +643,13 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_wordCountDeadline, &QTimer::timeout, this, [this] {
     cancelWordCountDialog();
     finishWordCount("Word Count timed out; reopen before retrying");
+  });
+  m_spellingDeadline = new QTimer(this);
+  m_spellingDeadline->setSingleShot(true);
+  connect(m_spellingDeadline, &QTimer::timeout, this, [this] {
+    cancelSpellingDialog();
+    finishSpellingDialog(
+        "Spelling timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_documentPropertiesDeadline = new QTimer(this);
   m_documentPropertiesDeadline->setSingleShot(true);
@@ -1332,6 +1352,194 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                object.value("action").toString().isEmpty() &&
                !state->windowId) {
       queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_spellingTicket || c->engine->m_spellingIntent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    const auto epoch = c->epoch;
+    const auto ticket = worker->m_spellingTicket;
+    const auto intent = worker->m_spellingIntent;
+    const auto queueFailure = [worker, epoch, ticket, intent](
+                                  const QString &error) {
+      if (worker->m_spellingFinishQueued)
+        return;
+      worker->m_spellingFinishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, epoch, ticket, intent, error] {
+        worker->enqueue([worker, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch ||
+              worker->m_spellingTicket != ticket ||
+              worker->m_spellingIntent != intent)
+            return;
+          worker->cancelSpellingDialog();
+          worker->finishSpellingDialog(error);
+        });
+      });
+    };
+    const auto queueClose = [worker, epoch, ticket, intent] {
+      QTimer::singleShot(350, worker, [worker, epoch, ticket, intent] {
+        worker->enqueue([worker, epoch, ticket, intent] {
+          if (worker->m_epoch == epoch &&
+              worker->m_spellingTicket == ticket &&
+              worker->m_spellingIntent == intent)
+            worker->cancelSpellingDialog();
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "SpellingDialog" &&
+        !worker->m_spellingWindowId) {
+      if (object.value("type") != "modelessdialog" ||
+          !object.value("id").isDouble()) {
+        queueFailure("LibreOffice returned an unsupported Spelling dialog identity");
+      } else {
+        bool closeResponse = false;
+        for (const auto &value : object.value("responses").toArray()) {
+          const auto response = value.toObject();
+          closeResponse |= response.value("id") == "close" &&
+              response.value("response").toInt() == 7;
+        }
+        const auto change = findDialogControl(object, "change", "pushbutton");
+        const auto close = findDialogControl(object, "close", "pushbutton");
+        if (!closeResponse || change.isEmpty() || close.isEmpty()) {
+          queueFailure("LibreOffice returned an unsupported Spelling action contract");
+        } else {
+          worker->m_spellingWindowId =
+              object.value("id").toVariant().toULongLong();
+          worker->m_spellingTitle = object.value("title").toString().trimmed();
+          worker->m_spellingChangeLabel = nativeDialogLabel(change);
+          worker->m_spellingCloseLabel = nativeDialogLabel(close);
+        }
+      }
+    }
+    if (worker->m_spellingWindowId && object.value("action") == "update") {
+      const auto control = object.value("control").toObject();
+      const auto id = control.value("id").toString();
+      if (id == "languagelb") {
+        const auto entries = control.value("entries").toArray();
+        if (!entries.isEmpty())
+          worker->m_spellingLanguage = entries.first().toString().trimmed();
+      } else if (id == "suggestionslb") {
+        QVariantList suggestions;
+        for (const auto &entryValue : control.value("entries").toArray()) {
+          const auto entry = entryValue.toObject();
+          auto text = entry.value("text").toString().trimmed();
+          if (text.isEmpty()) {
+            const auto columns = entry.value("columns").toArray();
+            if (!columns.isEmpty())
+              text = columns.first().toObject().value("text").toString().trimmed();
+          }
+          if (!text.isEmpty() && text.size() <= 512 &&
+              suggestions.size() < 256)
+            suggestions.append(text);
+        }
+        if (!suggestions.isEmpty())
+          worker->m_spellingSuggestions = suggestions;
+      } else if (id == "errorsentence") {
+        const auto image = control.value("image").toString();
+        if (image.startsWith("data:image/png;base64,") &&
+            image.size() <= 4 * 1024 * 1024)
+          worker->m_spellingErrorImage = image;
+      }
+    }
+    if (worker->spellingDialogReady() && !worker->m_spellingResponseSent) {
+      const auto identity = spellingIdentity(
+          worker->m_spellingLanguage, worker->m_spellingSuggestions,
+          worker->m_spellingErrorImage);
+      worker->m_spellingData = {
+          {"title", worker->m_spellingTitle},
+          {"language", worker->m_spellingLanguage},
+          {"suggestions", worker->m_spellingSuggestions},
+          {"errorImage", worker->m_spellingErrorImage},
+          {"identity", identity},
+          {"changeLabel", worker->m_spellingChangeLabel},
+          {"closeLabel", worker->m_spellingCloseLabel}};
+      worker->m_spellingResponseSent = true;
+      if (ticket) {
+        queueClose();
+      } else if (identity != worker->m_spellingExpectedIdentity ||
+                 worker->m_spellingSuggestions.first().toString() !=
+                     worker->m_spellingExpectedSuggestion) {
+        worker->m_spellingResponseSent = false;
+        queueFailure(
+            "The native spelling suggestion changed before correction");
+      } else {
+        const auto windowId = worker->m_spellingWindowId;
+        QMetaObject::invokeMethod(worker,
+            [worker, epoch, intent, windowId] {
+          worker->enqueue([worker, epoch, intent, windowId] {
+            if (worker->m_epoch != epoch ||
+                worker->m_spellingIntent != intent ||
+                worker->m_spellingWindowId != windowId || !worker->m_document)
+              return;
+            const QByteArray change =
+                R"({"id":"change","type":"pushbutton","cmd":"click","data":""})";
+            worker->m_spellingMutationStarted = true;
+            worker->m_document->pClass->sendDialogEvent(
+                worker->m_document.get(), windowId, change.constData());
+          });
+        });
+      }
+    } else if (intent && worker->m_spellingMutationStarted &&
+               object.value("type") == "messagebox" &&
+               object.value("id").isDouble()) {
+      int response = 0;
+      QString responseId;
+      for (const auto &value : object.value("responses").toArray()) {
+        const auto item = value.toObject();
+        if (item.value("id") == "ok" && item.value("response").isDouble()) {
+          responseId = QStringLiteral("ok");
+          response = item.value("response").toInt();
+        }
+      }
+      if (responseId.isEmpty()) {
+        queueFailure("LibreOffice returned an unsupported Spelling completion dialog");
+      } else {
+        const auto messageWindow =
+            object.value("id").toVariant().toULongLong();
+        const auto answer = QJsonDocument(QJsonObject{
+            {"id", responseId}, {"type", "responsebutton"},
+            {"cmd", "click"}, {"data", QString::number(response)}})
+                                .toJson(QJsonDocument::Compact);
+        worker->m_document->pClass->sendDialogEvent(
+            worker->m_document.get(), messageWindow, answer.constData());
+        queueClose();
+      }
+    } else if (intent && worker->m_spellingMutationStarted &&
+               worker->m_spellingResponseSent &&
+               object.value("action") == "update" &&
+               worker->spellingDialogReady() &&
+               spellingIdentity(worker->m_spellingLanguage,
+                                worker->m_spellingSuggestions,
+                                worker->m_spellingErrorImage) !=
+                   worker->m_spellingExpectedIdentity) {
+      // One bounded correction is complete. Leave any subsequent error for a
+      // fresh snapshot so stale UI cannot act on a changed native sentence.
+      queueClose();
+    }
+    if (object.value("jsontype") == "dialog" &&
+        object.value("action") == "close" &&
+        object.value("id").toVariant().toULongLong() ==
+            worker->m_spellingWindowId) {
+      worker->m_spellingDialogClosed = true;
+      if (!worker->m_spellingFinishQueued) {
+        worker->m_spellingFinishQueued = true;
+        QTimer::singleShot(500, worker, [worker, epoch, ticket, intent] {
+          worker->enqueue([worker, epoch, ticket, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_spellingTicket == ticket &&
+                worker->m_spellingIntent == intent)
+              worker->finishSpellingDialog();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !worker->m_spellingWindowId &&
+               object.value("type") != "messagebox") {
+      queueFailure("LibreOffice opened an unexpected dialog for Spelling");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCountTicket) {
@@ -3504,6 +3712,22 @@ void LibreOfficeWorker::close() {
   m_wordCountData.clear();
   m_wordCountResponseSent = m_wordCountDialogClosed =
       m_wordCountFinishQueued = false;
+  cancelSpellingDialog();
+  m_spellingDeadline->stop();
+  m_spellingTicket = m_spellingIntent = m_spellingContextGeneration = 0;
+  m_spellingUndoBefore = m_spellingRedoBefore = -1;
+  m_spellingWindowId = 0;
+  m_spellingData.clear();
+  m_spellingExpectedIdentity.clear();
+  m_spellingExpectedSuggestion.clear();
+  m_spellingTitle.clear();
+  m_spellingLanguage.clear();
+  m_spellingSuggestions.clear();
+  m_spellingErrorImage.clear();
+  m_spellingChangeLabel.clear();
+  m_spellingCloseLabel.clear();
+  m_spellingResponseSent = m_spellingDialogClosed =
+      m_spellingMutationStarted = m_spellingFinishQueued = false;
   cancelDocumentPropertiesDialog();
   m_documentPropertiesDeadline->stop();
   m_documentPropertiesTicket = m_documentPropertiesIntent =
@@ -8906,6 +9130,159 @@ void LibreOfficeWorker::finishWordCount(const QString &failure) {
       m_wordCountFinishQueued = false;
   emit wordCountResult(epoch, ticket, generation, data, complete,
                        mutationObserved, error);
+}
+void LibreOfficeWorker::requestSpellingDialog(
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit spellingDialogResult(epoch, ticket, contextGeneration, {}, false,
+                              false, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
+      !m_dictionaryAvailable || m_spellingTicket || m_spellingIntent ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Spelling is unavailable for this document context");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Spelling could not establish native history state");
+    return;
+  }
+  m_spellingTicket = ticket;
+  m_spellingContextGeneration = contextGeneration;
+  m_spellingUndoBefore = undoBefore;
+  m_spellingRedoBefore = redoBefore;
+  m_spellingMutationStarted = false;
+  m_spellingDeadline->start(20000);
+  beginSpellingDialog();
+}
+void LibreOfficeWorker::applySpellingSuggestion(
+    const QByteArray &identity, const QString &suggestion,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent, "Spelling rejected before mutation");
+    emit spellingSuggestionResult(epoch, intent, contextGeneration, {}, false,
+                                  true, false, error);
+  };
+  if (!m_document || epoch != m_epoch || !intent || !contextGeneration ||
+      !m_dictionaryAvailable || m_documentReadOnly || m_spellingTicket ||
+      m_spellingIntent || identity.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      suggestion.isEmpty() || suggestion.size() > 512 ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Spelling requires a current prepared writable document");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Spelling could not establish native history state");
+    return;
+  }
+  m_spellingIntent = intent;
+  m_spellingContextGeneration = contextGeneration;
+  m_spellingUndoBefore = undoBefore;
+  m_spellingRedoBefore = redoBefore;
+  m_spellingExpectedIdentity = identity;
+  m_spellingExpectedSuggestion = suggestion;
+  m_spellingMutationStarted = false;
+  m_spellingDeadline->start(20000);
+  beginSpellingDialog();
+}
+void LibreOfficeWorker::beginSpellingDialog() {
+  if ((!m_spellingTicket && !m_spellingIntent) || !m_document)
+    return;
+  m_spellingWindowId = 0;
+  m_spellingData.clear();
+  m_spellingTitle.clear();
+  m_spellingLanguage.clear();
+  m_spellingSuggestions.clear();
+  m_spellingErrorImage.clear();
+  m_spellingChangeLabel.clear();
+  m_spellingCloseLabel.clear();
+  m_spellingResponseSent = m_spellingDialogClosed =
+      m_spellingFinishQueued = false;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:SpellingAndGrammarDialog", nullptr, true);
+}
+bool LibreOfficeWorker::spellingDialogReady() const {
+  return m_spellingWindowId && !m_spellingTitle.isEmpty() &&
+      !m_spellingLanguage.isEmpty() && !m_spellingSuggestions.isEmpty() &&
+      !m_spellingErrorImage.isEmpty() && !m_spellingChangeLabel.isEmpty() &&
+      !m_spellingCloseLabel.isEmpty();
+}
+void LibreOfficeWorker::cancelSpellingDialog() {
+  if (!m_spellingWindowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray close =
+      R"({"id":"close","type":"responsebutton","cmd":"click","data":"7"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), m_spellingWindowId,
+                                      close.constData());
+}
+void LibreOfficeWorker::finishSpellingDialog(const QString &failure) {
+  if (!m_spellingTicket && !m_spellingIntent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_spellingTicket;
+  const auto intent = m_spellingIntent;
+  const auto generation = m_spellingContextGeneration;
+  const auto data = m_spellingData;
+  const bool mutationStarted = m_spellingMutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged = m_spellingUndoBefore >= 0 &&
+      m_spellingRedoBefore >= 0 && undoAfter == m_spellingUndoBefore &&
+      redoAfter == m_spellingRedoBefore;
+  const bool readComplete = ticket && failure.isEmpty() &&
+      m_spellingResponseSent && m_spellingDialogClosed &&
+      !data.isEmpty() && historyUnchanged;
+  const bool changed = intent && failure.isEmpty() &&
+      m_spellingResponseSent && m_spellingDialogClosed &&
+      mutationStarted && m_spellingUndoBefore >= 0 &&
+      undoAfter == m_spellingUndoBefore + 1 && redoAfter == 0;
+  const bool unchanged = intent && historyUnchanged && !mutationStarted;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error = "Spelling context disappeared; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error = "LibreOffice did not confirm the Spelling dialog lifecycle";
+  else if (intent && !changed && !unchanged && error.isEmpty())
+    error = "LibreOffice did not confirm the spelling correction; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left the spelling correction unchanged";
+
+  m_spellingDeadline->stop();
+  m_spellingTicket = m_spellingIntent = m_spellingContextGeneration = 0;
+  m_spellingUndoBefore = m_spellingRedoBefore = -1;
+  m_spellingWindowId = 0;
+  m_spellingData.clear();
+  m_spellingExpectedIdentity.clear();
+  m_spellingExpectedSuggestion.clear();
+  m_spellingTitle.clear();
+  m_spellingLanguage.clear();
+  m_spellingSuggestions.clear();
+  m_spellingErrorImage.clear();
+  m_spellingChangeLabel.clear();
+  m_spellingCloseLabel.clear();
+  m_spellingResponseSent = m_spellingDialogClosed =
+      m_spellingMutationStarted = m_spellingFinishQueued = false;
+
+  if (ticket) {
+    emit spellingDialogResult(epoch, ticket, generation,
+                              readComplete ? data : QVariantMap(),
+                              readComplete, !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the spelling correction unchanged");
+    emit spellingSuggestionResult(
+        epoch, intent, generation, changed ? data : QVariantMap(), changed,
+        unchanged, mutationStarted && !unchanged, error);
+  }
 }
 void LibreOfficeWorker::requestDocumentProperties(
     quint64 contextGeneration, quint64 epoch, quint64 ticket) {

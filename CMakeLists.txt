@@ -84,7 +84,8 @@ if(BUILD_TESTING)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
-# The complete UI suite now has 182 results and measured 551.67s standalone.
+# The complete UI suite now has 183 results; the previous 182-result suite
+# measured 551.67s standalone.
 # Concurrent strong-gate scheduling exhausted 600s while the suite was still
 # advancing. Product request deadlines stay intact; this watchdog covers only
 # the aggregate registered process and keeps equivalent concurrency headroom.
@@ -111,11 +112,13 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
    if(NOT EXISTS "${LM_TEST_DICTIONARY_EXTENSION}")
      message(FATAL_ERROR "LM_TEST_DICTIONARY_EXTENSION does not exist")
    endif()
-   add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
+  add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
+    spellingDialogWorkflow
      -o "${LM_TEST_ROOT}/spelling-native.txt,txt")
    set_tests_properties(spelling-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
      ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-   add_test(NAME spelling-ui-native COMMAND design-lab-tests classicSpellOnlineWorkflow
+  add_test(NAME spelling-ui-native COMMAND design-lab-tests
+    classicSpellOnlineWorkflow classicSpellingDialogWorkflow
      -o "${LM_TEST_ROOT}/spelling-ui-native.txt,txt")
    set_tests_properties(spelling-ui-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
      ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/spelling-ui;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
