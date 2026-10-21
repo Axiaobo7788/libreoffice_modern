@@ -1044,9 +1044,9 @@ private slots:
     const auto originalShortcuts = commands->shortcutCount();
     // Existing 20, plus the verified Classic Go to Page, Hyperlink,
     // Formatting Marks, manual Line Break, Column Break, No-break Space,
-    // Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto Spellcheck, and
-    // Spelling and Grammar entries.
-    QCOMPARE(originalShortcuts, 31);
+    // Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto Spellcheck,
+    // Spelling and Grammar, and Thesaurus entries.
+    QCOMPARE(originalShortcuts, 32);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
              QString("Ctrl+K"));
@@ -1067,6 +1067,8 @@ private slots:
              QString("Shift+F7"));
     QCOMPARE(commands->get("writer.spellingGrammar")->shortcut,
              QString("F7"));
+    QCOMPARE(commands->get("writer.thesaurus")->shortcut,
+             QString("Ctrl+F7"));
     QSignalSpy hyperlinkRequests(commands.get(),
                                  &lm::CommandRegistry::insertHyperlinkRequested);
     QKeyEvent hyperlinkKey(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);
