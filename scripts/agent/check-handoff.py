@@ -320,6 +320,117 @@ def exact_bookmark_evidence(root, index, data, source, errors, missing, required
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 
+def exact_spell_online_evidence(root, index, data, source, errors, missing, required,
+                                initial_error_count):
+    """Verify the bounded Automatic Spell Checking feature checkpoint."""
+    if (data.get('feature') != 'automatic-spell-checking' or
+            data.get('featureStatus') != 'VERIFIED WITH KNOWN UNRELATED FAILURE' or
+            data.get('sourceCommit') != source or
+            data.get('repositoryStatus') != 'DEGRADED'):
+        errors.append('Automatic Spell Checking checkpoint source/result mismatch')
+
+    runtime = data.get('runtime', {})
+    manifest = runtime.get('manifest', {})
+    if (runtime.get('version') != 'LibreOffice 25.8.3.2' or
+            runtime.get('sourceTag') != 'libreoffice-25.8.3.2' or
+            runtime.get('sourceCommit') != 'f48bd21eb74b0791477f054da186b072e103d642' or
+            runtime.get('manifestRequired') is not True or
+            not isinstance(manifest, dict)):
+        errors.append('Automatic Spell Checking runtime identity is incomplete')
+
+    dictionary = data.get('dictionary', {})
+    if (dictionary.get('extensionId') != 'org.openoffice.en.hunspell.dictionaries' or
+            dictionary.get('sourceTag') != 'libreoffice-25-8-3' or
+            dictionary.get('sha256') !=
+            '39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8' or
+            dictionary.get('profileOwnership') != 'helper-owned isolated profile'):
+        errors.append('Automatic Spell Checking dictionary identity is incomplete')
+
+    def record_path(record):
+        if (not isinstance(record, dict) or not isinstance(record.get('path'), str) or
+                not re.fullmatch(r'[a-f0-9]{64}', str(record.get('sha256', '')))):
+            errors.append('Malformed Automatic Spell Checking evidence record')
+            return None
+        relative = Path(record['path'])
+        path = (root / relative).resolve()
+        if relative.is_absolute() or '..' in relative.parts or not path.is_relative_to(root):
+            errors.append('Unsafe Automatic Spell Checking evidence path')
+            return None
+        return path if verify_file(root, path, record['sha256'], errors, missing, required) else None
+
+    manifest_path = record_path(manifest)
+    if manifest_path and hashlib.sha256(manifest_path.read_bytes()).hexdigest() != manifest['sha256']:
+        errors.append('Automatic Spell Checking runtime manifest hash mismatch')
+
+    validation = data.get('validation', {})
+    expected_results = {
+        'targetedCTest': {'passed': 5, 'total': 5},
+        'sharedCoreSmoke': {'passed': 11, 'total': 11},
+        'writerFormatting': {'passed': 154, 'total': 154},
+        'designCorrections': {'passed': 5, 'total': 5},
+        'architectureShortcutCorrection': {'passed': 3, 'total': 3},
+        'packagedRuntimeAutodiscovery': {'passed': 1, 'total': 1},
+        'runtimeTool': {'passed': 6, 'total': 6},
+        'hostFcitxIsolation': {'passed': 1, 'total': 1},
+    }
+    for name, expected in expected_results.items():
+        record = validation.get(name, {})
+        if (not isinstance(record, dict) or record.get('status') != 'PASS' or
+                record.get('passed') != expected['passed'] or
+                record.get('total') != expected['total']):
+            errors.append(f'Automatic Spell Checking {name} result mismatch')
+    ctest = validation.get('registeredCTest', {})
+    if (ctest.get('status') != 'QUALIFIED' or ctest.get('passed') != 32 or
+            ctest.get('total') != 33 or
+            ctest.get('onlyFailure') != 'classicSaveAsPickerWorkflow' or
+            ctest.get('classification') != 'PARKED/HUMAN known unrelated failure'):
+        errors.append('Automatic Spell Checking registered CTest qualification mismatch')
+
+    files = data.get('evidenceFiles', [])
+    if not isinstance(files, list) or len(files) < 8:
+        errors.append('Automatic Spell Checking checkpoint lacks hashed evidence files')
+        files = []
+    checked = 0
+    seen = set()
+    for record in files:
+        path = record_path(record)
+        if not path:
+            continue
+        if path in seen:
+            errors.append('Duplicate Automatic Spell Checking evidence record')
+            continue
+        seen.add(path)
+        if path.suffix == '.png':
+            checked += 1
+            if not path.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
+                errors.append('Automatic Spell Checking screenshot is not a PNG')
+    if checked != 3:
+        errors.append('Automatic Spell Checking representative screenshot count mismatch')
+
+    negative = data.get('negativeEvidence', [])
+    if (not isinstance(negative, list) or
+            not any(isinstance(item, dict) and item.get('status') == 'PRESERVED' and
+                    item.get('reason') for item in negative)):
+        errors.append('Automatic Spell Checking negative evidence is not preserved')
+    known = data.get('knownUnrelatedFailure', {})
+    if (known.get('id') != 'qtquick-save-as-post-ready-selection' or
+            known.get('status') != 'PARKED/HUMAN' or
+            known.get('test') != 'classicSaveAsPickerWorkflow'):
+        errors.append('Automatic Spell Checking known unrelated failure mismatch')
+    boundaries = data.get('notClaimed', [])
+    if (not isinstance(boundaries, list) or len(boundaries) < 3 or
+            not all(isinstance(item, str) and item for item in boundaries)):
+        errors.append('Automatic Spell Checking checkpoint lacks explicit non-claims')
+
+    status = ('BLOCKED' if len(errors) > initial_error_count else
+              ('PARTIAL' if missing else 'VERIFIED'))
+    return {'status': status, 'checkedScreenshotHashes': checked, 'missing': missing,
+            'visualBaselineSource': source, 'visualEvidenceReused': False,
+            'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
+            'knownUnrelatedFailures': ['qtquick-save-as-post-ready-selection'],
+            'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
+
+
 def latest_evidence(root, state, source, errors, required):
     """Verify new application evidence separately from the historical icon trial."""
     initial_error_count = len(errors)
@@ -387,6 +498,13 @@ def latest_evidence(root, state, source, errors, required):
         if exact_bookmark_schema:
             return exact_bookmark_evidence(root, index, data, source, errors, missing,
                                            required, initial_error_count)
+        exact_spell_online_schema = (data.get('schema') == 1 and
+                                     data.get('feature') == 'automatic-spell-checking' and
+                                     isinstance(data.get('validation'), dict) and
+                                     isinstance(data.get('evidenceFiles'), list))
+        if exact_spell_online_schema:
+            return exact_spell_online_evidence(root, index, data, source, errors, missing,
+                                               required, initial_error_count)
         if compact_schema:
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']
@@ -804,7 +922,7 @@ def latest_evidence(root, state, source, errors, required):
 
 def check_assets(root, errors):
     counts = {}
-    for filename, expected in (('classic-icon-sources.json', 64),
+    for filename, expected in (('classic-icon-sources.json', 66),
                                ('classic-format-icon-sources.json', 50)):
         icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']
         counts[filename] = len(icons)

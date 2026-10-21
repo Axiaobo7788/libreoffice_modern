@@ -35,6 +35,7 @@ dirty/history 不变、save/reopen、helper SIGKILL/restart、独立 ODF `conten
 auto-discovery 均通过。词典打包进入 runtime manifest，入口清除外部 override，不读写用户
 LibreOffice profile。开发中曾发现 shell `unopkg` 的 `javaldx` 会写 runtime `user/`，该路径已换成
 direct `unopkg.bin` 并保留 negative evidence；后续重验 runtime 未被修改。
+最新验证记录：`.local/spell-online-feature-2026-10-21/verification.json`。
 
 针对性门禁 **5/5**、Shared Core Smoke **11/11**、writer-formatting **154/154**、完整注册
 CTest 原始 **31/33**。两个本 Feature 引起的失败均是测试清单的陈旧数量假设：
@@ -43,7 +44,7 @@ Standard 库存 `32→33` 和 shortcut `29→30`；改为同时校验 32 个 def
 因此 qualified registered gate 为 **32/33**，唯一剩余是长期 `PARKED/HUMAN` 的 Qt Quick Save As
 post-Ready picker，未归因于本 Feature。ignored evidence：
 `.local/spell-online-feature-2026-10-21/verification.json`（SHA256
-`6fd02bb008ad3d941ac982eaf9c230a3e427b9e881ebf631d83a821a49432c87`）。
+`52e9eae704ce6275f847828b39cad42642482c9383e9fdb916b171f318485613`）。
 
 当前插入的 bounded maintenance 是 **i18n ownership correction**：在开始新 Writer Feature 前，将
 production `LmTheme.tr(English, Chinese)` 调用降为零，保留中文于 tracked Qt Linguist TS catalogue，

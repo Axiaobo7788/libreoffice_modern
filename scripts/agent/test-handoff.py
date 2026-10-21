@@ -388,6 +388,84 @@ class EvidenceTests(unittest.TestCase):
         data['validation']['dprEvidence'][0]['representativeImages'][0]['sha256'] = '0' * 64
         self.check(data)
 
+    def spell_online_checkpoint_schema(self):
+        manifest = self.record('runtime-manifest.json', '{"runtime":"owned"}')
+        files = []
+        for name, value in (
+                ('spell-targeted.log', '5/5 PASS'),
+                ('spell-formatting.log', '154/154 PASS'),
+                ('spell-core.log', '11/11 PASS'),
+                ('spell-design.log', '5/5 PASS'),
+                ('spell-architecture.log', '3/3 PASS')):
+            record = self.record(name, value)
+            files.append({'path': record['file'], 'sha256': record['sha256']})
+        png = b'\x89PNG\r\n\x1a\n' + b'spell checkpoint screenshot'
+        for index in range(3):
+            record = self.record(f'spell-{index}.png', png + bytes([index]))
+            files.append({'path': record['file'], 'sha256': record['sha256']})
+        return {
+            'schema': 1,
+            'feature': 'automatic-spell-checking',
+            'featureStatus': 'VERIFIED WITH KNOWN UNRELATED FAILURE',
+            'repositoryStatus': 'DEGRADED',
+            'sourceCommit': self.source,
+            'runtime': {
+                'version': 'LibreOffice 25.8.3.2',
+                'sourceTag': 'libreoffice-25.8.3.2',
+                'sourceCommit': 'f48bd21eb74b0791477f054da186b072e103d642',
+                'manifestRequired': True,
+                'manifest': {'path': manifest['file'], 'sha256': manifest['sha256']},
+            },
+            'dictionary': {
+                'extensionId': 'org.openoffice.en.hunspell.dictionaries',
+                'sourceTag': 'libreoffice-25-8-3',
+                'sha256': '39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8',
+                'profileOwnership': 'helper-owned isolated profile',
+            },
+            'validation': {
+                'targetedCTest': {'status': 'PASS', 'passed': 5, 'total': 5},
+                'sharedCoreSmoke': {'status': 'PASS', 'passed': 11, 'total': 11},
+                'writerFormatting': {'status': 'PASS', 'passed': 154, 'total': 154},
+                'designCorrections': {'status': 'PASS', 'passed': 5, 'total': 5},
+                'architectureShortcutCorrection': {'status': 'PASS', 'passed': 3, 'total': 3},
+                'packagedRuntimeAutodiscovery': {'status': 'PASS', 'passed': 1, 'total': 1},
+                'runtimeTool': {'status': 'PASS', 'passed': 6, 'total': 6},
+                'hostFcitxIsolation': {'status': 'PASS', 'passed': 1, 'total': 1},
+                'registeredCTest': {
+                    'status': 'QUALIFIED', 'passed': 32, 'total': 33,
+                    'onlyFailure': 'classicSaveAsPickerWorkflow',
+                    'classification': 'PARKED/HUMAN known unrelated failure',
+                },
+            },
+            'evidenceFiles': files,
+            'negativeEvidence': [
+                {'status': 'PRESERVED', 'reason': 'shell unopkg mutated runtime user state'},
+            ],
+            'knownUnrelatedFailure': {
+                'id': 'qtquick-save-as-post-ready-selection',
+                'status': 'PARKED/HUMAN',
+                'test': 'classicSaveAsPickerWorkflow',
+            },
+            'notClaimed': ['complete spelling dialog', 'all dictionaries', 'complete Writer'],
+        }
+
+    def test_spell_online_checkpoint_preserves_exact_qualification(self):
+        data = self.spell_online_checkpoint_schema()
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['checkedScreenshotHashes'], 3)
+        self.assertEqual(result['knownUnrelatedFailures'],
+                         ['qtquick-save-as-post-ready-selection'])
+
+    def test_spell_online_checkpoint_rejects_changed_dictionary_identity(self):
+        data = self.spell_online_checkpoint_schema()
+        data['dictionary']['sha256'] = '0' * 64
+        self.check(data)
+
+    def test_spell_online_checkpoint_rejects_lost_ctest_qualification(self):
+        data = self.spell_online_checkpoint_schema()
+        data['validation']['registeredCTest']['onlyFailure'] = ''
+        self.check(data)
+
     def test_strong_gate_schema_two_accepts_exact_known_failures(self):
         data = self.schema_two()
         names = sorted(audit.BASE_CTEST)
