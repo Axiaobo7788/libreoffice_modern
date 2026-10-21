@@ -6,6 +6,7 @@ struct RuntimeConfig {
   QString profile;
   bool systemFallback = false;
   bool requireManifest = false;
+  QString dictionaryExtension;
   static RuntimeConfig discover(const QString &explicitRoot = {},
                                 bool allowSystem = false);
   QString validate() const;

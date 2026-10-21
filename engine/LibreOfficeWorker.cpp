@@ -1,4 +1,5 @@
 #include "LibreOfficeWorker.h"
+#include "engine/writer/spelling/DictionaryProfileProvisioner.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
 #include "writer/bookmarks/BookmarkWorkerState.h"
@@ -678,6 +679,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_formattingMarksDeadline, &QTimer::timeout, this, [this] {
     finishFormattingMarks(
         "Formatting-marks update timed out; reopen before retrying");
+  });
+  m_spellOnlineDeadline = new QTimer(this);
+  m_spellOnlineDeadline->setSingleShot(true);
+  connect(m_spellOnlineDeadline, &QTimer::timeout, this, [this] {
+    finishSpellOnline(
+        "Automatic spellcheck update timed out; reopen before retrying");
   });
   m_formatPaintbrushStateDeadline = new QTimer(this);
   m_formatPaintbrushStateDeadline->setSingleShot(true);
@@ -2918,6 +2925,24 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               });
             });
     }
+    if (split > 0 && uno == ".uno:SpellOnline" &&
+        (bytes.mid(split + 1) == "true" ||
+         bytes.mid(split + 1) == "false")) {
+      c->engine->m_spellOnlineKnown = true;
+      c->engine->m_spellOnlineEnabled = bytes.mid(split + 1) == "true";
+      if (c->engine->m_spellOnlineTicket &&
+          c->engine->m_spellOnlineEnabled == c->engine->m_spellOnlineTarget)
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             ticket = c->engine->m_spellOnlineTicket] {
+              worker->enqueue([worker, epoch, ticket] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_spellOnlineTicket == ticket)
+                  worker->finishSpellOnline();
+              });
+            });
+    }
     if (split > 0 && uno == ".uno:FormatPaintbrush") {
       const auto value = bytes.mid(split + 1);
       c->engine->m_formatPaintbrushKnown =
@@ -3110,6 +3135,17 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
       emit failed(epoch, "Cannot create isolated profile");
       return;
     }
+    const auto dictionary = DictionaryProfileProvisioner::provision(m_config);
+    if (!dictionary.error.isEmpty()) {
+      emit failed(epoch, dictionary.error);
+      return;
+    }
+    if (const auto error = m_config.validate(); !error.isEmpty()) {
+      emit failed(epoch,
+                  "Runtime changed while provisioning dictionary: " + error);
+      return;
+    }
+    m_dictionaryAvailable = dictionary.available;
     m_config.configureEnvironment();
     m_office.reset(lok_init_2(
         (m_config.root + "/program").toUtf8().constData(),
@@ -3118,6 +3154,9 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
       emit failed(epoch, "LibreOfficeKit initialization failed");
       return;
     }
+    m_office->pClass->setOptionalFeatures(
+        m_office.get(),
+        LOK_FEATURE_VIEWID_IN_VISCURSOR_INVALIDATION_CALLBACK);
     char *version = m_office->pClass->getVersionInfo(m_office.get());
     const auto error =
         RuntimeManifest::validateVersion(QByteArray(version ? version : ""));
@@ -3200,7 +3239,8 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
       commandCatalogue(d, ".uno:StyleApply"), &styleError);
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
-              fontFamilies, fontError, paragraphStyles, styleError);
+              fontFamilies, fontError, paragraphStyles, styleError,
+              m_dictionaryAvailable);
   free(version);
   refreshBookmarkCatalogue();
   refreshCommentCatalogue();
@@ -3702,6 +3742,11 @@ void LibreOfficeWorker::close() {
   m_formattingMarksKnown = false;
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
+  m_spellOnlineDeadline->stop();
+  m_spellOnlineTicket = 0;
+  m_spellOnlineKnown = false;
+  m_spellOnlineEnabled = m_spellOnlineTarget = false;
+  m_spellOnlineUndoBefore = m_spellOnlineRedoBefore = -1;
   m_formatPaintbrushStateDeadline->stop();
   m_formatPaintbrushApplyDeadline->stop();
   m_formatPaintbrushTicket = m_formatPaintbrushIntent = 0;
@@ -3838,6 +3883,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:FormatPaintbrush") {
     emit editUnchanged(m_epoch, intent,
                        "Clone Formatting requires the typed state API");
+    return;
+  }
+  if (uno == ".uno:SpellOnline") {
+    emit editUnchanged(m_epoch, intent,
+                       "Automatic spellcheck requires the typed state API");
     return;
   }
   if (uno == ".uno:ChangeCaseToUpper" ||
@@ -4279,6 +4329,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
+      m_spellOnlineTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
@@ -7254,6 +7305,57 @@ void LibreOfficeWorker::finishFormattingMarks(const QString &failure) {
   m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   emit formattingMarksResult(epoch, ticket, target, error);
+}
+void LibreOfficeWorker::setSpellOnline(bool enabled, quint64 epoch,
+                                       quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit spellOnlineResult(epoch, ticket, enabled, error);
+  };
+  if (!m_document || epoch != m_epoch || !ticket || !m_dictionaryAvailable ||
+      !m_spellOnlineKnown || m_spellOnlineTicket) {
+    reject("Automatic spellcheck requires a current native state and an isolated dictionary");
+    return;
+  }
+  if (enabled == m_spellOnlineEnabled) {
+    emit spellOnlineResult(epoch, ticket, enabled, {});
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Automatic spellcheck requires observable document history");
+    return;
+  }
+  m_spellOnlineTicket = ticket;
+  m_spellOnlineTarget = enabled;
+  m_spellOnlineUndoBefore = undoBefore;
+  m_spellOnlineRedoBefore = redoBefore;
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Enable", QJsonObject{{"type", "boolean"}, {"value", enabled}}}})
+                             .toJson(QJsonDocument::Compact);
+  m_spellOnlineDeadline->start(10000);
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:SpellOnline", arguments.constData(), true);
+}
+void LibreOfficeWorker::finishSpellOnline(const QString &failure) {
+  if (!m_spellOnlineTicket)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_spellOnlineTicket;
+  const bool target = m_spellOnlineTarget;
+  QString error = failure;
+  if (error.isEmpty()) {
+    if (!m_spellOnlineKnown || m_spellOnlineEnabled != target)
+      error = "LibreOffice did not confirm automatic spellcheck state";
+    else if (historyCount(false) != m_spellOnlineUndoBefore ||
+             historyCount(true) != m_spellOnlineRedoBefore)
+      error = "Automatic spellcheck unexpectedly changed document history";
+  }
+  m_spellOnlineDeadline->stop();
+  m_spellOnlineTicket = 0;
+  m_spellOnlineTarget = false;
+  m_spellOnlineUndoBefore = m_spellOnlineRedoBefore = -1;
+  emit spellOnlineResult(epoch, ticket, target, error);
 }
 void LibreOfficeWorker::setFormatPaintbrush(bool active, bool persistent,
                                              quint64 epoch, quint64 ticket) {

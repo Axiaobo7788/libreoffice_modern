@@ -360,6 +360,31 @@ for name, readonly in [('language selection.odt', False),
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Automatic spellcheck needs an explicit English document language and a
+# controlled misspelling. The dictionary itself is supplied separately from a
+# pinned LibreOffice dictionaries build; this fixture carries no user text.
+spelling_content = format_content.replace(
+    '</office:automatic-styles>',
+    '<style:style style:name="LMSpellEnglish" style:family="paragraph">'
+    '<style:text-properties fo:language="en" fo:country="US"/>'
+    '</style:style></office:automatic-styles>')
+spelling_content = spelling_content.replace(
+    '<text:p text:style-name="Uniform">Alpha formatting sample.</text:p>'
+    '<text:p text:style-name="Other">Beta formatting sample.</text:p>',
+    '<text:p text:style-name="LMSpellEnglish">qqqspellerror is intentionally misspelled. This sentence contains valid English words.</text:p>'
+    '<text:p text:style-name="LMSpellEnglish">A second controlled English paragraph.</text:p>')
+for name, readonly in [('spelling validation.odt', False),
+                       ('readonly spelling validation.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', spelling_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # A collapsed insertion paragraph followed by explicit outline headings proves
 # Writer's default Table of Contents contract without relying on UI fixtures or
 # user documents. text:outline-level is the ODF source of truth consumed by the

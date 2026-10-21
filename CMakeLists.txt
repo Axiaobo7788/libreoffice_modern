@@ -13,7 +13,7 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network 
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
  document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
@@ -63,6 +63,12 @@ if(BUILD_TESTING)
  target_link_libraries(formatting-tests PRIVATE lm_backend Qt6::Test)
  target_compile_definitions(formatting-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  add_dependencies(formatting-tests lm-lok-worker)
+ qt_add_executable(spelling-tests tests/SpellingTests.cpp)
+ target_link_libraries(spelling-tests PRIVATE lm_backend Qt6::Test)
+ target_compile_definitions(spelling-tests PRIVATE
+   LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests"
+   LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
+ add_dependencies(spelling-tests lm-lok-worker)
  qt_add_executable(input-tests tests/InputTests.cpp)
  target_link_libraries(input-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(accessibility-tests tests/AccessibilityTests.cpp)
@@ -94,6 +100,27 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documen
  add_test(NAME ui-evidence-publisher COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/test-evidence-publisher.py")
  add_test(NAME source-privacy COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/agent/check-source-privacy.py")
  add_test(NAME runtime-manifest-safety COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/runtime/test-runtime-tool.py")
+ add_test(NAME spelling-safety COMMAND spelling-tests spellingSafety dictionaryUnavailableIsFailClosed
+   -o "${LM_TEST_ROOT}/spelling-safety.txt,txt")
+ set_tests_properties(spelling-safety PROPERTIES TIMEOUT 90 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+   LABELS "CAN_PARALLEL;offscreen-private")
+ set(LM_TEST_DICTIONARY_EXTENSION "" CACHE FILEPATH
+   "Pinned LibreOffice English dictionary OXT for the native spelling gate")
+ if(LM_TEST_DICTIONARY_EXTENSION)
+   if(NOT EXISTS "${LM_TEST_DICTIONARY_EXTENSION}")
+     message(FATAL_ERROR "LM_TEST_DICTIONARY_EXTENSION does not exist")
+   endif()
+   add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
+     -o "${LM_TEST_ROOT}/spelling-native.txt,txt")
+   set_tests_properties(spelling-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
+     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+   add_test(NAME spelling-ui-native COMMAND design-lab-tests classicSpellOnlineWorkflow
+     -o "${LM_TEST_ROOT}/spelling-ui-native.txt,txt")
+   set_tests_properties(spelling-ui-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
+     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/spelling-ui;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+     LABELS "offscreen-private")
+ endif()
  add_test(NAME gui-isolation-safety COMMAND gui-isolation-tests -o "${LM_TEST_ROOT}/gui-isolation-safety.txt,txt")
  set_tests_properties(gui-isolation-safety PROPERTIES TIMEOUT 20 LABELS "ime-safety;offscreen-private")
  # Every Wayland GUI validation enters through the test-owned launcher. The
@@ -210,7 +237,7 @@ qt_add_translations(
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})

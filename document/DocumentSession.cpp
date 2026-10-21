@@ -1201,6 +1201,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit formattingMarksFinished(epoch, ticket, target,
                                  m_formattingMarksError);
   });
+  m_spellcheckDeadline = new QTimer(this);
+  m_spellcheckDeadline->setSingleShot(true);
+  connect(m_spellcheckDeadline, &QTimer::timeout, this, [this] {
+    if (!m_spellcheckTicket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_spellcheckTicket;
+    const bool target = m_spellcheckTarget;
+    m_spellcheckTicket = 0;
+    m_spellcheckTarget = false;
+    m_spellcheckBlocked = true;
+    m_spellcheckError =
+        tr("Automatic spellcheck update timed out; reopen before retrying");
+    m_error = m_spellcheckError;
+    emit changed();
+    emit spellcheckFinished(epoch, ticket, target, m_spellcheckError);
+  });
   m_formatPaintbrushDeadline = new QTimer(this);
   m_formatPaintbrushDeadline->setSingleShot(true);
   connect(m_formatPaintbrushDeadline, &QTimer::timeout, this, [this] {
@@ -1239,7 +1256,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, QSize size, int pages, double ms,
                  const QString &version, bool readOnly, const QStringList &fonts,
                  const QString &fontError, const QStringList &styles,
-                 const QString &styleError) {
+                 const QString &styleError, bool dictionaryAvailable) {
             if (epoch != m_epoch)
               return;
             m_ready = true; m_physicalPageCount = pages >= 1 && pages <= 65535 ? pages : 0;
@@ -1247,6 +1264,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_fontCatalogueError = fontError;
             m_paragraphStyles = styles;
             m_styleCatalogueError = styleError;
+            m_spellcheckDictionaryAvailable = dictionaryAvailable;
             ++m_paragraphStyleCatalogueGeneration;
             m_loadReadOnly = readOnly;
             m_readOnly = m_loadReadOnly || m_viewReadOnly;
@@ -1365,6 +1383,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_formattingMarksTarget = false;
             m_formattingMarksBlocked = true;
             m_formattingMarksError = error;
+            const auto spellcheckTicket = m_spellcheckTicket;
+            const bool spellcheckTarget = m_spellcheckTarget;
+            m_spellcheckDeadline->stop();
+            m_spellcheckTicket = 0;
+            m_spellcheckDictionaryAvailable = false;
+            m_spellcheckKnown = false;
+            m_spellcheckEnabled = false;
+            m_spellcheckTarget = false;
+            m_spellcheckBlocked = true;
+            m_spellcheckError = error;
             const auto formatPaintbrushTicket = m_formatPaintbrushTicket;
             const bool formatPaintbrushTarget = m_formatPaintbrushTarget;
             const auto formatPaintbrushIntent =
@@ -1837,6 +1865,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (formattingMarksTicket)
               emit formattingMarksFinished(epoch, formattingMarksTicket,
                                            formattingMarksTarget, error);
+            if (spellcheckTicket)
+              emit spellcheckFinished(epoch, spellcheckTicket,
+                                      spellcheckTarget, error);
             if (formatPaintbrushTicket)
               emit formatPaintbrushStateFinished(
                   epoch, formatPaintbrushTicket, formatPaintbrushTarget,
@@ -4290,6 +4321,34 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit formattingMarksFinished(epoch, ticket, visible, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::spellOnlineResult, this,
+          [this](quint64 epoch, quint64 ticket, bool enabled,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket ||
+                ticket != m_spellcheckTicket ||
+                enabled != m_spellcheckTarget)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((error.isEmpty() && m_ready) || !error.isEmpty());
+            const auto problem = valid
+                ? error
+                : QStringLiteral("Malformed automatic spellcheck result");
+            m_spellcheckDeadline->stop();
+            m_spellcheckTicket = 0;
+            m_spellcheckTarget = false;
+            m_spellcheckError = problem;
+            m_spellcheckBlocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("unexpectedly");
+            if (problem.isEmpty()) {
+              m_spellcheckKnown = true;
+              m_spellcheckEnabled = enabled;
+              invalidate();
+            }
+            m_error = problem;
+            emit changed();
+            emit spellcheckFinished(epoch, ticket, enabled, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::formatPaintbrushStateResult, this,
           [this](quint64 epoch, quint64 ticket, bool active,
                  const QString &error) {
@@ -5130,6 +5189,7 @@ void DocumentSession::resetDocument() {
   m_visibleBytes = 0;
   m_size = {};
   m_caret = {};
+  m_currentWordMisspelled = false;
   m_pageStatus.clear();
   m_wordCountStatus.clear();
   m_languageStatus.clear();
@@ -5217,6 +5277,13 @@ void DocumentSession::resetDocument() {
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksBlocked = false;
   m_formattingMarksError.clear();
+  m_spellcheckDeadline->stop();
+  m_spellcheckTicket = 0;
+  m_spellcheckDictionaryAvailable = false;
+  m_spellcheckKnown = false;
+  m_spellcheckEnabled = m_spellcheckTarget = false;
+  m_spellcheckBlocked = false;
+  m_spellcheckError.clear();
   m_formatPaintbrushDeadline->stop();
   m_formatPaintbrushTicket = m_formatPaintbrushMouseIntent = 0;
   m_formatPaintbrushKnown = m_formatPaintbrushActive =
@@ -5458,7 +5525,7 @@ DocumentSession::commandSemantics(const QString &uno) {
   if (uno == ".uno:Copy")
     return ReadOnly;
   if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable" ||
-      uno == ".uno:GoToEndOfDoc")
+      uno == ".uno:GoToStartOfDoc" || uno == ".uno:GoToEndOfDoc")
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
@@ -6180,6 +6247,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:ControlCodes") {
     m_formattingMarksError = m_error =
         "Use the typed formatting-marks API";
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:SpellOnline") {
+    m_spellcheckError = m_error = tr(
+        "Use the typed automatic spellcheck API");
     emit changed();
     return;
   }
@@ -9779,6 +9852,35 @@ bool DocumentSession::setFormattingMarksVisible(bool visible,
   });
   return true;
 }
+bool DocumentSession::setSpellcheckEnabled(bool enabled,
+                                           quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_spellcheckError = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !spellcheckAvailable())
+    return reject(tr(
+        "Automatic spellcheck requires a current native state and an isolated dictionary"));
+  if (enabled == m_spellcheckEnabled) {
+    m_spellcheckError.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = ++m_nextSpellcheckTicket;
+  m_spellcheckTicket = ticket;
+  m_spellcheckTarget = enabled;
+  m_spellcheckError.clear();
+  m_error.clear();
+  emit changed();
+  m_spellcheckDeadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, enabled, epoch, ticket] {
+    m_engine->setSpellOnline(enabled, epoch, ticket);
+  });
+  return true;
+}
 bool DocumentSession::setFormatPaintbrushActive(bool active, bool persistent,
                                                 quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
@@ -10677,12 +10779,16 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       m_visualEditPending = false;
     }
     auto bytes = payload;
-    if (payload.startsWith('{'))
-      bytes = QJsonDocument::fromJson(payload)
-                  .object()
-                  .value("rectangle")
-                  .toString()
-                  .toUtf8();
+    if (payload.startsWith('{')) {
+      const auto object = QJsonDocument::fromJson(payload).object();
+      bytes = object.value("rectangle").toString().toUtf8();
+      const auto misspelled = object.value("mispelledWord").toString();
+      const bool nextMisspelled = misspelled == "1";
+      if (m_currentWordMisspelled != nextMisspelled) {
+        m_currentWordMisspelled = nextMisspelled;
+        emit changed();
+      }
+    }
     const auto p = bytes.split(',');
     if (p.size() >= 4) {
       const bool wasPageAvailable = pageNavigationAvailable();
@@ -10768,6 +10874,13 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
          payload.mid(i + 1) == "false")) {
       m_formattingMarksKnown = true;
       m_formattingMarksVisible = payload.mid(i + 1) == "true";
+      emit changed();
+    }
+    if (i > 0 && uno == ".uno:SpellOnline" &&
+        (payload.mid(i + 1) == "true" ||
+         payload.mid(i + 1) == "false")) {
+      m_spellcheckKnown = true;
+      m_spellcheckEnabled = payload.mid(i + 1) == "true";
       emit changed();
     }
     if (i > 0 && isImageWrapCommand(uno)) {

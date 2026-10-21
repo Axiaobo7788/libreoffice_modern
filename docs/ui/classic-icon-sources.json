@@ -161,6 +161,16 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_spelling.svg"
     },
     {
+      "uno": ".uno:SpellOnline",
+      "mode": "light",
+      "requested": "cmd/sc_spellonline.svg",
+      "resolved": "cmd/sc_spellonline.svg",
+      "aliases": [],
+      "sha256": "52c2b00d805d36b1334d67d876279c67a19da6515c7593215aee9e1f7178d0cd",
+      "asset": "qml/assets/classic/colibre/light/spellonline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_spellonline.svg"
+    },
+    {
       "uno": ".uno:ControlCodes",
       "mode": "light",
       "requested": "cmd/sc_controlcodes.svg",
@@ -493,6 +503,16 @@
       "sha256": "fdc2bd431e4799739c0b90164b784076e9e5aeef92844becee87c0e724a97c07",
       "asset": "qml/assets/classic/colibre/dark/spellingandgrammardialog.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_spelling.svg"
+    },
+    {
+      "uno": ".uno:SpellOnline",
+      "mode": "dark",
+      "requested": "cmd/sc_spellonline.svg",
+      "resolved": "cmd/sc_spellonline.svg",
+      "aliases": [],
+      "sha256": "11f517b01cd33bd3e4e9f2150aa3198bef9d3b224f99de3bbfd71b59e79dbfd5",
+      "asset": "qml/assets/classic/colibre/dark/spellonline.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_spellonline.svg"
     },
     {
       "uno": ".uno:ControlCodes",

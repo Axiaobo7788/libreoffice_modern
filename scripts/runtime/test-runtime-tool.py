@@ -34,6 +34,33 @@ class ManifestSafety(unittest.TestCase):
         self.assertNotIn('user', runtime.ALLOWED)
         self.assertNotIn('cache', runtime.ALLOWED)
         self.assertNotIn('.lock', runtime.ALLOWED)
+    def test_dictionary_extension_is_pinned_and_copied(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = root/'english.oxt'
+            source.write_bytes(b'controlled dictionary fixture')
+            target_root = root/'runtime'
+            target_root.mkdir()
+            with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                runtime.install_dictionary_extension(source, target_root)
+            expected = runtime.hashlib.sha256(source.read_bytes()).hexdigest()
+            original = runtime.DICTIONARY_SHA256
+            try:
+                runtime.DICTIONARY_SHA256 = expected
+                target = runtime.install_dictionary_extension(source, target_root)
+                self.assertEqual(target, target_root/runtime.DICTIONARY_RELATIVE_PATH)
+                self.assertEqual(target.read_bytes(), source.read_bytes())
+            finally:
+                runtime.DICTIONARY_SHA256 = original
+    def test_dictionary_extension_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = root/'english.oxt'
+            source.write_bytes(b'controlled dictionary fixture')
+            link = root/'linked.oxt'
+            link.symlink_to(source)
+            with self.assertRaisesRegex(ValueError, 'non-symlink'):
+                runtime.install_dictionary_extension(link, root/'runtime')
     def test_complete_package_inventory_and_tampering(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

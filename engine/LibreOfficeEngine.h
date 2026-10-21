@@ -122,6 +122,7 @@ public:
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
+  void setSpellOnline(bool enabled, quint64 epoch, quint64 ticket);
   void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
                            quint64 ticket);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
@@ -242,7 +243,7 @@ signals:
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
               QString version, bool readOnly, QStringList fontFamilies,
               QString fontCatalogueError, QStringList paragraphStyles,
-              QString styleCatalogueError);
+              QString styleCatalogueError, bool dictionaryAvailable);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -419,6 +420,8 @@ signals:
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
                              QString error);
+  void spellOnlineResult(quint64 epoch, quint64 ticket, bool enabled,
+                         QString error);
   void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,
                                    QString error);
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,

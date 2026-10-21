@@ -382,9 +382,13 @@ class DesignLabTests : public QObject {
          ".uno:CharBackColor", ".uno:JustifyPara", ".uno:SetOutline",
          ".uno:DecrementIndent", ".uno:ParaspaceDecrease"});
   }
-  void checkToolbarIcons(const QString &toolbar, const QString &inventory, int expected) {
+  void checkToolbarIcons(const QString &toolbar, const QString &inventory,
+                         int expectedRendered,
+                         int expectedInventory = -1) {
     auto *bar = findItem(toolbar);
     QVERIFY(bar);
+    if (expectedInventory < 0)
+      expectedInventory = expectedRendered;
     const auto mode = theme->property("effectiveDark").toBool() ? "dark" : "light";
     QFile sources(QStringLiteral(LM_QML_DIR "/../docs/ui/") + inventory);
     QVERIFY(sources.open(QIODevice::ReadOnly));
@@ -393,10 +397,17 @@ class DesignLabTests : public QObject {
                                  .value("icons").toArray()) {
       const auto record = value.toObject();
       if (record.value("mode").toString() == mode) {
-        hashes.insert(QFileInfo(record.value("asset").toString()).fileName(),
-                      record.value("sha256").toString());
+        const auto assetPath =
+            QStringLiteral(LM_QML_DIR "/../") +
+            record.value("asset").toString();
+        QFile asset(assetPath);
+        QVERIFY2(asset.open(QIODevice::ReadOnly), qPrintable(assetPath));
+        const auto hash = QString::fromLatin1(QCryptographicHash::hash(
+            asset.readAll(), QCryptographicHash::Sha256).toHex());
+        QCOMPARE(hash, record.value("sha256").toString());
+        hashes.insert(QFileInfo(assetPath).fileName(), hash);
         identities.insert(record.value("uno").toString(),
-                          QFileInfo(record.value("asset").toString()).fileName());
+                          QFileInfo(assetPath).fileName());
       }
     }
     int count = 0;
@@ -436,11 +447,15 @@ class DesignLabTests : public QObject {
       QVERIFY(accessible);
       QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     }
-    QCOMPARE(count, expected);
-    QCOMPARE(hashes.size(), expected);
+    QCOMPARE(count, expectedRendered);
+    QCOMPARE(hashes.size(), expectedInventory);
   }
   void checkStandardIcons() {
-    checkToolbarIcons("classicStandardToolbar", "classic-icon-sources.json", 32);
+    // SpellOnline is an official default-hidden Standard item. Its Colibre
+    // asset remains packaged and provenance-checked while the 32 default
+    // visible entries keep their unchanged official toolbar sequence.
+    checkToolbarIcons("classicStandardToolbar", "classic-icon-sources.json",
+                      32, 33);
   }
   void checkFormattingIcons() {
     checkToolbarIcons("classicFormatToolbar", "classic-format-icon-sources.json", 25);
@@ -6160,6 +6175,155 @@ private slots:
     QTRY_COMPARE(session->formattingMarksVisible(), !initial);
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(!session->dirty());
+  }
+  void classicSpellOnlineWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() +
+        "/UI automatic spellcheck source 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+                        source));
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::spellcheckFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("automatic-spellcheck-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openTools = [&] {
+      pressRenderedButton(findItem("classic-menu-8"));
+      auto *chrome = findItem("classicChrome");
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      QTRY_VERIFY(popup && popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Tools"));
+    };
+    const auto spellEntry = [&] {
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.spellOnline"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.spellOnline");
+    QVERIFY(document && action);
+    QVERIFY(action->uno == ".uno:SpellOnline" &&
+            action->shortcut == "Shift+F7" && action->checkable &&
+            !action->requiresValue);
+    openTools();
+    auto *entry = spellEntry();
+    QVERIFY(entry);
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Auto Spellcheck"));
+
+    if (!session->spellcheckDictionaryAvailable()) {
+      // The general Design Lab suite intentionally has no private dictionary.
+      // Keep the official slot visible, but fail closed before dispatch.
+      QVERIFY(!action->enabled && !session->spellcheckAvailable());
+      QVERIFY(!entry->isEnabled() && accessible->state().disabled);
+      const auto triggerCount = triggered.size();
+      entry->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QCOMPARE(triggered.size(), triggerCount);
+      QVERIFY(!session->dirty());
+      return;
+    }
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->spellcheckKnown() &&
+                                 session->spellcheckAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    const bool initial = session->spellcheckEnabled();
+    QCOMPARE(entry->property("checked").toBool(), initial);
+    QCOMPARE(accessible->state().checked, initial);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    const auto mouseFinished = finished.size();
+    const auto mouseTriggered = triggered.size();
+    capture("classic-automatic-spellcheck-menu");
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinished + 1, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_COMPARE(session->spellcheckEnabled(), !initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(triggered.size(), mouseTriggered + 1);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.spellOnline"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openTools();
+    entry = spellEntry();
+    QVERIFY(entry && entry->isEnabled());
+    QCOMPARE(entry->property("checked").toBool(), !initial);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    const auto keyboardFinished = finished.size();
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), keyboardFinished + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->spellcheckEnabled(), initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    const auto shortcutFinished = finished.size();
+    QTest::keyClick(window, Qt::Key_F7, Qt::ShiftModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), shortcutFinished + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty());
+    QTRY_COMPARE(session->spellcheckEnabled(), !initial);
+    QVERIFY(!session->dirty());
+    capture("classic-automatic-spellcheck-toggled");
+
+    const auto readonly = temporary.path() +
+        "/UI automatic spellcheck readonly 中文.odt";
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("readonly spelling validation.odt"), readonly));
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->spellcheckAvailable() && action->enabled,
+                             10000);
+    openTools();
+    entry = spellEntry();
+    QVERIFY(entry && entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->state().checkable);
+    const auto readonlyFinished = finished.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), readonlyFinished + 1, 12000);
+    QVERIFY(finished.last()[3].toString().isEmpty() && !session->dirty());
+    capture("classic-automatic-spellcheck-readonly");
   }
   void classicFormatPaintbrushEntryWorkflow() {
     configure(0, 1, false, false, "en");

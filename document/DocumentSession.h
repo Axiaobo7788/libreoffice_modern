@@ -182,6 +182,12 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool formattingMarksAvailable READ formattingMarksAvailable NOTIFY changed)
   Q_PROPERTY(bool formattingMarksPending READ formattingMarksPending NOTIFY changed)
   Q_PROPERTY(QString formattingMarksError READ formattingMarksError NOTIFY changed)
+  Q_PROPERTY(bool spellcheckDictionaryAvailable READ spellcheckDictionaryAvailable NOTIFY changed)
+  Q_PROPERTY(bool spellcheckKnown READ spellcheckKnown NOTIFY changed)
+  Q_PROPERTY(bool spellcheckEnabled READ spellcheckEnabled NOTIFY changed)
+  Q_PROPERTY(bool spellcheckAvailable READ spellcheckAvailable NOTIFY changed)
+  Q_PROPERTY(bool spellcheckPending READ spellcheckPending NOTIFY changed)
+  Q_PROPERTY(QString spellcheckError READ spellcheckError NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushKnown READ formatPaintbrushKnown NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushActive READ formatPaintbrushActive NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushAvailable READ formatPaintbrushAvailable NOTIFY changed)
@@ -228,6 +234,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString wordCountStatus READ wordCountStatus NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
+  Q_PROPERTY(bool currentWordMisspelled READ currentWordMisspelled NOTIFY changed)
   Q_PROPERTY(int cacheKiB READ cacheKiB NOTIFY tilesChanged)
   Q_PROPERTY(quint64 revision READ revision NOTIFY invalidated)
   Q_PROPERTY(double openMs READ openMs NOTIFY changed)
@@ -544,6 +551,9 @@ public:
   QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
   QSize documentSize() const { return m_size; }
   QRectF caret() const { return m_caret; }
+  bool currentWordMisspelled() const {
+    return m_ready && m_currentWordMisspelled;
+  }
   int cacheKiB() const {
     qint64 bytes = 0;
     for (const auto &image : m_visibleImages)
@@ -659,6 +669,8 @@ public:
                                             quint64 expectedEpoch);
   Q_INVOKABLE bool setFormattingMarksVisible(bool visible,
                                              quint64 expectedEpoch);
+  Q_INVOKABLE bool setSpellcheckEnabled(bool enabled,
+                                        quint64 expectedEpoch);
   Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
@@ -903,6 +915,25 @@ public:
         !redlineNavigationPending() && !exclusiveDocumentOperationPending();
   }
   QString formattingMarksError() const { return m_formattingMarksError; }
+  bool spellcheckDictionaryAvailable() const {
+    return m_ready && m_spellcheckDictionaryAvailable;
+  }
+  bool spellcheckKnown() const {
+    return m_ready && m_spellcheckDictionaryAvailable && m_spellcheckKnown;
+  }
+  bool spellcheckEnabled() const {
+    return spellcheckKnown() && m_spellcheckEnabled;
+  }
+  bool spellcheckPending() const { return m_spellcheckTicket != 0; }
+  bool spellcheckAvailable() const {
+    return m_ready && m_spellcheckDictionaryAvailable && !m_recoveryRequired &&
+        m_spellcheckKnown && !m_spellcheckBlocked && !spellcheckPending() &&
+        !savePending() && !exportPending() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending();
+  }
+  QString spellcheckError() const { return m_spellcheckError; }
   bool formatPaintbrushKnown() const {
     return m_ready && m_formatPaintbrushKnown;
   }
@@ -924,7 +955,8 @@ public:
   QString formatPaintbrushError() const { return m_formatPaintbrushError; }
   bool reviewOperationPending() const {
     return commentDeletionPending() || redlineDecisionPending() ||
-        trackedChangesVisibilityPending() || formattingMarksPending();
+        trackedChangesVisibilityPending() || formattingMarksPending() ||
+        spellcheckPending();
   }
   bool exclusiveDocumentOperationPending() const {
     return bookmarkNavigationPending() || bookmarkDeletionPending() ||
@@ -1230,6 +1262,8 @@ signals:
                                         bool visible, QString error);
   void formattingMarksFinished(quint64 epoch, quint64 ticket, bool visible,
                                QString error);
+  void spellcheckFinished(quint64 epoch, quint64 ticket, bool enabled,
+                          QString error);
   void formatPaintbrushStateFinished(quint64 epoch, quint64 ticket,
                                      bool active, QString error);
   void formatPaintbrushApplyFinished(quint64 epoch, bool applied,
@@ -1474,6 +1508,15 @@ private:
   bool m_formattingMarksBlocked = false;
   QString m_formattingMarksError;
   QTimer *m_formattingMarksDeadline = nullptr;
+  quint64 m_nextSpellcheckTicket = 0;
+  quint64 m_spellcheckTicket = 0;
+  bool m_spellcheckDictionaryAvailable = false;
+  bool m_spellcheckKnown = false;
+  bool m_spellcheckEnabled = false;
+  bool m_spellcheckTarget = false;
+  bool m_spellcheckBlocked = false;
+  QString m_spellcheckError;
+  QTimer *m_spellcheckDeadline = nullptr;
   quint64 m_nextFormatPaintbrushTicket = 0;
   quint64 m_formatPaintbrushTicket = 0;
   quint64 m_formatPaintbrushMouseIntent = 0;
@@ -1746,6 +1789,7 @@ private:
   quint64 m_paragraphStyleCatalogueGeneration = 0;
   QSize m_size;
   QRectF m_caret;
+  bool m_currentWordMisspelled = false;
   quint64 m_epoch = 0, m_revision = 0;
   double m_openMs = 0, m_readyMs = -1, m_firstTileMs = -1;
   QElapsedTimer m_openClock;

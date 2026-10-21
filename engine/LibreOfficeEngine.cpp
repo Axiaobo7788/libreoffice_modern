@@ -336,6 +336,9 @@ void LibreOfficeEngine::start() {
   env.insert("LM_LO_PROFILE", m_profile->path());
   env.insert("LM_RUNTIME_REQUIRE_MANIFEST",
              m_config.requireManifest ? "1" : "0");
+  env.remove("LM_LO_DICTIONARY_EXTENSION");
+  if (!m_config.dictionaryExtension.isEmpty())
+    env.insert("LM_LO_DICTIONARY_EXTENSION", m_config.dictionaryExtension);
   m_process->setProcessEnvironment(env);
   connect(m_process, &QProcess::started, this,
           [this] { emit processStarted(m_process->processId()); });
@@ -1391,6 +1394,17 @@ void LibreOfficeEngine::setFormattingMarks(bool visible, quint64 epoch,
   send(Message::SetFormattingMarks,
        {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setSpellOnline(bool enabled, quint64 epoch,
+                                       quint64 ticket) {
+  if (epoch != m_epoch) {
+    emit spellOnlineResult(
+        epoch, ticket, enabled,
+        "The document changed before automatic spellcheck was applied");
+    return;
+  }
+  send(Message::SetSpellOnline,
+       {{"enabled", enabled}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::setFormatPaintbrush(bool active, bool persistent,
                                              quint64 epoch, quint64 ticket) {
   if (epoch != m_epoch) {
@@ -1621,7 +1635,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                 p.value("fontFamilies").toStringList(),
                 p.value("fontCatalogueError").toString(),
                 p.value("paragraphStyles").toStringList(),
-                p.value("styleCatalogueError").toString());
+                p.value("styleCatalogueError").toString(),
+                p.value("dictionaryAvailable").toBool());
     break;
   case Message::Failed:
     if (epoch == m_epoch)
@@ -2125,6 +2140,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit formattingMarksResult(epoch, p.value("ticket").toULongLong(),
                                p.value("visible").toBool(),
                                p.value("error").toString());
+    break;
+  case Message::SpellOnlineResult:
+    emit spellOnlineResult(epoch, p.value("ticket").toULongLong(),
+                           p.value("enabled").toBool(),
+                           p.value("error").toString());
     break;
   case Message::FormatPaintbrushStateResult:
     emit formatPaintbrushStateResult(

@@ -17,7 +17,8 @@ int main(int argc, char **argv) {
     lm::RuntimeConfig config{
         qEnvironmentVariable("LM_LO_RUNTIME"),
         qEnvironmentVariable("LM_LO_PROFILE"), false,
-        qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0};
+        qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0,
+        qEnvironmentVariable("LM_LO_DICTIONARY_EXTENSION")};
     auto latest = std::make_shared<std::atomic<quint64>>(0);
     auto pendingOperations = std::make_shared<std::atomic<int>>(0);
     QThread thread;
@@ -46,7 +47,8 @@ int main(int argc, char **argv) {
     QObject::connect(worker, &lm::LibreOfficeWorker::opened, &app,
                      [&](quint64 e, QSize s, int n, double ms, QString version,
                          bool readOnly, QStringList fonts, QString fontError,
-                         QStringList styles, QString styleError) {
+                         QStringList styles, QString styleError,
+                         bool dictionaryAvailable) {
                        send(lm::Message::Opened, e,
                             {{"size", s},
                              {"parts", n},
@@ -56,7 +58,8 @@ int main(int argc, char **argv) {
                              {"fontFamilies", fonts},
                              {"fontCatalogueError", fontError},
                              {"paragraphStyles", styles},
-                             {"styleCatalogueError", styleError}});
+                             {"styleCatalogueError", styleError},
+                             {"dictionaryAvailable", dictionaryAvailable}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
@@ -641,6 +644,13 @@ int main(int argc, char **argv) {
                 {"visible", visible}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::spellOnlineResult, &app,
+        [&](quint64 e, quint64 ticket, bool enabled, const QString &error) {
+          send(lm::Message::SpellOnlineResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"enabled", enabled}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::formatPaintbrushStateResult, &app,
         [&](quint64 e, quint64 ticket, bool active, const QString &error) {
           send(lm::Message::FormatPaintbrushStateResult, e,
@@ -1209,6 +1219,11 @@ int main(int argc, char **argv) {
               case Message::SetFormattingMarks:
                 worker->setFormattingMarks(
                     data.value("visible").toBool(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetSpellOnline:
+                worker->setSpellOnline(
+                    data.value("enabled").toBool(), e,
                     data.value("ticket").toULongLong());
                 break;
               case Message::SetFormatPaintbrush:

@@ -14,6 +14,8 @@ import sys
 SCHEMA = 1
 ALLOWED = ('program', 'share', 'help', 'presets', 'readmes', 'LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt')
 INTERNAL = re.compile(r'(lo\.so(?:\.|$)|^libuno_|^libsofficeapp|^libvclplug_)')
+DICTIONARY_SHA256 = '39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8'
+DICTIONARY_RELATIVE_PATH = Path('share/extensions/lm-english-dictionaries-2025.04.01.oxt')
 
 def sha(path):
     with path.open('rb') as f:
@@ -80,6 +82,25 @@ def copy_file(source, target):
     subprocess.run(['cp', '--reflink=auto', '--preserve=mode,timestamps', str(source), str(target)], check=True)
     return str(target)
 
+def install_dictionary_extension(source, runtime_root):
+    """Copy the pinned official English dictionary into a staged runtime."""
+    if source is None:
+        return None
+    source = Path(source)
+    if source.is_symlink() or not source.is_file():
+        raise ValueError('Dictionary extension must be a regular non-symlink file')
+    size = source.stat().st_size
+    if size <= 0 or size > 8 * 1024 * 1024:
+        raise ValueError('Dictionary extension size is unsafe')
+    if sha(source) != DICTIONARY_SHA256:
+        raise ValueError('Dictionary extension SHA256 mismatch')
+    target = runtime_root / DICTIONARY_RELATIVE_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    copy_file(source, target)
+    if target.is_symlink() or sha(target) != DICTIONARY_SHA256:
+        raise ValueError('Staged dictionary extension verification failed')
+    return target
+
 def application_dependencies(root):
     """Audit packaged application/Qt ELF objects, retaining host dependencies."""
     env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'lib'))
@@ -115,6 +136,7 @@ def stage(args):
             shutil.copytree(p, dest / name, symlinks=True, copy_function=copy_file)
         elif p.is_file():
             copy_file(p, dest / name)
+    install_dictionary_extension(args.dictionary_extension, dest)
     reports, errors = dependencies(dest)
     if errors and not args.allow_unresolved:
         raise ValueError('\n'.join(errors))
@@ -206,7 +228,7 @@ def package(args):
     (dest / 'qt.conf').write_text('[Paths]\nPrefix=.\nLibraries=lib\nPlugins=plugins\nQmlImports=qml\n')
     # app code discovers its bundled runtime. Inherited developer overrides are
     # removed by this entry point; helper also sanitizes dynamic loader env.
-    (dest / 'launch').write_text('#!/bin/sh\nset -eu\napp_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nunset LM_LO_RUNTIME LM_LO_PROFILE LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH\nexport LD_LIBRARY_PATH="$app_dir/lib"\nexport LM_RUNTIME_REQUIRE_MANIFEST=1\nexec "$app_dir/libreoffice-modern" "$@"\n')
+    (dest / 'launch').write_text('#!/bin/sh\nset -eu\napp_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nunset LM_LO_RUNTIME LM_LO_PROFILE LM_LO_DICTIONARY_EXTENSION LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH\nexport LD_LIBRARY_PATH="$app_dir/lib"\nexport LM_RUNTIME_REQUIRE_MANIFEST=1\nexec "$app_dir/libreoffice-modern" "$@"\n')
     (dest / 'launch').chmod(0o755)
     args.dest = dest / 'runtime/libreoffice'
     stage(args)
@@ -244,6 +266,8 @@ def main():
         p.add_argument('--provenance', required=True)
         p.add_argument('--build-configuration')
         p.add_argument('--allow-unresolved', action='store_true', help='Development experiment only: preserve unresolved dependencies in manifest; release remains blocked')
+        p.add_argument('--dictionary-extension', type=Path,
+                       help='Pinned official English dictionary OXT to include in the staged runtime')
         if command == 'package':
             p.add_argument('--build', type=Path, required=True)
     for command in ('verify', 'verify-package'):

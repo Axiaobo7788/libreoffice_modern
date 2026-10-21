@@ -117,6 +117,7 @@ public:
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
+  void setSpellOnline(bool enabled, quint64 epoch, quint64 ticket);
   void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
                            quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -237,7 +238,7 @@ signals:
   void opened(quint64 epoch, QSize size, int parts, double milliseconds,
               QString version, bool readOnly, QStringList fontFamilies,
               QString fontCatalogueError, QStringList paragraphStyles,
-              QString styleCatalogueError);
+              QString styleCatalogueError, bool dictionaryAvailable);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -413,6 +414,8 @@ signals:
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
                              QString error);
+  void spellOnlineResult(quint64 epoch, quint64 ticket, bool enabled,
+                         QString error);
   void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,
                                    QString error);
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
@@ -863,6 +866,14 @@ private:
   int m_formattingMarksUndoBefore = -1;
   int m_formattingMarksRedoBefore = -1;
   QTimer *m_formattingMarksDeadline = nullptr;
+  void finishSpellOnline(const QString &error = {});
+  quint64 m_spellOnlineTicket = 0;
+  bool m_spellOnlineKnown = false;
+  bool m_spellOnlineEnabled = false;
+  bool m_spellOnlineTarget = false;
+  int m_spellOnlineUndoBefore = -1;
+  int m_spellOnlineRedoBefore = -1;
+  QTimer *m_spellOnlineDeadline = nullptr;
   void finishFormatPaintbrushState(const QString &error = {});
   void finishFormatPaintbrushApply(const QString &error = {},
                                    bool deadline = false);
@@ -911,6 +922,7 @@ private:
   std::unique_ptr<QTemporaryFile> m_imageReplacementSnapshot;
   QTimer *m_imageReplacementDeadline = nullptr;
   bool m_documentReadOnly = false;
+  bool m_dictionaryAvailable = false;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;
   QString m_pendingNoteCommand;
