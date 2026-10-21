@@ -194,6 +194,20 @@ class EvidenceTests(unittest.TestCase):
         result = self.check(data, expected='VERIFIED')
         self.assertEqual(result['validationRegistrationHead'], 'b' * 40)
 
+    def test_compact_checkpoint_preserves_validation_maintenance_head(self):
+        data = self.compact_schema()
+        data['validationMaintenanceHead'] = 'd' * 40
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['validationMaintenanceHead'], 'd' * 40)
+
+    def test_compact_checkpoint_rejects_malformed_validation_maintenance_head(self):
+        baseline = self.compact_schema()
+        for value in ('HEAD', '9dcc004', ['d' * 40], 42):
+            with self.subTest(value=value):
+                data = copy.deepcopy(baseline)
+                data['validationMaintenanceHead'] = value
+                self.check(data)
+
     def test_compact_checkpoint_accepts_broad_dpr1_and_targeted_dpr2(self):
         data = self.compact_schema()
         broad = data['results'].pop('dpr2DesignLab')
@@ -952,6 +966,45 @@ class ApplicationIdentityTests(unittest.TestCase):
                         root, source, {'validationRegistrationHead': invalid}, errors), source)
                     self.assertEqual(errors,
                                      ['Verified validation registration is not an exact commit SHA'])
+
+    def test_validation_maintenance_base_accepts_tests_and_watchdog_increase(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
+            (root / 'CMakeLists.txt').write_text(
+                'add_test(NAME suite COMMAND suite-tests)\n'
+                'set_tests_properties(suite PROPERTIES TIMEOUT 180)\n')
+            (root / 'tests').mkdir()
+            (root / 'tests/inventory.cpp').write_text('expected = 31;\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'application'], cwd=root, check=True)
+            source = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'CMakeLists.txt').write_text(
+                '# measured aggregate watchdog\n'
+                'add_test(NAME suite COMMAND suite-tests)\n'
+                'set_tests_properties(suite PROPERTIES TIMEOUT 300)\n')
+            (root / 'tests/inventory.cpp').write_text('expected = 32;\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'validation maintenance'], cwd=root, check=True)
+            maintenance = audit.git(root, 'rev-parse', 'HEAD')
+            (root / 'STATE.md').write_text('checkpoint\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'docs'], cwd=root, check=True)
+            errors = []
+            self.assertEqual(audit.validation_maintenance_base(
+                root, source, {'validationMaintenanceHead': maintenance}, errors), maintenance)
+            self.assertEqual(errors, [])
+
+            (root / 'document.cpp').write_text('product change\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'unsafe maintenance'], cwd=root, check=True)
+            unsafe = audit.git(root, 'rev-parse', 'HEAD')
+            errors = []
+            self.assertEqual(audit.validation_maintenance_base(
+                root, source, {'validationMaintenanceHead': unsafe}, errors), source)
+            self.assertRegex(errors[0], 'outside tests and CMake watchdogs')
 
 
 class SnapshotTests(unittest.TestCase):

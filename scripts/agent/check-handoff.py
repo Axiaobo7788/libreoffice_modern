@@ -440,6 +440,7 @@ def latest_evidence(root, state, source, errors, required):
     known_failure_ids = []
     ctest_degraded = False
     validation_head = None
+    validation_maintenance_head = None
     matches = re.findall(r'^[^\n]*最新验证记录：\s*`([^`\n]+)`', state, re.M)
     if len(matches) != 1:
         if len(matches) > 1:
@@ -487,6 +488,12 @@ def latest_evidence(root, state, source, errors, required):
                  not re.fullmatch(r'[a-f0-9]{40}', validation_head))):
             errors.append('Current evidence validation registration must be an exact commit SHA')
             validation_head = None
+        validation_maintenance_head = data.get('validationMaintenanceHead')
+        if (validation_maintenance_head is not None and
+                (not isinstance(validation_maintenance_head, str) or
+                 not re.fullmatch(r'[a-f0-9]{40}', validation_maintenance_head))):
+            errors.append('Current evidence validation maintenance must be an exact commit SHA')
+            validation_maintenance_head = None
         split_identity = schema_two and 'applicationSource' in data
         known_failures = data.get('knownUnrelatedFailures', [])
         degraded = False
@@ -631,6 +638,7 @@ def latest_evidence(root, state, source, errors, required):
                     'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
                     'knownUnrelatedFailures': ['save-as-picker-selected-file'],
                     'validationRegistrationHead': validation_head,
+                    'validationMaintenanceHead': validation_maintenance_head,
                     'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
         if split_identity:
             strong_gate = data.get('strongGate', {})
@@ -1061,6 +1069,37 @@ def validation_registration_base(root, source, evidence, errors):
     return head
 
 
+def validation_maintenance_base(root, source, evidence, errors):
+    """Accept one evidence-bound commit containing only tests and watchdog increases."""
+    head = evidence.get('validationMaintenanceHead')
+    if not head:
+        return source
+    if not isinstance(head, str) or not re.fullmatch(r'[a-f0-9]{40}', head):
+        errors.append('Verified validation maintenance is not an exact commit SHA')
+        return source
+    if (subprocess.run(['git', 'merge-base', '--is-ancestor', source, head], cwd=root,
+                       capture_output=True).returncode != 0 or
+            subprocess.run(['git', 'merge-base', '--is-ancestor', head, 'HEAD'], cwd=root,
+                           capture_output=True).returncode != 0):
+        errors.append('Verified validation maintenance is not between application source and current HEAD')
+        return source
+    changed = git(root, 'diff', '--name-only', source, head).splitlines()
+    application_changed = application_paths(changed)
+    unsafe = [path for path in application_changed
+              if path != 'CMakeLists.txt' and not path.startswith('tests/')]
+    if ('CMakeLists.txt' not in application_changed or
+            not any(path.startswith('tests/') for path in application_changed) or unsafe):
+        errors.append('Verified validation maintenance contains changes outside tests and CMake watchdogs: ' +
+                      ', '.join(unsafe or application_changed))
+        return source
+    before = git(root, 'show', f'{source}:CMakeLists.txt')
+    after = git(root, 'show', f'{head}:CMakeLists.txt')
+    if not formatting_timeout_only(before, after):
+        errors.append('Verified validation maintenance changes more than registered non-shortening CTest watchdogs/comments')
+        return source
+    return head
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-local-evidence', action='store_true',
@@ -1101,7 +1140,9 @@ def main():
     if not ancestor:
         errors.append('Verified application source is not in current HEAD ancestry')
     evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
-    comparison_source = split_identity_base(ROOT, source, evidence, errors)
+    comparison_source = validation_maintenance_base(ROOT, source, evidence, errors)
+    if comparison_source == source:
+        comparison_source = split_identity_base(ROOT, source, evidence, errors)
     if comparison_source == source:
         comparison_source = validation_registration_base(ROOT, source, evidence, errors)
     changes = git(ROOT, 'diff', '--name-only', comparison_source).splitlines()
