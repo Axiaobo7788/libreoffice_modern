@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `44aecd7d11f09013825e43a43cbfc7f3ad2c2822` |
+| origin/main | `cdb9ee402549d255e118d903b21889ae0a8216f2` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -80,10 +80,22 @@ UndoCount 保持 `0`，没有产生可接受 mutation；两条路径在 document
 25.8-compatible LOK 能在 selected-image identity 下完成真实 transform，并提供精确一条 Undo、readonly、
 save/reopen 与确定 teardown；当前产品不得从官方 VCL handler 推定 tiled LOK 实际可用。
 
-重新比较下一项 0→70 能力后，最高 machine-actionable READY 是图片 accessibility metadata：官方
-`.uno:ObjectTitleDescription` 的 selected-image dialog contract preflight。先验证真实 dialog identity、
-Title/Description/Decorative 当前值与写入、history/readonly/ODF、selection identity 和 teardown；如果当前
-LOK 仍不提供可控 dialog/typed contract，则 PARKED 并切换 workstream。
+图片 accessibility metadata preflight 也已 **PARKED**：官方 `.uno:ObjectTitleDescription` 只在恰好一个
+marked object 上启用，异步 `ObjectTitleDescDialog` 读取并写入 Title、Description、Decorative；当前 public
+LOK 没有等价 typed 参数。受控 Writer 图片已由 graphic-selection callback 精确确认，但命令返回
+`success:false`，没有 `LOK_CALLBACK_JSDIALOG` 或 window id；插图已使文档 dirty，因此回执中的
+`wasModified:true` 不是本命令 mutation 证据。销毁 document 又在同一
+`SwModule::GetRedlineMarkPos -> IsExtraData -> SwViewShell::ImplEndAction -> doc_destroy` 路径 SIGSEGV。
+ignored verification：`.local/image-alt-text-preflight-2026-10-21/verification.json`（SHA256
+`cd535d525e2554c4f3dd0c012c05f1e07844b335dd8de3dd01478c348094186b`）。RESUME WHEN：public
+25.8-compatible LOK 暴露可控官方 dialog 或文档化 object metadata typed API，并通过 selection identity、
+history、readonly、ODF 与确定 teardown；当前产品不得伪造 accessibility metadata 编辑器。
+
+连续三个 selected-image 后继都止于同一 public-LOK/dialog 或 teardown 边界，继续同族 preflight 的边际收益
+已低于新能力。调度现切换到核心 proofreading：下一最高 machine-actionable READY 是把已验证的 test-owned
+English dictionary user-profile registration 变成受控、可回滚、可打包的 helper profile provision，再闭合原
+`Spelling and Grammar` 入口的单次 JSDialog 生命周期。必须使用 app-owned profile/授权词典；不得读取用户
+LibreOffice profile，也不得从 `SpellOnline` boolean state 冒充真实拼写功能。
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 

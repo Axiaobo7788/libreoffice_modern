@@ -2793,3 +2793,23 @@ RotateLeft 和 FlipHorizontal。两条命令都返回 `success:false / wasModifi
 25.8-compatible LOK 在精确 selected-image context 中完成真实 transform，并提供一条可靠 Undo、readonly、
 save/reopen 与确定 teardown。不得从最后点击伪造 current rotation/mirror state，也不得把 VCL handler
 存在扩大为 LOK Feature 可用。
+
+### Format > Image > Alt Text — source/runtime preflight（2026-10-21）
+
+官方 `sw/sdi/swriter.sdi` 将 `.uno:ObjectTitleDescription` 定义为无参数 command。Writer
+`frmsh.cxx` 只在 draw view 恰好有一个 marked object 时创建异步 `ObjectTitleDescDialog`；确认后分别调用
+`SetObjTitle`、`SetObjDescription`、`SetObjDecorative`。25.8.3.2 runtime UI 明确包含
+`object_title_entry`、`desc_entry`、`decorative`、`ok`、`cancel`，这些字段有真实 accessibility 语义，
+不能由 Qt 根据图片文件名或可见文字猜测。
+
+受控 probe 先插入一张 PNG，并通过 `LOK_CALLBACK_GRAPHIC_SELECTION` 的 `isWriterGraphic:true` 确认当前
+精确图片选区。随后 `.uno:ObjectTitleDescription` 返回 `success:false`，没有
+`LOK_CALLBACK_JSDIALOG`，window id 为 `0`，因此无法读取当前值或提交用户编辑。回执中的
+`wasModified:true` 继承自尚未保存的插图，不能当作 Alt Text mutation。销毁 document 随后再次在
+`SwModule::GetRedlineMarkPos -> IsExtraData -> SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。
+
+因此 Alt Text 保持 disabled / **PARKED**。ignored evidence 位于
+`.local/image-alt-text-preflight-2026-10-21/`，verification SHA256 为
+`cd535d525e2554c4f3dd0c012c05f1e07844b335dd8de3dd01478c348094186b`。RESUME WHEN：public
+25.8-compatible LOK 暴露可控的官方 dialog 或文档化 typed object-metadata API，并能证明精确 selection、
+history、readonly、ODF 与确定 teardown。不得用 Qt-only metadata、文件名或 UI fixture 冒充 Writer 功能。
