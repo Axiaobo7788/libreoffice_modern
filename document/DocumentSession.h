@@ -1072,7 +1072,7 @@ public:
   Q_INVOKABLE bool requestSpellingDialog(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool applySpellingSuggestion(
-      const QString &suggestion, quint64 expectedEpoch,
+      const QString &suggestion, int suggestionIndex, quint64 expectedEpoch,
       quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
   bool spellingDialogAvailable() const;
   bool spellingDialogPending() const {

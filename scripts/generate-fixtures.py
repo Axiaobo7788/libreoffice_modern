@@ -385,6 +385,18 @@ for name, readonly in [('spelling validation.odt', False),
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# "teh" has a stable multi-candidate list in the pinned en-US dictionary.
+# This fixture proves that the UI and typed native action select an explicit
+# candidate instead of silently replaying the first suggestion.
+spelling_suggestions_content = spelling_content.replace(
+    'qqqspellerror', 'teh')
+with ZipFile(args.output/'spelling suggestions validation.odt', 'w',
+             ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+               compress_type=ZIP_STORED)
+    z.writestr('content.xml', spelling_suggestions_content)
+    z.writestr('META-INF/manifest.xml', manifest)
+
 # A collapsed insertion paragraph followed by explicit outline headings proves
 # Writer's default Table of Contents contract without relying on UI fixtures or
 # user documents. text:outline-level is the ODF source of truth consumed by the

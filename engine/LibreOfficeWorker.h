@@ -183,7 +183,7 @@ public:
   void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
                              quint64 ticket);
   void applySpellingSuggestion(const QByteArray &identity,
-                               const QString &suggestion,
+                               const QString &suggestion, int suggestionIndex,
                                quint64 contextGeneration, quint64 epoch,
                                quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
@@ -668,6 +668,7 @@ private:
   QVariantMap m_spellingData;
   QByteArray m_spellingExpectedIdentity;
   QString m_spellingExpectedSuggestion;
+  int m_spellingExpectedSuggestionIndex = -1;
   QString m_spellingTitle;
   QString m_spellingLanguage;
   QVariantList m_spellingSuggestions;

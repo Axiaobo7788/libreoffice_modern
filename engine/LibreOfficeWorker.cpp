@@ -1460,7 +1460,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (ticket) {
         queueClose();
       } else if (identity != worker->m_spellingExpectedIdentity ||
-                 worker->m_spellingSuggestions.first().toString() !=
+                 worker->m_spellingExpectedSuggestionIndex < 0 ||
+                 worker->m_spellingExpectedSuggestionIndex >=
+                     worker->m_spellingSuggestions.size() ||
+                 worker->m_spellingSuggestions
+                         .value(worker->m_spellingExpectedSuggestionIndex)
+                         .toString() !=
                      worker->m_spellingExpectedSuggestion) {
         worker->m_spellingResponseSent = false;
         queueFailure(
@@ -1474,6 +1479,19 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->m_spellingIntent != intent ||
                 worker->m_spellingWindowId != windowId || !worker->m_document)
               return;
+            if (worker->m_spellingExpectedSuggestionIndex > 0) {
+              // LibreOffice 25.8.3.2 vcl/jsdialog/executor.cxx defines
+              // treeview "select" data as the absolute row index.
+              const auto select = QJsonDocument(QJsonObject{
+                  {"id", QStringLiteral("suggestionslb")},
+                  {"type", QStringLiteral("treeview")},
+                  {"cmd", QStringLiteral("select")},
+                  {"data", QString::number(
+                               worker->m_spellingExpectedSuggestionIndex)}})
+                                      .toJson(QJsonDocument::Compact);
+              worker->m_document->pClass->sendDialogEvent(
+                  worker->m_document.get(), windowId, select.constData());
+            }
             const QByteArray change =
                 R"({"id":"change","type":"pushbutton","cmd":"click","data":""})";
             worker->m_spellingMutationStarted = true;
@@ -3720,6 +3738,7 @@ void LibreOfficeWorker::close() {
   m_spellingData.clear();
   m_spellingExpectedIdentity.clear();
   m_spellingExpectedSuggestion.clear();
+  m_spellingExpectedSuggestionIndex = -1;
   m_spellingTitle.clear();
   m_spellingLanguage.clear();
   m_spellingSuggestions.clear();
@@ -9159,7 +9178,7 @@ void LibreOfficeWorker::requestSpellingDialog(
   beginSpellingDialog();
 }
 void LibreOfficeWorker::applySpellingSuggestion(
-    const QByteArray &identity, const QString &suggestion,
+    const QByteArray &identity, const QString &suggestion, int suggestionIndex,
     quint64 contextGeneration, quint64 epoch, quint64 intent) {
   const auto reject = [&](const QString &error) {
     emit editUnchanged(epoch, intent, "Spelling rejected before mutation");
@@ -9171,6 +9190,7 @@ void LibreOfficeWorker::applySpellingSuggestion(
       m_spellingIntent || identity.size() !=
           QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
       suggestion.isEmpty() || suggestion.size() > 512 ||
+      suggestionIndex < 0 || suggestionIndex >= 256 ||
       bookmarkNavigationConflictPending() ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
     reject("Spelling requires a current prepared writable document");
@@ -9188,6 +9208,7 @@ void LibreOfficeWorker::applySpellingSuggestion(
   m_spellingRedoBefore = redoBefore;
   m_spellingExpectedIdentity = identity;
   m_spellingExpectedSuggestion = suggestion;
+  m_spellingExpectedSuggestionIndex = suggestionIndex;
   m_spellingMutationStarted = false;
   m_spellingDeadline->start(20000);
   beginSpellingDialog();
@@ -9262,6 +9283,7 @@ void LibreOfficeWorker::finishSpellingDialog(const QString &failure) {
   m_spellingData.clear();
   m_spellingExpectedIdentity.clear();
   m_spellingExpectedSuggestion.clear();
+  m_spellingExpectedSuggestionIndex = -1;
   m_spellingTitle.clear();
   m_spellingLanguage.clear();
   m_spellingSuggestions.clear();

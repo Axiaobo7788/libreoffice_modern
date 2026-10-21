@@ -6393,9 +6393,11 @@ private slots:
         "/UI spelling correction keyboard.odt";
     const auto readonly = temporary.path() +
         "/UI spelling correction readonly.odt";
-    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("spelling suggestions validation.odt"),
                         source));
-    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"),
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("spelling suggestions validation.odt"),
                         pristine));
     QVERIFY(QFile::copy(
         fixtureDir.filePath("readonly spelling validation.odt"), readonly));
@@ -6470,24 +6472,42 @@ private slots:
     auto *dialog = window->findChild<QObject *>("spellingDialog");
     auto *change = findItem("spellingChange");
     auto *close = findItem("spellingClose");
-    auto *suggestion = findItem("spellingSuggestion");
+    auto *suggestions = findItem("spellingSuggestions");
     auto *sentence = findItem("spellingErrorSentence");
-    QVERIFY(dialog && change && close && suggestion && sentence);
+    QVERIFY(dialog && change && close && suggestions && sentence);
     QTRY_VERIFY(dialog->property("visible").toBool());
-    QTRY_VERIFY(change->hasActiveFocus());
-    QCOMPARE(suggestion->property("text").toString(),
-             QString("propeller"));
+    QTRY_VERIFY(suggestions->hasActiveFocus());
+    QVERIFY(suggestions->property("count").toInt() > 1);
+    QCOMPARE(suggestions->property("currentIndex").toInt(), 0);
+    QCOMPARE(dialog->property("suggestion").toString(), QString("the"));
     QVERIFY(sentence->property("source").toString().startsWith(
         QStringLiteral("data:image/png;base64,")));
-    accessible = QAccessible::queryAccessibleInterface(change);
+    accessible = QAccessible::queryAccessibleInterface(suggestions);
     QVERIFY(accessible && accessible->state().focused &&
-            !accessible->state().disabled);
-    QVERIFY(accessible->text(QAccessible::Name).contains("propeller"));
+            accessible->text(QAccessible::Name) ==
+                QString("Suggested corrections"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(suggestions)
+                     ->text(QAccessible::Name),
+                 QString("建议的更正"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(suggestions)
+                     ->text(QAccessible::Name),
+                 QString("Suggested corrections"));
     accessible = QAccessible::queryAccessibleInterface(sentence);
     QVERIFY(accessible &&
             accessible->text(QAccessible::Name) ==
                 QString("Sentence containing the spelling error"));
     capture("classic-spelling-dialog");
+    QTest::keyClick(window, Qt::Key_Down);
+    QCOMPARE(suggestions->property("currentIndex").toInt(), 1);
+    QCOMPARE(dialog->property("suggestion").toString(), QString("eh"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(change->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(change);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled &&
+            accessible->text(QAccessible::Name).contains("eh"));
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 20000);
     QVERIFY2(applied.last()[3].toBool(),
@@ -6514,7 +6534,12 @@ private slots:
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
-    QTRY_VERIFY(change->hasActiveFocus());
+    QTRY_VERIFY(suggestions->hasActiveFocus());
+    auto *secondSuggestion = findItem("spellingSuggestion-1");
+    QVERIFY(secondSuggestion && secondSuggestion->isVisible());
+    pressRenderedButton(secondSuggestion);
+    QCOMPARE(suggestions->property("currentIndex").toInt(), 1);
+    QCOMPARE(dialog->property("suggestion").toString(), QString("eh"));
     close->forceActiveFocus();
     accessible = QAccessible::queryAccessibleInterface(close);
     QVERIFY(accessible && accessible->state().focused &&

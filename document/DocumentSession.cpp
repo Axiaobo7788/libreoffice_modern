@@ -7890,7 +7890,7 @@ bool DocumentSession::requestSpellingDialog(
   return true;
 }
 bool DocumentSession::applySpellingSuggestion(
-    const QString &suggestion, quint64 expectedEpoch,
+    const QString &suggestion, int suggestionIndex, quint64 expectedEpoch,
     quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_spellingDialogError = m_error = reason;
@@ -7906,7 +7906,8 @@ bool DocumentSession::applySpellingSuggestion(
       expectedPreparationTicket != m_preparedSpellingDialogTicket ||
       expectedContextGeneration !=
           m_preparedSpellingDialogContextGeneration ||
-      suggestions.isEmpty() || suggestions.first().toString() != suggestion ||
+      suggestionIndex < 0 || suggestionIndex >= suggestions.size() ||
+      suggestions.value(suggestionIndex).toString() != suggestion ||
       m_preparedSpellingDialogData.value("identity").toByteArray().size() !=
           QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
       !spellingDialogAvailable())
@@ -7963,9 +7964,11 @@ bool DocumentSession::applySpellingSuggestion(
   }
   m_spellingDialogDeadline->start(25000);
   QMetaObject::invokeMethod(
-      m_engine, [this, identity, suggestion, generation, epoch, intent] {
-        m_engine->applySpellingSuggestion(identity, suggestion, generation,
-                                          epoch, intent);
+      m_engine, [this, identity, suggestion, suggestionIndex, generation,
+                 epoch, intent] {
+        m_engine->applySpellingSuggestion(identity, suggestion,
+                                          suggestionIndex, generation, epoch,
+                                          intent);
       });
   return true;
 }

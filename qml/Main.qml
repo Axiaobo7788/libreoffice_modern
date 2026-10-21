@@ -2876,20 +2876,36 @@ LmApplicationWindow {
         property bool waiting: false
         property var data: ({})
         property string problem: ""
+        readonly property int suggestionIndex: spellingSuggestions.currentIndex
         readonly property string suggestion:
-                data.suggestions && data.suggestions.length > 0
-                ? data.suggestions[0] : ""
+                data.suggestions && suggestionIndex >= 0
+                && suggestionIndex < data.suggestions.length
+                ? data.suggestions[suggestionIndex] : ""
         title: data.title || qsTr("Spelling")
         width: Math.min(620, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: spellingChange.forceActiveFocus()
+        onDataChanged: spellingSuggestions.currentIndex =
+                data.suggestions && data.suggestions.length > 0 ? 0 : -1
+        onOpened: {
+            spellingSuggestions.currentIndex =
+                    data.suggestions && data.suggestions.length > 0 ? 0 : -1
+            spellingSuggestions.forceActiveFocus()
+        }
         onClosed: {
             waiting = false
             preparationTicket = 0
             data = ({})
             problem = ""
             root.restoreSaveAsFocus()
+        }
+        function chooseSuggestion(index) {
+            if (!data.suggestions || index < 0
+                    || index >= data.suggestions.length)
+                return
+            spellingSuggestions.currentIndex = index
+            spellingSuggestions.positionViewAtIndex(index, ListView.Contain)
+            spellingSuggestions.forceActiveFocus()
         }
         ColumnLayout {
             width: parent.width
@@ -2919,19 +2935,94 @@ LmApplicationWindow {
                 }
             }
             Text {
-                text: qsTr("Suggested correction")
+                text: qsTr("Suggested corrections")
                 color: LmTheme.muted
                 font.bold: true
                 Accessible.name: text
             }
-            Text {
-                objectName: "spellingSuggestion"
+            Rectangle {
                 Layout.fillWidth: true
-                text: spellingPopup.suggestion
-                color: LmTheme.text
-                font.pixelSize: LmTheme.headingSize
-                elide: Text.ElideRight
-                Accessible.name: qsTr("Suggested correction: %1").arg(text)
+                Layout.preferredHeight: Math.min(150, Math.max(
+                    LmTheme.controlHeight,
+                    spellingSuggestions.count * LmTheme.controlHeight))
+                color: LmTheme.surface
+                border.color: spellingSuggestions.activeFocus
+                              ? LmTheme.accent : LmTheme.border
+                border.width: spellingSuggestions.activeFocus
+                              ? LmTheme.focusWidth : 1
+                radius: LmTheme.radius
+                ListView {
+                    id: spellingSuggestions
+                    objectName: "spellingSuggestions"
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    clip: true
+                    model: spellingPopup.data.suggestions || []
+                    currentIndex: -1
+                    activeFocusOnTab: count > 0
+                    KeyNavigation.backtab: spellingClose
+                    KeyNavigation.tab: spellingChange
+                    Accessible.role: Accessible.List
+                    Accessible.name: qsTr("Suggested corrections")
+                    Accessible.description: qsTr("Choose a spelling suggestion")
+                    Keys.priority: Keys.BeforeItem
+                    delegate: LmButton {
+                        required property string modelData
+                        required property int index
+                        objectName: "spellingSuggestion-" + index
+                        width: ListView.view.width
+                        text: modelData
+                        checkable: true
+                        checked: spellingSuggestions.currentIndex === index
+                        enabled: !spellingPopup.waiting
+                        Accessible.name: modelData
+                        Accessible.description: qsTr("Select this spelling suggestion")
+                        Keys.priority: Keys.BeforeItem
+                        Keys.onTabPressed: function(event) {
+                            if (event.modifiers & Qt.ShiftModifier)
+                                spellingClose.forceActiveFocus()
+                            else
+                                spellingChange.forceActiveFocus()
+                            event.accepted = true
+                        }
+                        Keys.onBacktabPressed: function(event) {
+                            spellingClose.forceActiveFocus()
+                            event.accepted = true
+                        }
+                        onClicked: spellingPopup.chooseSuggestion(index)
+                    }
+                    Keys.onUpPressed: function(event) {
+                        spellingPopup.chooseSuggestion(
+                                    Math.max(0, currentIndex - 1))
+                        event.accepted = true
+                    }
+                    Keys.onDownPressed: function(event) {
+                        spellingPopup.chooseSuggestion(
+                                    Math.min(count - 1, currentIndex + 1))
+                        event.accepted = true
+                    }
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            spellingClose.forceActiveFocus()
+                        else
+                            spellingChange.forceActiveFocus()
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: function(event) {
+                        spellingClose.forceActiveFocus()
+                        event.accepted = true
+                    }
+                    Keys.onPressed: function(event) {
+                        if (event.key === Qt.Key_Home) {
+                            spellingPopup.chooseSuggestion(0)
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_End) {
+                            spellingPopup.chooseSuggestion(count - 1)
+                            event.accepted = true
+                        }
+                    }
+                    ScrollBar.vertical: ScrollBar {}
+                }
             }
             Text {
                 Layout.fillWidth: true
@@ -2951,14 +3042,18 @@ LmApplicationWindow {
                     enabled: !spellingPopup.waiting
                              && !documentSession.readOnly
                              && spellingPopup.preparationTicket > 0
+                             && spellingPopup.suggestionIndex >= 0
                              && spellingPopup.suggestion !== ""
                     Accessible.name: text + ": " + spellingPopup.suggestion
                     Accessible.description: qsTr("Replace the current misspelled word with the verified native suggestion")
+                    KeyNavigation.tab: spellingClose
+                    KeyNavigation.backtab: spellingSuggestions
                     onClicked: {
                         spellingPopup.problem = ""
                         spellingPopup.waiting =
                                 documentSession.applySpellingSuggestion(
                                     spellingPopup.suggestion,
+                                    spellingPopup.suggestionIndex,
                                     spellingPopup.requestEpoch,
                                     spellingPopup.requestContextGeneration,
                                     spellingPopup.preparationTicket)
@@ -2973,7 +3068,7 @@ LmApplicationWindow {
                     text: spellingPopup.data.closeLabel || qsTr("Close")
                     enabled: !spellingPopup.waiting
                     Accessible.name: text
-                    KeyNavigation.tab: spellingChange
+                    KeyNavigation.tab: spellingSuggestions
                     KeyNavigation.backtab: spellingChange
                     onClicked: spellingPopup.close()
                 }

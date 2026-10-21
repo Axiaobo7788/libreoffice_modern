@@ -190,7 +190,7 @@ public:
   void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
                              quint64 ticket);
   void applySpellingSuggestion(const QByteArray &identity,
-                               const QString &suggestion,
+                               const QString &suggestion, int suggestionIndex,
                                quint64 contextGeneration, quint64 epoch,
                                quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,

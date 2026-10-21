@@ -827,12 +827,13 @@ void LibreOfficeEngine::requestSpellingDialog(quint64 contextGeneration,
         {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::applySpellingSuggestion(
-    const QByteArray &identity, const QString &suggestion,
+    const QByteArray &identity, const QString &suggestion, int suggestionIndex,
     quint64 contextGeneration, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch || !contextGeneration || !intent ||
       identity.size() !=
           QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
-      suggestion.isEmpty() || suggestion.size() > 512) {
+      suggestion.isEmpty() || suggestion.size() > 512 ||
+      suggestionIndex < 0 || suggestionIndex >= 256) {
     emit editUnchanged(epoch, intent,
                        "Spelling rejected before mutation");
     emit spellingSuggestionResult(
@@ -842,6 +843,7 @@ void LibreOfficeEngine::applySpellingSuggestion(
   }
   send(Message::ApplySpellingSuggestion,
        {{"identity", identity}, {"suggestion", suggestion},
+        {"suggestionIndex", suggestionIndex},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }

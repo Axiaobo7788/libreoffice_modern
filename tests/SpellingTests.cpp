@@ -282,7 +282,17 @@ private slots:
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto owned = work.path() + "/spelling correction 中文.odt";
     const auto readonly = work.path() + "/readonly spelling correction.odt";
+    const auto secondSuggestion =
+        work.path() + "/spelling second suggestion.odt";
+    const auto lastSuggestion =
+        work.path() + "/spelling last suggestion.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), owned));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("spelling suggestions validation.odt"),
+        secondSuggestion));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("spelling suggestions validation.odt"),
+        lastSuggestion));
     QVERIFY(QFile::copy(
         fixtureDir.filePath("readonly spelling validation.odt"), readonly));
     const auto readonlyOriginal = bytes(readonly);
@@ -348,16 +358,19 @@ private slots:
             !commands.get("edit.redo")->enabled);
 
     QVERIFY(!session.applySpellingSuggestion(
-        QStringLiteral("not the prepared suggestion"), epoch,
+        QStringLiteral("not the prepared suggestion"), 0, epoch,
         preparedGeneration,
         ticket));
     QVERIFY(!session.applySpellingSuggestion(
-        suggestions.first().toString(), epoch, preparedGeneration,
+        suggestions.first().toString(), 0, epoch, preparedGeneration,
         ticket + 1));
+    QVERIFY(!session.applySpellingSuggestion(
+        suggestions.first().toString(), 1, epoch, preparedGeneration,
+        ticket));
     QVERIFY(!session.dirty());
 
     QVERIFY2(session.applySpellingSuggestion(suggestions.first().toString(),
-                                              epoch, preparedGeneration,
+                                              0, epoch, preparedGeneration,
                                               ticket),
              qPrintable(QStringLiteral("%1 (expected generation %2, current %3)")
                             .arg(session.spellingDialogError())
@@ -401,6 +414,65 @@ private slots:
     barrier(session);
     QVERIFY(!session.dirty() && !session.recoveryRequired());
 
+    const QList<QVariantMap> candidateCases{
+        {{"path", secondSuggestion}, {"index", 1}, {"expected", "eh"}},
+        {{"path", lastSuggestion}, {"index", 11}, {"expected", "Xen"}}};
+    for (const auto &candidateCase : candidateCases) {
+      const auto candidatePath = candidateCase.value("path").toString();
+      const auto candidateIndex = candidateCase.value("index").toInt();
+      const auto expected = candidateCase.value("expected").toString();
+      session.open(QUrl::fromLocalFile(candidatePath), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 20000);
+      barrier(session);
+      QTRY_VERIFY_WITH_TIMEOUT(session.spellingDialogAvailable(), 10000);
+      const auto candidateEpoch = session.documentEpoch();
+      const auto preparedBefore = prepared.size();
+      const auto appliedBefore = applied.size();
+      QVERIFY(session.requestSpellingDialog(
+          candidateEpoch, session.textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), preparedBefore + 1, 20000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      const auto candidateGeneration = prepared.last()[1].toULongLong();
+      const auto candidateTicket = prepared.last()[2].toULongLong();
+      const auto candidateData = prepared.last()[3].toMap();
+      const auto candidateSuggestions =
+          candidateData.value("suggestions").toList();
+      QVERIFY(candidateSuggestions.size() > candidateIndex);
+      QCOMPARE(candidateSuggestions.value(candidateIndex).toString(),
+               expected);
+      QVERIFY(!session.applySpellingSuggestion(
+          expected, candidateIndex == 1 ? 11 : 1, candidateEpoch,
+          candidateGeneration, candidateTicket));
+      QVERIFY(!session.dirty());
+      QVERIFY2(session.applySpellingSuggestion(
+                   expected, candidateIndex, candidateEpoch,
+                   candidateGeneration, candidateTicket),
+               qPrintable(session.spellingDialogError()));
+      QTRY_COMPARE_WITH_TIMEOUT(applied.size(), appliedBefore + 1, 20000);
+      QVERIFY2(applied.last()[3].toBool(),
+               qPrintable(applied.last()[4].toString()));
+      QVERIFY(session.dirty() && !session.dirtyStateUnknown() &&
+              !session.recoveryRequired());
+      QSignalSpy candidateSaved(&session, &lm::DocumentSession::saved);
+      session.save();
+      QTRY_COMPARE_WITH_TIMEOUT(candidateSaved.size(), 1, 10000);
+      QVERIFY(candidateSaved.last()[0].toBool() && !session.dirty());
+      QProcess candidateOracle;
+      candidateOracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_spelling_correction.py"),
+           candidatePath, QStringLiteral("teh"), expected});
+      QVERIFY(candidateOracle.waitForFinished(10000));
+      QVERIFY2(candidateOracle.exitStatus() == QProcess::NormalExit &&
+                   candidateOracle.exitCode() == 0,
+               candidateOracle.readAllStandardError().constData());
+      session.open(QUrl::fromLocalFile(candidatePath), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 20000);
+      barrier(session);
+      QVERIFY(!session.dirty() && !session.recoveryRequired());
+    }
+
     session.open(QUrl::fromLocalFile(readonly));
     QTRY_VERIFY_WITH_TIMEOUT(session.ready() && session.readOnly(), 20000);
     barrier(session);
@@ -412,7 +484,7 @@ private slots:
     QVERIFY(!session.requestSpellingDialog(readOnlyEpoch,
                                            readOnlyGeneration));
     QVERIFY(!session.applySpellingSuggestion(
-        QStringLiteral("propeller"),
+        QStringLiteral("propeller"), 0,
         readOnlyEpoch, readOnlyGeneration,
         ticket));
     QVERIFY(!session.dirty() && !session.recoveryRequired());
@@ -440,7 +512,7 @@ private slots:
     const auto crashData = prepared.last()[3].toMap();
     QVERIFY(session.applySpellingSuggestion(
         crashData.value("suggestions").toList().first().toString(),
-        crashEpoch, prepared.last()[1].toULongLong(),
+        0, crashEpoch, prepared.last()[1].toULongLong(),
         prepared.last()[2].toULongLong()));
     QVERIFY(::kill(crashPid, SIGKILL) == 0);
     resume.dismiss();

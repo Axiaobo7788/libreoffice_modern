@@ -1012,6 +1012,7 @@ int main(int argc, char **argv) {
                 worker->applySpellingSuggestion(
                     data.value("identity").toByteArray(),
                     data.value("suggestion").toString(),
+                    data.value("suggestionIndex").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
