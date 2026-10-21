@@ -53,7 +53,7 @@ JSDialog lifecycle/action 切片。该对话框仍 **DEFERRED**，不由 Automat
 
 ## 近期产品 checkpoint — Selected-image Replace Image bounded PNG v1
 
-最新验证应用 source：`9764dc07a961558f985d48aec1ee88918192964a`。状态为 **VERIFIED WITH KNOWN
+历史验证应用 source：`9764dc07a961558f985d48aec1ee88918192964a`。状态为 **VERIFIED WITH KNOWN
 UNRELATED FAILURE**。Qt 在官方 `Format > Image` order 3 的 `.uno:ChangePicture` / Replace Image
 位置接入 `writer.replaceImage`。该 UNO 只作为官方 Classic UI identity；真实 mutation 使用经过 native
 selected-frame 实验确认的 typed transport，在 helper 内部向 `.uno:InsertGraphic` 发送私有 PNG snapshot
