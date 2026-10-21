@@ -1614,6 +1614,29 @@ dialog parity 仍为 **PARTIAL / DEFERRED**。历史负证据继续保留：初�
 failure 均未被后续 PASS 覆盖。ignored evidence 位于 `.local/spelling-dialog-feature/`；Feature 强门禁结论以
 STATE 的 exact-source 记录为准。
 
+### Thesaurus current-word replacement — bounded English v1（2026-10-22）
+
+source `0468ed917c1c5069b0ac66af15609e5d71e0d0d3` 保留官方 Tools 菜单
+`.uno:ThesaurusDialog` 与 Ctrl+F7 identity，并只通过 typed `requestThesaurus` /
+`applyThesaurusReplacement` API 操作。worker 打开 pinned 25.8.3.2 的真实 native Thesaurus dialog，
+读取 current word、native labels、relation 标题与候选行，形成 SHA256 snapshot identity 后确定关闭；
+应用时重新打开并核对同一 snapshot、精确 candidate index 和文字，只允许 native replace action。
+通用 UNO 路径在 session/helper 两层拒绝，receipt 也不能替代 native history 与 ODF 结果。
+
+词典使用 LibreOffice dictionaries exact commit `60e2852`，固定 OXT SHA256
+`62590e3683064ac8605c9b89a1fabd2f6ff8654feafea16f1e25bbf595da3769`，包含 pinned MyThes
+所需的生成 index，只安装到 helper-owned profile。真实 current-word replacement、候选边界与错误
+index+文字拒绝、Undo/Redo、dirty、save/reopen、readonly、context/epoch/ticket、late result、helper
+restart 及独立 ODF oracle 均已验证；Classic mouse、menu keyboard、Ctrl+F7、列表键盘、focus、
+Accessible 与运行时 en/zh_CN 切换通过。DPR1/DPR2 完整 Design Lab 各 183/184，唯一失败均为长期
+`PARKED/HUMAN` 的 Save As picker。
+
+当前 v1 明确拒绝真实 text selection；它不从 visible text、font catalogue 或 dialog label 推断
+selection identity。selected-text / mixed / cross-paragraph replacement、连续会话、多 locale、个人词典和
+完整 VCL pixel parity 保持 **PARTIAL / DEFERRED**。初次缺失 MyThes index、强门禁陈旧 shortcut 数量及
+聚合 watchdog 失败均保留为 negative evidence。ignored evidence：
+`.local/thesaurus-feature-20261022/verification.json`。
+
 ### New Writer workflow — bounded v1（2026-10-15）
 
 产品 source `649482f1096eeb40da51b33ea2033a55157cc89c` 将官方 Standard / File > New 的

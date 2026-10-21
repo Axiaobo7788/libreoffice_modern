@@ -20,43 +20,45 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Spelling and Grammar selectable-correction bounded English v1
+## 最新产品 checkpoint — Thesaurus bounded English current-word v1
 
-最新验证应用 source：`859b141ff794eae118462b42b8f36d8e4e8f65bf`；基础单次更正产品 commit 为
-`8432793642f358380b1f541dd248717335eb39ea`，`74547025b068eb884530f47008162be12939bf9e`
-进一步闭合任意当前 native suggestion 的选择。状态 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留官方
-Tools / Standard 的 `.uno:SpellingAndGrammarDialog` 与 F7 identity，
-通过 typed Session/engine/worker API 打开真实 native `SpellingDialog`、读取 language、第一条 suggestion、
-native labels 和 `errorsentence` PNG，并在确定关闭后以 SHA256 snapshot identity 约束下一次 apply。worker
-重新打开并核对同一 snapshot、精确 suggestion index 与文字，只允许 native `change` action 应用用户选中的
-同一 suggestion；raw UNO 继续在 session/helper 双层拒绝。
+最新验证应用 source：`0468ed917c1c5069b0ac66af15609e5d71e0d0d3`；只同步测试库存与有依据的
+聚合 watchdog、未改变产品 deadline 的 validation maintenance HEAD：
+`94871d5cf468a70e81d45f6726da1017cfc42d20`。状态 **VERIFIED WITH KNOWN
+QUALIFICATION**。Qt 保留官方 Tools 菜单 `.uno:ThesaurusDialog` 与 Ctrl+F7 identity，
+通过 typed Session/engine/worker API 打开真实 native Thesaurus dialog，读取原词、native labels、
+关系标题和候选行，形成 SHA256 snapshot identity 后确定关闭；应用时重新打开并核对同一 snapshot、
+精确候选 index 与文字，只允许 native replace action 修改当前词。raw UNO 继续在 session/helper 双层拒绝。
 
-真实 `en-US` 受控文档已覆盖 initial snapshot、首项/中间项/末项、错误 index+文字组合拒绝、selection/context
-invalidation、epoch/ticket/single-flight、stale/late result、readonly、helper SIGKILL/restart、精确 Undo `+1` /
-Redo `0`、dirty、save/reopen 和独立 ODF oracle。原 Classic Tools mouse、menu keyboard、F7、列表键盘选择、
-focus 与 Accessible workflow 均通过，并验证已打开列表的 en/zh_CN 热切换。DPR1/DPR2 受影响 UI 各
-**7/7**；完整 Writer Formatting **152/152**。本次注册 strong gate 因网络/会话中断没有形成单一完整
-CTest PASS：完整 Design Lab **182/183** 只保留长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready
-`selectedFile`，其余续跑套件均通过；Foundation 首轮在 240 秒聚合 watchdog 被外层终止，随后在
-test-owned bus/KWin/Fcitx 下 **27/27 PASS**（229.576s standalone、225.37s registered），宿主 Fcitx
-service/PID/current IM 前后不变。
+受控 `en-US` 当前词已经覆盖第一／中间／末尾页边界中的代表性候选、错误 index+文字拒绝、
+selection/context invalidation、epoch/ticket/single-flight、stale/late result、readonly、helper
+SIGKILL/restart、精确 Undo `+1` / Redo `0`、dirty、save/reopen 及独立 ODF oracle。原 Classic Tools
+mouse、menu keyboard、Ctrl+F7、列表键盘选择、focus、Accessible 和运行时 en/zh_CN 切换均通过。
+当前 v1 明确拒绝真实 text selection；在官方 same-paragraph selection identity 契约可验证前，不从可见
+文本或 font catalogue 猜 selection。
 
-当前 v1 只支持受控 English dictionary、一次 snapshot 中选择任意 native suggestion 和一次更正。Ignore /
-Change All、同一会话连续多错误、多 locale / personal dictionary 与完整 VCL parity 继续 **PARTIAL /
-DEFERRED**；这些 70→95 边界不自动阻止新的 0→70 proofreading 能力。初始 callback race、盲目二次
-dispatch 的 Core crash、readonly native timeout、context generation 自失效和首轮 UI failure 均保留为
-negative evidence。最新验证记录：
-`.local/spelling-dialog-feature/verification.json`。
+运行身份是 LibreOfficeDev 25.8.3.2.0 / Core `f48bd21`；词典来自 LibreOffice dictionaries
+`60e2852`，固定 OXT SHA256 `62590e3683064ac8605c9b89a1fabd2f6ff8654feafea16f1e25bbf595da3769`，
+包含 pinned MyThes 所需的生成 index，并只进入 helper-owned profile。Spelling native **5/5**、
+Thesaurus/Spelling UI **5/5**、Shared Core Smoke **11/11**、Writer Formatting **152/152**。
+exact-source 完整 CTest 首轮 **30/34** 保留为负证据：除长期 Save As 外，shortcut 库存仍期待 31、
+LogicHardening 180 秒与 Foundation 300 秒聚合 watchdog 过期。同步后 architecture-runtime、
+LogicHardening **75/75**（202.50s）、Foundation **27/27**（313.55s）均通过，故 qualified composite
+为 **33/34**，唯一未闭合项仍是 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。
+最新隔离 run `20261022-055332-a11213bd10` 证明宿主 Fcitx bus/service/PID/current IM 前后不变。
 
-附件要求的 i18n ownership correction 已由祖先 source `3e661342` 完成；production 内联 target-language
-translation、`LmTheme.language` 和手写 Chinese command map 继续为零，因此没有重复迁移或重建
-QTranslator。附件要求的职责拆分也已由祖先 `f5ada16` 完成并保持 `REVIEW_PENDING`，没有发动第二轮外观性重构。
+DPR1/DPR2 完整 Design Lab 各 **183/184**、各 **795 captures**；唯一失败均为相同 Save As 指纹。
+两份 report 的 `qmlWarnings` 为空，但 DPR2 stdout 保留四条间歇性 `DelegateModel::cancel` 与 cleanup
+14 items incubation warning，因此不声明 warning-free。代表截图位于 `.local/spelling-ui/` 与
+`.local/thesaurus-feature-20261022/exact-0468ed9/dpr2/`。最新验证记录：
+`.local/thesaurus-feature-20261022/verification.json`。
 
-**当前 Active Milestone：Writer proofreading becomes genuinely usable（PARTIAL）。** 下一最高价值
-machine-actionable READY 是对官方 `.uno:ThesaurusDialog` 做 fixed-source + pinned-runtime 的最小 native
-contract preflight，核对 target identity、dialog/action transport、selection/read-only/history/dirty 与安全
-teardown；只有公开契约足够时才接入原 Classic 入口，否则精确 `PARKED` 后重新排序。完整拼写对话框的
-多 suggestion / multi-error 继续作为独立后继，不因本次 bounded v1 冒充完成。
+**Active Milestone review：Writer proofreading becomes genuinely usable 的 common controlled-en-US v1 DONE；
+完整 proofreading 继续 PARTIAL。** Automatic Spell Checking、单次可选拼写更正和当前词 Thesaurus 已形成
+真实可撤销、可保存、可重开的普通用户闭环。selected-text Thesaurus、连续多错误、Ignore/Change All、
+个人词典、多 locale 与完整 VCL parity 作为 Advanced / DEFERRED，不继续用 90→95 边界阻塞新的 0→70
+Writer 能力。下一 Product Milestone 将在 fixed Reviewer batch review 与当前 coverage 重排后选定；
+Reviewer 不可用时标记 `REVIEW_PENDING`，其它 READY 工作继续。
 
 ## 最新维护 checkpoint — Qt i18n ownership correction
 
