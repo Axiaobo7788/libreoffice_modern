@@ -69,9 +69,21 @@ dispatch 该命令。
 25.8-compatible LOK 暴露可控的官方 dialog，或有文档化 typed compression 参数与确定 teardown；当前产品
 不得猜测 dialog defaults 或强制 dispatch。
 
-重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方 `Format > Image > Rotate or Flip`
-的 selected-image typed preflight：先验证无参数 rotate/flip 命令的 selection identity、history、ODF、
-readonly 与 teardown，再决定可交付的 bounded v1；不得从 UI 最后一次点击伪造当前 rotation/mirror state。
+后继 `Format > Image > Rotate or Flip` preflight 也已 **PARKED**：官方六条 rotate/flip 命令均为零参数，
+rotation 由 `SwGrfShell::ExecuteRotation` 修改 `RES_GRFATR_ROTATION`，flip 由 `ExecAttr` 修改
+`RES_GRFATR_MIRRORGRF`。但 pinned runtime 中，保存重开后以官方 `.uno:JumpToNextFrame` 重新取得的精确
+图片选区上，`.uno:RotateLeft` 与 `.uno:FlipHorizontal` 均返回 `success:false / wasModified:false`，
+UndoCount 保持 `0`，没有产生可接受 mutation；两条路径在 document destroy 时又 SIGSEGV。第一次未重开
+的 RotateLeft 仅继承插图后的 dirty 状态，UndoCount 仍为 `1`，不能作为成功。ignored verification：
+`.local/image-transform-preflight-2026-10-21/verification.json`（SHA256
+`959442f215227fa239afc2226ca459e595fad3c331e9fa02dff890de0eadfa9e`）。RESUME WHEN：public
+25.8-compatible LOK 能在 selected-image identity 下完成真实 transform，并提供精确一条 Undo、readonly、
+save/reopen 与确定 teardown；当前产品不得从官方 VCL handler 推定 tiled LOK 实际可用。
+
+重新比较下一项 0→70 能力后，最高 machine-actionable READY 是图片 accessibility metadata：官方
+`.uno:ObjectTitleDescription` 的 selected-image dialog contract preflight。先验证真实 dialog identity、
+Title/Description/Decorative 当前值与写入、history/readonly/ODF、selection identity 和 teardown；如果当前
+LOK 仍不提供可控 dialog/typed contract，则 PARKED 并切换 workstream。
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 

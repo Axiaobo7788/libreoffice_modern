@@ -2772,3 +2772,24 @@ SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/offici
 因此 Compress Image 保持 disabled / **PARKED**。RESUME WHEN：public 25.8-compatible LOK 暴露可控的
 官方 dialog，或提供文档化 typed compression 参数、精确 history/readonly/ODF 后置条件和确定 teardown。
 不得猜测 dialog defaults、把 Qt-only 压缩器冒充 Writer 功能，或直接 dispatch 当前不安全命令。
+
+### Format > Rotate or Flip — source/runtime preflight（2026-10-21）
+
+官方菜单按 Toggle rotate mode、Left、Right、180、Reset、separator、Vertical、Horizontal 排列。
+六条 transform 命令均无参数且不允许 readonly document；Writer 的 `ExecuteRotation` 修改
+`RES_GRFATR_ROTATION`，`ExecAttr` 切换 `RES_GRFATR_MIRRORGRF`。Reset 的可用性取决于当前 rotation，
+两个 Flip state 则由 mirror attribute 发布 boolean checked；这些 VCL 事实不能代替 tiled LOK mutation。
+
+第一轮在刚插入图片后调用 RotateLeft 得到 `success:false / wasModified:true`，但 UndoCount 保持 `1`；
+该 dirty 值可能只是尚未保存的插图，不能确认 rotate。第二轮先保存并重新打开基线，使用官方
+`.uno:JumpToNextFrame` 取得 `LOK_CALLBACK_GRAPHIC_SELECTION` 的精确 Writer image，再分别运行
+RotateLeft 和 FlipHorizontal。两条命令都返回 `success:false / wasModified:false`，UndoCount 从 `0`
+保持 `0`，没有产生可接受 mutation；两条路径在 document destroy 时均 SIGSEGV。继续调用同族其它四条
+命令只会重复相同 selection/dispatch/teardown 风险，故没有执行。
+
+因此整个 Rotate or Flip submenu 保持 disabled / **PARKED**。ignored evidence 位于
+`.local/image-transform-preflight-2026-10-21/`，verification SHA256 为
+`959442f215227fa239afc2226ca459e595fad3c331e9fa02dff890de0eadfa9e`。RESUME WHEN：public
+25.8-compatible LOK 在精确 selected-image context 中完成真实 transform，并提供一条可靠 Undo、readonly、
+save/reopen 与确定 teardown。不得从最后点击伪造 current rotation/mirror state，也不得把 VCL handler
+存在扩大为 LOK Feature 可用。
