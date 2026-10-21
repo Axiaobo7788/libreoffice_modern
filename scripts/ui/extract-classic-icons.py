@@ -14,6 +14,7 @@ BUILD = "f48bd21eb74b0791477f054da186b072e103d642"
 TAG = "libreoffice-25.8.3.2"
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}
+DEFAULT_HIDDEN_ICONS = {"standard": {".uno:SpellOnline"}, "format": set()}
 
 
 def resolve_alias(requested, links):
@@ -40,8 +41,9 @@ def main():
     data = json.loads((ROOT / "qml/ClassicReference.js").read_text()
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
     regions = {}
-    for region, expected in (("standard", 32), ("format", 25)):
-        entries = [e for e in data[region] if e["visible"]
+    for region, expected in (("standard", 33), ("format", 25)):
+        entries = [e for e in data[region]
+                   if (e["visible"] or e["uno"] in DEFAULT_HIDDEN_ICONS[region])
                    and not e.get("separator") and e["uno"] not in FIELDS]
         if len(entries) != expected:
             parser.error(f"Unexpected {region} icon inventory: {len(entries)}")
@@ -88,8 +90,8 @@ def main():
         + json.dumps(regions["standard"]["mapping"], indent=2) + ";\n"
         + "var formatting = " + json.dumps(regions["format"]["mapping"], indent=2)
         + ";\n")
-    print("Extracted 32 Standard + 25 Formatting icons in each color mode; "
-          "three selector fixtures retain text")
+    print("Extracted 33 Standard (32 default-visible) + 25 Formatting icons "
+          "in each color mode; three selector fixtures retain text")
 
 
 if __name__ == "__main__":

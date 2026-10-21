@@ -15,6 +15,7 @@ var standard = {
   ".uno:Redo": "redo",
   ".uno:SearchDialog": "searchdialog",
   ".uno:SpellingAndGrammarDialog": "spellingandgrammardialog",
+  ".uno:SpellOnline": "spellonline",
   ".uno:ControlCodes": "controlcodes",
   ".uno:InsertTable": "inserttable",
   ".uno:InsertGraphic": "insertgraphic",

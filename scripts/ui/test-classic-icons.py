@@ -28,19 +28,21 @@ class IconTests(unittest.TestCase):
         source = (ROOT / 'qml/ClassicReference.js').read_text().split('var data = ', 1)[1].strip().removesuffix(';')
         layout = json.loads(source)
         mapping_text = (ROOT / 'qml/ClassicIcons.js').read_text()
-        for region, variable, count, name in (
-                ('standard', 'standard', 32, 'classic-icon-sources.json'),
-                ('format', 'formatting', 25, 'classic-format-icon-sources.json')):
+        for region, variable, visible_count, inventory_count, name in (
+                ('standard', 'standard', 32, 33, 'classic-icon-sources.json'),
+                ('format', 'formatting', 25, 25, 'classic-format-icon-sources.json')):
             manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
             self.assertEqual(manifest['tag'], icons.TAG)
             self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
             self.assertEqual(manifest['logicalIconSize'], 16)
-            self.assertEqual(len(manifest['icons']), 2 * count)
-            entries = {e['uno'] for e in layout[region] if e['visible'] and
+            self.assertEqual(len(manifest['icons']), 2 * inventory_count)
+            visible = {e['uno'] for e in layout[region] if e['visible'] and
                        not e.get('separator') and e['uno'] not in icons.FIELDS}
+            entries = visible | icons.DEFAULT_HIDDEN_ICONS[region]
             mapping = json.loads(re.search('var ' + variable + r' = (\{.*?\});', mapping_text, re.S)[1])
             self.assertEqual(set(mapping), entries)
-            self.assertEqual(len(entries), count)
+            self.assertEqual(len(visible), visible_count)
+            self.assertEqual(len(entries), inventory_count)
             self.assertEqual({(e['uno'], e['mode']) for e in manifest['icons']},
                              {(uno, mode) for uno in entries for mode in ('light', 'dark')})
             for e in manifest['icons']:
