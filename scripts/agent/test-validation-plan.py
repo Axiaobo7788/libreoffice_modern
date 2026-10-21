@@ -197,7 +197,7 @@ class PlannerTests(unittest.TestCase):
             'table-text-to-table', 'render-hardening', 'logic-hardening',
             'writer-formatting', 'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
-            'writer-domain-state', 'compiled-app-smoke',
+            'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
             'compiled-design-lab-smoke',
         })
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')

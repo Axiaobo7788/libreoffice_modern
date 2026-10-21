@@ -142,13 +142,13 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
    fcitxPlatformIme -o "${LM_TEST_ROOT}/fcitx-native-isolated.txt,txt")
  set_tests_properties(architecture-native-fcitx-isolated PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=1")
  add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
-   --timeout 240 -- $<TARGET_FILE:foundation-tests>
+   --timeout 300 -- $<TARGET_FILE:foundation-tests>
    -o "${LM_TEST_ROOT}/foundation.txt,txt")
- # The exact-source suite completed in 108.616s standalone, while the registered
- # strong gate exhausted 120s before its intentional stalled-helper cases.
- # Save a Copy adds a real 30s helper-timeout boundary; keep those deadlines
- # intact and give the aggregate process a bounded scheduling margin.
- set_tests_properties(foundation-safety PROPERTIES TIMEOUT 270 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ # The exact-source suite completed in 229.576s after its accumulated real
+ # export, crash and intentional stalled-helper workflows. Keep every product
+ # deadline intact and give only the aggregate process measured scheduling
+ # headroom inside the isolated launcher and CTest.
+ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 330 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
  add_test(NAME image-wrap COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
