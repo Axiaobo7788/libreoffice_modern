@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-21**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-22**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `159b3fcf7733ce191b4cb39e6fc571e38a49126e` |
+| origin/main | `859b141ff794eae118462b42b8f36d8e4e8f65bf` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,26 +20,28 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Spelling and Grammar single-correction bounded English v1
+## 最新产品 checkpoint — Spelling and Grammar selectable-correction bounded English v1
 
-最新验证应用 source：`25a254b75d7674d839372deccdcc9d380fa1584d`；其中产品 application commit 为
-`8432793642f358380b1f541dd248717335eb39ea`，其后只同步测试清单、不改变产品语义。状态 **VERIFIED WITH KNOWN
-UNRELATED FAILURE**。Qt 保留官方 Tools / Standard 的 `.uno:SpellingAndGrammarDialog` 与 F7 identity，
+最新验证应用 source：`859b141ff794eae118462b42b8f36d8e4e8f65bf`；基础单次更正产品 commit 为
+`8432793642f358380b1f541dd248717335eb39ea`，`74547025b068eb884530f47008162be12939bf9e`
+进一步闭合任意当前 native suggestion 的选择。状态 **VERIFIED WITH KNOWN UNRELATED FAILURE**。Qt 保留官方
+Tools / Standard 的 `.uno:SpellingAndGrammarDialog` 与 F7 identity，
 通过 typed Session/engine/worker API 打开真实 native `SpellingDialog`、读取 language、第一条 suggestion、
 native labels 和 `errorsentence` PNG，并在确定关闭后以 SHA256 snapshot identity 约束下一次 apply。worker
-重新打开并核对同一 snapshot，只允许 native `change` action 应用同一第一条 suggestion；raw UNO 继续在
-session/helper 双层拒绝。
+重新打开并核对同一 snapshot、精确 suggestion index 与文字，只允许 native `change` action 应用用户选中的
+同一 suggestion；raw UNO 继续在 session/helper 双层拒绝。
 
-真实 `en-US` 受控文档已覆盖 initial snapshot、selection/context invalidation、epoch/ticket/single-flight、
-stale/late result、readonly、helper SIGKILL/restart、精确 Undo `+1` / Redo `0`、dirty、save/reopen 和独立
-ODF oracle。原 Classic Tools mouse、menu keyboard、F7、focus 与 Accessible workflow 均通过。DPR1/DPR2
-各 **3/3**、各 2 张代表截图、零 QML warning；Shared Core Smoke **11/11**。完整注册门禁 qualified
-**32/33**：Design Lab **182/183**、793 captures，architecture runtime **13 pass / 1 registered-separately
-skip**；唯一失败仍为长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，与本 Feature
-依赖和行为无关。isolated native Fcitx 通过，wrapper 证明宿主 bus/service/PID/current IM 前后不变且未使用
-broad process cleanup。
+真实 `en-US` 受控文档已覆盖 initial snapshot、首项/中间项/末项、错误 index+文字组合拒绝、selection/context
+invalidation、epoch/ticket/single-flight、stale/late result、readonly、helper SIGKILL/restart、精确 Undo `+1` /
+Redo `0`、dirty、save/reopen 和独立 ODF oracle。原 Classic Tools mouse、menu keyboard、F7、列表键盘选择、
+focus 与 Accessible workflow 均通过，并验证已打开列表的 en/zh_CN 热切换。DPR1/DPR2 受影响 UI 各
+**7/7**；完整 Writer Formatting **152/152**。本次注册 strong gate 因网络/会话中断没有形成单一完整
+CTest PASS：完整 Design Lab **182/183** 只保留长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready
+`selectedFile`，其余续跑套件均通过；Foundation 首轮在 240 秒聚合 watchdog 被外层终止，随后在
+test-owned bus/KWin/Fcitx 下 **27/27 PASS**（229.576s standalone、225.37s registered），宿主 Fcitx
+service/PID/current IM 前后不变。
 
-当前 v1 只支持受控 English dictionary、第一条 native suggestion 和一次更正。任意 suggestion、Ignore /
+当前 v1 只支持受控 English dictionary、一次 snapshot 中选择任意 native suggestion 和一次更正。Ignore /
 Change All、同一会话连续多错误、多 locale / personal dictionary 与完整 VCL parity 继续 **PARTIAL /
 DEFERRED**；这些 70→95 边界不自动阻止新的 0→70 proofreading 能力。初始 callback race、盲目二次
 dispatch 的 Core crash、readonly native timeout、context generation 自失效和首轮 UI failure 均保留为
@@ -68,8 +70,8 @@ Chinese command map 均为零。`UiLanguageController` + `QTranslator` + QML ret
 Classic command label 和未支持 locale 的 English fallback 均通过；Writer 文档文本、epoch、
 dirty 与 Undo/Redo 不受 UI locale 切换影响。
 
-TS 当前有 **939 active / 840 translated / 99 unfinished / 0 vanished-or-obsolete / 31
-contexts**；99 条 unfinished 全部是不扩张手工翻译面的 LibreOffice-originated
+TS 当前有 **966 active / 866 translated / 100 unfinished / 0 vanished-or-obsolete / 34
+contexts**；100 条 unfinished 全部是不扩张手工翻译面的 LibreOffice-originated
 `CommandLabels` 兼容边界，`.qm` 使用 `-nounfinished` 安全回退 English。`lupdate`
 连续运行哈希稳定，source privacy guard 核对 **204** 个 tracked text files 并阻止新
 legacy bilingual caller。DPR1/DPR2 Design Lab 各 **181/182**、各 **788 captures**；唯一
@@ -86,6 +88,15 @@ negative evidence。历史验证记录：
 
 该 bounded maintenance **DONE**，不改变产品 Milestone。后续 Active Milestone 和 READY 以上方最新产品
 checkpoint 为准。
+
+## 最新结构维护 checkpoint — Link domain ownership extraction
+
+`859b141` 把 hyperlink/reference 的 Session/worker transaction state 与三个 QML dialog
+从中心类抽入稳定 domain owner；writer-link-domain **8/8**、真实 hyperlink/reference 专项 **7/7** 通过，
+未改变命令 identity、协议或产品行为。validation maintenance `c03e4d6` 同步新增注册测试的 planner
+清单，并依据上述 225–230 秒实测把 Foundation 聚合 watchdog 调整为 300/330 秒；内部产品 deadline
+没有改变。`859b141` hosted Static quality 因陈旧 planner 清单失败，修复后的 exact-head hosted CI 在 push 前
+**NOT RUN**。固定 Reviewer 的 architecture-boundary 复核为 **REVIEW_PENDING**。
 
 ## 最近产品 checkpoint — Automatic Spell Checking bounded English v1
 

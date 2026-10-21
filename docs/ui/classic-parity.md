@@ -1595,18 +1595,20 @@ dirty/history 不变、save/reopen 及独立 ODF `content.xml` oracle 已验证�
 `.local/spell-online-feature-2026-10-21/verification.json`（SHA256
 `6fd02bb008ad3d941ac982eaf9c230a3e427b9e881ebf631d83a821a49432c87`）。
 
-### Spelling and Grammar single-correction workflow — bounded English v1（2026-10-21）
+### Spelling and Grammar selectable-correction workflow — bounded English v1（2026-10-21）
 
 source `8432793` 在已验证的 helper-owned English dictionary 上连接官方 Tools/Standard
 `.uno:SpellingAndGrammarDialog`、F7 与 typed Session API。worker 先打开真实 native `SpellingDialog`，读取
 language、suggestions、`errorsentence` PNG 和 native labels，形成 SHA256 snapshot identity 后确定关闭；应用时
-重新打开并核对同一 snapshot 与第一条 suggestion，使用 native `change` action 更正，再以 Undo `+1` / Redo
+重新打开并核对同一 snapshot、精确 suggestion index 与文字，使用 native `change` action 更正，再以 Undo `+1` / Redo
 `0`、dirty、save/reopen 和独立 ODF oracle 证明结果。epoch、context generation、ticket、single-flight、
 readonly、selection invalidation、late result、helper disconnect/restart 均 fail closed；raw UNO 继续拒绝。
 
-Classic mouse、menu keyboard、F7、focus、Accessible 与 writable/readonly DPR1/DPR2 真实 UI 已验证。当前只支持
-受控 `en-US` 的**第一条 native suggestion、一次更正**；错误句子按 LOK 实际提供的 PNG 显示，不伪造可编辑文本。
-Ignore/Change All、同一会话连续处理多个错误、任意 suggestion、多 locale / personal dictionary 和完整 VCL
+source `7454702` 在该契约上把静态首项展示替换为真实 native suggestions 列表；首项、中间项、末项及错误
+index+文字组合拒绝均由受控 ODT、保存重开和独立 oracle 验证。Classic mouse、menu keyboard、F7、列表键盘、
+focus、Accessible、en/zh_CN 热切换与 writable/readonly DPR1/DPR2 真实 UI 已验证。当前只支持受控 `en-US`
+的**一次 snapshot、任意当前 native suggestion、一次更正**；错误句子按 LOK 实际提供的 PNG 显示，不伪造可编辑文本。
+Ignore/Change All、同一会话连续处理多个错误、多 locale / personal dictionary 和完整 VCL
 dialog parity 仍为 **PARTIAL / DEFERRED**。历史负证据继续保留：初始 callback race、盲目二次 dispatch 的
 `SwSpellDialogChildWindow::LoseFocus()` crash、readonly native timeout、context generation 自失效及首轮 UI
 failure 均未被后续 PASS 覆盖。ignored evidence 位于 `.local/spelling-dialog-feature/`；Feature 强门禁结论以
