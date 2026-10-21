@@ -2754,3 +2754,21 @@ SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/offici
 因此 Save Image 保持 disabled / **PARKED**。RESUME WHEN：public 25.8-compatible LOK 暴露当前选中
 graphic bytes，或提供非交互目标路径与确定 teardown 的正式契约。不得把 ODF zip 猜测映射、Qt-only
 fixture 或原 Insert/Replace 参数包装成官方 Save Image 功能。
+
+### Format > Image > Compress Image — source/runtime preflight（2026-10-21）
+
+官方 `svx/sdi/svx.sdi` 将 `.uno:CompressGraphic` 定义为零参数、只适用于可写文档的 slot。Writer
+`grfsh.cxx` 同步创建 `CompressGraphicsDialog`；只有用户确认后才会在一个 Undo group 内通过 `ReRead`
+替换图像并恢复 crop/mirror。官方 dialog identity 为 `CompressGraphicDialog`，包含 lossless/JPEG、resolution、
+interpolation 与 OK/Cancel controls。当前 public LOK 没有对应的 typed compression 参数契约。
+
+pinned runtime 的受控 selected-PNG probe 中，`.uno:CompressGraphic` 返回 `success:false`，8 秒内没有
+`LOK_CALLBACK_JSDIALOG` 或 window callback；没有接受任何 mutation，probe 前 Undo `1`、Redo `0`、
+ModifiedStatus `true` 保持不变。销毁 document 随后在 `SwModule::GetRedlineMarkPos -> IsExtraData ->
+SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/official identities 与 core/backtrace
+保存在 `.local/compress-image-preflight-2026-10-21/`，verification SHA256 为
+`1f600d960cfa851110ade414ff30c239a064145121f058a00acb4b6f3a9eca48`。
+
+因此 Compress Image 保持 disabled / **PARKED**。RESUME WHEN：public 25.8-compatible LOK 暴露可控的
+官方 dialog，或提供文档化 typed compression 参数、精确 history/readonly/ODF 后置条件和确定 teardown。
+不得猜测 dialog defaults、把 Qt-only 压缩器冒充 Writer 功能，或直接 dispatch 当前不安全命令。

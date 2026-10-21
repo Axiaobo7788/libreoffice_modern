@@ -59,10 +59,19 @@ ModifiedStatus 与受控 ODF content/image bytes 未变化。ignored verificatio
 25.8-compatible LOK 提供 selected-graphic bytes 或非交互目标路径契约，并有确定 teardown；当前产品不得
 dispatch 该命令。
 
-重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方 `Format > Image > Compress Image`
-（`.uno:CompressGraphic`）的独立 source/runtime dialog contract preflight：先证明 dialog identity/control、
-明确的压缩参数、history/ODF、readonly 与 teardown；不得从 UI label 猜参数或让 native dialog 的默认值
-静默改变图片。
+后继 `.uno:CompressGraphic` source/runtime preflight 也已完成并 **PARKED**：官方零参数 slot 同步创建
+`CompressGraphicDialog`，用户确认后才会在一个 Undo group 内重读图片并恢复 crop/mirror；当前 public LOK
+没有可替代 dialog 的 typed 参数契约。pinned runtime 返回 `success:false`，8 秒内没有 JSDialog/window，
+随后销毁 document 在 `SwModule::GetRedlineMarkPos -> IsExtraData -> SwViewShell::ImplEndAction` SIGSEGV。
+没有接受 mutation；Undo/Redo 与 ModifiedStatus 保持 probe 前状态。ignored verification：
+`.local/compress-image-preflight-2026-10-21/verification.json`（SHA256
+`1f600d960cfa851110ade414ff30c239a064145121f058a00acb4b6f3a9eca48`）。RESUME WHEN：public
+25.8-compatible LOK 暴露可控的官方 dialog，或有文档化 typed compression 参数与确定 teardown；当前产品
+不得猜测 dialog defaults 或强制 dispatch。
+
+重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方 `Format > Image > Rotate or Flip`
+的 selected-image typed preflight：先验证无参数 rotate/flip 命令的 selection identity、history、ODF、
+readonly 与 teardown，再决定可交付的 bounded v1；不得从 UI 最后一次点击伪造当前 rotation/mirror state。
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 
