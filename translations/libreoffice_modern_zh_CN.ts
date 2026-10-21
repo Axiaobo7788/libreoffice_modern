@@ -1135,7 +1135,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="393"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="471"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="476"/>
         <source>%1 — not implemented</source>
         <translation>%1 — 尚未实现</translation>
     </message>
@@ -1160,7 +1160,7 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>关闭菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="476"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="481"/>
         <source>Unavailable entries document the official structure.</source>
         <translation>不可用条目用于记录官方结构。</translation>
     </message>
