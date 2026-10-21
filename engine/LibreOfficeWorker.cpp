@@ -4,6 +4,8 @@
 #include "SectionActions.h"
 #include "writer/bookmarks/BookmarkWorkerState.h"
 #include "writer/sections/SectionWorkerState.h"
+#include "writer/links/HyperlinkWorkerState.h"
+#include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
@@ -441,6 +443,8 @@ LibreOfficeWorker::LibreOfficeWorker(
     : m_config(std::move(c)), m_latest(std::move(latest)) {
   m_bookmarkState = new BookmarkWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
+  m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
+  m_referenceState = std::make_unique<ReferenceWorkerState>();
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
   connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
     cancelParagraphIndentDialog();
@@ -1776,31 +1780,29 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_hyperlinkIntent &&
-      !c->engine->m_hyperlinkReceiptPending) {
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_hyperlinkState->intent &&
+      !c->engine->m_hyperlinkState->receiptPending) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:SetHyperlink") {
       if (!result.value("success").isBool()) {
         const auto epoch = c->epoch;
-        const auto intent = c->engine->m_hyperlinkIntent;
-        const auto generation = c->engine->m_hyperlinkContextGeneration;
-        const auto text = c->engine->m_pendingHyperlinkText;
-        const auto url = c->engine->m_pendingHyperlinkUrl;
-        c->engine->m_hyperlinkIntent = 0;
-        c->engine->m_hyperlinkContextGeneration = 0;
-        c->engine->m_pendingHyperlinkText.clear();
-        c->engine->m_pendingHyperlinkUrl.clear();
+        const auto intent = c->engine->m_hyperlinkState->intent;
+        const auto generation = c->engine->m_hyperlinkState->contextGeneration;
+        const auto text = c->engine->m_hyperlinkState->text;
+        const auto url = c->engine->m_hyperlinkState->url;
+        c->engine->m_hyperlinkState->reset();
         emit c->engine->hyperlinkInsertionResult(
             epoch, intent, generation, text, url, false,
             "LibreOffice returned a malformed hyperlink receipt; unsaved state remains protected");
       } else {
-        c->engine->m_hyperlinkReceiptPending = true;
+        c->engine->m_hyperlinkState->receiptPending = true;
         QMetaObject::invokeMethod(c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_hyperlinkIntent] {
+             intent = c->engine->m_hyperlinkState->intent] {
           worker->enqueue([worker, epoch, intent] {
-            if (worker->m_epoch == epoch && worker->m_hyperlinkIntent == intent)
+            if (worker->m_epoch == epoch &&
+                worker->m_hyperlinkState->matches(intent))
               worker->finishHyperlinkInsertion();
           });
         });
@@ -2865,29 +2867,28 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
-  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceIntent &&
-      !c->engine->m_referenceReceiptPending) {
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_referenceState->intent &&
+      !c->engine->m_referenceState->receiptPending) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:InsertField") {
       if (!result.value("success").isBool()) {
         const auto epoch = c->epoch;
-        const auto intent = c->engine->m_referenceIntent;
-        const auto generation = c->engine->m_referenceContextGeneration;
-        const auto target = c->engine->m_pendingReferenceTarget;
-        c->engine->m_referenceIntent = 0;
-        c->engine->m_referenceContextGeneration = 0;
-        c->engine->m_pendingReferenceTarget.clear();
+        const auto intent = c->engine->m_referenceState->intent;
+        const auto generation = c->engine->m_referenceState->contextGeneration;
+        const auto target = c->engine->m_referenceState->target;
+        c->engine->m_referenceState->reset();
         emit c->engine->referenceInsertionResult(
             epoch, intent, generation, target, false,
             "LibreOffice returned a malformed cross-reference receipt; unsaved state remains protected");
       } else {
-        c->engine->m_referenceReceiptPending = true;
+        c->engine->m_referenceState->receiptPending = true;
         QMetaObject::invokeMethod(c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_referenceIntent] {
+             intent = c->engine->m_referenceState->intent] {
           worker->enqueue([worker, epoch, intent] {
-            if (worker->m_epoch == epoch && worker->m_referenceIntent == intent)
+            if (worker->m_epoch == epoch &&
+                worker->m_referenceState->matches(intent))
               worker->finishReferenceInsertion();
           });
         });
@@ -3099,9 +3100,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
     if (split > 0 && uno == ".uno:HyperlinkDialog")
-      c->engine->m_hyperlinkEnabled = bytes.mid(split + 1) == "enabled";
+      c->engine->m_hyperlinkState->enabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertReferenceField")
-      c->engine->m_referenceEnabled = bytes.mid(split + 1) == "enabled";
+      c->engine->m_referenceState->enabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertMultiIndex")
       c->engine->m_tableOfContentsEnabled =
           bytes.mid(split + 1) == "enabled";
@@ -3791,12 +3792,8 @@ void LibreOfficeWorker::close() {
   m_noteParagraphBefore.clear();
   m_bookmarkState->resetAll();
   m_sectionState->resetAll();
-  m_hyperlinkEnabled = m_hyperlinkReceiptPending = false;
-  m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-  m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
-  m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
-      m_hyperlinkSelectionBefore = -1;
-  m_hyperlinkParagraphBefore.clear();
+  m_hyperlinkState->reset();
+  m_hyperlinkState->enabled = false;
   m_textCaseDeadline->stop();
   m_textCaseCommand.clear();
   m_textCaseIntent = m_textCaseContextGeneration = 0;
@@ -3919,12 +3916,8 @@ void LibreOfficeWorker::close() {
   m_formulaObjectParagraphBefore.clear();
   m_formulaObjectFinishQueued = false;
   m_formulaObjectEditorActive = false;
-  m_referenceEnabled = m_referenceReceiptPending = false;
-  m_pendingReferenceTarget.clear();
-  m_referenceIntent = m_referenceContextGeneration = 0;
-  m_referenceUndoBefore = m_referenceCursorBefore =
-      m_referenceSelectionBefore = -1;
-  m_referenceParagraphBefore.clear();
+  m_referenceState->reset();
+  m_referenceState->enabled = false;
   m_commentDeadline->stop();
   m_commentEnabled = false;
   m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
@@ -4559,7 +4552,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_literalReplaceIntent || m_tableSelectionTicket ||
       m_commentNavigationTicket || m_redlineNavigationTicket || m_composing ||
       m_noteIntent || m_sectionState->intent || m_sectionState->renameIntent ||
-      m_sectionState->removalIntent || m_hyperlinkIntent || m_textCaseIntent ||
+      m_sectionState->removalIntent || m_hyperlinkState->intent || m_textCaseIntent ||
       m_listActionIntent || m_paragraphStyleIntent ||
       m_paragraphStyleCreationIntent || m_paragraphStyleDeletionIntent ||
       m_languageIntent || m_splitCellIntent || m_tableBorderIntent ||
@@ -4569,7 +4562,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_fieldsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_tableCaptionIntent ||
-      m_formulaObjectIntent || m_referenceIntent || m_commentIntent ||
+      m_formulaObjectIntent || m_referenceState->intent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_spellOnlineTicket ||
@@ -5117,8 +5110,8 @@ void LibreOfficeWorker::insertHyperlink(const QString &text, const QString &url,
   if (const auto error = hyperlinkInputError(text, url); !error.isEmpty()) {
     reject(error); return;
   }
-  if (!contextGeneration || !m_hyperlinkEnabled || !m_imageViewWritable ||
-      m_hyperlinkIntent || m_bookmarkState->navigationTicket) {
+  if (!contextGeneration || !m_hyperlinkState->enabled || !m_imageViewWritable ||
+      m_hyperlinkState->intent || m_bookmarkState->navigationTicket) {
     reject("Hyperlink insertion is unavailable in the current native context");
     return;
   }
@@ -5135,53 +5128,31 @@ void LibreOfficeWorker::insertHyperlink(const QString &text, const QString &url,
     }
   }
   auto *d = m_document.get();
-  m_pendingHyperlinkText = text;
-  m_pendingHyperlinkUrl = url;
-  m_hyperlinkContextGeneration = contextGeneration;
-  m_hyperlinkIntent = intent;
-  m_hyperlinkReceiptPending = false;
-  m_hyperlinkUndoBefore = historyCount(false);
-  m_hyperlinkParagraphBefore = paragraphSnapshot();
-  m_hyperlinkCursorBefore = d->pClass->getA11yCaretPosition(d);
-  m_hyperlinkSelectionBefore = d->pClass->getSelectionType(d);
+  m_hyperlinkState->begin(
+      text, url, contextGeneration, intent, historyCount(false),
+      paragraphSnapshot(), d->pClass->getA11yCaretPosition(d),
+      d->pClass->getSelectionType(d));
   invalidateTableTextContext();
   const auto arguments = hyperlinkArguments(text, url);
   d->pClass->postUnoCommand(d, ".uno:SetHyperlink", arguments.constData(), true);
 }
 void LibreOfficeWorker::finishHyperlinkInsertion() {
-  if (!m_hyperlinkIntent || !m_document) return;
+  if (!m_hyperlinkState->intent || !m_document) return;
   const auto epoch = m_epoch;
-  const auto intent = m_hyperlinkIntent;
-  const auto generation = m_hyperlinkContextGeneration;
-  const auto text = m_pendingHyperlinkText;
-  const auto url = m_pendingHyperlinkUrl;
-  const int undoAfter = historyCount(false);
-  const bool inserted = m_hyperlinkUndoBefore >= 0 &&
-                        undoAfter > m_hyperlinkUndoBefore;
-  QString error;
-  if (!inserted) {
-    const bool unchanged = undoAfter == m_hyperlinkUndoBefore &&
-        paragraphSnapshot() == m_hyperlinkParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
-            m_hyperlinkCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) ==
-            m_hyperlinkSelectionBefore;
-    if (unchanged) {
-      error = "LibreOffice rejected hyperlink insertion without changing the document";
-      emit editUnchanged(epoch, intent, error);
-    } else {
-      error = "LibreOffice did not confirm hyperlink insertion; unsaved state remains protected";
-    }
-  }
-  m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-  m_hyperlinkIntent = m_hyperlinkContextGeneration = 0;
-  m_hyperlinkReceiptPending = false;
-  m_hyperlinkUndoBefore = m_hyperlinkCursorBefore =
-      m_hyperlinkSelectionBefore = -1;
-  m_hyperlinkParagraphBefore.clear();
+  const auto intent = m_hyperlinkState->intent;
+  const auto generation = m_hyperlinkState->contextGeneration;
+  const auto text = m_hyperlinkState->text;
+  const auto url = m_hyperlinkState->url;
+  const auto decision = m_hyperlinkState->resolve(
+      historyCount(false), paragraphSnapshot(),
+      m_document->pClass->getA11yCaretPosition(m_document.get()),
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -2);
+  if (decision.unchanged)
+    emit editUnchanged(epoch, intent, decision.error);
   emit hyperlinkInsertionResult(epoch, intent, generation, text, url,
-                                inserted, error);
+                                decision.inserted, decision.error);
 }
 QString LibreOfficeWorker::textCaseContextError(const QString &expected,
                                                 int cursor, int anchor,
@@ -6617,8 +6588,8 @@ void LibreOfficeWorker::insertReference(const QString &target,
   if (const auto error = referenceTargetError(target); !error.isEmpty()) {
     reject(error); return;
   }
-  if (!contextGeneration || !m_referenceEnabled || !m_imageViewWritable ||
-      m_referenceIntent) {
+  if (!contextGeneration || !m_referenceState->enabled || !m_imageViewWritable ||
+      m_referenceState->intent) {
     reject("Cross-reference insertion is unavailable in the current native context");
     return;
   }
@@ -6635,51 +6606,30 @@ void LibreOfficeWorker::insertReference(const QString &target,
     reject("The selected bookmark no longer exists"); return;
   }
   auto *d = m_document.get();
-  m_pendingReferenceTarget = target;
-  m_referenceContextGeneration = contextGeneration;
-  m_referenceIntent = intent;
-  m_referenceReceiptPending = false;
-  m_referenceUndoBefore = historyCount(false);
-  m_referenceParagraphBefore = paragraphSnapshot();
-  m_referenceCursorBefore = d->pClass->getA11yCaretPosition(d);
-  m_referenceSelectionBefore = d->pClass->getSelectionType(d);
+  m_referenceState->begin(
+      target, contextGeneration, intent, historyCount(false),
+      paragraphSnapshot(), d->pClass->getA11yCaretPosition(d),
+      d->pClass->getSelectionType(d));
   invalidateTableTextContext();
   const auto arguments = pageReferenceArguments(target);
   d->pClass->postUnoCommand(d, ".uno:InsertField", arguments.constData(), true);
 }
 void LibreOfficeWorker::finishReferenceInsertion() {
-  if (!m_referenceIntent || !m_document) return;
+  if (!m_referenceState->intent || !m_document) return;
   const auto epoch = m_epoch;
-  const auto intent = m_referenceIntent;
-  const auto generation = m_referenceContextGeneration;
-  const auto target = m_pendingReferenceTarget;
-  const int undoAfter = historyCount(false);
-  const bool inserted = m_referenceUndoBefore >= 0 &&
-                        undoAfter > m_referenceUndoBefore;
-  QString error;
-  if (!inserted) {
-    const bool unchanged = undoAfter == m_referenceUndoBefore &&
-        paragraphSnapshot() == m_referenceParagraphBefore &&
-        m_document->pClass->getA11yCaretPosition(m_document.get()) ==
-            m_referenceCursorBefore &&
-        LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType) &&
-        m_document->pClass->getSelectionType(m_document.get()) ==
-            m_referenceSelectionBefore;
-    if (unchanged) {
-      error = "LibreOffice rejected cross-reference insertion without changing the document";
-      emit editUnchanged(epoch, intent, error);
-    } else {
-      error = "LibreOffice did not confirm cross-reference insertion; unsaved state remains protected";
-    }
-  }
-  m_pendingReferenceTarget.clear();
-  m_referenceIntent = m_referenceContextGeneration = 0;
-  m_referenceReceiptPending = false;
-  m_referenceUndoBefore = m_referenceCursorBefore =
-      m_referenceSelectionBefore = -1;
-  m_referenceParagraphBefore.clear();
-  emit referenceInsertionResult(epoch, intent, generation, target, inserted,
-                                error);
+  const auto intent = m_referenceState->intent;
+  const auto generation = m_referenceState->contextGeneration;
+  const auto target = m_referenceState->target;
+  const auto decision = m_referenceState->resolve(
+      historyCount(false), paragraphSnapshot(),
+      m_document->pClass->getA11yCaretPosition(m_document.get()),
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -2);
+  if (decision.unchanged)
+    emit editUnchanged(epoch, intent, decision.error);
+  emit referenceInsertionResult(epoch, intent, generation, target,
+                                decision.inserted, decision.error);
 }
 QString LibreOfficeWorker::commentContextError(const QString &expected,
                                                int cursor, int anchor,

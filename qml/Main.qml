@@ -446,13 +446,9 @@ LmApplicationWindow {
     function requestHyperlinkInsertion() {
         const command = commandRegistry.get("writer.insertHyperlink")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.documentPropertiesOpen || root.paragraphIndentOpen || foreignFormat.visible || unsaved.visible) return
-        hyperlinkDialog.requestEpoch = documentSession.documentEpoch
-        hyperlinkDialog.requestContextGeneration = documentSession.textContextGeneration
-        hyperlinkDialog.selectionLocked = documentSession.hyperlinkSelectionText !== ""
-        hyperlinkDialog.waiting = false; hyperlinkDialog.problem = ""
-        hyperlinkText.text = documentSession.hyperlinkSelectionText
-        hyperlinkUrl.text = "https://"
-        hyperlinkDialog.open()
+        hyperlinkDialog.prepare(documentSession.documentEpoch,
+                                documentSession.textContextGeneration,
+                                documentSession.hyperlinkSelectionText)
     }
     function presentHyperlinkOpen(epoch, requestId, url) {
         if (epoch !== documentSession.documentEpoch
@@ -473,20 +469,13 @@ LmApplicationWindow {
             documentSession.cancelHyperlinkOpen(epoch, requestId)
             return
         }
-        openLinkDialog.requestEpoch = epoch
-        openLinkDialog.requestId = requestId
-        openLinkDialog.targetUrl = url.toString()
-        openLinkDialog.problem = ""
-        openLinkDialog.open()
+        openLinkDialog.prepare(epoch, requestId, url.toString())
     }
     function requestReferenceInsertion() {
         const command = commandRegistry.get("writer.insertReference")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.documentPropertiesOpen || root.paragraphIndentOpen || foreignFormat.visible || unsaved.visible) return
-        referenceDialog.requestEpoch = documentSession.documentEpoch
-        referenceDialog.requestContextGeneration = documentSession.textContextGeneration
-        referenceDialog.waiting = false; referenceDialog.problem = ""
-        referenceTarget.text = ""
-        referenceDialog.open()
+        referenceDialog.prepare(documentSession.documentEpoch,
+                                documentSession.textContextGeneration)
     }
     function requestSpecialCharacterInsertion() {
         const command = commandRegistry.get("writer.insertSpecialCharacter")
@@ -869,7 +858,7 @@ LmApplicationWindow {
             if (deleted) styleDeletionDialog.close()
         }
         function onHyperlinkInsertionFinished(epoch, contextGeneration, text, url, inserted, error) {
-            if (!hyperlinkDialog.visible || !hyperlinkDialog.waiting || epoch !== hyperlinkDialog.requestEpoch || contextGeneration !== hyperlinkDialog.requestContextGeneration || text !== hyperlinkText.text || url !== hyperlinkUrl.text) return
+            if (!hyperlinkDialog.visible || !hyperlinkDialog.waiting || epoch !== hyperlinkDialog.requestEpoch || contextGeneration !== hyperlinkDialog.requestContextGeneration || text !== hyperlinkDialog.displayText || url !== hyperlinkDialog.targetUrl) return
             hyperlinkDialog.waiting = false; hyperlinkDialog.problem = error
             if (inserted) hyperlinkDialog.close()
         }
@@ -885,7 +874,7 @@ LmApplicationWindow {
                 openLinkDialog.close()
         }
         function onReferenceInsertionFinished(epoch, contextGeneration, target, inserted, error) {
-            if (!referenceDialog.visible || !referenceDialog.waiting || epoch !== referenceDialog.requestEpoch || contextGeneration !== referenceDialog.requestContextGeneration || target !== referenceTarget.text) return
+            if (!referenceDialog.visible || !referenceDialog.waiting || epoch !== referenceDialog.requestEpoch || contextGeneration !== referenceDialog.requestContextGeneration || target !== referenceDialog.targetText) return
             referenceDialog.waiting = false; referenceDialog.problem = error
             if (inserted) referenceDialog.close()
         }
@@ -1847,62 +1836,9 @@ LmApplicationWindow {
             }
         }
     }
-    LmDialog {
-        id: referenceDialog; objectName: "referenceInsertionDialog"; anchors.centerIn: parent
-        property double requestEpoch: -1
-        property double requestContextGeneration: -1
-        property bool waiting: false
-        property string problem: ""
-        title: qsTr("Cross-reference")
-        width: Math.min(460, root.width - 32); standardButtons: Dialog.NoButton
-        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: { referenceTarget.forceActiveFocus(); referenceTarget.selectAll() }
-        onClosed: root.restoreSaveAsFocus()
-        function submit() {
-            if (!referenceAccept.enabled) return
-            problem = ""
-            waiting = documentSession.insertReference(referenceTarget.text,
-                                                        requestEpoch,
-                                                        requestContextGeneration)
-            if (!waiting) problem = documentSession.referenceInsertionError
-        }
-        Shortcut {
-            sequences: ["Return", "Enter"]
-            enabled: referenceDialog.visible && referenceAccept.enabled
-                     && root.activeFocusItem === referenceTarget
-            onActivated: referenceDialog.submit()
-        }
-        ColumnLayout {
-            width: parent.width; spacing: LmTheme.spacing
-            Text { text: qsTr("Bookmark:"); color: LmTheme.text }
-            TextField {
-                id: referenceTarget; objectName: "referenceInsertionTarget"
-                Layout.fillWidth: true; enabled: !referenceDialog.waiting
-                maximumLength: 1024; selectByMouse: true
-                Accessible.name: qsTr("Cross-reference bookmark")
-                Accessible.description: qsTr("Exact name of an existing bookmark. Inserts its page number.")
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Reference format: page number")
-                color: LmTheme.muted; wrapMode: Text.WordWrap
-            }
-            Text { Layout.fillWidth: true; visible: referenceDialog.problem !== ""; text: referenceDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
-                LmButton {
-                    id: referenceAccept; objectName: "referenceInsertionAccept"; text: qsTr("Insert")
-                    enabled: !referenceDialog.waiting
-                             && referenceDialog.requestEpoch === documentSession.documentEpoch
-                             && referenceDialog.requestContextGeneration === documentSession.textContextGeneration
-                             && documentSession.referenceInsertionAvailable
-                             && referenceTarget.text.length > 0
-                             && !referenceTarget.inputMethodComposing
-                    onClicked: referenceDialog.submit()
-                }
-                LmButton { objectName: "referenceInsertionCancel"; text: qsTr("Cancel"); enabled: !referenceDialog.waiting; onClicked: referenceDialog.close() }
-            }
-        }
+    LmReferenceDialog {
+        id: referenceDialog
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
     LmDialog {
         id: specialDialog; objectName: "specialCharacterDialog"; anchors.centerIn: parent
@@ -2305,146 +2241,13 @@ LmApplicationWindow {
             }
         }
     }
-    LmDialog {
-        id: hyperlinkDialog; objectName: "hyperlinkInsertionDialog"; anchors.centerIn: parent
-        property double requestEpoch: -1
-        property double requestContextGeneration: -1
-        property bool selectionLocked: false
-        property bool waiting: false
-        property string problem: ""
-        title: qsTr("Hyperlink")
-        width: Math.min(500, root.width - 32); standardButtons: Dialog.NoButton
-        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: {
-            if (selectionLocked) hyperlinkUrl.forceActiveFocus()
-            else { hyperlinkText.forceActiveFocus(); hyperlinkText.selectAll() }
-        }
-        onClosed: root.restoreSaveAsFocus()
-        function submit() {
-            if (!hyperlinkAccept.enabled) return
-            problem = ""
-            waiting = documentSession.insertHyperlink(hyperlinkText.text, hyperlinkUrl.text,
-                                                       requestEpoch, requestContextGeneration)
-            if (!waiting) problem = documentSession.hyperlinkInsertionError
-        }
-        Shortcut {
-            sequences: ["Return", "Enter"]
-            enabled: hyperlinkDialog.visible && hyperlinkAccept.enabled
-                     && (root.activeFocusItem === hyperlinkText || root.activeFocusItem === hyperlinkUrl)
-            onActivated: hyperlinkDialog.submit()
-        }
-        ColumnLayout {
-            width: parent.width; spacing: LmTheme.spacing
-            Text { text: qsTr("Text:"); color: LmTheme.text }
-            TextField {
-                id: hyperlinkText; objectName: "hyperlinkInsertionText"
-                Layout.fillWidth: true; enabled: !hyperlinkDialog.waiting
-                readOnly: hyperlinkDialog.selectionLocked
-                maximumLength: 32768; selectByMouse: true
-                Accessible.name: qsTr("Hyperlink text")
-                Accessible.description: hyperlinkDialog.selectionLocked
-                    ? qsTr("The current selected text is preserved")
-                    : qsTr("Text shown in the document")
-            }
-            Text { text: qsTr("URL:"); color: LmTheme.text }
-            TextField {
-                id: hyperlinkUrl; objectName: "hyperlinkInsertionUrl"
-                Layout.fillWidth: true; enabled: !hyperlinkDialog.waiting
-                maximumLength: 8192; selectByMouse: true
-                Accessible.name: qsTr("Hyperlink URL")
-                Accessible.description: qsTr("A complete http or https web address")
-            }
-            Text { Layout.fillWidth: true; visible: hyperlinkDialog.problem !== ""; text: hyperlinkDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
-                LmButton {
-                    id: hyperlinkAccept; objectName: "hyperlinkInsertionAccept"; text: qsTr("Insert")
-                    enabled: !hyperlinkDialog.waiting
-                             && hyperlinkDialog.requestEpoch === documentSession.documentEpoch
-                             && hyperlinkDialog.requestContextGeneration === documentSession.textContextGeneration
-                             && documentSession.hyperlinkInsertionAvailable
-                             && hyperlinkText.text.length > 0 && hyperlinkUrl.text.length > 0
-                             && !hyperlinkText.inputMethodComposing && !hyperlinkUrl.inputMethodComposing
-                    onClicked: hyperlinkDialog.submit()
-                }
-                LmButton { objectName: "hyperlinkInsertionCancel"; text: qsTr("Cancel"); enabled: !hyperlinkDialog.waiting; onClicked: hyperlinkDialog.close() }
-            }
-        }
+    LmHyperlinkDialog {
+        id: hyperlinkDialog
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
-    LmDialog {
+    LmHyperlinkOpenDialog {
         id: openLinkDialog
-        objectName: "hyperlinkOpenDialog"
-        anchors.centerIn: parent
-        property double requestEpoch: -1
-        property double requestId: -1
-        property string targetUrl: ""
-        property string problem: ""
-        title: qsTr("Open Link")
-        width: Math.min(520, root.width - 32)
-        standardButtons: Dialog.NoButton
-        closePolicy: Popup.CloseOnEscape
-        onOpened: openLinkCancel.forceActiveFocus()
-        onClosed: {
-            documentSession.cancelHyperlinkOpen(requestEpoch, requestId)
-            root.restoreSaveAsFocus()
-        }
-        function acceptTarget() {
-            problem = ""
-            if (!documentSession.confirmHyperlinkOpen(requestEpoch, requestId))
-                problem = documentSession.hyperlinkOpenError
-        }
-        ColumnLayout {
-            width: parent.width
-            spacing: LmTheme.spacing
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Open this link in your default browser?")
-                color: LmTheme.text
-                wrapMode: Text.WordWrap
-            }
-            TextArea {
-                id: openLinkUrl
-                objectName: "hyperlinkOpenUrl"
-                Layout.fillWidth: true
-                Layout.preferredHeight: 84
-                text: openLinkDialog.targetUrl
-                readOnly: true
-                selectByMouse: true
-                wrapMode: Text.WrapAnywhere
-                Accessible.name: qsTr("Link address")
-                Accessible.description: qsTr("The web address requested by the Writer document")
-            }
-            Text {
-                Layout.fillWidth: true
-                visible: openLinkDialog.problem !== ""
-                text: openLinkDialog.problem
-                color: LmTheme.error
-                wrapMode: Text.WordWrap
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                spacing: LmTheme.spacing
-                LmButton {
-                    id: openLinkAccept
-                    objectName: "hyperlinkOpenAccept"
-                    text: qsTr("Open")
-                    enabled: openLinkDialog.requestEpoch === documentSession.documentEpoch
-                             && openLinkDialog.requestId === documentSession.hyperlinkOpenRequestId
-                             && documentSession.hyperlinkOpenPending
-                    Accessible.name: qsTr("Open link in default browser")
-                    Accessible.description: qsTr("Leave LibreOffice Modern to open this web address")
-                    onClicked: openLinkDialog.acceptTarget()
-                }
-                LmButton {
-                    id: openLinkCancel
-                    objectName: "hyperlinkOpenCancel"
-                    text: qsTr("Cancel")
-                    Accessible.name: qsTr("Cancel opening link")
-                    Accessible.description: qsTr("Keep the web address closed")
-                    onClicked: openLinkDialog.close()
-                }
-            }
-        }
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
     LmDialog {
         id: tableDialog; objectName: "tableInsertionDialog"; anchors.centerIn: parent

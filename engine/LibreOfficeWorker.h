@@ -20,6 +20,8 @@ class QTemporaryFile;
 namespace lm {
 class BookmarkWorkerState;
 class SectionWorkerState;
+class HyperlinkWorkerState;
+class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
@@ -501,12 +503,7 @@ private:
   void finishHyperlinkInsertion();
   QString hyperlinkContextError(const QString &expected, int cursor, int anchor,
                                 quint64 epoch) const;
-  bool m_hyperlinkEnabled = false, m_hyperlinkReceiptPending = false;
-  QString m_pendingHyperlinkText, m_pendingHyperlinkUrl;
-  quint64 m_hyperlinkIntent = 0, m_hyperlinkContextGeneration = 0;
-  int m_hyperlinkUndoBefore = -1, m_hyperlinkCursorBefore = -1;
-  int m_hyperlinkSelectionBefore = -1;
-  QByteArray m_hyperlinkParagraphBefore;
+  std::unique_ptr<HyperlinkWorkerState> m_hyperlinkState;
   void finishTextCase(const QString &error = {});
   QString textCaseContextError(const QString &expected, int cursor, int anchor,
                                quint64 epoch) const;
@@ -821,12 +818,7 @@ private:
   bool m_formulaObjectEditorActive = false;
   QTimer *m_formulaObjectDeadline = nullptr;
   void finishReferenceInsertion();
-  bool m_referenceEnabled = false, m_referenceReceiptPending = false;
-  QString m_pendingReferenceTarget;
-  quint64 m_referenceIntent = 0, m_referenceContextGeneration = 0;
-  int m_referenceUndoBefore = -1, m_referenceCursorBefore = -1;
-  int m_referenceSelectionBefore = -1;
-  QByteArray m_referenceParagraphBefore;
+  std::unique_ptr<ReferenceWorkerState> m_referenceState;
   void finishCommentInsertion(bool inserted, const QString &error = {});
   void scheduleCommentCatalogueRefresh();
   void refreshCommentCatalogue();

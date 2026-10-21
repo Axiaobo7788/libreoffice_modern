@@ -367,6 +367,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_bookmarkState = new BookmarkSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_hyperlinkState = new HyperlinkSessionState(this);
+  m_referenceState = new ReferenceSessionState(this);
+  connect(m_hyperlinkState->insertionDeadline, &QTimer::timeout, this,
+          [this] {
+            if (!m_hyperlinkState->insertionIntent)
+              return;
+            const auto epoch = m_epoch;
+            const auto generation =
+                m_hyperlinkState->insertionContextGeneration;
+            const auto text = m_hyperlinkState->insertionText;
+            const auto url = m_hyperlinkState->insertionUrl;
+            const QString problem =
+                "Hyperlink insertion timed out; reopen before retrying. Unsaved state remains protected";
+            m_hyperlinkState->finishInsertion(problem, true);
+            m_error = problem;
+            emit changed();
+            emit hyperlinkInsertionFinished(epoch, generation, text, url,
+                                             false, problem);
+          });
+  connect(m_referenceState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_referenceState->intent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_referenceState->contextGeneration;
+    const auto target = m_referenceState->target;
+    const QString problem =
+        "Cross-reference insertion timed out; reopen before retrying. Unsaved state remains protected";
+    m_referenceState->finish(problem, true);
+    m_error = problem;
+    emit changed();
+    emit referenceInsertionFinished(epoch, generation, target, false, problem);
+  });
   connect(m_bookmarkState->insertionDeadline, &QTimer::timeout, this,
           [this] {
             if (!m_bookmarkState->insertionIntent)
@@ -1482,22 +1514,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto sectionRenameName = m_sectionState->renameName;
             const auto sectionRemovalIntent = m_sectionState->removalIntent;
             m_sectionState->failDisconnected(error);
-            const auto hyperlinkIntent = m_pendingHyperlinkIntent;
-            const auto hyperlinkGeneration = m_pendingHyperlinkContextGeneration;
-            const auto hyperlinkText = m_pendingHyperlinkText;
-            const auto hyperlinkUrl = m_pendingHyperlinkUrl;
-            const auto hyperlinkOpenRequest = m_hyperlinkOpenRequestId;
-            const auto hyperlinkOpenUrl = m_hyperlinkOpenUrl;
-            m_hyperlinkEnabled = m_hyperlinkPending = false;
-            m_hyperlinkBlocked = true;
-            m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
-            m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-            m_hyperlinkError = error;
-            m_hyperlinkOpenRequestId = 0;
-            m_hyperlinkOpenUrl.clear();
-            m_hyperlinkOpenError = hyperlinkOpenRequest
-                ? tr("The hyperlink request was cancelled because LibreOffice disconnected")
-                : QString();
+            const auto hyperlinkIntent = m_hyperlinkState->insertionIntent;
+            const auto hyperlinkGeneration = m_hyperlinkState->insertionContextGeneration;
+            const auto hyperlinkText = m_hyperlinkState->insertionText;
+            const auto hyperlinkUrl = m_hyperlinkState->insertionUrl;
+            const auto hyperlinkOpenRequest = m_hyperlinkState->openRequestId;
+            const auto hyperlinkOpenUrl = m_hyperlinkState->openUrl;
+            m_hyperlinkState->failDisconnected(
+                error, hyperlinkOpenRequest
+                    ? tr("The hyperlink request was cancelled because LibreOffice disconnected")
+                    : QString());
             const auto textCaseIntent = m_pendingTextCaseIntent;
             const auto textCaseGeneration = m_pendingTextCaseContextGeneration;
             const auto textCaseCommand = m_pendingTextCaseCommand;
@@ -1680,14 +1706,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingDocumentInsertionName.clear();
             m_documentInsertionBlocked = true;
             m_documentInsertionError = error;
-            const auto referenceIntent = m_pendingReferenceIntent;
-            const auto referenceGeneration = m_pendingReferenceContextGeneration;
-            const auto referenceTarget = m_pendingReferenceTarget;
-            m_referenceEnabled = m_referencePending = false;
-            m_referenceBlocked = true;
-            m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
-            m_pendingReferenceTarget.clear();
-            m_referenceError = error;
+            const auto referenceIntent = m_referenceState->intent;
+            const auto referenceGeneration = m_referenceState->contextGeneration;
+            const auto referenceTarget = m_referenceState->target;
+            m_referenceState->failDisconnected(error);
             const auto commentIntent = m_pendingCommentIntent;
             const auto commentGeneration = m_pendingCommentContextGeneration;
             const auto commentText = m_pendingCommentText;
@@ -1948,7 +1970,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (hyperlinkOpenRequest)
               emit hyperlinkOpenFinished(epoch, hyperlinkOpenRequest,
                                          hyperlinkOpenUrl, false,
-                                         m_hyperlinkOpenError);
+                                         m_hyperlinkState->openError);
             if (textCaseIntent)
               emit textCaseFinished(epoch, textCaseGeneration,
                                     textCaseCommand, false, error);
@@ -2781,16 +2803,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &text, const QString &url, bool inserted,
                  const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingHyperlinkIntent ||
-                generation != m_pendingHyperlinkContextGeneration ||
-                text != m_pendingHyperlinkText || url != m_pendingHyperlinkUrl)
+            if (epoch != m_epoch ||
+                !m_hyperlinkState->matchesInsertion(intent, generation, text,
+                                                    url))
               return;
-            m_hyperlinkPending = false;
-            m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
-            m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-            m_hyperlinkError = error;
-            m_hyperlinkBlocked = !inserted &&
-                (error.contains("malformed") || error.contains("timed out"));
+            m_hyperlinkState->finishInsertion(
+                error, !inserted &&
+                           (error.contains("malformed") ||
+                            error.contains("timed out")));
             m_error = error;
             emit changed();
             emit hyperlinkInsertionFinished(epoch, generation, text, url,
@@ -4153,17 +4173,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::referenceInsertionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
                  const QString &target, bool inserted, const QString &error) {
-            if (epoch != m_epoch || intent != m_pendingReferenceIntent ||
-                generation != m_pendingReferenceContextGeneration ||
-                target != m_pendingReferenceTarget)
+            if (epoch != m_epoch ||
+                !m_referenceState->matches(intent, generation, target))
               return;
-            m_referencePending = false;
-            m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
-            m_pendingReferenceTarget.clear();
-            m_referenceError = error;
-            m_referenceBlocked = !inserted &&
-                (error.contains("malformed") || error.contains("catalogue") ||
-                 error.contains("timed out"));
+            m_referenceState->finish(
+                error, !inserted &&
+                           (error.contains("malformed") ||
+                            error.contains("catalogue") ||
+                            error.contains("timed out")));
             m_error = error;
             emit changed();
             emit referenceInsertionFinished(epoch, generation, target, inserted,
@@ -4663,10 +4680,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_sectionState->renameError = m_error = displayReason;
             if (intent == m_sectionState->removalIntent)
               m_sectionState->removalError = m_error = displayReason;
-            if (intent == m_pendingHyperlinkIntent)
-              m_hyperlinkError = m_error = reason;
-            if (intent == m_pendingReferenceIntent)
-              m_referenceError = m_error = reason;
+            if (intent == m_hyperlinkState->insertionIntent)
+              m_hyperlinkState->insertionError = m_error = reason;
+            if (intent == m_referenceState->intent)
+              m_referenceState->error = m_error = reason;
             if (intent == m_pendingCommentIntent)
               m_commentError = m_error = reason;
             if (intent == m_pendingCommentDeletionIntent)
@@ -5403,16 +5420,8 @@ void DocumentSession::resetDocument() {
   m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
   m_sectionState->resetAll();
-  m_hyperlinkEnabled = m_hyperlinkPending = m_hyperlinkBlocked = false;
-  m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
-  m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-  m_hyperlinkError.clear();
-  m_hyperlinkOpenUrl.clear();
-  m_hyperlinkOpenRequestId = 0;
-  m_hyperlinkOpenError.clear();
-  m_referenceEnabled = m_referencePending = m_referenceBlocked = false;
-  m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
-  m_pendingReferenceTarget.clear(); m_referenceError.clear();
+  m_hyperlinkState->resetAll();
+  m_referenceState->resetAll();
   m_commentEnabled = m_commentPending = m_commentBlocked = false;
   m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
   m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
@@ -9713,7 +9722,7 @@ bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
                                       quint64 expectedEpoch,
                                       quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
-    m_hyperlinkError = m_error = reason;
+    m_hyperlinkState->insertionError = m_error = reason;
     emit changed();
     return false;
   };
@@ -9730,74 +9739,53 @@ bool DocumentSession::insertHyperlink(const QString &text, const QString &url,
   const int anchor = m_contextAnchor;
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
-  m_hyperlinkPending = true;
+  m_hyperlinkState->insertionPending = true;
   const auto intent = markEdited();
   if (epoch != m_epoch || generation != m_textContextGeneration ||
-      !m_hyperlinkPending || !m_ready || m_readOnly)
+      !m_hyperlinkState->insertionPending || !m_ready || m_readOnly)
     return false;
-  m_pendingHyperlinkIntent = intent;
-  m_pendingHyperlinkContextGeneration = generation;
-  m_pendingHyperlinkText = text;
-  m_pendingHyperlinkUrl = url;
-  m_hyperlinkError.clear(); m_error.clear(); emit changed();
+  m_hyperlinkState->beginInsertion(intent, generation, text, url);
+  m_error.clear();
+  emit changed();
   QMetaObject::invokeMethod(m_engine,
       [this, text, url, context, cursor, anchor, generation, epoch, intent] {
     m_engine->insertHyperlink(text, url, context, cursor, anchor, generation,
                               epoch, intent);
   });
-  QTimer::singleShot(15000, this,
-      [this, epoch, intent, generation, text, url] {
-    if (epoch != m_epoch || intent != m_pendingHyperlinkIntent ||
-        generation != m_pendingHyperlinkContextGeneration ||
-        text != m_pendingHyperlinkText || url != m_pendingHyperlinkUrl)
-      return;
-    m_hyperlinkPending = false;
-    m_hyperlinkBlocked = true;
-    m_pendingHyperlinkIntent = m_pendingHyperlinkContextGeneration = 0;
-    m_pendingHyperlinkText.clear(); m_pendingHyperlinkUrl.clear();
-    m_hyperlinkError =
-        "Hyperlink insertion timed out; reopen before retrying. Unsaved state remains protected";
-    m_error = m_hyperlinkError;
-    emit changed();
-    emit hyperlinkInsertionFinished(epoch, generation, text, url, false,
-                                    m_hyperlinkError);
-  });
+  m_hyperlinkState->insertionDeadline->start(15000);
   return true;
 }
 bool DocumentSession::confirmHyperlinkOpen(quint64 expectedEpoch,
                                            quint64 expectedRequestId) {
-  if (expectedEpoch != m_epoch || !expectedRequestId ||
-      expectedRequestId != m_hyperlinkOpenRequestId ||
-      m_hyperlinkOpenUrl.isEmpty() || !m_ready || m_recoveryRequired) {
-    m_hyperlinkOpenError =
+  if (expectedEpoch != m_epoch ||
+      !m_hyperlinkState->matchesOpen(expectedRequestId) || !m_ready ||
+      m_recoveryRequired) {
+    m_hyperlinkState->openError =
         tr("The document or hyperlink request changed before it was opened");
     emit changed();
     return false;
   }
   const auto epoch = m_epoch;
-  const auto request = m_hyperlinkOpenRequestId;
-  const auto target = m_hyperlinkOpenUrl;
-  m_hyperlinkOpenRequestId = 0;
-  m_hyperlinkOpenUrl.clear();
+  const auto request = m_hyperlinkState->openRequestId;
+  const auto target = m_hyperlinkState->openUrl;
+  m_hyperlinkState->resetOpen();
   const bool opened = QDesktopServices::openUrl(target);
-  m_hyperlinkOpenError = opened
+  m_hyperlinkState->openError = opened
       ? QString()
       : tr("The operating system did not accept this hyperlink target");
   emit changed();
   emit hyperlinkOpenFinished(epoch, request, target, opened,
-                             m_hyperlinkOpenError);
+                             m_hyperlinkState->openError);
   return opened;
 }
 bool DocumentSession::cancelHyperlinkOpen(quint64 expectedEpoch,
                                           quint64 expectedRequestId) {
-  if (expectedEpoch != m_epoch || !expectedRequestId ||
-      expectedRequestId != m_hyperlinkOpenRequestId ||
-      m_hyperlinkOpenUrl.isEmpty())
+  if (expectedEpoch != m_epoch ||
+      !m_hyperlinkState->matchesOpen(expectedRequestId))
     return false;
-  const auto target = m_hyperlinkOpenUrl;
-  m_hyperlinkOpenRequestId = 0;
-  m_hyperlinkOpenUrl.clear();
-  m_hyperlinkOpenError.clear();
+  const auto target = m_hyperlinkState->openUrl;
+  m_hyperlinkState->resetOpen();
+  m_hyperlinkState->openError.clear();
   emit changed();
   emit hyperlinkOpenFinished(expectedEpoch, expectedRequestId, target, false,
                              {});
@@ -9817,7 +9805,7 @@ bool DocumentSession::insertReference(
     const QString &target, quint64 expectedEpoch,
     quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
-    m_referenceError = m_error = reason;
+    m_referenceState->error = m_error = reason;
     emit changed();
     return false;
   };
@@ -9831,36 +9819,19 @@ bool DocumentSession::insertReference(
   const int cursor = m_contextCursor;
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
-  m_referencePending = true;
+  m_referenceState->pending = true;
   const auto intent = markEdited();
   if (epoch != m_epoch || generation != m_textContextGeneration ||
-      !m_referencePending || !m_ready || m_readOnly)
+      !m_referenceState->pending || !m_ready || m_readOnly)
     return false;
-  m_pendingReferenceIntent = intent;
-  m_pendingReferenceContextGeneration = generation;
-  m_pendingReferenceTarget = target;
-  m_referenceError.clear(); m_error.clear(); emit changed();
+  m_referenceState->begin(intent, generation, target);
+  m_error.clear();
+  emit changed();
   QMetaObject::invokeMethod(m_engine,
       [this, target, context, cursor, generation, epoch, intent] {
     m_engine->insertReference(target, context, cursor, generation, epoch, intent);
   });
-  QTimer::singleShot(15000, this,
-      [this, epoch, intent, generation, target] {
-    if (epoch != m_epoch || intent != m_pendingReferenceIntent ||
-        generation != m_pendingReferenceContextGeneration ||
-        target != m_pendingReferenceTarget)
-      return;
-    m_referencePending = false;
-    m_referenceBlocked = true;
-    m_pendingReferenceIntent = m_pendingReferenceContextGeneration = 0;
-    m_pendingReferenceTarget.clear();
-    m_referenceError =
-        "Cross-reference insertion timed out; reopen before retrying. Unsaved state remains protected";
-    m_error = m_referenceError;
-    emit changed();
-    emit referenceInsertionFinished(epoch, generation, target, false,
-                                    m_referenceError);
-  });
+  m_referenceState->deadline->start(15000);
   return true;
 }
 bool DocumentSession::insertComment(
@@ -11074,26 +11045,21 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     QString problem;
     const auto target = externalHyperlinkTarget(payload, &problem);
     if (target.isEmpty()) {
-      m_hyperlinkOpenError =
+      m_hyperlinkState->openError =
           tr("LibreOffice returned an unavailable hyperlink target");
       emit changed();
       break;
     }
-    if (m_hyperlinkOpenRequestId) {
-      const auto previousRequest = m_hyperlinkOpenRequestId;
-      const auto previousUrl = m_hyperlinkOpenUrl;
+    if (m_hyperlinkState->openRequestId) {
+      const auto previousRequest = m_hyperlinkState->openRequestId;
+      const auto previousUrl = m_hyperlinkState->openUrl;
       emit hyperlinkOpenFinished(
           m_epoch, previousRequest, previousUrl, false,
           tr("A newer hyperlink request replaced this request"));
     }
-    if (++m_nextHyperlinkOpenRequestId == 0)
-      ++m_nextHyperlinkOpenRequestId;
-    m_hyperlinkOpenRequestId = m_nextHyperlinkOpenRequestId;
-    m_hyperlinkOpenUrl = target;
-    m_hyperlinkOpenError.clear();
+    const auto request = m_hyperlinkState->beginOpen(target);
     emit changed();
-    emit hyperlinkOpenRequested(m_epoch, m_hyperlinkOpenRequestId,
-                                m_hyperlinkOpenUrl);
+    emit hyperlinkOpenRequested(m_epoch, request, target);
     break;
   }
   case LOK_CALLBACK_INVALIDATE_TILES:
@@ -11200,8 +11166,8 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertSection") { m_sectionState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:EditRegion") { m_sectionState->renameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertCaptionDialog") { m_tableCaptionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

@@ -3,6 +3,8 @@
 #include "writer/bookmarks/BookmarkSessionState.h"
 #include "writer/sections/SectionSessionState.h"
 #include "writer/formatting/ParagraphIndentSessionState.h"
+#include "writer/links/HyperlinkSessionState.h"
+#include "writer/references/ReferenceSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -807,7 +809,8 @@ public:
   }
   QString sectionRemovalError() const { return m_sectionState->removalError; }
   bool hyperlinkInsertionAvailable() const {
-    return m_hyperlinkEnabled && !m_hyperlinkPending && !m_hyperlinkBlocked &&
+    return m_hyperlinkState->enabled && !m_hyperlinkState->insertionPending &&
+           !m_hyperlinkState->insertionBlocked &&
            !tableOfContentsPending() && !tableOfContentsUpdatePending() &&
            !tableOfContentsRemovalPending() && !tableOfContentsEditPending() &&
            !formulaObjectPending() && !exclusiveDocumentOperationPending() &&
@@ -817,18 +820,25 @@ public:
            !m_graphicSelectionActive && textContextValid() &&
            (m_contextNoSelection || textSelectionValid());
   }
-  bool hyperlinkInsertionPending() const { return m_hyperlinkPending; }
-  QString hyperlinkInsertionError() const { return m_hyperlinkError; }
-  bool hyperlinkOpenPending() const { return !m_hyperlinkOpenUrl.isEmpty(); }
-  QUrl hyperlinkOpenUrl() const { return m_hyperlinkOpenUrl; }
-  quint64 hyperlinkOpenRequestId() const { return m_hyperlinkOpenRequestId; }
-  QString hyperlinkOpenError() const { return m_hyperlinkOpenError; }
+  bool hyperlinkInsertionPending() const {
+    return m_hyperlinkState->insertionPending;
+  }
+  QString hyperlinkInsertionError() const {
+    return m_hyperlinkState->insertionError;
+  }
+  bool hyperlinkOpenPending() const { return !m_hyperlinkState->openUrl.isEmpty(); }
+  QUrl hyperlinkOpenUrl() const { return m_hyperlinkState->openUrl; }
+  quint64 hyperlinkOpenRequestId() const {
+    return m_hyperlinkState->openRequestId;
+  }
+  QString hyperlinkOpenError() const { return m_hyperlinkState->openError; }
   bool referenceInsertionAvailable() const {
-    return m_referenceEnabled && !m_referencePending && !m_referenceBlocked &&
+    return m_referenceState->enabled && !m_referenceState->pending &&
+           !m_referenceState->blocked &&
            imageInsertionAvailable();
   }
-  bool referenceInsertionPending() const { return m_referencePending; }
-  QString referenceInsertionError() const { return m_referenceError; }
+  bool referenceInsertionPending() const { return m_referenceState->pending; }
+  QString referenceInsertionError() const { return m_referenceState->error; }
   bool commentInsertionAvailable() const {
     return m_commentEnabled && !m_commentPending && !m_commentBlocked &&
            !exclusiveDocumentOperationPending() &&
@@ -1620,20 +1630,8 @@ private:
        m_endnoteEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
   QString m_pendingNoteCommand;
-  bool m_hyperlinkEnabled = false, m_hyperlinkPending = false;
-  bool m_hyperlinkBlocked = false;
-  quint64 m_pendingHyperlinkIntent = 0;
-  quint64 m_pendingHyperlinkContextGeneration = 0;
-  QString m_pendingHyperlinkText, m_pendingHyperlinkUrl, m_hyperlinkError;
-  QUrl m_hyperlinkOpenUrl;
-  quint64 m_hyperlinkOpenRequestId = 0;
-  quint64 m_nextHyperlinkOpenRequestId = 0;
-  QString m_hyperlinkOpenError;
-  bool m_referenceEnabled = false, m_referencePending = false;
-  bool m_referenceBlocked = false;
-  quint64 m_pendingReferenceIntent = 0;
-  quint64 m_pendingReferenceContextGeneration = 0;
-  QString m_pendingReferenceTarget, m_referenceError;
+  HyperlinkSessionState *m_hyperlinkState = nullptr;
+  ReferenceSessionState *m_referenceState = nullptr;
   bool m_commentEnabled = false, m_commentPending = false;
   bool m_commentBlocked = false;
   quint64 m_pendingCommentIntent = 0;

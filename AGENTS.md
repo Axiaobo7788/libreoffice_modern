@@ -37,6 +37,8 @@ In `HUMAN_DIRECTED` mode, complete the Human-specified WHAT and hand it back. In
 
 After roughly 4–6 effective Tasks or one Feature, the agent SHOULD perform a short Strategic Review for user capability gained, workstream starvation, easy-task bias, top product bottlenecks, and Milestone marginal return. The review MUST lead back to execution.
 
+When a third similar feature-local state, request, timer, or result cluster would be added to a shared facade or worker, the agent MUST extract the stable domain responsibility instead of extending the central class again. The facade keeps shared document and lifecycle authority; the domain owner keeps its own bounded transaction state and reset contract.
+
 ## Independent Reviewer cadence
 
 The Human-designated fixed external ChatGPT conversation is the persistent independent Reviewer. Agents MUST reuse that conversation and MUST NOT create a substitute Reviewer thread unless the Human directs it.
