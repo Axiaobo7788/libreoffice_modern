@@ -1595,18 +1595,22 @@ dirty/history 不变、save/reopen 及独立 ODF `content.xml` oracle 已验证�
 `.local/spell-online-feature-2026-10-21/verification.json`（SHA256
 `6fd02bb008ad3d941ac982eaf9c230a3e427b9e881ebf631d83a821a49432c87`）。
 
-### Spelling and Grammar native contract — DEFERRED（2026-10-15）
+### Spelling and Grammar single-correction workflow — bounded English v1（2026-10-21）
 
-固定 25.8.3.2 源码与匹配 `engine/lok25` headers 的真实探针确认：
-`.uno:SpellingAndGrammarDialog` 单次打开返回成功并发出结构化 `LOK_CALLBACK_JSDIALOG`，其中包含 language、
-errorsentence、suggestions、Ignore/Change/Change All/Undo/Close 等原生 controls；当前受控 runtime 同时显示
-`No dictionary available`。现有 automatic-spellcheck v1 已提供可追溯词典打包，但仓库尚无
-Spelling dialog 的 JSDialog lifecycle/action transport，且盲目再次 dispatch 同一 UNO 会在
-`SwSpellDialogChildWindow::LoseFocus()` 路径触发 Core SIGSEGV。因此 Standard/Tools 原入口继续 disabled；
-不能把单次 receipt 或 `SpellOnline=true` 当作完整建议/替换对话框。恢复条件是有界 JSDialog
-生命周期/动作适配器与可确定 teardown，不重复实现词典打包。ignored evidence：
-`.local/spelling-grammar-preflight-2026-10-15/verification.json`
-（SHA256 `06c26baf9bd303e559ddd368af447ace58476c756e60efb34ff63ffe1549249c`）。
+source `8432793` 在已验证的 helper-owned English dictionary 上连接官方 Tools/Standard
+`.uno:SpellingAndGrammarDialog`、F7 与 typed Session API。worker 先打开真实 native `SpellingDialog`，读取
+language、suggestions、`errorsentence` PNG 和 native labels，形成 SHA256 snapshot identity 后确定关闭；应用时
+重新打开并核对同一 snapshot 与第一条 suggestion，使用 native `change` action 更正，再以 Undo `+1` / Redo
+`0`、dirty、save/reopen 和独立 ODF oracle 证明结果。epoch、context generation、ticket、single-flight、
+readonly、selection invalidation、late result、helper disconnect/restart 均 fail closed；raw UNO 继续拒绝。
+
+Classic mouse、menu keyboard、F7、focus、Accessible 与 writable/readonly DPR1/DPR2 真实 UI 已验证。当前只支持
+受控 `en-US` 的**第一条 native suggestion、一次更正**；错误句子按 LOK 实际提供的 PNG 显示，不伪造可编辑文本。
+Ignore/Change All、同一会话连续处理多个错误、任意 suggestion、多 locale / personal dictionary 和完整 VCL
+dialog parity 仍为 **PARTIAL / DEFERRED**。历史负证据继续保留：初始 callback race、盲目二次 dispatch 的
+`SwSpellDialogChildWindow::LoseFocus()` crash、readonly native timeout、context generation 自失效及首轮 UI
+failure 均未被后续 PASS 覆盖。ignored evidence 位于 `.local/spelling-dialog-feature/`；Feature 强门禁结论以
+STATE 的 exact-source 记录为准。
 
 ### New Writer workflow — bounded v1（2026-10-15）
 

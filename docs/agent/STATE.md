@@ -12,17 +12,53 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `49b3f322981c95af90e770b0504e0d8e2329c430` |
+| origin/main | `159b3fcf7733ce191b4cb39e6fc571e38a49126e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
-表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
+表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Spelling and Grammar single-correction bounded English v1
+
+最新验证应用 source：`25a254b75d7674d839372deccdcc9d380fa1584d`；其中产品 application commit 为
+`8432793642f358380b1f541dd248717335eb39ea`，其后只同步测试清单、不改变产品语义。状态 **VERIFIED WITH KNOWN
+UNRELATED FAILURE**。Qt 保留官方 Tools / Standard 的 `.uno:SpellingAndGrammarDialog` 与 F7 identity，
+通过 typed Session/engine/worker API 打开真实 native `SpellingDialog`、读取 language、第一条 suggestion、
+native labels 和 `errorsentence` PNG，并在确定关闭后以 SHA256 snapshot identity 约束下一次 apply。worker
+重新打开并核对同一 snapshot，只允许 native `change` action 应用同一第一条 suggestion；raw UNO 继续在
+session/helper 双层拒绝。
+
+真实 `en-US` 受控文档已覆盖 initial snapshot、selection/context invalidation、epoch/ticket/single-flight、
+stale/late result、readonly、helper SIGKILL/restart、精确 Undo `+1` / Redo `0`、dirty、save/reopen 和独立
+ODF oracle。原 Classic Tools mouse、menu keyboard、F7、focus 与 Accessible workflow 均通过。DPR1/DPR2
+各 **3/3**、各 2 张代表截图、零 QML warning；Shared Core Smoke **11/11**。完整注册门禁 qualified
+**32/33**：Design Lab **182/183**、793 captures，architecture runtime **13 pass / 1 registered-separately
+skip**；唯一失败仍为长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，与本 Feature
+依赖和行为无关。isolated native Fcitx 通过，wrapper 证明宿主 bus/service/PID/current IM 前后不变且未使用
+broad process cleanup。
+
+当前 v1 只支持受控 English dictionary、第一条 native suggestion 和一次更正。任意 suggestion、Ignore /
+Change All、同一会话连续多错误、多 locale / personal dictionary 与完整 VCL parity 继续 **PARTIAL /
+DEFERRED**；这些 70→95 边界不自动阻止新的 0→70 proofreading 能力。初始 callback race、盲目二次
+dispatch 的 Core crash、readonly native timeout、context generation 自失效和首轮 UI failure 均保留为
+negative evidence。最新验证记录：
+`.local/spelling-dialog-feature/verification.json`。
+
+附件要求的 i18n ownership correction 已由祖先 source `3e661342` 完成；production 内联 target-language
+translation、`LmTheme.language` 和手写 Chinese command map 继续为零，因此没有重复迁移或重建
+QTranslator。附件要求的职责拆分也已由祖先 `f5ada16` 完成并保持 `REVIEW_PENDING`，没有发动第二轮外观性重构。
+
+**当前 Active Milestone：Writer proofreading becomes genuinely usable（PARTIAL）。** 下一最高价值
+machine-actionable READY 是对官方 `.uno:ThesaurusDialog` 做 fixed-source + pinned-runtime 的最小 native
+contract preflight，核对 target identity、dialog/action transport、selection/read-only/history/dirty 与安全
+teardown；只有公开契约足够时才接入原 Classic 入口，否则精确 `PARKED` 后重新排序。完整拼写对话框的
+多 suggestion / multi-error 继续作为独立后继，不因本次 bounded v1 冒充完成。
 
 ## 最新维护 checkpoint — Qt i18n ownership correction
 
-最新验证应用 source：`3e661342604000b12d862cdfd925afb64fafea5a`；只增加 Design Lab 注册
+该维护验证应用 source：`3e661342604000b12d862cdfd925afb64fafea5a`；只增加 Design Lab 注册
 watchdog 且未重编应用的 validation registration HEAD：
 `98e99efcec1d2f3e9d01e1a89004e1ac1d952ca5`。状态 **VERIFIED WITH KNOWN
 QUALIFICATION**。Production QML/C++ 现在只保留 English source text，`zh_CN` 翻译只存于
@@ -45,13 +81,11 @@ exact application source 的 Writer Formatting **154/154**；注册 CTest 合并
 timeout；standalone 测得 551.67s 后仅将注册 timeout 增至 750s，不改注册、环境或
 产品 deadline，复验在 550.98s 自然结束并只剩同一 Save As 失败。初始 invalid
 `String.arg()` warning、5 个 Classic 上下文 A11y label 回归、600s timeout 及 Save As 失败均保留为
-negative evidence。最新验证记录：
+negative evidence。历史验证记录：
 `.local/i18n-ownership-2026-10-21/exact-3e66134/verification.json`。
 
-该 bounded maintenance **DONE**，不改变产品 Milestone。**当前 Active Milestone：Writer
-proofreading becomes genuinely usable（PARTIAL）。** 最高价值 machine-actionable READY 是复用已验证的
-helper-owned English dictionary，对官方 `.uno:SpellingAndGrammarDialog` 做有界 JSDialog
-lifecycle/action preflight，只在真实 callback/control/action 契约可确定时接入原 Classic 入口。
+该 bounded maintenance **DONE**，不改变产品 Milestone。后续 Active Milestone 和 READY 以上方最新产品
+checkpoint 为准。
 
 ## 最近产品 checkpoint — Automatic Spell Checking bounded English v1
 
