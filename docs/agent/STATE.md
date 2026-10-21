@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `cdb9ee402549d255e118d903b21889ae0a8216f2` |
+| origin/main | `49b3f322981c95af90e770b0504e0d8e2329c430` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,9 +20,42 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前文档/测试提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Automatic Spell Checking bounded English v1
+## 最新维护 checkpoint — Qt i18n ownership correction
 
-最新验证应用 source：`b7cc42690c4969c0b888a205fcb59c9e336e493e`。状态为 **VERIFIED WITH
+最新验证应用 source：`3e661342604000b12d862cdfd925afb64fafea5a`；只增加 Design Lab 注册
+watchdog 且未重编应用的 validation registration HEAD：
+`98e99efcec1d2f3e9d01e1a89004e1ac1d952ca5`。状态 **VERIFIED WITH KNOWN
+QUALIFICATION**。Production QML/C++ 现在只保留 English source text，`zh_CN` 翻译只存于
+tracked Qt Linguist TS；production `LmTheme.tr(English, Chinese)`、`LmTheme.language` 及手写
+Chinese command map 均为零。`UiLanguageController` + `QTranslator` + QML retranslate 继续支持
+运行时 English/`简体中文` 切换，已打开 dialog、Accessible name、C++ error/status、动态
+Classic command label 和未支持 locale 的 English fallback 均通过；Writer 文档文本、epoch、
+dirty 与 Undo/Redo 不受 UI locale 切换影响。
+
+TS 当前有 **939 active / 840 translated / 99 unfinished / 0 vanished-or-obsolete / 31
+contexts**；99 条 unfinished 全部是不扩张手工翻译面的 LibreOffice-originated
+`CommandLabels` 兼容边界，`.qm` 使用 `-nounfinished` 安全回退 English。`lupdate`
+连续运行哈希稳定，source privacy guard 核对 **204** 个 tracked text files 并阻止新
+legacy bilingual caller。DPR1/DPR2 Design Lab 各 **181/182**、各 **788 captures**；唯一
+断言失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。stdout 中
+保留已登记 `DelegateModel::cancel` / cleanup incubation warnings，不宣称 warning-free。
+
+exact application source 的 Writer Formatting **154/154**；注册 CTest 合并结论 **32/33**：
+首轮时所有非 Design Lab 套件通过，Design Lab 因陈旧 600s 聚合 watchdog 在仍前进时
+timeout；standalone 测得 551.67s 后仅将注册 timeout 增至 750s，不改注册、环境或
+产品 deadline，复验在 550.98s 自然结束并只剩同一 Save As 失败。初始 invalid
+`String.arg()` warning、5 个 Classic 上下文 A11y label 回归、600s timeout 及 Save As 失败均保留为
+negative evidence。最新验证记录：
+`.local/i18n-ownership-2026-10-21/exact-3e66134/verification.json`。
+
+该 bounded maintenance **DONE**，不改变产品 Milestone。**当前 Active Milestone：Writer
+proofreading becomes genuinely usable（PARTIAL）。** 最高价值 machine-actionable READY 是复用已验证的
+helper-owned English dictionary，对官方 `.uno:SpellingAndGrammarDialog` 做有界 JSDialog
+lifecycle/action preflight，只在真实 callback/control/action 契约可确定时接入原 Classic 入口。
+
+## 最近产品 checkpoint — Automatic Spell Checking bounded English v1
+
+最近验证应用 source：`b7cc42690c4969c0b888a205fcb59c9e336e493e`。状态为 **VERIFIED WITH
 KNOWN UNRELATED FAILURE**。Qt 保留官方 Tools 菜单与 Standard default-hidden slot 的
 `.uno:SpellOnline` identity，通过 `writer.spellOnline` typed API 分发精确 `Enable:boolean`；
 raw generic UNO 在 session/helper 双层 fail closed。只有当 SHA256 固定的 LibreOffice English
@@ -35,7 +68,7 @@ dirty/history 不变、save/reopen、helper SIGKILL/restart、独立 ODF `conten
 auto-discovery 均通过。词典打包进入 runtime manifest，入口清除外部 override，不读写用户
 LibreOffice profile。开发中曾发现 shell `unopkg` 的 `javaldx` 会写 runtime `user/`，该路径已换成
 direct `unopkg.bin` 并保留 negative evidence；后续重验 runtime 未被修改。
-最新验证记录：`.local/spell-online-feature-2026-10-21/verification.json`。
+最近验证记录：`.local/spell-online-feature-2026-10-21/verification.json`。
 
 针对性门禁 **5/5**、Shared Core Smoke **11/11**、writer-formatting **154/154**、完整注册
 CTest 原始 **31/33**。两个本 Feature 引起的失败均是测试清单的陈旧数量假设：
@@ -46,11 +79,8 @@ post-Ready picker，未归因于本 Feature。ignored evidence：
 `.local/spell-online-feature-2026-10-21/verification.json`（SHA256
 `52e9eae704ce6275f847828b39cad42642482c9383e9fdb916b171f318485613`）。
 
-当前插入的 bounded maintenance 是 **i18n ownership correction**：在开始新 Writer Feature 前，将
-production `LmTheme.tr(English, Chinese)` 调用降为零，保留中文于 tracked Qt Linguist TS catalogue，
-并删除手写中文 command map。它不改变产品 Milestone。维护完成后重新调度 proofreading；
-当前最高价值候选是复用已可用的受控词典，闭合 `.uno:SpellingAndGrammarDialog` 的单次
-JSDialog lifecycle/action 切片。该对话框仍 **DEFERRED**，不由 Automatic Spell Checking 的完成扩大声明。
+对话框工作仍 **DEFERRED**，不由 Automatic Spell Checking 的完成扩大声明；其当前
+READY/PARKED 边界以上方 Active Milestone 声明为准。
 
 ## 近期产品 checkpoint — Selected-image Replace Image bounded PNG v1
 
@@ -771,9 +801,10 @@ Qt i18n foundation maintenance **DONE**：production/tooling/fixtures 不再依�
 publisher 从受约束的当前 GitHub `origin` 推导 owner，同时继续要求项目 basename、repository root、专用
 `ui-previews` worktree、clean 与 fast-forward。English source fallback 与内嵌 `zh_CN` `.qm` 已接入
 `QTranslator`/QML retranslation；运行时切换真实更新 shell button、打开中的 dialog、Accessible name 与
-status，并保持受控 Writer 文本和 dirty 不变。unsupported locale 安全回退 English。现存 **342** 个
-`LmTheme.tr` 是明确 legacy debt，静态 guard 禁止增长；官方 LibreOffice labels 继续等待有来源的 localized
-metadata，不另造完整翻译表。
+status，并保持受控 Writer 文本和 dirty 不变。unsupported locale 安全回退 English。该历史
+checkpoint 当时尚存 **342** 个 `LmTheme.tr` legacy callers；它们已由上方当前 i18n
+ownership checkpoint 清零，不再是当前债务。官方 LibreOffice labels 继续等待有来源的
+localized metadata，不另造完整翻译表。
 
 exact-source CTest **22/23**（1125.48s），唯一失败仍是 PARKED/HUMAN Save As picker；其中新 i18n
 workflow PASS、Writer Formatting PASS、Architecture 14/14、Foundation 19/19。DPR1 除该已知失败外
@@ -1613,7 +1644,7 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
-| DEFERRED | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，受控词典打包已由 Automatic Spell Checking v1 闭合，但仓库仍无该 modeless dialog 的 lifecycle/action adapter；盲目第二次 toggle 会使 Core 崩溃。完成 i18n ownership maintenance 后，在有界 JSDialog transport 与可确定 teardown 下恢复 |
+| READY / HIGH lifecycle | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，受控词典打包已由 Automatic Spell Checking v1 闭合，i18n ownership maintenance 也已完成。下一步是复用既有 preflight，仅在可证明的 modeless JSDialog lifecycle/control/action 和可确定 teardown 边界内实现 bounded slice；盲目第二次 toggle 会使 Core 崩溃，仍严禁 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
