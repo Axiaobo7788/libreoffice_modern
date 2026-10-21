@@ -2735,3 +2735,22 @@ service/PID/current IM 不变。完整注册 CTest **29/30**；本 Feature 与�
 该 v1 只接受本地、可解码、预算内 PNG，并替换当前精确选中的 embedded graphic。JPEG、链接图片、
 多选、裁剪、压缩、另存图片、外部编辑、复杂保护上下文与完整 image management 继续
 **DEFERRED / PARTIAL**；Crop 的 native teardown crash 继续 **PARKED**。
+
+### Format > Image > Save Image — source/runtime preflight（2026-10-21）
+
+官方 `svx/sdi/svx.sdi` 将 `.uno:SaveGraphic` 定义为零参数、允许 readonly document 的
+`SfxVoidItem`。Writer `grfsh.cxx` 取得当前原图或变换后图像后，直接调用
+`GraphicHelper::ExportGraphic`；该 helper 总是创建 `FileDialogHelper` 的
+`FILESAVE_AUTOEXTENSION` picker，并由 picker 返回目标路径。官方路径没有可供当前 LOK typed API 使用的
+非交互 destination 参数。
+
+pinned runtime 的受控 selected-PNG probe 中，`.uno:SaveGraphic` 立即返回 `success:false`，没有
+`LOK_CALLBACK_WINDOW`、没有输出文件；Undo/Redo、ModifiedStatus 及 ODF `content.xml`/embedded PNG
+bytes 前后相同。发送 Escape 后销毁 document 仍在 `SwModule::GetRedlineMarkPos -> IsExtraData ->
+SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/official identities 与 core/backtrace
+保存在 `.local/save-graphic-preflight-2026-10-21/`，verification SHA256 为
+`3a1eebf3d00580ab60dbba7991e28e8f5427c02330a41570c0043f951f9f122d`。
+
+因此 Save Image 保持 disabled / **PARKED**。RESUME WHEN：public 25.8-compatible LOK 暴露当前选中
+graphic bytes，或提供非交互目标路径与确定 teardown 的正式契约。不得把 ODF zip 猜测映射、Qt-only
+fixture 或原 Insert/Replace 参数包装成官方 Save Image 功能。

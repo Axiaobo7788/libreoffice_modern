@@ -50,10 +50,19 @@ bus/compositor/Fcitx，宿主 service/PID/current IM 不变。完整注册 CTest
 
 selected-image 的 insert、wrap、anchor action、caption、PNG replace 普通路径已形成 bounded common
 slice；完整图片管理继续 **PARTIAL**。Crop 因 native teardown crash 仍 **PARKED**，anchor current-state
-仍 **PARKED**。重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方
-`Format > Image > Save Image`（`.uno:SaveGraphic`）的独立 source/runtime contract preflight：先证明当前
-目标 identity、非修改型导出 transport、文件 bytes、readonly、stale/helper lifecycle 与 dirty/history
-不变量；不得猜 native file picker 或直接复用 Insert/Replace 参数。
+仍 **PARKED**。后继 `.uno:SaveGraphic` source/runtime preflight 也已完成并 **PARKED**：官方 25.8.3.2
+定义零参数 slot，handler 无条件进入 `GraphicHelper::ExportGraphic` 的 VCL file picker；pinned LOK
+返回 `success:false`、没有 window callback 或输出文件，Escape 后销毁 document 仍 SIGSEGV。Undo/Redo、
+ModifiedStatus 与受控 ODF content/image bytes 未变化。ignored verification：
+`.local/save-graphic-preflight-2026-10-21/verification.json`（SHA256
+`3a1eebf3d00580ab60dbba7991e28e8f5427c02330a41570c0043f951f9f122d`）。RESUME WHEN：public
+25.8-compatible LOK 提供 selected-graphic bytes 或非交互目标路径契约，并有确定 teardown；当前产品不得
+dispatch 该命令。
+
+重新比较下一项 0→70 能力后，最高 machine-actionable READY 是官方 `Format > Image > Compress Image`
+（`.uno:CompressGraphic`）的独立 source/runtime dialog contract preflight：先证明 dialog identity/control、
+明确的压缩参数、history/ODF、readonly 与 teardown；不得从 UI label 猜参数或让 native dialog 的默认值
+静默改变图片。
 
 ## 最近产品 checkpoint — Paragraph direct indents bounded collapsed-paragraph v1
 
