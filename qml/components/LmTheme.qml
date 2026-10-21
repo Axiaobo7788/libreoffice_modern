@@ -7,7 +7,6 @@ QtObject {
     property int colorMode: 0 // 0 light/manual, 1 dark, 2 follow system
     property bool highContrast: false
     property int density: 0 // 0 compact, 1 standard, 2 touch
-    property string language: "en"
     property SystemPalette systemPalette: SystemPalette { colorGroup: SystemPalette.Active }
     readonly property bool effectiveDark: colorMode === 2 ? systemPalette.window.hslLightness < 0.5 : dark
     onColorModeChanged: if (colorMode !== 2) dark = colorMode === 1
@@ -36,23 +35,12 @@ QtObject {
     readonly property color warning: highContrast ? text : effectiveDark ? "#ffd994" : "#775000"
     readonly property color success: highContrast ? text : effectiveDark ? "#8dcbb0" : "#246c50"
     readonly property color onAccent: effectiveDark ? "#17201b" : "#ffffff"
-    // Legacy compatibility only. New application-owned UI strings use qsTr()
-    // and the embedded Qt translation catalogue.
-    function tr(english: string, chinese: string): string { return language === "zh" ? chinese : english }
-    function commandLabel(command: QtObject): string {
-        if (!command) return ""
-        if (language !== "zh") return command.label
-        const labels = { "writer.superscript": "上标", "writer.subscript": "下标", "writer.strikeout": "删除线", "writer.clearDirectFormatting": "清除直接格式", "writer.bold": "加粗", "writer.italic": "斜体", "writer.underline": "下划线", "edit.undo": "撤销", "edit.redo": "重做", "file.save": "保存", "writer.alignLeft": "左对齐", "writer.alignCenter": "居中", "writer.alignRight": "右对齐", "writer.heading1": "标题 1", "edit.selectAll": "全选", "edit.copy": "复制", "edit.cut": "剪切", "edit.paste": "粘贴", "edit.pasteUnformatted": "粘贴为无格式文本" }
-        if (command.id === "file.saveAs") return "另存为…"
-        if (command.id === "file.exportPdf") return "直接导出为 PDF"
-        return labels[command.id] || command.label
-    }
     function glyph(id: string): string {
         switch (id) {
         case "superscript": return "x²"; case "subscript": return "x₂"; case "strikeout": return "S̶"; case "clear-format": return "A⌫"; case "bold": return "B"; case "italic": return "I"; case "underline": return "U";
         case "undo": return "↶"; case "redo": return "↷"; case "save": return "↓"; case "pdf": return "PDF";
         case "align-left": return "≡‹"; case "align-center": return "≡"; case "align-right": return "›≡"; case "align-justify": return "☰";
-        case "style": return "H₁"; case "copy": return tr("Copy", "复制"); case "cut": return tr("Cut", "剪切"); case "paste": return tr("Paste", "粘贴");
+        case "style": return "H₁"; case "copy": return qsTr("Copy"); case "cut": return qsTr("Cut"); case "paste": return qsTr("Paste");
         default: return "•";
         }
     }

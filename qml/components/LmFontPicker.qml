@@ -3,7 +3,7 @@ import QtQuick.Controls
 ComboBox {
     id: root
     // Model and activation are semantic. Writer binding requires a typed command.
-    property string accessibleLabel: LmTheme.tr("Font family", "字体")
+    property string accessibleLabel: qsTr("Font family")
     implicitHeight: LmTheme.controlHeight
     implicitWidth: 180
     font.pixelSize: LmTheme.bodySize

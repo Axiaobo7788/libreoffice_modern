@@ -22,12 +22,12 @@ LmButton {
                                 "color.svg")
     icon.width: 16
     icon.height: 16
-    Accessible.name: LmTheme.tr("Font Color", "字体颜色")
+    Accessible.name: qsTr("Font Color")
     Accessible.description: !enabled
-        ? LmTheme.tr("Font color unavailable", "字体颜色不可用")
+        ? qsTr("Font color unavailable")
         : command.indeterminate
-        ? LmTheme.tr("Automatic or mixed native font color", "自动颜色或原生选区颜色混合")
-        : LmTheme.tr("Current font color: ", "当前字体颜色：") + selectedColor
+        ? qsTr("Automatic or mixed native font color")
+        : qsTr("Current font color: %1").arg(selectedColor)
     ToolTip.visible: hovered
     ToolTip.text: Accessible.name + (selectedColor ? " · " + selectedColor : "")
 
@@ -110,7 +110,7 @@ LmButton {
                     checked: !root.command.indeterminate &&
                              root.command.value === modelData.color
                     Accessible.name: modelData.name + " " + modelData.color
-                    Accessible.description: LmTheme.tr("Official LibreOffice standard palette color", "LibreOffice 官方标准调色板颜色")
+                    Accessible.description: qsTr("Official LibreOffice standard palette color")
                     background: Rectangle {
                         color: modelData.color
                         border.color: parent.activeFocus ? LmTheme.accent

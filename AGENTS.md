@@ -64,9 +64,11 @@ Agents MUST update the existing STATE, ROADMAP, parity, and coverage sources. Th
 
 Production source, tooling, and fixtures MUST be identity-neutral: no personal developer names,
 accounts, emails, hostnames, home paths, profile paths, or repository-owner constants. New
-application-owned user-facing strings MUST use the Qt translation pipeline; new
-`LmTheme.tr(english, chinese)` calls are prohibited. Machine identifiers are not translatable, and
-LibreOffice-originated localized strings retain official provenance.
+application-owned user-facing strings MUST use the Qt translation pipeline, and target-language UI
+translations MUST NOT be embedded beside source strings in production QML/C++. The legacy
+`LmTheme.tr(english, chinese)` API and hard-coded locale dictionaries are prohibited. Machine
+identifiers are not translatable, and LibreOffice-originated localized strings retain official
+provenance.
 
 ## Git, evidence, and permission contract
 

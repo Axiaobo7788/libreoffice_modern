@@ -1,10 +1,17 @@
 # Localization and identity-neutral source
 
-LibreOffice Modern uses English as the application source language. The first supported UI locales
-are English (`en`, source-string fallback with no application translator installed) and Simplified
-Chinese (`zh_CN`, `translations/libreoffice_modern_zh_CN.ts`). CMake's Qt Linguist integration
-extracts source strings and compiles the catalogue into `:/i18n`; no build-machine translation path
-is embedded in the application.
+LibreOffice Modern uses **English as its only source language**. Human and translation-platform
+edits belong in tracked Qt Linguist catalogues under `translations/*.ts`; the current supported
+target locale is Simplified Chinese (`zh_CN`). Generated `.qm` files are build artefacts embedded
+under `:/i18n`, not translation source.
+
+The repository is directly usable as a Weblate Qt Linguist component with these facts:
+
+- format: Qt Linguist TS;
+- source language: English;
+- translation file mask: `translations/libreoffice_modern_*.ts`;
+- current target: `translations/libreoffice_modern_zh_CN.ts`;
+- runtime output: `.qm` compiled by Qt Linguist.
 
 ```sh
 cmake -S . -B out/migration-verification -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -12,41 +19,43 @@ cmake --build out/migration-verification --target update_translations -j1
 cmake --build out/migration-verification --target release_translations -j1
 ```
 
-New LibreOffice Modern-owned user-facing QML text uses `qsTr()`; C++ uses `tr()` or
-`QCoreApplication::translate()`. Dynamic values use translator-safe placeholders such as `%1`, and
-future plurals use Qt's plural API. `LmTheme.tr(english, chinese)` is a legacy compatibility bridge:
-its existing calls migrate as related UI is touched, and the source guard rejects any increase.
-Machine identifiers such as UNO names, Registry IDs, protocol keys, JSON properties, enum values
-and file-format identifiers are never translated.
+`update_translations` uses Qt's supported `-no-obsolete` mode so active extraction remains the
+catalogue identity and vanished history does not accumulate indefinitely. QML uses `qsTr()` or
+`qsTranslate()`; C++ uses `tr()`, `QCoreApplication::translate()` and Qt extraction markers. Dynamic
+values use `%1`-style placeholders, and future plurals use Qt's plural API. Inline bilingual helpers,
+hard-coded locale dictionaries and target-language UI strings beside English source are forbidden.
+Machine identifiers such as UNO names, Registry IDs, protocol keys, JSON properties, enum values,
+file-format IDs and `objectName` values are never translated.
 
-Official Classic command and menu labels belong to LibreOffice. When reliable localized upstream
-metadata is available, those strings retain that provenance instead of being copied into a second
-hand-maintained Qt catalogue. Existing bounded Classic translations remain migration debt; this
-foundation does not claim complete Classic localization.
+`UiLanguageController` is the sole application-UI locale authority. It installs or removes one
+embedded translator and asks the existing QML engine to retranslate. English uses source-string
+fallback; unsupported or missing catalogues also fail safely to English. Locale switching does not
+call `QLocale::setDefault()` and does not alter Writer document language, content, dirty state or
+history.
 
-`UiLanguageController` installs or removes one embedded translator and asks the existing QML engine
-to retranslate. Unsupported or missing catalogues fail safely to English. It does not call
-`QLocale::setDefault()` and does not alter Writer document language, selection language or document
-content. The old `LmTheme.language` value follows the controller only as a temporary compatibility
-bridge for unmigrated components.
+Official Classic commands and menus originate in LibreOffice. The bounded Chinese labels already
+used by the product live in the `CommandLabels` and `LibreOfficeClassicMenus` catalogue contexts,
+with provenance comments, only to preserve current UX. `QT_TRANSLATE_NOOP` keeps dynamic command
+sources discoverable by `lupdate`. This temporary compatibility surface must eventually yield to
+reliable upstream LibreOffice localized metadata; it is not permission to recreate the complete
+LibreOffice translation catalogue.
 
-Tracked production source, scripts and fixtures are identity-neutral. Developer names, account
+Tracked production source, scripts and fixtures remain identity-neutral. Developer names, account
 owners, emails, hostnames, real user-home paths and personal profiles do not define runtime or
 publishing behavior. Tests use synthetic identities. Required third-party authorship, licences,
-canonical external links and historical reports keep their provenance. Run
-`python3 scripts/agent/check-source-privacy.py` to enforce the high-signal identity checks and the
-legacy bilingual-helper ceiling.
+canonical external links and historical reports retain their provenance. Run
+`python3 scripts/agent/check-source-privacy.py` to enforce both the high-signal identity rules and
+the catalogue-ownership boundary. The guard permits controlled multilingual document fixtures; it
+does not impose an ASCII-only source policy.
 
 ## Audit checkpoint
 
-- **PRODUCTION:** no personal identity dependency found after this change.
-- **TOOLING:** the evidence publisher's hard-coded repository owner was found and removed. It now
-  derives the owner from `origin`, while requiring GitHub, the `libreoffice_modern` repository name,
-  the actual repository root, the dedicated `ui-previews` worktree, a clean tree and fast-forward
-  history.
-- **FIXTURES:** no developer identity found. `Example User`-style identities remain synthetic; the
-  `/home/private/...` publisher test is an explicit adversarial sanitization fixture.
-- **DOC-ONLY / PROVENANCE:** canonical repository URLs and historical execution records retain their
-  factual owner/path where needed.
-- **HISTORY-ONLY:** Git author/committer metadata and local Git configuration are outside this source
-  migration and were not rewritten.
+- **PRODUCTION:** no personal identity dependency or inline bilingual translation API is retained.
+- **TOOLING:** repository identity is derived from the validated Git origin while publish guards
+  still require the expected project root, repository name, dedicated evidence branch, clean tree
+  and fast-forward history.
+- **FIXTURES:** identities are synthetic. Multilingual controlled documents remain test content,
+  rather than application translations.
+- **DOC-ONLY / PROVENANCE:** canonical URLs and historical execution records keep their factual
+  owner/path where required.
+- **HISTORY-ONLY:** Git author and committer metadata are not rewritten.

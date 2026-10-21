@@ -11,7 +11,7 @@ LmFontPicker {
     signal completed()
     editable: true
     enabled: command.enabled
-    accessibleLabel: paragraphStyle ? LmTheme.tr("Paragraph style", "段落样式") : pointSize ? LmTheme.tr("Font size", "字号") : LmTheme.tr("Font family", "字体")
+    accessibleLabel: paragraphStyle ? qsTr("Paragraph style") : pointSize ? qsTr("Font size") : qsTr("Font family")
     // Choices come from Core's document font list, independently of native
     // selection value. An unavailable catalogue stays empty; no Qt substitute.
     // Point presets: official FontList::aStdSizeAry, in points (not decipoints).
@@ -20,10 +20,10 @@ LmFontPicker {
     font.pixelSize: LmTheme.smallSize
     rightPadding: LmTheme.controlPadding + 16
     Accessible.description: inputError
-        ? (paragraphStyle ? LmTheme.tr("Choose an existing paragraph style. Creating styles is unavailable.", "请选择已有段落样式。尚不支持创建样式。") : pointSize ? LmTheme.tr("Enter 2–999.9 points, with at most one decimal.", "请输入 2–999.9 磅，最多一位小数。") : LmTheme.tr("Enter a font family name.", "请输入字体名称。"))
-        : !enabled ? LmTheme.tr("Formatting unavailable", "格式不可用")
-        : command.indeterminate ? LmTheme.tr("Mixed or unavailable native selection value", "原生选区值混合或不可用")
-        : paragraphStyle ? LmTheme.tr("Native paragraph style; selected paragraphs may have different styles.", "原生段落样式；选中的段落可能包含不同样式。")
+        ? (paragraphStyle ? qsTr("Choose an existing paragraph style. Creating styles is unavailable.") : pointSize ? qsTr("Enter 2–999.9 points, with at most one decimal.") : qsTr("Enter a font family name."))
+        : !enabled ? qsTr("Formatting unavailable")
+        : command.indeterminate ? qsTr("Mixed or unavailable native selection value")
+        : paragraphStyle ? qsTr("Native paragraph style; selected paragraphs may have different styles.")
         : !pointSize && documentSession.fontCatalogueError ? documentSession.fontCatalogueError : ""
     function restore() {
         if (!command) return
@@ -69,7 +69,7 @@ LmFontPicker {
         selectByMouse: true
         padding: 0
         background: null
-        placeholderText: !root.enabled ? (root.pointSize ? "—" : LmTheme.tr("Unavailable", "不可用"))
+        placeholderText: !root.enabled ? (root.pointSize ? "—" : qsTr("Unavailable"))
             : root.command.indeterminate ? "—" : ""
         Accessible.name: root.accessibleLabel
         onTextEdited: root.userEdited = true

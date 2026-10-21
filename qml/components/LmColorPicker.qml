@@ -5,8 +5,8 @@ LmButton {
     property color selectedColor: "#246c50"
     property var colors: ["#246c50", "#505da4", "#a32c28", "#775000", "#243044", "#ffffff"]
     signal colorSelected(color value)
-    text: LmTheme.tr("Color", "颜色")
-    Accessible.name: LmTheme.tr("Choose color", "选择颜色")
+    text: qsTr("Color")
+    Accessible.name: qsTr("Choose color")
     onClicked: choices.open()
     LmPopover {
         id: choices

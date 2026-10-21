@@ -18,8 +18,21 @@ Rectangle {
     property bool returnToDocument: false
     property var afterMenuClose: null
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
-    property var menuNames: ["File","Edit","View","Insert","Format","Styles","Table","Form","Tools","Window","Help"]
-    property var menuNamesZh: ["文件","编辑","视图","插入","格式","样式","表格","表单","工具","窗口","帮助"]
+    //: LibreOffice-originated top-level labels; temporary compatibility
+    //: translations pending authoritative upstream-localized metadata.
+    property var menuNames: [
+        qsTranslate("LibreOfficeClassicMenus", "File"),
+        qsTranslate("LibreOfficeClassicMenus", "Edit"),
+        qsTranslate("LibreOfficeClassicMenus", "View"),
+        qsTranslate("LibreOfficeClassicMenus", "Insert"),
+        qsTranslate("LibreOfficeClassicMenus", "Format"),
+        qsTranslate("LibreOfficeClassicMenus", "Styles"),
+        qsTranslate("LibreOfficeClassicMenus", "Table"),
+        qsTranslate("LibreOfficeClassicMenus", "Form"),
+        qsTranslate("LibreOfficeClassicMenus", "Tools"),
+        qsTranslate("LibreOfficeClassicMenus", "Window"),
+        qsTranslate("LibreOfficeClassicMenus", "Help")
+    ]
     signal newDocumentRequested()
     signal openRequested()
     signal recentDocumentRequested(url target)
@@ -288,9 +301,9 @@ Rectangle {
         Row {
             objectName: "classicMenubar"; width: parent.width; height: LmTheme.controlHeight + 8; spacing: 2
             LmButton {
-                objectName: "classicCollapsedMenu"; visible: root.narrow; text: LmTheme.tr("Menus", "菜单")
+                objectName: "classicCollapsedMenu"; visible: root.narrow; text: qsTr("Menus")
                 height: LmTheme.controlHeight; anchors.verticalCenter: parent.verticalCenter
-                onClicked: root.openMenu(root.menus, LmTheme.tr("Writer menus", "Writer 菜单"), this)
+                onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
             }
             Repeater {
                 model: root.narrow ? 0 : root.menus
@@ -298,7 +311,7 @@ Rectangle {
                     required property var modelData
                     required property int index
                     objectName: "classic-menu-" + index
-                    text: LmTheme.tr(root.menuNames[index], root.menuNamesZh[index]); height: LmTheme.controlHeight
+                    text: root.menuNames[index]; height: LmTheme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: root.openMenu(modelData.children, text, this)
                 }
@@ -356,6 +369,9 @@ Rectangle {
                                     readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                     readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
                                     readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
+                                    readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
+                                        ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
+                                    readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
                                     width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
@@ -370,12 +386,16 @@ Rectangle {
                                     checked: command ? command.checked : false
                                     Accessible.checkable: command ? command.checkable : false
                                     Accessible.checked: checked
-                                    Accessible.description: command && command.id === "writer.insertTable" ? LmTheme.tr("Basic table at a text cursor; up to 32 rows/columns and 256 cells", "在文本光标处插入基本表格；最多 32 行/列和 256 格") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? LmTheme.tr("List levels only; paragraph indent is not implemented", "仅支持列表层级；段落缩进尚未实现") : ""
+                                    Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
                                     // Official ContextLabel/TooltipLabel disambiguate
                                     // these short Label="Increase"/"Decrease" entries.
-                                    Accessible.name: (contextualLabel ? command.label : entry.label) + (root.supported(entry) || entry.children ? "" : LmTheme.tr(" — not implemented", " — 尚未实现"))
+                                    Accessible.name: root.supported(entry) || entry.children
+                                        ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
                                     ToolTip.visible: hovered
-                                    ToolTip.text: (contextualLabel ? command.label : entry.label) + (listIndent ? LmTheme.tr(" · list levels only; paragraph indent not implemented", " · 仅列表层级；段落缩进尚未实现") : root.supported(entry) || entry.children ? "" : LmTheme.tr(" · reference slot; not implemented", " · 参考位置；尚未实现"))
+                                    ToolTip.text: listIndent
+                                        ? qsTr("%1 · list levels only; paragraph indent not implemented").arg(displayLabel)
+                                        : root.supported(entry) || entry.children
+                                        ? displayLabel : qsTr("%1 · reference slot; not implemented").arg(displayLabel)
                                     // Official ToolBox::KeyInput activates the focused item on Return.
                                     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                                     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
@@ -416,9 +436,9 @@ Rectangle {
         contentItem: ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
-                LmButton { text: "‹"; Accessible.name: LmTheme.tr("Back", "返回"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport(true) } }
+                LmButton { text: "‹"; Accessible.name: qsTr("Back"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport(true) } }
                 Text { Layout.fillWidth: true; text: root.menuTitle; font.bold: true; color: LmTheme.text; elide: Text.ElideRight }
-                LmButton { text: "×"; Accessible.name: LmTheme.tr("Close menu", "关闭菜单"); onClicked: referenceMenu.close() }
+                LmButton { text: "×"; Accessible.name: qsTr("Close menu"); onClicked: referenceMenu.close() }
             }
             ListView {
                 id: menuList; objectName: "classicMenuEntries"; Layout.fillWidth: true; Layout.fillHeight: true
@@ -431,6 +451,10 @@ Rectangle {
                     objectName: "classic-menu-entry-" + (modelData.menuId || modelData.registryId || modelData.uno)
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
+                    readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
+                        ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
+                    readonly property string displayLabel: command
+                        ? translatedCommandLabel : modelData.label
                     checked: modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
                         : command ? command.checked : false
@@ -443,12 +467,13 @@ Rectangle {
                     hoverEnabled: true
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
-                    Accessible.name: (command && (command.id === "edit.pasteUnformatted" || command.id === "writer.formatPaintbrush") ? LmTheme.commandLabel(command) : modelData.label) + (root.supported(modelData) || modelData.children ? "" : " — not implemented")
-                    contentItem: Text { text: (parent.checked ? "✓ " : "") + (command ? LmTheme.commandLabel(command) : modelData.label) + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
+                    Accessible.name: root.supported(modelData) || modelData.children
+                        ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
+                    contentItem: Text { text: (parent.checked ? "✓ " : "") + parent.displayLabel + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
             }
-            Text { Layout.fillWidth: true; visible: !root.currentMenuIsRecent; text: LmTheme.tr("Unavailable entries document the official structure.", "不可用条目用于记录官方结构。"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; visible: !root.currentMenuIsRecent; text: qsTr("Unavailable entries document the official structure."); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
         }
     }
 }

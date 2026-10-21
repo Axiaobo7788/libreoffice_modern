@@ -10,12 +10,14 @@ Menu {
         delegate: MenuItem {
             required property string modelData
             readonly property QtObject command: commandRegistry.get(modelData)
+            readonly property string translatedLabel: uiLanguage.locale.length > 0
+                ? qsTranslate("CommandLabels", command.label) : command.label
             objectName: "menu-" + modelData
-            text: LmTheme.commandLabel(command) + "   " + command.shortcut
+            text: qsTr("%1   %2").arg(translatedLabel).arg(command.shortcut)
             enabled: command.enabled
             checked: command.checked
             implicitHeight: LmTheme.rowHeight
-            Accessible.name: LmTheme.commandLabel(command)
+            Accessible.name: translatedLabel
             onTriggered: commandRegistry.trigger(modelData)
             contentItem: Text { text: parent.text; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; radius: LmTheme.radius }

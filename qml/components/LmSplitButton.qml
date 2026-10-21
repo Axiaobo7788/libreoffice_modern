@@ -9,5 +9,5 @@ RowLayout {
     signal menuRequested()
     spacing: 0
     LmButton { id: primary; text: root.text; checked: root.checked; Layout.fillWidth: true; onClicked: root.triggered() }
-    LmButton { text: "▾"; Accessible.name: root.text + LmTheme.tr(" options", "选项"); onClicked: root.menuRequested() }
+    LmButton { text: "▾"; Accessible.name: qsTr("%1 options").arg(root.text); onClicked: root.menuRequested() }
 }

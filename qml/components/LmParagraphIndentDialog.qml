@@ -112,7 +112,7 @@ LmDialog {
         focusPolicy: Qt.StrongFocus
         Accessible.role: Accessible.SpinBox
         textFromValue: function(current) {
-            return (current / 100.0).toFixed(2) + qsTr(" in")
+            return qsTr("%1 in").arg((current / 100.0).toFixed(2))
         }
         valueFromText: function(text) {
             const parsed = Number.fromLocaleString(Qt.locale(),

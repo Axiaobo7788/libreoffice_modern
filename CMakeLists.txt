@@ -233,6 +233,8 @@ qt_add_translations(
  TARGETS ${LM_TRANSLATION_TARGETS}
  SOURCE_TARGETS libreoffice-modern lm_backend
  TS_FILES translations/libreoffice_modern_zh_CN.ts
+ LUPDATE_OPTIONS -no-obsolete
+ LRELEASE_OPTIONS -nounfinished
  RESOURCE_PREFIX "/i18n")
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)

@@ -8,7 +8,7 @@ LmDialog {
     modal: true
     standardButtons: Dialog.NoButton
     closePolicy: Popup.CloseOnEscape
-    title: LmTheme.tr("Find and Replace", "查找与替换")
+    title: qsTr("Find and Replace")
     width: Math.min(520, parent ? parent.width - 32 : 520)
 
     property double requestEpoch: -1
@@ -142,8 +142,8 @@ LmDialog {
             }
             root.matchedText = found && !error ? selected : ""
             root.resultText = error || (found
-                ? LmTheme.tr("Match selected", "已选中匹配内容")
-                : LmTheme.tr("Search key not found", "未找到查找内容"))
+                ? qsTr("Match selected")
+                : qsTr("Search key not found"))
         }
         function onLiteralReplaceFinished(epoch, matchTicket, replaced,
                                            foundNext, selected, rectangle, error) {
@@ -166,10 +166,8 @@ LmDialog {
             root.lastFindQuery = replaced && foundNext ? findText.text : ""
             root.lastFindMatchCase = matchCase.checked
             root.resultText = error || (foundNext
-                ? LmTheme.tr("Match replaced; next match selected",
-                             "已替换当前匹配；已选中下一处")
-                : LmTheme.tr("Match replaced; no further match",
-                             "已替换当前匹配；没有更多结果"))
+                ? qsTr("Match replaced; next match selected")
+                : qsTr("Match replaced; no further match"))
         }
         function onLiteralReplaceAllFinished(epoch, replaced, error) {
             if (!root.visible || epoch !== root.requestEpoch
@@ -189,8 +187,8 @@ LmDialog {
             root.pendingReplaceMatchCase = false
             root.clearCompletedMatch()
             root.resultText = error || (replaced
-                ? LmTheme.tr("All matches replaced", "已替换全部匹配内容")
-                : LmTheme.tr("Search key not found", "未找到查找内容"))
+                ? qsTr("All matches replaced")
+                : qsTr("Search key not found"))
         }
     }
 
@@ -199,7 +197,7 @@ LmDialog {
         spacing: LmTheme.spacing
 
         Label {
-            text: LmTheme.tr("Find", "查找")
+            text: qsTr("Find")
             color: LmTheme.text
         }
         TextField {
@@ -207,7 +205,7 @@ LmDialog {
             objectName: "replaceFindText"
             Layout.fillWidth: true
             maximumLength: 1024
-            Accessible.name: LmTheme.tr("Find", "查找")
+            Accessible.name: qsTr("Find")
             onTextEdited: root.clearCompletedMatch()
             Keys.onReturnPressed: event => {
                 if (!event.isAutoRepeat && root.findReady) root.findNext()
@@ -217,7 +215,7 @@ LmDialog {
             }
         }
         Label {
-            text: LmTheme.tr("Replace with", "替换为")
+            text: qsTr("Replace with")
             color: LmTheme.text
         }
         TextField {
@@ -225,7 +223,7 @@ LmDialog {
             objectName: "replaceWithText"
             Layout.fillWidth: true
             maximumLength: 1024
-            Accessible.name: LmTheme.tr("Replace with", "替换为")
+            Accessible.name: qsTr("Replace with")
             Keys.onReturnPressed: event => {
                 if (!event.isAutoRepeat && root.replaceReady)
                     root.replaceCurrent()
@@ -238,7 +236,7 @@ LmDialog {
         CheckBox {
             id: matchCase
             objectName: "replaceMatchCase"
-            text: LmTheme.tr("Match Case", "匹配大小写")
+            text: qsTr("Match Case")
             Accessible.name: text
             onToggled: root.clearCompletedMatch()
         }
@@ -255,7 +253,7 @@ LmDialog {
             spacing: LmTheme.spacing
             LmButton {
                 objectName: "replaceFindNext"
-                text: LmTheme.tr("Find Next", "查找下一项")
+                text: qsTr("Find Next")
                 enabled: root.findReady
                 Keys.onReturnPressed: event => {
                     if (!event.isAutoRepeat && enabled) click()
@@ -267,7 +265,7 @@ LmDialog {
             }
             LmButton {
                 objectName: "replaceCurrent"
-                text: LmTheme.tr("Replace", "替换")
+                text: qsTr("Replace")
                 enabled: root.replaceReady
                 Keys.onReturnPressed: event => {
                     if (!event.isAutoRepeat && enabled) click()
@@ -279,7 +277,7 @@ LmDialog {
             }
             LmButton {
                 objectName: "replaceAllReference"
-                text: LmTheme.tr("Replace All", "全部替换")
+                text: qsTr("Replace All")
                 enabled: root.replaceAllReady
                 Accessible.name: text
                 Keys.onReturnPressed: event => {
@@ -292,7 +290,7 @@ LmDialog {
             }
             LmButton {
                 objectName: "replaceClose"
-                text: LmTheme.tr("Close", "关闭")
+                text: qsTr("Close")
                 Keys.onReturnPressed: event => {
                     if (!event.isAutoRepeat) click()
                 }

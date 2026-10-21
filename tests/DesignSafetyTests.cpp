@@ -4,6 +4,8 @@
 #include "models/StressModels.h"
 #include "ui/UiLanguageController.h"
 #include <QFile>
+#include <QLibraryInfo>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -129,6 +131,37 @@ private slots:
     QCOMPARE(first->id, QString("writer.tableDeleteTable"));
     QCOMPARE(second->id, QString("writer.removeTableOfContents"));
     search->setQuery("");
+  }
+  void qtLinguistCatalogueRoundTrip() {
+    QTemporaryDir catalogue;
+    QVERIFY(catalogue.isValid());
+    const auto tsPath = catalogue.filePath("weblate-round-trip_zh_CN.ts");
+    const auto qmPath = catalogue.filePath("weblate-round-trip_zh_CN.qm");
+    QFile ts(tsPath);
+    QVERIFY(ts.open(QIODevice::WriteOnly));
+    ts.write(R"(<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="zh_CN" sourcelanguage="en">
+<context><name>WeblateRoundTrip</name><message><source>Catalogue round trip</source><translation>目录往返</translation></message></context>
+</TS>
+)");
+    ts.close();
+    const auto lrelease = QLibraryInfo::path(QLibraryInfo::BinariesPath) +
+                          QStringLiteral("/lrelease");
+    QVERIFY2(QFile::exists(lrelease), qPrintable(lrelease));
+    QCOMPARE(QProcess::execute(lrelease,
+                               {tsPath, QStringLiteral("-qm"), qmPath}),
+             0);
+    QTranslator translator;
+    QVERIFY(translator.load(qmPath));
+    QVERIFY(QCoreApplication::installTranslator(&translator));
+    auto remove = qScopeGuard(
+        [&] { QCoreApplication::removeTranslator(&translator); });
+    const QByteArray context("WeblateRoundTrip");
+    const QByteArray source("Catalogue round trip");
+    QCOMPARE(QCoreApplication::translate(context.constData(),
+                                         source.constData()),
+             QString::fromUtf8("目录往返"));
   }
   void noOpKeyboardDoesNotOpenProtection() {
     auto *view = window->findChild<lm::ModernDocumentView *>("documentView");

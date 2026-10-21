@@ -13,13 +13,16 @@ namespace lm {
 class UiLanguageController final : public QObject {
   Q_OBJECT
   Q_PROPERTY(QString locale READ locale NOTIFY localeChanged)
+  Q_PROPERTY(bool simplifiedChinese READ simplifiedChinese NOTIFY localeChanged)
 
 public:
   explicit UiLanguageController(QQmlEngine *engine, QObject *parent = nullptr);
   ~UiLanguageController() override;
 
   QString locale() const;
+  bool simplifiedChinese() const;
   Q_INVOKABLE bool setLocale(const QString &requestedLocale);
+  Q_INVOKABLE bool toggleLocale();
 
 signals:
   void localeChanged();

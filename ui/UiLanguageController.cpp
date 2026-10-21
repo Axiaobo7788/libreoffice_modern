@@ -18,6 +18,10 @@ UiLanguageController::~UiLanguageController() {
 
 QString UiLanguageController::locale() const { return locale_; }
 
+bool UiLanguageController::simplifiedChinese() const {
+  return locale_ == QStringLiteral("zh_CN") && translator_;
+}
+
 void UiLanguageController::applyEnglishFallback() {
   if (translator_)
     QCoreApplication::removeTranslator(translator_.get());
@@ -67,6 +71,11 @@ bool UiLanguageController::setLocale(const QString &requestedLocale) {
   }
   emit localeChanged();
   return true;
+}
+
+bool UiLanguageController::toggleLocale() {
+  return setLocale(simplifiedChinese() ? QStringLiteral("en")
+                                       : QStringLiteral("zh_CN"));
 }
 
 } // namespace lm

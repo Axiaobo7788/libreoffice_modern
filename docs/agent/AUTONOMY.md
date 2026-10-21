@@ -57,8 +57,9 @@ The Strategic Review MUST return to implementation. An advanced edge MUST NOT ho
 7. Commit a coherent increment. Commit subjects MUST use English Conventional Commits, for example `feat(writer): ...`, `fix(save): ...`, `test(comments): ...`, or `docs(agent): ...`. Human-facing documentation MAY remain Chinese. Existing history MUST NOT be rewritten solely for message normalization.
 8. At a Feature or Product Batch checkpoint, perform a fresh fetch, FF/competition check, push, and exact-head CI. CI PENDING or FAILURE is not a completed checkpoint.
 
-Production changes MUST remain identity-neutral. New application-owned UI text uses the standard Qt
-translation catalogue; new bilingual `LmTheme.tr` calls are rejected. Machine identities and
+Production changes MUST remain identity-neutral. Application-owned source text uses the standard Qt
+translation APIs and target-language UI text lives only in tracked catalogues; inline bilingual
+helpers and hard-coded locale dictionaries are rejected. Machine identities and
 LibreOffice-originated localization follow their separate contracts in
 [localization](../ui/localization.md).
 

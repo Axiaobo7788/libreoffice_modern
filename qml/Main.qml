@@ -27,15 +27,6 @@ LmApplicationWindow {
     property bool allowWindowClose: false
     property string protectionError: ""
     property double pendingNewFocusEpoch: -1
-    Component.onCompleted: LmTheme.language = uiLanguage.locale === "zh_CN" ? "zh" : "en"
-    Connections {
-        target: uiLanguage
-        function onLocaleChanged() {
-            // Compatibility bridge while older bounded bilingual call sites
-            // migrate to the Qt catalogue incrementally.
-            LmTheme.language = uiLanguage.locale === "zh_CN" ? "zh" : "en"
-        }
-    }
     property QtObject saveAsDialog: null
     property QtObject saveCopyDialog: null
     readonly property bool saveCopyOpen: saveCopyDialog !== null && saveCopyDialog.visible
@@ -528,7 +519,7 @@ LmApplicationWindow {
         commentDialog.requestContextGeneration = documentSession.textContextGeneration
         commentDialog.waiting = false; commentDialog.problem = ""
         commentText.text = ""
-        commentAuthor.text = LmTheme.tr("LibreOffice Modern", "LibreOffice Modern")
+        commentAuthor.text = qsTr("LibreOffice Modern")
         commentDialog.open()
     }
     function navigateToComment(commentId) {
@@ -1213,14 +1204,14 @@ LmApplicationWindow {
                 foreignFormat.requestEpoch !== documentSession.documentEpoch)) foreignFormat.close()
             if (root.waitingForSave && !documentSession.savePending && !documentSession.ready) {
                 root.waitingForSave = false
-                root.protectionError = LmTheme.tr("Saving stopped without confirmation. Unsaved edits have not been recovered.", "保存已停止，未获得确认。未保存修改尚未恢复。")
+                root.protectionError = qsTr("Saving stopped without confirmation. Unsaved edits have not been recovered.")
             }
         }
         function onSaved(success) {
             if (!root.waitingForSave) return
             root.waitingForSave = false
             if (success && !documentSession.dirty && !documentSession.recoveryRequired) root.continueProtectedAction(false)
-            else root.protectionError = LmTheme.tr("Saving did not confirm all edits. The document stays open.", "未确认所有修改已保存。文档保持打开。")
+            else root.protectionError = qsTr("Saving did not confirm all edits. The document stays open.")
         }
     }
     Shortcut { sequence: "Ctrl+Shift+P"; enabled: !root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.documentPropertiesOpen && !root.paragraphIndentOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: palette.open() }
@@ -1241,24 +1232,24 @@ LmApplicationWindow {
             RowLayout {
                 anchors.fill: parent; anchors.margins: LmTheme.spacing; spacing: LmTheme.spacing
                 Text { text: "LibreOffice Modern"; color: LmTheme.text; font.bold: true; font.pixelSize: LmTheme.bodySize; visible: !root.phone }
-                LmButton { text: root.phone ? "↑" : LmTheme.tr("Open", "打开"); Accessible.name: LmTheme.tr("Open document", "打开文档"); onClicked: openDialog.open() }
-                LmButton { objectName: "commandMenuButton"; text: "≡"; Accessible.name: LmTheme.tr("Command menu", "命令菜单"); onClicked: commandMenu.popup() }
+                LmButton { text: root.phone ? "↑" : qsTr("Open"); Accessible.name: qsTr("Open document"); onClicked: openDialog.open() }
+                LmButton { objectName: "commandMenuButton"; text: "≡"; Accessible.name: qsTr("Command menu"); onClicked: commandMenu.popup() }
                 Item { Layout.fillWidth: true }
-                LmButton { text: "⌕"; Accessible.name: LmTheme.tr("Command palette", "命令搜索"); onClicked: palette.open() }
-                LmButton { visible: !root.phone; text: "◐"; Accessible.name: LmTheme.tr("Toggle dark mode", "切换深色模式"); onClicked: { const targetDark = !LmTheme.effectiveDark; LmTheme.colorMode = targetDark ? 1 : 0; LmTheme.dark = targetDark } }
+                LmButton { text: "⌕"; Accessible.name: qsTr("Command palette"); onClicked: palette.open() }
+                LmButton { visible: !root.phone; text: "◐"; Accessible.name: qsTr("Toggle dark mode"); onClicked: { const targetDark = !LmTheme.effectiveDark; LmTheme.colorMode = targetDark ? 1 : 0; LmTheme.dark = targetDark } }
                 LmButton { objectName: "appearanceButton"; text: "⚙"; Accessible.name: qsTr("Appearance"); onClicked: appearance.open() }
             }
         }
         LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); recentDocuments: recentDocumentsModel; onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onRecentDocumentRequested: target => documentSession.open(target); onClearRecentDocumentsRequested: recentDocumentsModel.clear(); onCloseDocumentRequested: documentSession.close(); onFormattingCompleted: document.forceActiveFocus() }
-        LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? LmTheme.tr("Design Lab · UI fixture", "设计实验室 · UI 样例") : documentSession.title || LmTheme.tr("Open an ODT or DOCX", "打开 ODT 或 DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
+        LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
-            LmButton { text: root.phone ? LmTheme.tr("Doc", "文档") : LmTheme.tr("Document", "文档"); checked: !root.scaleMode && !root.designMode; onClicked: { root.scaleMode = false; root.designMode = false } }
-            LmButton { objectName: "designLabEntry"; text: LmTheme.tr("Design Lab", "设计实验室"); checked: root.designMode; onClicked: { root.scaleMode = false; root.designMode = true } }
+            LmButton { text: root.phone ? qsTr("Doc") : qsTr("Document"); checked: !root.scaleMode && !root.designMode; onClicked: { root.scaleMode = false; root.designMode = false } }
+            LmButton { objectName: "designLabEntry"; text: qsTr("Design Lab"); checked: root.designMode; onClicked: { root.scaleMode = false; root.designMode = true } }
             LmButton { objectName: "classicReferenceEntry"; visible: root.designMode; text: "Classic"; checked: root.designScenario === 8; onClicked: root.designScenario = 8 }
-            LmButton { text: root.phone ? LmTheme.tr("Scale", "规模") : LmTheme.tr("Models & scale", "模型与规模"); checked: root.scaleMode; visible: !root.phone || !root.designMode; onClicked: { root.scaleMode = true; root.designMode = false } }
+            LmButton { text: root.phone ? qsTr("Scale") : qsTr("Models & scale"); checked: root.scaleMode; visible: !root.phone || !root.designMode; onClicked: { root.scaleMode = true; root.designMode = false } }
             Item { Layout.fillWidth: true }
-            LmButton { text: root.phone ? "☰" : LmTheme.tr("Inspector", "检查器"); Accessible.name: LmTheme.tr("Inspector", "检查器"); checked: root.inspectorOpen; onClicked: { if (root.phone || root.tablet) inspectorDrawer.open(); else root.inspectorOpen = !root.inspectorOpen } }
+            LmButton { text: root.phone ? "☰" : qsTr("Inspector"); Accessible.name: qsTr("Inspector"); checked: root.inspectorOpen; onClicked: { if (root.phone || root.tablet) inspectorDrawer.open(); else root.inspectorOpen = !root.inspectorOpen } }
             LmButton { objectName: "aboutButton"; text: qsTr("About"); visible: !root.phone; onClicked: about.open() }
         }
         Loader { Layout.fillWidth: true; active: root.layoutMode === 1; visible: active && !root.designMode && !root.scaleMode; sourceComponent: LmCommandBar { narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() } }
@@ -1292,7 +1283,7 @@ LmApplicationWindow {
                 }
                 Text {
                     anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                    text: documentSession.error || (documentSession.title ? LmTheme.tr("Opening document…", "正在打开文档…") : LmTheme.tr("Open or drop an ODT / DOCX for real LibreOffice rendering.", "打开或拖入 ODT / DOCX 验证真实 LibreOffice 渲染。"))
+                    text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Open or drop an ODT / DOCX for real LibreOffice rendering."))
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
@@ -1311,7 +1302,7 @@ LmApplicationWindow {
         LmStatusBar {
             objectName: "statusBar"
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
-            status: root.designMode ? LmTheme.tr("UI fixtures", "UI 设计样例") : root.scaleMode ? LmTheme.tr("Lazy models", "惰性模型") : documentSession.exportPending ? LmTheme.tr("Exporting PDF…", "正在导出 PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? LmTheme.tr("Saving…", "正在保存…") : documentSession.dirtyStateUnknown ? LmTheme.tr("Unsaved state unknown — save to confirm", "修改状态未知，请保存确认") : documentSession.dirty ? LmTheme.tr("Unsaved changes", "未保存的修改") : documentSession.readOnly ? LmTheme.tr("Read-only Writer", "只读 Writer") : documentSession.ready ? LmTheme.tr("Writer · live LOK", "Writer · 真实 LOK") : qsTr("Foundation validation")
+            status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.dirty ? qsTr("Unsaved changes") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? qsTr("Writer · live LOK") : qsTr("Foundation validation")
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             languageStatus: documentSession.ready ? documentSession.languageStatus : ""
@@ -1344,7 +1335,7 @@ LmApplicationWindow {
                  && root.activeFocusItem.DialogButtonBox.buttonRole !== DialogButtonBox.InvalidRole
         onActivated: root.activeFocusItem.click()
     }
-    FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: LmTheme.tr("Open document", "打开文档"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: qsTr("Open document"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
     LmReplaceDialog {
         id: replaceDialog
         anchors.centerIn: parent
@@ -1361,7 +1352,7 @@ LmApplicationWindow {
         property double requestEpoch: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Go to Page", "转到页")
+        title: qsTr("Go to Page")
         width: Math.min(360, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: { pageNumber.contentItem.forceActiveFocus(); pageNumber.contentItem.selectAll() }
@@ -1381,7 +1372,7 @@ LmApplicationWindow {
             width: parent.width; spacing: LmTheme.spacing
             RowLayout {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
-                Text { text: LmTheme.tr("Page:", "页码："); color: LmTheme.text }
+                Text { text: qsTr("Page:"); color: LmTheme.text }
                 SpinBox {
                     id: pageNumber; objectName: "goToPageNumber"
                     from: 1; to: Math.max(1, documentSession.physicalPageCount)
@@ -1391,20 +1382,20 @@ LmApplicationWindow {
                     palette.base: LmTheme.surface; palette.button: LmTheme.elevated
                     palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
                     palette.mid: LmTheme.border
-                    Accessible.name: LmTheme.tr("Page number", "页码")
-                    Accessible.description: LmTheme.tr("Physical page in this document", "文档的物理页码")
+                    Accessible.name: qsTr("Page number")
+                    Accessible.description: qsTr("Physical page in this document")
                 }
-                Text { objectName: "goToPageCount"; text: LmTheme.tr("of ", "共 ") + documentSession.physicalPageCount; color: LmTheme.text }
+                Text { objectName: "goToPageCount"; text: qsTr("of %1").arg(documentSession.physicalPageCount); color: LmTheme.text }
             }
             Text { Layout.fillWidth: true; visible: pageDialog.problem !== ""; text: pageDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
-                    id: pageAccept; objectName: "goToPageAccept"; text: LmTheme.tr("OK", "确定")
+                    id: pageAccept; objectName: "goToPageAccept"; text: qsTr("OK")
                     enabled: !pageDialog.waiting && pageDialog.requestEpoch === documentSession.documentEpoch && documentSession.pageNavigationAvailable && pageNumber.contentItem.acceptableInput && !pageNumber.inputMethodComposing
                     onClicked: pageDialog.submit()
                 }
-                LmButton { objectName: "goToPageCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !pageDialog.waiting; onClicked: pageDialog.close() }
+                LmButton { objectName: "goToPageCancel"; text: qsTr("Cancel"); enabled: !pageDialog.waiting; onClicked: pageDialog.close() }
             }
         }
     }
@@ -1653,7 +1644,7 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("New Style from Selection", "从选择新建样式")
+        title: qsTr("New Style from Selection")
         width: Math.min(440, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
@@ -1677,7 +1668,7 @@ LmApplicationWindow {
             width: parent.width
             spacing: LmTheme.spacing
             Text {
-                text: LmTheme.tr("Style name:", "样式名称：")
+                text: qsTr("Style name:")
                 color: LmTheme.text
             }
             TextField {
@@ -1687,10 +1678,8 @@ LmApplicationWindow {
                 enabled: !styleCreationDialog.waiting
                 maximumLength: 256
                 selectByMouse: true
-                Accessible.name: LmTheme.tr("New paragraph style name", "新段落样式名称")
-                Accessible.description: LmTheme.tr(
-                    "Creates a unique paragraph style from the current paragraph formatting.",
-                    "根据当前段落格式创建唯一的段落样式。")
+                Accessible.name: qsTr("New paragraph style name")
+                Accessible.description: qsTr("Creates a unique paragraph style from the current paragraph formatting.")
             }
             Text {
                 Layout.fillWidth: true
@@ -1705,7 +1694,7 @@ LmApplicationWindow {
                 LmButton {
                     id: styleCreationAccept
                     objectName: "paragraphStyleCreationAccept"
-                    text: LmTheme.tr("Create", "创建")
+                    text: qsTr("Create")
                     enabled: !styleCreationDialog.waiting &&
                              styleCreationDialog.requestEpoch ===
                                  documentSession.documentEpoch &&
@@ -1722,7 +1711,7 @@ LmApplicationWindow {
                 }
                 LmButton {
                     objectName: "paragraphStyleCreationCancel"
-                    text: LmTheme.tr("Cancel", "取消")
+                    text: qsTr("Cancel")
                     enabled: !styleCreationDialog.waiting
                     onClicked: styleCreationDialog.close()
                 }
@@ -1738,7 +1727,7 @@ LmApplicationWindow {
         property string styleName: ""
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Delete Style", "删除样式")
+        title: qsTr("Delete Style")
         width: Math.min(460, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
@@ -1756,9 +1745,7 @@ LmApplicationWindow {
             spacing: LmTheme.spacing
             Text {
                 Layout.fillWidth: true
-                text: LmTheme.tr(
-                    "Delete paragraph style “%1”? Paragraphs using it may be reassigned to another style.",
-                    "删除段落样式“%1”？使用它的段落可能会被重新指定为其他样式。")
+                text: qsTr("Delete paragraph style “%1”? Paragraphs using it may be reassigned to another style.")
                     .arg(styleDeletionDialog.styleName)
                 color: LmTheme.text; wrapMode: Text.WordWrap
             }
@@ -1774,7 +1761,7 @@ LmApplicationWindow {
                 LmButton {
                     id: styleDeletionAccept
                     objectName: "paragraphStyleDeletionAccept"
-                    text: LmTheme.tr("Delete", "删除")
+                    text: qsTr("Delete")
                     destructive: true
                     enabled: !styleDeletionDialog.waiting &&
                              styleDeletionDialog.requestEpoch ===
@@ -1789,7 +1776,7 @@ LmApplicationWindow {
                 LmButton {
                     id: styleDeletionCancel
                     objectName: "paragraphStyleDeletionCancel"
-                    text: LmTheme.tr("Cancel", "取消")
+                    text: qsTr("Cancel")
                     enabled: !styleDeletionDialog.waiting
                     onClicked: styleDeletionDialog.close()
                 }
@@ -1802,7 +1789,7 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Cross-reference", "交叉引用")
+        title: qsTr("Cross-reference")
         width: Math.min(460, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: { referenceTarget.forceActiveFocus(); referenceTarget.selectAll() }
@@ -1823,24 +1810,24 @@ LmApplicationWindow {
         }
         ColumnLayout {
             width: parent.width; spacing: LmTheme.spacing
-            Text { text: LmTheme.tr("Bookmark:", "书签："); color: LmTheme.text }
+            Text { text: qsTr("Bookmark:"); color: LmTheme.text }
             TextField {
                 id: referenceTarget; objectName: "referenceInsertionTarget"
                 Layout.fillWidth: true; enabled: !referenceDialog.waiting
                 maximumLength: 1024; selectByMouse: true
-                Accessible.name: LmTheme.tr("Cross-reference bookmark", "交叉引用书签")
-                Accessible.description: LmTheme.tr("Exact name of an existing bookmark. Inserts its page number.", "现有书签的准确名称。插入其页码。")
+                Accessible.name: qsTr("Cross-reference bookmark")
+                Accessible.description: qsTr("Exact name of an existing bookmark. Inserts its page number.")
             }
             Text {
                 Layout.fillWidth: true
-                text: LmTheme.tr("Reference format: page number", "引用格式：页码")
+                text: qsTr("Reference format: page number")
                 color: LmTheme.muted; wrapMode: Text.WordWrap
             }
             Text { Layout.fillWidth: true; visible: referenceDialog.problem !== ""; text: referenceDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
-                    id: referenceAccept; objectName: "referenceInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    id: referenceAccept; objectName: "referenceInsertionAccept"; text: qsTr("Insert")
                     enabled: !referenceDialog.waiting
                              && referenceDialog.requestEpoch === documentSession.documentEpoch
                              && referenceDialog.requestContextGeneration === documentSession.textContextGeneration
@@ -1849,7 +1836,7 @@ LmApplicationWindow {
                              && !referenceTarget.inputMethodComposing
                     onClicked: referenceDialog.submit()
                 }
-                LmButton { objectName: "referenceInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !referenceDialog.waiting; onClicked: referenceDialog.close() }
+                LmButton { objectName: "referenceInsertionCancel"; text: qsTr("Cancel"); enabled: !referenceDialog.waiting; onClicked: referenceDialog.close() }
             }
         }
     }
@@ -1861,7 +1848,7 @@ LmApplicationWindow {
         property string problem: ""
         readonly property string selectedFont: specialCharacterFont.currentIndex > 0
                                                ? specialCharacterFont.currentText : ""
-        title: LmTheme.tr("Special Character", "特殊字符")
+        title: qsTr("Special Character")
         width: Math.min(520, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: specialCharacterText.forceActiveFocus()
@@ -1894,17 +1881,17 @@ LmApplicationWindow {
             width: parent.width; spacing: LmTheme.spacing
             Text {
                 Layout.fillWidth: true; color: LmTheme.muted; wrapMode: Text.WordWrap
-                text: LmTheme.tr("Insert one or more Unicode characters. This bounded selector uses Writer's typed insertion contract; it is not the complete LibreOffice character map.", "插入一个或多个 Unicode 字符。此有界选择器使用 Writer 的类型化插入契约，尚不是 LibreOffice 完整字符映射表。")
+                text: qsTr("Insert one or more Unicode characters. This bounded selector uses Writer's typed insertion contract; it is not the complete LibreOffice character map.")
             }
-            Text { text: LmTheme.tr("Characters:", "字符："); color: LmTheme.text }
+            Text { text: qsTr("Characters:"); color: LmTheme.text }
             TextField {
                 id: specialCharacterText; objectName: "specialCharacterText"
                 Layout.fillWidth: true; enabled: !specialCharacterDialog.waiting
                 maximumLength: 64; selectByMouse: true
-                Accessible.name: LmTheme.tr("Special characters", "特殊字符")
-                Accessible.description: LmTheme.tr("Unicode characters to insert at the current Writer selection", "在当前 Writer 选区插入的 Unicode 字符")
+                Accessible.name: qsTr("Special characters")
+                Accessible.description: qsTr("Unicode characters to insert at the current Writer selection")
             }
-            Text { text: LmTheme.tr("Common characters:", "常用字符："); color: LmTheme.text }
+            Text { text: qsTr("Common characters:"); color: LmTheme.text }
             Flow {
                 Layout.fillWidth: true; spacing: 4
                 Repeater {
@@ -1916,18 +1903,18 @@ LmApplicationWindow {
                         text: modelData
                         enabled: !specialCharacterDialog.waiting
                                  && specialCharacterText.text.length + modelData.length <= 64
-                        Accessible.name: LmTheme.tr("Add character ", "添加字符 ") + modelData
+                        Accessible.name: qsTr("Add character %1").arg(modelData)
                         onClicked: specialCharacterDialog.appendSymbol(modelData)
                     }
                 }
             }
-            Text { text: LmTheme.tr("Font for inserted characters:", "插入字符的字体："); color: LmTheme.text }
+            Text { text: qsTr("Font for inserted characters:"); color: LmTheme.text }
             ComboBox {
                 id: specialCharacterFont; objectName: "specialCharacterFont"
                 Layout.fillWidth: true; enabled: !specialCharacterDialog.waiting
-                model: [LmTheme.tr("Keep current formatting", "保留当前格式")].concat(documentSession.fontFamilies)
-                Accessible.name: LmTheme.tr("Special-character font", "特殊字符字体")
-                Accessible.description: LmTheme.tr("Keep the current formatting or apply an available document font only to the inserted characters", "保留当前格式，或仅对插入字符应用可用的文档字体")
+                model: [qsTr("Keep current formatting")].concat(documentSession.fontFamilies)
+                Accessible.name: qsTr("Special-character font")
+                Accessible.description: qsTr("Keep the current formatting or apply an available document font only to the inserted characters")
             }
             Text {
                 Layout.fillWidth: true; visible: specialCharacterDialog.problem !== ""
@@ -1938,7 +1925,7 @@ LmApplicationWindow {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
                     id: specialCharacterAccept; objectName: "specialCharacterAccept"
-                    text: LmTheme.tr("Insert", "插入")
+                    text: qsTr("Insert")
                     enabled: !specialCharacterDialog.waiting
                              && specialCharacterDialog.requestEpoch === documentSession.documentEpoch
                              && specialCharacterDialog.requestContextGeneration === documentSession.textContextGeneration
@@ -1948,7 +1935,7 @@ LmApplicationWindow {
                     onClicked: specialCharacterDialog.submit()
                 }
                 LmButton {
-                    objectName: "specialCharacterCancel"; text: LmTheme.tr("Cancel", "取消")
+                    objectName: "specialCharacterCancel"; text: qsTr("Cancel")
                     enabled: !specialCharacterDialog.waiting
                     onClicked: specialCharacterDialog.close()
                 }
@@ -1961,7 +1948,7 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Table of Contents", "目录")
+        title: qsTr("Table of Contents")
         width: Math.min(520, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: tableOfContentsAccept.forceActiveFocus()
@@ -1983,11 +1970,11 @@ LmApplicationWindow {
             width: parent.width; spacing: LmTheme.spacing
             Text {
                 Layout.fillWidth: true; color: LmTheme.text; wrapMode: Text.WordWrap
-                text: LmTheme.tr("Insert Writer's default table of contents from heading levels 1–10 at the current text cursor.", "在当前文本光标处插入 Writer 默认目录，收集 1–10 级标题。")
+                text: qsTr("Insert Writer's default table of contents from heading levels 1–10 at the current text cursor.")
             }
             Text {
                 Layout.fillWidth: true; color: LmTheme.muted; wrapMode: Text.WordWrap
-                text: LmTheme.tr("The generated table is protected from direct edits. Advanced index options are not part of this bounded version.", "生成的目录受保护，不能直接编辑。此有界版本尚不包含高级索引选项。")
+                text: qsTr("The generated table is protected from direct edits. Advanced index options are not part of this bounded version.")
             }
             Text {
                 Layout.fillWidth: true; visible: tableOfContentsDialog.problem !== ""
@@ -1998,18 +1985,18 @@ LmApplicationWindow {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
                     id: tableOfContentsAccept; objectName: "tableOfContentsAccept"
-                    text: LmTheme.tr("Insert", "插入")
+                    text: qsTr("Insert")
                     enabled: !tableOfContentsDialog.waiting
                              && tableOfContentsDialog.requestEpoch === documentSession.documentEpoch
                              && tableOfContentsDialog.requestContextGeneration === documentSession.textContextGeneration
                              && documentSession.tableOfContentsAvailable
-                    Accessible.name: LmTheme.tr("Insert default table of contents", "插入默认目录")
-                    Accessible.description: LmTheme.tr("Insert a protected Writer table of contents from heading levels 1–10", "插入收集 1–10 级标题的受保护 Writer 目录")
+                    Accessible.name: qsTr("Insert default table of contents")
+                    Accessible.description: qsTr("Insert a protected Writer table of contents from heading levels 1–10")
                     onClicked: tableOfContentsDialog.submit()
                 }
                 LmButton {
                     objectName: "tableOfContentsCancel"
-                    text: LmTheme.tr("Cancel", "取消")
+                    text: qsTr("Cancel")
                     enabled: !tableOfContentsDialog.waiting
                     onClicked: tableOfContentsDialog.close()
                 }
@@ -2187,7 +2174,7 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Comment", "批注")
+        title: qsTr("Comment")
         width: Math.min(520, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: commentText.forceActiveFocus()
@@ -2209,7 +2196,7 @@ LmApplicationWindow {
         }
         ColumnLayout {
             width: parent.width; spacing: LmTheme.spacing
-            Text { text: LmTheme.tr("Comment text:", "批注内容："); color: LmTheme.text }
+            Text { text: qsTr("Comment text:"); color: LmTheme.text }
             ScrollView {
                 Layout.fillWidth: true; Layout.preferredHeight: 150
                 TextArea {
@@ -2221,25 +2208,25 @@ LmApplicationWindow {
                         commentAuthor.forceActiveFocus()
                         event.accepted = true
                     }
-                    Accessible.name: LmTheme.tr("Comment text", "批注内容")
-                    Accessible.description: LmTheme.tr("Text stored in the Writer comment", "存储在 Writer 批注中的文字")
+                    Accessible.name: qsTr("Comment text")
+                    Accessible.description: qsTr("Text stored in the Writer comment")
                 }
             }
-            Text { text: LmTheme.tr("Author:", "作者："); color: LmTheme.text }
+            Text { text: qsTr("Author:"); color: LmTheme.text }
             TextField {
                 id: commentAuthor; objectName: "commentInsertionAuthor"
                 Layout.fillWidth: true; enabled: !commentDialog.waiting
                 maximumLength: 1024; selectByMouse: true
                 KeyNavigation.backtab: commentText
                 KeyNavigation.tab: commentAccept
-                Accessible.name: LmTheme.tr("Comment author", "批注作者")
-                Accessible.description: LmTheme.tr("Author stored with the comment", "与批注一同存储的作者")
+                Accessible.name: qsTr("Comment author")
+                Accessible.description: qsTr("Author stored with the comment")
             }
             Text { Layout.fillWidth: true; visible: commentDialog.problem !== ""; text: commentDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
-                    id: commentAccept; objectName: "commentInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    id: commentAccept; objectName: "commentInsertionAccept"; text: qsTr("Insert")
                     enabled: !commentDialog.waiting
                              && commentDialog.requestEpoch === documentSession.documentEpoch
                              && commentDialog.requestContextGeneration === documentSession.textContextGeneration
@@ -2250,7 +2237,7 @@ LmApplicationWindow {
                              && !commentAuthor.inputMethodComposing
                     onClicked: commentDialog.submit()
                 }
-                LmButton { objectName: "commentInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !commentDialog.waiting; onClicked: commentDialog.close() }
+                LmButton { objectName: "commentInsertionCancel"; text: qsTr("Cancel"); enabled: !commentDialog.waiting; onClicked: commentDialog.close() }
             }
         }
     }
@@ -2261,7 +2248,7 @@ LmApplicationWindow {
         property bool selectionLocked: false
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Hyperlink", "超链接")
+        title: qsTr("Hyperlink")
         width: Math.min(500, root.width - 32); standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: {
@@ -2284,30 +2271,30 @@ LmApplicationWindow {
         }
         ColumnLayout {
             width: parent.width; spacing: LmTheme.spacing
-            Text { text: LmTheme.tr("Text:", "文字："); color: LmTheme.text }
+            Text { text: qsTr("Text:"); color: LmTheme.text }
             TextField {
                 id: hyperlinkText; objectName: "hyperlinkInsertionText"
                 Layout.fillWidth: true; enabled: !hyperlinkDialog.waiting
                 readOnly: hyperlinkDialog.selectionLocked
                 maximumLength: 32768; selectByMouse: true
-                Accessible.name: LmTheme.tr("Hyperlink text", "超链接文字")
+                Accessible.name: qsTr("Hyperlink text")
                 Accessible.description: hyperlinkDialog.selectionLocked
-                    ? LmTheme.tr("The current selected text is preserved", "保留当前选中的文字")
-                    : LmTheme.tr("Text shown in the document", "文档中显示的文字")
+                    ? qsTr("The current selected text is preserved")
+                    : qsTr("Text shown in the document")
             }
-            Text { text: LmTheme.tr("URL:", "网址："); color: LmTheme.text }
+            Text { text: qsTr("URL:"); color: LmTheme.text }
             TextField {
                 id: hyperlinkUrl; objectName: "hyperlinkInsertionUrl"
                 Layout.fillWidth: true; enabled: !hyperlinkDialog.waiting
                 maximumLength: 8192; selectByMouse: true
-                Accessible.name: LmTheme.tr("Hyperlink URL", "超链接网址")
-                Accessible.description: LmTheme.tr("A complete http or https web address", "完整的 http 或 https 网页地址")
+                Accessible.name: qsTr("Hyperlink URL")
+                Accessible.description: qsTr("A complete http or https web address")
             }
             Text { Layout.fillWidth: true; visible: hyperlinkDialog.problem !== ""; text: hyperlinkDialog.problem; wrapMode: Text.WordWrap; color: LmTheme.error }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: LmTheme.spacing
                 LmButton {
-                    id: hyperlinkAccept; objectName: "hyperlinkInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    id: hyperlinkAccept; objectName: "hyperlinkInsertionAccept"; text: qsTr("Insert")
                     enabled: !hyperlinkDialog.waiting
                              && hyperlinkDialog.requestEpoch === documentSession.documentEpoch
                              && hyperlinkDialog.requestContextGeneration === documentSession.textContextGeneration
@@ -2316,7 +2303,7 @@ LmApplicationWindow {
                              && !hyperlinkText.inputMethodComposing && !hyperlinkUrl.inputMethodComposing
                     onClicked: hyperlinkDialog.submit()
                 }
-                LmButton { objectName: "hyperlinkInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !hyperlinkDialog.waiting; onClicked: hyperlinkDialog.close() }
+                LmButton { objectName: "hyperlinkInsertionCancel"; text: qsTr("Cancel"); enabled: !hyperlinkDialog.waiting; onClicked: hyperlinkDialog.close() }
             }
         }
     }
@@ -2402,7 +2389,7 @@ LmApplicationWindow {
                                                && tableColumns.contentItem.acceptableInput
                                                && !tableRows.inputMethodComposing && !tableColumns.inputMethodComposing
                                                && tableRows.value * tableColumns.value <= 256
-        title: LmTheme.tr("Insert Table", "插入表格")
+        title: qsTr("Insert Table")
         width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton
         onOpened: tableColumns.forceActiveFocus()
         onClosed: root.restoreSaveAsFocus()
@@ -2422,7 +2409,7 @@ LmApplicationWindow {
             GridLayout {
                 Layout.fillWidth: true; columns: tableDialog.width >= 450 ? 4 : 2
                 columnSpacing: LmTheme.spacing; rowSpacing: LmTheme.spacing
-                Text { text: LmTheme.tr("Columns:", "列数："); color: LmTheme.text }
+                Text { text: qsTr("Columns:"); color: LmTheme.text }
                 SpinBox {
                     id: tableColumns; objectName: "tableInsertionColumns"
                     from: 1; to: 32; value: 2; editable: true; live: true
@@ -2431,10 +2418,10 @@ LmApplicationWindow {
                     palette.base: LmTheme.surface; palette.button: LmTheme.elevated
                     palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
                     palette.mid: LmTheme.border
-                    Accessible.name: LmTheme.tr("Columns", "列数")
-                    Accessible.description: LmTheme.tr("1 to 32 columns", "1 到 32 列")
+                    Accessible.name: qsTr("Columns")
+                    Accessible.description: qsTr("1 to 32 columns")
                 }
-                Text { text: LmTheme.tr("Rows:", "行数："); color: LmTheme.text }
+                Text { text: qsTr("Rows:"); color: LmTheme.text }
                 SpinBox {
                     id: tableRows; objectName: "tableInsertionRows"
                     from: 1; to: 32; value: 2; editable: true; live: true
@@ -2443,25 +2430,25 @@ LmApplicationWindow {
                     palette.base: LmTheme.surface; palette.button: LmTheme.elevated
                     palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
                     palette.mid: LmTheme.border
-                    Accessible.name: LmTheme.tr("Rows", "行数")
-                    Accessible.description: LmTheme.tr("1 to 32 rows", "1 到 32 行")
+                    Accessible.name: qsTr("Rows")
+                    Accessible.description: qsTr("1 to 32 rows")
                 }
             }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 color: tableDialog.dimensionsValid ? LmTheme.muted : LmTheme.error
-                text: LmTheme.tr("Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.", "基本表格：最多 256 个单元格。名称、样式和表头设置尚未实现。")
+                text: qsTr("Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.")
             }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
                 LmButton {
-                    id: tableAccept; objectName: "tableInsertionAccept"; text: LmTheme.tr("Insert", "插入")
+                    id: tableAccept; objectName: "tableInsertionAccept"; text: qsTr("Insert")
                     enabled: tableDialog.dimensionsValid && documentSession.tableInsertionAvailable && tableDialog.requestEpoch === documentSession.documentEpoch
                     Keys.onReturnPressed: if (enabled) clicked()
                     Keys.onEnterPressed: if (enabled) clicked()
                     onClicked: tableDialog.accept()
                 }
-                LmButton { objectName: "tableInsertionCancel"; text: LmTheme.tr("Cancel", "取消"); onClicked: tableDialog.reject() }
+                LmButton { objectName: "tableInsertionCancel"; text: qsTr("Cancel"); onClicked: tableDialog.reject() }
             }
         }
     }
@@ -2473,7 +2460,7 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property bool waiting: false
         property string problem: ""
-        title: LmTheme.tr("Split Cells", "拆分单元格")
+        title: qsTr("Split Cells")
         width: Math.min(430, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
@@ -2503,7 +2490,7 @@ LmApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: LmTheme.tr("Split cell into:", "拆分为：")
+                    text: qsTr("Split cell into:")
                     color: LmTheme.text
                 }
                 SpinBox {
@@ -2521,12 +2508,12 @@ LmApplicationWindow {
                     palette.highlight: LmTheme.accent
                     palette.highlightedText: LmTheme.onAccent
                     palette.mid: LmTheme.border
-                    Accessible.name: LmTheme.tr("Number of cells", "单元格数量")
-                    Accessible.description: LmTheme.tr("2 to 20 cells", "2 到 20 个单元格")
+                    Accessible.name: qsTr("Number of cells")
+                    Accessible.description: qsTr("2 to 20 cells")
                 }
             }
             Text {
-                text: LmTheme.tr("Direction", "方向")
+                text: qsTr("Direction")
                 color: LmTheme.text
                 font.bold: true
             }
@@ -2534,7 +2521,7 @@ LmApplicationWindow {
             RadioButton {
                 id: splitCellHorizontal
                 objectName: "splitTableCellHorizontal"
-                text: LmTheme.tr("Horizontally", "水平")
+                text: qsTr("Horizontally")
                 checked: true
                 enabled: !splitCellDialog.waiting
                 ButtonGroup.group: splitCellDirection
@@ -2543,7 +2530,7 @@ LmApplicationWindow {
             RadioButton {
                 id: splitCellVertical
                 objectName: "splitTableCellVertical"
-                text: LmTheme.tr("Vertically", "垂直")
+                text: qsTr("Vertically")
                 enabled: !splitCellDialog.waiting
                 ButtonGroup.group: splitCellDirection
                 Accessible.name: text
@@ -2552,7 +2539,7 @@ LmApplicationWindow {
             CheckBox {
                 id: splitCellProportional
                 objectName: "splitTableCellProportional"
-                text: LmTheme.tr("Into equal proportions", "按相同比例")
+                text: qsTr("Into equal proportions")
                 enabled: splitCellHorizontal.checked && !splitCellDialog.waiting
                 Accessible.name: text
             }
@@ -2569,7 +2556,7 @@ LmApplicationWindow {
                 LmButton {
                     id: splitCellAccept
                     objectName: "splitTableCellAccept"
-                    text: LmTheme.tr("OK", "确定")
+                    text: qsTr("OK")
                     enabled: !splitCellDialog.waiting
                              && splitCellAmount.contentItem.acceptableInput
                              && !splitCellAmount.inputMethodComposing
@@ -2580,7 +2567,7 @@ LmApplicationWindow {
                 }
                 LmButton {
                     objectName: "splitTableCellCancel"
-                    text: LmTheme.tr("Cancel", "取消")
+                    text: qsTr("Cancel")
                     enabled: !splitCellDialog.waiting
                     onClicked: splitCellDialog.close()
                 }
@@ -3190,17 +3177,19 @@ LmApplicationWindow {
         property string operation: ""
         property string backgroundColor: ""
         property string verticalAlignment: ""
+        //: LibreOffice-originated labels kept in the Qt catalogue until
+        //: authoritative localized command metadata is available.
         readonly property var presets: [
-            { id: "none", en: "None", zh: "无" },
-            { id: "left", en: "Left", zh: "左边框" },
-            { id: "right", en: "Right", zh: "右边框" },
-            { id: "left-right", en: "Left and Right", zh: "左右边框" },
-            { id: "top", en: "Top", zh: "上边框" },
-            { id: "bottom", en: "Bottom", zh: "下边框" },
-            { id: "top-bottom", en: "Top and Bottom", zh: "上下边框" },
-            { id: "outer", en: "Outer", zh: "外边框" }
+            { id: "none", label: qsTranslate("TableBorderPresets", "None") },
+            { id: "left", label: qsTranslate("TableBorderPresets", "Left") },
+            { id: "right", label: qsTranslate("TableBorderPresets", "Right") },
+            { id: "left-right", label: qsTranslate("TableBorderPresets", "Left and Right") },
+            { id: "top", label: qsTranslate("TableBorderPresets", "Top") },
+            { id: "bottom", label: qsTranslate("TableBorderPresets", "Bottom") },
+            { id: "top-bottom", label: qsTranslate("TableBorderPresets", "Top and Bottom") },
+            { id: "outer", label: qsTranslate("TableBorderPresets", "Outer") }
         ]
-        title: LmTheme.tr("Table Properties", "表格属性")
+        title: qsTr("Table Properties")
         width: Math.min(470, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
@@ -3258,14 +3247,13 @@ LmApplicationWindow {
             width: parent.width
             spacing: LmTheme.spacing
             Text {
-                text: LmTheme.tr("Borders", "边框")
+                text: qsTr("Borders")
                 color: LmTheme.text
                 font.bold: true
             }
             Text {
                 Layout.fillWidth: true
-                text: LmTheme.tr("Choose a border arrangement for the current cell.",
-                                 "为当前单元格选择边框排列。")
+                text: qsTr("Choose a border arrangement for the current cell.")
                 color: LmTheme.muted
                 wrapMode: Text.WordWrap
             }
@@ -3281,27 +3269,26 @@ LmApplicationWindow {
                         required property var modelData
                         objectName: "tableBorderPreset-" + modelData.id
                         Layout.fillWidth: true
-                        text: LmTheme.tr(modelData.en, modelData.zh)
+                        text: modelData.label
                         enabled: !tableBorderDialog.waiting
                                  && tableBorderDialog.requestEpoch === documentSession.documentEpoch
                                  && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
                                  && documentSession.tableBorderAvailable
-                        Accessible.name: LmTheme.tr(modelData.en + " border arrangement",
-                                                   modelData.zh + "排列")
+                        Accessible.name: qsTranslate(
+                            "TableBorderPresets", "%1 border arrangement").arg(
+                                modelData.label)
                         onClicked: tableBorderDialog.submit(modelData.id)
                     }
                 }
             }
             Text {
-                text: LmTheme.tr("Cell vertical alignment", "单元格垂直对齐")
+                text: qsTr("Cell vertical alignment")
                 color: LmTheme.text
                 font.bold: true
             }
             Text {
                 Layout.fillWidth: true
-                text: LmTheme.tr(
-                    "Align content to the top, center, or bottom of the current cell.",
-                    "将内容与当前单元格的顶部、居中或底部对齐。")
+                text: qsTr("Align content to the top, center, or bottom of the current cell.")
                 color: LmTheme.muted
                 wrapMode: Text.WordWrap
             }
@@ -3310,40 +3297,36 @@ LmApplicationWindow {
                 spacing: LmTheme.spacing
                 Repeater {
                     model: [
-                        { id: "top", en: "Top", zh: "顶部" },
-                        { id: "center", en: "Center", zh: "居中" },
-                        { id: "bottom", en: "Bottom", zh: "底部" }
+                        { id: "top", label: qsTranslate("TableCellAlignment", "Top") },
+                        { id: "center", label: qsTranslate("TableCellAlignment", "Center") },
+                        { id: "bottom", label: qsTranslate("TableCellAlignment", "Bottom") }
                     ]
                     LmButton {
                         required property var modelData
                         objectName: "tableCellVerticalAlignment-" + modelData.id
                         Layout.fillWidth: true
-                        text: LmTheme.tr(modelData.en, modelData.zh)
+                        text: modelData.label
                         enabled: !tableBorderDialog.waiting
                                  && tableBorderDialog.requestEpoch === documentSession.documentEpoch
                                  && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
                                  && documentSession.tableCellVerticalAlignmentAvailable
-                        Accessible.name: LmTheme.tr(
-                            modelData.en + " cell vertical alignment",
-                            "单元格垂直对齐" + modelData.zh)
-                        Accessible.description: LmTheme.tr(
-                            "Applies an official Writer cell vertical-alignment action; current checked state is unavailable",
-                            "应用 Writer 官方单元格垂直对齐操作；当前选中状态不可用")
+                        Accessible.name: qsTranslate(
+                            "TableCellAlignment", "%1 cell vertical alignment").arg(
+                                modelData.label)
+                        Accessible.description: qsTr("Applies an official Writer cell vertical-alignment action; current checked state is unavailable")
                         onClicked: tableBorderDialog.submitVerticalAlignment(
                             modelData.id)
                     }
                 }
             }
             Text {
-                text: LmTheme.tr("Cell background", "单元格背景")
+                text: qsTr("Cell background")
                 color: LmTheme.text
                 font.bold: true
             }
             Text {
                 Layout.fillWidth: true
-                text: LmTheme.tr(
-                    "Apply No Fill or an official LibreOffice standard palette color to the current cell.",
-                    "为当前单元格应用无填充或 LibreOffice 官方标准调色板颜色。")
+                text: qsTr("Apply No Fill or an official LibreOffice standard palette color to the current cell.")
                 color: LmTheme.muted
                 wrapMode: Text.WordWrap
             }
@@ -3353,24 +3336,24 @@ LmApplicationWindow {
                 LmButton {
                     objectName: "tableCellBackgroundNone"
                     Layout.fillWidth: true
-                    text: LmTheme.tr("No Fill", "无填充")
+                    text: qsTr("No Fill")
                     enabled: !tableBorderDialog.waiting
                              && tableBorderDialog.requestEpoch === documentSession.documentEpoch
                              && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
                              && documentSession.tableCellBackgroundAvailable
-                    Accessible.name: LmTheme.tr("No Fill cell background", "单元格背景无填充")
+                    Accessible.name: qsTr("No Fill cell background")
                     onClicked: tableBorderDialog.submitBackground("none")
                 }
                 LmButton {
                     id: tableCellBackgroundPicker
                     objectName: "tableCellBackgroundPicker"
                     Layout.fillWidth: true
-                    text: LmTheme.tr("Choose Color…", "选择颜色…")
+                    text: qsTr("Choose Color…")
                     enabled: !tableBorderDialog.waiting
                              && tableBorderDialog.requestEpoch === documentSession.documentEpoch
                              && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
                              && documentSession.tableCellBackgroundAvailable
-                    Accessible.name: LmTheme.tr("Choose cell background color", "选择单元格背景颜色")
+                    Accessible.name: qsTr("Choose cell background color")
                     onClicked: tableCellBackgroundPopup.open()
                     Keys.onReturnPressed: event => {
                         tableCellBackgroundPopup.open(); event.accepted = true
@@ -3406,9 +3389,7 @@ LmApplicationWindow {
                                     padding: 2
                                     text: ""
                                     Accessible.name: modelData.name + " " + modelData.color
-                                    Accessible.description: LmTheme.tr(
-                                        "Official LibreOffice standard palette cell background",
-                                        "LibreOffice 官方标准调色板单元格背景")
+                                    Accessible.description: qsTr("Official LibreOffice standard palette cell background")
                                     background: Rectangle {
                                         color: modelData.color
                                         border.color: parent.activeFocus
@@ -3455,7 +3436,7 @@ LmApplicationWindow {
             }
             LmButton {
                 objectName: "tablePropertiesCancel"
-                text: LmTheme.tr("Cancel", "取消")
+                text: qsTr("Cancel")
                 enabled: !tableBorderDialog.waiting
                 onClicked: tableBorderDialog.close()
             }
@@ -3512,7 +3493,7 @@ LmApplicationWindow {
         popupType: Popup.Item
         property double requestEpoch: -1
         property string initialFormat: "odt"
-        title: pdfExportMode ? LmTheme.tr("Export Directly as PDF", "直接导出为 PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : htmlExportMode ? qsTr("Export as HTML") : saveCopyMode ? qsTr("Save a Copy") : LmTheme.tr("Save As", "另存为")
+        title: pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : htmlExportMode ? qsTr("Export as HTML") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
         fileMode: FileDialog.SaveFile
         nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : htmlExportMode ? [qsTr("HTML Document (*.html)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
@@ -3536,7 +3517,7 @@ LmApplicationWindow {
             if (!pdfExportMode && !epubExportMode && !htmlExportMode && !saveCopyMode
                     && root.waitingForSave) {
                 root.waitingForSave = false
-                root.protectionError = LmTheme.tr("Save canceled. The document stays open.", "已取消保存。文档保持打开。")
+                root.protectionError = qsTr("Save canceled. The document stays open.")
             }
             root.restoreSaveAsFocus()
         }
@@ -3561,7 +3542,7 @@ LmApplicationWindow {
         id: foreignFormat; objectName: "saveAsFormatWarning"; anchors.centerIn: parent
         property url target
         property double requestEpoch: -1
-        title: LmTheme.tr("Non-standard file format", "非标准文件格式")
+        title: qsTr("Non-standard file format")
         width: Math.min(520, root.width - 32)
         standardButtons: Dialog.NoButton
         onOpened: keepOdf.forceActiveFocus()
@@ -3573,12 +3554,12 @@ LmApplicationWindow {
             width: parent.width
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.text
-                text: LmTheme.tr("Some formatting or content may not be preserved in Word DOCX format. Use OpenDocument (ODT) to keep LibreOffice's native format, or explicitly choose DOCX.", "Word DOCX 格式可能无法保留部分格式或内容。可使用 LibreOffice 原生 OpenDocument（ODT）格式，或明确选择 DOCX。")
+                text: qsTr("Some formatting or content may not be preserved in Word DOCX format. Use OpenDocument (ODT) to keep LibreOffice's native format, or explicitly choose DOCX.")
             }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
                 LmButton {
-                    id: keepOdf; objectName: "saveAsUseOdt"; text: LmTheme.tr("Use ODT Format", "使用 ODT 格式")
+                    id: keepOdf; objectName: "saveAsUseOdt"; text: qsTr("Use ODT Format")
                     onClicked: {
                         const target = foreignFormat.target.toString().replace(/\.docx$/i, ".odt")
                         foreignFormat.close()
@@ -3590,14 +3571,14 @@ LmApplicationWindow {
                     }
                 }
                 LmButton {
-                    objectName: "saveAsUseDocx"; text: LmTheme.tr("Use Word DOCX Format", "使用 Word DOCX 格式")
+                    objectName: "saveAsUseDocx"; text: qsTr("Use Word DOCX Format")
                     onClicked: {
                         const target = foreignFormat.target; const epoch = foreignFormat.requestEpoch
                         foreignFormat.close()
                         documentSession.saveAs(target, "docx", epoch)
                     }
                 }
-                LmButton { objectName: "saveAsFormatCancel"; text: LmTheme.tr("Cancel", "取消"); onClicked: foreignFormat.close() }
+                LmButton { objectName: "saveAsFormatCancel"; text: qsTr("Cancel"); onClicked: foreignFormat.close() }
             }
         }
     }
@@ -3607,34 +3588,34 @@ LmApplicationWindow {
         id: appearance; objectName: "appearanceDialog"; anchors.centerIn: parent; title: qsTr("Appearance"); width: Math.min(440, root.width - 32); standardButtons: Dialog.NoButton
         ColumnLayout {
             width: parent.width
-            LmButton { Layout.fillWidth: true; text: LmTheme.tr("Layout: ", "布局：") + (root.layoutMode === 0 ? "Classic Reference" : "Modern experiment"); onClicked: root.layoutMode = 1 - root.layoutMode }
-            LmButton { Layout.fillWidth: true; text: LmTheme.tr("Skin: ", "皮肤：") + (LmTheme.skin === 0 ? "LO Modern" : "Material 3"); onClicked: LmTheme.skin = 1 - LmTheme.skin }
-            LmButton { Layout.fillWidth: true; text: LmTheme.tr("Density: ", "密度：") + [LmTheme.tr("Compact", "紧凑"), LmTheme.tr("Standard", "标准"), LmTheme.tr("Touch", "触控")][LmTheme.density]; onClicked: LmTheme.density = (LmTheme.density + 1) % 3 }
-            LmButton { Layout.fillWidth: true; text: LmTheme.tr("Color: ", "配色：") + (LmTheme.colorMode === 2 ? LmTheme.tr("Follow system", "跟随系统") : LmTheme.effectiveDark ? LmTheme.tr("Dark", "深色") : LmTheme.tr("Light", "浅色")); onClicked: LmTheme.colorMode = (LmTheme.colorMode + 1) % 3 }
-            LmButton { Layout.fillWidth: true; text: LmTheme.tr("High contrast", "高对比度"); checked: LmTheme.highContrast; onClicked: LmTheme.highContrast = !LmTheme.highContrast }
+            LmButton { Layout.fillWidth: true; text: qsTr("Layout: %1").arg(root.layoutMode === 0 ? "Classic Reference" : "Modern experiment"); onClicked: root.layoutMode = 1 - root.layoutMode }
+            LmButton { Layout.fillWidth: true; text: qsTr("Skin: %1").arg(LmTheme.skin === 0 ? "LO Modern" : "Material 3"); onClicked: LmTheme.skin = 1 - LmTheme.skin }
+            LmButton { Layout.fillWidth: true; text: qsTr("Density: %1").arg([qsTr("Compact"), qsTr("Standard"), qsTr("Touch")][LmTheme.density]); onClicked: LmTheme.density = (LmTheme.density + 1) % 3 }
+            LmButton { Layout.fillWidth: true; text: qsTr("Color: %1").arg(LmTheme.colorMode === 2 ? qsTr("Follow system") : LmTheme.effectiveDark ? qsTr("Dark") : qsTr("Light")); onClicked: LmTheme.colorMode = (LmTheme.colorMode + 1) % 3 }
+            LmButton { Layout.fillWidth: true; text: qsTr("High contrast"); checked: LmTheme.highContrast; onClicked: LmTheme.highContrast = !LmTheme.highContrast }
             LmButton {
                 objectName: "uiLanguageButton"; Layout.fillWidth: true
-                text: qsTr("Language: %1").arg(uiLanguage.locale === "zh_CN" ? "中文" : "English")
-                onClicked: uiLanguage.setLocale(uiLanguage.locale === "zh_CN" ? "en" : "zh_CN")
+                text: qsTr("Language: %1").arg(uiLanguage.simplifiedChinese ? qsTr("Chinese") : qsTr("English"))
+                onClicked: uiLanguage.toggleLocale()
             }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; text: LmTheme.tr("System Native is a platform research target. This lab uses semantic skins on the Qt Basic foundation.", "System Native 是平台研究目标。本实验室在 Qt Basic 基础上切换语义皮肤。") }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; text: qsTr("System Native is a platform research target. This lab uses semantic skins on the Qt Basic foundation.") }
             LmButton { objectName: "appearanceAccept"; Layout.fillWidth: true; text: qsTr("OK"); onClicked: appearance.close() }
         }
     }
     LmDialog {
-        id: unsaved; objectName: "unsavedDocumentDialog"; anchors.centerIn: parent; title: LmTheme.tr("Protect unsaved changes", "保护未保存修改"); width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton; closePolicy: Popup.NoAutoClose
+        id: unsaved; objectName: "unsavedDocumentDialog"; anchors.centerIn: parent; title: qsTr("Protect unsaved changes"); width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton; closePolicy: Popup.NoAutoClose
         ColumnLayout {
             width: parent.width
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.text; text: documentSession.exportPending ? LmTheme.tr("PDF export is running. Wait for confirmation, or cancel this close request to keep working.", "PDF 正在导出。请等待确认，或取消关闭请求以继续工作。") : documentSession.recoveryRequired ? LmTheme.tr("The document helper stopped. Unsaved edits have not been recovered. Save is unavailable; Discard explicitly abandons these edits.", "文档 helper 已停止。未保存的修改尚未恢复。无法保存；选择放弃将明确丢弃这些修改。") : LmTheme.tr("Save confirmed changes before continuing, discard them, or keep this document open.", "请确认保存后继续、放弃修改，或保持此文档打开。") }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: LmTheme.text; text: documentSession.exportPending ? qsTr("PDF export is running. Wait for confirmation, or cancel this close request to keep working.") : documentSession.recoveryRequired ? qsTr("The document helper stopped. Unsaved edits have not been recovered. Save is unavailable; Discard explicitly abandons these edits.") : qsTr("Save confirmed changes before continuing, discard them, or keep this document open.") }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: root.protectionError !== ""; text: root.protectionError; color: LmTheme.error }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing
-                LmButton { objectName: "protectionSave"; text: LmTheme.tr("Save", "保存"); enabled: documentSession.ready && !documentSession.readOnly && !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
-                LmButton { objectName: "protectionDiscard"; text: LmTheme.tr("Discard", "放弃"); destructive: true; enabled: !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !root.waitingForSave; onClicked: root.continueProtectedAction(true) }
-                LmButton { objectName: "protectionCancel"; text: LmTheme.tr("Cancel", "取消"); enabled: !root.waitingForSave; onClicked: { root.pendingAction = ""; unsaved.close() } }
+                LmButton { objectName: "protectionSave"; text: qsTr("Save"); enabled: documentSession.ready && !documentSession.readOnly && !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !documentSession.recoveryRequired && !root.waitingForSave; onClicked: { root.waitingForSave = true; documentSession.save() } }
+                LmButton { objectName: "protectionDiscard"; text: qsTr("Discard"); destructive: true; enabled: !documentSession.savePending && !documentSession.copyPending && !documentSession.exportPending && !root.waitingForSave; onClicked: root.continueProtectedAction(true) }
+                LmButton { objectName: "protectionCancel"; text: qsTr("Cancel"); enabled: !root.waitingForSave; onClicked: { root.pendingAction = ""; unsaved.close() } }
             }
         }
     }
-    LmDialog { id: specimenDialog; objectName: "designSpecimenDialog"; anchors.centerIn: parent; title: LmTheme.tr("Dialog specimen", "对话框样例"); width: Math.min(420, root.width - 32); Text { width: parent.width; color: LmTheme.text; wrapMode: Text.WordWrap; text: LmTheme.tr("Fixture dialog. Enter accepts, Escape dismisses. It does not modify the Writer document.", "设计样例对话框。Enter 确认，Escape 关闭，不修改 Writer 文档。") } }
-    LmDialog { id: about; anchors.centerIn: parent; title: LmTheme.tr("Foundation & Design Lab", "基础与设计实验室"); width: Math.min(460, root.width - 32); Text { width: parent.width; wrapMode: Text.WordWrap; color: LmTheme.text; text: LmTheme.tr("Qt Quick presentation · C++ sessions, commands and models · isolated LibreOfficeKit helper. Design fixtures validate the UI specification; complete Writer development remains a later phase.", "Qt Quick 展示 · C++ 会话、命令与模型 · 隔离的 LibreOfficeKit helper。设计样例用于验证 UI 规范，完整 Writer 开发属于后续阶段。") } }
+    LmDialog { id: specimenDialog; objectName: "designSpecimenDialog"; anchors.centerIn: parent; title: qsTr("Dialog specimen"); width: Math.min(420, root.width - 32); Text { width: parent.width; color: LmTheme.text; wrapMode: Text.WordWrap; text: qsTr("Fixture dialog. Enter accepts, Escape dismisses. It does not modify the Writer document.") } }
+    LmDialog { id: about; anchors.centerIn: parent; title: qsTr("Foundation & Design Lab"); width: Math.min(460, root.width - 32); Text { width: parent.width; wrapMode: Text.WordWrap; color: LmTheme.text; text: qsTr("Qt Quick presentation · C++ sessions, commands and models · isolated LibreOfficeKit helper. Design fixtures validate the UI specification; complete Writer development remains a later phase.") } }
 }

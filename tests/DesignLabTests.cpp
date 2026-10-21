@@ -550,10 +550,10 @@ private slots:
         "int targetHeight: LmTheme.controlHeight; property int skinIndex: "
         "LmTheme.skin; property int densityIndex: LmTheme.density; property "
         "bool contrastMode: LmTheme.highContrast; property string "
-        "languageCode: LmTheme.language; property bool effectiveDark: "
+        "languageCode: uiLanguage.locale; property bool effectiveDark: "
         "LmTheme.effectiveDark; function configure(s,d,n,h,l,m) { "
         "LmTheme.skin=s; LmTheme.density=d; LmTheme.colorMode=m; "
-        "LmTheme.dark=n; LmTheme.highContrast=h; LmTheme.language=l } }",
+        "LmTheme.dark=n; LmTheme.highContrast=h } }",
         QUrl::fromLocalFile(
             QStringLiteral(LM_QML_DIR "/DesignThemeHarness.qml")));
     theme.reset(harness.create());
@@ -660,14 +660,22 @@ private slots:
     auto *about = findItem("aboutButton");
     auto *appearanceButton = findItem("appearanceButton");
     auto *status = findItem("statusBarState");
+    auto *classicFile = findItem("classic-menu-0");
+    auto *boldCommand = commands->get("writer.bold");
+    const auto translatedBold = [&] {
+      const auto source = boldCommand->label.toUtf8();
+      return QCoreApplication::translate("CommandLabels", source.constData());
+    };
     auto *appearance = window->findChild<QObject *>("appearanceDialog");
-    QVERIFY(about && appearanceButton && status && appearance);
+    QVERIFY(about && appearanceButton && status && classicFile && boldCommand && appearance);
     QCOMPARE(about->property("text").toString(), QString("About"));
     QCOMPARE(status->property("text").toString(),
              QString("Foundation validation"));
     auto *accessible = QAccessible::queryAccessibleInterface(appearanceButton);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Appearance"));
+    QCOMPARE(classicFile->property("text").toString(), QString("File"));
+    QCOMPARE(translatedBold(), QString("Bold"));
     pressRenderedButton(appearanceButton);
     QTRY_VERIFY(appearance->property("visible").toBool());
     auto *languageButton = findItem("uiLanguageButton");
@@ -680,7 +688,7 @@ private slots:
     capture("i18n-en-dialog");
 
     QVERIFY(uiLanguage->setLocale("zh_CN"));
-    QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh"));
+    QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh_CN"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QTRY_COMPARE(status->property("text").toString(),
                  QString::fromUtf8("基础验证"));
@@ -691,6 +699,8 @@ private slots:
     QTRY_COMPARE(accept->property("text").toString(),
                  QString::fromUtf8("确定"));
     QCOMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("外观"));
+    QCOMPARE(classicFile->property("text").toString(), QString::fromUtf8("文件"));
+    QCOMPARE(translatedBold(), QString::fromUtf8("加粗"));
     QVERIFY(appearance->property("visible").toBool());
     capture("i18n-zh-dialog");
 
@@ -700,7 +710,36 @@ private slots:
     QTRY_COMPARE(appearance->property("title").toString(),
                  QString("Appearance"));
     QTRY_COMPARE(accept->property("text").toString(), QString("OK"));
+    QCOMPARE(classicFile->property("text").toString(), QString("File"));
+    QCOMPARE(translatedBold(), QString("Bold"));
     QMetaObject::invokeMethod(appearance, "close");
+
+    auto *replaceDialog = window->findChild<QObject *>("literalReplaceDialog");
+    QVERIFY(replaceDialog);
+    QVERIFY(QMetaObject::invokeMethod(replaceDialog, "open"));
+    QTRY_VERIFY(replaceDialog->property("visible").toBool());
+    auto *replaceFindText = findItem("replaceFindText");
+    auto *replaceClose = findItem("replaceClose");
+    QTRY_VERIFY(replaceFindText && replaceClose);
+    QCOMPARE(replaceDialog->property("title").toString(),
+             QString("Find and Replace"));
+    QCOMPARE(replaceClose->property("text").toString(), QString("Close"));
+    auto *replaceAccessible =
+        QAccessible::queryAccessibleInterface(replaceFindText);
+    QVERIFY(replaceAccessible);
+    QCOMPARE(replaceAccessible->text(QAccessible::Name), QString("Find"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(replaceDialog->property("title").toString(),
+                 QString::fromUtf8("查找与替换"));
+    QTRY_COMPARE(replaceClose->property("text").toString(),
+                 QString::fromUtf8("关闭"));
+    QCOMPARE(replaceAccessible->text(QAccessible::Name),
+             QString::fromUtf8("查找"));
+    capture("i18n-zh-replace-dialog");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(replaceDialog->property("title").toString(),
+                 QString("Find and Replace"));
+    QMetaObject::invokeMethod(replaceDialog, "close");
 
     const auto source = temporary.path() + "/i18n content owned.odt";
     QVERIFY(QFile::copy(
@@ -716,9 +755,17 @@ private slots:
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
     QTRY_VERIFY(!session->surroundingText().isEmpty());
     const auto documentText = session->surroundingText();
+    const auto documentEpoch = session->documentEpoch();
+    const auto textContextGeneration = session->textContextGeneration();
+    const auto undoEnabled = commands->get("edit.undo")->enabled;
+    const auto redoEnabled = commands->get("edit.redo")->enabled;
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QCOMPARE(session->surroundingText(), documentText);
+    QCOMPARE(session->documentEpoch(), documentEpoch);
+    QCOMPARE(session->textContextGeneration(), textContextGeneration);
+    QCOMPARE(commands->get("edit.undo")->enabled, undoEnabled);
+    QCOMPARE(commands->get("edit.redo")->enabled, redoEnabled);
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QTRY_VERIFY_WITH_TIMEOUT(session->formatPaintbrushKnown(), 10000);
     QVERIFY(session->documentEpoch() > 0);
