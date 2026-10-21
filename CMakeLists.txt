@@ -84,11 +84,11 @@ if(BUILD_TESTING)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
-# The complete UI suite now has 151 cases and measured 454.36s standalone.
-# Concurrent strong-gate scheduling plus one failed 20s open exhausted 480s
-# while the suite was still advancing. Product request deadlines stay intact;
-# this watchdog covers only the aggregate registered process.
-set_tests_properties(design-lab PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+# The complete UI suite now has 182 results and measured 551.67s standalone.
+# Concurrent strong-gate scheduling exhausted 600s while the suite was still
+# advancing. Product request deadlines stay intact; this watchdog covers only
+# the aggregate registered process and keeps equivalent concurrency headroom.
+set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
