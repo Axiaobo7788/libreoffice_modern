@@ -150,6 +150,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "writer.spellingGrammar", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:ThesaurusDialog")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "writer.thesaurus", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:AnchorMenu")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,

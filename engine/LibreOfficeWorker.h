@@ -23,6 +23,7 @@ class SectionWorkerState;
 class HyperlinkWorkerState;
 class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
+class ThesaurusWorkerState;
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
 public:
@@ -188,6 +189,12 @@ public:
                                const QString &suggestion, int suggestionIndex,
                                quint64 contextGeneration, quint64 epoch,
                                quint64 intent);
+  void requestThesaurusDialog(quint64 contextGeneration, quint64 epoch,
+                              quint64 ticket);
+  void applyThesaurusAlternative(const QByteArray &identity,
+                                 const QString &alternative, int nativeRow,
+                                 quint64 contextGeneration, quint64 epoch,
+                                 quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
   void updateDocumentProperties(const QString &expectedTitle,
@@ -311,6 +318,14 @@ signals:
                             bool success, bool mutationObserved,
                             QString error);
   void spellingSuggestionResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool changed, bool unchanged,
+      bool mutationStarted, QString error);
+  void thesaurusDialogResult(quint64 epoch, quint64 ticket,
+                             quint64 contextGeneration, QVariantMap data,
+                             bool success, bool mutationObserved,
+                             QString error);
+  void thesaurusAlternativeResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool changed, bool unchanged,
       bool mutationStarted, QString error);
@@ -677,6 +692,10 @@ private:
   bool m_spellingMutationStarted = false;
   bool m_spellingFinishQueued = false;
   QTimer *m_spellingDeadline = nullptr;
+  void beginThesaurusDialog();
+  void cancelThesaurusDialog();
+  void finishThesaurusDialog(const QString &error = {});
+  ThesaurusWorkerState *m_thesaurusState = nullptr;
   void beginDocumentPropertiesReadback();
   void postNextDocumentPropertiesUpdate();
   void cancelDocumentPropertiesDialog();

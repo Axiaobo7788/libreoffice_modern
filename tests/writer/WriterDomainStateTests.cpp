@@ -7,8 +7,11 @@
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/sections/SectionWorkerState.h"
+#include "engine/writer/proofreading/ThesaurusWorkerState.h"
+#include "document/writer/proofreading/ThesaurusSessionState.h"
 
 #include <QJsonArray>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
@@ -17,6 +20,95 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void thesaurusContractValidation() {
+    using namespace lm;
+    const QJsonArray entries{
+        QJsonObject{{"row", 0}, {"text", "1. (adj) quick"}},
+        QJsonObject{{"row", 1}, {"text", "   quick"}},
+        QJsonObject{{"row", 2}, {"text", "   rapid"}},
+        QJsonObject{{"row", 3}, {"text", "2. (noun) fast"}},
+        QJsonObject{{"row", 4}, {"text", "   abstinence"}}};
+    const QJsonObject dialog{
+        {"dialogid", "ThesaurusDialog"}, {"jsontype", "dialog"},
+        {"type", "dialog"}, {"id", 7}, {"title", "Thesaurus (English (USA))"},
+        {"responses", QJsonArray{
+             QJsonObject{{"id", "ok"}, {"response", 1}},
+             QJsonObject{{"id", "cancel"}, {"response", 0}}}},
+        {"children", QJsonArray{
+             QJsonObject{{"id", "wordcb"}, {"type", "combobox"},
+                         {"enabled", true}, {"text", "fast"}},
+             QJsonObject{{"id", "langcb"}, {"type", "listbox"},
+                         {"enabled", true},
+                         {"entries", QJsonArray{"English (USA)"}}},
+             QJsonObject{{"id", "alternatives"},
+                         {"type", "treelistbox"}, {"enabled", true},
+                         {"entries", entries}},
+             QJsonObject{{"id", "ok"}, {"type", "pushbutton"},
+                         {"enabled", true}, {"text", "~Replace"}},
+             QJsonObject{{"id", "cancel"}, {"type", "pushbutton"},
+                         {"enabled", true}, {"text", "~Cancel"}}}}};
+    QString error;
+    const auto data = thesaurusDialogData(dialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(thesaurusDialogDataValid(data));
+    QCOMPARE(data.value("currentWord").toString(), QStringLiteral("fast"));
+    QCOMPARE(data.value("language").toString(), QStringLiteral("English (USA)"));
+    QCOMPARE(data.value("replaceLabel").toString(), QStringLiteral("Replace"));
+    const auto candidates = data.value("candidates").toList();
+    QCOMPARE(candidates.size(), 3);
+    QCOMPARE(candidates.first().toMap().value("nativeRow").toInt(), 1);
+    QCOMPARE(candidates.first().toMap().value("text").toString(),
+             QStringLiteral("quick"));
+    QCOMPARE(candidates.last().toMap().value("nativeRow").toInt(), 4);
+    QCOMPARE(data.value("identity").toByteArray().size(),
+             QCryptographicHash::hashLength(QCryptographicHash::Sha256));
+
+    auto malformed = dialog;
+    malformed.insert("responses", QJsonArray{
+        QJsonObject{{"id", "cancel"}, {"response", 0}}});
+    QVERIFY(thesaurusDialogData(malformed, &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+    malformed = dialog;
+    auto children = malformed.value("children").toArray();
+    auto alternatives = children.at(2).toObject();
+    auto nonSequential = alternatives.value("entries").toArray();
+    auto badRow = nonSequential.at(1).toObject();
+    badRow.insert("row", 9);
+    nonSequential[1] = badRow;
+    alternatives.insert("entries", nonSequential);
+    children[2] = alternatives;
+    malformed.insert("children", children);
+    QVERIFY(thesaurusDialogData(malformed, &error).isEmpty());
+
+    const QVariantMap readPayload{
+        {"ticket", QVariant::fromValue(quint64(1))},
+        {"generation", QVariant::fromValue(quint64(2))},
+        {"data", data}, {"success", true}, {"mutationObserved", false},
+        {"error", QString()}};
+    QVERIFY(thesaurusDialogResultPayloadValid(readPayload));
+    auto malformedPayload = readPayload;
+    malformedPayload.insert("mutationObserved", true);
+    QVERIFY(!thesaurusDialogResultPayloadValid(malformedPayload));
+
+    ThesaurusWorkerState worker(this);
+    worker.ticket = 7;
+    worker.intent = 9;
+    worker.deadline->start(10000);
+    worker.data = data;
+    worker.reset();
+    QVERIFY(!worker.deadline->isActive());
+    QCOMPARE(worker.ticket, quint64(0));
+    QVERIFY(worker.data.isEmpty());
+    ThesaurusSessionState session(this);
+    session.nextTicket = 4;
+    session.ticket = 5;
+    session.preparedData = data;
+    session.blocked = true;
+    session.reset();
+    QCOMPARE(session.nextTicket, quint64(4));
+    QCOMPARE(session.ticket, quint64(0));
+    QVERIFY(session.preparedData.isEmpty() && !session.blocked);
+  }
   void bookmarkActionsValidation() {
     using namespace lm;
     QVERIFY(bookmarkNameError(QStringLiteral("LM_Bookmark_中文")).isEmpty());

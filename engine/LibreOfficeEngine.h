@@ -24,6 +24,8 @@ bool sortSelectionResultPayloadValid(const QVariantMap &payload);
 bool wordCountResultPayloadValid(const QVariantMap &payload);
 bool spellingDialogResultPayloadValid(const QVariantMap &payload);
 bool spellingSuggestionResultPayloadValid(const QVariantMap &payload);
+bool thesaurusDialogResultPayloadValid(const QVariantMap &payload);
+bool thesaurusAlternativeResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsResultPayloadValid(const QVariantMap &payload);
@@ -193,6 +195,12 @@ public:
                                const QString &suggestion, int suggestionIndex,
                                quint64 contextGeneration, quint64 epoch,
                                quint64 intent);
+  void requestThesaurusDialog(quint64 contextGeneration, quint64 epoch,
+                              quint64 ticket);
+  void applyThesaurusAlternative(const QByteArray &identity,
+                                 const QString &alternative, int nativeRow,
+                                 quint64 contextGeneration, quint64 epoch,
+                                 quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
   void updateDocumentProperties(const QString &expectedTitle,
@@ -317,6 +325,14 @@ signals:
                             bool success, bool mutationObserved,
                             QString error);
   void spellingSuggestionResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool changed, bool unchanged,
+      bool mutationStarted, QString error);
+  void thesaurusDialogResult(quint64 epoch, quint64 ticket,
+                             quint64 contextGeneration, QVariantMap data,
+                             bool success, bool mutationObserved,
+                             QString error);
+  void thesaurusAlternativeResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool changed, bool unchanged,
       bool mutationStarted, QString error);

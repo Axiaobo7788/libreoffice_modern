@@ -171,6 +171,10 @@ enum class Message : quint16 {
   SpellingDialogResult,
   ApplySpellingSuggestion,
   SpellingSuggestionResult,
+  RequestThesaurusDialog,
+  ThesaurusDialogResult,
+  ApplyThesaurusAlternative,
+  ThesaurusAlternativeResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

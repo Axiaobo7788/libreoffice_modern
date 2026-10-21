@@ -9,7 +9,7 @@
 namespace lm {
 namespace {
 constexpr auto expectedDictionarySha256 =
-    "39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8";
+    "62590e3683064ac8605c9b89a1fabd2f6ff8654feafea16f1e25bbf595da3769";
 QString resolvedPath(const QString &path) {
   auto current = QDir(path).absolutePath();
   QStringList tail;

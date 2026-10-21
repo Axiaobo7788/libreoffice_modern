@@ -93,7 +93,8 @@ From repository root, use explicit source/destination arguments:
 ```sh
 python3 scripts/runtime/runtime-tool.py stage \
   --source "$LM_LO_RUNTIME" --dest .local/my-runtime/libreoffice \
-  --version 25.8.3.2.0 --provenance 'Describe actual source/build provenance'
+  --version 25.8.3.2.0 --provenance 'Describe actual source/build provenance' \
+  --dictionary-extension .local/runtime-input/english-dictionaries-2025.04.01.oxt
 python3 scripts/runtime/runtime-tool.py verify .local/my-runtime/libreoffice
 python3 scripts/runtime/runtime-tool.py package \
   --source "$LM_LO_RUNTIME" --build out/validation --dest .local/my-package \
@@ -121,6 +122,20 @@ Qt libraries/plugins/QML, notices and the runtime manifest, and re-audits both
 application and runtime ELF dependencies; it does not qualify a release. No existing
 LO features or failed dependencies are silently removed. A local Writer
 relocation test can still establish the bundled Writer path's narrower boundary.
+
+The current English linguistic extension is content-pinned separately from the
+Core runtime. Its SHA256 is
+`62590e3683064ac8605c9b89a1fabd2f6ff8654feafea16f1e25bbf595da3769`.
+It uses the LibreOffice dictionaries source at exact commit
+`60e2852c76bfa05b501658809ca4c1a2d4b06388` (the source selected by the
+`libreoffice-25.8.3.2` Core tree) and includes both `th_en_US_v2.dat` and the
+generated `th_en_US_v2.idx` required by the pinned MyThes loader. The earlier
+`39ed13…` spelling checkpoint did not contain that generated index and therefore
+is historical spelling evidence, not a usable Thesaurus package. Staging and
+helper provisioning reject every other hash, copy the accepted OXT into an
+owned runtime/profile snapshot, and never read a personal LibreOffice profile.
+The binary asset remains an external runtime input; it is not committed to this
+repository or treated as a release-ready dependency bundle.
 
 ## License and release gates
 

@@ -530,6 +530,215 @@ private slots:
     QTRY_VERIFY(session.spellingDialogAvailable());
 #endif
   }
+  void thesaurusWorkflow() {
+    const auto dictionary = qEnvironmentVariable("LM_TEST_DICTIONARY_EXTENSION");
+    QVERIFY2(!dictionary.isEmpty(),
+             "LM_TEST_DICTIONARY_EXTENSION is required for this native gate");
+    QTemporaryDir work;
+    QVERIFY(work.isValid());
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/thesaurus workflow 中文.odt";
+    const auto readonly = work.path() + "/readonly thesaurus workflow.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("thesaurus validation.odt"),
+                        owned));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("readonly thesaurus validation.odt"), readonly));
+    const auto readonlyOriginal = bytes(readonly);
+    QVERIFY(!bytes(owned).isEmpty() && !readonlyOriginal.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/profile";
+    config.dictionaryExtension = dictionary;
+    lm::DocumentSession session(config);
+    lm::CommandRegistry commands(&session);
+    session.open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready() || !session.error().isEmpty(),
+                             30000);
+    QVERIFY2(session.ready(), qPrintable(session.error()));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.spellcheckDictionaryAvailable() &&
+                                 session.thesaurusAvailable(),
+                             10000);
+
+    auto *action = commands.get("writer.thesaurus");
+    QVERIFY(action && action->uno == ".uno:ThesaurusDialog" &&
+            action->shortcut == "Ctrl+F7" && !action->checkable &&
+            !action->requiresValue && action->enabled);
+    QSignalSpy requested(&commands, &lm::CommandRegistry::thesaurusRequested);
+    QVERIFY(commands.trigger("writer.thesaurus"));
+    QCOMPARE(requested.size(), 1);
+
+    QSignalSpy prepared(&session, &lm::DocumentSession::thesaurusPrepared);
+    QSignalSpy applied(&session,
+                       &lm::DocumentSession::thesaurusAlternativeApplied);
+    const auto epoch = session.documentEpoch();
+    const auto generation = session.textContextGeneration();
+    QVERIFY(!session.requestThesaurusDialog(epoch - 1, generation));
+    QVERIFY(!session.requestThesaurusDialog(epoch, generation + 1));
+    session.command(".uno:ThesaurusDialog");
+    QVERIFY(session.thesaurusError().contains("typed"));
+    session.command(".uno:ThesaurusFromContext");
+    QVERIFY(session.thesaurusError().contains("typed"));
+    QVERIFY(!session.dirty());
+
+    // Bounded v1 is the native current-word path.  Do not expose an arbitrary
+    // selection until the official same-paragraph constraint has its own
+    // runtime contract and regression evidence.
+    session.key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+    session.key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session.thesaurusAvailable() && !action->enabled,
+                             10000);
+    QVERIFY(!session.requestThesaurusDialog(
+        session.documentEpoch(), session.textContextGeneration()));
+    QVERIFY(!session.dirty());
+    session.key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+    session.key(LOK_KEYEVENT_KEYUP, 0, 1027);
+    QTRY_VERIFY_WITH_TIMEOUT(session.thesaurusAvailable() && action->enabled,
+                             10000);
+    QVERIFY(!session.dirty());
+
+    const auto collapsedGeneration = session.textContextGeneration();
+    QVERIFY(session.requestThesaurusDialog(epoch, collapsedGeneration));
+    QVERIFY(session.thesaurusPending() && !session.thesaurusAvailable());
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    const auto preparedGeneration = prepared.last()[1].toULongLong();
+    const auto ticket = prepared.last()[2].toULongLong();
+    const auto data = prepared.last()[3].toMap();
+    const auto candidates = data.value("candidates").toList();
+    QVERIFY(ticket && data.size() == 7 && candidates.size() > 3);
+    QCOMPARE(data.value("currentWord").toString(), QStringLiteral("fast"));
+    QCOMPARE(data.value("language").toString(), QStringLiteral("English (USA)"));
+    QCOMPARE(candidates.first().toMap().value("nativeRow").toInt(), 1);
+    QCOMPARE(candidates.first().toMap().value("text").toString(),
+             QStringLiteral("accelerated (similar term)"));
+    QCOMPARE(candidates.at(2).toMap().value("nativeRow").toInt(), 3);
+    QCOMPARE(candidates.at(2).toMap().value("text").toString(),
+             QStringLiteral("alacritous (similar term)"));
+    QVERIFY(data.value("identity").toByteArray().size() ==
+            QCryptographicHash::hashLength(QCryptographicHash::Sha256));
+    QVERIFY(!session.thesaurusPending() && !session.dirty());
+    QVERIFY(!commands.get("edit.undo")->enabled &&
+            !commands.get("edit.redo")->enabled);
+
+    QVERIFY(!session.applyThesaurusAlternative(
+        -1, epoch, preparedGeneration, ticket));
+    QVERIFY(!session.applyThesaurusAlternative(
+        0, epoch, preparedGeneration, ticket + 1));
+    QVERIFY(!session.applyThesaurusAlternative(
+        candidates.size(), epoch, preparedGeneration, ticket));
+    QVERIFY(!session.dirty());
+
+    // A real caret movement invalidates the prepared native selection.
+    session.key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+    session.key(LOK_KEYEVENT_KEYUP, 0, 1027);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session.textContextGeneration() != preparedGeneration, 10000);
+    QVERIFY(!session.applyThesaurusAlternative(
+        0, epoch, preparedGeneration, ticket));
+    QVERIFY(!session.dirty());
+
+    const auto preparedAgain = prepared.size();
+    QVERIFY(session.requestThesaurusDialog(
+        epoch, session.textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), preparedAgain + 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    const auto applyGeneration = prepared.last()[1].toULongLong();
+    const auto applyTicket = prepared.last()[2].toULongLong();
+    // Exercise a non-first selectable row so group headings and native row
+    // identity cannot accidentally collapse to list index zero.
+    QVERIFY2(session.applyThesaurusAlternative(
+                 2, epoch, applyGeneration, applyTicket),
+             qPrintable(session.thesaurusError()));
+    QVERIFY(session.thesaurusPending() && session.dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 20000);
+    QVERIFY2(applied.last()[3].toBool(),
+             qPrintable(applied.last()[4].toString()));
+    QVERIFY(!session.thesaurusPending() && session.dirty() &&
+            !session.dirtyStateUnknown() && !session.recoveryRequired());
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get("edit.undo")->enabled, 5000);
+    QVERIFY(commands.trigger("edit.undo"));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(!session.dirty() &&
+                                 commands.get("edit.redo")->enabled,
+                             5000);
+    QVERIFY(commands.trigger("edit.redo"));
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.dirty(), 5000);
+
+    QSignalSpy saved(&session, &lm::DocumentSession::saved);
+    session.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session.dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_spelling_correction.py"),
+                  owned, QStringLiteral("fast"),
+                  QStringLiteral("alacritous")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    session.open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 20000);
+    barrier(session);
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+
+    session.open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready() && session.readOnly(), 20000);
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(!session.thesaurusAvailable() &&
+                                 !action->enabled,
+                             10000);
+    QVERIFY(!session.requestThesaurusDialog(
+        session.documentEpoch(), session.textContextGeneration()));
+    QVERIFY(!session.applyThesaurusAlternative(
+        0, session.documentEpoch(), session.textContextGeneration(), ticket));
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+    session.close(true);
+    QCOMPARE(bytes(readonly), readonlyOriginal);
+
+#ifdef Q_OS_UNIX
+    const auto recovery = work.path() + "/thesaurus recovery.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("thesaurus validation.odt"),
+                        recovery));
+    session.open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 30000);
+    barrier(session);
+    QTRY_VERIFY_WITH_TIMEOUT(session.thesaurusAvailable(), 10000);
+    const auto crashEpoch = session.documentEpoch();
+    const auto beforeCrash = prepared.size();
+    QVERIFY(session.requestThesaurusDialog(
+        crashEpoch, session.textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), beforeCrash + 1, 20000);
+    QVERIFY(prepared.last()[4].toBool());
+    const auto crashPid = session.engineProcessId();
+    QVERIFY(crashPid > 0 && ::kill(crashPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([crashPid] { ::kill(crashPid, SIGCONT); });
+    const auto resultCount = applied.size();
+    QVERIFY(session.applyThesaurusAlternative(
+        0, crashEpoch, prepared.last()[1].toULongLong(),
+        prepared.last()[2].toULongLong()));
+    QVERIFY(::kill(crashPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), resultCount + 1, 10000);
+    QVERIFY(!applied.last()[3].toBool());
+    QVERIFY(applied.last()[4].toString().contains("disconnected"));
+    QVERIFY(!session.ready() && session.recoveryRequired() &&
+            session.dirty() && !session.thesaurusPending());
+    session.open(QUrl::fromLocalFile(recovery), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session.ready(), 30000);
+    barrier(session);
+    QVERIFY(session.engineProcessId() > 0 &&
+            session.engineProcessId() != crashPid);
+    QVERIFY(!session.dirty() && !session.recoveryRequired());
+    QTRY_VERIFY(session.thesaurusAvailable());
+#endif
+  }
 };
 
 QTEST_MAIN(SpellingTests)

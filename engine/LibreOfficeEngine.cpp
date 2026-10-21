@@ -1,4 +1,5 @@
 #include "LibreOfficeEngine.h"
+#include "writer/proofreading/ThesaurusWorkerState.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
 #include "writer/formatting/ParagraphIndentState.h"
@@ -239,6 +240,51 @@ bool spellingSuggestionResultPayloadValid(const QVariantMap &payload) {
   if (changed)
     return !unchanged && mutationStarted && error.isEmpty() &&
         spellingDialogDataValid(data);
+  if (unchanged)
+    return !changed && !mutationStarted && data.isEmpty() && !error.isEmpty();
+  return mutationStarted && !error.isEmpty() && data.isEmpty();
+}
+bool thesaurusDialogResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  return success ? !mutationObserved && error.isEmpty() &&
+                       thesaurusDialogDataValid(data)
+                 : data.isEmpty() && !error.isEmpty();
+}
+bool thesaurusAlternativeResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("changed").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("intent").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool changed = payload.value("changed").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  if (changed)
+    return !unchanged && mutationStarted && error.isEmpty() &&
+        thesaurusDialogDataValid(data);
   if (unchanged)
     return !changed && !mutationStarted && data.isEmpty() && !error.isEmpty();
   return mutationStarted && !error.isEmpty() && data.isEmpty();
@@ -844,6 +890,40 @@ void LibreOfficeEngine::applySpellingSuggestion(
   send(Message::ApplySpellingSuggestion,
        {{"identity", identity}, {"suggestion", suggestion},
         {"suggestionIndex", suggestionIndex},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::requestThesaurusDialog(quint64 contextGeneration,
+                                               quint64 epoch,
+                                               quint64 ticket) {
+  if (epoch != m_epoch || !contextGeneration || !ticket) {
+    emit thesaurusDialogResult(
+        epoch, ticket, contextGeneration, {}, false, false,
+        "Thesaurus rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::RequestThesaurusDialog,
+       {{"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::applyThesaurusAlternative(
+    const QByteArray &identity, const QString &alternative, int nativeRow,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !contextGeneration || !intent ||
+      identity.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      alternative.isEmpty() || alternative.size() > 512 || nativeRow < 0 ||
+      nativeRow >= 512) {
+    emit editUnchanged(epoch, intent,
+                       "Thesaurus rejected before mutation");
+    emit thesaurusAlternativeResult(
+        epoch, intent, contextGeneration, {}, false, true, false,
+        "Thesaurus requires the current prepared alternative");
+    return;
+  }
+  send(Message::ApplyThesaurusAlternative,
+       {{"identity", identity}, {"alternative", alternative},
+        {"nativeRow", nativeRow},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
@@ -1983,6 +2063,35 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       break;
     }
     emit spellingSuggestionResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("changed").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::ThesaurusDialogResult:
+    if (!thesaurusDialogResultPayloadValid(p)) {
+      emit thesaurusDialogResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          p.value("mutationObserved").toBool(),
+          "Malformed Thesaurus dialog result");
+      break;
+    }
+    emit thesaurusDialogResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(), p.value("mutationObserved").toBool(),
+        p.value("error").toString());
+    break;
+  case Message::ThesaurusAlternativeResult:
+    if (!thesaurusAlternativeResultPayloadValid(p)) {
+      emit thesaurusAlternativeResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), {}, false, false, true,
+          "Malformed Thesaurus result; unsaved state remains protected");
+      break;
+    }
+    emit thesaurusAlternativeResult(
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("changed").toBool(), p.value("unchanged").toBool(),

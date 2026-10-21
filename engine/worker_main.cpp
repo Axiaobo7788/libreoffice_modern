@@ -308,6 +308,29 @@ int main(int argc, char **argv) {
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::thesaurusDialogResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::ThesaurusDialogResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::thesaurusAlternativeResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool changed, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::ThesaurusAlternativeResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"changed", changed},
+                {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::documentPropertiesResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QVariantMap &data, bool success, bool mutationObserved,
@@ -1013,6 +1036,19 @@ int main(int argc, char **argv) {
                     data.value("identity").toByteArray(),
                     data.value("suggestion").toString(),
                     data.value("suggestionIndex").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::RequestThesaurusDialog:
+                worker->requestThesaurusDialog(
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::ApplyThesaurusAlternative:
+                worker->applyThesaurusAlternative(
+                    data.value("identity").toByteArray(),
+                    data.value("alternative").toString(),
+                    data.value("nativeRow").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

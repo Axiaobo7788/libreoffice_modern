@@ -67,6 +67,7 @@ signals:
   void sortRequested(QString mode);
   void wordCountRequested();
   void spellingRequested();
+  void thesaurusRequested();
   void documentPropertiesRequested();
   void paragraphDialogRequested();
   void createParagraphStyleRequested();

@@ -397,6 +397,24 @@ with ZipFile(args.output/'spelling suggestions validation.odt', 'w',
     z.writestr('content.xml', spelling_suggestions_content)
     z.writestr('META-INF/manifest.xml', manifest)
 
+# The bounded Thesaurus workflow starts on an ordinary en-US word with stable
+# entries in the pinned LibreOffice thesaurus. Readonly uses Writer's own
+# LoadReadonly setting so the test never relies on host filesystem policy.
+thesaurus_content = spelling_content.replace(
+    'qqqspellerror is intentionally misspelled. This sentence contains valid English words.',
+    'fast')
+for name, readonly in [('thesaurus validation.odt', False),
+                       ('readonly thesaurus validation.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', thesaurus_content)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>' if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # A collapsed insertion paragraph followed by explicit outline headings proves
 # Writer's default Table of Contents contract without relying on UI fixtures or
 # user documents. text:outline-level is the ODF source of truth consumed by the

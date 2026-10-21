@@ -367,6 +367,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_bookmarkState = new BookmarkSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_thesaurusState = new ThesaurusSessionState(this);
   m_hyperlinkState = new HyperlinkSessionState(this);
   m_referenceState = new ReferenceSessionState(this);
   connect(m_hyperlinkState->insertionDeadline, &QTimer::timeout, this,
@@ -1089,6 +1090,36 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit spellingSuggestionApplied(epoch, generation, preparationTicket,
                                    false, m_spellingDialogError);
+  });
+  connect(m_thesaurusState->deadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    if (m_thesaurusState->ticket) {
+      const auto generation = m_thesaurusState->contextGeneration;
+      const auto ticket = m_thesaurusState->ticket;
+      m_thesaurusState->reset();
+      m_thesaurusState->blocked = true;
+      m_thesaurusState->error = m_error = tr(
+          "Thesaurus timed out; reopen before retrying");
+      emit changed();
+      emit thesaurusPrepared(epoch, generation, ticket, {}, false,
+                             m_thesaurusState->error);
+      return;
+    }
+    if (!m_thesaurusState->intent)
+      return;
+    const auto generation = m_thesaurusState->contextGeneration;
+    const auto preparationTicket = m_thesaurusState->preparationTicket;
+    m_thesaurusState->reset();
+    m_thesaurusState->blocked = true;
+    m_thesaurusState->error = m_error = tr(
+        "Thesaurus replacement timed out; unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit thesaurusAlternativeApplied(epoch, generation, preparationTicket,
+                                     false, m_thesaurusState->error);
   });
   m_documentPropertiesDeadline = new QTimer(this);
   m_documentPropertiesDeadline->setSingleShot(true);
@@ -1845,6 +1876,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_spellingDialogBlocked = true;
             m_spellingDialogError = tr(
                 "Spelling helper disconnected; reopen before retrying");
+            const auto thesaurusTicket = m_thesaurusState->ticket;
+            const auto thesaurusIntent = m_thesaurusState->intent;
+            const auto thesaurusGeneration = m_thesaurusState->contextGeneration;
+            const auto thesaurusPreparationTicket =
+                m_thesaurusState->preparationTicket;
+            m_thesaurusState->reset();
+            m_thesaurusState->blocked = true;
+            m_thesaurusState->error = tr(
+                "Thesaurus helper disconnected; reopen before retrying");
             const auto documentPropertiesTicket =
                 m_documentPropertiesTicket;
             const auto documentPropertiesIntent =
@@ -2052,6 +2092,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, spellingDialogGeneration,
                   spellingDialogPreparationTicket, false,
                   m_spellingDialogError);
+            if (thesaurusTicket)
+              emit thesaurusPrepared(epoch, thesaurusGeneration,
+                                     thesaurusTicket, {}, false,
+                                     m_thesaurusState->error);
+            if (thesaurusIntent)
+              emit thesaurusAlternativeApplied(
+                  epoch, thesaurusGeneration, thesaurusPreparationTicket,
+                  false, m_thesaurusState->error);
             if (documentPropertiesTicket)
               emit documentPropertiesPrepared(
                   epoch, documentPropertiesGeneration,
@@ -3632,6 +3680,113 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit spellingSuggestionApplied(
                 epoch, generation, preparationTicket, applied,
                 m_spellingDialogError);
+          });
+  connect(m_engine, &LibreOfficeEngine::thesaurusDialogResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            auto *state = m_thesaurusState;
+            if (epoch != m_epoch || !ticket || ticket != state->ticket ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            state->ticket = state->contextGeneration = 0;
+            QString problem = error;
+            // Native dialog open/close republishes the same caret callbacks.
+            // Input stays exclusive, so bind the prepared snapshot to the
+            // settled generation after the dialog closes.
+            const auto preparedGeneration = m_textContextGeneration;
+            const bool accepted = success && !mutationObserved &&
+                preparedGeneration != 0;
+            if (accepted) {
+              state->preparedTicket = ticket;
+              state->preparedContextGeneration = preparedGeneration;
+              state->preparedData = data;
+              state->error.clear();
+              m_error.clear();
+            } else {
+              state->preparedTicket = state->preparedContextGeneration = 0;
+              state->preparedData.clear();
+              state->blocked = true;
+              if (problem.isEmpty())
+                problem = mutationObserved
+                    ? tr("Thesaurus changed native history; unsaved state remains protected")
+                    : tr("Thesaurus could not be read safely; reopen before retrying");
+              state->error = m_error = problem;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit thesaurusPrepared(epoch,
+                                   accepted ? preparedGeneration : generation,
+                                   ticket,
+                                   accepted ? data : QVariantMap(), accepted,
+                                   problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::thesaurusAlternativeResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &, bool applied, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+            auto *state = m_thesaurusState;
+            if (epoch != m_epoch || !intent || intent != state->intent ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            const auto preparationTicket = state->preparationTicket;
+            const bool wasDirty = state->wasDirty;
+            const bool wasConfirmedDirty = state->wasConfirmedDirty;
+            const bool wasValidatedHistory = state->validatedHistoryBoundary;
+            const auto previousReason = state->dirtyReason;
+            state->intent = state->preparationTicket = 0;
+            state->contextGeneration = 0;
+            state->preparedTicket = state->preparedContextGeneration = 0;
+            state->preparedData.clear();
+            state->wasDirty = state->wasConfirmedDirty =
+                state->validatedHistoryBoundary = false;
+            state->dirtyReason.clear();
+            QString problem = error;
+            if (applied) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = true;
+              m_dirty = true;
+              m_validatedHistoryBoundary = true;
+              m_dirtyReason =
+                  "Native Thesaurus history confirms an unsaved replacement";
+              if (!savePending())
+                m_lifecycle = Editing;
+              state->error.clear();
+              m_error.clear();
+            } else if (unchanged && !mutationStarted) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousReason;
+              if (m_unconfirmedEdits.isEmpty())
+                m_visualEditPending = false;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+              if (problem.isEmpty())
+                problem = tr("LibreOffice left the Thesaurus replacement unchanged");
+              state->error = m_error = problem;
+            } else {
+              state->blocked = true;
+              state->error = m_error = problem.isEmpty()
+                  ? tr("Thesaurus replacement could not be confirmed; unsaved state remains protected")
+                  : problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            emit changed();
+            emit thesaurusAlternativeApplied(epoch, generation,
+                                              preparationTicket, applied,
+                                              state->error);
           });
   connect(m_engine, &LibreOfficeEngine::documentPropertiesResult, this,
           [this](quint64 epoch, quint64 ticket, quint64 generation,
@@ -5664,6 +5819,7 @@ void DocumentSession::resetDocument() {
   m_pendingSpellingDialogDirtyReason.clear();
   m_spellingDialogBlocked = false;
   m_spellingDialogError.clear();
+  m_thesaurusState->reset();
   m_documentPropertiesDeadline->stop();
   m_documentPropertiesTicket = m_documentPropertiesContextGeneration = 0;
   m_preparedDocumentPropertiesTicket =
@@ -6246,6 +6402,13 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:SpellingAndGrammarDialog") {
     m_spellingDialogError = m_error = tr(
         "Use the typed Spelling API; raw native dialog dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:ThesaurusDialog" ||
+      uno == ".uno:ThesaurusFromContext") {
+    m_thesaurusState->error = m_error = tr(
+        "Use the typed Thesaurus API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
@@ -7978,6 +8141,136 @@ bool DocumentSession::applySpellingSuggestion(
         m_engine->applySpellingSuggestion(identity, suggestion,
                                           suggestionIndex, generation, epoch,
                                           intent);
+      });
+  return true;
+}
+bool DocumentSession::thesaurusAvailable() const {
+  return m_ready && !m_readOnly && !m_viewReadOnly &&
+      m_spellcheckDictionaryAvailable && !m_recoveryRequired &&
+      !m_thesaurusState->blocked && !thesaurusPending() && !savePending() &&
+      !exportPending() && !pageNavigationPending() && !findPending() &&
+      !literalReplacePending() && !tableSelectionPending() &&
+      !commentNavigationPending() && !redlineNavigationPending() &&
+      !exclusiveDocumentOperationPending() && m_textContextGeneration != 0 &&
+      textContextValid() && m_contextNoSelection;
+}
+bool DocumentSession::requestThesaurusDialog(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  auto *state = m_thesaurusState;
+  const auto reject = [&](const QString &reason) {
+    state->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !thesaurusAvailable())
+    return reject(tr(
+        "Thesaurus requires the current word in a writable Writer document and verified dictionary"));
+  auto ticket = ++state->nextTicket;
+  if (!ticket)
+    ticket = ++state->nextTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  state->preparedTicket = state->preparedContextGeneration = 0;
+  state->preparedData.clear();
+  state->ticket = ticket;
+  state->contextGeneration = generation;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != state->ticket || !m_ready) {
+    if (epoch == m_epoch && ticket == state->ticket) {
+      state->ticket = state->contextGeneration = 0;
+      state->error = m_error = tr(
+          "The document context changed before Thesaurus was sent");
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(25000);
+  QMetaObject::invokeMethod(m_engine, [this, generation, epoch, ticket] {
+    m_engine->requestThesaurusDialog(generation, epoch, ticket);
+  });
+  return true;
+}
+bool DocumentSession::applyThesaurusAlternative(
+    int candidateIndex, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  auto *state = m_thesaurusState;
+  const auto reject = [&](const QString &reason) {
+    state->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto candidates = state->preparedData.value("candidates").toList();
+  const auto candidate = candidateIndex >= 0 && candidateIndex < candidates.size()
+      ? candidates.value(candidateIndex).toMap() : QVariantMap();
+  if (expectedEpoch != m_epoch || m_readOnly || m_viewReadOnly ||
+      !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != state->preparedTicket ||
+      expectedContextGeneration != state->preparedContextGeneration ||
+      candidate.isEmpty() ||
+      candidate.value("nativeRow").metaType() != QMetaType::fromType<int>() ||
+      candidate.value("text").toString().isEmpty() ||
+      state->preparedData.value("identity").toByteArray().size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      !thesaurusAvailable())
+    return reject(tr(
+        "Thesaurus replacement requires the current prepared writable alternative"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  state->preparationTicket = expectedPreparationTicket;
+  state->contextGeneration = generation;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->validatedHistoryBoundary = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto identity = state->preparedData.value("identity").toByteArray();
+  const auto alternative = candidate.value("text").toString();
+  const int nativeRow = candidate.value("nativeRow").toInt();
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != state->intent || !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == state->intent) {
+      m_unconfirmedEdits.remove(intent);
+      state->intent = state->preparationTicket = 0;
+      state->contextGeneration = 0;
+      state->error = m_error = tr(
+          "The document context changed before Thesaurus was sent");
+      m_confirmedDirty = state->wasConfirmedDirty;
+      m_validatedHistoryBoundary = state->validatedHistoryBoundary;
+      m_dirty = state->wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = state->dirtyReason;
+      state->wasDirty = state->wasConfirmedDirty =
+          state->validatedHistoryBoundary = false;
+      state->dirtyReason.clear();
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(25000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, identity, alternative, nativeRow, generation, epoch,
+                 intent] {
+        m_engine->applyThesaurusAlternative(identity, alternative, nativeRow,
+                                            generation, epoch, intent);
       });
   return true;
 }

@@ -14,7 +14,7 @@ import sys
 SCHEMA = 1
 ALLOWED = ('program', 'share', 'help', 'presets', 'readmes', 'LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt')
 INTERNAL = re.compile(r'(lo\.so(?:\.|$)|^libuno_|^libsofficeapp|^libvclplug_)')
-DICTIONARY_SHA256 = '39ed13f5bd7ea1701836a8f3385ef13b3f628ba6c977b2a7fc2b00ecd48992d8'
+DICTIONARY_SHA256 = '62590e3683064ac8605c9b89a1fabd2f6ff8654feafea16f1e25bbf595da3769'
 DICTIONARY_RELATIVE_PATH = Path('share/extensions/lm-english-dictionaries-2025.04.01.oxt')
 
 def sha(path):
@@ -83,7 +83,7 @@ def copy_file(source, target):
     return str(target)
 
 def install_dictionary_extension(source, runtime_root):
-    """Copy the pinned official English dictionary into a staged runtime."""
+    """Copy the pinned English dictionary extension into a staged runtime."""
     if source is None:
         return None
     source = Path(source)
@@ -267,7 +267,7 @@ def main():
         p.add_argument('--build-configuration')
         p.add_argument('--allow-unresolved', action='store_true', help='Development experiment only: preserve unresolved dependencies in manifest; release remains blocked')
         p.add_argument('--dictionary-extension', type=Path,
-                       help='Pinned official English dictionary OXT to include in the staged runtime')
+                       help='Pinned English dictionary OXT to include in the staged runtime')
         if command == 'package':
             p.add_argument('--build', type=Path, required=True)
     for command in ('verify', 'verify-package'):

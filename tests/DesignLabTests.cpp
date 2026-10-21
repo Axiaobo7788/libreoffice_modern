@@ -6581,6 +6581,192 @@ private slots:
     QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
     capture("classic-spelling-dialog-readonly");
   }
+  void classicThesaurusWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() +
+        "/UI thesaurus source 中文.odt";
+    const auto shortcutSource = temporary.path() +
+        "/UI thesaurus shortcut 中文.odt";
+    const auto readonly = temporary.path() +
+        "/UI thesaurus readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("thesaurus validation.odt"),
+                        source));
+    QVERIFY(QFile::copy(fixtureDir.filePath("thesaurus validation.odt"),
+                        shortcutSource));
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("readonly thesaurus validation.odt"), readonly));
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::thesaurusPrepared),
+        applied(session.get(),
+                &lm::DocumentSession::thesaurusAlternativeApplied),
+        triggered(commands.get(), &lm::CommandRegistry::triggered),
+        saved(session.get(), &lm::DocumentSession::saved);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("thesaurus-dialog-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("thesaurusDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-8"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.thesaurus"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->spellcheckDictionaryAvailable() &&
+                                 session->thesaurusAvailable(),
+                             10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.thesaurus");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:ThesaurusDialog" &&
+            action->shortcut == "Ctrl+F7" && action->arguments.isEmpty() &&
+            !action->checkable && !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->text(QAccessible::Name).startsWith("Thesaurus"));
+    const auto mouseTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.thesaurus"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("thesaurusDialog");
+    auto *alternatives = findItem("thesaurusAlternatives");
+    auto *currentWord = findItem("thesaurusCurrentWord");
+    auto *language = findItem("thesaurusLanguage");
+    auto *replace = findItem("thesaurusReplace");
+    QVERIFY(dialog && alternatives && currentWord && language && replace);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(alternatives->hasActiveFocus());
+    QVERIFY(alternatives->property("count").toInt() > 3);
+    QCOMPARE(alternatives->property("currentIndex").toInt(), 0);
+    QCOMPARE(currentWord->property("text").toString(), QString("fast"));
+    QCOMPARE(language->property("text").toString(), QString("English (USA)"));
+    accessible = QAccessible::queryAccessibleInterface(alternatives);
+    QVERIFY(accessible && accessible->state().focused &&
+            accessible->text(QAccessible::Name) ==
+                QString("Thesaurus alternatives"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(alternatives)
+                     ->text(QAccessible::Name),
+                 QString("同义词替代项"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(alternatives)
+                     ->text(QAccessible::Name),
+                 QString("Thesaurus alternatives"));
+    capture("classic-thesaurus-dialog");
+
+    QTest::keyClick(window, Qt::Key_Down);
+    QCOMPARE(alternatives->property("currentIndex").toInt(), 1);
+    QTest::keyClick(window, Qt::Key_Home);
+    QCOMPARE(alternatives->property("currentIndex").toInt(), 0);
+    auto *firstAlternative = findItem("thesaurusAlternative-0");
+    QVERIFY(firstAlternative && firstAlternative->isVisible());
+    pressRenderedButton(firstAlternative);
+    QCOMPARE(alternatives->property("currentIndex").toInt(), 0);
+    replace->forceActiveFocus();
+    accessible = QAccessible::queryAccessibleInterface(replace);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled &&
+            accessible->text(QAccessible::Name) ==
+                QString("Replace with selected alternative"));
+    pressRenderedButton(replace);
+    QTRY_COMPARE_WITH_TIMEOUT(applied.size(), 1, 20000);
+    QVERIFY2(applied.last()[3].toBool(),
+             qPrintable(applied.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_spelling_correction.py"),
+                  source, QStringLiteral("fast"),
+                  QStringLiteral("accelerated")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    session->open(QUrl::fromLocalFile(shortcutSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->thesaurusAvailable(),
+                             30000);
+    document->forceActiveFocus();
+    const auto shortcutTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_F7, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), shortcutTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->thesaurusAvailable() &&
+                                 !action->enabled,
+                             10000);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto readonlyTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::keyClick(window, Qt::Key_F7, Qt::ControlModifier);
+    QCOMPARE(triggered.size(), readonlyTriggerCount);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
+    capture("classic-thesaurus-readonly");
+  }
   void classicFormatPaintbrushEntryWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

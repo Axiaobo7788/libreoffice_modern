@@ -7,6 +7,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/proofreading/ThesaurusWorkerState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
@@ -446,10 +447,16 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
+  m_thesaurusState = new ThesaurusWorkerState(this);
   connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
     cancelParagraphIndentDialog();
     finishParagraphIndents(
         "Paragraph indents timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  connect(m_thesaurusState->deadline, &QTimer::timeout, this, [this] {
+    cancelThesaurusDialog();
+    finishThesaurusDialog(
+        "Thesaurus timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
@@ -1562,6 +1569,119 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                !worker->m_spellingWindowId &&
                object.value("type") != "messagebox") {
       queueFailure("LibreOffice opened an unexpected dialog for Spelling");
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_thesaurusState->ticket ||
+       c->engine->m_thesaurusState->intent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    auto *state = worker->m_thesaurusState;
+    const auto epoch = c->epoch;
+    const auto ticket = state->ticket;
+    const auto intent = state->intent;
+    const auto queueFailure = [worker, state, epoch, ticket, intent](
+                                  const QString &error) {
+      if (state->finishQueued)
+        return;
+      state->finishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, state, epoch, ticket, intent,
+                                         error] {
+        worker->enqueue([worker, state, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch || state->ticket != ticket ||
+              state->intent != intent)
+            return;
+          worker->cancelThesaurusDialog();
+          worker->finishThesaurusDialog(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "ThesaurusDialog" &&
+        !state->windowId) {
+      state->windowId = object.value("id").toVariant().toULongLong();
+      QString contractError;
+      const auto data = thesaurusDialogData(object, &contractError);
+      if (!contractError.isEmpty() || !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        queueFailure(contractError.isEmpty()
+                         ? QStringLiteral("Thesaurus native dialog control is unavailable")
+                         : contractError);
+      } else {
+        state->data = data;
+        state->responseSent = true;
+        const auto windowId = state->windowId;
+        if (ticket) {
+          QTimer::singleShot(300, worker,
+                             [worker, state, epoch, ticket, intent, windowId] {
+            worker->enqueue([worker, state, epoch, ticket, intent, windowId] {
+              if (worker->m_epoch == epoch && state->ticket == ticket &&
+                  state->intent == intent && state->windowId == windowId)
+                worker->cancelThesaurusDialog();
+            });
+          });
+        } else {
+          bool expectedCandidate = false;
+          for (const auto &value : data.value("candidates").toList()) {
+            const auto candidate = value.toMap();
+            expectedCandidate |=
+                candidate.value("nativeRow").toInt() ==
+                    state->expectedNativeRow &&
+                candidate.value("text").toString() ==
+                    state->expectedAlternative;
+          }
+          if (data.value("identity").toByteArray() !=
+                  state->expectedIdentity ||
+              !expectedCandidate) {
+            state->responseSent = false;
+            queueFailure(
+                "The native Thesaurus alternative changed before replacement");
+          } else {
+            QMetaObject::invokeMethod(worker,
+                [worker, state, epoch, intent, windowId] {
+              worker->enqueue([worker, state, epoch, intent, windowId] {
+                if (worker->m_epoch != epoch || state->intent != intent ||
+                    state->windowId != windowId || !worker->m_document)
+                  return;
+                const auto select = QJsonDocument(QJsonObject{
+                    {"id", QStringLiteral("alternatives")},
+                    {"type", QStringLiteral("treeview")},
+                    {"cmd", QStringLiteral("select")},
+                    {"data", QString::number(state->expectedNativeRow)}})
+                                        .toJson(QJsonDocument::Compact);
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId, select.constData());
+                const QByteArray replace =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                state->mutationStarted = true;
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId, replace.constData());
+              });
+            });
+          }
+        }
+      }
+    }
+    if (object.value("jsontype") == "dialog" &&
+        object.value("action") == "close" &&
+        object.value("id").toVariant().toULongLong() == state->windowId) {
+      state->dialogClosed = true;
+      if (!state->finishQueued) {
+        state->finishQueued = true;
+        QTimer::singleShot(400, worker, [worker, state, epoch, ticket, intent] {
+          worker->enqueue([worker, state, epoch, ticket, intent] {
+            if (worker->m_epoch == epoch && state->ticket == ticket &&
+                state->intent == intent)
+              worker->finishThesaurusDialog();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !state->windowId) {
+      queueFailure("LibreOffice opened an unexpected dialog for Thesaurus");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCountTicket) {
@@ -3748,6 +3868,8 @@ void LibreOfficeWorker::close() {
   m_spellingCloseLabel.clear();
   m_spellingResponseSent = m_spellingDialogClosed =
       m_spellingMutationStarted = m_spellingFinishQueued = false;
+  cancelThesaurusDialog();
+  m_thesaurusState->reset();
   cancelDocumentPropertiesDialog();
   m_documentPropertiesDeadline->stop();
   m_documentPropertiesTicket = m_documentPropertiesIntent =
@@ -4124,6 +4246,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:SpellOnline") {
     emit editUnchanged(m_epoch, intent,
                        "Automatic spellcheck requires the typed state API");
+    return;
+  }
+  if (uno == ".uno:ThesaurusDialog" ||
+      uno == ".uno:ThesaurusFromContext") {
+    emit editUnchanged(m_epoch, intent,
+                       "Thesaurus requires the typed dialog API");
     return;
   }
   if (uno == ".uno:ChangeCaseToUpper" ||
@@ -4569,7 +4697,8 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
-      m_paragraphIndentState->ticket || m_paragraphIndentState->intent;
+      m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
+      m_thesaurusState->ticket || m_thesaurusState->intent;
 }
 
 bool LibreOfficeWorker::textToTableConflictPending() const {
@@ -9252,6 +9381,135 @@ void LibreOfficeWorker::finishSpellingDialog(const QString &failure) {
       emit editUnchanged(epoch, intent,
                          "LibreOffice left the spelling correction unchanged");
     emit spellingSuggestionResult(
+        epoch, intent, generation, changed ? data : QVariantMap(), changed,
+        unchanged, mutationStarted && !unchanged, error);
+  }
+}
+void LibreOfficeWorker::requestThesaurusDialog(
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit thesaurusDialogResult(epoch, ticket, contextGeneration, {}, false,
+                               false, error);
+  };
+  auto *state = m_thesaurusState;
+  if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
+      !m_dictionaryAvailable || m_documentReadOnly || state->ticket ||
+      state->intent || bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Thesaurus is unavailable for this document context");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Thesaurus could not establish native history state");
+    return;
+  }
+  state->ticket = ticket;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->deadline->start(20000);
+  beginThesaurusDialog();
+}
+void LibreOfficeWorker::applyThesaurusAlternative(
+    const QByteArray &identity, const QString &alternative, int nativeRow,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent, "Thesaurus rejected before mutation");
+    emit thesaurusAlternativeResult(epoch, intent, contextGeneration, {},
+                                    false, true, false, error);
+  };
+  auto *state = m_thesaurusState;
+  if (!m_document || epoch != m_epoch || !intent || !contextGeneration ||
+      !m_dictionaryAvailable || m_documentReadOnly || state->ticket ||
+      state->intent || identity.size() !=
+          QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
+      alternative.isEmpty() || alternative.size() > 512 || nativeRow < 0 ||
+      nativeRow >= 512 || bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Thesaurus requires a current prepared writable document");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Thesaurus could not establish native history state");
+    return;
+  }
+  state->intent = intent;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->expectedIdentity = identity;
+  state->expectedAlternative = alternative;
+  state->expectedNativeRow = nativeRow;
+  state->deadline->start(20000);
+  beginThesaurusDialog();
+}
+void LibreOfficeWorker::beginThesaurusDialog() {
+  auto *state = m_thesaurusState;
+  if ((!state->ticket && !state->intent) || !m_document)
+    return;
+  state->windowId = 0;
+  state->data.clear();
+  state->responseSent = state->dialogClosed = state->mutationStarted =
+      state->finishQueued = false;
+  m_document->pClass->postUnoCommand(m_document.get(),
+                                     ".uno:ThesaurusDialog", nullptr, true);
+}
+void LibreOfficeWorker::cancelThesaurusDialog() {
+  auto *state = m_thesaurusState;
+  if (!state->windowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+                                      cancel.constData());
+}
+void LibreOfficeWorker::finishThesaurusDialog(const QString &failure) {
+  auto *state = m_thesaurusState;
+  if (!state->ticket && !state->intent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = state->ticket;
+  const auto intent = state->intent;
+  const auto generation = state->contextGeneration;
+  const auto data = state->data;
+  const bool mutationStarted = state->mutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged = state->undoBefore >= 0 &&
+      state->redoBefore >= 0 && undoAfter == state->undoBefore &&
+      redoAfter == state->redoBefore;
+  const bool readComplete = ticket && failure.isEmpty() &&
+      state->responseSent && state->dialogClosed && !data.isEmpty() &&
+      historyUnchanged;
+  const bool changed = intent && failure.isEmpty() && state->responseSent &&
+      state->dialogClosed && mutationStarted && state->undoBefore >= 0 &&
+      undoAfter == state->undoBefore + 1 && redoAfter == 0;
+  const bool unchanged = intent && historyUnchanged && !mutationStarted;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error = "Thesaurus context disappeared; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error = "LibreOffice did not confirm the Thesaurus dialog lifecycle";
+  else if (intent && !changed && !unchanged && error.isEmpty())
+    error = "LibreOffice did not confirm the Thesaurus replacement; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left the Thesaurus replacement unchanged";
+
+  state->reset();
+  if (ticket) {
+    emit thesaurusDialogResult(epoch, ticket, generation,
+                               readComplete ? data : QVariantMap(),
+                               readComplete, !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the Thesaurus replacement unchanged");
+    emit thesaurusAlternativeResult(
         epoch, intent, generation, changed ? data : QVariantMap(), changed,
         unchanged, mutationStarted && !unchanged, error);
   }

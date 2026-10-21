@@ -5,6 +5,7 @@
 #include "writer/formatting/ParagraphIndentSessionState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
+#include "writer/proofreading/ThesaurusSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -69,6 +70,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool spellingDialogAvailable READ spellingDialogAvailable NOTIFY changed)
   Q_PROPERTY(bool spellingDialogPending READ spellingDialogPending NOTIFY changed)
   Q_PROPERTY(QString spellingDialogError READ spellingDialogError NOTIFY changed)
+  Q_PROPERTY(bool thesaurusAvailable READ thesaurusAvailable NOTIFY changed)
+  Q_PROPERTY(bool thesaurusPending READ thesaurusPending NOTIFY changed)
+  Q_PROPERTY(QString thesaurusError READ thesaurusError NOTIFY changed)
   Q_PROPERTY(bool documentPropertiesAvailable READ documentPropertiesAvailable NOTIFY changed)
   Q_PROPERTY(bool documentPropertiesPending READ documentPropertiesPending NOTIFY changed)
   Q_PROPERTY(QString documentPropertiesError READ documentPropertiesError NOTIFY changed)
@@ -989,7 +993,8 @@ public:
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
-        spellingDialogPending() || documentPropertiesPending() ||
+        spellingDialogPending() || thesaurusPending() ||
+        documentPropertiesPending() ||
         paragraphIndentsPending() ||
         imageAnchorPending() || imageReplacementPending() ||
         copyPending() ||
@@ -1090,6 +1095,16 @@ public:
         m_pendingSpellingDialogIntent != 0;
   }
   QString spellingDialogError() const { return m_spellingDialogError; }
+  Q_INVOKABLE bool requestThesaurusDialog(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool applyThesaurusAlternative(
+      int candidateIndex, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
+  bool thesaurusAvailable() const;
+  bool thesaurusPending() const {
+    return m_thesaurusState->ticket || m_thesaurusState->intent;
+  }
+  QString thesaurusError() const { return m_thesaurusState->error; }
   Q_INVOKABLE bool requestDocumentProperties(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateDocumentProperties(
@@ -1237,6 +1252,13 @@ signals:
                                  quint64 contextGeneration,
                                  quint64 preparationTicket, bool changed,
                                  QString error);
+  void thesaurusPrepared(quint64 epoch, quint64 contextGeneration,
+                         quint64 ticket, QVariantMap data, bool success,
+                         QString error);
+  void thesaurusAlternativeApplied(quint64 epoch,
+                                   quint64 contextGeneration,
+                                   quint64 preparationTicket, bool changed,
+                                   QString error);
   void documentPropertiesPrepared(quint64 epoch,
                                   quint64 contextGeneration,
                                   quint64 ticket, QVariantMap data,
@@ -1789,6 +1811,7 @@ private:
   bool m_documentPropertiesBlocked = false;
   QTimer *m_documentPropertiesDeadline = nullptr;
   ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
+  ThesaurusSessionState *m_thesaurusState = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;
   Lifecycle m_lifecycle = Stopped;

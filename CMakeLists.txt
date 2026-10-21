@@ -13,8 +13,8 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network 
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
- document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/ModernDocumentView.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
+ document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/writer/proofreading/ThesaurusSessionState.cpp document/ModernDocumentView.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
  models/RecentDocuments.cpp
@@ -86,7 +86,7 @@ if(BUILD_TESTING)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
-# The complete UI suite now has 183 results; the previous 182-result suite
+# The complete UI suite now has 184 results; the previous 182-result suite
 # measured 551.67s standalone.
 # Concurrent strong-gate scheduling exhausted 600s while the suite was still
 # advancing. Product request deadlines stay intact; this watchdog covers only
@@ -118,14 +118,15 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
     "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
     "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
   add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
-    spellingDialogWorkflow
+    spellingDialogWorkflow thesaurusWorkflow
      -o "${LM_TEST_ROOT}/spelling-native.txt,txt")
-   set_tests_properties(spelling-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
+   set_tests_properties(spelling-native PROPERTIES TIMEOUT 260 FIXTURES_REQUIRED documents
      ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
   add_test(NAME spelling-ui-native COMMAND design-lab-tests
     classicSpellOnlineWorkflow classicSpellingDialogWorkflow
+    classicThesaurusWorkflow
      -o "${LM_TEST_ROOT}/spelling-ui-native.txt,txt")
-   set_tests_properties(spelling-ui-native PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents
+   set_tests_properties(spelling-ui-native PROPERTIES TIMEOUT 260 FIXTURES_REQUIRED documents
      ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/spelling-ui;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
      LABELS "offscreen-private")
  endif()
@@ -190,12 +191,12 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
  set_tests_properties(logic-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
 # Full native formatting workflows include persisted formatting, navigation,
-# revision decisions and separate crash-recovery lifecycles. The suite already
-# took 1076.52s before the Paragraph Indents workflow was added; the enlarged
-# exact-source gate reached the 1080s process watchdog after every completed
-# case had passed. Individual request deadlines remain unchanged; this watchdog
-# covers the complete registered process only and retains measured headroom.
-set_tests_properties(writer-formatting PROPERTIES TIMEOUT 1200 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+# revision decisions and separate crash-recovery lifecycles. The 152-case suite
+# reached the former 1200s watchdog after 113 passing cases while still making
+# progress, then passed standalone in 1696.435s. Individual request deadlines
+# remain unchanged; 2400s covers only the registered aggregate process and
+# retains scheduling headroom when the strong gate runs other private suites.
+set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME foundation-input COMMAND input-tests -o "${LM_TEST_ROOT}/input.txt,txt")
@@ -249,7 +250,7 @@ qt_add_translations(
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})
