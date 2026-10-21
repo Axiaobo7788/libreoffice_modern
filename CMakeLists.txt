@@ -112,6 +112,9 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
    if(NOT EXISTS "${LM_TEST_DICTIONARY_EXTENSION}")
      message(FATAL_ERROR "LM_TEST_DICTIONARY_EXTENSION does not exist")
    endif()
+  set_property(TEST design-lab APPEND PROPERTY ENVIRONMENT
+    "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
+    "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
   add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
     spellingDialogWorkflow
      -o "${LM_TEST_ROOT}/spelling-native.txt,txt")

@@ -324,10 +324,17 @@ class DesignLabTests : public QObject {
     const auto raw = scriptVariant(bar->property("modelData")).toList();
     QVariantList expectedCommands, actualCommands;
     for (const auto &value : raw) {
-      const auto entry = value.toMap();
+      auto entry = value.toMap();
       if (entry.value("visible").toBool() &&
-          !entry.value("separator").toBool())
+          !entry.value("separator").toBool()) {
+        // registryId and children are presentation-layer wiring added by
+        // resolveEntry(). The source identity assertion covers the immutable
+        // official metadata/order; concrete registry bindings are exercised
+        // through enabled/checked state and the feature workflows below.
+        entry.remove("registryId");
+        entry.remove("children");
         expectedCommands.append(entry);
+      }
     }
     QStringList actualAfter;
     QString previousCommand;
@@ -350,6 +357,7 @@ class DesignLabTests : public QObject {
         auto identity = entry;
         const bool composite = !identity.value("children").toList().isEmpty();
         identity.remove("children");
+        identity.remove("registryId");
         actualCommands.append(identity);
         previousCommand = entry.value("uno").toString();
         const auto registryId = entry.value("registryId").toString();
