@@ -185,8 +185,27 @@ class PlannerTests(unittest.TestCase):
 
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
-        self.assertEqual(len(registered), 30)
+        self.assertEqual(set(registered), {
+            'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
+            'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
+            'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
+            'architecture-runtime', 'architecture-native-fcitx-isolated',
+            'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
+            'table-select', 'table-split', 'table-borders',
+            'table-cell-background', 'table-cell-vertical-alignment',
+            'table-convert', 'table-text-to-table-preflight',
+            'table-text-to-table', 'render-hardening', 'logic-hardening',
+            'writer-formatting', 'design-safety', 'foundation-input',
+            'foundation-accessibility', 'recent-documents',
+            'writer-domain-state', 'compiled-app-smoke',
+            'compiled-design-lab-smoke',
+        })
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')
+        self.assertEqual(registered['spelling-safety'], 'spelling-tests')
+        self.assertEqual(registered['spelling-native'], 'spelling-tests')
+        self.assertEqual(registered['spelling-ui-native'], 'design-lab-tests')
+        self.assertIn('spellingSafety', targets['spelling-tests']['functions'])
+        self.assertIn('spellOnlineWorkflow', targets['spelling-tests']['functions'])
         self.assertEqual(registered['gui-isolation-safety'], 'gui-isolation-tests')
         self.assertEqual(registered['image-wrap'], 'image-tests')
         self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
