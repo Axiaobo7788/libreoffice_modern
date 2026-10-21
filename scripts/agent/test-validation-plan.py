@@ -110,6 +110,20 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(text, increased_with_run_serial))
         self.assertFalse(planner.formatting_timeout_only(with_run_serial, text))
 
+        isolated = (
+            'add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}\n'
+            '  --timeout 300 -- $<TARGET_FILE:foundation-tests>)\n'
+            'set_tests_properties(foundation-safety PROPERTIES TIMEOUT 330)\n')
+        increased_isolated = isolated.replace('--timeout 300', '--timeout 420').replace(
+            'TIMEOUT 330', 'TIMEOUT 450')
+        self.assertTrue(planner.formatting_timeout_only(isolated, increased_isolated))
+        self.assertFalse(planner.formatting_timeout_only(
+            isolated, increased_isolated.replace('--timeout 420', '--timeout 299')))
+        self.assertFalse(planner.formatting_timeout_only(
+            isolated, increased_isolated.replace('foundation-tests', 'other-tests')))
+        self.assertFalse(planner.formatting_timeout_only(
+            isolated, increased_isolated.replace('-- $<TARGET_FILE', '--timeout 999 -- $<TARGET_FILE')))
+
         foundation = re.search(r'foundation-safety PROPERTIES TIMEOUT (\d+)', text)
         self.assertIsNotNone(foundation)
         foundation_deadline = int(foundation[1])

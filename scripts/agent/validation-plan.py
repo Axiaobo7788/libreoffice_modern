@@ -156,6 +156,13 @@ def registered_timeout_changes(old, new):
         r'(?P<value>[0-9]+)'
         r'(?P<suffix>(?:[ \t]+[^()\r\n]*)?\)[ \t]*(?:#[^\r\n]*)?)'
         r'(?P<ending>\r?\n|$)', re.M)
+    launcher_watchdog = re.compile(
+        r'(?P<prefix>^[ \t]*add_test\([ \t]*NAME[ \t]+'
+        r'(?P<target>[A-Za-z0-9_.+${}-]+)[ \t]+COMMAND[ \t]+'
+        r'\$\{LM_ISOLATED_GUI_LAUNCHER\}[ \t\r\n]+--timeout[ \t]+)'
+        r'(?P<value>[0-9]+)'
+        r'(?P<suffix>[ \t\r\n]+--[^\)]*\))'
+        r'(?P<ending>[ \t]*(?:#[^\r\n]*)?\r?\n|$)', re.M)
 
     def normalize(text):
         # This is intentionally narrower than a CMake parser. Multiline quoted
@@ -180,6 +187,16 @@ def registered_timeout_changes(old, new):
                     match.group('ending'))
 
         normalized = watchdog.sub(replace, text)
+        def replace_launcher(match):
+            target = match.group('target')
+            if (target not in registered or
+                    re.search(r'(?<!\S)--timeout(?=\s|$)', match.group('suffix'))):
+                raise ValueError('Unregistered or repeated isolated launcher watchdog')
+            watchdogs.append(((target,), int(match.group('value'))))
+            return (match.group('prefix') + '<timeout>' + match.group('suffix') +
+                    match.group('ending'))
+
+        normalized = launcher_watchdog.sub(replace_launcher, normalized)
         if not watchdogs:
             raise ValueError('No registered CTest watchdog')
         return normalized, watchdogs

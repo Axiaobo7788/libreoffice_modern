@@ -928,6 +928,19 @@ class ApplicationIdentityTests(unittest.TestCase):
                     fake, fake.replace('10', '20')))
         with_serial = text.replace('TIMEOUT 900', 'TIMEOUT 1080 RUN_SERIAL TRUE')
         self.assertFalse(audit.formatting_timeout_only(text, with_serial))
+        isolated = (
+            'add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}\n'
+            '  --timeout 300 -- $<TARGET_FILE:foundation-tests>)\n'
+            'set_tests_properties(foundation-safety PROPERTIES TIMEOUT 330)\n')
+        increased_isolated = isolated.replace('--timeout 300', '--timeout 420').replace(
+            'TIMEOUT 330', 'TIMEOUT 450')
+        self.assertTrue(audit.formatting_timeout_only(isolated, increased_isolated))
+        self.assertFalse(audit.formatting_timeout_only(
+            isolated, increased_isolated.replace('--timeout 420', '--timeout 299')))
+        self.assertFalse(audit.formatting_timeout_only(
+            isolated, increased_isolated.replace('foundation-tests', 'other-tests')))
+        self.assertFalse(audit.formatting_timeout_only(
+            isolated, increased_isolated.replace('-- $<TARGET_FILE', '--timeout 999 -- $<TARGET_FILE')))
 
     def test_validation_registration_base_accepts_only_evidence_bound_timeout_commit(self):
         with tempfile.TemporaryDirectory() as folder:

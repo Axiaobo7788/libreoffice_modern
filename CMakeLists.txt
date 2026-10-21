@@ -143,13 +143,13 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
    fcitxPlatformIme -o "${LM_TEST_ROOT}/fcitx-native-isolated.txt,txt")
  set_tests_properties(architecture-native-fcitx-isolated PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_NATIVE_FCITX_CASE=1")
  add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
-  --timeout 420 -- $<TARGET_FILE:foundation-tests>
+   --timeout 420 -- $<TARGET_FILE:foundation-tests>
    -o "${LM_TEST_ROOT}/foundation.txt,txt")
-# The exact-source suite completed in 309.504s after its accumulated real
-# export, crash and intentional stalled-helper workflows. Keep every product
-# deadline intact and give only the aggregate process measured scheduling
-# headroom inside the isolated launcher and CTest.
-set_tests_properties(foundation-safety PROPERTIES TIMEOUT 450 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ # The exact-source suite completed in 309.504s after its accumulated real
+ # export, crash and intentional stalled-helper workflows. Keep every product
+ # deadline intact and give only the aggregate process measured scheduling
+ # headroom inside the isolated launcher and CTest.
+ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 450 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
  add_test(NAME image-wrap COMMAND ${LM_ISOLATED_GUI_LAUNCHER}
@@ -188,9 +188,9 @@ set_tests_properties(foundation-safety PROPERTIES TIMEOUT 450 FIXTURES_REQUIRED 
  add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
  set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
-# The exact-source suite completed 75/75 cases in 201.747s. This aggregate
-# watchdog retains scheduling headroom without changing request-level timeouts.
-set_tests_properties(logic-hardening PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ # The exact-source suite completed 75/75 cases in 201.747s. This aggregate
+ # watchdog retains scheduling headroom without changing request-level timeouts.
+ set_tests_properties(logic-hardening PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
  add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
 # Full native formatting workflows include persisted formatting, navigation,
 # revision decisions and separate crash-recovery lifecycles. The 152-case suite
