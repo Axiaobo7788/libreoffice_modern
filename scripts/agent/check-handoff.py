@@ -630,6 +630,7 @@ def latest_evidence(root, state, source, errors, required):
                     'visualEvidenceReused': False,
                     'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
                     'knownUnrelatedFailures': ['save-as-picker-selected-file'],
+                    'validationRegistrationHead': validation_head,
                     'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
         if split_identity:
             strong_gate = data.get('strongGate', {})

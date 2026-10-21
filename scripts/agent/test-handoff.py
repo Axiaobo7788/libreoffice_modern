@@ -188,6 +188,12 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['repositoryHealth'], 'DEGRADED')
         self.assertEqual(result['checkedScreenshotHashes'], 1)
 
+    def test_compact_checkpoint_preserves_validation_registration_head(self):
+        data = self.compact_schema()
+        data['validationRegistrationHead'] = 'b' * 40
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['validationRegistrationHead'], 'b' * 40)
+
     def test_compact_checkpoint_accepts_broad_dpr1_and_targeted_dpr2(self):
         data = self.compact_schema()
         broad = data['results'].pop('dpr2DesignLab')
