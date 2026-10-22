@@ -106,8 +106,10 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if (parser.isSet("design-lab"))
+  if (parser.isSet("design-lab")) {
+    engine.rootObjects().first()->setProperty("developmentToolsVisible", true);
     engine.rootObjects().first()->setProperty("designMode", true);
+  }
   if (parser.isSet("smoke-output")) {
     const auto output = parser.value("smoke-output");
     QObject::connect(&session, &lm::DocumentSession::changed, &app, [&] {

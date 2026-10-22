@@ -13,6 +13,9 @@ LmApplicationWindow {
     title: "LibreOffice Modern · Foundation & Design Lab"
     property bool scaleMode: false
     property bool designMode: false
+    // Prototype navigation is an explicit lab shell.  Normal Classic Writer
+    // starts with the official menubar/toolbars directly at the top.
+    property bool developmentToolsVisible: false
     property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
@@ -1345,6 +1348,8 @@ LmApplicationWindow {
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         Rectangle {
+            objectName: "developmentHeader"
+            visible: root.developmentToolsVisible
             Layout.fillWidth: true; implicitHeight: LmTheme.controlHeight + 2 * LmTheme.spacing; color: LmTheme.surface
             RowLayout {
                 anchors.fill: parent; anchors.margins: LmTheme.spacing; spacing: LmTheme.spacing
@@ -1358,8 +1363,10 @@ LmApplicationWindow {
             }
         }
         LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); recentDocuments: recentDocumentsModel; onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onRecentDocumentRequested: target => documentSession.open(target); onClearRecentDocumentsRequested: recentDocumentsModel.clear(); onCloseDocumentRequested: documentSession.close(); onQuitRequested: root.close(); onFormattingCompleted: document.forceActiveFocus() }
-        LmDocumentTabs { Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
+        LmDocumentTabs { objectName: "developmentDocumentTabs"; visible: root.developmentToolsVisible; Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
+            objectName: "developmentNavigation"
+            visible: root.developmentToolsVisible
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
             LmButton { text: root.phone ? qsTr("Doc") : qsTr("Document"); checked: !root.scaleMode && !root.designMode; onClicked: { root.scaleMode = false; root.designMode = false } }
             LmButton { objectName: "designLabEntry"; text: qsTr("Design Lab"); checked: root.designMode; onClicked: { root.scaleMode = false; root.designMode = true } }
