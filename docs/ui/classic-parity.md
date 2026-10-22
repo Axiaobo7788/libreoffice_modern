@@ -26,9 +26,12 @@ source `c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2` 将普通 Writer 中三行非�
 直接从官方 menubar、Standard 与 Formatting toolbars 开始；`--design-lab` 仍完整保留实验入口和原有测试。
 这不改变官方条目、Registry、命令状态或 Writer 文档语义。
 
-同一台机器、同一受控 ODT、1280×800/DPR1 的 geometry diagnostic 将页顶 delta 从 `+88 px` 改善到
-`-18 px`，恢复 106 px 垂直内容空间；水平 `+140 px` 和页宽 `-204 px` 未改善，明确留给 ruler、collapsed
-Sidebar strip 与 canvas allocation 后继调查。exact registered CTest **34/35**，唯一失败为已登记 Save As
+同一台机器、同一受控 ODT 的 shell 修复删除了 106 个 captured pixels 的非官方顶部占用；但后继审计发现
+原 comparison provenance 漏记 KDE output scale `1.25`，不能把 1280×800 X11 与 Qt capture 的 raw pixels
+直接称为相同 logical viewport。归一化后官方页宽 `818.4`、Modern `819`，此前“页宽少 204 logical px”
+结论失效，文档缩放无需修改。官方 page center 相对 viewport 为 `-30.8` logical px、Modern 为 `-0.5`，这才是
+collapsed Sidebar strip / canvas allocation 的有效后继证据；归一化页顶还保留约 `14.8` logical px 差距。
+exact registered CTest **34/35**，唯一失败为已登记 Save As
 picker；DPR1 完整 **185/186** 同一失败，DPR2 正确环境且只排除该项为 **185/185**、801 captures、
 `qmlWarnings=[]`。raw pixel equality 仍不作为跨 toolkit 验收，Reviewer/Human visual acceptance 为
 **REVIEW_PENDING**。

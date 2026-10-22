@@ -54,10 +54,22 @@ Run `scripts/ui/capture-lo-classic.py` for the owned X11 client and
 `c3881eace087663752bb63b3bd052ec368d05d6f1eafed1a2dac79107de10920`. It contains
 `reference.png`, `modern.png`, `overlay.png` and `diff.png` plus sanitized provenance. The automatic
 page-top measurement found reference `{x: 90, y: 164, width: 1023}` and Modern
-`{x: 230, y: 252, width: 819}`, a Modern delta of `+140/+88/-204` logical pixels. This is direct
-evidence that the current prototype chrome and content allocation push the visible page down and
-narrow it; it is a future Classic structure correction, not a license to tune unexplained constants.
-Raw pixel difference remains diagnostic because VCL/GTK and Qt Quick rasterize differently.
+`{x: 230, y: 252, width: 819}` in their **captured pixel buffers**. The original provenance omitted
+the desktop output scale and incorrectly labelled that delta as logical pixels. A 2026-10-22 audit
+found the active KDE output at scale `1.25`; the raw page-width ratio is independently `1023 / 819 =
+1.249`. The old conclusion that Writer zoom or page width differed is therefore invalidated rather
+than converted into a product constant. With the explicit scale correction the reference page width
+is `818.4` logical pixels and Modern is `819`, a `0.6`-pixel diagnostic difference. The post-shell
+Modern top is `146`; the normalized reference top is `131.2`, leaving about `14.8` logical pixels of
+vertical structure difference. Reference horizontal center offset is `-30.8` logical pixels while
+Modern is centered, which is evidence for the official collapsed Sidebar strip/canvas allocation,
+not for changing document zoom. Raw pixel difference remains diagnostic because VCL/GTK and Qt
+Quick rasterize differently and the two captures represent different logical viewport sizes.
+
+The comparison tool now fails closed unless sanitized provenance supplies an explicit positive
+`captureScale` for both images. Its manifest retains raw captured geometry and separately reports
+scale-normalized logical geometry, viewport, and page-center offset. Historical bundle hashes and
+the incorrect earlier interpretation remain preserved as negative evidence.
 
 **PARTIAL / NOT RUN:** the official `com.sun.star.ui.test.UITest` service instantiates, but
 `getTopFocusWindow()` cannot resolve the Writer window in this build; the executable also rejects

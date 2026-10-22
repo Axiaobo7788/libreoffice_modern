@@ -28,9 +28,14 @@ Document / Design Lab / Models & scale 开发导航占用正文高度。三组�
 `--design-lab` 才启用 lab shell，因此现有 Design Lab、Appearance、Inspector 和 Modern 实验仍可从
 受支持脚本进入。命令顺序、Registry、LOKit、dirty/history/save 与官方 reference 数据均未改变。
 
-同机 25.8.3.2 诊断在 1280×800 下把受控文档页顶差距由 `+88 px` 降至 `-18 px`，恢复 **106 px**
-正文高度；水平 `+140 px` / 页宽 `-204 px` 没有变化，仍指向 ruler、collapsed Sidebar/icon strip 与
-canvas allocation 差距。像素比较只作几何诊断，Human/Reviewer 视觉验收仍 **REVIEW_PENDING**。
+同机 25.8.3.2 shell 修复删除了 **106 captured px** 的非官方顶部占用。后继调查发现旧 comparison
+provenance 漏记 KDE output scale `1.25`：reference `1023` 与 Modern `819` 的 raw page-width 比率
+`1.249` 来自 capture scale，而非 Writer zoom。错误的 12-twips/logical-pixel 候选只在未提交 working tree
+短暂验证，确认会重复应用桌面缩放后已完整撤回；当前产品仍使用原有 15 twips/logical pixel。
+新 comparison 要求双方显式 `captureScale`，归一化页宽为官方 `818.4` / Modern `819`；官方页面中心相对
+viewport 左移 `30.8` logical px、Modern 为居中，保留 collapsed Sidebar/icon strip 与 canvas allocation
+的真实结构线索；归一化页顶约差 `14.8` logical px。像素比较只作几何诊断，Human/Reviewer 视觉验收仍
+**REVIEW_PENDING**。
 固定 Reviewer 标签页 URL/标题已重新核对；Chrome extension 在连接该既有标签页时两次于 CDP
 `Emulation.setFocusEmulationEnabled` 超时，本次没有发送消息、没有创建替代对话。
 最新验证记录：`.local/classic-shell-feature-20261022/verification.json`。
@@ -45,9 +50,9 @@ LOK 不暴露 target identity，且两种非受支持 modal event 调度都触�
 `.uno:InsertAuthoritiesEntry` 可安全 toggle 打开/关闭 `BibliographyEntryDialog`，却只提供 raw window
 identity/bitmap surface，没有语义 control/record identity 或 typed citation API。两项均 **PARKED**，不得用
 可见文本、像素坐标、Tab 顺序或个人 bibliography profile 猜 target。**当前 Active Milestone：Classic UI
-structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一 machine-actionable READY 是在现有同机
-reference 上分解水平 geometry：先区分 ruler、collapsed Sidebar strip 与 canvas allocation，再只修复证据
-充分且不改变文档语义的低风险结构差距。
+structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一 machine-actionable READY 是依据官方
+Sidebar source 与已归一化的 `-30.8` logical-pixel center offset，调查并实现默认折叠 icon strip 的最小
+Classic 结构；ruler 与 canvas allocation 继续分开取证，不改变文档 zoom 或语义。
 
 ## 最近安全维护 — Fcitx host 干扰优先修正
 

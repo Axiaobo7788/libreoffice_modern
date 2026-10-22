@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -71,6 +72,38 @@ def detect_page_top(image: Image.Image) -> dict[str, int]:
     raise ValueError("controlled Writer page top edge was not found")
 
 
+def capture_scale(provenance: dict[str, object], side: str) -> float:
+    """Return the explicit captured-pixel to logical-pixel scale.
+
+    An X11 client image and a Qt screenshot can have identical pixel dimensions
+    while representing different logical viewport sizes.  Requiring this value
+    keeps a desktop output scale from being mistaken for document zoom.
+    """
+
+    try:
+        value = float(provenance[side]["captureScale"])  # type: ignore[index]
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(
+            f"provenance {side}.captureScale must be an explicit positive number"
+        ) from error
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(
+            f"provenance {side}.captureScale must be an explicit positive number"
+        )
+    return value
+
+
+def logical_geometry(geometry: dict[str, int], scale: float) -> dict[str, float]:
+    return {key: round(value / scale, 4) for key, value in geometry.items()}
+
+
+def geometry_delta(reference: dict[str, float], modern: dict[str, float]) -> dict[str, float]:
+    return {
+        key: round(modern[key] - reference[key], 4)
+        for key in ("x", "y", "width")
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("reference", type=Path)
@@ -81,6 +114,8 @@ def main() -> int:
     args = parser.parse_args()
 
     provenance = json.loads(args.provenance.read_text())
+    reference_scale = capture_scale(provenance, "reference")
+    modern_scale = capture_scale(provenance, "modern")
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
 
@@ -102,9 +137,25 @@ def main() -> int:
 
     reference_page = detect_page_top(reference)
     modern_page = detect_page_top(modern)
+    reference_logical = logical_geometry(reference_page, reference_scale)
+    modern_logical = logical_geometry(modern_page, modern_scale)
+    reference_viewport = {
+        "width": round(reference.width / reference_scale, 4),
+        "height": round(reference.height / reference_scale, 4),
+    }
+    modern_viewport = {
+        "width": round(modern.width / modern_scale, 4),
+        "height": round(modern.height / modern_scale, 4),
+    }
+    reference_center_offset = round(
+        reference_logical["x"] + reference_logical["width"] / 2
+        - reference_viewport["width"] / 2, 4)
+    modern_center_offset = round(
+        modern_logical["x"] + modern_logical["width"] / 2
+        - modern_viewport["width"] / 2, 4)
     mean_difference = ImageStat.Stat(raw_diff).mean
     manifest = {
-        "schema": 1,
+        "schema": 2,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "qualification": "Classic same-machine visual reference preflight",
         "result": "PASS",
@@ -128,8 +179,27 @@ def main() -> int:
                     "y": modern_page["y"] - reference_page["y"],
                     "width": modern_page["width"] - reference_page["width"],
                 },
-                "units": "logical pixels at DPR 1",
+                "units": "captured pixels before output-scale normalization",
                 "method": "first long horizontal vertical-color discontinuity with side margins",
+            },
+            "normalizedLogicalPageTopEdge": {
+                "reference": reference_logical,
+                "modern": modern_logical,
+                "delta": geometry_delta(reference_logical, modern_logical),
+                "captureScale": {
+                    "reference": reference_scale,
+                    "modern": modern_scale,
+                },
+                "logicalViewport": {
+                    "reference": reference_viewport,
+                    "modern": modern_viewport,
+                },
+                "horizontalCenterOffset": {
+                    "reference": reference_center_offset,
+                    "modern": modern_center_offset,
+                    "delta": round(modern_center_offset - reference_center_offset, 4),
+                },
+                "units": "logical pixels after explicit capture-scale normalization",
             }
         },
         "diagnostic": {
@@ -144,6 +214,7 @@ def main() -> int:
         "referencePageTop": reference_page,
         "modernPageTop": modern_page,
         "delta": manifest["geometry"]["controlledPageTopEdge"]["delta"],
+        "normalizedLogical": manifest["geometry"]["normalizedLogicalPageTopEdge"],
     }, ensure_ascii=False))
     return 0
 

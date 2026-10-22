@@ -42,7 +42,11 @@ python3 scripts/ui/compare-classic-captures.py \
 The capture fails unless profile marker, PID, title and WM_CLASS identify exactly one window. The
 comparison emits `reference.png`, `modern.png`, `overlay.png`, `diff.png` and `manifest.json`, with
 one repeatable page/canvas geometry measurement. The caller owns the sanitized provenance file; it
-must record exact source/runtime/document identity without personal paths or credentials. Pixel
-difference is diagnostic and never an automatic fidelity verdict. Raw bundles remain ignored under
+must record exact source/runtime/document identity without personal paths or credentials. It must
+also record an explicit positive `reference.captureScale` and `modern.captureScale`: equal PNG pixel
+dimensions do not prove equal logical viewport dimensions when X11/compositor and Qt DPR paths
+differ. The manifest preserves raw captured-pixel geometry and reports a separate normalized logical
+geometry, viewport, and center offset. Pixel difference is diagnostic and never an automatic
+fidelity verdict. Raw bundles remain ignored under
 `.local/`; publishing a reviewed subset to `ui-previews` is a separate decision. Ordinary Writer
 Feature gates do not launch the external GUI reference runtime.
