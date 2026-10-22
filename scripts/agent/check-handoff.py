@@ -431,6 +431,150 @@ def exact_spell_online_evidence(root, index, data, source, errors, missing, requ
             'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
 
 
+def exact_fcitx_priority_evidence(root, index, data, source, errors, missing,
+                                  required, initial_error_count):
+    """Verify the bounded Fcitx safety correction and adjacent product checkpoint."""
+    expected_status = 'MACHINE_ISOLATION_VERIFIED_WITH_HUMAN_FAILURE_RETAINED'
+    if (data.get('sourceCommit') != source or
+            data.get('status') != expected_status or
+            data.get('productCommit') !=
+            '711d660e562540d89c4ab3aac14a6f63a02a04d6'):
+        errors.append('Fcitx priority-correction source/result mismatch')
+    product = data.get('productCommit', '')
+    if (not re.fullmatch(r'[a-f0-9]{40}', str(product)) or
+            subprocess.run(['git', 'merge-base', '--is-ancestor', product, source],
+                           cwd=root, capture_output=True).returncode != 0):
+        errors.append('Index Entry product commit is not contained in verified source')
+
+    runtime = data.get('runtime', {})
+    if (runtime.get('version') != 'LibreOffice 25.8.3.2' or
+            runtime.get('sourceTag') != 'libreoffice-25.8.3.2' or
+            runtime.get('sourceCommit') !=
+            'f48bd21eb74b0791477f054da186b072e103d642' or
+            runtime.get('manifestRequired') is not True or
+            not re.fullmatch(r'[a-f0-9]{64}',
+                             str(runtime.get('manifestSha256', '')))):
+        errors.append('Fcitx priority-correction runtime identity is incomplete')
+
+    expected_results = {
+        'configureBuild': None,
+        'isolationCtest': 6,
+        'launcherUnit': 6,
+        'validationPlanner': 14,
+        'handoffUnit': 76,
+        'privacy': 229,
+        'indexEntryBackend': 4,
+        'indexEntryUi': 3,
+    }
+    results = data.get('results', {})
+    for name, expected in expected_results.items():
+        record = results.get(name, {})
+        if record.get('status') != 'PASS':
+            errors.append(f'Fcitx priority-correction {name} is not PASS')
+        if expected is None:
+            if record.get('binarySourceIdentity') != source:
+                errors.append('Fcitx priority-correction build identity mismatch')
+        elif record.get('passed') != expected or record.get('total') != expected:
+            errors.append(f'Fcitx priority-correction {name} count mismatch')
+
+    isolation = data.get('isolation', {})
+    if (isolation.get('nativeFcitxActual') != 'PASS' or
+            isolation.get('hostServiceIdentity') != 'UNCHANGED' or
+            isolation.get('hostZeroInterferenceVerified') is not False or
+            'HUMAN REPRODUCED FAILURE' not in
+            str(isolation.get('humanConcurrentHostInput', ''))):
+        errors.append('Fcitx priority-correction acceptance boundary is incomplete')
+
+    checked_files = {}
+    for record in data.get('files', []):
+        if (not isinstance(record, dict) or
+                not isinstance(record.get('path'), str) or
+                not re.fullmatch(r'[a-f0-9]{64}',
+                                 str(record.get('sha256', ''))) or
+                not isinstance(record.get('bytes'), int)):
+            errors.append('Malformed Fcitx priority-correction evidence file')
+            continue
+        relative = Path(record['path'])
+        path = (root / relative).resolve()
+        if (relative.is_absolute() or '..' in relative.parts or
+                not path.is_relative_to(root)):
+            errors.append('Unsafe Fcitx priority-correction evidence path')
+            continue
+        if verify_file(root, path, record['sha256'], errors, missing, required):
+            checked_files[relative.name] = path
+            if path.stat().st_size != record['bytes']:
+                errors.append('Fcitx priority-correction evidence size mismatch: ' +
+                              record['path'])
+    required_files = {
+        'build.txt', 'ctest.txt', 'gui-only-result.json', 'native-result.json',
+        'native-metrics.json', 'static-targeted.txt', 'index-formatting.txt',
+        'index-design.txt',
+    }
+    if not required_files.issubset(checked_files):
+        errors.append('Fcitx priority-correction evidence inventory is incomplete')
+
+    def saved_json(name):
+        path = checked_files.get(name)
+        return json.loads(path.read_text()) if path else {}
+
+    native = saved_json('native-result.json')
+    gui = saved_json('gui-only-result.json')
+    metrics = saved_json('native-metrics.json')
+    if (native.get('mode') != 'with-fcitx' or native.get('status') != 'PASS' or
+            native.get('privateFcitxServiceObserved') is not True or
+            native.get('hostServiceIdentityUnchanged') is not True or
+            native.get('hostZeroInterferenceVerified') is not False or
+            native.get('ownedRootRemoved') is not True or
+            any(native.get('ownedProcessesAliveAfterCleanup', {}).values()) or
+            native.get('broadProcessCleanupUsed') is not False):
+        errors.append('Native Fcitx saved result violates the corrected boundary')
+    if (gui.get('mode') != 'gui-only' or gui.get('status') != 'PASS' or
+            gui.get('privateFcitxServiceObserved') is not False or
+            gui.get('privateFcitxAbsentInGuiOnly') is not True or
+            gui.get('parentEnvironmentUnchanged') is not True or
+            any(gui.get('ownedProcessesAliveAfterCleanup', {}).values())):
+        errors.append('GUI-only saved result does not prove Fcitx absence/cleanup')
+    if not all(metrics.get(key) is True for key in (
+            'fcitxIsolationVerified', 'fcitxRealCommitVerified',
+            'fcitxOriginalStateRestored', 'fcitxTableCellsSaveReopenVerified')):
+        errors.append('Native Fcitx metrics are incomplete')
+
+    negative = data.get('negativeEvidence', [])
+    if not isinstance(negative, list) or len(negative) < 3:
+        errors.append('Fcitx priority-correction negative evidence is incomplete')
+    else:
+        for record in negative:
+            relative = Path(str(record.get('path', '')))
+            path = (root / relative).resolve()
+            if (not str(record.get('status', '')).startswith('REJECTED') or
+                    not record.get('reason') or relative.is_absolute() or
+                    '..' in relative.parts or not path.is_relative_to(root) or
+                    not re.fullmatch(r'[a-f0-9]{64}',
+                                     str(record.get('sha256', '')))):
+                errors.append('Malformed Fcitx priority-correction negative evidence')
+                continue
+            verify_file(root, path, record['sha256'], errors, missing, required)
+    not_claimed = data.get('notClaimed', [])
+    if (not isinstance(not_claimed, list) or len(not_claimed) < 4 or
+            not any('zero-interference' in str(value) for value in not_claimed) or
+            not any('full registered CTest' in str(value) for value in not_claimed)):
+        errors.append('Fcitx priority-correction non-claims are incomplete')
+
+    status = ('BLOCKED' if len(errors) > initial_error_count else
+              ('PARTIAL' if missing else 'VERIFIED'))
+    return {
+        'status': status, 'checkedScreenshotHashes': 0, 'missing': missing,
+        'visualBaselineSource': None, 'visualEvidenceReused': False,
+        'visualBaselineChangedPaths': [], 'repositoryHealth': 'DEGRADED',
+        'knownUnrelatedFailures': [
+            'save-as-picker-selected-file',
+            'human-concurrent-fcitx-interference-not-retested',
+        ],
+        'applicationRegressionThisRun':
+            'Targeted isolation and Index Entry suites only; full CTest NOT RUN',
+    }
+
+
 def latest_evidence(root, state, source, errors, required):
     """Verify new application evidence separately from the historical icon trial."""
     initial_error_count = len(errors)
@@ -512,6 +656,16 @@ def latest_evidence(root, state, source, errors, required):
         if exact_spell_online_schema:
             return exact_spell_online_evidence(root, index, data, source, errors, missing,
                                                required, initial_error_count)
+        exact_fcitx_priority_schema = (
+            data.get('schema') == 1 and
+            data.get('feature') ==
+            'fcitx-priority-correction-and-index-entry-checkpoint' and
+            isinstance(data.get('results'), dict) and
+            isinstance(data.get('files'), list))
+        if exact_fcitx_priority_schema:
+            return exact_fcitx_priority_evidence(
+                root, index, data, source, errors, missing, required,
+                initial_error_count)
         if compact_schema:
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']

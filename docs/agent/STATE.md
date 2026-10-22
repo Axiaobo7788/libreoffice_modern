@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `a97cee5b21fee3452064664ba7918545c26ed22a` |
+| origin/main | `b103402aa8abd7842ff5b653c0a95bfb71271b69` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,23 +20,56 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 当前优先安全维护 — Fcitx host 干扰验收重开
+## 最近安全维护 — Fcitx host 干扰优先修正
 
-**IN PROGRESS / HUMAN REPRODUCED FAILURE。** 2026-10-22 Human 在测试运行期间观察到日常 Fcitx
-输入受干扰。这一运行时证据推翻了旧的 `hostBefore == hostAfter` 即“零干扰”的扩大结论；此前机器记录
-继续保留，但只能说明 **HOST FINAL OBSERVATION UNCHANGED**，不能证明 transient input-context、candidate、
-preedit 或 routing 没有被打断。旧 evidence 中也保留了少量 `hostObservationUnchanged=false` run，不能被
-后续 PASS 摘要抹除。
+**MACHINE ISOLATION VERIFIED / HUMAN CONCURRENT HOST INPUT NOT RETESTED。** 实现 source
+`7dc729ccf526d8f60b0b0fddd245a3bce5367ba3` 把 ordinary Wayland suites 改为默认
+`gui-only`：只创建 test-owned D-Bus、KWin socket、XDG/HOME 与 LibreOffice profile，不启动
+Fcitx、不设置 IM selector，并监测 private bus 上任何 transient Fcitx owner。只有
+`architecture-native-fcitx-isolated` 显式使用 `with-fcitx`，且从 clean allowlist environment
+在 compositor socket ready 后启动最小 daemon。launcher 还验证 owned process/socket peer、PID/start/UID/
+executable/run token，并只清理 manifest-owned process；`pkill` / `killall` 仍禁止。
 
-修正方向限定为测试基础设施：普通 Wayland suite 使用 `gui-only` private bus/KWin/XDG/LO profile，禁止
-启动 Fcitx；只有显式 native IME suite 使用 `with-fcitx`，并从 clean allowlist environment 在 compositor
-ready 后启动最小 test-owned daemon。机器修复通过后仍只能记录 persistent observation；Human 未重新并发
-输入复测前，**HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**。当前 Index Entry 产品
-Feature 的已验证修改被保护，安全维护完成后继续其 checkpoint，不改变 Active Milestone。
+exact-source build PASS；isolation CTest **6/6**，launcher unit **6/6**，planner **14/14**，handoff unit
+**76/76**，privacy **229/229**。native run `20261022-172312-ecf9d18bd4` 真实完成
+pinyin/preedit/candidate/commit/cancel/table/save-reopen/private-state restore；GUI-only run
+`20261022-172340-8932e4e06b` 没有启动或观察到 Fcitx。两个 run 均保持 host service identity，
+没有 host-runtime/foreign Fcitx peer、broad cleanup 或残留 owned process。宿主 CurrentInputMethod 在 no-launcher
+采样和本次执行中都可随 Human 正常操作变化，因此只记录 timeline，不作为因果失败或 PASS。2026-10-22
+Human 已复现旧 broad launcher 造成的运行期干扰；在新的 bounded concurrent diagnostic 由 Human 重测前，
+**HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**。root cause 不能事后唯一归因，但旧设计
+确认让所有 suite 启动 Fcitx、继承过宽 host env，并在 compositor ready 前启动 daemon；三条暴露面均已删除。
 
-## 最新安全 checkpoint — Checkbox Content Control preflight 与 raw guard
+## 最新产品 checkpoint — selected-text Index Entry bounded v1
 
-最新验证应用 source：`352f0093b5ae0023ce906fda59e8de11032bd0bc`。状态 **PARKED WITH VERIFIED
+最新验证应用 source：`7dc729ccf526d8f60b0b0fddd245a3bce5367ba3`；产品实现提交为
+`711d660e562540d89c4ab3aac14a6f63a02a04d6`。官方 Writer 25.8.3.2
+`Insert > Table of Contents and Index > Index Entry...` 的 `.uno:InsertIndexesEntry` 现在只在 current writable
+ordinary-body 非空 native text selection 上通过 typed API 使用。Session/helper 双层绑定 document epoch、
+text-context generation、精确 selected text、caret/anchor、native enabled state、single intent 与 history；generic
+raw command、readonly、stale/late/duplicate、selection invalidation 和 helper disconnect/crash 均 fail closed。
+
+worker 验证真实 `IndexEntryDialog-insert`、`entryed` text、Alphabetical Index type `1` 和 insert response，成功还
+要求精确 Undo `+1` / Redo `0`；独立 ODF oracle 证明 `Alpha` selection 得到一对同 id 的
+`alphabetical-index-mark-start/end`，Undo 移除、Redo 恢复，save/reopen 保留。exact targeted backend
+`indexEntryWorkflow` + crash recovery **4/4**，Classic UI **3/3**；原菜单 mouse/Return、Escape cancel、Space
+accept、focus restore 与 Accessible names 均使用生产 QML。完整 writer-formatting 与 Shared Core Smoke 的同一
+产品 candidate PASS；本次 test-isolation maintenance 没有改变 Writer semantics，未为此重复完整矩阵。
+
+当前 bounded v1 不包括 collapsed cursor、复杂/跨段/table/protected selection、entry key、apply-to-all、
+non-alphabetical/user-defined index 或完整官方 dialog parity。**当前 Active Milestone：Writer dynamic-content
+maintenance remains genuinely usable（PARTIAL / MILESTONE REVIEW_PENDING）。** 下一最高 machine-actionable
+READY 是原 `Edit > Links > Edit Index Entry` 的 `.uno:IndexEntryDialog` official/source/runtime contract
+preflight：先证明 current index-mark identity、target ownership、edit/delete history、readonly、save/reopen 与
+deterministic teardown；证据不足即 PARKED，不从可见文本猜 target。
+
+最新验证记录：`.local/fcitx-priority-correction/exact-7dc729c/verification.json`（SHA256
+`e755f3648f46cad8849a8303fda7d8bea91fc1dbdf383112ce8a0926ba1b4e2f`）。完整 registered CTest、完整
+DPR1/DPR2 与 Human concurrent host input 本 checkpoint **NOT RUN**；该限定不被 targeted PASS 扩大。
+
+## 上一产品 checkpoint — Checkbox Content Control preflight 与 raw guard
+
+历史验证应用 source：`352f0093b5ae0023ce906fda59e8de11032bd0bc`。状态 **PARKED WITH VERIFIED
 FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 将
 `.uno:InsertCheckboxContentControl` 定义为无参数命令，并调用
 `InsertContentControl(CHECKBOX)`。manifest-bound runtime 在两个独立的可写 ordinary-body fixture 中都
@@ -49,7 +82,7 @@ FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 将
 及 Delete 的 unverified raw Content Control 命令；已经验证的 Plain Text typed API 不受影响。定向 raw
 guard + Plain Text regression **4/4**，完整 writer-formatting **PASS**（1126.99s）；registered strong gate
 **33/34**（1920.63s），Foundation、Architecture Runtime、isolated native Fcitx 和相邻表格套件通过，唯一
-失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。最新验证记录：
+失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。历史验证记录：
 `.local/checkbox-content-control-preflight-20261022/verification.json`（SHA256
 `81b6a725e9625ad6d5030afd785358bbbc4c3ba50099a54dcfb23e14a826c7fe`）。
 
@@ -59,14 +92,9 @@ receipt/history/dirty 及保存后的 ODF，并在 Session/helper 双层 fail cl
 **RESUME WHEN：**pinned/upstream public LOK 提供一条命令对应一条正确 Undo 的 checkbox 插入，或提供受支持
 的显式事务 API；不得用应用侧额外 Undo 猜测历史边界。
 
-**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL / MILESTONE
-REVIEW_PENDING）。** Content Controls 本批 machine checkpoint 为 Plain Text selected-text v1 DONE，Rich Text
-与 Checkbox PARKED，其余 variant 未宣称完成。固定 Reviewer 对话已定位，但本次 browser outbound message
-仍需 action-time Human confirmation，因此只标 `REVIEW_PENDING`，不阻塞独立 READY。Strategic Review 后的
-下一最高 machine-actionable READY 是官方 `Insert > Table of Contents and Index > Index Entry...`
-`.uno:InsertIndexesEntry` source/runtime contract preflight：固定源码已确认它是无参数、异步、可写的 modeless
-child-window command；下一步只验证 pinned LOK 的 state、JSDialog/window action、精确 selected-text target、
-Cancel/insert/history/readonly/save/reopen 与确定 teardown。证据不足即 PARKED，不建立 Qt-only 假索引项。
+该段仅保留 Content Controls 历史 checkpoint：Plain Text selected-text v1 DONE，Rich Text 与 Checkbox
+PARKED，其余 variant 未宣称完成。其后选择的 `.uno:InsertIndexesEntry` 已在上方“最新产品 checkpoint”闭合；
+本段不再作为当前 Active Milestone 或 READY 的来源。
 
 ## 最新产品 checkpoint — Plain Text Content Control selection-only bounded v1
 

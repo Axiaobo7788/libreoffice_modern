@@ -250,7 +250,7 @@ menu,/.uno:InsertMenu/.uno:InsertFootnotesMenu,1,menuitem,.uno:InsertEndnote,End
 menu,/.uno:InsertMenu/.uno:InsertFootnotesMenu,2,menuitem,.uno:InsertFootnoteDialog,Insert Special Footnote/Endnote...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFootnoteDialog""}"
 menu,/.uno:InsertMenu,25,menu,.uno:InsertFootnotesMenu,Footnote and Endnote,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertFootnotesMenu""}"
 menu,/.uno:InsertMenu/.uno:IndexesMenu,0,menuitem,.uno:InsertMultiIndex,Table of Contents,True,writer.insertTableOfContents,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertMultiIndex""}"
-menu,/.uno:InsertMenu/.uno:IndexesMenu,1,menuitem,.uno:InsertIndexesEntry,Insert Index Entry,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertIndexesEntry""}"
+menu,/.uno:InsertMenu/.uno:IndexesMenu,1,menuitem,.uno:InsertIndexesEntry,Insert Index Entry,True,writer.insertIndexEntry,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertIndexesEntry""}"
 menu,/.uno:InsertMenu/.uno:IndexesMenu,2,menuitem,.uno:InsertAuthoritiesEntry,Citation...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertAuthoritiesEntry""}"
 menu,/.uno:InsertMenu,26,menu,.uno:IndexesMenu,Table of Contents and Index,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IndexesMenu""}"
 menu,/.uno:InsertMenu,27,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
@@ -712,7 +712,7 @@ standard,,46,toolbaritem,.uno:InsertFootnote,Footnote,True,writer.insertFootnote
 standard,,47,toolbaritem,.uno:InsertEndnote,Endnote,True,writer.insertEndnote,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertEndnote""}"
 standard,,48,toolbaritem,.uno:InsertBookmark,Bookmark...,True,writer.insertBookmark,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertBookmark""}"
 standard,,49,toolbaritem,.uno:InsertReferenceField,Cross-reference...,True,writer.insertReference,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertReferenceField""}"
-standard,,50,toolbaritem,.uno:InsertIndexesEntry,Insert Index Entry,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertIndexesEntry"", ""visible"": ""false""}"
+standard,,50,toolbaritem,.uno:InsertIndexesEntry,Insert Index Entry,False,writer.insertIndexEntry,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertIndexesEntry"", ""visible"": ""false""}"
 standard,,51,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,52,toolbaritem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:InsertAnnotation""}"
 standard,,53,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,False,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ShowTrackedChanges"", ""visible"": ""false""}"

@@ -19,6 +19,25 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
+### Selected-text Index Entry — bounded v1（2026-10-22）
+
+产品 source `711d660e562540d89c4ab3aac14a6f63a02a04d6` 将官方
+`Insert > Table of Contents and Index > Index Entry...` 原位置连接到 typed
+`writer.insertIndexEntry`。入口仅在 current writable ordinary-body 的精确非空 native text selection
+和 `.uno:InsertIndexesEntry` observed enabled state 同时成立时启用；epoch、context generation、caret/anchor、
+selected text 与单 intent 在 Session/helper 双层重验，generic raw UNO、readonly、stale/late、selection
+invalidation 与 helper failure 均 fail closed。
+
+helper 不根据命令名猜成功：它要求真实 `IndexEntryDialog-insert` 中 `entryed` 与 selection 一致、type 选择
+为 Alphabetical Index，并发送官方 insert response；完成还必须观察 Undo 精确 `+1`、Redo `0`。独立 ODF
+oracle 验证 paired alphabetical-index mark 在 apply/redo/reopen 存在、baseline/undo 不存在，正文选择文字不变。
+backend workflow/crash recovery **4/4**，原 Classic 菜单 mouse/Return、Escape cancel、Space accept、focus 与
+Accessible **3/3**。test-isolation 后继 source `7dc729c` 的限定 exact gate 没有改变 Writer semantics。
+
+collapsed cursor、entry key/apply-to-all、非 alphabetical/user-defined index、复杂/跨段/table/protected selection
+和完整 native dialog parity 继续 **PARTIAL / DEFERRED**。下一 READY 是 `.uno:IndexEntryDialog` 的 current-mark
+编辑/删除 contract preflight；完整 Index management、Classic 与 Writer 仍为 **PARTIAL**。
+
 ### Checkbox Content Control contract preflight — PARKED（2026-10-22）
 
 官方 Writer 25.8.3.2 的 `.uno:InsertCheckboxContentControl` 是无参数、可写的
