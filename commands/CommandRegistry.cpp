@@ -84,6 +84,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertHyperlink", QT_TRANSLATE_NOOP("CommandLabels", "Hyperlink..."), "hyperlinkdialog", ".uno:HyperlinkDialog", "Ctrl+K", "Insert"},
       {"writer.insertFootnote", QT_TRANSLATE_NOOP("CommandLabels", "Footnote"), "insertfootnote", ".uno:InsertFootnote", "", "Insert"},
       {"writer.insertEndnote", QT_TRANSLATE_NOOP("CommandLabels", "Endnote"), "insertendnote", ".uno:InsertEndnote", "", "Insert"},
+      {"writer.insertPlainTextContentControl", QT_TRANSLATE_NOOP("CommandLabels", "Plain Text Content Control"), "", ".uno:InsertPlainTextContentControl", "", "Insert"},
       {"writer.insertBookmark", QT_TRANSLATE_NOOP("CommandLabels", "Bookmark..."), "insertbookmark", ".uno:InsertBookmark", "", "Insert"},
       {"writer.insertSection", QT_TRANSLATE_NOOP("CommandLabels", "Section..."), "", ".uno:InsertSection", "", "Insert"},
       {"writer.editSections", QT_TRANSLATE_NOOP("CommandLabels", "Sections..."), "", ".uno:EditRegion", "", "Format"},
@@ -225,7 +226,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
-          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") continue;
+          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -846,7 +847,7 @@ void CommandRegistry::refreshValueAvailability() {
     const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
-                                    c->id.startsWith("writer.indent") || c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote";
+                                    c->id.startsWith("writer.indent") || c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl";
     if (!c->requiresValue && !nativeToggle && !nativeAvailability) continue;
     const bool reset = !m_session->ready() && c->stateObserved;
     if (reset) {
@@ -879,6 +880,7 @@ void CommandRegistry::refreshValueAvailability() {
                          (c->id != "writer.insertTitleField" || m_session->titleFieldAvailable()) &&
                          (c->id != "writer.insertFootnote" || m_session->footnoteAvailable()) &&
                          (c->id != "writer.insertEndnote" || m_session->endnoteAvailable()) &&
+                         (c->id != "writer.insertPlainTextContentControl" || m_session->plainTextContentControlAvailable()) &&
                          (!c->id.startsWith("writer.indent") || listContext) &&
                          (c->id != "writer.paragraphStyle" || !m_session->paragraphStyles().isEmpty());
     if (reset || enabled != c->enabled) {
@@ -929,6 +931,9 @@ void CommandRegistry::execute(Command *c) {
     m_session->insertFootnote(m_session->documentEpoch());
   else if (id == "writer.insertEndnote")
     m_session->insertEndnote(m_session->documentEpoch());
+  else if (id == "writer.insertPlainTextContentControl")
+    m_session->insertPlainTextContentControl(
+        m_session->documentEpoch(), m_session->textContextGeneration());
   else if (id == "writer.insertBookmark")
     emit insertBookmarkRequested();
   else if (id == "writer.insertSection")
@@ -1079,7 +1084,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         continue;
       }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
-          c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.columnBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote") {
+          c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.columnBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") {
         // Core's EnabledPayload owns native availability, including paragraph
         // width and list levels; do not derive it from local margin values.
         // A dispatch result can report false even after changing the document;

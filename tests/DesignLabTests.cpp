@@ -3389,6 +3389,109 @@ private slots:
     QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QCOMPARE(bytes(readonly),readonlyBytes);QVERIFY(!session->dirty());
     capture("classic-note-readonly-"+mode);QCOMPARE(bytes(source),original);
   }
+  void classicPlainTextContentControlWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = temporary.path() +
+                        "/UI plain content control source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("plain-content-control-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    auto *action = commands->get("writer.insertPlainTextContentControl");
+    QVERIFY(action && action->uno == ".uno:InsertPlainTextContentControl");
+    QTRY_VERIFY(!action->enabled &&
+                !session->plainTextContentControlAvailable());
+    for (int i = 0; i < 5; ++i)
+      QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    QTRY_VERIFY(session->textSelectionValid() &&
+                session->plainTextContentControlAvailable() &&
+                action->enabled);
+
+    const auto openEntry = [&](QQuickItem **result) {
+      *result = nullptr;
+      pressRenderedButton(findItem("classic-menu-7"));
+      auto *menuList = findItem("classicMenuEntries");
+      QVERIFY(menuList);
+      menuList->setProperty("currentIndex", 33);
+      menuList->forceActiveFocus();
+      QQuickItem *submenu = nullptr;
+      QTRY_VERIFY((submenu =
+                       menuList->property("currentItem").value<QQuickItem *>()) &&
+                  submenu->objectName() ==
+                      "classic-menu-entry-.uno:ContentControlsMenu" &&
+                  submenu->isVisible());
+      auto *chrome = findItem("classicChrome");
+      QVERIFY(chrome);
+      const auto item = scriptVariant(submenu->property("modelData"));
+      QVERIFY(QMetaObject::invokeMethod(chrome, "activate",
+                                        Q_ARG(QVariant, item)));
+      menuList->setProperty("currentIndex", 1);
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry =
+                       menuList->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() ==
+                      "classic-menu-entry-writer.insertPlainTextContentControl" &&
+                  entry->isVisible());
+      *result = entry;
+    };
+    QSignalSpy finished(
+        session.get(),
+        &lm::DocumentSession::plainTextContentControlFinished);
+    QQuickItem *entry = nullptr;
+    openEntry(&entry);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Plain Text Content Control"));
+    QVERIFY(!accessible->state().disabled &&
+            !accessible->state().checkable);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", 1);
+    list->forceActiveFocus();
+    QTRY_COMPARE(list->property("currentItem").value<QQuickItem *>(), entry);
+    capture("classic-plain-content-control-keyboard");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(finished.last()[2].toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+    QTRY_VERIFY(session->plainTextContentControlAvailable());
+    openEntry(&entry);
+    QVERIFY(entry);
+    QVERIFY(entry->isEnabled());
+    capture("classic-plain-content-control-mouse");
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(finished.last()[2].toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+  }
   void classicPageNumberFieldWorkflow() {
     configure(0,1,false,false,"en"); window->resize(1440,900);
     window->setProperty("designMode",false); window->setProperty("scaleMode",false);

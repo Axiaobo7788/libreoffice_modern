@@ -820,6 +820,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   auto *c = static_cast<CallbackContext *>(data);
   if (c->epoch != c->engine->m_epoch)
     return;
+  bool suppressPlainTextContentControlReceipt = false;
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
@@ -976,6 +977,27 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_noteIntent) {
     const auto result = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
     if (result.value("commandName").toString() == c->engine->m_pendingNoteCommand) {
+      if (c->engine->m_pendingNoteCommand ==
+          ".uno:InsertPlainTextContentControl") {
+        suppressPlainTextContentControlReceipt = true;
+        const bool valid = result.value("success").isBool();
+        c->engine->m_noteReceipt = valid && result.value("success").toBool();
+        const auto epoch = c->engine->m_epoch;
+        const auto intent = c->engine->m_noteIntent;
+        const QString error = c->engine->m_noteReceipt
+            ? QString()
+            : valid
+            ? QStringLiteral("LibreOffice rejected Plain Text Content Control")
+            : QStringLiteral("LibreOffice returned a malformed Plain Text Content Control receipt");
+        QMetaObject::invokeMethod(c->engine,
+            [worker = c->engine, epoch, intent, error] {
+              worker->enqueue([worker, epoch, intent, error] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_noteIntent == intent)
+                  worker->finishPlainTextContentControl(error);
+              });
+            });
+      } else {
       const auto intent = c->engine->m_noteIntent;
       const auto command = c->engine->m_pendingNoteCommand;
       const bool explicitFailure = result.value("success") == QJsonValue(false);
@@ -997,6 +1019,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         emit c->engine->editUnchanged(c->epoch, intent,
                                      QString("LibreOffice rejected %1 in this context without changing the document")
                                          .arg(command));
+      }
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT && c->engine->m_bookmarkState->intent &&
@@ -3187,7 +3210,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                       uno == ".uno:InsertPageCountField" ||
                       uno == ".uno:InsertDateField" ||
                       uno == ".uno:InsertTitleField" ||
-                      uno == ".uno:InsertFootnote" || uno == ".uno:InsertEndnote")) {
+                      uno == ".uno:InsertFootnote" ||
+                      uno == ".uno:InsertEndnote" ||
+                      uno == ".uno:InsertPlainTextContentControl")) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_noteCommandsEnabled.insert(uno);
       else c->engine->m_noteCommandsEnabled.remove(uno);
     }
@@ -3437,7 +3462,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             });
           });
   }
-  emit c->engine->callback(c->epoch, type, QByteArray(payload ? payload : ""));
+  if (!suppressPlainTextContentControlReceipt)
+    emit c->engine->callback(c->epoch, type,
+                             QByteArray(payload ? payload : ""));
   if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
       // Writer uses this callback instead of FOCUS_CHANGED when moving
       // between cells (or leaving a table). Its listener has already updated
@@ -3908,10 +3935,14 @@ void LibreOfficeWorker::close() {
   m_imageWrapEnabled.clear();
   m_documentReadOnly = false;
   m_imageViewWritable = m_pageBreakEnabled = false;
-  m_noteCommandsEnabled.clear(); m_pendingNoteCommand.clear(); m_noteIntent = 0;
+  m_noteCommandsEnabled.clear(); m_pendingNoteCommand.clear();
+  m_noteIntent = m_noteContextGeneration = 0;
   m_noteUndoBefore = m_noteCursorBefore = -1;
   m_noteSelectionBefore = -1;
   m_noteParagraphBefore.clear();
+  m_noteSelectionSha256.clear();
+  m_noteSelectionUtf8Bytes = 0;
+  m_noteReceipt = false;
   m_bookmarkState->resetAll();
   m_sectionState->resetAll();
   m_hyperlinkState->reset();
@@ -4206,7 +4237,9 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 quint64 intent, bool validatedPageBreak,
                                 bool validatedAutomaticContent,
                                 const QString &text, int cursor,
-                                bool validatedFieldsUpdate) {
+                                bool validatedFieldsUpdate, int anchor,
+                                quint64 contextGeneration,
+                                bool validatedPlainTextContentControl) {
   if (m_bookmarkState->navigationTicket) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
@@ -4384,6 +4417,46 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Cross-reference insertion requires the typed reference API");
     return;
   }
+  if (uno == ".uno:InsertPlainTextContentControl") {
+    QString error;
+    if (!validatedPlainTextContentControl)
+      error = "Plain Text Content Control requires its typed API";
+    else if (!args.isEmpty())
+      error = "Plain Text Content Control does not accept arguments";
+    else if (!contextGeneration ||
+             !m_noteCommandsEnabled.contains(uno) ||
+             !m_imageViewWritable || m_documentReadOnly || m_noteIntent)
+      error = "Plain Text Content Control is unavailable in the current native context";
+    else if (!m_tableStack.isEmpty())
+      error = "Plain Text Content Control v1 requires an ordinary text selection outside a table";
+    else if (const auto contextError =
+                 textCaseContextError(text, cursor, anchor, m_epoch);
+             !contextError.isEmpty())
+      error = "The text selection changed before Plain Text Content Control insertion";
+    QByteArray selectionSha256;
+    int selectionUtf8Bytes = 0;
+    if (error.isEmpty())
+      error = boundedTextSelectionIdentity(m_document.get(),
+                                           &selectionSha256,
+                                           &selectionUtf8Bytes);
+    if (!error.isEmpty()) {
+      emit editUnchanged(m_epoch, intent, error);
+      return;
+    }
+    m_pendingNoteCommand = uno;
+    m_noteIntent = intent;
+    m_noteContextGeneration = contextGeneration;
+    m_noteUndoBefore = historyCount(false);
+    m_noteParagraphBefore = paragraphSnapshot();
+    m_noteCursorBefore =
+        m_document->pClass->getA11yCaretPosition(m_document.get());
+    m_noteSelectionBefore = m_document->pClass->getSelectionType(
+        m_document.get());
+    m_noteSelectionSha256 = selectionSha256;
+    m_noteSelectionUtf8Bytes = selectionUtf8Bytes;
+    m_noteReceipt = false;
+    invalidateTableTextContext();
+  }
   if (isTableSelectionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Table selection requires the typed cell-context API");
@@ -4515,6 +4588,59 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
         finishInlineInsertion();
     });
   }
+}
+void LibreOfficeWorker::finishPlainTextContentControl(const QString &error) {
+  if (!m_noteIntent ||
+      m_pendingNoteCommand != ".uno:InsertPlainTextContentControl" ||
+      !m_document)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_noteIntent;
+  const auto generation = m_noteContextGeneration;
+  QByteArray currentSha256;
+  int currentUtf8Bytes = 0;
+  const QString selectionError = boundedTextSelectionIdentity(
+      m_document.get(), &currentSha256, &currentUtf8Bytes);
+  const int undoAfter = historyCount(false);
+  const int redoAfter = historyCount(true);
+  const int selectionAfter =
+      LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType)
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : -1;
+  const bool inserted = error.isEmpty() && m_noteReceipt &&
+      m_noteUndoBefore >= 0 && undoAfter == m_noteUndoBefore + 1 &&
+      redoAfter == 0 && selectionAfter == LOK_SELTYPE_TEXT &&
+      selectionError.isEmpty() && currentSha256 == m_noteSelectionSha256 &&
+      currentUtf8Bytes == m_noteSelectionUtf8Bytes;
+  const bool unchanged = !inserted && m_noteUndoBefore >= 0 &&
+      undoAfter == m_noteUndoBefore &&
+      m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+          m_noteCursorBefore &&
+      selectionAfter == m_noteSelectionBefore &&
+      paragraphSnapshot() == m_noteParagraphBefore;
+  QString problem = error;
+  if (!inserted && problem.isEmpty())
+    problem =
+        "LibreOffice did not confirm one reversible Plain Text Content Control insertion; unsaved state remains protected";
+  m_noteIntent = m_noteContextGeneration = 0;
+  m_pendingNoteCommand.clear();
+  m_noteUndoBefore = m_noteCursorBefore = -1;
+  m_noteSelectionBefore = -1;
+  m_noteParagraphBefore.clear();
+  m_noteSelectionSha256.clear();
+  m_noteSelectionUtf8Bytes = 0;
+  m_noteReceipt = false;
+  const QJsonObject result{
+      {"commandName", ".uno:InsertPlainTextContentControl"},
+      {"success", inserted},
+      {"wasModified", inserted},
+      {"unchanged", unchanged},
+      {"validatedPlainTextContentControl", true},
+      {"generation", QString::number(generation)},
+      {"error", problem}};
+  emit callback(epoch, LOK_CALLBACK_UNO_COMMAND_RESULT,
+                QJsonDocument(result).toJson(QJsonDocument::Compact));
+  refreshTextContext();
 }
 void LibreOfficeWorker::finishInlineInsertion() {
   if (!m_noteIntent ||

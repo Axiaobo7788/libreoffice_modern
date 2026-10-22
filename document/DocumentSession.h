@@ -37,6 +37,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
   Q_PROPERTY(bool textCasePending READ textCasePending NOTIFY changed)
   Q_PROPERTY(QString textCaseError READ textCaseError NOTIFY changed)
+  Q_PROPERTY(bool plainTextContentControlAvailable READ plainTextContentControlAvailable NOTIFY changed)
   Q_PROPERTY(QString languageStatus READ languageStatus NOTIFY changed)
   Q_PROPERTY(bool languageSelectionAvailable READ languageSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool languageSelectionPending READ languageSelectionPending NOTIFY changed)
@@ -608,6 +609,8 @@ public:
   Q_INVOKABLE bool insertTitleField(quint64 expectedEpoch);
   Q_INVOKABLE bool insertFootnote(quint64 expectedEpoch);
   Q_INVOKABLE bool insertEndnote(quint64 expectedEpoch);
+  Q_INVOKABLE bool insertPlainTextContentControl(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertBookmark(const QString &name, quint64 expectedEpoch);
   Q_INVOKABLE bool deleteBookmark(const QString &name,
                                   quint64 expectedCatalogueGeneration,
@@ -724,6 +727,11 @@ public:
   bool titleFieldAvailable() const { return m_titleFieldEnabled && !m_notePending && imageInsertionAvailable(); }
   bool footnoteAvailable() const { return m_footnoteEnabled && !m_notePending && imageInsertionAvailable(); }
   bool endnoteAvailable() const { return m_endnoteEnabled && !m_notePending && imageInsertionAvailable(); }
+  bool plainTextContentControlAvailable() const {
+    return m_plainTextContentControlEnabled && !m_notePending &&
+           textMutationContextAvailable() && textSelectionValid() &&
+           m_nativeTextSelectionActive && !m_tableContextValid;
+  }
   bool bookmarkInsertionAvailable() const {
     return m_bookmarkState->enabled && !m_bookmarkState->insertionPending &&
            !m_bookmarkState->insertionBlocked &&
@@ -1294,6 +1302,9 @@ signals:
   void hyperlinkInsertionFinished(quint64 epoch, quint64 contextGeneration,
                                   QString text, QString url, bool inserted,
                                   QString error);
+  void plainTextContentControlFinished(quint64 epoch,
+                                       quint64 contextGeneration,
+                                       bool inserted, QString error);
   void hyperlinkOpenRequested(quint64 epoch, quint64 requestId, QUrl url);
   void hyperlinkOpenFinished(quint64 epoch, quint64 requestId, QUrl url,
                              bool opened, QString error);
@@ -1649,8 +1660,10 @@ private:
        m_fixedDateFieldEnabled = false,
        m_titleFieldEnabled = false,
        m_footnoteEnabled = false,
-       m_endnoteEnabled = false, m_notePending = false;
+       m_endnoteEnabled = false,
+       m_plainTextContentControlEnabled = false, m_notePending = false;
   quint64 m_pendingNoteIntent = 0;
+  quint64 m_pendingNoteContextGeneration = 0;
   QString m_pendingNoteCommand;
   HyperlinkSessionState *m_hyperlinkState = nullptr;
   ReferenceSessionState *m_referenceState = nullptr;

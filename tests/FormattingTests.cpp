@@ -1303,6 +1303,130 @@ private slots:
                                 "endnote", "i", QStringLiteral("Endnote 中文."),
                                 "endnote");
   }
+  void plainTextContentControlWorkflow() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+Home: collapsed cursor stays unsupported.
+    auto *action = commands->get("writer.insertPlainTextContentControl");
+    QVERIFY(action && action->uno == ".uno:InsertPlainTextContentControl" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(action->uno), QString("enabled"));
+    QVERIFY(!session->textSelectionValid() &&
+            !session->plainTextContentControlAvailable() && !action->enabled);
+    const auto baseline = work.path() + "/plain-content-control-baseline.odt";
+    QVERIFY(QFile::copy(owned, baseline));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    session->command(action->uno);
+    QVERIFY(session->error().contains("typed Plain Text Content Control API"));
+    QVERIFY(!session->dirty() && results.isEmpty());
+
+    for (int i = 0; i < 5; ++i) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      session->key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
+    }
+    barrier(); // Five native Shift+Right events select exactly "Alpha".
+    QTRY_VERIFY(session->textSelectionValid() &&
+                session->anchorPosition() != session->cursorPosition());
+    QTRY_VERIFY(session->plainTextContentControlAvailable() && action->enabled);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->insertPlainTextContentControl(epoch - 1, generation));
+    QVERIFY(!session->insertPlainTextContentControl(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(
+        session.get(),
+        &lm::DocumentSession::plainTextContentControlFinished);
+    QVERIFY(commands->trigger(action->id));
+    QVERIFY(!session->insertPlainTextContentControl(epoch, generation));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(finished.last()[2].toBool());
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase, QString *snapshot) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      *snapshot = work.path() + "/plain-content-control-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, *snapshot));
+    };
+    QString applied;
+    savePhase("applied", &applied);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QString undone;
+    savePhase("undo", &undone);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QString redone;
+    savePhase("redo", &redone);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/plain-content-control-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_plain_text_content_control.py"),
+                  baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/plain-content-control-readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", reopened, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(action->uno), QString("disabled"));
+    QVERIFY(!session->plainTextContentControlAvailable() && !action->enabled);
+    QVERIFY(!session->insertPlainTextContentControl(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+  }
+  void plainTextContentControlCrashRecovery() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      session->key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
+    }
+    barrier();
+    QTRY_VERIFY(session->plainTextContentControlAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(),
+        &lm::DocumentSession::plainTextContentControlFinished);
+    QVERIFY(session->insertPlainTextContentControl(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->plainTextContentControlAvailable() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[2].toBool() &&
+            !finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->plainTextContentControlAvailable());
+#endif
+  }
   void pageNumberFieldWorkflow() {
     open("mixed script formatting.odt"); key(1029 | 0x2000); // Ctrl+Home.
     const auto source = owned;

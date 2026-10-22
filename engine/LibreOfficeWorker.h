@@ -40,7 +40,9 @@ public:
                bool validatedPageBreak = false,
                bool validatedAutomaticContent = false,
                const QString &text = {}, int cursor = -1,
-               bool validatedFieldsUpdate = false);
+               bool validatedFieldsUpdate = false, int anchor = -1,
+               quint64 contextGeneration = 0,
+               bool validatedPlainTextContentControl = false);
   void updateFields(quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
@@ -520,6 +522,7 @@ private:
                                 quint64 epoch) const;
   std::unique_ptr<HyperlinkWorkerState> m_hyperlinkState;
   void finishTextCase(const QString &error = {});
+  void finishPlainTextContentControl(const QString &error = {});
   QString textCaseContextError(const QString &expected, int cursor, int anchor,
                                quint64 epoch) const;
   QString m_textCaseCommand;
@@ -976,10 +979,13 @@ private:
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;
   QString m_pendingNoteCommand;
-  quint64 m_noteIntent = 0;
+  quint64 m_noteIntent = 0, m_noteContextGeneration = 0;
   int m_noteUndoBefore = -1, m_noteCursorBefore = -1;
   int m_noteSelectionBefore = -1;
   QByteArray m_noteParagraphBefore;
+  QByteArray m_noteSelectionSha256;
+  int m_noteSelectionUtf8Bytes = 0;
+  bool m_noteReceipt = false;
   struct OfficeDelete {
     void operator()(_LibreOfficeKit *) const;
   };

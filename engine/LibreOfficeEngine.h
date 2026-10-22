@@ -47,6 +47,10 @@ public:
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
   void insertAutomaticContent(const QString &uno, const QString &text,
                               int cursor, quint64 epoch, quint64 intent);
+  void insertPlainTextContentControl(const QString &text, int cursor,
+                                     int anchor,
+                                     quint64 contextGeneration,
+                                     quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &text, int cursor,
                       quint64 epoch, quint64 intent);
   void goToBookmark(const QString &name, quint64 catalogueGeneration,

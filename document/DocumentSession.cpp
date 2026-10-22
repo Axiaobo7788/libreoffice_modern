@@ -1530,12 +1530,20 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingImageReplacementGraphicId.clear();
             m_imageReplacementBlocked = true;
             m_imageReplacementError = error;
+            const auto noteIntent = m_pendingNoteIntent;
+            const auto noteContextGeneration =
+                m_pendingNoteContextGeneration;
+            const bool plainTextContentControlPending =
+                m_pendingNoteCommand ==
+                ".uno:InsertPlainTextContentControl";
             m_tableCommandsEnabled.clear();
             m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
             m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled =
-                m_footnoteEnabled = m_endnoteEnabled = m_notePending = false;
-            m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
+                m_footnoteEnabled = m_endnoteEnabled =
+                    m_plainTextContentControlEnabled = m_notePending = false;
+            m_pendingNoteIntent = m_pendingNoteContextGeneration = 0;
+            m_pendingNoteCommand.clear();
             const auto bookmarkIntent = m_bookmarkState->insertionIntent;
             const auto bookmarkName = m_bookmarkState->insertionName;
             m_bookmarkState->failDisconnected(error);
@@ -1993,6 +2001,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   error);
             if (formatPaintbrushIntent)
               emit formatPaintbrushApplyFinished(epoch, false, error);
+            if (noteIntent && plainTextContentControlPending)
+              emit plainTextContentControlFinished(
+                  epoch, noteContextGeneration, false, error);
             if (bookmarkIntent)
               emit bookmarkInsertionFinished(epoch, bookmarkName, false, error);
             if (sectionIntent)
@@ -4823,7 +4834,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 : reason;
             if (intent == m_pendingPageBreakIntent) { m_pageBreakPending = false; m_pendingPageBreakIntent = 0; m_error = reason; }
             if (intent == m_pendingNoteIntent) {
-              m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear(); m_error = reason;
+              const bool plainTextContentControl =
+                  m_pendingNoteCommand ==
+                  ".uno:InsertPlainTextContentControl";
+              const auto generation = m_pendingNoteContextGeneration;
+              m_notePending = false;
+              m_pendingNoteIntent = m_pendingNoteContextGeneration = 0;
+              m_pendingNoteCommand.clear();
+              m_error = reason;
+              if (plainTextContentControl)
+                emit plainTextContentControlFinished(
+                    m_epoch, generation, false, reason);
             }
             if (intent == m_bookmarkState->insertionIntent)
               m_bookmarkState->insertionError = m_error = reason;
@@ -5070,6 +5091,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasTextToTableAvailable = textToTableAvailable();
             const bool wasTextSortAvailable = textSortAvailable();
             const bool wasTableSortAvailable = tableSortAvailable();
+            const bool wasPlainTextContentControlAvailable =
+                plainTextContentControlAvailable();
             const auto previousText = m_contextText;
             const int previousCursor = m_contextCursor;
             const int previousAnchor = m_contextAnchor;
@@ -5164,7 +5187,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasTableSelectionAvailable != tableSelectionAvailable() ||
                 wasTextToTableAvailable != textToTableAvailable() ||
                 wasTextSortAvailable != textSortAvailable() ||
-                wasTableSortAvailable != tableSortAvailable()) emit changed();
+                wasTableSortAvailable != tableSortAvailable() ||
+                wasPlainTextContentControlAvailable !=
+                    plainTextContentControlAvailable())
+              emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id) {
@@ -5571,8 +5597,10 @@ void DocumentSession::resetDocument() {
   m_imageReplacementBlocked = false;
   m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
   m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled = m_footnoteEnabled =
-      m_endnoteEnabled = m_notePending = false;
-  m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
+      m_endnoteEnabled = m_plainTextContentControlEnabled =
+          m_notePending = false;
+  m_pendingNoteIntent = m_pendingNoteContextGeneration = 0;
+  m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
   m_sectionState->resetAll();
   m_hyperlinkState->resetAll();
@@ -6721,6 +6749,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertEndnote") {
     if (args.isEmpty()) insertEndnote(m_epoch);
     else { m_error = "Endnote does not accept unverified arguments"; emit changed(); }
+    return;
+  }
+  if (uno == ".uno:InsertPlainTextContentControl") {
+    m_error = tr(
+        "Use the typed Plain Text Content Control API with a current text selection");
+    emit changed();
     return;
   }
   if (uno == ".uno:InsertBookmark") {
@@ -9856,6 +9890,47 @@ bool DocumentSession::insertSoftHyphen(quint64 expectedEpoch) {
 bool DocumentSession::insertEndnote(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertEndnote", expectedEpoch);
 }
+bool DocumentSession::insertPlainTextContentControl(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !plainTextContentControlAvailable()) {
+    m_error = tr(
+        "Plain Text Content Control requires a current writable text selection outside a table; choose the action again");
+    emit changed();
+    return false;
+  }
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  m_notePending = true;
+  m_pendingNoteContextGeneration = generation;
+  m_pendingNoteCommand = ".uno:InsertPlainTextContentControl";
+  const auto intent = markEdited();
+  if (epoch != m_epoch || !m_notePending || !m_ready || m_readOnly)
+    return false;
+  m_pendingNoteIntent = intent;
+  m_error.clear();
+  emit changed();
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, text, cursor, anchor, generation, epoch, intent] {
+        m_engine->insertPlainTextContentControl(
+            text, cursor, anchor, generation, epoch, intent);
+      });
+  QTimer::singleShot(15000, this, [this, epoch, intent, generation] {
+    if (epoch != m_epoch || intent != m_pendingNoteIntent ||
+        generation != m_pendingNoteContextGeneration ||
+        m_pendingNoteCommand != ".uno:InsertPlainTextContentControl")
+      return;
+    m_error = tr(
+        "Plain Text Content Control has no native acknowledgement; unsaved state remains protected");
+    emit changed();
+  });
+  return true;
+}
 bool DocumentSession::insertPageNumberField(quint64 expectedEpoch) {
   return insertAutomaticContent(".uno:InsertPageNumberField", expectedEpoch);
 }
@@ -11456,6 +11531,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:InsertTitleField") { m_titleFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPlainTextContentControl") {
+      m_plainTextContentControlEnabled =
+          payload.mid(i + 1) == "enabled";
+      emit changed();
+    }
     if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertSection") { m_sectionState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:EditRegion") { m_sectionState->renameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
@@ -11587,17 +11667,31 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (m_notePending && result.value("commandName").toString() == m_pendingNoteCommand) {
       const auto intent = m_pendingNoteIntent;
       const bool confirmed = result.value("success") == QJsonValue(true);
-      m_notePending = false; m_pendingNoteIntent = 0; m_pendingNoteCommand.clear();
-      if (confirmed) {
+      const bool unchanged = result.value("unchanged") == QJsonValue(true);
+      const bool plainTextContentControl =
+          m_pendingNoteCommand == ".uno:InsertPlainTextContentControl";
+      const auto generation = m_pendingNoteContextGeneration;
+      const QString resultError = result.value("error").toString();
+      m_notePending = false;
+      m_pendingNoteIntent = m_pendingNoteContextGeneration = 0;
+      m_pendingNoteCommand.clear();
+      if (confirmed || unchanged) {
         // This typed path accepts only commands whose native contract proves a
         // single history mutation. A following Undo may therefore trust Core's
         // clean state instead of retaining an unresolved-intent sentinel.
         m_unconfirmedEdits.remove(intent);
-        m_validatedHistoryBoundary = true;
+        if (confirmed)
+          m_validatedHistoryBoundary = true;
+        m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
       }
       m_error = confirmed ? QString()
-          : "Automatic content insertion completion was not confirmed; unsaved state remains protected";
+          : resultError.isEmpty()
+          ? QStringLiteral("Automatic content insertion completion was not confirmed; unsaved state remains protected")
+          : resultError;
       emit changed();
+      if (plainTextContentControl)
+        emit plainTextContentControlFinished(
+            m_epoch, generation, confirmed, m_error);
     }
     if (!m_pendingTableCommand.isEmpty() &&
         result.value("commandName").toString() == m_pendingTableCommand) {

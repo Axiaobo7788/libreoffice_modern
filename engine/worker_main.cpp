@@ -835,7 +835,11 @@ int main(int argc, char **argv) {
                                 data.value("validatedAutomaticContent").toBool(),
                                 data.value("text").toString(),
                                 data.value("cursor", -1).toInt(),
-                                data.value("validatedFieldsUpdate").toBool());
+                                data.value("validatedFieldsUpdate").toBool(),
+                                data.value("anchor", -1).toInt(),
+                                data.value("generation").toULongLong(),
+                                data.value("validatedPlainTextContentControl")
+                                    .toBool());
                 break;
               case Message::GoToPage:
                 worker->goToPage(data.value("page").toInt(), data.value("text").toString(),

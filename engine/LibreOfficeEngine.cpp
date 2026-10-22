@@ -1114,6 +1114,25 @@ void LibreOfficeEngine::insertAutomaticContent(const QString &uno,
        {"validatedAutomaticContent", true}, {"text", text}, {"cursor", cursor},
        {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertPlainTextContentControl(
+    const QString &text, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Plain Text Content Control rejected before mutation: stale document");
+    return;
+  }
+  send(Message::Command,
+       {{"uno", ".uno:InsertPlainTextContentControl"},
+        {"args", QByteArray()},
+        {"validatedPlainTextContentControl", true},
+        {"text", text},
+        {"cursor", cursor},
+        {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertBookmark(const QString &name, const QString &text,
                                        int cursor, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch) {
