@@ -12,13 +12,40 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `859b141ff794eae118462b42b8f36d8e4e8f65bf` |
+| origin/main | `a97cee5b21fee3452064664ba7918545c26ed22a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Classic File > Exit bounded v1
+
+最新验证应用 source：`aaf9a858670abbeeff369230f0b2e84b8022f2a8`。状态 **VERIFIED WITH
+KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 File 菜单 order 34 的 `.uno:Quit` 只作为 Classic
+identity；Qt 通过 application-owned `root.close()` 进入既有窗口关闭保护，不向 LOK 猜测或发送 raw Quit。
+无文档 Exit、dirty Save/Discard/Cancel、readonly、mouse/keyboard/focus/Accessible、document epoch、
+Undo/Redo、源文件字节与实际保存后关闭均已覆盖。Close 仍是 document-owned APP-004；Exit 是
+application-owned APP-006，两者没有混同。
+
+DesignSafety **9/9**、Exit 定向 Design Lab **3/3**、Shared Core Smoke **11/11**。完整注册 CTest
+**33/34**（2780.69s），DPR2 Design Lab **183/184**（673.51s）；唯一失败均为长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，没有重复到绿。DPR2 首次调用遗漏
+fixture environment 的无效失败已单独保留，随后按注册环境正确执行；既有 `DelegateModel::cancel` 与
+engine-destruction incubation warnings 也保留。ignored evidence：`.local/exit-feature-20261022/`。
+
+**Active Milestone：single-document Writer lifecycle and common File workflows remains PARTIAL。** New、
+Open、Recent、Save/Save As、Save a Copy、Close 与 Exit 的 common machine paths 已有真实闭环；Reload、
+Print 和 remote/multi-window lifecycle 仍各自受已记录 contract 阻塞或未实现。当前 Feature v1 已退出，
+exact-head CI 后重新按 0→70 用户价值选择下一个 READY，不继续把 Exit 的多窗口 90→95 边界扩成当前工作。
+
+固定 Reviewer 对上一 proofreading Product Batch 的复核新增一个 **DEFERRED P2**：DPR1 与上传后的
+DPR2 thesaurus 截图底部候选行可见裁剪；不影响 bounded workflow 的 P1 PASS，相关 dialog visual batch
+再处理。Reviewer 建议的 interactive Hyphenation 已复用现有 evidence 刷新：manifest-bound runtime 对
+`.uno:Hyphenate` 返回 `success=false`，无 JSDialog/window/action、无 dirty/history mutation，故
+**PARKED**。RESUME WHEN：public 25.8-compatible LOK 暴露可控的官方 hyphenation dialog/action 与
+deterministic teardown；不能把 receipt、Qt-only dialog 或自行断词器冒充 Writer 功能。
 
 ## 最新产品 checkpoint — Thesaurus bounded English current-word v1
 

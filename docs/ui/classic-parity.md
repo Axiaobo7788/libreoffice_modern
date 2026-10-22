@@ -1673,6 +1673,21 @@ DPR2 排除 DPR1 已覆盖的 Save As Human 边界后 **114/114**、570 captures
 `2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。首次 18/18 因未重新
 configure 而嵌入旧 report identity，保留但不计 exact-source PASS。
 
+### Classic File > Exit workflow — bounded v1（2026-10-22）
+
+产品 source `aaf9a858670abbeeff369230f0b2e84b8022f2a8` 将官方 File 菜单 order 34 的 `.uno:Quit`
+接到应用拥有的 `root.close()` 生命周期；该 UNO 只保留官方 identity，不进入 generic command dispatch。
+已有 `onClosing` guard 继续统一处理 clean、dirty 与 readonly：dirty Exit 显示 Save / Discard / Cancel，
+只有保存确认或明确 Discard 才允许窗口关闭；Cancel 保持 document epoch、dirty、Undo/Redo 与源文件字节。
+无文档时 Exit 仍 enabled，这与 document-owned Close 的 disabled 状态分离。
+
+实际 QML 已覆盖 menu mouse、Return、focus 与 Accessible name/enabled；无文档 keyboard Exit、dirty
+mouse Cancel、dirty keyboard Save 后关闭、readonly 直接关闭及字节不变均通过。DesignSafety **9/9**，
+Shared Core Smoke **11/11**；完整注册 CTest **33/34**，DPR2 Design Lab **183/184**，两者唯一失败均为
+长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，Exit 本身及相邻 File menu 路径通过。
+DPR2 stdout 保留既有 `DelegateModel::cancel` 与 engine-destruction incubation warning，不声明
+warning-free。关键 ignored evidence 位于 `.local/exit-feature-20261022/`。
+
 ### Special Character typed insertion — bounded v1（2026-10-16）
 
 产品 source `7ae835e50d367b4eb85fc6a6867ab025c0484318` 按固定 25.8.3.2 资源保留两种官方身份：

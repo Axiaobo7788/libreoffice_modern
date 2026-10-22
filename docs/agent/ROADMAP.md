@@ -22,7 +22,7 @@ flowchart TD
     Clipboard["DONE: rich Paste + Paste Unformatted common clipboard bounded v1 / advanced formats PARTIAL"]
     FormatTransfer["DONE: Clone Formatting one-shot bounded v1 / persistent and advanced contexts DEFERRED"]
     ContentImport["DONE: Text from File bounded ODT import v1 / advanced formats PARTIAL"]
-    Lifecycle["IN PROGRESS: New + Classic Close bounded v1 DONE / Reload + Print PARKED"]
+    Lifecycle["IN PROGRESS: New + Classic Close + application Exit bounded v1 DONE / Reload + Print PARKED"]
     ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + table/selected-image Caption bounded common v1 DONE / Text Box and advanced targets PARTIAL"]
     Language["IN PROGRESS: common language + en-US automatic spellcheck, selectable spelling correction and current-word Thesaurus bounded v1 DONE / advanced proofreading and locale coverage PARTIAL"]
     TocManage["IN PROGRESS: default TOC insert + current update/edit-title/removal bounded v1 DONE / advanced index management PARTIAL"]
