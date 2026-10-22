@@ -22,7 +22,8 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 最新产品 checkpoint — Classic File > Exit bounded v1
 
-最新验证应用 source：`aaf9a858670abbeeff369230f0b2e84b8022f2a8`。状态 **VERIFIED WITH
+最新验证应用 source：`4b34a86d3ba0c0d10bf81e66571b355f9081f328`；产品提交
+`aaf9a858670abbeeff369230f0b2e84b8022f2a8`。状态 **VERIFIED WITH
 KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 File 菜单 order 34 的 `.uno:Quit` 只作为 Classic
 identity；Qt 通过 application-owned `root.close()` 进入既有窗口关闭保护，不向 LOK 猜测或发送 raw Quit。
 无文档 Exit、dirty Save/Discard/Cancel、readonly、mouse/keyboard/focus/Accessible、document epoch、
@@ -33,7 +34,9 @@ DesignSafety **9/9**、Exit 定向 Design Lab **3/3**、Shared Core Smoke **11/1
 **33/34**（2780.69s），DPR2 Design Lab **183/184**（673.51s）；唯一失败均为长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，没有重复到绿。DPR2 首次调用遗漏
 fixture environment 的无效失败已单独保留，随后按注册环境正确执行；既有 `DelegateModel::cancel` 与
-engine-destruction incubation warnings 也保留。ignored evidence：`.local/exit-feature-20261022/`。
+engine-destruction incubation warnings 也保留。最新验证记录：
+`.local/exit-feature-20261022/verification.json`；产品 diff SHA256 与强门禁 working patch SHA256 均为
+`657ab5de81fc86e146d193418e6c9f2a8ca7c86671e8d2966009bea72b43dafb`。
 
 **Active Milestone：single-document Writer lifecycle and common File workflows remains PARTIAL。** New、
 Open、Recent、Save/Save As、Save a Copy、Close 与 Exit 的 common machine paths 已有真实闭环；Reload、
@@ -49,7 +52,7 @@ deterministic teardown；不能把 receipt、Qt-only dialog 或自行断词器�
 
 ## 最新产品 checkpoint — Thesaurus bounded English current-word v1
 
-最新验证应用 source：`0468ed917c1c5069b0ac66af15609e5d71e0d0d3`；只同步测试库存与有依据的
+该 checkpoint 应用 source：`0468ed917c1c5069b0ac66af15609e5d71e0d0d3`；只同步测试库存与有依据的
 聚合 watchdog、未改变产品 deadline 的 validation maintenance HEAD：
 `94871d5cf468a70e81d45f6726da1017cfc42d20`。状态 **VERIFIED WITH KNOWN
 QUALIFICATION**。Qt 保留官方 Tools 菜单 `.uno:ThesaurusDialog` 与 Ctrl+F7 identity，
@@ -77,7 +80,7 @@ LogicHardening **75/75**（202.50s）、Foundation **27/27**（313.55s）均通�
 DPR1/DPR2 完整 Design Lab 各 **183/184**、各 **795 captures**；唯一失败均为相同 Save As 指纹。
 两份 report 的 `qmlWarnings` 为空，但 DPR2 stdout 保留四条间歇性 `DelegateModel::cancel` 与 cleanup
 14 items incubation warning，因此不声明 warning-free。代表截图位于 `.local/spelling-ui/` 与
-`.local/thesaurus-feature-20261022/exact-0468ed9/dpr2/`。最新验证记录：
+`.local/thesaurus-feature-20261022/exact-0468ed9/dpr2/`。该 checkpoint 验证记录：
 `.local/thesaurus-feature-20261022/verification.json`。
 
 **Active Milestone review：Writer proofreading becomes genuinely usable 的 common controlled-en-US v1 DONE；
