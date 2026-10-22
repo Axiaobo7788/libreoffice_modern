@@ -24,6 +24,7 @@ flowchart TD
     ContentImport["DONE: Text from File bounded ODT import v1 / advanced formats PARTIAL"]
     Lifecycle["IN PROGRESS: New + Classic Close + application Exit bounded v1 DONE / Reload + Print PARKED"]
     ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + table/selected-image Caption bounded common v1 DONE / Text Box and advanced targets PARTIAL"]
+    ContentControls["IN PROGRESS: Plain Text selected-text bounded v1 DONE / Rich Text PARKED / other variants PLANNED"]
     Language["IN PROGRESS: common language + en-US automatic spellcheck, selectable spelling correction and current-word Thesaurus bounded v1 DONE / advanced proofreading and locale coverage PARTIAL"]
     TocManage["IN PROGRESS: default TOC insert + current update/edit-title/removal bounded v1 DONE / advanced index management PARTIAL"]
     Sections["IN PROGRESS: named ordinary section insert + exact-one rename/remove bounded v1 DONE / multi-target and advanced options PARTIAL"]
@@ -74,6 +75,7 @@ flowchart TD
     Commands --> FontSlice
     Commands --> Lifecycle
     Commands --> ContentInsertion
+    Commands --> ContentControls
     Commands --> FieldMaintenance
     Commands --> SortWorkflows
     Commands --> DocumentStats
@@ -117,6 +119,7 @@ flowchart TD
     Epub --> Baseline
     Html --> Baseline
     Sections --> Baseline
+    ContentControls --> Baseline
     ViewAids --> Baseline
     ParagraphLayout --> Baseline
     Table -. next product focus .-> ImageWrap
@@ -161,7 +164,7 @@ flowchart TD
     classDef blocked fill:#fff0df,stroke:#915211,color:#412608;
     classDef planned fill:#f2f2f2,stroke:#606060,color:#202020;
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Table,ImageWrap,Find,FormatTransfer,ContentImport done;
-    class Ui,Commands,Formatting,ViewAids,ParagraphLayout,Clipboard,Language,TocManage,Sections,Lifecycle,ManualBreaks,TableManagement,TableFormatting,Image,ImageAnchor,Notes,Review,PageStructure,FieldMaintenance,Interaction,A11y,A11yCheck,Reviewer,Dev,Daily active;
+    class Ui,Commands,Formatting,ViewAids,ParagraphLayout,Clipboard,Language,TocManage,Sections,Lifecycle,ManualBreaks,TableManagement,TableFormatting,Image,ImageAnchor,Notes,Review,PageStructure,FieldMaintenance,ContentControls,Interaction,A11y,A11yCheck,Reviewer,Dev,Daily active;
     class SortWorkflows,DocumentStats,DocumentMetadata,Epub,Html done;
     class FullA11y,Runtime,Human,A11yCheck blocked;
     class Platforms,Baseline,Release,Advanced planned;
@@ -173,6 +176,7 @@ flowchart TD
 | Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；本批次 Formatting 25 图标、实际键盘/checked 语义与全回归 VERIFIED；v3 鼠标点击后正文打字缺陷已修复。同机 25.8.3.2 normal-state preflight 已量出 Modern 页面顶边 `+140/+88/-204` logical-px 差距；官方 UITest 顶层窗口不可得，菜单/六状态新采集 NOT RUN，视觉/行为仍未全面对齐 |
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；same-machine Classic qualification 以 owned X11 client、isolated profile、受控 ODT 与 exact 1280×800 client capture 形成可重复 reference/current/overlay/diff ignored bundle，并明确 pixel diff 只作诊断。Show Track Changes source 686e163 的完整 CTest18/18、DPR1/2新增场景各3/3及真实tile/readonly/helper证据见 STATE；此前失败后修正证据继续由 STATE/Git/ignored bundles 保留，不无差别提交全部截图；本次未发布远端图片 |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：source `7ae835e` 的 bounded Special Character、source `dfb2b70` 的 default protected Table of Contents 与 source `01ec7e1` 的 Formula Object 已闭合真实 selection/context、Undo/Redo、dirty、save/reopen、readonly、restart 与 DPR1/2；Formula 还闭合 active native editor 的 Close/shutdown 生命周期。source `c6bd896` 进一步闭合原生 LanguageStatus、三种 common language 与 Current/Paragraph/Default scope。source `87756ba` 闭合 Split Cells 三种普通拆分；source `0e8b81a`、`8350f1e`、`98c9ad6` 闭合 current-cell Borders、Background、Vertical Alignment。source `75886ab` / test sync `11c40e4` 闭合 current named paragraph style 的 typed Update Style；source `fb5ccf4` / test sync `0a61a16` 闭合 typed New Style；source `5409161` 又闭合真实 paragraph Styles sidebar 与 typed Delete Style 的 catalogue/history/save/readonly/helper/ODF 契约。Edit Style 缺少 public bounded action transport，Optimal/Minimal sizing 无 public mutation；Number Format、Unprotect 及 Row Split/Header Repeat 的 native Redo 丢失真实属性，均 PARKED。完整 Character Map/locale catalogue、高级 index/OLE/Math、Formatting/完整 Sidebar/输出与复杂功能未完成。Style management bounded paragraph v1 已形成，完整 manager 继续 PARTIAL |
+| ContentControls | [STATE](STATE.md) / [coverage](../ui/command-coverage.csv)：source `52c6a34` 闭合 selected ordinary body text 的 Plain Text Content Control bounded v1；native state、selection bytes/hash、epoch/context、history/save/readonly/helper 与原 Classic Form 入口已有真实证据。collapsed cursor 会留下 placeholder 且一次 Undo 不能恢复 clean cursor，故继续 disabled；Rich Text 和 Picture/Check Box/Combo Box/Drop-Down/Date/Properties variants 继续 PARKED/PLANNED，完整 Content Controls 与 Writer 仍 PARTIAL |
 | DocumentStats / A11yCheck | [STATE](STATE.md) / [Classic parity](../ui/classic-parity.md)：native page/word status source `dd3c476` 与 Word Count 产品 source `ffb2150` / validation `efd8a3a` 已闭合原生 localized status、文档/选区 snapshot、readonly、history/dirty 不变、epoch/helper 和原 Tools 入口。qualified DPR1/DPR2 各 149/149、各 692 captures、report 零 QML warning；官方 modeless live refresh/VCL parity 继续 DEFERRED。Accessibility Check fixed-source/runtime preflight 证明菜单 alias 无动作、direct deck 仅创建不可读空白 child window、online typed toggle 不发布 checked/count 且 dirty state 瞬态抖动，故 manual deck 与 automatic count 均 PARKED，未用 Qt fixture 或自行扫描器冒充 Writer 诊断 |
 | DocumentMetadata / Epub / Html | [STATE](STATE.md) / [runtime](../runtime-contract.md)：产品 source `c0c1060` 通过固定原生 Properties dialog 的 read/update/readback 契约闭合 Keywords/Description、dirty/save/reopen、readonly、helper、原 Classic 入口与中英 UI；Title/Subject/custom/full tabs 继续 PARTIAL/PARKED。source `6adbeb2` 又闭合 direct EPUB 的 non-owning identity/dirty/history、共享 portable-export type fence、readonly/stale/helper/timeout、原 Classic 入口及实际 EPUB ZIP/package 与后续 ODT oracle；source `37354bd` 进一步把官方 `Export...` 入口连接到明确的 HTML-only typed picker，并以双层 alias guard、真实中英 HTML、dirty-history conservative boundary、readonly、DPR1/2 和 strong gate 闭合 bounded v1。通用 Export dialog、高级 EPUB/HTML options、任意 reader/web fidelity 与输出 TOCTOU 继续 PARTIAL/NOT VERIFIED |
 | FontSlice / Formatting | [STATE](STATE.md)：历史字体/字号、现有样式选择、常用字符/段落格式工作流保持有界机器 VERIFIED。Font Color v1 使用官方 `.uno:Color` + 120 色 `standard.soc`；source `1f2b140` 又闭合 uniform selection/caret 的官方 `.uno:Grow/.uno:Shrink` 2 pt 步进、边界、history/save/readonly/helper 与原 Format > Text 入口，mixed 每段边界因 LOK 不可观察而 DEFERRED。UPPERCASE/lowercase source `13c6b28` 使用两条无参数官方命令，闭合 selected/current-word、Undo/Redo、dirty、save/reopen、readonly、helper restart 与原 Classic 入口。source `2e3babb` 闭合 No List、Restart Numbering、Add to List；source `75886ab`、`fb5ccf4` 与 `5409161` 让当前 observed named paragraph style 可选择、更新、新建、删除，并提供真实 paragraph Styles sidebar。Character Highlighting 的独立官方/native preflight 已证明 pinned LOK 不产生 mutation，故保持 PARKED；Default-style no-op、Edit/完整 manager、localized display mapping、其它 style families、精确 previous-list availability、Automatic/custom color、glyph fallback/RTL/保护与复杂上下文继续 Advanced/PARTIAL/PARKED；完整 Formatting/Writer/Classic 仍 PARTIAL |

@@ -19,6 +19,22 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
+### Plain Text Content Control selection workflow — bounded v1（2026-10-22）
+
+source `52c6a34258a33ece3557db66e1c67af6a0659340` 将官方 Writer 25.8.3.2
+`Form > Content Controls > Plain Text Content Control` 原位置连接到 typed
+`writer.insertPlainTextContentControl`。当前只在 ordinary writable body 的精确非空 native text
+selection 上 enabled；Session/helper 双层绑定 epoch、context generation、native state、selection
+UTF-8 bytes/SHA256 与 history，并拒绝 generic raw UNO。成功由原生 receipt、Undo `+1` / Redo `0`、
+selection 保留及独立 ODF plain-text content-control oracle 共同证明，不从 QML 文本猜测选择内容。
+
+真实插入、Undo/Redo、dirty、save/reopen、readonly、stale/late、selection invalidation 与 helper
+disconnect/crash/restart 均已覆盖；原 Classic mouse、menu keyboard、focus、Accessible 和 DPR1/DPR2
+工作流各 **3/3**，各两张受控截图且 `qmlWarnings=[]`。完整 registered CTest **33/34**；唯一失败仍是
+长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker。collapsed-cursor 原生负证据会留下
+placeholder，且一次 Undo 不能恢复 ordinary clean cursor，因此该路径继续 disabled。Rich Text 与其余
+Content Control variants 继续 **PARTIAL / PARKED / NOT RUN**，本 slice 不构成完整 Form 或 Writer 完成。
+
 ## Separator repair — 2026-10-10
 
 **VERIFIED bounded presentation repair**, commit `f4baa746ad33696e717f589df9bedc48eea0126c`;

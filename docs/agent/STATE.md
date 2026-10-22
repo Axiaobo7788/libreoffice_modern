@@ -20,9 +20,42 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Plain Text Content Control selection-only bounded v1
+
+最新验证应用 source：`52c6a34258a33ece3557db66e1c67af6a0659340`。状态 **VERIFIED WITH
+KNOWN UNRELATED FAILURE**。Qt 保留官方 Writer 25.8.3.2 `Form > Content Controls` 第二项
+`.uno:InsertPlainTextContentControl`，并只在当前可写、普通正文的精确非空 native text selection 上通过
+typed Session/engine/worker API 插入。命令不接受参数；generic raw UNO 在 session/helper 两层拒绝。
+availability 由 native command state、当前 A11y selection、epoch/context generation 及所选 UTF-8
+文字的 SHA256/byte identity 共同持有，不从可见 QML 文本或 catalogue 猜测 selection。
+
+helper 在 dispatch 前后重验同一 selection identity，并以 command receipt、精确 Undo `+1` / Redo `0`
+和 selection 保留共同确认成功。真实 selection insertion、Undo/Redo、dirty、save/reopen、readonly、
+selection invalidation、stale/late result、helper disconnect/crash/restart 均通过；独立 ODF oracle 验证唯一
+plain-text content control 包住原选中文字。原 Classic mouse、menu keyboard、focus 与 Accessible 入口在
+DPR1/DPR2 各 **3/3**，各两张受控截图，report `qmlWarnings=[]`。exact-source backend **4/4**、完整
+writer-formatting **PASS**、Shared Core Smoke candidate **11/11**；完整 registered CTest **33/34**
+（2667.84s），唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，未重试到绿。
+隔离 GUI strong gate 记录宿主 Fcitx service/PID/current IM 前后不变。最新验证记录：
+`.local/plain-text-content-control-feature-20261022/verification.json`（SHA256
+`f6c3de8ddd7c5db364a15748f2ec053b4177516ac76d656128a463e305e008d9`）。
+
+collapsed-cursor 实验会创建 placeholder，且一次 Undo 不能恢复普通 clean cursor，因此本 v1 明确保持
+disabled；table/复杂/protected/redline/multi-range selection 与 Rich Text、Picture、Check Box、Combo Box、
+Drop-Down、Date 和 Properties 仍为 **PARTIAL / PARKED / NOT RUN**。早期缺失 runtime、错误 caret 几何和
+UI menu item 未实例化 crash 均作为 negative evidence 保留。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL）。**
+Plain Text selection-only v1 已退出，不继续用 collapsed-cursor 90→95 边界阻塞新能力。下一最高
+machine-actionable READY 是同一官方菜单 order 3 的 `.uno:InsertCheckboxContentControl` 独立
+source/runtime contract preflight：先证明 native state、ordinary cursor/selection target、真实 ODF
+mutation、Undo/Redo、dirty、readonly、save/reopen 与 teardown，再决定是否建立 typed API；不得从本次
+Plain Text handler 或命令名称推定参数和语义。Content Controls Product Batch 尚未结束，固定 Reviewer
+按 batch cadence 稍后复核，不作为逐 Feature 同步审批器。
+
 ## 最新产品 checkpoint — Classic File > Exit bounded v1
 
-最新验证应用 source：`4b34a86d3ba0c0d10bf81e66571b355f9081f328`；产品提交
+该 checkpoint 应用 source：`4b34a86d3ba0c0d10bf81e66571b355f9081f328`；产品提交
 `aaf9a858670abbeeff369230f0b2e84b8022f2a8`。状态 **VERIFIED WITH
 KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 File 菜单 order 34 的 `.uno:Quit` 只作为 Classic
 identity；Qt 通过 application-owned `root.close()` 进入既有窗口关闭保护，不向 LOK 猜测或发送 raw Quit。
@@ -34,7 +67,7 @@ DesignSafety **9/9**、Exit 定向 Design Lab **3/3**、Shared Core Smoke **11/1
 **33/34**（2780.69s），DPR2 Design Lab **183/184**（673.51s）；唯一失败均为长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，没有重复到绿。DPR2 首次调用遗漏
 fixture environment 的无效失败已单独保留，随后按注册环境正确执行；既有 `DelegateModel::cancel` 与
-engine-destruction incubation warnings 也保留。最新验证记录：
+engine-destruction incubation warnings 也保留。该 checkpoint 验证记录：
 `.local/exit-feature-20261022/verification.json`；产品 diff SHA256 与强门禁 working patch SHA256 均为
 `657ab5de81fc86e146d193418e6c9f2a8ca7c86671e8d2966009bea72b43dafb`。
 
