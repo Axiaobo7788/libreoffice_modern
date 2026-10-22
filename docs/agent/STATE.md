@@ -12,13 +12,41 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `b103402aa8abd7842ff5b653c0a95bfb71271b69` |
+| origin/main | `d75d80fca532e5e12e5355f89f89703309327b26` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Classic production shell 结构收敛
+
+验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
+官方 menubar、Standard toolbar、Formatting toolbar 开始，不再让品牌/快捷按钮栏、原型文档标签和
+Document / Design Lab / Models & scale 开发导航占用正文高度。三组原型控件没有删除；只有显式
+`--design-lab` 才启用 lab shell，因此现有 Design Lab、Appearance、Inspector 和 Modern 实验仍可从
+受支持脚本进入。命令顺序、Registry、LOKit、dirty/history/save 与官方 reference 数据均未改变。
+
+同机 25.8.3.2 诊断在 1280×800 下把受控文档页顶差距由 `+88 px` 降至 `-18 px`，恢复 **106 px**
+正文高度；水平 `+140 px` / 页宽 `-204 px` 没有变化，仍指向 ruler、collapsed Sidebar/icon strip 与
+canvas allocation 差距。像素比较只作几何诊断，Human/Reviewer 视觉验收仍 **REVIEW_PENDING**。
+固定 Reviewer 标签页 URL/标题已重新核对；Chrome extension 在连接该既有标签页时两次于 CDP
+`Emulation.setFocusEmulationEnabled` 超时，本次没有发送消息、没有创建替代对话。
+exact-source targeted UI/A11y/i18n **6/6**；registered CTest **34/35**，唯一失败是长期
+`PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。DPR1 完整 Design Lab **185/186**、
+802 captures；DPR2 首次运行还因调用遗漏受控 dictionary OXT 出现两项无效环境失败，修正环境且仅排除
+已登记 Save As 后 **185/185**、801 captures、`qmlWarnings=[]`。早期 runtime 选择失败、双 Ninja 被立即
+中止的负面执行证据和 DPR2 无效调用均保留在 ignored `.local/`。
+
+Index Entry 后继调查得到两个明确 blocker：`.uno:IndexEntryDialog` 只有当前 mark 存在时启用，但 public
+LOK 不暴露 target identity，且两种非受支持 modal event 调度都触发 SIGSEGV；
+`.uno:InsertAuthoritiesEntry` 可安全 toggle 打开/关闭 `BibliographyEntryDialog`，却只提供 raw window
+identity/bitmap surface，没有语义 control/record identity 或 typed citation API。两项均 **PARKED**，不得用
+可见文本、像素坐标、Tab 顺序或个人 bibliography profile 猜 target。**当前 Active Milestone：Classic UI
+structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一 machine-actionable READY 是在现有同机
+reference 上分解水平 geometry：先区分 ruler、collapsed Sidebar strip 与 canvas allocation，再只修复证据
+充分且不改变文档语义的低风险结构差距。
 
 ## 最近安全维护 — Fcitx host 干扰优先修正
 
@@ -57,11 +85,9 @@ accept、focus restore 与 Accessible names 均使用生产 QML。完整 writer-
 产品 candidate PASS；本次 test-isolation maintenance 没有改变 Writer semantics，未为此重复完整矩阵。
 
 当前 bounded v1 不包括 collapsed cursor、复杂/跨段/table/protected selection、entry key、apply-to-all、
-non-alphabetical/user-defined index 或完整官方 dialog parity。**当前 Active Milestone：Writer dynamic-content
-maintenance remains genuinely usable（PARTIAL / MILESTONE REVIEW_PENDING）。** 下一最高 machine-actionable
-READY 是原 `Edit > Links > Edit Index Entry` 的 `.uno:IndexEntryDialog` official/source/runtime contract
-preflight：先证明 current index-mark identity、target ownership、edit/delete history、readonly、save/reopen 与
-deterministic teardown；证据不足即 PARKED，不从可见文本猜 target。
+non-alphabetical/user-defined index 或完整官方 dialog parity。`.uno:IndexEntryDialog` 后继 preflight 已因缺少
+public current-mark identity 和受支持 modal action transport 转为 **PARKED**；两次非受支持 action scheduling
+路径的 Core SIGSEGV 继续作为负面证据保留，不能再从可见文本猜 target。
 
 最新验证记录：`.local/fcitx-priority-correction/exact-7dc729c/verification.json`（SHA256
 `e755f3648f46cad8849a8303fda7d8bea91fc1dbdf383112ce8a0926ba1b4e2f`）。完整 registered CTest、完整

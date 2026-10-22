@@ -19,6 +19,30 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
+### Production Classic shell structure（2026-10-22）
+
+source `c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2` 将普通 Writer 中三行非官方 prototype chrome
+（品牌/快捷按钮栏、文档标签、Design Lab/Models/Inspector 导航）改为显式 lab shell 所有。默认 Classic
+直接从官方 menubar、Standard 与 Formatting toolbars 开始；`--design-lab` 仍完整保留实验入口和原有测试。
+这不改变官方条目、Registry、命令状态或 Writer 文档语义。
+
+同一台机器、同一受控 ODT、1280×800/DPR1 的 geometry diagnostic 将页顶 delta 从 `+88 px` 改善到
+`-18 px`，恢复 106 px 垂直内容空间；水平 `+140 px` 和页宽 `-204 px` 未改善，明确留给 ruler、collapsed
+Sidebar strip 与 canvas allocation 后继调查。exact registered CTest **34/35**，唯一失败为已登记 Save As
+picker；DPR1 完整 **185/186** 同一失败，DPR2 正确环境且只排除该项为 **185/185**、801 captures、
+`qmlWarnings=[]`。raw pixel equality 仍不作为跨 toolkit 验收，Reviewer/Human visual acceptance 为
+**REVIEW_PENDING**。
+
+### Index Entry edit/delete and Citation preflight — PARKED（2026-10-22）
+
+官方 `.uno:IndexEntryDialog` 在 current index mark 上能打开 `IndexEntryDialog-edit`，安全 inspect/close 不改变
+dirty/history；但 public LOK 没有当前 mark identity，且两种非受支持的 modal event scheduling 实验均造成
+SIGSEGV，因此不得以可见文本猜 edit/delete target。`.uno:InsertAuthoritiesEntry` 可安全 toggle 创建/关闭
+`BibliographyEntryDialog`，native state 为 enabled 且不污染 dirty/history；public callback 只有 raw window
+title/id/size，没有 JSDIALOG control tree、bibliography record identity 或 typed insertion contract。像素坐标、
+Tab 顺序和开发者个人 bibliography database 均不是可接受实现。两项恢复条件分别是 public current-mark
+identity + supported modal action transport，以及 semantic citation controls/typed bibliography API。
+
 ### Selected-text Index Entry — bounded v1（2026-10-22）
 
 产品 source `711d660e562540d89c4ab3aac14a6f63a02a04d6` 将官方
@@ -35,8 +59,8 @@ backend workflow/crash recovery **4/4**，原 Classic 菜单 mouse/Return、Esca
 Accessible **3/3**。test-isolation 后继 source `7dc729c` 的限定 exact gate 没有改变 Writer semantics。
 
 collapsed cursor、entry key/apply-to-all、非 alphabetical/user-defined index、复杂/跨段/table/protected selection
-和完整 native dialog parity 继续 **PARTIAL / DEFERRED**。下一 READY 是 `.uno:IndexEntryDialog` 的 current-mark
-编辑/删除 contract preflight；完整 Index management、Classic 与 Writer 仍为 **PARTIAL**。
+和完整 native dialog parity 继续 **PARTIAL / DEFERRED**。`.uno:IndexEntryDialog` 后继现已按上方证据
+**PARKED**；完整 Index management、Classic 与 Writer 仍为 **PARTIAL**。
 
 ### Checkbox Content Control contract preflight — PARKED（2026-10-22）
 
