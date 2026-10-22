@@ -7,6 +7,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/indexes/IndexEntryWorkerState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
@@ -446,6 +447,13 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_sectionState = new SectionWorkerState(this);
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
+  m_indexEntryState = std::make_unique<IndexEntryWorkerState>();
+  m_indexEntryState->deadline = new QTimer(this);
+  m_indexEntryState->deadline->setSingleShot(true);
+  connect(m_indexEntryState->deadline, &QTimer::timeout, this, [this] {
+    finishIndexEntry(
+        "Index entry insertion timed out; unsaved state remains protected");
+  });
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
   m_thesaurusState = new ThesaurusWorkerState(this);
   connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
@@ -2391,6 +2399,98 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      c->engine->m_indexEntryState->intent) {
+    auto *worker = c->engine;
+    auto *state = worker->m_indexEntryState.get();
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    const auto epoch = c->epoch;
+    const auto intent = state->intent;
+    const auto fail = [worker, epoch, intent](const QString &message) {
+      QMetaObject::invokeMethod(worker, [worker, epoch, intent, message] {
+        worker->enqueue([worker, epoch, intent, message] {
+          if (worker->m_epoch == epoch &&
+              worker->m_indexEntryState->intent == intent)
+            worker->finishIndexEntry(message);
+        });
+      });
+    };
+    if (object.value("dialogid") == "IndexEntryDialog-insert" &&
+        object.value("jsontype") == "dialog" &&
+        object.value("action").toString().isEmpty() && !state->insertSent) {
+      const auto windowId = object.value("id").toVariant().toULongLong();
+      const auto entry = findDialogControl(object, "entryed", "edit");
+      const auto type = findDialogControl(object, "typecb", "listbox");
+      const auto insert = findDialogControl(object, "insert", "pushbutton");
+      const auto close = findDialogControl(object, "close", "pushbutton");
+      const bool contract = windowId && worker->m_document &&
+          LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                      sendDialogEvent) &&
+          entry.value("enabled") == true &&
+          entry.value("text").toString() == state->selectedText &&
+          type.value("enabled") == true &&
+          type.value("selectedEntries").toArray() == QJsonArray{"1"} &&
+          insert.value("enabled") == true && close.value("enabled") == true;
+      if (!contract) {
+        state->windowId = windowId;
+        fail("LibreOffice returned an unsupported Index Entry dialog contract");
+      } else {
+        state->windowId = windowId;
+        state->insertSent = true;
+        QMetaObject::invokeMethod(worker, [worker, epoch, intent, windowId] {
+          worker->enqueue([worker, epoch, intent, windowId] {
+            auto *state = worker->m_indexEntryState.get();
+            if (worker->m_epoch != epoch || state->intent != intent ||
+                state->windowId != windowId || !worker->m_document)
+              return;
+            const QByteArray click =
+                R"({"id":"insert","type":"pushbutton","cmd":"click","data":""})";
+            worker->m_document->pClass->sendDialogEvent(
+                worker->m_document.get(), windowId, click.constData());
+            QTimer::singleShot(500, worker, [worker, epoch, intent] {
+              worker->enqueue([worker, epoch, intent] {
+                auto *state = worker->m_indexEntryState.get();
+                if (worker->m_epoch != epoch || state->intent != intent ||
+                    !worker->m_document)
+                  return;
+                if (worker->historyCount(false) != state->undoBefore + 1 ||
+                    worker->historyCount(true) != 0) {
+                  worker->finishIndexEntry(
+                      "LibreOffice did not confirm Index Entry insertion; unsaved state remains protected");
+                  return;
+                }
+                state->closeSent = true;
+                worker->m_document->pClass->postUnoCommand(
+                    worker->m_document.get(), ".uno:InsertIndexesEntry",
+                    nullptr, true);
+              });
+            });
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   state->windowId) {
+      state->dialogClosed = true;
+      if (!state->finishQueued) {
+        state->finishQueued = true;
+        QTimer::singleShot(250, worker, [worker, epoch, intent] {
+          worker->enqueue([worker, epoch, intent] {
+            if (worker->m_epoch == epoch &&
+                worker->m_indexEntryState->intent == intent)
+              worker->finishIndexEntry();
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               object.value("dialogid") != "IndexEntryDialog-insert" &&
+               !state->finishQueued) {
+      fail("LibreOffice opened an unexpected dialog for Index Entry insertion");
+    }
+  }
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_tableCaptionIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3251,6 +3351,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     if (split > 0 && uno == ".uno:InsertMultiIndex")
       c->engine->m_tableOfContentsEnabled =
           bytes.mid(split + 1) == "enabled";
+    if (split > 0 && uno == ".uno:InsertIndexesEntry")
+      c->engine->m_indexEntryState->enabled =
+          bytes.mid(split + 1) == "enabled";
     if (split > 0 && uno == ".uno:InsertCaptionDialog")
       c->engine->m_tableCaptionEnabled =
           bytes.mid(split + 1) == "enabled";
@@ -3790,6 +3893,7 @@ void LibreOfficeWorker::close() {
   // The bounded TOC adapter owns an asynchronous native dialog. Close it
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
+  closeIndexEntryDialog();
   cancelTableCaptionDialog();
   cancelTableOfContentsEditDialog();
   cancelSectionRenameDialog();
@@ -4018,6 +4122,8 @@ void LibreOfficeWorker::close() {
   m_tableOfContentsParagraphBefore.clear();
   m_tableOfContentsResponseSent = m_tableOfContentsDialogClosed =
       m_tableOfContentsFinishQueued = false;
+  m_indexEntryState->reset();
+  m_indexEntryState->enabled = false;
   m_tableCaptionDeadline->stop();
   m_tableCaptionEnabled = false;
   m_tableCaptionText.clear();
@@ -4317,6 +4423,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents insertion requires the typed dialog adapter");
+    return;
+  }
+  if (uno == ".uno:InsertIndexesEntry") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Index Entry insertion requires the typed selected-text API");
     return;
   }
   if (uno == ".uno:UpdateCurIndex") {
@@ -6235,6 +6347,109 @@ void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
   emit tableOfContentsResult(epoch, intent, generation, inserted, error);
   refreshTextContext();
 }
+QString LibreOfficeWorker::indexEntryContextError(
+    const QString &selectedText, const QString &expectedText, int cursor,
+    int anchor, quint64 epoch) const {
+  if (selectedText.isEmpty() || selectedText.size() > 4096 ||
+      cursor == anchor)
+    return "Index Entry insertion requires a bounded native text selection";
+  if (!textCaseContextError(expectedText, cursor, anchor, epoch).isEmpty())
+    return "The text selection changed before Index Entry insertion; choose the action again";
+  const int begin = qMin(cursor, anchor);
+  const int end = qMax(cursor, anchor);
+  if (begin < 0 || end > expectedText.size() ||
+      expectedText.mid(begin, end - begin) != selectedText)
+    return "The selected Index Entry text changed before insertion";
+  return {};
+}
+
+void LibreOfficeWorker::insertIndexEntry(
+    const QString &selectedText, const QString &expectedText, int cursor,
+    int anchor, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Index Entry insertion rejected before mutation");
+    emit indexEntryResult(epoch, intent, contextGeneration, selectedText,
+                          false, reason);
+  };
+  auto *document = m_document.get();
+  auto *state = m_indexEntryState.get();
+  if (!document || epoch != m_epoch || !intent || !contextGeneration ||
+      !state->enabled || state->intent || !m_imageViewWritable ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+    reject("Index Entry insertion is unavailable in the current native text context");
+    return;
+  }
+  if (const auto error = indexEntryContextError(
+          selectedText, expectedText, cursor, anchor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Index Entry insertion requires observable document history");
+    return;
+  }
+  state->selectedText = selectedText;
+  state->intent = intent;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore = document->pClass->getA11yCaretPosition(document);
+  state->selectionBefore = document->pClass->getSelectionType(document);
+  state->deadline->start(15000);
+  invalidateTableTextContext();
+  document->pClass->postUnoCommand(
+      document, ".uno:InsertIndexesEntry", nullptr, true);
+}
+
+void LibreOfficeWorker::closeIndexEntryDialog() {
+  auto *state = m_indexEntryState.get();
+  if (!m_document || !state->windowId || state->dialogClosed ||
+      state->closeSent)
+    return;
+  state->closeSent = true;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:InsertIndexesEntry", nullptr, true);
+}
+
+void LibreOfficeWorker::finishIndexEntry(const QString &failure) {
+  auto *state = m_indexEntryState.get();
+  if (!state->intent)
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = state->intent;
+  const auto generation = state->contextGeneration;
+  const auto selectedText = state->selectedText;
+  QString error = failure;
+  const bool inserted = m_document && error.isEmpty() && state->insertSent &&
+      state->closeSent && state->dialogClosed && state->undoBefore >= 0 &&
+      historyCount(false) == state->undoBefore + 1 &&
+      historyCount(true) == 0;
+  if (!inserted && error.isEmpty())
+    error = "LibreOffice did not confirm Index Entry insertion; unsaved state remains protected";
+  const bool unchanged = m_document && !state->insertSent &&
+      historyCount(false) == state->undoBefore &&
+      historyCount(true) == state->redoBefore &&
+      paragraphSnapshot() == state->paragraphBefore &&
+      m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+          state->cursorBefore &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          state->selectionBefore;
+  if (!inserted && unchanged)
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice rejected Index Entry insertion without changing the document");
+  closeIndexEntryDialog();
+  state->reset();
+  emit indexEntryResult(epoch, intent, generation, selectedText, inserted,
+                        error);
+  refreshTextContext();
+}
+
 void LibreOfficeWorker::insertTableCaption(
     const QString &caption, const QString &expectedText, int cursor, int row,
     int column, int rows, int columns, quint64 contextGeneration,

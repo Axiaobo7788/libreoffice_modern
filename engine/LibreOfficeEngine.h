@@ -92,6 +92,10 @@ public:
   void insertTableOfContents(const QString &expectedText, int cursor,
                              quint64 contextGeneration, quint64 epoch,
                              quint64 intent);
+  void insertIndexEntry(const QString &selectedText,
+                        const QString &expectedText, int cursor, int anchor,
+                        quint64 contextGeneration, quint64 epoch,
+                        quint64 intent);
   void insertTableCaption(const QString &caption, const QString &expectedText,
                           int cursor, int row, int column, int rows,
                           int columns, quint64 contextGeneration,
@@ -410,6 +414,9 @@ signals:
   void tableOfContentsResult(quint64 epoch, quint64 intent,
                              quint64 contextGeneration, bool inserted,
                              QString error);
+  void indexEntryResult(quint64 epoch, quint64 intent,
+                        quint64 contextGeneration, QString selectedText,
+                        bool inserted, QString error);
   void tableCaptionResult(quint64 epoch, quint64 intent,
                           quint64 contextGeneration,
                           quint64 tableContextGeneration, QString caption,

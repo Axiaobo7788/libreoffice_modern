@@ -175,6 +175,8 @@ enum class Message : quint16 {
   ThesaurusDialogResult,
   ApplyThesaurusAlternative,
   ThesaurusAlternativeResult,
+  InsertIndexEntry,
+  IndexEntryResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

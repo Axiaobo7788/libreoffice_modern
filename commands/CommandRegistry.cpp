@@ -91,6 +91,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.insertReference", QT_TRANSLATE_NOOP("CommandLabels", "Cross-reference..."), "insertreferencefield", ".uno:InsertReferenceField", "", "Insert"},
       {"writer.insertSpecialCharacter", QT_TRANSLATE_NOOP("CommandLabels", "Special Character..."), "charmapcontrol", ".uno:InsertSymbol", "", "Insert"},
       {"writer.insertTableOfContents", QT_TRANSLATE_NOOP("CommandLabels", "Table of Contents..."), "insertmultiindex", ".uno:InsertMultiIndex", "", "Insert"},
+      {"writer.insertIndexEntry", QT_TRANSLATE_NOOP("CommandLabels", "Index Entry..."), "", ".uno:InsertIndexesEntry", "", "Insert"},
       {"writer.insertTableCaption", QT_TRANSLATE_NOOP("CommandLabels", "Caption..."), "", ".uno:InsertCaptionDialog", "", "Insert"},
       {"writer.updateTableOfContents", QT_TRANSLATE_NOOP("CommandLabels", "Update Index"), "",
        ".uno:UpdateCurIndex", "", "Tools"},
@@ -645,6 +646,16 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  if (auto *action = get("writer.insertIndexEntry")) {
+    const bool enabled = m_session->indexEntryAvailable();
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   if (auto *action = get("writer.insertTableCaption")) {
     const bool enabled = m_session->tableCaptionAvailable() ||
         m_session->imageCaptionAvailable();
@@ -963,6 +974,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertSpecialCharacterRequested();
   else if (id == "writer.insertTableOfContents")
     emit insertTableOfContentsRequested();
+  else if (id == "writer.insertIndexEntry")
+    emit insertIndexEntryRequested();
   else if (id == "writer.insertTableCaption")
     emit insertTableCaptionRequested();
   else if (id == "writer.updateTableOfContents")
@@ -1073,7 +1086,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertIndexEntry" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

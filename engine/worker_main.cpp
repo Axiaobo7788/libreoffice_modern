@@ -588,6 +588,16 @@ int main(int argc, char **argv) {
                 {"caption", caption}, {"inserted", inserted},
                 {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::indexEntryResult,
+        &app, [&](quint64 e, quint64 intent, quint64 generation,
+                  const QString &selectedText, bool inserted,
+                  const QString &error) {
+          send(lm::Message::IndexEntryResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"selectedText", selectedText}, {"inserted", inserted},
+                {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::imageCaptionResult,
         &app, [&](quint64 e, quint64 intent, quint64 graphicGeneration,
                   const QString &graphicId, const QString &caption,
@@ -1229,6 +1239,14 @@ int main(int argc, char **argv) {
                     data.value("rows").toInt(), data.value("columns").toInt(),
                     data.value("generation").toULongLong(),
                     data.value("tableGeneration").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::InsertIndexEntry:
+                worker->insertIndexEntry(
+                    data.value("selectedText").toString(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
               case Message::InsertImageCaption:

@@ -367,9 +367,31 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_bookmarkState = new BookmarkSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_indexEntryState = std::make_unique<IndexEntrySessionState>();
+  m_indexEntryState->deadline = new QTimer(this);
+  m_indexEntryState->deadline->setSingleShot(true);
   m_thesaurusState = new ThesaurusSessionState(this);
   m_hyperlinkState = new HyperlinkSessionState(this);
   m_referenceState = new ReferenceSessionState(this);
+  connect(m_indexEntryState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_indexEntryState->intent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_indexEntryState->contextGeneration;
+    const auto selected = m_indexEntryState->selectedText;
+    m_indexEntryState->intent = m_indexEntryState->contextGeneration = 0;
+    m_indexEntryState->selectedText.clear();
+    m_indexEntryState->blocked = true;
+    m_indexEntryState->error = m_error = tr(
+        "Index entry insertion timed out; reopen before retrying. Unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit indexEntryFinished(epoch, generation, selected, false,
+                            m_indexEntryState->error);
+  });
   connect(m_hyperlinkState->insertionDeadline, &QTimer::timeout, this,
           [this] {
             if (!m_hyperlinkState->insertionIntent)
@@ -1667,6 +1689,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingTableOfContentsContextGeneration = 0;
             m_tableOfContentsBlocked = true;
             m_tableOfContentsError = error;
+            const auto indexEntryIntent = m_indexEntryState->intent;
+            const auto indexEntryGeneration =
+                m_indexEntryState->contextGeneration;
+            const auto indexEntryText = m_indexEntryState->selectedText;
+            m_indexEntryState->deadline->stop();
+            m_indexEntryState->enabled = false;
+            m_indexEntryState->intent =
+                m_indexEntryState->contextGeneration = 0;
+            m_indexEntryState->selectedText.clear();
+            m_indexEntryState->blocked = true;
+            m_indexEntryState->error = error;
             const auto tableCaptionIntent = m_pendingTableCaptionIntent;
             const auto tableCaptionGeneration =
                 m_pendingTableCaptionContextGeneration;
@@ -2137,6 +2170,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (tableOfContentsIntent)
               emit tableOfContentsFinished(epoch, tableOfContentsGeneration,
                                             false, error);
+            if (indexEntryIntent)
+              emit indexEntryFinished(epoch, indexEntryGeneration,
+                                      indexEntryText, false, error);
             if (tableCaptionIntent)
               emit tableCaptionFinished(
                   epoch, tableCaptionGeneration,
@@ -4132,6 +4168,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                       caption,
                                       inserted && problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::indexEntryResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &selectedText, bool inserted,
+                 const QString &error) {
+            auto *state = m_indexEntryState.get();
+            if (epoch != m_epoch || intent != state->intent ||
+                generation != state->contextGeneration ||
+                selectedText != state->selectedText)
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((inserted && error.isEmpty()) ||
+                 (!inserted && !error.isEmpty()));
+            const QString problem = valid
+                ? error : tr("Malformed Index Entry result");
+            state->deadline->stop();
+            state->intent = state->contextGeneration = 0;
+            state->selectedText.clear();
+            state->wasDirty = state->wasConfirmedDirty =
+                state->validatedHistoryBoundary = false;
+            state->dirtyReason.clear();
+            state->error = m_error = problem;
+            state->blocked = !valid ||
+                problem.contains("timed out") ||
+                problem.contains("did not confirm") ||
+                problem.contains("unsupported");
+            if (inserted && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+            }
+            emit changed();
+            emit indexEntryFinished(epoch, generation, selectedText,
+                                    inserted && problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::imageCaptionResult, this,
           [this](quint64 epoch, quint64 intent, quint64 graphicGeneration,
                  const QString &graphicId, const QString &caption,
@@ -5737,6 +5806,7 @@ void DocumentSession::resetDocument() {
       m_pendingTableOfContentsContextGeneration = 0;
   m_tableOfContentsError.clear();
   m_tableOfContentsBlocked = false;
+  m_indexEntryState->reset();
   m_tableCaptionDeadline->stop();
   m_tableCaptionEnabled = false;
   m_pendingTableCaptionIntent = m_pendingTableCaptionContextGeneration =
@@ -6754,6 +6824,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:InsertPlainTextContentControl") {
     m_error = tr(
         "Use the typed Plain Text Content Control API with a current text selection");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:InsertIndexesEntry") {
+    m_indexEntryState->error = m_error = tr(
+        "Use the typed Index Entry API with a current text selection");
     emit changed();
     return;
   }
@@ -9477,6 +9553,79 @@ bool DocumentSession::insertTableOfContents(
       });
   return true;
 }
+bool DocumentSession::insertIndexEntry(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  auto *state = m_indexEntryState.get();
+  const auto reject = [&](const QString &reason) {
+    state->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  const auto selected = currentTextSelection();
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      selected.isEmpty() || selected.size() > 4096 || !indexEntryAvailable())
+    return reject(tr(
+        "Index Entry insertion requires the current writable text selection"));
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->validatedHistoryBoundary = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  state->contextGeneration = generation;
+  state->selectedText = selected;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != state->intent || selected != currentTextSelection() ||
+      !m_ready || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || !state->enabled) {
+    if (epoch == m_epoch && intent == state->intent) {
+      m_unconfirmedEdits.remove(intent);
+      const bool wasDirty = state->wasDirty;
+      const bool wasConfirmedDirty = state->wasConfirmedDirty;
+      const bool validated = state->validatedHistoryBoundary;
+      const auto dirtyReason = state->dirtyReason;
+      state->intent = state->contextGeneration = 0;
+      state->selectedText.clear();
+      state->wasDirty = state->wasConfirmedDirty =
+          state->validatedHistoryBoundary = false;
+      state->dirtyReason.clear();
+      m_confirmedDirty = wasConfirmedDirty;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary = validated;
+      m_dirtyReason = dirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      state->error = m_error = tr(
+          "The text selection changed before Index Entry insertion was sent");
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, selected, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->insertIndexEntry(selected, context, cursor, anchor,
+                                   generation, epoch, intent);
+      });
+  return true;
+}
+
 bool DocumentSession::insertTableCaption(
     const QString &caption, quint64 expectedEpoch,
     quint64 expectedContextGeneration,
@@ -11554,6 +11703,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertIndexesEntry") { m_indexEntryState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertCaptionDialog") { m_tableCaptionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

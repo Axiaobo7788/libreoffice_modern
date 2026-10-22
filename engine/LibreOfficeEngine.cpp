@@ -1460,6 +1460,24 @@ void LibreOfficeEngine::insertTableCaption(
         {"tableGeneration", QVariant::fromValue(tableContextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::insertIndexEntry(
+    const QString &selectedText, const QString &expectedText, int cursor,
+    int anchor, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Index Entry insertion rejected before mutation: stale document");
+    emit indexEntryResult(epoch, intent, contextGeneration, selectedText,
+                          false,
+                          "The document changed before Index Entry insertion");
+    return;
+  }
+  send(Message::InsertIndexEntry,
+       {{"selectedText", selectedText}, {"text", expectedText},
+        {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::insertImageCaption(
     const QString &caption, const QString &graphicId,
     quint64 graphicGeneration, quint64 epoch, quint64 intent) {
@@ -2337,6 +2355,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(),
         p.value("tableGeneration").toULongLong(),
         p.value("caption").toString(), p.value("inserted").toBool(),
+        p.value("error").toString());
+    break;
+  case Message::IndexEntryResult:
+    emit indexEntryResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(),
+        p.value("selectedText").toString(), p.value("inserted").toBool(),
         p.value("error").toString());
     break;
   case Message::ImageCaptionResult:

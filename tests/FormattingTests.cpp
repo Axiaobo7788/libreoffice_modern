@@ -1480,6 +1480,132 @@ private slots:
     QVERIFY(!session->plainTextContentControlAvailable());
 #endif
   }
+  void indexEntryWorkflow() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+Home.
+    auto *action = commands->get("writer.insertIndexEntry");
+    QVERIFY(action && action->uno == ".uno:InsertIndexesEntry" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_COMPARE(states.value(action->uno), QString("enabled"));
+    QVERIFY(!session->indexEntryAvailable() && !action->enabled);
+    const auto baseline = work.path() + "/index-entry-baseline.odt";
+    QVERIFY(QFile::copy(owned, baseline));
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    session->command(action->uno);
+    QVERIFY(session->error().contains("typed Index Entry API"));
+    QVERIFY(!session->dirty() && results.isEmpty());
+
+    for (int i = 0; i < 5; ++i) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      session->key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
+    }
+    barrier();
+    QTRY_COMPARE(session->selectedText(), QString("Alpha"));
+    QTRY_VERIFY(session->indexEntryAvailable() && action->enabled);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->insertIndexEntry(epoch - 1, generation));
+    QVERIFY(!session->insertIndexEntry(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::indexEntryFinished);
+    QSignalSpy requested(commands.get(),
+                         &lm::CommandRegistry::insertIndexEntryRequested);
+    QVERIFY(commands->trigger(action->id));
+    QCOMPARE(requested.size(), 1);
+    QVERIFY(session->insertIndexEntry(epoch, generation));
+    QVERIFY(!session->insertIndexEntry(epoch, generation));
+    QVERIFY(session->indexEntryPending() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(finished.last()[2].toString(), QString("Alpha"));
+    QVERIFY(finished.last()[4].toString().isEmpty());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase, QString *snapshot) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      *snapshot = work.path() + "/index-entry-" + phase + ".odt";
+      QVERIFY(QFile::copy(owned, *snapshot));
+    };
+    QString applied;
+    savePhase("applied", &applied);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QString undone;
+    savePhase("undo", &undone);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QString redone;
+    savePhase("redo", &redone);
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty());
+    const auto reopened = work.path() + "/index-entry-reopened.odt";
+    QVERIFY(QFile::copy(owned, reopened));
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_index_entry.py"),
+                  baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = work.path() + "/index-entry-readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", reopened, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    QTRY_COMPARE(states.value(action->uno), QString("disabled"));
+    QVERIFY(!session->indexEntryAvailable() && !action->enabled);
+    QVERIFY(!session->insertIndexEntry(session->documentEpoch(),
+                                       session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+  }
+
+  void indexEntryCrashRecovery() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000);
+    for (int i = 0; i < 5; ++i) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      session->key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
+    }
+    barrier();
+    QTRY_VERIFY(session->indexEntryAvailable());
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::indexEntryFinished);
+    QVERIFY(session->insertIndexEntry(session->documentEpoch(),
+                                      session->textContextGeneration()));
+    QVERIFY(session->indexEntryPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->indexEntryAvailable());
+#endif
+  }
   void pageNumberFieldWorkflow() {
     open("mixed script formatting.odt"); key(1029 | 0x2000); // Ctrl+Home.
     const auto source = owned;

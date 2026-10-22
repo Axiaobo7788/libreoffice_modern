@@ -3492,6 +3492,125 @@ private slots:
     QVERIFY(finished.last()[2].toBool());
     QTRY_VERIFY(document->hasActiveFocus());
   }
+  void classicIndexEntryWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI index entry source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-index-entry-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("indexEntryDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    for (int i = 0; i < 5; ++i)
+      QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    auto *action = commands->get("writer.insertIndexEntry");
+    QTRY_VERIFY(action && action->enabled && session->indexEntryAvailable());
+    QTRY_COMPARE(session->selectedText(), QString("Alpha"));
+
+    const auto openEntry = [&](QQuickItem *&entry) {
+      entry = nullptr;
+      if (auto *top = findItem("classic-menu-3"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        auto *insert = findItem("classic-menu-entry-.uno:InsertMenu");
+        QVERIFY(insert && insert->isVisible());
+        pressRenderedButton(insert);
+      }
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      QQuickItem *indexes = nullptr;
+      for (int i = 0; i < list->property("count").toInt() && !indexes; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() ==
+                             "classic-menu-entry-.uno:IndexesMenu")
+          indexes = candidate;
+      }
+      QVERIFY(indexes && indexes->isEnabled());
+      list->forceActiveFocus();
+      QTRY_VERIFY(list->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_VERIFY(((entry = findItem(
+                        "classic-menu-entry-writer.insertIndexEntry")) ||
+                   (entry = findItem(
+                        "classic-menu-entry-.uno:InsertIndexesEntry"))) &&
+                  entry->isVisible());
+      QCOMPARE(entry->objectName(),
+               QString("classic-menu-entry-writer.insertIndexEntry"));
+      for (int i = 0; i < list->property("count").toInt(); ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        if (list->property("currentItem").value<QQuickItem *>() == entry)
+          break;
+      }
+      QCOMPARE(list->property("currentItem").value<QQuickItem *>(), entry);
+    };
+
+    QQuickItem *entry = nullptr;
+    openEntry(entry);
+    QVERIFY(entry);
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             QString("Insert Index Entry"));
+    pressRenderedButton(entry);
+    auto *dialog = window->findChild<QObject *>("indexEntryDialog");
+    auto *accept = findItem("indexEntryAccept");
+    auto *cancel = findItem("indexEntryCancel");
+    QVERIFY(dialog && accept && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                accept->hasActiveFocus());
+    QCOMPARE(dialog->property("requestText").toString(), QString("Alpha"));
+    auto *acceptAccessible = QAccessible::queryAccessibleInterface(accept);
+    QVERIFY(acceptAccessible && acceptAccessible->state().focused &&
+            !acceptAccessible->state().disabled);
+    QCOMPARE(acceptAccessible->text(QAccessible::Name),
+             QString("Insert Alphabetical Index entry"));
+    capture("classic-index-entry-cancel");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    openEntry(entry);
+    QVERIFY(entry);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                accept->hasActiveFocus());
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::indexEntryFinished);
+    capture("classic-index-entry-ready");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-index-entry-applied");
+  }
   void classicPageNumberFieldWorkflow() {
     configure(0,1,false,false,"en"); window->resize(1440,900);
     window->setProperty("designMode",false); window->setProperty("scaleMode",false);

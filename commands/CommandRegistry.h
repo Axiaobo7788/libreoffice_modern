@@ -78,6 +78,7 @@ signals:
   void insertReferenceRequested();
   void insertSpecialCharacterRequested();
   void insertTableOfContentsRequested();
+  void insertIndexEntryRequested();
   void insertTableCaptionRequested();
   void editTableOfContentsRequested();
   void insertCommentRequested();

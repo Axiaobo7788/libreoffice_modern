@@ -3,6 +3,7 @@
 #include "writer/bookmarks/BookmarkSessionState.h"
 #include "writer/sections/SectionSessionState.h"
 #include "writer/formatting/ParagraphIndentSessionState.h"
+#include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
 #include "writer/proofreading/ThesaurusSessionState.h"
@@ -12,6 +13,7 @@
 #include <QSet>
 #include <QThread>
 #include <QUrl>
+#include <memory>
 class LogicHardeningTests;
 class QTimer;
 namespace lm {
@@ -38,6 +40,10 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool textCasePending READ textCasePending NOTIFY changed)
   Q_PROPERTY(QString textCaseError READ textCaseError NOTIFY changed)
   Q_PROPERTY(bool plainTextContentControlAvailable READ plainTextContentControlAvailable NOTIFY changed)
+  Q_PROPERTY(bool indexEntryAvailable READ indexEntryAvailable NOTIFY changed)
+  Q_PROPERTY(bool indexEntryPending READ indexEntryPending NOTIFY changed)
+  Q_PROPERTY(QString indexEntryError READ indexEntryError NOTIFY changed)
+  Q_PROPERTY(QString selectedText READ selectedText NOTIFY changed)
   Q_PROPERTY(QString languageStatus READ languageStatus NOTIFY changed)
   Q_PROPERTY(bool languageSelectionAvailable READ languageSelectionAvailable NOTIFY changed)
   Q_PROPERTY(bool languageSelectionPending READ languageSelectionPending NOTIFY changed)
@@ -635,6 +641,8 @@ public:
       quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool insertIndexEntry(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateFields(quint64 expectedEpoch);
@@ -732,6 +740,16 @@ public:
            textMutationContextAvailable() && textSelectionValid() &&
            m_nativeTextSelectionActive && !m_tableContextValid;
   }
+  bool indexEntryAvailable() const {
+    return m_indexEntryState->enabled && !m_indexEntryState->blocked &&
+        !indexEntryPending() && textMutationContextAvailable() &&
+        textSelectionValid() && m_nativeTextSelectionActive &&
+        !m_tableContextValid && currentTextSelection().size() > 0 &&
+        currentTextSelection().size() <= 4096;
+  }
+  bool indexEntryPending() const { return m_indexEntryState->intent != 0; }
+  QString indexEntryError() const { return m_indexEntryState->error; }
+  QString selectedText() const { return currentTextSelection(); }
   bool bookmarkInsertionAvailable() const {
     return m_bookmarkState->enabled && !m_bookmarkState->insertionPending &&
            !m_bookmarkState->insertionBlocked &&
@@ -989,7 +1007,7 @@ public:
         tableOfContentsPending() ||
         tableOfContentsUpdatePending() || fieldsUpdatePending() ||
         tableOfContentsRemovalPending() || tableOfContentsEditPending() ||
-        tableCaptionPending() ||
+        tableCaptionPending() || indexEntryPending() ||
         sectionRenamePending() ||
         sectionRemovalPending() ||
         formulaObjectPending() || documentInsertionPending() ||
@@ -1376,6 +1394,8 @@ signals:
                                 bool inserted, QString error);
   void tableOfContentsFinished(quint64 epoch, quint64 contextGeneration,
                                bool inserted, QString error);
+  void indexEntryFinished(quint64 epoch, quint64 contextGeneration,
+                          QString selectedText, bool inserted, QString error);
   void tableOfContentsUpdateFinished(quint64 epoch,
                                      quint64 contextGeneration,
                                      bool updated, QString error);
@@ -1479,6 +1499,7 @@ private:
   QString m_tableOfContentsError;
   bool m_tableOfContentsBlocked = false;
   QTimer *m_tableOfContentsDeadline = nullptr;
+  std::unique_ptr<IndexEntrySessionState> m_indexEntryState;
   bool m_tableOfContentsUpdateEnabled = false;
   quint64 m_pendingTableOfContentsUpdateIntent = 0;
   quint64 m_pendingTableOfContentsUpdateContextGeneration = 0;
