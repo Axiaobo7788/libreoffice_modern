@@ -54,25 +54,29 @@ structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一 machine-
 Sidebar source 与已归一化的 `-30.8` logical-pixel center offset，调查并实现默认折叠 icon strip 的最小
 Classic 结构；ruler 与 canvas allocation 继续分开取证，不改变文档 zoom 或语义。
 
-## 最近安全维护 — Fcitx host 干扰优先修正
+## 最近安全维护 — Fcitx host 干扰与 private offscreen 边界
 
-**MACHINE ISOLATION VERIFIED / HUMAN CONCURRENT HOST INPUT NOT RETESTED。** 实现 source
-`7dc729ccf526d8f60b0b0fddd245a3bce5367ba3` 把 ordinary Wayland suites 改为默认
-`gui-only`：只创建 test-owned D-Bus、KWin socket、XDG/HOME 与 LibreOffice profile，不启动
-Fcitx、不设置 IM selector，并监测 private bus 上任何 transient Fcitx owner。只有
-`architecture-native-fcitx-isolated` 显式使用 `with-fcitx`，且从 clean allowlist environment
-在 compositor socket ready 后启动最小 daemon。launcher 还验证 owned process/socket peer、PID/start/UID/
-executable/run token，并只清理 manifest-owned process；`pkill` / `killall` 仍禁止。
+**PRIVATE OFFSCREEN HARNESS VERIFIED / QT GUI RETEST NOT RUN / HUMAN CONCURRENT HOST INPUT
+FAILED AND NOT RETESTED。** 2026-10-22 Human 在完整 Design Lab offscreen suite 执行期间报告宿主
+Fcitx 持续被抢占；该 run 已立即终止，未完成门禁不能计作 PASS。重新审计确认此前只隔离了 Wayland
+注册项，`design-lab`、formatting、logic、render、synthetic IME 等 QGui suite 仍直接继承宿主
+`DBUS_SESSION_BUS_ADDRESS` 与 IM selector。`QT_QPA_PLATFORM=offscreen` 只选择平台插件，不能证明不连接
+宿主 Fcitx；因此旧的“private offscreen”状态和由这些直接运行得出的 host-safety claim 已作废。
 
-exact-source build PASS；isolation CTest **6/6**，launcher unit **6/6**，planner **14/14**，handoff unit
-**76/76**，privacy **229/229**。native run `20261022-172312-ecf9d18bd4` 真实完成
-pinyin/preedit/candidate/commit/cancel/table/save-reopen/private-state restore；GUI-only run
-`20261022-172340-8932e4e06b` 没有启动或观察到 Fcitx。两个 run 均保持 host service identity，
-没有 host-runtime/foreign Fcitx peer、broad cleanup 或残留 owned process。宿主 CurrentInputMethod 在 no-launcher
-采样和本次执行中都可随 Human 正常操作变化，因此只记录 timeline，不作为因果失败或 PASS。2026-10-22
-Human 已复现旧 broad launcher 造成的运行期干扰；在新的 bounded concurrent diagnostic 由 Human 重测前，
-**HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**。root cause 不能事后唯一归因，但旧设计
-确认让所有 suite 启动 Fcitx、继承过宽 host env，并在 compositor ready 前启动 daemon；三条暴露面均已删除。
+安全修复 source `d9c2ae875f9a1015be6d7a54192e518331a48edf` 给同一 launcher 增加
+`--offscreen`：创建 test-owned bus、XDG/HOME、LibreOffice profile 和 evidence root，不启动 KWin 或
+Fcitx、不继承 DISPLAY/WAYLAND/IM/session 变量、也不观察宿主 bus；private bus 上出现 transient Fcitx
+owner 或 child 连接 host-runtime/foreign Fcitx socket 都会失败。十个原直接 QGui/offscreen CTest 入口、
+Design Lab/validation 脚本、Shared Core Smoke 与 validation planner 已转入 owned launcher；marker-only
+smoke 也会 fail closed。实际非 Qt isolation probe **PASS**：manifest bus PID/start/config、private socket、
+owned paths、Fcitx absence 与 cleanup 全部通过，compositor/Fcitx 均为 null；生成 CTest 中直接
+`QT_QPA_PLATFORM=offscreen` 注册数为 **0**。launcher unit **10/10**、planner **14/14**、handoff
+**76/76**、publisher **9/9**、privacy **233/233**、静态 recovery VERIFIED。
+
+为保护 Human 正在使用的桌面，本 checkpoint 没有启动任何 Qt GUI/LOKit/native Fcitx case；实际 Qt
+offscreen、Wayland 与 native Fcitx integration 均 **NOT RUN**。此前 source `7dc729c` 的 private native
+Fcitx 功能证据继续保留，但不能覆盖本次 Human failure。`HOST ZERO INTERFERENCE` 继续
+**NOT VERIFIED / HUMAN REPRODUCED FAILURE**；只有 Human 明确选择的后续并发诊断才能改变该状态。
 
 ## 上一产品 checkpoint — selected-text Index Entry bounded v1
 
