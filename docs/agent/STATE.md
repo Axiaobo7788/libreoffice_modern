@@ -22,7 +22,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 ## 最新产品 checkpoint — Classic production shell 结构收敛
 
-验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
+最新验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
 官方 menubar、Standard toolbar、Formatting toolbar 开始，不再让品牌/快捷按钮栏、原型文档标签和
 Document / Design Lab / Models & scale 开发导航占用正文高度。三组原型控件没有删除；只有显式
 `--design-lab` 才启用 lab shell，因此现有 Design Lab、Appearance、Inspector 和 Modern 实验仍可从
@@ -33,6 +33,7 @@ Document / Design Lab / Models & scale 开发导航占用正文高度。三组�
 canvas allocation 差距。像素比较只作几何诊断，Human/Reviewer 视觉验收仍 **REVIEW_PENDING**。
 固定 Reviewer 标签页 URL/标题已重新核对；Chrome extension 在连接该既有标签页时两次于 CDP
 `Emulation.setFocusEmulationEnabled` 超时，本次没有发送消息、没有创建替代对话。
+最新验证记录：`.local/classic-shell-feature-20261022/verification.json`。
 exact-source targeted UI/A11y/i18n **6/6**；registered CTest **34/35**，唯一失败是长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。DPR1 完整 Design Lab **185/186**、
 802 captures；DPR2 首次运行还因调用遗漏受控 dictionary OXT 出现两项无效环境失败，修正环境且仅排除
@@ -68,9 +69,9 @@ Human 已复现旧 broad launcher 造成的运行期干扰；在新的 bounded c
 **HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**。root cause 不能事后唯一归因，但旧设计
 确认让所有 suite 启动 Fcitx、继承过宽 host env，并在 compositor ready 前启动 daemon；三条暴露面均已删除。
 
-## 最新产品 checkpoint — selected-text Index Entry bounded v1
+## 上一产品 checkpoint — selected-text Index Entry bounded v1
 
-最新验证应用 source：`7dc729ccf526d8f60b0b0fddd245a3bce5367ba3`；产品实现提交为
+历史验证应用 source：`7dc729ccf526d8f60b0b0fddd245a3bce5367ba3`；产品实现提交为
 `711d660e562540d89c4ab3aac14a6f63a02a04d6`。官方 Writer 25.8.3.2
 `Insert > Table of Contents and Index > Index Entry...` 的 `.uno:InsertIndexesEntry` 现在只在 current writable
 ordinary-body 非空 native text selection 上通过 typed API 使用。Session/helper 双层绑定 document epoch、
@@ -89,7 +90,7 @@ non-alphabetical/user-defined index 或完整官方 dialog parity。`.uno:IndexE
 public current-mark identity 和受支持 modal action transport 转为 **PARKED**；两次非受支持 action scheduling
 路径的 Core SIGSEGV 继续作为负面证据保留，不能再从可见文本猜 target。
 
-最新验证记录：`.local/fcitx-priority-correction/exact-7dc729c/verification.json`（SHA256
+历史验证记录：`.local/fcitx-priority-correction/exact-7dc729c/verification.json`（SHA256
 `e755f3648f46cad8849a8303fda7d8bea91fc1dbdf383112ce8a0926ba1b4e2f`）。完整 registered CTest、完整
 DPR1/DPR2 与 Human concurrent host input 本 checkpoint **NOT RUN**；该限定不被 targeted PASS 扩大。
 
