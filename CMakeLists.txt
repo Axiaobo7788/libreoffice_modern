@@ -85,30 +85,34 @@ if(BUILD_TESTING)
  qt_add_executable(design-safety-tests tests/DesignSafetyTests.cpp)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
- add_test(NAME design-lab COMMAND design-lab-tests -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
+ set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
+ set(LM_ISOLATED_GUI_LAUNCHER_BASE ${Python3_EXECUTABLE}
+   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
+   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui")
+ set(LM_OFFSCREEN_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --offscreen)
+ set(LM_GUI_ONLY_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --gui-only)
+ set(LM_FCITX_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --with-fcitx)
+ add_test(NAME design-lab COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 720 -- $<TARGET_FILE:design-lab-tests>
+   -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
 # The complete UI suite now has 184 results; the previous 182-result suite
 # measured 551.67s standalone.
 # Concurrent strong-gate scheduling exhausted 600s while the suite was still
 # advancing. Product request deadlines stay intact; this watchdog covers only
 # the aggregate registered process and keeps equivalent concurrency headroom.
-set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documents ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documents ENVIRONMENT "LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
- set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
- set(LM_ISOLATED_GUI_LAUNCHER_BASE ${Python3_EXECUTABLE}
-   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
-   --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui")
- set(LM_GUI_ONLY_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --gui-only)
- set(LM_FCITX_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --with-fcitx)
  add_test(NAME validation-fixtures COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-fixtures.py" "${LM_TEST_ROOT}/fixtures")
  set_tests_properties(validation-fixtures PROPERTIES FIXTURES_SETUP documents)
  add_test(NAME ui-evidence-publisher COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/test-evidence-publisher.py")
  add_test(NAME source-privacy COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/agent/check-source-privacy.py")
  add_test(NAME runtime-manifest-safety COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/runtime/test-runtime-tool.py")
- add_test(NAME spelling-safety COMMAND spelling-tests spellingSafety dictionaryUnavailableIsFailClosed
+ add_test(NAME spelling-safety COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 60 -- $<TARGET_FILE:spelling-tests> spellingSafety dictionaryUnavailableIsFailClosed
    -o "${LM_TEST_ROOT}/spelling-safety.txt,txt")
  set_tests_properties(spelling-safety PROPERTIES TIMEOUT 90 FIXTURES_REQUIRED documents
-   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt"
    LABELS "CAN_PARALLEL;offscreen-private")
  set(LM_TEST_DICTIONARY_EXTENSION "" CACHE FILEPATH
    "Pinned LibreOffice English dictionary OXT for the native spelling gate")
@@ -119,17 +123,19 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
   set_property(TEST design-lab APPEND PROPERTY ENVIRONMENT
     "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
     "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
-  add_test(NAME spelling-native COMMAND spelling-tests spellOnlineWorkflow
+  add_test(NAME spelling-native COMMAND ${LM_OFFSCREEN_LAUNCHER}
+    --timeout 230 -- $<TARGET_FILE:spelling-tests> spellOnlineWorkflow
     spellingDialogWorkflow thesaurusWorkflow
      -o "${LM_TEST_ROOT}/spelling-native.txt,txt")
    set_tests_properties(spelling-native PROPERTIES TIMEOUT 260 FIXTURES_REQUIRED documents
-     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-  add_test(NAME spelling-ui-native COMMAND design-lab-tests
+     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
+  add_test(NAME spelling-ui-native COMMAND ${LM_OFFSCREEN_LAUNCHER}
+    --timeout 230 -- $<TARGET_FILE:design-lab-tests>
     classicSpellOnlineWorkflow classicSpellingDialogWorkflow
     classicThesaurusWorkflow
      -o "${LM_TEST_ROOT}/spelling-ui-native.txt,txt")
    set_tests_properties(spelling-ui-native PROPERTIES TIMEOUT 260 FIXTURES_REQUIRED documents
-     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/spelling-ui;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+     ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION};LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/spelling-ui"
      LABELS "offscreen-private")
  endif()
  add_test(NAME gui-isolation-safety COMMAND gui-isolation-tests -o "${LM_TEST_ROOT}/gui-isolation-safety.txt,txt")
@@ -137,6 +143,11 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
  add_test(NAME gui-isolation-launcher-safety COMMAND ${Python3_EXECUTABLE}
    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/test-isolated-gui-launcher.py")
  set_tests_properties(gui-isolation-launcher-safety PROPERTIES TIMEOUT 20
+   LABELS "ime-safety;offscreen-private")
+ add_test(NAME offscreen-isolation-safety COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 15 -- ${Python3_EXECUTABLE}
+   "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/check-private-offscreen-environment.py")
+ set_tests_properties(offscreen-isolation-safety PROPERTIES TIMEOUT 30
    LABELS "ime-safety;offscreen-private")
  # Ordinary Wayland GUI suites own a private desktop but do not start Fcitx.
  # Only the explicit native suite below may use the Fcitx launcher mode.
@@ -191,25 +202,30 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documen
  add_test(NAME table-text-to-table COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 300 -- $<TARGET_FILE:table-tests> textToTableWorkflow -o "${LM_TEST_ROOT}/table-text-to-table.txt,txt")
  set_tests_properties(table-text-to-table PROPERTIES TIMEOUT 330 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
- add_test(NAME render-hardening COMMAND render-hardening-tests -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
- set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
- add_test(NAME logic-hardening COMMAND logic-hardening-tests -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
+ add_test(NAME render-hardening COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 150 -- $<TARGET_FILE:render-hardening-tests> -o "${LM_TEST_ROOT}/render-hardening.txt,txt")
+ set_tests_properties(render-hardening PROPERTIES TIMEOUT 180 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME logic-hardening COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 270 -- $<TARGET_FILE:logic-hardening-tests> -o "${LM_TEST_ROOT}/logic-hardening.txt,txt")
  # The exact-source suite completed 75/75 cases in 201.747s. This aggregate
  # watchdog retains scheduling headroom without changing request-level timeouts.
- set_tests_properties(logic-hardening PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
- add_test(NAME writer-formatting COMMAND formatting-tests -o "${LM_TEST_ROOT}/formatting.txt,txt")
+ set_tests_properties(logic-hardening PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME writer-formatting COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 2370 -- $<TARGET_FILE:formatting-tests> -o "${LM_TEST_ROOT}/formatting.txt,txt")
 # Full native formatting workflows include persisted formatting, navigation,
 # revision decisions and separate crash-recovery lifecycles. The 152-case suite
 # reached the former 1200s watchdog after 113 passing cases while still making
 # progress, then passed standalone in 1696.435s. Individual request deadlines
 # remain unchanged; 2400s covers only the registered aggregate process and
 # retains scheduling headroom when the strong gate runs other private suites.
-set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
- add_test(NAME design-safety COMMAND design-safety-tests -o "${LM_TEST_ROOT}/design-safety.txt,txt")
- set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
- add_test(NAME foundation-input COMMAND input-tests -o "${LM_TEST_ROOT}/input.txt,txt")
+set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME design-safety COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 90 -- $<TARGET_FILE:design-safety-tests> -o "${LM_TEST_ROOT}/design-safety.txt,txt")
+ set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME foundation-input COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 90 -- $<TARGET_FILE:input-tests> -o "${LM_TEST_ROOT}/input.txt,txt")
  set_tests_properties(foundation-input PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
-   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt"
    LABELS "ime-synthetic;CAN_PARALLEL;offscreen-private")
  add_test(NAME foundation-accessibility COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 120 -- $<TARGET_FILE:accessibility-tests> -o "${LM_TEST_ROOT}/accessibility.txt,txt")
@@ -219,17 +235,21 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  set_tests_properties(recent-documents PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
  add_test(NAME writer-domain-state COMMAND writer-domain-state-tests -o "${LM_TEST_ROOT}/writer-domain-state.txt,txt")
  set_tests_properties(writer-domain-state PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
- add_test(NAME writer-link-domain COMMAND writer-link-domain-tests -o "${LM_TEST_ROOT}/writer-link-domain.txt,txt")
+ add_test(NAME writer-link-domain COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 20 -- $<TARGET_FILE:writer-link-domain-tests> -o "${LM_TEST_ROOT}/writer-link-domain.txt,txt")
  set_tests_properties(writer-link-domain PROPERTIES TIMEOUT 30 LABELS "CAN_PARALLEL;offscreen-private")
  add_test(NAME compiled-app-smoke COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 40 -- $<TARGET_FILE:libreoffice-modern> --allow-system-runtime
    --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 70 FIXTURES_REQUIRED documents)
- add_test(NAME compiled-design-lab-smoke COMMAND libreoffice-modern --design-lab --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
- set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+ add_test(NAME compiled-design-lab-smoke COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 25 -- $<TARGET_FILE:libreoffice-modern> --design-lab
+   --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
+ set_tests_properties(compiled-design-lab-smoke PROPERTIES TIMEOUT 40)
 
- # Every registered Wayland GUI suite owns a private bus, compositor, XDG/HOME
- # tree and LibreOffice profile. Fcitx is exclusive to the native IME suite.
+ # Every registered QGui suite owns a private bus, XDG/HOME tree and
+ # LibreOffice profile. Wayland suites additionally own a compositor; Fcitx is
+ # exclusive to the native IME suite. Offscreen rendering is not isolation.
  # The lock controls test-vs-test scheduling only; it is not host isolation.
  set(LM_GUI_ONLY_TESTS architecture-runtime foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
@@ -241,8 +261,13 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  set_tests_properties(architecture-native-fcitx-isolated PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
      LABELS "MUST_SERIAL;ime-native-isolated")
- set_tests_properties(design-lab render-hardening logic-hardening
-     writer-formatting design-safety compiled-design-lab-smoke PROPERTIES
+ set(LM_OFFSCREEN_GUI_TESTS design-lab spelling-safety render-hardening
+     logic-hardening writer-formatting design-safety foundation-input
+     writer-link-domain compiled-design-lab-smoke offscreen-isolation-safety)
+ if(LM_TEST_DICTIONARY_EXTENSION)
+   list(APPEND LM_OFFSCREEN_GUI_TESTS spelling-native spelling-ui-native)
+ endif()
+ set_property(TEST ${LM_OFFSCREEN_GUI_TESTS} APPEND PROPERTY
      LABELS "CAN_PARALLEL;offscreen-private")
 endif()
 

@@ -6,10 +6,10 @@ build_dir="${LM_BUILD_DIR:-$project_root/out/validation}"
 [[ "$build_dir" = /* ]] || build_dir="$project_root/$build_dir"
 if [[ ${1:-} == --test ]]; then
     shift
-    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
-    export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
     export LM_DESIGN_EVIDENCE="${LM_DESIGN_EVIDENCE:-$project_root/.local/design-lab}"
     mkdir -p "$LM_DESIGN_EVIDENCE"
-    exec "$build_dir/design-lab-tests" "$@"
+    exec python3 "$project_root/scripts/test/run-isolated-gui-tests.py" \
+        --owned-base "$project_root/.local/isolated-gui" --offscreen \
+        --timeout 720 -- "$build_dir/design-lab-tests" "$@"
 fi
 exec "$build_dir/libreoffice-modern" --design-lab "$@"

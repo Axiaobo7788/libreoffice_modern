@@ -159,7 +159,7 @@ def registered_timeout_changes(old, new):
     launcher_watchdog = re.compile(
         r'(?P<prefix>^[ \t]*add_test\([ \t]*NAME[ \t]+'
         r'(?P<target>[A-Za-z0-9_.+${}-]+)[ \t]+COMMAND[ \t]+'
-        r'\$\{(?:LM_ISOLATED_GUI_LAUNCHER|LM_GUI_ONLY_LAUNCHER|LM_FCITX_LAUNCHER)\}'
+        r'\$\{(?:LM_ISOLATED_GUI_LAUNCHER|LM_OFFSCREEN_LAUNCHER|LM_GUI_ONLY_LAUNCHER|LM_FCITX_LAUNCHER)\}'
         r'[ \t\r\n]+--timeout[ \t]+)'
         r'(?P<value>[0-9]+)'
         r'(?P<suffix>[ \t\r\n]+--[^\)]*\))'
@@ -389,15 +389,41 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-dpr2-run>',
                              f'{build_dir}/design-lab-tests'])
     else:
+        wayland_targets = {
+            'foundation-tests', 'validation-tests', 'image-tests',
+            'table-tests', 'accessibility-tests',
+        }
+        aggregate_timeouts = {
+            'design-lab-tests': 720, 'formatting-tests': 2370,
+            'logic-hardening-tests': 270, 'render-hardening-tests': 150,
+            'foundation-tests': 420, 'validation-tests': 240,
+        }
         for target, functions in sorted(required.items()):
-            commands.append([f'{build_dir}/{target}', *(functions or [])])
+            mode = '--gui-only' if target in wayland_targets else '--offscreen'
+            timeout = aggregate_timeouts.get(target, 300) if not functions else 300
+            commands.append([
+                'python3', 'scripts/test/run-isolated-gui-tests.py',
+                '--owned-base', '.local/isolated-gui', mode,
+                '--timeout', str(timeout), '--', f'{build_dir}/{target}',
+                *(functions or []),
+            ])
         if gate in (1, 2) and required:
-            commands.append(['python3', 'scripts/agent/run-core-smoke.py', '--build-dir', build_dir,
-                             '--output', '<new-owned-smoke-run>'])
+            commands.append([
+                'python3', 'scripts/test/run-isolated-gui-tests.py',
+                '--owned-base', '.local/isolated-gui', '--gui-only',
+                '--timeout', '720', '--', 'python3',
+                'scripts/agent/run-core-smoke.py', '--build-dir', build_dir,
+                '--output', '<new-owned-smoke-run>',
+            ])
         if gate == 2 and 'design-lab-tests' in required:
             functions = required['design-lab-tests'] or []
-            commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-related-dpr2-run>',
-                             f'{build_dir}/design-lab-tests', *functions])
+            commands.append([
+                'env', 'QT_SCALE_FACTOR=2',
+                'LM_DESIGN_EVIDENCE=<owned-related-dpr2-run>', 'python3',
+                'scripts/test/run-isolated-gui-tests.py', '--owned-base',
+                '.local/isolated-gui', '--offscreen', '--timeout', '720', '--',
+                f'{build_dir}/design-lab-tests', *functions,
+            ])
     fingerprint = hashlib.sha256()
     for path in sorted(paths):
         fingerprint.update(path.encode()); fingerprint.update(b'\0')

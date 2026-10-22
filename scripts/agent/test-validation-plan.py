@@ -159,11 +159,12 @@ class PlannerTests(unittest.TestCase):
         for before, after in (
             ('RESOURCE_LOCK lm_wayland_session', 'RESOURCE_LOCK other_session'),
             ('PROCESSORS 4', 'PROCESSORS 3'),
-            ('QT_QUICK_BACKEND=software', 'QT_QUICK_BACKEND=other'),
+            ('LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab',
+             'LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/other'),
             ('add_test(NAME writer-formatting',
              'add_test(NAME renamed-writer-formatting'),
-            ('add_test(NAME writer-formatting COMMAND formatting-tests',
-             'add_test(NAME writer-formatting COMMAND other-tests'),
+            ('add_test(NAME writer-formatting COMMAND ${LM_OFFSCREEN_LAUNCHER}',
+             'add_test(NAME writer-formatting COMMAND ${LM_GUI_ONLY_LAUNCHER}'),
             ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other-documents'),
         ):
             with self.subTest(semantic=before):
@@ -203,7 +204,7 @@ class PlannerTests(unittest.TestCase):
             'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
-            'gui-isolation-launcher-safety',
+            'gui-isolation-launcher-safety', 'offscreen-isolation-safety',
             'architecture-runtime', 'architecture-native-fcitx-isolated',
             'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
             'table-select', 'table-split', 'table-borders',
@@ -224,6 +225,8 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['gui-isolation-safety'], 'gui-isolation-tests')
         self.assertEqual(registered['gui-isolation-launcher-safety'],
                          '${Python3_EXECUTABLE}')
+        self.assertEqual(registered['offscreen-isolation-safety'],
+                         '${LM_OFFSCREEN_LAUNCHER}')
         self.assertEqual(registered['image-wrap'], 'image-tests')
         self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
         self.assertIn('imageWrapWorkflow', targets['image-tests']['functions'])

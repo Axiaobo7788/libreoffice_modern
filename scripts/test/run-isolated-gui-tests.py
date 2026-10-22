@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Run Wayland GUI tests without treating the host desktop as a fixture.
+"""Run Qt GUI tests without treating the host desktop as a fixture.
 
-The default ``--gui-only`` mode owns a private session bus, XDG/HOME tree,
-KWin virtual compositor and LibreOffice profile, but deliberately starts no
-Fcitx daemon. Only explicit ``--with-fcitx`` starts a test-owned Fcitx for the
-single native input-method suite.
+``--offscreen`` owns a private session bus, XDG/HOME tree and LibreOffice
+profile, but starts neither a compositor nor Fcitx. The default
+``--gui-only`` mode additionally owns a KWin virtual compositor. Only explicit
+``--with-fcitx`` starts a test-owned Fcitx for the single native input-method
+suite.
 
-Host observations are read-only and compare only persistent state before and
-after a run. Equality does not prove absence of transient user-visible input
-interference; that claim remains a Human observation.
+Only native mode performs read-only host observations, comparing persistent
+state before and after a run. Equality does not prove absence of transient
+user-visible input interference; that claim remains a Human observation.
 """
 
 from __future__ import annotations
@@ -35,9 +36,11 @@ ALLOWED_EXACT_ENVIRONMENT = {
     "ASAN_OPTIONS", "CI", "FONTCONFIG_FILE", "FONTCONFIG_PATH", "LANG",
     "LANGUAGE", "LD_LIBRARY_PATH", "LIBGL_DRIVERS_PATH",
     "LIBVA_DRIVERS_PATH", "LLVM_PROFILE_FILE", "LM_BUILD_DIR",
-    "LM_EXPECTED_DPR", "LM_LO_DICTIONARY_EXTENSION", "LM_LO_RUNTIME",
+    "LM_DESIGN_EVIDENCE", "LM_EPUB_EVIDENCE", "LM_EXPECTED_DPR",
+    "LM_EXPORT_EVIDENCE", "LM_FORMATTING_EVIDENCE", "LM_IMAGE_EVIDENCE",
+    "LM_LO_DICTIONARY_EXTENSION", "LM_LO_RUNTIME",
     "LM_NATIVE_FCITX_CASE", "LM_RUNTIME_REQUIRE_MANIFEST",
-    "LM_TEST_DICTIONARY_EXTENSION",
+    "LM_RENDER_EVIDENCE", "LM_TEST_DICTIONARY_EXTENSION",
     "LM_TEST_DOCUMENT", "LSAN_OPTIONS", "PATH", "QML2_IMPORT_PATH",
     "QML_IMPORT_PATH", "QT_DEVICE_PIXEL_RATIO", "QT_FONT_DPI",
     "QT_LOGGING_RULES", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
@@ -166,7 +169,7 @@ def observe_host(environment: dict[str, str]) -> dict[str, Any]:
 
 def build_clean_environment(
     host: dict[str, str], root: Path, runtime: Path, config: Path, data: Path,
-    cache: Path, home: Path, profile: Path, evidence: Path, with_fcitx: bool,
+    cache: Path, home: Path, profile: Path, evidence: Path, mode: str,
 ) -> dict[str, str]:
     """Create an allowlisted child environment without mutating os.environ."""
     environment = {
@@ -181,15 +184,16 @@ def build_clean_environment(
         "XDG_CONFIG_HOME": str(config),
         "XDG_DATA_HOME": str(data),
         "XDG_CACHE_HOME": str(cache),
-        "QT_QPA_PLATFORM": "wayland",
+        "QT_QPA_PLATFORM": "offscreen" if mode == "offscreen" else "wayland",
         "QT_QUICK_BACKEND": "software",
         "QT_QUICK_CONTROLS_STYLE": "Basic",
-        "LM_KWIN_FOCUS_TEST": "1",
         "LM_LO_PROFILE": str(profile),
         "LM_TEST_EVIDENCE": str(evidence),
         "LM_TABLE_EVIDENCE": str(root / "table-evidence"),
     })
-    if with_fcitx:
+    if mode != "offscreen":
+        environment["LM_KWIN_FOCUS_TEST"] = "1"
+    if mode == "with-fcitx":
         environment["QT_IM_MODULE"] = "fcitx"
     if host.get("LM_INPUT_TRACE") == "1":
         environment["LM_INPUT_TRACE"] = "1"
@@ -450,6 +454,7 @@ def assert_no_foreign_fcitx_peer(
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--offscreen", action="store_true", help="private offscreen GUI without compositor or Fcitx")
     mode.add_argument("--gui-only", action="store_true", help="private GUI without Fcitx (default)")
     mode.add_argument("--with-fcitx", action="store_true", help="explicit private native Fcitx mode")
     parser.add_argument("--owned-base", required=True, type=Path)
@@ -464,7 +469,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         parser.error("a child command is required after --")
     if (args.require_fcitx_metrics or args.human_concurrent_check) and not args.with_fcitx:
         parser.error("Fcitx metrics/Human concurrent mode requires explicit --with-fcitx")
-    args.mode = "with-fcitx" if args.with_fcitx else "gui-only"
+    args.mode = (
+        "with-fcitx" if args.with_fcitx
+        else "offscreen" if args.offscreen
+        else "gui-only"
+    )
     return args
 
 
@@ -491,7 +500,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     host_environment = dict(os.environ)
     host_environment_snapshot = dict(os.environ)
-    host_before = observe_host(host_environment)
+    observe_host_fcitx = args.mode == "with-fcitx"
+    host_before = (
+        observe_host(host_environment) if observe_host_fcitx
+        else {"status": "NOT OBSERVED", "reason": f"{args.mode} never addresses the host bus"}
+    )
     host_runtime = host_environment.get("XDG_RUNTIME_DIR", "")
 
     base = args.owned_base.resolve()
@@ -508,12 +521,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     profile, evidence = root / "libreoffice-profile", evidence_root / "evidence"
     for path in (runtime, config, data, cache, home, profile, evidence, root / "tmp"):
         path.mkdir(mode=0o700)
-    if args.with_fcitx:
+    if args.mode == "with-fcitx":
         write_fcitx_profile(config)
 
     environment = build_clean_environment(
         host_environment, root, runtime, config, data, cache, home, profile,
-        evidence, args.with_fcitx,
+        evidence, args.mode,
     )
     bus_pid, bus_start_ticks = -1, 0
     bus_monitor: subprocess.Popen[Any] | None = None
@@ -549,7 +562,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         address, bus_pid = create_bus(environment, runtime)
         bus_start_ticks = process_start_ticks(bus_pid)
         environment["DBUS_SESSION_BUS_ADDRESS"] = address
-        environment["WAYLAND_DISPLAY"] = socket_name
+        needs_compositor = args.mode != "offscreen"
+        if needs_compositor:
+            environment["WAYLAND_DISPLAY"] = socket_name
         if private_fcitx_pid(environment) is not None:
             raise RuntimeError("private bus unexpectedly already owns an Fcitx service")
         if not args.with_fcitx:
@@ -569,27 +584,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             if bus_monitor.poll() is not None:
                 raise RuntimeError("gui-only Fcitx bus monitor exited during startup")
 
-        kwin_log = (evidence_root / "kwin.log").open("wb")
-        compositor = subprocess.Popen(
-            ["kwin_wayland", "--virtual", "--socket", socket_name,
-             "--width", "1280", "--height", "900", "--no-lockscreen",
-             "--no-global-shortcuts", "--no-kactivities"],
-            env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        compositor_start_ticks = process_start_ticks(compositor.pid)
-        wait_for(
-            lambda: wayland_socket.exists()
-            and stat.S_ISSOCK(wayland_socket.stat().st_mode),
-            [compositor], 15, "private Wayland socket",
-        )
-        socket_inventory["compositor"] = process_group_unix_socket_paths(
-            compositor.pid
-        )
-        assert_no_host_runtime_socket(
-            socket_inventory["compositor"], host_runtime, root,
-            "private compositor",
-        )
+        if needs_compositor:
+            kwin_log = (evidence_root / "kwin.log").open("wb")
+            compositor = subprocess.Popen(
+                ["kwin_wayland", "--virtual", "--socket", socket_name,
+                 "--width", "1280", "--height", "900", "--no-lockscreen",
+                 "--no-global-shortcuts", "--no-kactivities"],
+                env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            compositor_start_ticks = process_start_ticks(compositor.pid)
+            wait_for(
+                lambda: wayland_socket.exists()
+                and stat.S_ISSOCK(wayland_socket.stat().st_mode),
+                [compositor], 15, "private Wayland socket",
+            )
+            socket_inventory["compositor"] = process_group_unix_socket_paths(
+                compositor.pid
+            )
+            assert_no_host_runtime_socket(
+                socket_inventory["compositor"], host_runtime, root,
+                "private compositor",
+            )
 
         if args.with_fcitx:
             fcitx_log = (evidence_root / "fcitx.log").open("wb")
@@ -602,7 +618,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 lambda: run_gdbus(
                     environment, "org.fcitx.Fcitx.Controller1.CurrentInputMethod"
                 ) is not None,
-                [compositor, fcitx], 15, "explicit private Fcitx D-Bus service",
+                [process for process in (compositor, fcitx) if process],
+                15, "explicit private Fcitx D-Bus service",
             )
             fcitx_pid = private_fcitx_pid(environment) or -1
             if fcitx_pid != fcitx.pid:
@@ -623,10 +640,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             "busSocket": str(runtime / "bus"), "XDG_RUNTIME_DIR": str(runtime),
             "XDG_CONFIG_HOME": str(config), "XDG_DATA_HOME": str(data),
             "XDG_CACHE_HOME": str(cache), "HOME": str(home),
-            "WAYLAND_DISPLAY": socket_name, "waylandSocket": str(wayland_socket),
+            "WAYLAND_DISPLAY": socket_name if needs_compositor else None,
+            "waylandSocket": str(wayland_socket) if needs_compositor else None,
             "LM_LO_PROFILE": str(profile), "busPid": bus_pid,
-            "busStartTicks": bus_start_ticks, "compositorPid": compositor.pid,
-            "compositorStartTicks": compositor_start_ticks,
+            "busStartTicks": bus_start_ticks,
+            "compositorPid": compositor.pid if compositor else None,
+            "compositorStartTicks": compositor_start_ticks if compositor else None,
             "fcitxPid": fcitx_pid if args.with_fcitx else None,
             "fcitxStartTicks": fcitx_start_ticks if args.with_fcitx else None,
             "fcitxCommand": fcitx_command() if args.with_fcitx else None,
@@ -716,7 +735,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     socket_inventory.get("fcitx", []),
                     "GUI test child",
                 )
-            if args.with_fcitx:
+            if observe_host_fcitx:
                 current_host = observe_host(host_environment)
                 if current_host != host_observation_timeline[-1]["observation"]:
                     host_observation_timeline.append({
@@ -807,7 +826,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             failure = (failure + "; " if failure else "") + "; ".join(cleanup_errors)
             result = 125
 
-        host_after = observe_host(host_environment)
+        host_after = (
+            observe_host(host_environment) if observe_host_fcitx
+            else {"status": "NOT OBSERVED", "reason": f"{args.mode} never addresses the host bus"}
+        )
         if host_after != host_observation_timeline[-1]["observation"]:
             host_observation_timeline.append({
                 "elapsedMs": round(
@@ -882,6 +904,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 native_fcitx_observed or gui_only_fcitx_observed
             ),
             "privateFcitxAbsentInGuiOnly": (
+                not args.with_fcitx and fcitx_pid < 0
+                and not gui_only_fcitx_observed
+            ),
+            "privateFcitxAbsentWithoutFcitx": (
                 not args.with_fcitx and fcitx_pid < 0
                 and not gui_only_fcitx_observed
             ),

@@ -7,6 +7,9 @@ import importlib.util
 import contextlib
 import io
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,7 +26,7 @@ SPEC.loader.exec_module(launcher)
 
 
 class IsolatedGuiLauncherTests(unittest.TestCase):
-    def make_environment(self, with_fcitx: bool):
+    def make_environment(self, mode: str):
         temporary = tempfile.TemporaryDirectory()
         root = Path(temporary.name)
         paths = [root / name for name in (
@@ -51,13 +54,13 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         before = dict(host)
         environment = launcher.build_clean_environment(
             host, root, paths[0], paths[1], paths[2], paths[3], paths[4],
-            paths[5], paths[6], with_fcitx,
+            paths[5], paths[6], mode,
         )
         self.assertEqual(host, before)
         return temporary, root, environment
 
     def test_gui_only_uses_clean_environment_without_fcitx(self):
-        temporary, root, environment = self.make_environment(False)
+        temporary, root, environment = self.make_environment("gui-only")
         self.addCleanup(temporary.cleanup)
         self.assertEqual(environment["DBUS_SESSION_BUS_ADDRESS"] if "DBUS_SESSION_BUS_ADDRESS" in environment else None, None)
         self.assertNotIn("WAYLAND_DISPLAY", environment)
@@ -73,9 +76,27 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertEqual(environment["XDG_RUNTIME_DIR"], str(root / "runtime"))
         self.assertEqual(environment["LM_LO_RUNTIME"], "/opt/test-runtime")
         self.assertEqual(environment["LM_NATIVE_FCITX_CASE"], "1")
+        self.assertEqual(environment["QT_QPA_PLATFORM"], "wayland")
+        self.assertEqual(environment["LM_KWIN_FOCUS_TEST"], "1")
+
+    def test_offscreen_uses_private_paths_without_desktop_or_ime(self):
+        temporary, root, environment = self.make_environment("offscreen")
+        self.addCleanup(temporary.cleanup)
+        self.assertEqual(environment["QT_QPA_PLATFORM"], "offscreen")
+        self.assertEqual(environment["QT_QUICK_BACKEND"], "software")
+        self.assertNotIn("LM_KWIN_FOCUS_TEST", environment)
+        private_keys = {
+            "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+            "XDG_CACHE_HOME",
+        }
+        for key in launcher.FORBIDDEN_SESSION_KEYS - private_keys:
+            self.assertNotIn(key, environment)
+        for key in ("HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME", "XDG_CACHE_HOME", "LM_LO_PROFILE"):
+            self.assertTrue(Path(environment[key]).is_relative_to(root))
 
     def test_native_mode_sets_only_qt_fcitx_selector(self):
-        temporary, _root, environment = self.make_environment(True)
+        temporary, _root, environment = self.make_environment("with-fcitx")
         self.addCleanup(temporary.cleanup)
         self.assertEqual(environment["QT_IM_MODULE"], "fcitx")
         self.assertNotIn("XMODIFIERS", environment)
@@ -124,13 +145,77 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         ])
         self.assertEqual(parsed.mode, "with-fcitx")
 
+    def test_offscreen_mode_is_explicit_and_excludes_native_options(self):
+        parsed = launcher.parse_args([
+            "--owned-base", "/tmp/example", "--offscreen", "--", "/bin/true",
+        ])
+        self.assertEqual(parsed.mode, "offscreen")
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                launcher.parse_args([
+                    "--owned-base", "/tmp/example", "--offscreen",
+                    "--human-concurrent-check", "--", "/bin/true",
+                ])
+
+    def test_offscreen_child_probe_fails_closed_without_manifest(self):
+        probe = ROOT / "scripts" / "test" / "check-private-offscreen-environment.py"
+        completed = subprocess.run(
+            [sys.executable, str(probe)], env={"PATH": os.environ.get("PATH", "")},
+            text=True, capture_output=True, check=False,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("manifest or token is absent", completed.stderr)
+
     def test_ctest_registration_splits_gui_and_native_modes(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn("set(LM_OFFSCREEN_LAUNCHER", cmake)
         self.assertIn("set(LM_GUI_ONLY_LAUNCHER", cmake)
         self.assertIn("set(LM_FCITX_LAUNCHER", cmake)
         self.assertIn("architecture-native-fcitx-isolated COMMAND ${LM_FCITX_LAUNCHER}", cmake)
         self.assertIn('LABELS "MUST_SERIAL;gui-private-no-ime"', cmake)
         self.assertIn('LABELS "MUST_SERIAL;ime-native-isolated"', cmake)
+        direct_qgui_targets = {
+            "design-lab-tests", "spelling-tests", "render-hardening-tests",
+            "logic-hardening-tests", "formatting-tests", "design-safety-tests",
+            "input-tests", "writer-link-domain-tests", "libreoffice-modern",
+        }
+        for name in (
+            "design-lab", "spelling-safety", "render-hardening",
+            "logic-hardening", "writer-formatting", "design-safety",
+            "foundation-input", "writer-link-domain",
+            "compiled-design-lab-smoke", "offscreen-isolation-safety",
+        ):
+            self.assertRegex(
+                cmake,
+                rf"add_test\(NAME {name} COMMAND \$\{{LM_OFFSCREEN_LAUNCHER\}}",
+            )
+        registrations = re.findall(
+            r"add_test\(NAME ([\w-]+) COMMAND ([\s\S]*?)\n?[ \t]*\)", cmake
+        )
+        for name, command in registrations:
+            target = re.search(r"\$<TARGET_FILE:([\w-]+)>", command)
+            if target and target.group(1) in direct_qgui_targets:
+                self.assertTrue(
+                    any(wrapper in command for wrapper in (
+                        "${LM_OFFSCREEN_LAUNCHER}",
+                        "${LM_GUI_ONLY_LAUNCHER}",
+                        "${LM_FCITX_LAUNCHER}",
+                    )),
+                    f"{name} launches QGui code outside private GUI isolation",
+                )
+
+    def test_tracked_gui_entry_scripts_delegate_to_owned_launcher(self):
+        design = (ROOT / "scripts" / "run-design-lab.sh").read_text(encoding="utf-8")
+        validation = (ROOT / "scripts" / "run-validation.sh").read_text(encoding="utf-8")
+        smoke = (ROOT / "scripts" / "agent" / "run-core-smoke.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("run-isolated-gui-tests.py", design)
+        self.assertIn("--offscreen", design)
+        self.assertIn("run-isolated-gui-tests.py", validation)
+        self.assertIn("--gui-only", validation)
+        self.assertIn("LM_GUI_TEST_ISOLATION_MANIFEST", smoke)
+        self.assertNotIn("LM_SMOKE_GUI_ISOLATED", smoke)
 
 
 if __name__ == "__main__":

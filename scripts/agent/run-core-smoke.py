@@ -21,6 +21,28 @@ CASES = (
 )
 
 
+def require_owned_gui_isolation(parser):
+    manifest_path = Path(os.environ.get('LM_GUI_TEST_ISOLATION_MANIFEST', ''))
+    token = os.environ.get('LM_GUI_TEST_ISOLATION_TOKEN', '')
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        root = Path(manifest['ownedRoot']).resolve()
+        manifest_path.resolve().relative_to(root)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        parser.error('Run through scripts/test/run-isolated-gui-tests.py; isolation manifest is invalid')
+    if not token or manifest.get('token') != token:
+        parser.error('Run through scripts/test/run-isolated-gui-tests.py; isolation token differs')
+    if manifest.get('mode') not in ('offscreen', 'gui-only'):
+        parser.error('Shared Core Smoke requires private no-Fcitx GUI isolation')
+    for key in ('DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME',
+                'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'HOME', 'LM_LO_PROFILE'):
+        if os.environ.get(key) != str(manifest.get(key, '')):
+            parser.error(f'Isolated environment differs from manifest: {key}')
+    if manifest.get('fcitxPid') is not None:
+        parser.error('Shared Core Smoke must not run with Fcitx')
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-dir', default='out/migration-verification')
@@ -34,8 +56,7 @@ def main():
         parser.error('Output may not traverse symlinks')
     if not os.environ.get('LM_LO_RUNTIME') or os.environ.get('LM_RUNTIME_REQUIRE_MANIFEST') != '1':
         parser.error('Provide the verified runtime and LM_RUNTIME_REQUIRE_MANIFEST=1')
-    if os.environ.get('LM_SMOKE_GUI_ISOLATED') != '1':
-        parser.error('Run inside a private GUI/DBus session and set LM_SMOKE_GUI_ISOLATED=1')
+    require_owned_gui_isolation(parser)
     build = (ROOT / args.build_dir).resolve()
     for binary, _, _ in CASES:
         if not (build / binary).is_file():

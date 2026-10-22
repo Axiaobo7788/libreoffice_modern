@@ -80,9 +80,12 @@ executable without measured benefit:
 cmake --build out/migration-verification --target formatting-tests design-lab-tests -j4
 # Generate fixtures in a new ignored owned run directory and point LM_TEST_DOCUMENT there.
 # LM_LO_RUNTIME plus LM_RUNTIME_REQUIRE_MANIFEST=1 MUST select the verified runtime,
-# never the incompatible system 26.8 runtime.
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
-  out/migration-verification/formatting-tests mixedScriptFontWorkflow registryFontWorkflow readOnlyRejectsFormatting
+# never the incompatible system 26.8 runtime. Even targeted offscreen QGui runs use
+# a private bus/XDG/HOME boundary.
+python3 scripts/test/run-isolated-gui-tests.py \
+  --owned-base .local/isolated-gui --offscreen --timeout 300 -- \
+  out/migration-verification/formatting-tests \
+    mixedScriptFontWorkflow registryFontWorkflow readOnlyRejectsFormatting
 LM_BUILD_DIR=out/migration-verification LM_DESIGN_EVIDENCE=<owned-run-dir>/ui \
   scripts/run-design-lab.sh --test classicMixedScriptFontSelectors
 ```
@@ -90,8 +93,8 @@ LM_BUILD_DIR=out/migration-verification LM_DESIGN_EVIDENCE=<owned-run-dir>/ui \
 Controlled fixtures, a dedicated profile, and the documented environment remain
 mandatory; invoking a test binary directly does not run CTest fixture setup. Every run
 MUST use a new evidence directory and MUST preserve earlier failures. One build directory
-MUST have only one Ninja process. Every registered Wayland GUI test MUST use the tracked
-isolated-GUI launcher; the resource lock only serializes those private runs. Private offscreen
+MUST have only one Ninja process. Every registered QGui test MUST use the tracked
+isolated-GUI launcher; the resource lock only serializes private Wayland runs. Private offscreen
 tests MAY overlap after the isolation requirements below are satisfied. Function selection
 still runs Qt Test init/cleanup, and Design Lab cleanup
 MUST retain the QML warning assertion. `LM_SOURCE_COMMIT` is a configure checkpoint, not
@@ -156,18 +159,20 @@ changes MUST still pay the applicable strong gate. The smoke runner reuses exist
 functions; agents MUST NOT create a parallel harness merely to shorten the gate:
 
 ```sh
-# Enter a controlled private GUI/DBus session first. This script does not create a desktop
-# and MUST NOT operate on the user's personal clipboard. Supply the verified manifest-bound
-# LM_LO_RUNTIME and an existing matched build.
-LM_SMOKE_GUI_ISOLATED=1 python3 scripts/agent/run-core-smoke.py \
-  --build-dir out/migration-verification --output .local/new-owned-smoke
+# The launcher creates the private bus, KWin socket, XDG/HOME tree and profile.
+# The smoke runner rejects a marker-only or missing manifest invocation.
+python3 scripts/test/run-isolated-gui-tests.py \
+  --owned-base .local/isolated-gui --gui-only --timeout 720 -- \
+  python3 scripts/agent/run-core-smoke.py \
+    --build-dir out/migration-verification --output .local/new-owned-smoke
 ```
 
 The runner MUST reject a pre-existing evidence directory, path escape, or symlink; it
 records actual HEAD, patch, binary hash, Qt totals, and wall-clock and MUST NOT retry a
 failure until green. It proves only the named shared invariants, not Feature completion or
-Repository Health. `LM_SMOKE_GUI_ISOLATED` is a caller assertion, not proof: evidence MUST
-confirm the private bus, compositor/Fcitx PIDs, owned profile, and cleanup.
+Repository Health. The runner requires the launcher's manifest/token and exact environment;
+a caller marker is not accepted as proof. Evidence MUST confirm the private bus, compositor
+PID, absence of Fcitx, owned profile, and cleanup.
 2026-10-13 source8854 smoke 实测 **25.33s**：Foundation5、Writer3、Design3 Qt totals全部通过；
 当前完整 baseline sourcef5 CTest **939.08s**。这两者覆盖不同，仅说明普通 checkpoint 可避免无关全量成本。
 
@@ -177,9 +182,9 @@ The 2026-10-14 registration and source audit classifies resources as follows:
 | --- | --- |
 | architecture native Fcitx | **NATIVE_ISOLATED + MUST_SERIAL / `ime-native-isolated`**. Registered CTest explicitly uses launcher `--with-fcitx`, which starts a minimal Fcitx only after the private bus and KWin socket are ready. The C++ test independently verifies the manifest and service-owner PID before mutation. `RESOURCE_LOCK` only prevents test overlap |
 | Foundation, image/table, accessibility, architecture and compiled-app Wayland suites | **PRIVATE_WAYLAND + MUST_SERIAL / `gui-private-no-ime`**. Every suite uses launcher `--gui-only` and receives an owned bus, KWin socket, XDG/HOME and LibreOffice profile, but no Fcitx process, Fcitx D-Bus service or inherited IM/session variables. `RESOURCE_LOCK lm_wayland_session` plus `PROCESSORS 4` prevents overlap; it is scheduling, not isolation |
-| input-tests (`QInputMethodEvent` synthetic) | **CAN_PARALLEL / ime-synthetic** under offscreen/software rendering. They exercise preedit/commit/cancel/replacement/context without a real Fcitx daemon or host session bus |
+| input-tests (`QInputMethodEvent` synthetic) | **PRIVATE_OFFSCREEN + CAN_PARALLEL / ime-synthetic**. The launcher gives the suite an owned session bus, XDG/HOME tree and LibreOffice profile, starts neither compositor nor Fcitx, and exercises preedit/commit/cancel/replacement/context. Offscreen rendering alone is not isolation |
 | Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
-| design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
+| design-lab, spelling, logic, formatting, render, design-safety, Writer link domain and compiled Design Lab smoke | **PRIVATE_OFFSCREEN + CAN_PARALLEL** under CTest. Each runs through launcher `--offscreen` with an owned bus, XDG/HOME tree, LibreOffice profile and evidence path; no compositor or Fcitx is started, and the private bus rejects transient Fcitx ownership |
 | DPR1/2 using one existing session or evidence root | **MUST_SERIAL** because activation, Fcitx, output names, and cleanup ownership can collide |
 | full DPR1/2 in separate processes, profiles, and evidence roots | **PARKED**: functional assertions and output isolation passed, but an intermittent `DelegateModel::cancel` warning appeared in complete concurrent runs and also reproduced in a serial fallback. Full-matrix concurrency MUST remain disabled until the warning is understood and clean evidence is repeatable |
 
@@ -342,8 +347,11 @@ Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publishe
 Registered Wayland GUI tests MUST run in launcher-owned GUI/DBus sessions and use the CTest
 resource lock so those private sessions do not overlap. Ordinary suites use GUI-only mode; only
 the explicit native IME suite owns a private Fcitx. The lock alone never authorizes
-use of the host desktop. Independent offscreen processes MAY overlap only under the isolation
-contract above. One build directory MUST have only one Ninja process.
+use of the host desktop. Registered offscreen QGui suites also MUST use launcher `--offscreen`;
+setting `QT_QPA_PLATFORM=offscreen` without a private bus/XDG/HOME boundary is unsafe because Qt
+can still discover the host input-method service. Independent private-offscreen processes MAY
+overlap only under the isolation contract above. One build directory MUST have only one Ninja
+process.
 
 ## Portable quality gates and fresh-directory recovery
 

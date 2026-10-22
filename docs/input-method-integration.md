@@ -76,6 +76,10 @@ scroll、zoom、resize 立即更新 cached caret 并调用 input method update�
 没有可信 layout 信息时不能生成虚构 glyph rectangles。
 
 实际 fcitx5+Wayland 输入只由独立的 `architecture-native-fcitx-isolated` suite 执行。
+所有注册 offscreen QGui suite（包括 synthetic `QInputMethodEvent`）也必须通过
+`run-isolated-gui-tests.py --offscreen` 获得 test-owned session bus、XDG/HOME 与
+LibreOffice profile；该模式不启动 compositor 或 Fcitx，并监测 private bus 是否出现 Fcitx owner。
+`QT_QPA_PLATFORM=offscreen` 只是平台插件选择，本身不阻止 Qt 连接宿主 D-Bus/Fcitx。
 其余注册 Wayland GUI suite 通过 `scripts/test/run-isolated-gui-tests.py --gui-only`
 获得无 service activation 的私有 session bus、短寿命 KWin virtual socket、独立
 XDG/HOME 和 LibreOffice profile，但不启动 Fcitx，也不继承 host IM/session selector。
@@ -83,7 +87,7 @@ native suite 明确使用 `--with-fcitx`，在私有 KWin socket ready 后才启
 `SetCurrentIM` 前复核 manifest token、目录所有权、进程 start time、KWin 命令/socket、
 Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前 fail closed；
 普通桌面及其 Fcitx 永远不是自动化目标。synthetic `QInputMethodEvent` suite
-仍在 offscreen/software 环境快速执行，不连接任何 Fcitx daemon。
+仍在 private offscreen/software 环境快速执行，不连接任何 Fcitx daemon。
 launcher 还会解析 owned process group 的 Unix socket peer；测试子进程连接 host runtime path
 或非本次 private daemon 的 `/bus/fcitx5` endpoint 时立即失败。
 host service/PID/current IM 前后相同只表示持久观测未变，不能证明运行期间零干扰。
@@ -138,19 +142,22 @@ Qt Quick 中具体平台的 tablet 投递、palm rejection、多设备同时接�
 ```bash
 LM_LO_RUNTIME='/path/to/validated/runtime' LM_RUNTIME_REQUIRE_MANIFEST=1 \
 LM_TEST_DOCUMENT="$PWD/.local/ctest/fixtures/多页 validation.odt" \
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  out/validation/input-tests -v1
+  python3 scripts/test/run-isolated-gui-tests.py \
+    --owned-base .local/isolated-gui --offscreen --timeout 90 -- \
+    out/validation/input-tests -v1
 
 # 另一轮实际 DPR，仅返回 item logical caret；Qt 处理屏幕尺度。
 QT_SCALE_FACTOR=1.6 LM_LO_RUNTIME='/path/to/validated/runtime' \
 LM_RUNTIME_REQUIRE_MANIFEST=1 \
 LM_TEST_DOCUMENT="$PWD/.local/ctest/fixtures/多页 validation.odt" \
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  out/validation/input-tests -v1
+  python3 scripts/test/run-isolated-gui-tests.py \
+    --owned-base .local/isolated-gui --offscreen --timeout 90 -- \
+    out/validation/input-tests -v1
 ```
 
-这些 `input-tests` 直接构造 `QInputMethodEvent`，属于 `ime-synthetic`，不连接或
-切换任何全局输入法。真实平台链路只用注册的独立
+这些 `input-tests` 直接构造 `QInputMethodEvent`，属于 `ime-synthetic`；但 QGui 初始化
+仍必须处于 private-offscreen launcher 内，不能继承宿主 D-Bus/Fcitx。它们不连接或切换
+任何全局输入法。真实平台链路只用注册的独立
 `architecture-native-fcitx-isolated`（label `ime-native-isolated`）；不要手工在个人桌面
 给 native case 传一个布尔 marker。普通 architecture suite 的 label 是 `gui-private-no-ime`。
 
