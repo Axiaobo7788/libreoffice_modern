@@ -31,7 +31,8 @@ class GuiTestIsolationTests : public QObject {
     }
 
     QJsonObject base() const {
-      return {{"schema", 1},
+      return {{"schema", 2},
+              {"mode", QStringLiteral("with-fcitx")},
               {"token", token},
               {"uid", int(getuid())},
               {"runId", QStringLiteral("synthetic-negative-proof")},

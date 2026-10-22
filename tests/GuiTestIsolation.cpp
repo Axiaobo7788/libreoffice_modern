@@ -164,7 +164,8 @@ GuiIsolationProof verifyGuiTestIsolation() {
     return proof;
   }
   const QJsonObject manifest = document.object();
-  if (manifest.value("schema").toInt() != 1 ||
+  if (manifest.value("schema").toInt() != 2 ||
+      manifest.value("mode").toString() != QStringLiteral("with-fcitx") ||
       manifest.value("token").toString() != token ||
       manifest.value("uid").toInt(-1) != int(getuid())) {
     proof.error = QStringLiteral("native Fcitx isolation token/owner is invalid");

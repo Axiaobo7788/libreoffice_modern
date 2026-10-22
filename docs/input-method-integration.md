@@ -75,14 +75,27 @@ scroll、zoom、resize 立即更新 cached caret 并调用 input method update�
 尚未重算的相邻缺陷。anchor 有原生 selection endpoint 时使用该 endpoint；
 没有可信 layout 信息时不能生成虚构 glyph rectangles。
 
-实际 fcitx5+Wayland 输入由保留的 architecture suite 执行。所有注册的
-Wayland GUI suite 都由 `scripts/test/run-isolated-gui-tests.py` 创建无 service activation
-的私有 session bus、短寿命 KWin virtual socket、显式 Fcitx PID、独立
-XDG/HOME 和 LibreOffice profile。native Fcitx 测试二进制还会在第一次
+实际 fcitx5+Wayland 输入只由独立的 `architecture-native-fcitx-isolated` suite 执行。
+其余注册 Wayland GUI suite 通过 `scripts/test/run-isolated-gui-tests.py --gui-only`
+获得无 service activation 的私有 session bus、短寿命 KWin virtual socket、独立
+XDG/HOME 和 LibreOffice profile，但不启动 Fcitx，也不继承 host IM/session selector。
+native suite 明确使用 `--with-fcitx`，在私有 KWin socket ready 后才启动最小 Fcitx；测试二进制在第一次
 `SetCurrentIM` 前复核 manifest token、目录所有权、进程 start time、KWin 命令/socket、
 Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前 fail closed；
 普通桌面及其 Fcitx 永远不是自动化目标。synthetic `QInputMethodEvent` suite
 仍在 offscreen/software 环境快速执行，不连接任何 Fcitx daemon。
+launcher 还会解析 owned process group 的 Unix socket peer；测试子进程连接 host runtime path
+或非本次 private daemon 的 `/bus/fcitx5` endpoint 时立即失败。
+host service/PID/current IM 前后相同只表示持久观测未变，不能证明运行期间零干扰。
+2026-10-22 Human concurrent use 已复现 host 输入干扰；在 Human 用新的有界诊断重新确认前，
+`HOST ZERO INTERFERENCE` 保持 **NOT VERIFIED / HUMAN REPRODUCED FAILURE**。
+宿主 `CurrentInputMethod` 也可能随 Human 正常切换而变化；独立无测试只读采样已观察到这一点。因此
+launcher 记录 timeline，但只把 service identity 或 owned socket boundary 违规作为可归因的机器失败。
+
+需要 Human 并发复测时，只在修复后的明确 native mode 使用
+`run-isolated-gui-tests.py --with-fcitx --human-concurrent-check` 包裹
+`validation-tests fcitxPlatformIme`。launcher 会打印 START/END，Human 可在该时间内于普通宿主应用正常
+输入；工具不读取或记录 Human 输入内容，结果也必须由 Human 另行明确报告 PASS/FAIL，机器不得代填。
 平台插件输入／DBus 切换／commit/cancel 可以自动测试；物理 seat、真实候选
 popup 的视觉落点、触屏软键盘、第三方 reconversion 需 Human/device 验收。
 
@@ -137,8 +150,9 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 ```
 
 这些 `input-tests` 直接构造 `QInputMethodEvent`，属于 `ime-synthetic`，不连接或
-切换任何全局输入法。真实平台链路只用注册的 `architecture-runtime`
-（label `ime-native-isolated`）；不要手工在个人桌面给 native case 传一个布尔 marker。
+切换任何全局输入法。真实平台链路只用注册的独立
+`architecture-native-fcitx-isolated`（label `ime-native-isolated`）；不要手工在个人桌面
+给 native case 传一个布尔 marker。普通 architecture suite 的 label 是 `gui-private-no-ime`。
 
 独立执行证据（10 包含 4 adapter、4 native、init/cleanup）：
 

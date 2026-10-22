@@ -175,8 +175,8 @@ The 2026-10-14 registration and source audit classifies resources as follows:
 
 | Scope | Classification and execution boundary |
 | --- | --- |
-| architecture native Fcitx | **NATIVE_ISOLATED + MUST_SERIAL**. Registered CTest invokes the tracked launcher, which owns a private bus, KWin socket, Fcitx daemon, XDG/HOME and LibreOffice profile. The C++ test independently verifies the manifest and service-owner PID before mutation. `RESOURCE_LOCK` only prevents test overlap |
-| Foundation, image/table, accessibility, architecture and compiled-app Wayland suites | **PRIVATE_WAYLAND + MUST_SERIAL**. Every registered suite invokes the same tracked launcher and receives a separate owned bus, KWin socket, Fcitx daemon, XDG/HOME and LibreOffice profile. `RESOURCE_LOCK lm_wayland_session` plus `PROCESSORS 4` prevents test overlap; it is scheduling, not the isolation proof |
+| architecture native Fcitx | **NATIVE_ISOLATED + MUST_SERIAL / `ime-native-isolated`**. Registered CTest explicitly uses launcher `--with-fcitx`, which starts a minimal Fcitx only after the private bus and KWin socket are ready. The C++ test independently verifies the manifest and service-owner PID before mutation. `RESOURCE_LOCK` only prevents test overlap |
+| Foundation, image/table, accessibility, architecture and compiled-app Wayland suites | **PRIVATE_WAYLAND + MUST_SERIAL / `gui-private-no-ime`**. Every suite uses launcher `--gui-only` and receives an owned bus, KWin socket, XDG/HOME and LibreOffice profile, but no Fcitx process, Fcitx D-Bus service or inherited IM/session variables. `RESOURCE_LOCK lm_wayland_session` plus `PROCESSORS 4` prevents overlap; it is scheduling, not isolation |
 | input-tests (`QInputMethodEvent` synthetic) | **CAN_PARALLEL / ime-synthetic** under offscreen/software rendering. They exercise preedit/commit/cancel/replacement/context without a real Fcitx daemon or host session bus |
 | Python publisher and manifest-safety tests | **CAN_PARALLEL** because each owns a `TemporaryDirectory` and has no GUI/profile state. The measured 0.53s to 0.52s difference is negligible, so no custom scheduling is justified |
 | design-lab, logic, formatting, render, design-safety, compiled Design Lab smoke | **CAN_PARALLEL** under CTest because each is offscreen/software rendered, owns its LibreOffice profile, and writes a distinct result/evidence path. Registration semantics, timeout, fixtures, and environment remain unchanged |
@@ -205,21 +205,34 @@ New flakes attributable to CTest scheduling: NO
 
 The first CTest cross-group candidate completed in 397s but was rejected: the real
 architecture suite lost Fcitx preedit, and Design Lab lost document focus then timed out.
-The raw shared-desktop rerun then lost focus without process overlap, proving that the
-historical private DBus/KWin/Fcitx environment remains mandatory. In that correct
-environment, `PROCESSORS 4` made every shared Wayland test exclusive, private offscreen
-suites overlapped, and all 18 tests passed in 778.93s. Both rejected failures remain in
-ignored evidence.
+The raw shared-desktop rerun then lost focus without process overlap, proving that a private
+bus/compositor/profile remained mandatory. At that historical checkpoint every private GUI
+suite also started Fcitx and all 18 tests passed in 778.93s; 2026-10-22 Human interference
+evidence later proved that broad Fcitx startup was an unsafe and unnecessary part of that
+environment. Both rejected scheduling failures and the later Human safety failure remain
+negative evidence.
 
-Current Wayland registration no longer relies on caller discipline. The launcher uses a
-minimal private bus configuration with no service activation, starts Fcitx itself before KWin,
-removes inherited `DISPLAY`, and records PID/start-time/environment/socket identities in an
-owned manifest for every registered Wayland GUI suite. The native Fcitx binary adds its own
-proof check: missing proof, a marker alone, a foreign runtime/bus/PID, or a skipped native case
-causes refusal/failure before `SetCurrentIM`. Normal failure, timeout and child `SIGKILL` tests
-clean only recorded PIDs; host Fcitx is read-only observed before/after. If this harness cannot
-start, the affected Wayland/native gate is INFRA / NOT RUN and MUST NOT fall back to the host
-desktop.
+Current Wayland registration no longer relies on caller discipline. The launcher constructs a
+clean allowlisted environment, an activation-free private bus and a private KWin socket before
+starting any test child. Ordinary GUI suites use `--gui-only`: they do not start Fcitx, do not set
+`QT_IM_MODULE=fcitx`/XIM/IBus selectors, monitor the private bus for transient Fcitx ownership,
+and fail if such a service appears. The launcher also resolves process-group Unix-socket peers and
+rejects host-runtime paths or a foreign `/bus/fcitx5` endpoint. Only the bounded native IME suite uses `--with-fcitx`; it starts
+the minimal private daemon after the compositor socket is ready. Its C++ binary adds an independent
+proof check: missing proof, a marker alone, a foreign runtime/bus/PID, the wrong launcher mode, or
+a skipped native case causes refusal before `SetCurrentIM`. Cleanup checks PID, start time, UID,
+executable and run-specific command identity and never uses broad process matching. If the harness
+cannot start, the affected gate is INFRA / NOT RUN and MUST NOT fall back to the host desktop.
+
+The earlier host-before/after comparison is retained only as **HOST FINAL OBSERVATION UNCHANGED**.
+Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference and invalidated the
+former zero-interference acceptance claim. Machine equality cannot detect transient routing,
+candidate or input-context disruption during a run. Until a Human repeats the bounded concurrent
+diagnostic and reports success, **HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**.
+`CurrentInputMethod` is user-controlled shared desktop state and was observed changing during a
+separate read-only sample with no test launcher. It remains recorded in a timeline, but a change is
+not causally attributed to the test. Service owner/PID/start-time and owned socket boundaries remain
+machine-enforced; Human concurrent input remains the acceptance source for transient disruption.
 
 The complete DPR concurrency candidate used separate processes, Qt temporary profiles,
 evidence roots, and cleanup ownership against the same read-only manifest-bound runtime.
@@ -326,8 +339,9 @@ QT_SCALE_FACTOR=2 LM_DESIGN_EVIDENCE="$PWD/.local/design-lab-dpr2" scripts/run-d
 Foundation v1 有 10 个 CTest 入口；当前 v2 有 13 个，保留旧 architecture-runtime、编译资源 smoke、fixtures，
 新增 runtime manifest、保存/崩溃/停止安全、真实输入、正文 accessibility 子集，
 Design Lab 和真实保存保护 UI，新增 render/logic hardening 与 publisher safety。
-Registered Wayland GUI tests MUST run in launcher-owned GUI/DBus/Fcitx sessions and use the
-CTest resource lock so those private sessions do not overlap. The lock alone never authorizes
+Registered Wayland GUI tests MUST run in launcher-owned GUI/DBus sessions and use the CTest
+resource lock so those private sessions do not overlap. Ordinary suites use GUI-only mode; only
+the explicit native IME suite owns a private Fcitx. The lock alone never authorizes
 use of the host desktop. Independent offscreen processes MAY overlap only under the isolation
 contract above. One build directory MUST have only one Ninja process.
 

@@ -1,135 +1,254 @@
 #!/usr/bin/env python3
-"""Run native Wayland/Fcitx tests in a test-owned desktop session.
+"""Run Wayland GUI tests without treating the host desktop as a fixture.
 
-The harness owns every process it terminates. It never discovers or signals a
-host compositor, D-Bus daemon, or Fcitx instance. The child receives a manifest
-that the C++ native test verifies before any mutating Fcitx call.
+The default ``--gui-only`` mode owns a private session bus, XDG/HOME tree,
+KWin virtual compositor and LibreOffice profile, but deliberately starts no
+Fcitx daemon. Only explicit ``--with-fcitx`` starts a test-owned Fcitx for the
+single native input-method suite.
+
+Host observations are read-only and compare only persistent state before and
+after a run. Equality does not prove absence of transient user-visible input
+interference; that claim remains a Human observation.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import html
 import json
 import os
+import re
 import secrets
 import signal
-import socket
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.parse
 import uuid
-import re
-import html
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Sequence
+
+
+ALLOWED_EXACT_ENVIRONMENT = {
+    "ASAN_OPTIONS", "CI", "FONTCONFIG_FILE", "FONTCONFIG_PATH", "LANG",
+    "LANGUAGE", "LD_LIBRARY_PATH", "LIBGL_DRIVERS_PATH",
+    "LIBVA_DRIVERS_PATH", "LLVM_PROFILE_FILE", "LM_BUILD_DIR",
+    "LM_EXPECTED_DPR", "LM_LO_DICTIONARY_EXTENSION", "LM_LO_RUNTIME",
+    "LM_NATIVE_FCITX_CASE", "LM_RUNTIME_REQUIRE_MANIFEST",
+    "LM_TEST_DICTIONARY_EXTENSION",
+    "LM_TEST_DOCUMENT", "LSAN_OPTIONS", "PATH", "QML2_IMPORT_PATH",
+    "QML_IMPORT_PATH", "QT_DEVICE_PIXEL_RATIO", "QT_FONT_DPI",
+    "QT_LOGGING_RULES", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
+    "QT_SCALE_FACTOR", "QT_SCREEN_SCALE_FACTORS", "TSAN_OPTIONS",
+    "UBSAN_OPTIONS", "VK_DRIVER_FILES", "VK_ICD_FILENAMES",
+    "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "__GLX_VENDOR_LIBRARY_NAME",
+}
+ALLOWED_PREFIXES = ("LC_",)
+FORBIDDEN_SESSION_KEYS = {
+    "DBUS_SESSION_BUS_ADDRESS", "DESKTOP_SESSION", "DISPLAY",
+    "FCITX5_DBUS_ADDRESS", "GTK_IM_MODULE", "IBUS_ADDRESS",
+    "KDE_FULL_SESSION", "KDE_SESSION_VERSION", "QT_IM_MODULE",
+    "SDL_IM_MODULE", "SESSION_MANAGER", "WAYLAND_DISPLAY", "XAUTHORITY",
+    "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_CURRENT_DESKTOP",
+    "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_SESSION_DESKTOP",
+    "XDG_SESSION_TYPE", "XMODIFIERS",
+}
+FCITX_ENABLED_ADDONS = (
+    "dbus", "dbusfrontend", "keyboard", "pinyin", "punctuation",
+)
 
 
 def process_start_ticks(pid: int) -> int:
     value = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
     close = value.rfind(")")
-    fields = value[close + 2 :].split()
-    return int(fields[19])
+    return int(value[close + 2 :].split()[19])
+
+
+def process_executable(pid: int) -> str:
+    try:
+        return Path(os.readlink(f"/proc/{pid}/exe")).name
+    except (OSError, PermissionError):
+        # KWin can ask the user service manager to move it into a transient
+        # scope, after which Yama may deny /proc/<pid>/exe to its launcher.
+        return Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip()
+
+
+def process_environment(pid: int) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+        if b"=" not in item:
+            continue
+        key, value = item.split(b"=", 1)
+        result[key.decode(errors="replace")] = value.decode(errors="replace")
+    return result
+
+
+def process_identity_matches(
+    pid: int, expected_start_ticks: int, expected_executable: str,
+    required_environment: tuple[str, str] | None = None,
+    required_command_token: str | None = None,
+) -> bool:
+    try:
+        if pid <= 1 or process_start_ticks(pid) != expected_start_ticks:
+            return False
+        if process_executable(pid) != expected_executable:
+            return False
+        status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+        uid_line = next(line for line in status.splitlines() if line.startswith("Uid:"))
+        if int(uid_line.split()[1]) != os.getuid():
+            return False
+        if required_environment:
+            key, value = required_environment
+            if process_environment(pid).get(key) != value:
+                return False
+        if required_command_token:
+            arguments = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            if required_command_token.encode() not in arguments:
+                return False
+        return True
+    except (FileNotFoundError, PermissionError, ProcessLookupError, ValueError):
+        return False
+
+
+def parse_uint32(value: str | None) -> int | None:
+    match = re.search(r"uint32\s+(\d+)", value or "")
+    return int(match.group(1)) if match else None
 
 
 def run_gdbus(environment: dict[str, str], method: str, *arguments: str) -> str | None:
     command = [
-        "gdbus",
-        "call",
-        "--session",
-        "--dest",
+        "gdbus", "call", "--session", "--dest",
         "org.fcitx.Fcitx5" if method.startswith("org.fcitx") else "org.freedesktop.DBus",
         "--object-path",
         "/controller" if method.startswith("org.fcitx") else "/org/freedesktop/DBus",
-        "--method",
-        method,
-        *arguments,
+        "--method", method, *arguments,
     ]
     try:
         completed = subprocess.run(
-            command, env=environment, text=True, capture_output=True, timeout=3, check=False
+            command, env=environment, text=True, capture_output=True,
+            timeout=3, check=False,
         )
-    except subprocess.TimeoutExpired:
+    except (OSError, subprocess.TimeoutExpired):
         return None
     return completed.stdout.strip() if completed.returncode == 0 else None
 
 
 def observe_host(environment: dict[str, str]) -> dict[str, Any]:
+    """Read a bounded persistent fingerprint without changing host Fcitx."""
     address = environment.get("DBUS_SESSION_BUS_ADDRESS", "")
     if not address:
         return {"status": "NOT OBSERVABLE", "reason": "no host session bus address"}
-    owner = run_gdbus(
-        environment,
-        "org.freedesktop.DBus.GetNameOwner",
-        "org.fcitx.Fcitx5",
-    )
+    owner = run_gdbus(environment, "org.freedesktop.DBus.GetNameOwner", "org.fcitx.Fcitx5")
     if owner is None:
         return {"status": "NOT OBSERVABLE", "reason": "host Fcitx has no service owner"}
     owner_name = owner.strip("(), '\"")
-    pid = run_gdbus(
-        environment,
-        "org.freedesktop.DBus.GetConnectionUnixProcessID",
-        owner_name,
-    )
-    current = run_gdbus(
-        environment, "org.fcitx.Fcitx.Controller1.CurrentInputMethod"
-    )
+    pid = parse_uint32(run_gdbus(
+        environment, "org.freedesktop.DBus.GetConnectionUnixProcessID", owner_name
+    ))
+    current = run_gdbus(environment, "org.fcitx.Fcitx.Controller1.CurrentInputMethod")
+    start_ticks = None
+    if pid:
+        try:
+            start_ticks = process_start_ticks(pid)
+        except (OSError, ValueError):
+            pass
     return {
         "status": "OBSERVED",
-        "busAddress": address,
+        "busAddressSha256": hashlib.sha256(address.encode()).hexdigest(),
         "serviceOwner": owner,
         "servicePid": pid,
+        "serviceStartTicks": start_ticks,
         "currentInputMethod": current,
     }
 
 
-def terminate_owned(process: subprocess.Popen[Any] | None, timeout: float = 5.0) -> None:
-    if process is None or process.poll() is not None:
-        return
-    process.terminate()
-    try:
-        process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=timeout)
+def build_clean_environment(
+    host: dict[str, str], root: Path, runtime: Path, config: Path, data: Path,
+    cache: Path, home: Path, profile: Path, evidence: Path, with_fcitx: bool,
+) -> dict[str, str]:
+    """Create an allowlisted child environment without mutating os.environ."""
+    environment = {
+        key: value for key, value in host.items()
+        if key in ALLOWED_EXACT_ENVIRONMENT
+        or any(key.startswith(prefix) for prefix in ALLOWED_PREFIXES)
+    }
+    environment.update({
+        "HOME": str(home),
+        "TMPDIR": str(root / "tmp"),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "XDG_CONFIG_HOME": str(config),
+        "XDG_DATA_HOME": str(data),
+        "XDG_CACHE_HOME": str(cache),
+        "QT_QPA_PLATFORM": "wayland",
+        "QT_QUICK_BACKEND": "software",
+        "QT_QUICK_CONTROLS_STYLE": "Basic",
+        "LM_KWIN_FOCUS_TEST": "1",
+        "LM_LO_PROFILE": str(profile),
+        "LM_TEST_EVIDENCE": str(evidence),
+        "LM_TABLE_EVIDENCE": str(root / "table-evidence"),
+    })
+    if with_fcitx:
+        environment["QT_IM_MODULE"] = "fcitx"
+    if host.get("LM_INPUT_TRACE") == "1":
+        environment["LM_INPUT_TRACE"] = "1"
+    return environment
 
 
-def terminate_owned_group(process: subprocess.Popen[Any] | None, timeout: float = 5.0) -> None:
+def terminate_owned_group(
+    process: subprocess.Popen[Any] | None, expected_start_ticks: int,
+    expected_executable: str, timeout: float = 5.0,
+    required_command_token: str | None = None,
+) -> None:
     if process is None or process.poll() is not None:
         return
+    if not process_identity_matches(
+        process.pid, expected_start_ticks, expected_executable,
+        required_command_token=required_command_token,
+    ):
+        raise RuntimeError(f"refusing to signal changed {expected_executable} process identity")
     os.killpg(process.pid, signal.SIGTERM)
     try:
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        if not process_identity_matches(
+            process.pid, expected_start_ticks, expected_executable,
+            required_command_token=required_command_token,
+        ):
+            raise RuntimeError(f"refusing to kill changed {expected_executable} process identity")
         os.killpg(process.pid, signal.SIGKILL)
         process.wait(timeout=timeout)
 
 
-def terminate_owned_pid(pid: int, expected_start_ticks: int, timeout: float = 5.0) -> None:
+def terminate_owned_pid(
+    pid: int, expected_start_ticks: int, expected_executable: str,
+    required_command_token: str, timeout: float = 5.0,
+) -> None:
     if pid <= 1 or not Path(f"/proc/{pid}").exists():
         return
-    if process_start_ticks(pid) != expected_start_ticks:
-        return
+    if not process_identity_matches(
+        pid, expected_start_ticks, expected_executable,
+        required_command_token=required_command_token,
+    ):
+        raise RuntimeError(f"refusing to signal changed {expected_executable} process identity")
     os.kill(pid, signal.SIGTERM)
     deadline = time.monotonic() + timeout
     while Path(f"/proc/{pid}").exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     if Path(f"/proc/{pid}").exists():
+        if not process_identity_matches(
+            pid, expected_start_ticks, expected_executable,
+            required_command_token=required_command_token,
+        ):
+            raise RuntimeError(f"refusing to kill changed {expected_executable} process identity")
         os.kill(pid, signal.SIGKILL)
 
 
 def private_fcitx_pid(environment: dict[str, str]) -> int | None:
-    value = run_gdbus(
-        environment,
-        "org.freedesktop.DBus.GetConnectionUnixProcessID",
-        "org.fcitx.Fcitx5",
-    )
-    if value is None:
-        return None
-    match = re.search(r"uint32\s+(\d+)", value)
-    return int(match.group(1)) if match else None
+    return parse_uint32(run_gdbus(
+        environment, "org.freedesktop.DBus.GetConnectionUnixProcessID", "org.fcitx.Fcitx5"
+    ))
 
 
 def wait_for(predicate, processes: list[subprocess.Popen[Any]], timeout: float, label: str) -> None:
@@ -137,7 +256,9 @@ def wait_for(predicate, processes: list[subprocess.Popen[Any]], timeout: float, 
     while time.monotonic() < deadline:
         for process in processes:
             if process.poll() is not None:
-                raise RuntimeError(f"{label}: owned process {process.pid} exited with {process.returncode}")
+                raise RuntimeError(
+                    f"{label}: owned process {process.pid} exited with {process.returncode}"
+                )
         if predicate():
             return
         time.sleep(0.1)
@@ -145,14 +266,12 @@ def wait_for(predicate, processes: list[subprocess.Popen[Any]], timeout: float, 
 
 
 def create_bus(environment: dict[str, str], runtime: Path) -> tuple[str, int]:
-    # D-Bus addresses require percent escaping even though the actual Unix
-    # socket remains at the project-derived filesystem path.
     encoded_socket = urllib.parse.quote(str(runtime / "bus"), safe="/")
     address = f"unix:path={encoded_socket}"
     config = runtime / "session-bus.conf"
     config.write_text(
         f"""<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\"
- \"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\">
+ \"http://www.freedesktop.org/standards/dbus-1.0/busconfig.dtd\">
 <busconfig>
   <type>session</type>
   <listen>{html.escape(address)}</listen>
@@ -164,23 +283,12 @@ def create_bus(environment: dict[str, str], runtime: Path) -> tuple[str, int]:
     <allow eavesdrop=\"true\"/>
   </policy>
 </busconfig>
-""",
-        encoding="utf-8",
+""", encoding="utf-8",
     )
     completed = subprocess.run(
-        [
-            "dbus-daemon",
-            f"--config-file={config}",
-            "--fork",
-            "--print-address=1",
-            "--print-pid=1",
-            "--nopidfile",
-            "--nosyslog",
-        ],
-        env=environment,
-        text=True,
-        capture_output=True,
-        check=True,
+        ["dbus-daemon", f"--config-file={config}", "--fork",
+         "--print-address=1", "--print-pid=1", "--nopidfile", "--nosyslog"],
+        env=environment, text=True, capture_output=True, check=True,
     )
     lines = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
     if len(lines) != 2 or not lines[0].lower().startswith(address.lower()):
@@ -205,29 +313,186 @@ Name=pinyin
 
 [GroupOrder]
 0=default
-""",
-        encoding="utf-8",
+""", encoding="utf-8",
     )
 
 
-def parse_args() -> argparse.Namespace:
+def fcitx_command() -> list[str]:
+    # Fcitx 5.1.22 publicly supports --disable/--enable. Qt communicates through
+    # the private D-Bus frontend; desktop UI, XIM, Wayland-IM, clipboard,
+    # notifications and optional cloud/history integrations are outside scope.
+    return [
+        "fcitx5", "-D", "--disable", "all", "--enable",
+        ",".join(FCITX_ENABLED_ADDONS),
+    ]
+
+
+def process_unix_socket_paths(pid: int) -> list[str]:
+    inodes: set[str] = set()
+    try:
+        for entry in Path(f"/proc/{pid}/fd").iterdir():
+            try:
+                target = os.readlink(entry)
+            except OSError:
+                continue
+            match = re.fullmatch(r"socket:\[(\d+)\]", target)
+            if match:
+                inodes.add(match.group(1))
+        lines = Path("/proc/net/unix").read_text(encoding="utf-8").splitlines()[1:]
+    except OSError:
+        return []
+    paths: list[str] = []
+    for line in lines:
+        fields = line.split(maxsplit=7)
+        if len(fields) == 8 and fields[6] in inodes:
+            paths.append(fields[7])
+    return sorted(set(paths))
+
+
+def process_group_pids(leader_pid: int) -> list[int]:
+    """Return same-UID members of a launcher-created process group."""
+    result: list[int] = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        try:
+            if os.getpgid(pid) != leader_pid:
+                continue
+            status = (entry / "status").read_text(encoding="utf-8")
+            uid_line = next(
+                line for line in status.splitlines() if line.startswith("Uid:")
+            )
+            if int(uid_line.split()[1]) == os.getuid():
+                result.append(pid)
+        except (FileNotFoundError, PermissionError, ProcessLookupError, ValueError):
+            continue
+    return sorted(result)
+
+
+def process_group_unix_socket_paths(leader_pid: int) -> list[str]:
+    paths: set[str] = set()
+    for pid in process_group_pids(leader_pid):
+        paths.update(process_unix_socket_paths(pid))
+    return sorted(paths)
+
+
+def process_group_socket_peers(leader_pid: int) -> list[dict[str, Any]]:
+    """Resolve Unix-socket peer paths for a launcher-owned process group.
+
+    ``/proc/<pid>/fd`` identifies the local socket inode but commonly omits the
+    peer pathname. ``ss`` exposes both inodes, allowing the client side to be
+    linked back to the server's filesystem or abstract socket name.
+    """
+    owned_pids = set(process_group_pids(leader_pid))
+    if not owned_pids:
+        return []
+    try:
+        completed = subprocess.run(
+            ["ss", "-H", "-x", "-a", "-n", "-p"], text=True,
+            capture_output=True, timeout=3, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    rows: list[tuple[str, str, str, str, str]] = []
+    inode_addresses: dict[str, str] = {}
+    for line in completed.stdout.splitlines():
+        fields = line.split()
+        if len(fields) < 8:
+            continue
+        local_address, local_inode = fields[4], fields[5]
+        peer_address, peer_inode = fields[6], fields[7]
+        if local_address != "*":
+            inode_addresses[local_inode] = local_address
+        rows.append((line, local_address, local_inode, peer_address, peer_inode))
+    result: list[dict[str, Any]] = []
+    for line, local_address, local_inode, peer_address, peer_inode in rows:
+        line_pids = {int(value) for value in re.findall(r"pid=(\d+)", line)}
+        matching = sorted(owned_pids & line_pids)
+        if not matching:
+            continue
+        resolved_peer = (
+            peer_address if peer_address != "*"
+            else inode_addresses.get(peer_inode, "")
+        )
+        result.append({
+            "pids": matching,
+            "localPath": "" if local_address == "*" else local_address,
+            "localInode": local_inode,
+            "peerPath": resolved_peer,
+            "peerInode": peer_inode,
+        })
+    return result
+
+
+def assert_no_host_runtime_socket(
+    paths: list[str], host_runtime: str, owned_root: Path, label: str,
+) -> None:
+    if not host_runtime:
+        return
+    host_prefix = str(Path(host_runtime).resolve()) + os.sep
+    owned_prefix = str(owned_root.resolve()) + os.sep
+    for path in paths:
+        if path.startswith(host_prefix) and not path.startswith(owned_prefix):
+            raise RuntimeError(f"{label} connected to host runtime socket: {path}")
+
+
+def assert_no_foreign_fcitx_peer(
+    peers: list[dict[str, Any]], private_fcitx_paths: list[str], label: str,
+) -> None:
+    allowed = set(private_fcitx_paths)
+    for peer in peers:
+        path = str(peer.get("peerPath", ""))
+        if "/bus/fcitx5" in path and path not in allowed:
+            raise RuntimeError(f"{label} connected to foreign Fcitx socket: {path}")
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--gui-only", action="store_true", help="private GUI without Fcitx (default)")
+    mode.add_argument("--with-fcitx", action="store_true", help="explicit private native Fcitx mode")
     parser.add_argument("--owned-base", required=True, type=Path)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--require-fcitx-metrics", action="store_true")
+    parser.add_argument("--human-concurrent-check", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.command and args.command[0] == "--":
         args.command = args.command[1:]
     if not args.command:
         parser.error("a child command is required after --")
+    if (args.require_fcitx_metrics or args.human_concurrent_check) and not args.with_fcitx:
+        parser.error("Fcitx metrics/Human concurrent mode requires explicit --with-fcitx")
+    args.mode = "with-fcitx" if args.with_fcitx else "gui-only"
     return args
 
 
-def main() -> int:
-    args = parse_args()
+def wait_for_child(
+    child: subprocess.Popen[Any], timeout: int, with_fcitx: bool,
+    fcitx_process: subprocess.Popen[Any] | None,
+    safety_probe: Callable[[], None] | None = None,
+) -> tuple[int, str]:
+    deadline = time.monotonic() + timeout
+    next_probe = 0.0
+    while child.poll() is None:
+        if time.monotonic() >= deadline:
+            return 124, f"child timed out after {timeout}s"
+        if with_fcitx and (fcitx_process is None or fcitx_process.poll() is not None):
+            return 125, "private Fcitx process exited during child run"
+        if safety_probe and time.monotonic() >= next_probe:
+            safety_probe()
+            next_probe = time.monotonic() + 1.0
+        time.sleep(0.1)
+    return child.returncode, "" if child.returncode == 0 else f"child exited with {child.returncode}"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
     host_environment = dict(os.environ)
+    host_environment_snapshot = dict(os.environ)
     host_before = observe_host(host_environment)
+    host_runtime = host_environment.get("XDG_RUNTIME_DIR", "")
 
     base = args.owned_base.resolve()
     base.mkdir(parents=True, exist_ok=True)
@@ -238,53 +503,40 @@ def main() -> int:
     evidence_root.mkdir(mode=0o700)
     root = Path(tempfile.mkdtemp(prefix=f"lm-gui-{os.getuid()}-", dir="/tmp"))
     root.chmod(0o700)
-    runtime = root / "runtime"
-    config = root / "config"
-    data = root / "data"
-    cache = root / "cache"
-    home = root / "home"
-    profile = root / "libreoffice-profile"
-    evidence = evidence_root / "evidence"
-    for path in (runtime, config, data, cache, home, profile, evidence):
+    runtime, config, data = root / "runtime", root / "config", root / "data"
+    cache, home = root / "cache", root / "home"
+    profile, evidence = root / "libreoffice-profile", evidence_root / "evidence"
+    for path in (runtime, config, data, cache, home, profile, evidence, root / "tmp"):
         path.mkdir(mode=0o700)
-    write_fcitx_profile(config)
+    if args.with_fcitx:
+        write_fcitx_profile(config)
 
-    environment = dict(host_environment)
-    environment.update(
-        {
-            "XDG_RUNTIME_DIR": str(runtime),
-            "XDG_CONFIG_HOME": str(config),
-            "XDG_DATA_HOME": str(data),
-            "XDG_CACHE_HOME": str(cache),
-            "HOME": str(home),
-            "QT_QPA_PLATFORM": "wayland",
-            "QT_QUICK_BACKEND": "software",
-            "QT_QUICK_CONTROLS_STYLE": "Basic",
-            "QT_IM_MODULE": "fcitx",
-            "XMODIFIERS": "@im=fcitx",
-            "LM_KWIN_FOCUS_TEST": "1",
-            "LM_LO_PROFILE": str(profile),
-            "LM_TEST_EVIDENCE": str(evidence),
-            "LM_TABLE_EVIDENCE": str(root / "table-evidence"),
-        }
+    environment = build_clean_environment(
+        host_environment, root, runtime, config, data, cache, home, profile,
+        evidence, args.with_fcitx,
     )
-    # Never let a private daemon fall back to the host X11 display.
-    environment.pop("DISPLAY", None)
-    environment.pop("XAUTHORITY", None)
-    # Input trace can contain preedit/commit text and remains explicit opt-in.
-    if host_environment.get("LM_INPUT_TRACE") != "1":
-        environment.pop("LM_INPUT_TRACE", None)
-
-    bus_pid = -1
-    bus_start_ticks = 0
+    bus_pid, bus_start_ticks = -1, 0
+    bus_monitor: subprocess.Popen[Any] | None = None
+    bus_monitor_start_ticks = 0
+    bus_monitor_log_path = evidence_root / "fcitx-bus-monitor.log"
     compositor: subprocess.Popen[Any] | None = None
+    compositor_start_ticks = 0
     fcitx: subprocess.Popen[Any] | None = None
-    fcitx_pid = -1
+    fcitx_pid, fcitx_start_ticks = -1, 0
     child: subprocess.Popen[Any] | None = None
-    result = 125
-    failure = ""
+    child_start_ticks = 0
+    result, failure = 125, ""
     socket_name = f"lm-gui-{run_id[-10:]}"
     wayland_socket = runtime / socket_name
+    socket_inventory: dict[str, list[str]] = {}
+    socket_peer_inventory: dict[str, list[dict[str, Any]]] = {}
+    gui_only_fcitx_observed = False
+    native_fcitx_observed = False
+    host_observation_timeline: list[dict[str, Any]] = [{
+        "elapsedMs": 0,
+        "observation": host_before,
+    }]
+    host_observation_started = time.monotonic()
     previous_signal_handlers: dict[int, Any] = {}
 
     def request_cleanup(signum: int, _frame: Any) -> None:
@@ -298,113 +550,197 @@ def main() -> int:
         bus_start_ticks = process_start_ticks(bus_pid)
         environment["DBUS_SESSION_BUS_ADDRESS"] = address
         environment["WAYLAND_DISPLAY"] = socket_name
-
-        fcitx_log = (evidence_root / "fcitx.log").open("wb")
-        fcitx = subprocess.Popen(
-            ["fcitx5", "-D"],
-            env=environment,
-            stdout=fcitx_log,
-            stderr=subprocess.STDOUT,
-        )
-        wait_for(
-            lambda: run_gdbus(
-                environment, "org.fcitx.Fcitx.Controller1.CurrentInputMethod"
+        if private_fcitx_pid(environment) is not None:
+            raise RuntimeError("private bus unexpectedly already owns an Fcitx service")
+        if not args.with_fcitx:
+            bus_monitor_log = bus_monitor_log_path.open("wb")
+            bus_monitor = subprocess.Popen(
+                [
+                    "dbus-monitor", "--session",
+                    "type='signal',sender='org.freedesktop.DBus',"
+                    "interface='org.freedesktop.DBus',member='NameOwnerChanged',"
+                    "arg0='org.fcitx.Fcitx5'",
+                ],
+                env=environment, stdout=bus_monitor_log,
+                stderr=subprocess.STDOUT, start_new_session=True,
             )
-            is not None,
-            [fcitx],
-            15,
-            "explicit private Fcitx D-Bus service",
-        )
-        fcitx_pid = private_fcitx_pid(environment) or -1
-        if fcitx_pid != fcitx.pid:
-            raise RuntimeError("private Fcitx service owner is not the spawned daemon")
+            bus_monitor_start_ticks = process_start_ticks(bus_monitor.pid)
+            time.sleep(0.1)
+            if bus_monitor.poll() is not None:
+                raise RuntimeError("gui-only Fcitx bus monitor exited during startup")
 
         kwin_log = (evidence_root / "kwin.log").open("wb")
         compositor = subprocess.Popen(
-            [
-                "kwin_wayland",
-                "--virtual",
-                "--socket",
-                socket_name,
-                "--width",
-                "1280",
-                "--height",
-                "900",
-                "--no-lockscreen",
-                "--no-global-shortcuts",
-                "--no-kactivities",
-            ],
-            env=environment,
-            stdout=kwin_log,
-            stderr=subprocess.STDOUT,
+            ["kwin_wayland", "--virtual", "--socket", socket_name,
+             "--width", "1280", "--height", "900", "--no-lockscreen",
+             "--no-global-shortcuts", "--no-kactivities"],
+            env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
-        wait_for(lambda: wayland_socket.exists() and stat.S_ISSOCK(wayland_socket.stat().st_mode),
-                 [compositor], 15, "private Wayland socket")
+        compositor_start_ticks = process_start_ticks(compositor.pid)
+        wait_for(
+            lambda: wayland_socket.exists()
+            and stat.S_ISSOCK(wayland_socket.stat().st_mode),
+            [compositor], 15, "private Wayland socket",
+        )
+        socket_inventory["compositor"] = process_group_unix_socket_paths(
+            compositor.pid
+        )
+        assert_no_host_runtime_socket(
+            socket_inventory["compositor"], host_runtime, root,
+            "private compositor",
+        )
 
-        if private_fcitx_pid(environment) != fcitx_pid:
-            raise RuntimeError("private Fcitx owner changed after compositor startup")
+        if args.with_fcitx:
+            fcitx_log = (evidence_root / "fcitx.log").open("wb")
+            fcitx = subprocess.Popen(
+                fcitx_command(), env=environment, stdout=fcitx_log,
+                stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            fcitx_start_ticks = process_start_ticks(fcitx.pid)
+            wait_for(
+                lambda: run_gdbus(
+                    environment, "org.fcitx.Fcitx.Controller1.CurrentInputMethod"
+                ) is not None,
+                [compositor, fcitx], 15, "explicit private Fcitx D-Bus service",
+            )
+            fcitx_pid = private_fcitx_pid(environment) or -1
+            if fcitx_pid != fcitx.pid:
+                raise RuntimeError("private Fcitx service owner is not the spawned daemon")
+            native_fcitx_observed = True
+            socket_inventory["fcitx"] = process_group_unix_socket_paths(fcitx_pid)
+            assert_no_host_runtime_socket(
+                socket_inventory["fcitx"], host_runtime, root, "private Fcitx"
+            )
+        elif private_fcitx_pid(environment) is not None:
+            raise RuntimeError("gui-only mode started or activated Fcitx")
 
         token = secrets.token_hex(32)
         manifest = {
-            "schema": 1,
-            "runId": run_id,
-            "token": token,
-            "uid": os.getuid(),
-            "ownedRoot": str(root),
+            "schema": 2, "mode": args.mode, "runId": run_id, "token": token,
+            "uid": os.getuid(), "ownedRoot": str(root),
             "DBUS_SESSION_BUS_ADDRESS": address,
-            "busSocket": str(runtime / "bus"),
-            "XDG_RUNTIME_DIR": str(runtime),
-            "XDG_CONFIG_HOME": str(config),
-            "XDG_DATA_HOME": str(data),
-            "XDG_CACHE_HOME": str(cache),
-            "HOME": str(home),
-            "WAYLAND_DISPLAY": socket_name,
-            "waylandSocket": str(wayland_socket),
-            "LM_LO_PROFILE": str(profile),
-            "busPid": bus_pid,
-            "busStartTicks": bus_start_ticks,
-            "compositorPid": compositor.pid,
-            "compositorStartTicks": process_start_ticks(compositor.pid),
-            "fcitxPid": fcitx_pid,
-            "fcitxStartTicks": process_start_ticks(fcitx_pid),
+            "busSocket": str(runtime / "bus"), "XDG_RUNTIME_DIR": str(runtime),
+            "XDG_CONFIG_HOME": str(config), "XDG_DATA_HOME": str(data),
+            "XDG_CACHE_HOME": str(cache), "HOME": str(home),
+            "WAYLAND_DISPLAY": socket_name, "waylandSocket": str(wayland_socket),
+            "LM_LO_PROFILE": str(profile), "busPid": bus_pid,
+            "busStartTicks": bus_start_ticks, "compositorPid": compositor.pid,
+            "compositorStartTicks": compositor_start_ticks,
+            "fcitxPid": fcitx_pid if args.with_fcitx else None,
+            "fcitxStartTicks": fcitx_start_ticks if args.with_fcitx else None,
+            "fcitxCommand": fcitx_command() if args.with_fcitx else None,
             "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "command": args.command,
-            "hostBefore": host_before,
+            "command": args.command, "hostBefore": host_before,
         }
         manifest_path = root / "isolation-manifest.json"
-        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-                                 encoding="utf-8")
+        manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+        manifest_path.write_text(manifest_text, encoding="utf-8")
         manifest_path.chmod(0o600)
         (evidence_root / "isolation-manifest.json").write_text(
-            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+            manifest_text, encoding="utf-8"
         )
         environment["LM_GUI_TEST_ISOLATION_MANIFEST"] = str(manifest_path)
         environment["LM_GUI_TEST_ISOLATION_TOKEN"] = token
 
+        if args.human_concurrent_check:
+            print(
+                "HUMAN CONCURRENT HOST INPUT CHECK START: type normally in a host "
+                "application until the END marker. Host input is not read or recorded.",
+                flush=True,
+            )
         child_log = (evidence_root / "child.log").open("wb")
         child = subprocess.Popen(
-            args.command,
-            env=environment,
-            stdout=child_log,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
+            args.command, env=environment, stdout=child_log,
+            stderr=subprocess.STDOUT, start_new_session=True,
         )
-        try:
-            result = child.wait(timeout=args.timeout)
-        except subprocess.TimeoutExpired:
-            failure = f"child timed out after {args.timeout}s"
-            terminate_owned_group(child)
-            result = 124
-        if result != 0 and not failure:
-            failure = f"child exited with {result}"
+        child_start_ticks = process_start_ticks(child.pid)
+        child_executable = process_executable(child.pid)
+
+        def merge_socket_paths(label: str, values: list[str]) -> None:
+            socket_inventory[label] = sorted(
+                set(socket_inventory.get(label, [])) | set(values)
+            )
+
+        def merge_socket_peers(
+            label: str, values: list[dict[str, Any]],
+        ) -> None:
+            existing = {
+                json.dumps(value, sort_keys=True): value
+                for value in socket_peer_inventory.get(label, [])
+            }
+            for value in values:
+                existing[json.dumps(value, sort_keys=True)] = value
+            socket_peer_inventory[label] = [
+                existing[key] for key in sorted(existing)
+            ]
+
+        def probe_owned_socket_boundaries() -> None:
+            if compositor and compositor.poll() is None:
+                merge_socket_paths(
+                    "compositor", process_group_unix_socket_paths(compositor.pid)
+                )
+                assert_no_host_runtime_socket(
+                    socket_inventory["compositor"], host_runtime, root,
+                    "private compositor",
+                )
+            if fcitx and fcitx.poll() is None:
+                merge_socket_paths(
+                    "fcitx", process_group_unix_socket_paths(fcitx.pid)
+                )
+                assert_no_host_runtime_socket(
+                    socket_inventory["fcitx"], host_runtime, root,
+                    "private Fcitx",
+                )
+            if child.poll() is None:
+                merge_socket_paths(
+                    "child", process_group_unix_socket_paths(child.pid)
+                )
+                assert_no_host_runtime_socket(
+                    socket_inventory["child"], host_runtime, root,
+                    "GUI test child",
+                )
+                merge_socket_peers(
+                    "child", process_group_socket_peers(child.pid)
+                )
+                child_peer_paths = [
+                    str(value.get("peerPath", ""))
+                    for value in socket_peer_inventory["child"]
+                ]
+                assert_no_host_runtime_socket(
+                    child_peer_paths, host_runtime, root,
+                    "GUI test child peer",
+                )
+                assert_no_foreign_fcitx_peer(
+                    socket_peer_inventory["child"],
+                    socket_inventory.get("fcitx", []),
+                    "GUI test child",
+                )
+            if args.with_fcitx:
+                current_host = observe_host(host_environment)
+                if current_host != host_observation_timeline[-1]["observation"]:
+                    host_observation_timeline.append({
+                        "elapsedMs": round(
+                            (time.monotonic() - host_observation_started) * 1000
+                        ),
+                        "observation": current_host,
+                    })
+
+        time.sleep(0.15)
+        if child.poll() is None:
+            probe_owned_socket_boundaries()
+        result, failure = wait_for_child(
+            child, args.timeout, args.with_fcitx, fcitx,
+            probe_owned_socket_boundaries,
+        )
+        if result == 124:
+            terminate_owned_group(child, child_start_ticks, child_executable)
         if result == 0 and args.require_fcitx_metrics:
             metrics_path = evidence / "metrics.json"
             try:
                 metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
-                failure = f"native Fcitx metrics missing or invalid: {error}"
-                result = 126
+                failure, result = f"native Fcitx metrics missing or invalid: {error}", 126
             else:
                 required = {
                     "fcitxIsolationVerified": True,
@@ -415,56 +751,157 @@ def main() -> int:
                 if missing:
                     failure = f"native Fcitx case did not complete: {', '.join(missing)}"
                     result = 126
-    except Exception as error:  # preserve exact local evidence, then fail closed
-        failure = f"{type(error).__name__}: {error}"
-        result = 125
+        if not args.with_fcitx and private_fcitx_pid(environment) is not None:
+            failure, result = "Fcitx service existed after gui-only child completion", 125
+        if not args.with_fcitx:
+            monitor_text = bus_monitor_log_path.read_text(
+                encoding="utf-8", errors="replace"
+            )
+            if "org.fcitx.Fcitx5" in monitor_text:
+                gui_only_fcitx_observed = True
+                failure = "Fcitx service appeared transiently on the gui-only private bus"
+                result = 125
+        if args.human_concurrent_check:
+            print(
+                "HUMAN CONCURRENT HOST INPUT CHECK END: report PASS or FAIL "
+                "separately; the harness does not infer the Human result.", flush=True,
+            )
+    except Exception as error:
+        failure, result = f"{type(error).__name__}: {error}", 125
     finally:
-        terminate_owned_group(child)
-        terminate_owned(fcitx)
-        terminate_owned(compositor)
-        if bus_pid > 1:
-            try:
-                terminate_owned_pid(bus_pid, bus_start_ticks)
-            except (OSError, ValueError):
-                pass
+        cleanup_errors: list[str] = []
+        try:
+            if child and child.poll() is None:
+                terminate_owned_group(child, child_start_ticks, child_executable)
+        except Exception as error:
+            cleanup_errors.append(f"child: {error}")
+        try:
+            if bus_monitor and bus_monitor.poll() is None:
+                terminate_owned_group(
+                    bus_monitor, bus_monitor_start_ticks, "dbus-monitor"
+                )
+        except Exception as error:
+            cleanup_errors.append(f"bus-monitor: {error}")
+        try:
+            if fcitx and fcitx.poll() is None:
+                terminate_owned_group(fcitx, fcitx_start_ticks, "fcitx5")
+        except Exception as error:
+            cleanup_errors.append(f"fcitx: {error}")
+        try:
+            if compositor and compositor.poll() is None:
+                terminate_owned_group(
+                    compositor, compositor_start_ticks, "kwin_wayland",
+                    required_command_token=socket_name,
+                )
+        except Exception as error:
+            cleanup_errors.append(f"compositor: {error}")
+        try:
+            if bus_pid > 1:
+                terminate_owned_pid(
+                    bus_pid, bus_start_ticks, "dbus-daemon",
+                    f"--config-file={runtime / 'session-bus.conf'}",
+                )
+        except Exception as error:
+            cleanup_errors.append(f"dbus: {error}")
+        if cleanup_errors:
+            failure = (failure + "; " if failure else "") + "; ".join(cleanup_errors)
+            result = 125
 
         host_after = observe_host(host_environment)
-        host_unchanged = host_before == host_after
-        if (args.require_fcitx_metrics and not host_unchanged
+        if host_after != host_observation_timeline[-1]["observation"]:
+            host_observation_timeline.append({
+                "elapsedMs": round(
+                    (time.monotonic() - host_observation_started) * 1000
+                ),
+                "observation": host_after,
+            })
+        host_persistent_unchanged = host_before == host_after
+        host_identity_keys = (
+            "status", "busAddressSha256", "serviceOwner", "servicePid",
+            "serviceStartTicks",
+        )
+        host_identity_unchanged = all(
+            host_before.get(key) == host_after.get(key)
+            for key in host_identity_keys
+        )
+        host_input_method_unchanged = (
+            host_before.get("currentInputMethod") ==
+            host_after.get("currentInputMethod")
+        )
+        if (args.with_fcitx and not host_identity_unchanged
                 and host_before.get("status") == "OBSERVED"
                 and host_after.get("status") == "OBSERVED"):
             if not failure:
-                failure = "observable host Fcitx identity/state changed during isolated run"
+                failure = "persistent host Fcitx service identity changed during isolated run"
             result = 127
+        owned_processes_alive = {
+            "child": bool(child and process_identity_matches(
+                child.pid, child_start_ticks, child_executable
+            )),
+            "fcitxBusMonitor": bool(bus_monitor and process_identity_matches(
+                bus_monitor.pid, bus_monitor_start_ticks, "dbus-monitor"
+            )),
+            "fcitx": bool(fcitx and process_identity_matches(
+                fcitx.pid, fcitx_start_ticks, "fcitx5"
+            )),
+            "compositor": bool(compositor and process_identity_matches(
+                compositor.pid, compositor_start_ticks, "kwin_wayland",
+                required_command_token=socket_name,
+            )),
+            "dbus": bool(bus_pid > 1 and process_identity_matches(
+                bus_pid, bus_start_ticks, "dbus-daemon",
+                required_command_token=f"--config-file={runtime / 'session-bus.conf'}",
+            )),
+        }
+        if any(owned_processes_alive.values()):
+            failure = (failure + "; " if failure else "") + (
+                "owned process remained alive after cleanup"
+            )
+            result = 125
         root_removed = False
-        if (root.parent == Path("/tmp") and root.name.startswith(f"lm-gui-{os.getuid()}-")
+        if (not any(owned_processes_alive.values())
+                and root.parent == Path("/tmp")
+                and root.name.startswith(f"lm-gui-{os.getuid()}-")
                 and root.exists() and root.stat().st_uid == os.getuid()):
             import shutil
-
             shutil.rmtree(root)
             root_removed = not root.exists()
         summary = {
-            "runId": run_id,
-            "status": "PASS" if result == 0 else "FAIL",
-            "exitCode": result,
-            "failure": failure,
-            "ownedRoot": str(root),
-            "evidenceRoot": str(evidence_root),
-            "ownedRootRemoved": root_removed,
+            "runId": run_id, "mode": args.mode,
+            "status": "PASS" if result == 0 else "FAIL", "exitCode": result,
+            "failure": failure, "ownedRoot": str(root),
+            "evidenceRoot": str(evidence_root), "ownedRootRemoved": root_removed,
             "ownedProcesses": {
-                "dbus": bus_pid,
-                "compositor": compositor.pid if compositor else None,
-                "fcitx": fcitx_pid if fcitx_pid > 1 else None,
+                "dbus": bus_pid, "compositor": compositor.pid if compositor else None,
+                "fcitx": fcitx_pid if args.with_fcitx and fcitx_pid > 1 else None,
+                "fcitxBusMonitor": bus_monitor.pid if bus_monitor else None,
                 "child": child.pid if child else None,
             },
-            "hostBefore": host_before,
-            "hostAfter": host_after,
-            "hostObservationUnchanged": host_unchanged,
+            "privateFcitxExpected": args.with_fcitx,
+            "privateFcitxServiceObserved": (
+                native_fcitx_observed or gui_only_fcitx_observed
+            ),
+            "privateFcitxAbsentInGuiOnly": (
+                not args.with_fcitx and fcitx_pid < 0
+                and not gui_only_fcitx_observed
+            ),
+            "socketInventory": socket_inventory,
+            "socketPeerInventory": socket_peer_inventory,
+            "hostBefore": host_before, "hostAfter": host_after,
+            "hostPersistentObservationUnchanged": host_persistent_unchanged,
+            "hostServiceIdentityUnchanged": host_identity_unchanged,
+            "hostInputMethodObservationUnchanged": host_input_method_unchanged,
+            "hostObservationTimeline": host_observation_timeline,
+            "hostZeroInterferenceVerified": False,
+            "humanConcurrentHostInput": (
+                "NOT RECORDED" if args.human_concurrent_check else "NOT RUN"
+            ),
+            "parentEnvironmentUnchanged": dict(os.environ) == host_environment_snapshot,
+            "ownedProcessesAliveAfterCleanup": owned_processes_alive,
             "broadProcessCleanupUsed": False,
         }
         (evidence_root / "result.json").write_text(
-            json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+            json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
         for signum, previous in previous_signal_handlers.items():

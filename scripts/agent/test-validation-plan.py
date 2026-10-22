@@ -203,6 +203,7 @@ class PlannerTests(unittest.TestCase):
             'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
+            'gui-isolation-launcher-safety',
             'architecture-runtime', 'architecture-native-fcitx-isolated',
             'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
             'table-select', 'table-split', 'table-borders',
@@ -221,6 +222,8 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('spellingSafety', targets['spelling-tests']['functions'])
         self.assertIn('spellOnlineWorkflow', targets['spelling-tests']['functions'])
         self.assertEqual(registered['gui-isolation-safety'], 'gui-isolation-tests')
+        self.assertEqual(registered['gui-isolation-launcher-safety'],
+                         '${Python3_EXECUTABLE}')
         self.assertEqual(registered['image-wrap'], 'image-tests')
         self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
         self.assertIn('imageWrapWorkflow', targets['image-tests']['functions'])
@@ -258,28 +261,32 @@ class PlannerTests(unittest.TestCase):
 
     def test_every_wayland_test_uses_the_owned_session_launcher(self):
         text = (ROOT/'CMakeLists.txt').read_text()
-        block = re.search(r'set\(LM_ISOLATED_GUI_TESTS(.*?)\)', text, re.DOTALL)
+        block = re.search(r'set\(LM_GUI_ONLY_TESTS(.*?)\)', text, re.DOTALL)
         self.assertIsNotNone(block)
-        isolated = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
-        wrapped = set(re.findall(
-            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_ISOLATED_GUI_LAUNCHER\}',
+        gui_only = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
+        wrapped_gui = set(re.findall(
+            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_GUI_ONLY_LAUNCHER\}',
             text))
-        self.assertTrue(isolated)
-        self.assertEqual(wrapped, isolated)
-        self.assertNotIn('foundation-input', isolated)
+        wrapped_native = set(re.findall(
+            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_FCITX_LAUNCHER\}',
+            text))
+        self.assertTrue(gui_only)
+        self.assertEqual(wrapped_gui, gui_only)
+        self.assertEqual(wrapped_native, {'architecture-native-fcitx-isolated'})
+        self.assertNotIn('foundation-input', gui_only)
         self.assertNotIn('QT_QPA_PLATFORM=wayland', text)
         launcher = re.search(
-            r'set\(LM_ISOLATED_GUI_LAUNCHER(.*?)\)', text, re.DOTALL)
+            r'set\(LM_ISOLATED_GUI_LAUNCHER_BASE(.*?)\)', text, re.DOTALL)
         self.assertIsNotNone(launcher)
         self.assertIn('scripts/test/run-isolated-gui-tests.py', launcher[1])
         self.assertIn('--owned-base', launcher[1])
         properties = re.search(
-            r'set_tests_properties\(\$\{LM_ISOLATED_GUI_TESTS\} PROPERTIES(.*?)\)',
+            r'set_tests_properties\(\$\{LM_GUI_ONLY_TESTS\} PROPERTIES(.*?)\)',
             text, re.DOTALL)
         self.assertIsNotNone(properties)
         self.assertIn('PROCESSORS 4', properties[1])
         self.assertIn('RESOURCE_LOCK lm_wayland_session', properties[1])
-        self.assertIn('wayland-private', properties[1])
+        self.assertIn('gui-private-no-ime', properties[1])
 
     def test_direct_function_and_shared_helper(self):
         old = 'class T {\n  void helper() {\n  }\nprivate slots:\n  void first() {\n    QVERIFY(true);\n  }\n  void second() {\n    QVERIFY(true);\n  }\n};'

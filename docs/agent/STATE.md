@@ -20,6 +20,20 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 当前优先安全维护 — Fcitx host 干扰验收重开
+
+**IN PROGRESS / HUMAN REPRODUCED FAILURE。** 2026-10-22 Human 在测试运行期间观察到日常 Fcitx
+输入受干扰。这一运行时证据推翻了旧的 `hostBefore == hostAfter` 即“零干扰”的扩大结论；此前机器记录
+继续保留，但只能说明 **HOST FINAL OBSERVATION UNCHANGED**，不能证明 transient input-context、candidate、
+preedit 或 routing 没有被打断。旧 evidence 中也保留了少量 `hostObservationUnchanged=false` run，不能被
+后续 PASS 摘要抹除。
+
+修正方向限定为测试基础设施：普通 Wayland suite 使用 `gui-only` private bus/KWin/XDG/LO profile，禁止
+启动 Fcitx；只有显式 native IME suite 使用 `with-fcitx`，并从 clean allowlist environment 在 compositor
+ready 后启动最小 test-owned daemon。机器修复通过后仍只能记录 persistent observation；Human 未重新并发
+输入复测前，**HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**。当前 Index Entry 产品
+Feature 的已验证修改被保护，安全维护完成后继续其 checkpoint，不改变 Active Milestone。
+
 ## 最新安全 checkpoint — Checkbox Content Control preflight 与 raw guard
 
 最新验证应用 source：`352f0093b5ae0023ce906fda59e8de11032bd0bc`。状态 **PARKED WITH VERIFIED
@@ -714,6 +728,10 @@ exact-source 私有 DBus/virtual KWin/Fcitx 注册强门禁 **29/30**（1612.91s
 在浏览器消息确认前为 **REVIEW_PENDING**；该待审项不改变机器验证结论，也不阻塞下一独立 READY。
 
 ## 最近 bounded maintenance — native Fcitx 隔离
+
+**SUPERSEDED ACCEPTANCE BOUNDARY：**以下 source/PASS 是历史机器证据；其 private ownership 与最终状态
+观测仍有效，但“普通 host 未受运行期干扰”的结论已被 2026-10-22 Human reproduction 作废。它们不得再
+用作 `HOST ZERO INTERFERENCE` PASS。
 
 **VERIFIED。** 实现 source `2f67f3081a5e13b941cd4b2160f2d6383349abd5` 将真实 Fcitx
 integration 从普通 host session 移入测试拥有的 private D-Bus、XDG/HOME、LibreOffice profile、

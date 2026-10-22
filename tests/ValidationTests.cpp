@@ -422,9 +422,9 @@ private slots:
 #endif
     QSignalSpy rejected(view, &lm::ModernDocumentView::inputMethodRejected);
     auto native = [&](uint keyval, int qtkey, QString text) {
-      // GUI automation shares the desktop. Reacquire only our test window
-      // when the compositor moved activation elsewhere; do not accept keys
-      // sent to an inactive window as document-input evidence.
+      // The native case owns a private compositor. Reacquire only this test
+      // window when focus moved inside that compositor; never accept keys sent
+      // to an inactive window as document-input evidence.
       if (QGuiApplication::focusWindow() != window) {
         metrics["fcitxActivationReacquired"] = true;
         metrics["fcitxReacquisitions"] = metrics.value("fcitxReacquisitions").toInt()+1;
