@@ -4653,6 +4653,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>请使用类型化的“纯文本内容控件” API，并确保当前存在文本选区</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="6769"/>
+        <source>Content Control command requires a verified typed API</source>
+        <translation>内容控件命令需要经过验证的类型化 API</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="6772"/>
         <source>Open Hyperlink does not accept unverified arguments</source>
         <translation>打开超链接不接受未经验证的参数</translation>

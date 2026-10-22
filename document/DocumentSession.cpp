@@ -6757,6 +6757,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (uno == ".uno:InsertContentControl" ||
+      uno == ".uno:InsertPictureContentControl" ||
+      uno == ".uno:InsertCheckboxContentControl" ||
+      uno == ".uno:InsertComboBoxContentControl" ||
+      uno == ".uno:InsertDropdownContentControl" ||
+      uno == ".uno:InsertDateContentControl" ||
+      uno == ".uno:ContentControlProperties" ||
+      uno == ".uno:DeleteContentControl") {
+    m_error = tr("Content Control command requires a verified typed API");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:InsertBookmark") {
     m_error = "Use the typed bookmark API; the native command without a name opens a dialog";
     emit changed(); return;

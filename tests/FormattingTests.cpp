@@ -398,6 +398,59 @@ private slots:
     QVERIFY(unchangedFile.open(QIODevice::ReadOnly));
     QCOMPARE(unchangedFile.readAll(), baselineBytes);
   }
+  void untypedContentControlRawDispatchRejected() {
+    open("blank validation.odt");
+    QFile baseline(owned);
+    QVERIFY(baseline.open(QIODevice::ReadOnly));
+    const auto baselineBytes = baseline.readAll();
+    baseline.close();
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const QStringList commands{
+        ".uno:InsertContentControl",
+        ".uno:InsertPictureContentControl",
+        ".uno:InsertCheckboxContentControl",
+        ".uno:InsertComboBoxContentControl",
+        ".uno:InsertDropdownContentControl",
+        ".uno:InsertDateContentControl",
+        ".uno:ContentControlProperties",
+        ".uno:DeleteContentControl",
+    };
+    for (const auto &uno : commands) {
+      session->command(uno);
+      QVERIFY2(session->error().contains("verified typed API"),
+               qPrintable(uno + ": " + session->error()));
+      QVERIFY(session->ready() && !session->dirty() &&
+              !session->dirtyStateUnknown());
+      QCOMPARE(results.size(), 0);
+    }
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/content-control-raw-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    native.open(owned, 83);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    quint64 intent = 1200;
+    for (const auto &uno : commands) {
+      native.command(uno, {}, intent);
+      QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), int(intent - 1199), 10000);
+      QCOMPARE(unchanged.last()[0].toULongLong(), quint64(83));
+      QCOMPARE(unchanged.last()[1].toULongLong(), intent);
+      QVERIFY2(unchanged.last()[2].toString().contains("verified typed API"),
+               qPrintable(uno + ": " + unchanged.last()[2].toString()));
+      ++intent;
+    }
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
+    QVERIFY(shutdown.last()[0].toBool());
+
+    QFile unchangedFile(owned);
+    QVERIFY(unchangedFile.open(QIODevice::ReadOnly));
+    QCOMPARE(unchangedFile.readAll(), baselineBytes);
+  }
   void reloadRawDispatchRejected() {
     open();
     QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);

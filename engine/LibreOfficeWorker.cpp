@@ -4417,6 +4417,19 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Cross-reference insertion requires the typed reference API");
     return;
   }
+  if (uno == ".uno:InsertContentControl" ||
+      uno == ".uno:InsertPictureContentControl" ||
+      uno == ".uno:InsertCheckboxContentControl" ||
+      uno == ".uno:InsertComboBoxContentControl" ||
+      uno == ".uno:InsertDropdownContentControl" ||
+      uno == ".uno:InsertDateContentControl" ||
+      uno == ".uno:ContentControlProperties" ||
+      uno == ".uno:DeleteContentControl") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Content Control command requires a verified typed API");
+    return;
+  }
   if (uno == ".uno:InsertPlainTextContentControl") {
     QString error;
     if (!validatedPlainTextContentControl)
