@@ -20,9 +20,43 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新安全 checkpoint — Checkbox Content Control preflight 与 raw guard
+
+最新验证应用 source：`352f0093b5ae0023ce906fda59e8de11032bd0bc`。状态 **PARKED WITH VERIFIED
+FAIL-CLOSED GUARD / KNOWN UNRELATED FAILURE**。官方 Writer 25.8.3.2 将
+`.uno:InsertCheckboxContentControl` 定义为无参数命令，并调用
+`InsertContentControl(CHECKBOX)`。manifest-bound runtime 在两个独立的可写 ordinary-body fixture 中都
+发布 `enabled` 并真实插入 checkbox；但一次命令产生 **两条 Undo history**，第一次 Undo 只移除
+`loext:content-control` 包装，仍在正文留下字面量 `☐`，document 继续 dirty。独立 ODF oracle 在 blank
+与 page-baseline 两份文档中都复现该残留；这不是普通用户可接受的一次命令／一次 Undo 契约。
+
+应用没有接通该功能，也没有用“双 Undo”补偿污染跨保存、重开及后续编辑的 history。Session 与 helper
+现会在 native dispatch 前拒绝 Rich Text、Picture、Checkbox、Combo Box、Drop-Down、Date、Properties
+及 Delete 的 unverified raw Content Control 命令；已经验证的 Plain Text typed API 不受影响。定向 raw
+guard + Plain Text regression **4/4**，完整 writer-formatting **PASS**（1126.99s）；registered strong gate
+**33/34**（1920.63s），Foundation、Architecture Runtime、isolated native Fcitx 和相邻表格套件通过，唯一
+失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。最新验证记录：
+`.local/checkbox-content-control-preflight-20261022/verification.json`（SHA256
+`81b6a725e9625ad6d5030afd785358bbbc4c3ba50099a54dcfb23e14a826c7fe`）。
+
+**REASON：**原生 checkbox 插入不是 atomic user action；一次 Undo 会留下可见字符。
+**ATTEMPTED：**固定官方 SDI/handler，运行 disabled selection 与两个 enabled writable fixture，核对
+receipt/history/dirty 及保存后的 ODF，并在 Session/helper 双层 fail closed。
+**RESUME WHEN：**pinned/upstream public LOK 提供一条命令对应一条正确 Undo 的 checkbox 插入，或提供受支持
+的显式事务 API；不得用应用侧额外 Undo 猜测历史边界。
+
+**当前 Active Milestone：Writer dynamic-content maintenance remains genuinely usable（PARTIAL / MILESTONE
+REVIEW_PENDING）。** Content Controls 本批 machine checkpoint 为 Plain Text selected-text v1 DONE，Rich Text
+与 Checkbox PARKED，其余 variant 未宣称完成。固定 Reviewer 对话已定位，但本次 browser outbound message
+仍需 action-time Human confirmation，因此只标 `REVIEW_PENDING`，不阻塞独立 READY。Strategic Review 后的
+下一最高 machine-actionable READY 是官方 `Insert > Table of Contents and Index > Index Entry...`
+`.uno:InsertIndexesEntry` source/runtime contract preflight：固定源码已确认它是无参数、异步、可写的 modeless
+child-window command；下一步只验证 pinned LOK 的 state、JSDialog/window action、精确 selected-text target、
+Cancel/insert/history/readonly/save/reopen 与确定 teardown。证据不足即 PARKED，不建立 Qt-only 假索引项。
+
 ## 最新产品 checkpoint — Plain Text Content Control selection-only bounded v1
 
-最新验证应用 source：`52c6a34258a33ece3557db66e1c67af6a0659340`。状态 **VERIFIED WITH
+该 checkpoint 应用 source：`52c6a34258a33ece3557db66e1c67af6a0659340`。状态 **VERIFIED WITH
 KNOWN UNRELATED FAILURE**。Qt 保留官方 Writer 25.8.3.2 `Form > Content Controls` 第二项
 `.uno:InsertPlainTextContentControl`，并只在当前可写、普通正文的精确非空 native text selection 上通过
 typed Session/engine/worker API 插入。命令不接受参数；generic raw UNO 在 session/helper 两层拒绝。
@@ -36,7 +70,7 @@ plain-text content control 包住原选中文字。原 Classic mouse、menu keyb
 DPR1/DPR2 各 **3/3**，各两张受控截图，report `qmlWarnings=[]`。exact-source backend **4/4**、完整
 writer-formatting **PASS**、Shared Core Smoke candidate **11/11**；完整 registered CTest **33/34**
 （2667.84s），唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`，未重试到绿。
-隔离 GUI strong gate 记录宿主 Fcitx service/PID/current IM 前后不变。最新验证记录：
+隔离 GUI strong gate 记录宿主 Fcitx service/PID/current IM 前后不变。该 checkpoint 验证记录：
 `.local/plain-text-content-control-feature-20261022/verification.json`（SHA256
 `f6c3de8ddd7c5db364a15748f2ec053b4177516ac76d656128a463e305e008d9`）。
 
@@ -1754,7 +1788,6 @@ Literal Replace All 产品提交 `cf7197e`，测试 harness 后继 `b22fdb7`：
 | PARKED | Comment resolve native contract | 真实探针证明 `.uno:ResolveComment` 依赖原生 annotation window context；获得可由 Qt/LOK 稳定建立的 target context 时恢复 |
 | PARKED | Track recording toggle | 开启后状态可观察，但 initial checked state 不可观察；获得可靠初始 state contract 时恢复 |
 | PARKED | Comment edit/reply native contract | Reply 无法建立 annotation-window target；Edit 的 raw mutation 无可用 document Undo/Redo 且会越过 native readonly；获得支持稳定 target、Undo/Redo 与 readonly 的 LOK contract 时恢复 |
-| READY / HIGH lifecycle | Spelling and Grammar integrated workflow | 单次 native command 产生结构化 JSDialog，受控词典打包已由 Automatic Spell Checking v1 闭合，i18n ownership maintenance 也已完成。下一步是复用既有 preflight，仅在可证明的 modeless JSDialog lifecycle/control/action 和可确定 teardown 边界内实现 bounded slice；盲目第二次 toggle 会使 Core 崩溃，仍严禁 |
 | PARKED | Writer Header/Footer native contract | typed state、readonly、持久化可用，但 Undo 后无 Redo 且 clean boundary 错误；获得可靠 document history contract 时恢复 |
 | PARKED | Automatic Page Count In Range field native contract | 固定源码定义无参数 current-section page count；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |
 | PARKED | Automatic variable Date field native contract | 固定源码定义无参数动态日期 subtype；pinned LOK 不发布 state，直接 dispatch `success=false` 且无 mutation；LOK 暴露可靠 state/dispatch/history/readonly contract 时恢复 |

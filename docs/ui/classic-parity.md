@@ -19,6 +19,20 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
+### Checkbox Content Control contract preflight — PARKED（2026-10-22）
+
+官方 Writer 25.8.3.2 的 `.uno:InsertCheckboxContentControl` 是无参数、可写的
+`InsertContentControl(CHECKBOX)` 命令。pinned runtime 在两个独立 ordinary-body fixture 中可用且会真实
+插入一个 `loext:content-control checkbox=true`；但每次插入增加两条 Undo history。第一次 Undo 只删除
+control wrapper，正文仍保留 `☐` 字符并保持 dirty；blank 和已有段落两份 ODF 都由独立 XML oracle 复现。
+
+因此 Checkbox 继续 **PARKED**，原 Classic 入口保持 disabled reference。source `352f009` 同时在
+Session/helper 两层拒绝所有尚未建立 typed contract 的 Content Control raw 命令，避免内部 generic UNO
+绕过该 blocker；Plain Text 的既有 typed path 不受影响。定向 regression **4/4**、writer-formatting PASS，
+完整 registered CTest **33/34**，唯一失败为已登记且无依赖的 Save As picker。不得用应用侧连续 Undo
+补偿原生 history；恢复条件是 public LOK 提供 atomic history 或受支持事务 API。完整 Content Controls、
+Form、Classic 与 Writer 仍为 **PARTIAL**。
+
 ### Plain Text Content Control selection workflow — bounded v1（2026-10-22）
 
 source `52c6a34258a33ece3557db66e1c67af6a0659340` 将官方 Writer 25.8.3.2

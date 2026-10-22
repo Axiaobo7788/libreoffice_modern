@@ -24,7 +24,7 @@ flowchart TD
     ContentImport["DONE: Text from File bounded ODT import v1 / advanced formats PARTIAL"]
     Lifecycle["IN PROGRESS: New + Classic Close + application Exit bounded v1 DONE / Reload + Print PARKED"]
     ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + table/selected-image Caption bounded common v1 DONE / Text Box and advanced targets PARTIAL"]
-    ContentControls["IN PROGRESS: Plain Text selected-text bounded v1 DONE / Rich Text PARKED / other variants PLANNED"]
+    ContentControls["IN PROGRESS: Plain Text selected-text bounded v1 DONE / Rich Text + Checkbox PARKED / raw unverified variants fail closed"]
     Language["IN PROGRESS: common language + en-US automatic spellcheck, selectable spelling correction and current-word Thesaurus bounded v1 DONE / advanced proofreading and locale coverage PARTIAL"]
     TocManage["IN PROGRESS: default TOC insert + current update/edit-title/removal bounded v1 DONE / advanced index management PARTIAL"]
     Sections["IN PROGRESS: named ordinary section insert + exact-one rename/remove bounded v1 DONE / multi-target and advanced options PARTIAL"]
