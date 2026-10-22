@@ -3,7 +3,10 @@
 #include "models/RecentDocuments.h"
 #include "models/StressModels.h"
 #include "ui/UiLanguageController.h"
+#include <QAccessible>
+#include <QClipboard>
 #include <QFile>
+#include <QJSValue>
 #include <QLibraryInfo>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -32,6 +35,11 @@ class DesignSafetyTests : public QObject {
   QQuickWindow *window = nullptr;
   QString file;
   QStringList warnings;
+  static QVariant scriptVariant(const QVariant &value) {
+    return value.metaType() == QMetaType::fromType<QJSValue>()
+               ? value.value<QJSValue>().toVariant()
+               : value;
+  }
   QQuickItem *findItem(const QString &name, QQuickItem *parent = nullptr) {
     if (!parent)
       parent = window->contentItem();
@@ -255,8 +263,187 @@ private slots:
     QSKIP("Process termination fixture requires a supported platform adapter");
 #endif
   }
+  void classicExitWorkflow() {
+    const QSize windowSize = window->size();
+    const auto bytes = [](const QString &path) {
+      QFile source(path);
+      return source.open(QIODevice::ReadOnly) ? source.readAll() : QByteArray();
+    };
+    QObject *popup = nullptr;
+    QQuickItem *list = nullptr;
+    const auto openExitEntry = [&](QQuickItem *&entry) {
+      click("classic-menu-0");
+      popup = window->findChild<QObject *>("classicReferenceMenu");
+      list = findItem("classicMenuEntries");
+      QTRY_VERIFY(popup && list && popup->property("visible").toBool());
+      QTRY_VERIFY(list->width() > 0 && list->height() > 0);
+      auto *chrome = findItem("classicChrome");
+      QVERIFY(chrome);
+      const auto items = scriptVariant(chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int candidate = 0; candidate < items.size(); ++candidate)
+        if (items[candidate].toMap().value("uno").toString() == ".uno:Quit")
+          index = candidate;
+      QVERIFY(index >= 0);
+      list->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                        Q_ARG(int, index), Q_ARG(int, 1)));
+      entry = nullptr;
+      QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-.uno:Quit" &&
+                  entry->isVisible());
+    };
+    const auto restoreWindow = [&] {
+      window->setProperty("allowWindowClose", false);
+      window->resize(windowSize);
+      window->show();
+      window->requestActivate();
+      QCoreApplication::processEvents();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (popup && popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      if (dialog() && dialog()->property("visible").toBool())
+        QMetaObject::invokeMethod(dialog(), "close");
+      session->close(true);
+      restoreWindow();
+    });
+
+    // Exit is an application action and remains available without a document.
+    // Its official identity is not forwarded to LibreOfficeKit.
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(),
+                              lm::DocumentSession::Ready, 10000);
+    QQuickItem *entry = nullptr;
+    openExitEntry(entry);
+    QVERIFY(entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Exit"));
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!window->isVisible());
+    QVERIFY(!session->ready() && !session->dirty());
+
+    restoreWindow();
+    const auto editable = work.path() + "/Classic Exit editable recovery.odt";
+    QVERIFY(QFile::copy(file, editable));
+    session->open(QUrl::fromLocalFile(editable));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    QVERIFY(!session->dirty());
+    auto *undo = commands->get("edit.undo");
+    auto *redo = commands->get("edit.redo");
+    QVERIFY(undo && redo);
+    QTRY_VERIFY(!undo->enabled && !redo->enabled);
+    auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(view);
+    view->forceActiveFocus();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        view->hasActiveFocus() && session->textContextValid() &&
+            session->firstTileMs() >= 0 && view->visibleTileCount() > 0 &&
+            session->pendingTileCount() == 0,
+        20000);
+    QTest::mouseClick(
+        window, Qt::LeftButton, {},
+        view->mapToScene(QPointF(view->width() / 2, view->height() / 2))
+            .toPoint());
+    QTRY_VERIFY(view->hasActiveFocus());
+    const auto beforeEdit = bytes(editable);
+    QVERIFY(!beforeEdit.isEmpty());
+    QGuiApplication::clipboard()->setText("UiClassicExitMarker ");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY2(session->dirty(),
+                 qPrintable(QString("Paste did not dirty recovered session: %1")
+                                .arg(session->error())));
+    QTRY_VERIFY2(
+        session->surroundingText().contains("UiClassicExitMarker"),
+        qPrintable(QString("Recovered session did not accept paste: text=%1; "
+                           "dirty=%2; unknown=%3; error=%4; lifecycle=%5")
+                       .arg(session->surroundingText())
+                       .arg(session->dirty())
+                       .arg(session->dirtyStateUnknown())
+                       .arg(session->error())
+                       .arg(session->lifecycle())));
+    QTRY_VERIFY2(undo->enabled, "Recovered session did not publish Undo");
+    QVERIFY(!redo->enabled);
+    QVERIFY(session->dirty());
+    const auto dirtyEpoch = session->documentEpoch();
+
+    // Mouse activation follows the same window-close protection as the window
+    // manager. Cancel preserves the live document, dirty state and history.
+    openExitEntry(entry);
+    QVERIFY(entry->isEnabled());
+    QTest::mouseClick(
+        entry->window(), Qt::LeftButton, {},
+        entry->mapToScene(QPointF(entry->width() / 2, 6)).toPoint());
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    QCOMPARE(window->property("pendingAction").toString(), QString("quit"));
+    QVERIFY(window->isVisible());
+    click("protectionCancel");
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
+    QVERIFY(session->ready() && session->dirty() && undo->enabled &&
+            !redo->enabled);
+    QCOMPARE(bytes(editable), beforeEdit);
+
+    // Save-before-Exit persists the edit, closes the typed session and only
+    // then permits the application window to close.
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    openExitEntry(entry);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(dialog()->property("visible").toBool());
+    click("protectionSave");
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !window->isVisible(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(),
+                              lm::DocumentSession::Ready, 10000);
+    QVERIFY(!session->dirty());
+    QVERIFY(bytes(editable) != beforeEdit);
+
+    // A read-only document exits directly and remains byte-identical. Closing
+    // the test-owned session afterwards must not synthesize dirty/history.
+    restoreWindow();
+    const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath("readonly mixed script.odt");
+    const auto readOnlyBytes = bytes(readOnly);
+    QVERIFY(!readOnlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 15000);
+    QVERIFY(!session->dirty());
+    openExitEntry(entry);
+    click(entry->objectName());
+    QTRY_VERIFY(!window->isVisible());
+    QVERIFY(session->ready() && session->readOnly() && !session->dirty());
+    QVERIFY(!undo->enabled && !redo->enabled);
+    QCOMPARE(bytes(readOnly), readOnlyBytes);
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(),
+                              lm::DocumentSession::Ready, 10000);
+
+    // Restore the shared fixture for the independent window-manager close
+    // regression that follows this test.
+    restoreWindow();
+    const auto windowClose = work.path() + "/Window close editable.odt";
+    QVERIFY(QFile::copy(editable, windowClose));
+    session->open(QUrl::fromLocalFile(windowClose));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->textContextValid() && session->firstTileMs() >= 0 &&
+            view->visibleTileCount() > 0 && session->pendingTileCount() == 0,
+        20000);
+    QVERIFY(!session->dirty());
+    cleanup.dismiss();
+  }
   void windowCloseCancelAndDiscard() {
     session->paste("UiWindowCloseMarker ");
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->surroundingText().contains("UiWindowCloseMarker"), 5000);
     QVERIFY(session->dirty());
     window->close();
     QTRY_VERIFY(dialog()->property("visible").toBool());

@@ -1348,6 +1348,28 @@ private slots:
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Close"));
     capture("classic-close-disabled");
+
+    // Exit is application-owned: it remains enabled with no live document,
+    // while preserving the official Writer row, label and order.
+    const auto fileItems = scriptVariant(
+        findItem("classicChrome")->property("currentItems")).toList();
+    int exitIndex = -1;
+    for (int i = 0; i < fileItems.size(); ++i)
+      if (fileItems[i].toMap().value("uno").toString() == ".uno:Quit")
+        exitIndex = i;
+    QVERIFY(exitIndex >= 0);
+    entries->setProperty("currentIndex", exitIndex);
+    QVERIFY(QMetaObject::invokeMethod(entries, "positionViewAtIndex",
+                                      Q_ARG(int, exitIndex), Q_ARG(int, 0)));
+    QQuickItem *exitEntry = nullptr;
+    QTRY_VERIFY((exitEntry =
+                     entries->property("currentItem").value<QQuickItem *>()) &&
+                exitEntry->objectName() == "classic-menu-entry-.uno:Quit" &&
+                exitEntry->isEnabled());
+    auto *exitAccessible = QAccessible::queryAccessibleInterface(exitEntry);
+    QVERIFY(exitAccessible && !exitAccessible->state().disabled);
+    QCOMPARE(exitAccessible->text(QAccessible::Name), QString("Exit"));
+    capture("classic-exit-enabled");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
 

@@ -38,6 +38,7 @@ Rectangle {
     signal recentDocumentRequested(url target)
     signal clearRecentDocumentsRequested()
     signal closeDocumentRequested()
+    signal quitRequested()
     signal sidebarRequested()
     signal formattingCompleted()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
@@ -244,7 +245,7 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
@@ -286,6 +287,7 @@ Rectangle {
             else if (entry.uno === ".uno:AddDirect") newDocumentRequested()
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
             else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
+            else if (entry.uno === ".uno:Quit") quitRequested()
             return
         }
         if (entry.registryId) {
@@ -304,6 +306,7 @@ Rectangle {
         else if (entry.uno === ".uno:AddDirect") afterMenuClose = function() { root.newDocumentRequested() }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
+        else if (entry.uno === ".uno:Quit") afterMenuClose = function() { root.quitRequested() }
         referenceMenu.close()
     }
     Column {

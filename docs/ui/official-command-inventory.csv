@@ -57,7 +57,7 @@ menu,/.uno:PickList/.uno:SignaturesMenu,0,menuitem,.uno:Signature,Digital Signat
 menu,/.uno:PickList/.uno:SignaturesMenu,1,menuitem,.uno:SignPDF,Sign Existing PDF...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SignPDF"", ""style"": ""text""}"
 menu,/.uno:PickList,32,menu,.uno:SignaturesMenu,Digital Signatures,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SignaturesMenu""}"
 menu,/.uno:PickList,33,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:PickList,34,menuitem,.uno:Quit,Exit,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Quit""}"
+menu,/.uno:PickList,34,menuitem,.uno:Quit,Exit,True,,application-quit,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Quit""}"
 menu,,0,menu,.uno:PickList,File,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PickList""}"
 menu,/.uno:EditMenu,0,menuitem,.uno:Undo,Undo,True,edit.undo,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Undo""}"
 menu,/.uno:EditMenu,1,menuitem,.uno:Redo,Redo,True,edit.redo,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Redo""}"
