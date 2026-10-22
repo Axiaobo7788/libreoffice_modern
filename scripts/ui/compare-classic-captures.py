@@ -16,14 +16,14 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance, ImageStat
-
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def image_record(path: Path) -> dict[str, object]:
+    from PIL import Image
+
     with Image.open(path) as image:
         width, height = image.size
     return {
@@ -105,6 +105,8 @@ def geometry_delta(reference: dict[str, float], modern: dict[str, float]) -> dic
 
 
 def main() -> int:
+    from PIL import Image, ImageChops, ImageEnhance, ImageStat
+
     parser = argparse.ArgumentParser()
     parser.add_argument("reference", type=Path)
     parser.add_argument("modern", type=Path)
