@@ -8,6 +8,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
+| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry | Read-only page/margin/centimetre tick slice is implemented; interactive tabs/indents/margins, vertical ruler and actual GUI/visual validation remain pending |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
@@ -53,6 +54,18 @@ expanded 时 panel 260 px + rail 60 px、canvas 960 px。该结果只闭合 rail
 Sidebar deck 功能、vertical ruler、horizontal ruler、跨 toolkit pixel fidelity 与 Reviewer/Human 视觉验收仍
 **PARTIAL / REVIEW_PENDING**。下一 READY 是独立 horizontal ruler / canvas geometry 切片，不以 rail 的
 固定宽度推断文档 zoom。
+
+### Horizontal ruler native-state slice（2026-10-23）
+
+source `3ecdd6ea1c4259075045b456d095cf83b301ce53` 增加 desktop Classic horizontal ruler 的最小真实结构。
+它只消费 LibreOffice 25.8.3.2 public `LOK_CALLBACK_RULER_UPDATE` JSON 中的 page/margin/unit 几何，以及
+`ModernDocumentView` 已有的 authoritative document origin/width；不改 Writer zoom，也不从 QML 重算第二套页面宽度。
+当前呈现限定为 read-only page band、margin 和 centimetre ticks，tabs/indents/margin drag/vertical ruler 均未伪造。
+无 native state 时只保留结构高度并明确报告 unavailable。
+
+安全 gate 仅完成应用、翻译和 Design Lab 测试目标编译，以及纯 QCore ruler parser **3/3**；Qt GUI、offscreen、
+Design Lab 执行、截图、LOK callback runtime、完整 CTest 和主观视觉全部 **NOT RUN / HUMAN-GATED**。因此该切片状态为
+**IMPLEMENTED / GUI VALIDATION PENDING**，不能用源码或编译成功宣称 Classic ruler 视觉/行为完成。
 
 ### Index Entry edit/delete and Citation preflight — PARKED（2026-10-22）
 

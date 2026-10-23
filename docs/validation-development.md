@@ -397,6 +397,7 @@ node scripts/agent/check-mermaid.mjs .local/agent-diagram-tools/node_modules \
 | 普通 Linux CI / 新 clone | 上述静态门禁、原始资源与生成映射/别名/失败前不写入，恢复脚本 14 项故障注入 | 不证明 Qt 运行或本地历史截图存在 |
 | Qt + 匹配 Core/headers/manifest | 真文档、render/edit/save/IPC、软件 offscreen Design Lab | 不能用系统 26.8 或仅 UI fixture 代替 |
 | 真实 GUI/compositor | Wayland focus/input、编译应用 smoke、可见交互 | compositor focus 权限与专用受控文档/profile；KWin 特例不能推广到全平台 |
+| Human-like black-box UX VM | 生产界面的入口发现、mouse/keyboard 用户任务、可见反馈、最终文档与 Classic 结构对照 | 必须是 Human 明确授权的 disposable VM、guest-only display/input、无宿主 session/Fcitx/profile/目录 passthrough；Tester 报告封存前不得读取实现。当前 [方案已准备](ui/human-like-ux-review.md)，实际执行 `NOT RUN / HUMAN-GATED` |
 | 原生官方 UI 控制面 / 实机 | 官方六按钮状态、scale 校准、物理 DPI、读屏、Vulkan、其他 OS | 当前原生控制面禁用；相应项目 NOT RUN，不能用软件截图声称通过 |
 | 正式发行环境 | clean Core build、依赖/许可/打包/迁移恢复 | 当前 Dev runtime 的成功不闭合发行条件 |
 

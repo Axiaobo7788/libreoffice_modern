@@ -129,6 +129,8 @@ Reviewer findings MUST be triaged by the same product-severity rules: P0/P1 retu
 
 A single PARKED/HUMAN/device/external item MUST NOT stop other READY work. Unsupported GUI tooling SHOULD first be investigated for a supported alternative; without evidence, only the dependent claim is parked.
 
+Human-like black-box UX review is a Product Batch/important GUI Milestone validation channel, not a per-Task gate and not a replacement for correctness tests. Its Tester phase MUST remain source-blind and use only the production screen, mouse, keyboard, menus, toolbars and dialogs. Execution is permitted only in a Human-authorized disposable VM with guest-only display/input and no host desktop, session bus, Fcitx, profile, input-device or user-directory passthrough. Without that proof and authorization the review is `NOT RUN / HUMAN-GATED`; unrelated safe READY work continues. The normative protocol is [the black-box UX review contract](../ui/human-like-ux-review.md).
+
 The autonomous session MAY end only when one of these conditions is true:
 
 1. the authorized Milestone/direction is complete and the next stage requires a Human product choice;

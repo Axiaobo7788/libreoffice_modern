@@ -92,6 +92,8 @@ The legacy Flutter checkout has 8 tracked and 2 untracked protected files; archi
 
 Screenshots MUST use controlled documents or fixtures. Credentials, private chats, personal documents, runtime binaries, and forensic logs MUST remain ignored. Negative evidence MUST be preserved; a later PASS does not erase an earlier crash, timeout, race, stall, or contradictory result.
 
+Human-like black-box UX review is a separate Product Batch/Milestone evidence channel. The Reviewer MUST remain source-blind until its observation report is sealed and MUST use only the production screen, mouse, keyboard, menus, toolbars, and dialogs. Actual review requires a Human-authorized disposable VM with guest-only display/input and no host desktop/session/Fcitx passthrough; otherwise it is `NOT RUN / HUMAN-GATED`. See [the black-box UX review contract](docs/ui/human-like-ux-review.md).
+
 ## Commit contract
 
 Commit subjects MUST use English Conventional Commits.

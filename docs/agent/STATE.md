@@ -16,7 +16,7 @@ offscreen GUI、KWin 或 Fcitx 的执行，不停止源码研究、实现、静�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `72647fcc533cdb83792a43401effa6863ed1c84f` |
+| origin/main | `5dc925fee501fc89f33e04ccb585a3c8ae572c34` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -39,9 +39,37 @@ blocker** 已确认由 public LOK 单点造成、LibreOffice Core 已拥有正�
 该修正没有创建新 Milestone。默认折叠 Sidebar rail 已在下方 checkpoint 实现；当前继续由正式
 Classic product surface 排序可见结构与交互断点。
 
-## 最新产品 checkpoint — Classic collapsed Sidebar rail
+## 最新产品 checkpoint — Horizontal ruler native-state slice
 
-最新验证应用 source：`b8c0034dff882537bc677f2a7b721a13138c1157`。普通 desktop Classic Writer
+最新验证应用 source：`3ecdd6ea1c4259075045b456d095cf83b301ce53`。它已实现 desktop Classic horizontal ruler 的最小
+read-only 结构：解析 public `LOK_CALLBACK_RULER_UPDATE` 的 page/margin/unit 几何，使用现有
+`ModernDocumentView` 的 authoritative document origin/width 对齐 canvas，只绘制 page band、margin 和 centimetre
+ticks。它没有改变 zoom、命令、document semantics 或渲染/保存路径，也没有伪造 tabs、indents、margin drag
+或 vertical ruler。
+
+当前 host GUI/Fcitx freeze 下只执行了应用、translation resource、Design Lab test binary 编译和纯 QCore parser
+专项 **3/3**；source privacy **PASS**。Qt GUI、offscreen、Design Lab 运行、真实 callback、PNG、A11y runtime、
+完整 CTest 均 **NOT RUN / HUMAN-GATED**。状态严格为 **IMPLEMENTED / GUI VALIDATION PENDING**，不是 Feature Done。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** horizontal ruler
+runtime/visual acceptance 依赖 Human 授权的安全 GUI 环境；该 claim 保持 HUMAN-GATED。下一独立 safe-source READY
+是按同一 GUI-first 顺序核实 vertical ruler 的官方/native contract 与 canvas allocation，且不能用未运行的 UI
+代码累积成完成声明。
+
+## 2026-10-23 Human-like black-box UX Review 准备
+
+[黑盒 UX Review 协议](../ui/human-like-ux-review.md) 已建立，状态 **PREPARED / NOT RUN / HUMAN-GATED**。
+当前机器具备 QEMU/KVM/libvirt、SPICE/VNC clients，但四个现有 system-libvirt domain 是未知受保护用户资产，
+qemu session 没有专用 domain；当前 Agent 也没有安全 native-computer control。嵌套 KWin/offscreen harness 不是
+VM 级黑盒环境，且 host zero-interference 尚未验证，因此没有启动任何 GUI、VM、截图或输入动作。
+
+**RESUME WHEN：**Human 批准一台专用 disposable VM 的具体 base/overlay 与运行；验证 guest-only display/input、
+无 host session/Fcitx/profile/directory passthrough；完成 guest controller 的 public API/ownership proof。首次走查
+固定 English + US keyboard，并按八项真实 Writer 任务封存 source-blind observation 后才切换 Developer 角色。
+
+## 上一产品 checkpoint — Classic collapsed Sidebar rail
+
+历史验证应用 source：`b8c0034dff882537bc677f2a7b721a13138c1157`。普通 desktop Classic Writer
 现在始终保留 **60 logical px** 的折叠 Sidebar rail；顺序、标题与 light/dark 图标来自固定
 LibreOffice 25.8.3.2 `Sidebar.xcu` 和 Colibre 包。Properties、Styles、Manage Changes 三个已有真实
 deck 可由 mouse / Space 打开，再次激活或 Escape 折叠；其余官方 deck 和 Sidebar settings 仍明确
