@@ -3,6 +3,10 @@
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
 Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
 
+当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；`HOST GUI/FCITX TEST EXECUTION: FROZEN`；
+`GUI VALIDATION: HUMAN-GATED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。冻结只约束会触达桌面、Qt GUI、
+offscreen GUI、KWin 或 Fcitx 的执行，不停止源码研究、实现、静态检查、纯逻辑测试、Git 和 CI。
+
 ## 仓库与架构
 
 `main` 是 Qt 6 / Qt Quick / C++ / LibreOfficeKit Writer 正式开发主线；
@@ -12,7 +16,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `b2e195b073a0e72d84d2068bafd851ab95b18d00` |
+| origin/main | `72647fcc533cdb83792a43401effa6863ed1c84f` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -124,6 +128,20 @@ exact-source Shared Core Smoke **11/11** 均通过 private offscreen wrapper；�
 未使用 broad cleanup。此前 source `7dc729c` 的 private native Fcitx 功能证据继续保留，但本次没有重新运行
 native Fcitx 或 Human concurrent diagnostic。`HOST ZERO INTERFERENCE` 继续
 **NOT VERIFIED / HUMAN REPRODUCED FAILURE**；只有 Human 明确选择的后续并发诊断才能改变该状态。
+
+2026-10-23 Human 在后继 offscreen 产品验证后再次报告 Fcitx 被抢占；当场审计未发现残留 test/Qt/helper/
+private-bus/compositor 进程，宿主 Fcitx PID 未被停止，随后只读查询为 `pinyin`。该现场负证据优先于
+machine-only summary，故所有 host GUI/Fcitx 执行立即冻结。source
+`ad38190167c1f1c05e854ac2ec455fc2a23076e2` 又增加执行前 Human coordination gate：活动桌面上的
+offscreen/Wayland 模式必须同时具有显式 CMake 配置与本次运行授权；native Fcitx 在任何环境都要求双重
+授权；拒绝发生在创建 owned root 或任意 child 之前，授权值也不传入 child。纯逻辑 launcher safety
+**14/14**（明确排除会实际启动 private bus 的 SIGKILL case）、新增门专项 **5/5**、validation planner
+**14/14**、source privacy **233/233** 通过；Qt GUI、offscreen、Wayland、native Fcitx、Design Lab、完整
+CTest 本 checkpoint 均 **NOT RUN / HUMAN-GATED**。
+两份独立 CMake configure 证明默认生成的 CTest 命令不包含授权参数，只有显式
+`LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS=ON` 的配置才包含该参数。tracked Markdown/hash 静态恢复与 Mermaid
+syntax 通过；完整只读 recovery 因当前 safety source 尚无 GUI evidence、且既有 Design Lab 日志 hash 已变化而
+保持 **BLOCKED**，没有把历史 GUI PASS 继承到当前 source。
 
 ## 上一产品 checkpoint — selected-text Index Entry bounded v1
 

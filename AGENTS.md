@@ -115,6 +115,12 @@ Data correctness, save/dirty/identity, runtime/IPC/helper lifecycle, profile/per
 
 Every registered QGui suite MUST run through `scripts/test/run-isolated-gui-tests.py` against a test-owned session bus, XDG/HOME roots, and LibreOffice profile. `--offscreen` owns those resources but starts neither a compositor nor Fcitx; offscreen rendering by itself is not isolation. Wayland suites use `--gui-only` and additionally own a KWin socket. Only the explicit native IME suite may use `--with-fcitx`; its binary MUST additionally verify the owned manifest before any mutating D-Bus call and fail closed otherwise. Non-native modes MUST NOT observe the host bus and MUST continuously reject an Fcitx service on their private bus. `RESOURCE_LOCK lm_wayland_session` controls test concurrency; it is not desktop, D-Bus, compositor, or input-method isolation. The ordinary host desktop and its Fcitx instance are never automation targets. Private offscreen suites MAY run in parallel with one another; isolated Wayland suites retain the lock and reserve all four CTest job slots. The same build directory MUST have only one Ninja process. Full DPR1/DPR2 MUST remain serial while the recorded intermittent `DelegateModel::cancel` warning is unresolved; targeted DPR processes MAY overlap only with separate profiles, evidence roots, cleanup ownership, and warning-free evidence.
 
+When the launcher inherits an active host GUI/session environment, it MUST refuse before creating
+any owned process unless the Human explicitly enabled the CMake gate and supplied the matching
+per-run authorization. Native Fcitx mode always requires that double authorization. An agent MUST
+NOT self-authorize it. Authorization is only a Human-coordination gate and never replaces the
+private bus/PID/XDG/socket/manifest isolation proof.
+
 ```sh
 python3 scripts/agent/check-handoff.py
 cmake -S . -B out/migration-verification -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo

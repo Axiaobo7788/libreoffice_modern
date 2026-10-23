@@ -238,6 +238,12 @@ Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference an
 former zero-interference acceptance claim. Machine equality cannot detect transient routing,
 candidate or input-context disruption during a run. Until a Human repeats the bounded concurrent
 diagnostic and reports success, **HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**.
+The Human reported interference again on 2026-10-23 after private-offscreen validation. The
+launcher now refuses every GUI mode before creating any child when it inherits active desktop
+signals, unless `LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS=ON` was configured and the same invocation has
+`LM_GUI_TEST_HUMAN_AUTHORIZED=1`; native Fcitx always requires both. Automation MUST NOT grant that
+authorization to itself. This execution lease is separate from, and weaker than, the owned-resource
+isolation proof.
 `CurrentInputMethod` is user-controlled shared desktop state and was observed changing during a
 separate read-only sample with no test launcher. It remains recorded in a timeline, but a change is
 not causally attributed to the test. Service owner/PID/start-time and owned socket boundaries remain
