@@ -11,6 +11,16 @@ The current product goal is to reproduce **LibreOffice Writer 25.8.3.2 Classic /
 - Architecture status remains **ACCEPT WITH CONDITIONS**. Classic and Writer remain **PARTIAL** until their own exit criteria are met.
 - The engineering investigation boundary MAY expand when evidence requires it. The product boundary MUST NOT expand without Human direction.
 
+## Product-surface-first planning contract
+
+The **visible product surface and normal user workflows define demand**. LibreOffice Core, UNO, and LibreOfficeKit are implementation sources; their inventories MUST NOT define the roadmap by themselves.
+
+- Planning priority is: **(1)** visible broken or disabled common-path GUI entry, **(2)** visible but partial workflow, **(3)** an explicit dependency of the Active Milestone, then **(4)** hidden/internal capability only when the Human explicitly requests it.
+- A candidate is `READY` only when it has a current user-visible or active-workflow requirement, an evidence-backed implementation path, and a bounded validation path. “Core/UNO/LOK can do it” is not sufficient.
+- Agents MUST NOT enumerate UNO/LOK commands, dialogs, or possible patches as a product work queue. After a blocker is established, adjacent engine probing MUST stop unless it is necessary to close that exact visible workflow.
+- A LibreOffice/LOK patch MAY be considered only as a **minimal unblocker** for an already-defined GUI/workflow where LibreOffice Core already owns the behavior and public LOK is the remaining blocker. Such a patch must be version-pinned, regression-tested, expose existing Core behavior/state rather than reimplement product logic, and remain subject to the existing risk/authority contract.
+- A LOK/Core patch does not expand product scope, does not create a new Feature by itself, and does not outrank independent visible `READY` work. `PARKED` visible blockers remain recorded until their `RESUME WHEN` condition changes.
+
 ## Recovery contract
 
 Every new session MUST recover from repository facts before changing the product:
