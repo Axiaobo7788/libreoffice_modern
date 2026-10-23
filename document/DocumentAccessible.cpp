@@ -187,9 +187,13 @@ public:
   QString text(QAccessible::Text kind) const override {
     if (kind == QAccessible::Name)
       return label(view(), "accessibleLabel", QObject::tr("Writer document"));
-    if (kind == QAccessible::Description)
+    if (kind == QAccessible::Description) {
+      if (view() && view()->graphicHandlesVisible())
+        return QObject::tr(
+            "Selected image with eight draggable resize handles");
       return label(view(), "accessibleDescription",
                    QObject::tr("LibreOffice document canvas"));
+    }
     if (kind == QAccessible::Help)
       return QObject::tr("Only the focused paragraph is exposed as text. Full "
                          "document accessibility is unavailable.");

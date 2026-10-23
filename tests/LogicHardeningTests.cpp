@@ -2869,14 +2869,19 @@ private slots:
 #endif
   }
   void graphicSelectionIdentityContract() {
-    const QByteArray valid="4604, 1884, 3599, 1799, 0, {\"id\":\"94057773926352\",\"type\":601,\"isWriterGraphic\":true}";
+    const QByteArray valid=R"(4604, 1884, 3599, 1799, 0, {"id":"94057773926352","type":601,"isWriterGraphic":true,"handles":{"kinds":{"rectangle":{"1":[{"id":"0","kind":"1","point":{"x":"4604","y":"1884"}}],"2":[{"id":"1","kind":"2","point":{"x":"6403","y":"1884"}}],"3":[{"id":"2","kind":"3","point":{"x":"8203","y":"1884"}}],"4":[{"id":"3","kind":"4","point":{"x":"4604","y":"2783"}}],"5":[{"id":"4","kind":"5","point":{"x":"8203","y":"2783"}}],"6":[{"id":"5","kind":"6","point":{"x":"4604","y":"3683"}}],"7":[{"id":"6","kind":"7","point":{"x":"6403","y":"3683"}}],"8":[{"id":"7","kind":"8","point":{"x":"8203","y":"3683"}}]}}}})";
     QCOMPARE(lm::writerGraphicId(valid),QString("94057773926352"));
+    const auto selection=lm::writerGraphicSelection(valid);
+    QVERIFY(selection.valid);QCOMPARE(selection.bounds,QRect(4604,1884,3599,1799));
+    QCOMPARE(selection.rotation,0);QCOMPARE(selection.handles[0],QPoint(4604,1884));
+    QCOMPARE(selection.handles[7],QPoint(8203,3683));
     for(const auto &bad:QList<QByteArray>{"EMPTY","",QByteArray(valid).replace("true","false"),
         "0,0,1,1,0,{\"id\":123,\"isWriterGraphic\":true}",
         "0,0,1,1,0,{\"id\":\"../private\",\"isWriterGraphic\":true}",
         "0,0,-1,1,0,{\"id\":\"123\",\"isWriterGraphic\":true}",
         "999999999999,0,1,1,0,{\"id\":\"123\",\"isWriterGraphic\":true}",
         "0,0,1,1,0,{invalid}", QByteArray(65537,'x')})QVERIFY(lm::writerGraphicId(bad).isEmpty());
+    QVERIFY(lm::writerGraphicId(QByteArray(valid).replace("\"8\":[", "\"9\":[")).isEmpty());
     QVERIFY(!lm::isImageWrapCommand(".uno:WrapThroughTransparency"));
   }
   void noOpUndoRedoCut() {

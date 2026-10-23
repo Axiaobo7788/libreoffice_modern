@@ -119,6 +119,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString captionTarget READ captionTarget NOTIFY changed)
   Q_PROPERTY(QString graphicSelectionId READ graphicSelectionId NOTIFY changed)
   Q_PROPERTY(quint64 graphicSelectionGeneration READ graphicSelectionGeneration NOTIFY changed)
+  Q_PROPERTY(QRectF graphicSelectionBounds READ graphicSelectionBounds NOTIFY changed)
+  Q_PROPERTY(QVariantList graphicSelectionHandles READ graphicSelectionHandles NOTIFY changed)
+  Q_PROPERTY(bool imageResizeAvailable READ imageResizeAvailable NOTIFY changed)
+  Q_PROPERTY(bool imageResizePending READ imageResizePending NOTIFY changed)
+  Q_PROPERTY(QString imageResizeError READ imageResizeError NOTIFY changed)
   Q_PROPERTY(bool formulaObjectAvailable READ formulaObjectAvailable NOTIFY changed)
   Q_PROPERTY(bool formulaObjectPending READ formulaObjectPending NOTIFY changed)
   Q_PROPERTY(QString formulaObjectError READ formulaObjectError NOTIFY changed)
@@ -511,6 +516,20 @@ public:
   }
   QString graphicSelectionId() const { return m_writerGraphicId; }
   quint64 graphicSelectionGeneration() const { return m_graphicGeneration; }
+  QRectF graphicSelectionBounds() const { return m_graphicBounds; }
+  QVariantList graphicSelectionHandles() const { return m_graphicHandles; }
+  bool imageResizeAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && !imageResizePending() &&
+        !m_imageResizeBlocked &&
+        !exclusiveDocumentOperationPending() && !savePending() &&
+        !exportPending() && m_graphicSelectionKnown &&
+        m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+        m_graphicGeneration != 0 && m_graphicBounds.isValid() &&
+        m_graphicHandles.size() == 8 && m_graphicRotation == 0;
+  }
+  bool imageResizePending() const { return m_pendingImageResizeIntent != 0; }
+  QString imageResizeError() const { return m_imageResizeError; }
   bool formulaObjectAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && !m_formulaObjectBlocked &&
@@ -1050,6 +1069,7 @@ public:
         documentPropertiesPending() ||
         paragraphIndentsPending() ||
         imageAnchorPending() || imageReplacementPending() ||
+        imageResizePending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending();
   }
@@ -1211,6 +1231,10 @@ public:
   bool imageWrapAvailable(const QString &uno) const;
   Q_INVOKABLE bool imageAnchor(const QString &uno, quint64 expectedEpoch,
                                quint64 expectedGraphicGeneration);
+  Q_INVOKABLE bool resizeImage(int handle, QPoint start, QPoint end,
+                               quint64 expectedEpoch,
+                               quint64 expectedGraphicGeneration,
+                               const QString &expectedGraphicId);
   bool imageAnchorAvailable(const QString &uno) const;
   bool imageAnchorPending() const { return m_pendingImageAnchorIntent != 0; }
   QString imageAnchorError() const { return m_imageAnchorError; }
@@ -1381,6 +1405,9 @@ signals:
   void imageWrapRejected(QString error);
   void imageAnchorFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QString uno, bool applied,
+                           QString error);
+  void imageResizeFinished(quint64 epoch, quint64 graphicGeneration,
+                           QString graphicId, QRectF bounds, bool resized,
                            QString error);
   void imageReplacementFinished(quint64 epoch, quint64 graphicGeneration,
                                 QString graphicId, bool replaced,
@@ -1657,6 +1684,7 @@ private:
                           bool requireRecovery = false);
   QString currentTextSelection() const;
   QString localizedFormatPaintbrushError(const QString &message) const;
+  QString localizedImageResizeError(const QString &message) const;
   QString localizedSortError(const QString &message) const;
   QString localizedTableOfContentsUpdateError(const QString &message) const;
   QString localizedFieldsUpdateError(const QString &message) const;
@@ -1683,6 +1711,9 @@ private:
   QString insertionUnavailableReason(quint64 expectedEpoch) const;
   void invalidateGraphicContext();
   QString m_writerGraphicId, m_pendingWrapCommand;
+  QRectF m_graphicBounds;
+  QVariantList m_graphicHandles;
+  int m_graphicRotation = 0;
   quint64 m_graphicGeneration = 0, m_pendingWrapIntent = 0;
   QSet<QString> m_imageWrapEnabled;
   quint64 m_pendingImageAnchorIntent = 0;
@@ -1691,6 +1722,13 @@ private:
   QString m_imageAnchorError;
   bool m_imageAnchorBlocked = false;
   QTimer *m_imageAnchorDeadline = nullptr;
+  quint64 m_pendingImageResizeIntent = 0;
+  quint64 m_pendingImageResizeGraphicGeneration = 0;
+  QString m_pendingImageResizeGraphicId;
+  int m_pendingImageResizeHandle = 0;
+  QPoint m_pendingImageResizeStart, m_pendingImageResizeEnd;
+  QString m_imageResizeError;
+  bool m_imageResizeBlocked = false;
   quint64 m_pendingImageReplacementIntent = 0;
   quint64 m_pendingImageReplacementGraphicGeneration = 0;
   QString m_pendingImageReplacementGraphicId;

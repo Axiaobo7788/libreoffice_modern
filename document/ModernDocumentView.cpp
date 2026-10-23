@@ -122,6 +122,7 @@ ModernDocumentView::ModernDocumentView(QQuickItem *parent)
 void ModernDocumentView::setSession(DocumentSession *s) {
   if (m_session == s)
     return;
+  cancelGraphicDrag();
   if (m_session)
     disconnect(m_session, nullptr, this, nullptr);
   m_session = s;
@@ -192,6 +193,14 @@ void ModernDocumentView::setSession(DocumentSession *s) {
           emit preeditChanged();
         }
       }
+      if (m_graphicDragHandle &&
+          (!m_session->ready() ||
+           m_graphicDragEpoch != m_session->documentEpoch() ||
+           m_graphicDragGeneration !=
+               m_session->graphicSelectionGeneration() ||
+           m_graphicDragId != m_session->graphicSelectionId())) {
+        cancelGraphicDrag();
+      }
       // Document replacement and reflow can shrink bounds without changing
       // item geometry. An old offset past the new document requests no tiles,
       // especially when a toolbar retains focus and no caret reveal runs.
@@ -207,6 +216,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
       }
       updateInputMethod(Qt::ImEnabled | Qt::ImQueryInput);
       emit viewportChanged();
+      emit graphicHandlesChanged();
       scheduleRefresh();
     });
     connect(s, &DocumentSession::caretChanged, this, [this] {
@@ -247,6 +257,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     connect(s, &QObject::destroyed, this, [this] {
       m_session = nullptr;
       m_tiles.clear();
+      cancelGraphicDrag();
       update();
       emit sessionChanged();
     });
@@ -307,6 +318,47 @@ QRectF ModernDocumentView::selectionEndHandle() const {
   const auto p = documentRectToItem(m_selectionEnd).bottomRight();
   return QRectF(p - QPointF(24, 0), QSizeF(48, 48));
 }
+bool ModernDocumentView::graphicHandlesVisible() const {
+  return m_session && m_session->imageResizeAvailable() &&
+      m_session->graphicSelectionBounds().isValid() &&
+      m_session->graphicSelectionHandles().size() == 8;
+}
+QList<QRectF> ModernDocumentView::graphicHandleTargets() const {
+  QList<QRectF> targets;
+  if (!graphicHandlesVisible())
+    return targets;
+  for (const auto &value : m_session->graphicSelectionHandles()) {
+    const auto point = documentToItem(value.toPointF());
+    targets.append(QRectF(point - QPointF(12, 12), QSizeF(24, 24)));
+  }
+  return targets;
+}
+QRectF ModernDocumentView::graphicDragPreview() const {
+  if (!m_graphicDragHandle || !m_graphicDragBounds.isValid())
+    return {};
+  QRectF preview = m_graphicDragBounds;
+  const auto point = QPointF(m_graphicDragEnd);
+  const qreal minimum = 60.0;
+  if (m_graphicDragHandle == 1 || m_graphicDragHandle == 4 ||
+      m_graphicDragHandle == 6)
+    preview.setLeft(qMin(point.x(), preview.right() - minimum));
+  if (m_graphicDragHandle == 3 || m_graphicDragHandle == 5 ||
+      m_graphicDragHandle == 8)
+    preview.setRight(qMax(point.x(), preview.left() + minimum));
+  if (m_graphicDragHandle >= 1 && m_graphicDragHandle <= 3)
+    preview.setTop(qMin(point.y(), preview.bottom() - minimum));
+  if (m_graphicDragHandle >= 6 && m_graphicDragHandle <= 8)
+    preview.setBottom(qMax(point.y(), preview.top() + minimum));
+  return preview;
+}
+QRectF ModernDocumentView::graphicSelectionRectangle() const {
+  const auto preview = graphicDragPreview();
+  if (preview.isValid())
+    return documentRectToItem(preview);
+  return graphicHandlesVisible()
+      ? documentRectToItem(m_session->graphicSelectionBounds())
+      : QRectF();
+}
 void ModernDocumentView::setSelectionColor(QColor color) {
   if (color == m_selectionColor || !color.isValid())
     return;
@@ -325,6 +377,19 @@ void ModernDocumentView::updateSelectionHandles() {
   m_input.setSelectionHandles(selectionStartHandle(), selectionEndHandle());
   emit selectionHandlesChanged();
   update();
+}
+void ModernDocumentView::updateGraphicHandles() {
+  emit graphicHandlesChanged();
+  update();
+}
+void ModernDocumentView::cancelGraphicDrag() {
+  m_graphicDragHandle = 0;
+  m_graphicDragEpoch = m_graphicDragGeneration = 0;
+  m_graphicDragId.clear();
+  m_graphicDragStart = m_graphicDragEnd = {};
+  m_graphicDragBounds = {};
+  setKeepMouseGrab(false);
+  updateGraphicHandles();
 }
 void ModernDocumentView::clickDocument(QPointF p, int count) {
   if (!m_session || !m_session->ready())
@@ -518,6 +583,38 @@ QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
           new QSGSimpleRectNode(QRectF(p, QSizeF(12, 16)), m_caretColor));
     }
   }
+  if (graphicHandlesVisible() || m_graphicDragHandle) {
+    const auto rectangle = graphicSelectionRectangle();
+    if (rectangle.isValid()) {
+      constexpr qreal line = 1.5;
+      root->appendChildNode(new QSGSimpleRectNode(
+          QRectF(rectangle.left(), rectangle.top(), rectangle.width(), line),
+          m_caretColor));
+      root->appendChildNode(new QSGSimpleRectNode(
+          QRectF(rectangle.left(), rectangle.bottom() - line,
+                 rectangle.width(), line),
+          m_caretColor));
+      root->appendChildNode(new QSGSimpleRectNode(
+          QRectF(rectangle.left(), rectangle.top(), line,
+                 rectangle.height()),
+          m_caretColor));
+      root->appendChildNode(new QSGSimpleRectNode(
+          QRectF(rectangle.right() - line, rectangle.top(), line,
+                 rectangle.height()),
+          m_caretColor));
+    }
+    if (graphicHandlesVisible() && !m_graphicDragHandle) {
+      for (const auto &target : graphicHandleTargets()) {
+        const auto outer = QRectF(target.center() - QPointF(5, 5),
+                                  QSizeF(10, 10));
+        const auto inner = QRectF(target.center() - QPointF(3, 3),
+                                  QSizeF(6, 6));
+        root->appendChildNode(new QSGSimpleRectNode(outer, m_caretColor));
+        root->appendChildNode(
+            new QSGSimpleRectNode(inner, QColor(Qt::white)));
+      }
+    }
+  }
   return root;
 }
 void ModernDocumentView::postKey(QKeyEvent *e, int type) {
@@ -579,6 +676,26 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
     e->accept();
     return;
   }
+  if (e->button() == Qt::LeftButton && graphicHandlesVisible()) {
+    const auto targets = graphicHandleTargets();
+    for (int i = 0; i < targets.size(); ++i) {
+      if (!targets.at(i).contains(e->position()))
+        continue;
+      m_graphicDragHandle = i + 1;
+      m_graphicDragEpoch = m_session->documentEpoch();
+      m_graphicDragGeneration = m_session->graphicSelectionGeneration();
+      m_graphicDragId = m_session->graphicSelectionId();
+      m_graphicDragStart =
+          m_session->graphicSelectionHandles().at(i).toPoint();
+      m_graphicDragEnd = m_graphicDragStart;
+      m_graphicDragBounds = m_session->graphicSelectionBounds();
+      setKeepMouseGrab(true);
+      forceActiveFocus(Qt::MouseFocusReason);
+      e->accept();
+      updateGraphicHandles();
+      return;
+    }
+  }
   m_touchSelection = false;
   updateSelectionHandles();
   forceActiveFocus(Qt::MouseFocusReason);
@@ -588,6 +705,20 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONDOWN);
 }
 void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
+  if (m_graphicDragHandle && e->button() == Qt::LeftButton) {
+    m_graphicDragEnd = twips(e->position());
+    const auto handle = m_graphicDragHandle;
+    const auto epoch = m_graphicDragEpoch;
+    const auto generation = m_graphicDragGeneration;
+    const auto id = m_graphicDragId;
+    const auto start = m_graphicDragStart;
+    const auto end = m_graphicDragEnd;
+    cancelGraphicDrag();
+    if (m_session && end != start)
+      m_session->resizeImage(handle, start, end, epoch, generation, id);
+    e->accept();
+    return;
+  }
   const bool followHyperlink =
       e->button() == Qt::LeftButton &&
       e->modifiers() == Qt::ControlModifier && m_session &&
@@ -601,6 +732,12 @@ void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
     m_session->requestHyperlinkOpenAtCursor(m_session->documentEpoch());
 }
 void ModernDocumentView::mouseMoveEvent(QMouseEvent *e) {
+  if (m_graphicDragHandle) {
+    m_graphicDragEnd = twips(e->position());
+    updateGraphicHandles();
+    e->accept();
+    return;
+  }
   postMouse(e, LOK_MOUSEEVENT_MOUSEMOVE);
 }
 void ModernDocumentView::mouseDoubleClickEvent(QMouseEvent *e) {
@@ -800,6 +937,9 @@ void ModernDocumentView::updateCaret() {
 }
 void ModernDocumentView::focusOutEvent(QFocusEvent *e) {
   m_navigationRevealTicket = 0;
+  if (m_graphicDragHandle) {
+    cancelGraphicDrag();
+  }
   m_input.cancel();
   if (!m_preedit.isEmpty() && m_session) {
     m_session->composition(LOK_EXT_TEXTINPUT, {});

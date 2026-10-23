@@ -243,6 +243,8 @@ public:
                  quint64 epoch, quint64 intent);
   void imageAnchor(const QString &uno, const QString &id, quint64 generation,
                    quint64 epoch, quint64 intent);
+  void resizeImage(const QString &id, quint64 graphicGeneration, int handle,
+                   QPoint start, QPoint end, quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers,
@@ -469,7 +471,8 @@ signals:
                                    QString error);
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
                                    bool unchanged, QString error);
-  void graphicContext(quint64 epoch, quint64 generation, QString id);
+  void graphicContext(quint64 epoch, quint64 generation, QString id,
+                      QRectF bounds, QVariantList handles, int rotation);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
@@ -477,6 +480,9 @@ signals:
   void imageReplacementResult(quint64 epoch, quint64 intent,
                               quint64 generation, QString id,
                               bool replaced, QString error);
+  void imageResizeResult(quint64 epoch, quint64 intent, quint64 generation,
+                         QString id, QRectF bounds, bool resized,
+                         QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);

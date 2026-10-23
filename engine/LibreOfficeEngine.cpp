@@ -1755,6 +1755,24 @@ void LibreOfficeEngine::imageAnchor(const QString &uno, const QString &id,
         {"generation", QVariant::fromValue(generation)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::resizeImage(const QString &id,
+                                    quint64 graphicGeneration, int handle,
+                                    QPoint start, QPoint end, quint64 epoch,
+                                    quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Image resize rejected before mutation: stale document");
+    emit imageResizeResult(epoch, intent, graphicGeneration, id, {}, false,
+                           "The document changed before image resizing");
+    return;
+  }
+  send(Message::ResizeImage,
+       {{"id", id},
+        {"generation", QVariant::fromValue(graphicGeneration)},
+        {"handle", handle}, {"start", start}, {"end", end},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::key(int t, int c, int k, quint64 intent,
                             quint64 navigationTicket, quint64 expectedEpoch) {
   if (navigationTicket && expectedEpoch != m_epoch) return;
@@ -1915,7 +1933,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                    p.value("ok").toBool());
     break;
   case Message::GraphicContext:
-    emit graphicContext(epoch, p.value("generation").toULongLong(), p.value("id").toString());
+    emit graphicContext(epoch, p.value("generation").toULongLong(),
+                        p.value("id").toString(), p.value("bounds").toRectF(),
+                        p.value("handles").toList(),
+                        p.value("rotation").toInt());
     break;
   case Message::PhysicalPageCount:
     emit physicalPageCountChanged(epoch, p.value("count").toInt(), p.value("current").toInt()); break;
@@ -1959,6 +1980,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("id").toString(),
         p.value("replaced").toBool(), p.value("error").toString());
     m_imageReplacementSnapshot.reset();
+    break;
+  case Message::ImageResizeResult:
+    emit imageResizeResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("id").toString(),
+        p.value("bounds").toRectF(), p.value("resized").toBool(),
+        p.value("error").toString());
     break;
   case Message::TableStructureRejected:
     emit tableStructureRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());

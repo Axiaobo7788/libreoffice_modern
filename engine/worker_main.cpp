@@ -113,8 +113,12 @@ int main(int argc, char **argv) {
                {{"request", QVariant::fromValue(request)}, {"ok", ok}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::graphicContext, &app,
-        [&](quint64 e, quint64 generation, QString id) {
-          send(lm::Message::GraphicContext, e, {{"generation", QVariant::fromValue(generation)}, {"id", id}});
+        [&](quint64 e, quint64 generation, QString id, QRectF bounds,
+            QVariantList handles, int rotation) {
+          send(lm::Message::GraphicContext, e,
+               {{"generation", QVariant::fromValue(generation)}, {"id", id},
+                {"bounds", bounds}, {"handles", handles},
+                {"rotation", rotation}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::imageWrapRejected, &app,
         [&](quint64 e, quint64 intent, QString reason) {
@@ -138,6 +142,15 @@ int main(int argc, char **argv) {
                {{"intent", QVariant::fromValue(intent)},
                 {"generation", QVariant::fromValue(generation)},
                 {"id", id}, {"replaced", replaced}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageResizeResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, QString id,
+            QRectF bounds, bool resized, QString error) {
+          send(lm::Message::ImageResizeResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)}, {"id", id},
+                {"bounds", bounds}, {"resized", resized}, {"error", error}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::physicalPageCountChanged, &app,
         [&](quint64 e, int count, int current) { send(lm::Message::PhysicalPageCount, e, {{"count", count}, {"current", current}}); });
@@ -931,6 +944,14 @@ int main(int argc, char **argv) {
                     data.value("uno").toString(), data.value("id").toString(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::ResizeImage:
+                worker->resizeImage(
+                    data.value("id").toString(),
+                    data.value("generation").toULongLong(),
+                    data.value("handle").toInt(),
+                    data.value("start").toPoint(), data.value("end").toPoint(),
+                    e, data.value("intent").toULongLong());
                 break;
               case Message::ReplaceImage:
                 worker->replaceImage(

@@ -27,6 +27,10 @@ class ModernDocumentView : public QQuickItem {
                  selectionHandlesChanged)
   Q_PROPERTY(QRectF selectionEndHandle READ selectionEndHandle NOTIFY
                  selectionHandlesChanged)
+  Q_PROPERTY(bool graphicHandlesVisible READ graphicHandlesVisible NOTIFY
+                 graphicHandlesChanged)
+  Q_PROPERTY(QRectF graphicSelectionRectangle READ graphicSelectionRectangle
+                 NOTIFY graphicHandlesChanged)
   Q_PROPERTY(QColor selectionColor READ selectionColor WRITE setSelectionColor
                  NOTIFY visualStyleChanged)
   Q_PROPERTY(QColor caretColor READ caretColor WRITE setCaretColor NOTIFY
@@ -54,6 +58,8 @@ public:
   bool selectionHandlesVisible() const;
   QRectF selectionStartHandle() const;
   QRectF selectionEndHandle() const;
+  bool graphicHandlesVisible() const;
+  QRectF graphicSelectionRectangle() const;
   void revealCaret();
   QColor selectionColor() const { return m_selectionColor; }
   QColor caretColor() const { return m_caretColor; }
@@ -71,6 +77,7 @@ signals:
   void dropReceived(QString kind);
   void inputMethodRejected(QString reason);
   void selectionHandlesChanged();
+  void graphicHandlesChanged();
   void stylusRecognized(qreal pressure, int pointerType);
   void visualStyleChanged();
 
@@ -104,6 +111,10 @@ private:
   void postKey(QKeyEvent *, int type);
   void updateCaret();
   void updateSelectionHandles();
+  void updateGraphicHandles();
+  void cancelGraphicDrag();
+  QList<QRectF> graphicHandleTargets() const;
+  QRectF graphicDragPreview() const;
   void setZoomAt(qreal zoom, QPointF position);
   void clickDocument(QPointF position, int count);
   bool validateReplacement(QInputMethodEvent *, QString *reason) const;
@@ -122,6 +133,11 @@ private:
   QSize m_lastDocumentSize;
   QRectF m_selectionStart, m_selectionEnd;
   bool m_touchSelection = false;
+  int m_graphicDragHandle = 0;
+  quint64 m_graphicDragEpoch = 0, m_graphicDragGeneration = 0;
+  QString m_graphicDragId;
+  QPoint m_graphicDragStart, m_graphicDragEnd;
+  QRectF m_graphicDragBounds;
   QColor m_selectionColor{45, 110, 200, 65}, m_caretColor{"#204d80"};
   DocumentInputAdapter m_input;
 };

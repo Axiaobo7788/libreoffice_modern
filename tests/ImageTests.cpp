@@ -375,6 +375,204 @@ private slots:
     }
 #endif
   }
+  void imageResizeWorkflow() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto prefix = work.path() + "/resize";
+    const auto source = prefix + " source 中文.odt";
+    const auto png = prefix + " image.png";
+    QVERIFY(QFile::copy(fixture, source));
+    QImage image(240, 120, QImage::Format_ARGB32);
+    image.fill(QColor(42, 94, 210));
+    for (int y = 16; y < 104; ++y)
+      for (int x = 120; x < 224; ++x)
+        image.setPixelColor(x, y, QColor(242, 172, 36));
+    QVERIFY(image.save(png, "PNG"));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy resized(&owned, &lm::DocumentSession::imageResizeFinished);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveCount, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    auto n = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+    n = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", n));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageResizeAvailable(), 10000);
+    QCOMPARE(owned.graphicSelectionHandles().size(), 8);
+    const auto baselineBounds = owned.graphicSelectionBounds();
+    QVERIFY(baselineBounds.isValid());
+
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    save(baseline);
+
+    const auto epoch = owned.documentEpoch();
+    const auto generation = owned.graphicSelectionGeneration();
+    const auto id = owned.graphicSelectionId();
+    const auto start = owned.graphicSelectionHandles().at(7).toPoint();
+    const auto end = start - QPoint(720, 360);
+    QVERIFY(!id.isEmpty());
+    const auto rejectedFrom = resized.size();
+    QVERIFY(!owned.resizeImage(8, start, end, epoch - 1, generation, id));
+    QVERIFY(!owned.resizeImage(8, start, end, epoch, generation + 1, id));
+    QVERIFY(!owned.resizeImage(8, start, end, epoch, generation,
+                               QStringLiteral("not-current")));
+    QVERIFY(!owned.resizeImage(8, start + QPoint(1, 0), end, epoch,
+                               generation, id));
+    QVERIFY(!owned.resizeImage(8, start, start, epoch, generation, id));
+    QCOMPARE(resized.size(), rejectedFrom + 5);
+    QVERIFY(!owned.dirty());
+
+    const auto resizeFrom = resized.size();
+    QVERIFY(owned.resizeImage(8, start, end, epoch, generation, id));
+    QVERIFY(owned.imageResizePending() && owned.dirty());
+    const auto commandFrom = results.size();
+    owned.command(".uno:Bold");
+    QCOMPARE(results.size(), commandFrom);
+    QVERIFY(owned.imageResizeError().contains("finish"));
+    QTRY_COMPARE_WITH_TIMEOUT(resized.size(), resizeFrom + 1, 10000);
+    QVERIFY2(resized.last()[4].toBool(),
+             qPrintable(resized.last()[5].toString()));
+    QVERIFY(resized.last()[5].toString().isEmpty());
+    const auto appliedBounds = resized.last()[3].toRectF();
+    QVERIFY(appliedBounds.isValid());
+    QVERIFY(appliedBounds.width() < baselineBounds.width());
+    QVERIFY(appliedBounds.height() < baselineBounds.height());
+    QVERIFY(!owned.imageResizePending() && owned.dirty() &&
+            !owned.dirtyStateUnknown());
+    save(applied);
+
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    save(undone);
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.redo")->enabled);
+    QVERIFY(registry.trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    save(redone);
+    owned.close();
+    QTRY_VERIFY(!owned.ready());
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    save(reopened);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_resize.py"),
+                  baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                "--readonly-copy", baseline, readonly});
+    QVERIFY(copy.waitForFinished(10000));
+    QVERIFY(copy.exitCode() == 0);
+    const auto readonlyBytes = bytes(readonly);
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN,
+                baselineBounds.center().toPoint(), 1, 1, 0);
+    owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP,
+                baselineBounds.center().toPoint(), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.graphicSelectionId().isEmpty() &&
+                                 owned.graphicSelectionHandles().size() == 8,
+                             10000);
+    QVERIFY(!owned.imageResizeAvailable());
+    const auto readOnlyHandle =
+        owned.graphicSelectionHandles().at(7).toPoint();
+    QVERIFY(!owned.resizeImage(8, readOnlyHandle,
+                               readOnlyHandle - QPoint(720, 360),
+                               owned.documentEpoch(),
+                               owned.graphicSelectionGeneration(),
+                               owned.graphicSelectionId()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QCOMPARE(bytes(source), original);
+
+#ifdef Q_OS_UNIX
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),
+                             20000);
+    n = results.size();
+    owned.command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", n));
+    n = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),
+                              owned.documentEpoch()));
+    QTRY_VERIFY(receipt(".uno:InsertGraphic", n));
+    QTRY_VERIFY(owned.imageResizeAvailable());
+    const auto pid = owned.engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    const auto crashHandle =
+        owned.graphicSelectionHandles().at(7).toPoint();
+    QVERIFY(owned.resizeImage(8, crashHandle,
+                              crashHandle - QPoint(720, 360),
+                              owned.documentEpoch(),
+                              owned.graphicSelectionGeneration(),
+                              owned.graphicSelectionId()));
+    QVERIFY(owned.imageResizePending() && owned.dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(owned.recoveryRequired() && !owned.ready(),
+                             10000);
+    QVERIFY(owned.dirty() && !owned.imageResizePending() &&
+            !owned.imageResizeAvailable());
+#endif
+
+    if (const auto evidence = qEnvironmentVariable("LM_IMAGE_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {source, png, baseline, applied, undone, redone,
+                               reopened, readonly})
+        QVERIFY(QFile::copy(path,
+                            evidence + "/" + QFileInfo(path).fileName()));
+      QFile report(evidence + "/resize-odf.json");
+      QVERIFY(report.open(QIODevice::WriteOnly));
+      report.write(oracle.readAllStandardOutput());
+    }
+  }
   void imageAnchorWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<QString>("uno");

@@ -86,6 +86,42 @@ QString DocumentSession::localizedFormatPaintbrushError(
     return tr("Clone Formatting application timed out; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedImageResizeError(
+    const QString &message) const {
+  if (message == QStringLiteral("Malformed image-resize result"))
+    return tr("Malformed image-resize result");
+  if (message == QStringLiteral(
+                     "The document changed before image resizing"))
+    return tr("The document changed before image resizing");
+  if (message == QStringLiteral(
+                     "The selected image changed or its native resize handle is unavailable"))
+    return tr(
+        "The selected image changed or its native resize handle is unavailable");
+  if (message == QStringLiteral(
+                     "Choose a different image size inside the document canvas"))
+    return tr("Choose a different image size inside the document canvas");
+  if (message == QStringLiteral(
+                     "Image resizing requires a verified writable document"))
+    return tr("Image resizing requires a verified writable document");
+  if (message == QStringLiteral(
+                     "Image resizing could not establish native history state"))
+    return tr("Image resizing could not establish native history state");
+  if (message == QStringLiteral(
+                     "Image-resize document context disappeared; unsaved state remains protected"))
+    return tr(
+        "Image-resize document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral("The selected image size did not change"))
+    return tr("The selected image size did not change");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm image resizing; unsaved state remains protected"))
+    return tr(
+        "LibreOffice did not confirm image resizing; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Image resizing timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr(
+        "Image resizing timed out; reopen before retrying. Unsaved state remains protected");
+  return message;
+}
 QString DocumentSession::localizedSortError(const QString &message) const {
   if (message.isEmpty())
     return {};
@@ -1552,6 +1588,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingImageReplacementGraphicId.clear();
             m_imageReplacementBlocked = true;
             m_imageReplacementError = error;
+            const auto imageResizeIntent = m_pendingImageResizeIntent;
+            const auto imageResizeGeneration =
+                m_pendingImageResizeGraphicGeneration;
+            const auto imageResizeId = m_pendingImageResizeGraphicId;
+            const auto imageResizeBounds = m_graphicBounds;
+            m_pendingImageResizeIntent =
+                m_pendingImageResizeGraphicGeneration = 0;
+            m_pendingImageResizeGraphicId.clear();
+            m_pendingImageResizeHandle = 0;
+            m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
+            m_imageResizeBlocked = true;
+            m_imageResizeError = error;
             const auto noteIntent = m_pendingNoteIntent;
             const auto noteContextGeneration =
                 m_pendingNoteContextGeneration;
@@ -1559,7 +1607,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingNoteCommand ==
                 ".uno:InsertPlainTextContentControl";
             m_tableCommandsEnabled.clear();
-            m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+            m_writerGraphicId.clear();
+            m_graphicBounds = {};
+            m_graphicHandles.clear();
+            m_graphicRotation = 0;
+            m_imageWrapEnabled.clear();
             m_pageBreakEnabled = m_pageBreakPending = false; m_pendingPageBreakIntent = 0;
             m_columnBreakEnabled = m_pageNumberFieldEnabled = m_pageCountFieldEnabled = m_fixedDateFieldEnabled = m_titleFieldEnabled =
                 m_footnoteEnabled = m_endnoteEnabled =
@@ -2089,6 +2141,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit imageReplacementFinished(
                   epoch, imageReplacementGeneration, imageReplacementId,
                   false, error);
+            if (imageResizeIntent)
+              emit imageResizeFinished(
+                  epoch, imageResizeGeneration, imageResizeId,
+                  imageResizeBounds, false, error);
             if (splitCellIntent)
               emit splitTableCellFinished(
                   epoch, splitCellGeneration, splitCellAmount,
@@ -5262,9 +5318,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
-          [this](quint64 epoch, quint64 generation, const QString &id) {
+          [this](quint64 epoch, quint64 generation, const QString &id,
+                 const QRectF &bounds, const QVariantList &handles,
+                 int rotation) {
             if (epoch != m_epoch || generation <= m_graphicGeneration) return;
-            m_graphicGeneration = generation; m_writerGraphicId = id; emit changed();
+            m_graphicGeneration = generation;
+            m_writerGraphicId = id;
+            m_graphicBounds = bounds;
+            m_graphicHandles = handles;
+            m_graphicRotation = rotation;
+            emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::imageWrapRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -5308,6 +5371,45 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         emit changed();
         emit imageAnchorFinished(epoch, generation, id, uno,
                                  applied && problem.isEmpty(), problem);
+      });
+  connect(
+      m_engine, &LibreOfficeEngine::imageResizeResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &id, const QRectF &bounds, bool resized,
+             const QString &error) {
+        if (epoch != m_epoch || !intent ||
+            intent != m_pendingImageResizeIntent ||
+            generation != m_pendingImageResizeGraphicGeneration ||
+            id != m_pendingImageResizeGraphicId)
+          return;
+        m_pendingImageResizeIntent =
+            m_pendingImageResizeGraphicGeneration = 0;
+        m_pendingImageResizeGraphicId.clear();
+        m_pendingImageResizeHandle = 0;
+        m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
+        const bool valid = !id.isEmpty() && error.size() <= 4096 &&
+            ((resized && error.isEmpty() && bounds.isValid()) ||
+             (!resized && !error.isEmpty()));
+        const QString rawProblem = valid
+            ? error
+            : QStringLiteral("Malformed image-resize result");
+        const QString problem = localizedImageResizeError(rawProblem);
+        m_imageResizeError = problem;
+        m_imageResizeBlocked = rawProblem.startsWith("Malformed") ||
+            rawProblem.contains("timed out") ||
+            rawProblem.contains("did not confirm") ||
+            rawProblem.contains("disappeared");
+        if (resized && rawProblem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_validatedHistoryBoundary = true;
+          m_error.clear();
+          m_graphicBounds = bounds;
+        } else {
+          m_error = problem;
+        }
+        emit changed();
+        emit imageResizeFinished(epoch, generation, id, bounds,
+                                 resized && rawProblem.isEmpty(), problem);
       });
   connect(
       m_engine, &LibreOfficeEngine::imageReplacementResult, this,
@@ -5652,7 +5754,11 @@ void DocumentSession::resetDocument() {
   m_visualEditPending = false;
   m_unconfirmedEdits.clear();
   m_tableCommandsEnabled.clear();
-  m_writerGraphicId.clear(); m_imageWrapEnabled.clear();
+  m_writerGraphicId.clear();
+  m_graphicBounds = {};
+  m_graphicHandles.clear();
+  m_graphicRotation = 0;
+  m_imageWrapEnabled.clear();
   m_imageAnchorDeadline->stop();
   m_pendingImageAnchorIntent = m_pendingImageAnchorGraphicGeneration = 0;
   m_pendingImageAnchorGraphicId.clear();
@@ -5936,6 +6042,12 @@ void DocumentSession::resetDocument() {
   m_documentPropertiesError.clear();
   m_paragraphIndentState->reset();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
+  m_pendingImageResizeIntent = m_pendingImageResizeGraphicGeneration = 0;
+  m_pendingImageResizeGraphicId.clear();
+  m_pendingImageResizeHandle = 0;
+  m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
+  m_imageResizeError.clear();
+  m_imageResizeBlocked = false;
   m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
   m_pendingTableIntent = 0;
@@ -6319,8 +6431,14 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::invalidateGraphicContext() {
-  if (m_writerGraphicId.isEmpty()) return;
-  m_writerGraphicId.clear(); emit changed();
+  if (m_writerGraphicId.isEmpty() && m_graphicBounds.isEmpty() &&
+      m_graphicHandles.isEmpty())
+    return;
+  m_writerGraphicId.clear();
+  m_graphicBounds = {};
+  m_graphicHandles.clear();
+  m_graphicRotation = 0;
+  emit changed();
 }
 void DocumentSession::invalidateBookmarkNavigationSelection() {
   if (m_bookmarkState->selectedName.isEmpty() &&
@@ -6433,6 +6551,12 @@ void DocumentSession::invalidateSortPreparation(const QString &reason) {
   emit sortSelectionPrepared(epoch, generation, ticket, mode, false, reason);
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (imageResizePending()) {
+    m_imageResizeError = m_error =
+        tr("Wait for image resizing to finish before another document action");
+    emit changed();
+    return;
+  }
   if (copyPending()) {
     m_error = tr("Wait for Save a Copy to finish before another document action");
     emit changed();
@@ -7320,6 +7444,88 @@ bool DocumentSession::imageAnchor(const QString &uno, quint64 expectedEpoch,
       m_engine, [this, uno, id, generation, epoch, intent] {
         m_engine->imageAnchor(uno, id, generation, epoch, intent);
       });
+  return true;
+}
+bool DocumentSession::resizeImage(int handle, QPoint start, QPoint end,
+                                  quint64 expectedEpoch,
+                                  quint64 expectedGraphicGeneration,
+                                  const QString &expectedGraphicId) {
+  const auto reject = [&](const QString &reason) {
+    m_imageResizeError = m_error = reason;
+    emit changed();
+    emit imageResizeFinished(m_epoch, expectedGraphicGeneration,
+                             expectedGraphicId, m_graphicBounds, false,
+                             reason);
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      expectedGraphicId != m_writerGraphicId || !imageResizeAvailable() ||
+      handle < 1 || handle > 8 || m_graphicHandles.size() != 8 ||
+      m_graphicHandles.at(handle - 1).toPoint() != start || end == start)
+    return reject(tr(
+        "Image resizing requires the current writable image and native handle; select it again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_graphicGeneration;
+  const auto id = m_writerGraphicId;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_pendingImageResizeIntent = reservation;
+  m_pendingImageResizeGraphicGeneration = generation;
+  m_pendingImageResizeGraphicId = id;
+  m_pendingImageResizeHandle = handle;
+  m_pendingImageResizeStart = start;
+  m_pendingImageResizeEnd = end;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_pendingImageResizeIntent != reservation)
+    return false;
+  m_pendingImageResizeIntent = intent;
+  m_imageResizeError.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_graphicGeneration ||
+      id != m_writerGraphicId || intent != m_pendingImageResizeIntent ||
+      !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == m_pendingImageResizeIntent) {
+      m_unconfirmedEdits.remove(intent);
+      m_pendingImageResizeIntent =
+          m_pendingImageResizeGraphicGeneration = 0;
+      m_pendingImageResizeGraphicId.clear();
+      m_pendingImageResizeHandle = 0;
+      m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
+      m_imageResizeError = m_error =
+          tr("The selected image changed before resizing was sent");
+      m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+      emit changed();
+    }
+    return false;
+  }
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, id, generation, handle, start, end, epoch, intent] {
+        m_engine->resizeImage(id, generation, handle, start, end, epoch,
+                              intent);
+      });
+  QTimer::singleShot(17000, this, [this, epoch, intent] {
+    if (epoch != m_epoch || intent != m_pendingImageResizeIntent)
+      return;
+    const auto generation = m_pendingImageResizeGraphicGeneration;
+    const auto id = m_pendingImageResizeGraphicId;
+    m_pendingImageResizeIntent =
+        m_pendingImageResizeGraphicGeneration = 0;
+    m_pendingImageResizeGraphicId.clear();
+    m_pendingImageResizeHandle = 0;
+    m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
+    m_imageResizeBlocked = true;
+    m_imageResizeError = m_error = tr(
+        "Image resizing confirmation timed out; reopen before retrying. Unsaved state remains protected");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit imageResizeFinished(epoch, generation, id, m_graphicBounds, false,
+                             m_imageResizeError);
+  });
   return true;
 }
 bool DocumentSession::tableStructureAvailable(const QString &uno) const {
@@ -11276,6 +11482,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
   if (savePending() || copyPending() || exportPending() ||
       literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (imageResizePending()) {
+    m_imageResizeError = m_error =
+        tr("Wait for image resizing to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");
     emit changed();
@@ -11396,6 +11609,13 @@ void DocumentSession::save(const QUrl &url) {
   if (savePending() || copyPending() || exportPending() ||
       literalReplacePending())
     return;
+  if (imageResizePending()) {
+    m_imageResizeError = m_error =
+        tr("Wait for image resizing to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (textToTablePending()) {
     m_error = tr("Wait for Text to Table to finish before saving");
     emit changed();
@@ -11566,8 +11786,11 @@ void DocumentSession::requestSelection() {
 }
 void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
-    const bool changedContext = !m_graphicSelectionKnown || m_graphicSelectionActive != (payload.trimmed() != "EMPTY");
-    m_graphicSelectionKnown = true; m_graphicSelectionActive = payload.trimmed() != "EMPTY";
+    const bool active = writerGraphicSelection(payload).valid;
+    const bool changedContext = !m_graphicSelectionKnown ||
+        m_graphicSelectionActive != active;
+    m_graphicSelectionKnown = true;
+    m_graphicSelectionActive = active;
     if (changedContext) emit changed();
   }
   switch (type) {

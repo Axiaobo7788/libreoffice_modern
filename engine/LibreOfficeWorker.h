@@ -236,6 +236,8 @@ public:
                  quint64 epoch, quint64 intent);
   void imageAnchor(const QString &uno, const QString &id, quint64 generation,
                    quint64 epoch, quint64 intent);
+  void resizeImage(const QString &id, quint64 generation, int handle,
+                   QPoint start, QPoint end, quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers,
@@ -461,7 +463,8 @@ signals:
                                    QString error);
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
                                    bool unchanged, QString error);
-  void graphicContext(quint64 epoch, quint64 generation, QString id);
+  void graphicContext(quint64 epoch, quint64 generation, QString id,
+                      QRectF bounds, QVariantList handles, int rotation);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
@@ -469,6 +472,9 @@ signals:
   void imageReplacementResult(quint64 epoch, quint64 intent,
                               quint64 generation, QString id,
                               bool replaced, QString error);
+  void imageResizeResult(quint64 epoch, quint64 intent,
+                         quint64 generation, QString id, QRectF bounds,
+                         bool resized, QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
@@ -966,7 +972,11 @@ private:
   void invalidateGraphicContext();
   void finishImageAnchor(const QString &error = {});
   void finishImageReplacement(const QString &error = {});
+  void finishImageResize(const QString &error = {});
   QString m_writerGraphicId;
+  QRect m_writerGraphicBounds;
+  QVariantList m_writerGraphicHandles;
+  int m_writerGraphicRotation = 0;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
   QString m_imageAnchorCommand, m_imageAnchorId;
@@ -988,6 +998,16 @@ private:
   bool m_imageReplacementReceipt = false;
   std::unique_ptr<QTemporaryFile> m_imageReplacementSnapshot;
   QTimer *m_imageReplacementDeadline = nullptr;
+  QString m_imageResizeId;
+  quint64 m_imageResizeIntent = 0;
+  quint64 m_imageResizeGeneration = 0;
+  quint64 m_imageResizeEpoch = 0;
+  int m_imageResizeHandle = 0;
+  QPoint m_imageResizeStart, m_imageResizeEnd;
+  QRect m_imageResizeBoundsBefore;
+  int m_imageResizeUndoBefore = -1;
+  int m_imageResizeRedoBefore = -1;
+  QTimer *m_imageResizeDeadline = nullptr;
   bool m_documentReadOnly = false;
   bool m_dictionaryAvailable = false;
   bool m_imageViewWritable = false, m_pageBreakEnabled = false;

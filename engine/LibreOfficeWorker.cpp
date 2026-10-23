@@ -613,6 +613,12 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishImageReplacement(
         "Image replacement timed out; reopen before retrying. Unsaved state remains protected");
   });
+  m_imageResizeDeadline = new QTimer(this);
+  m_imageResizeDeadline->setSingleShot(true);
+  connect(m_imageResizeDeadline, &QTimer::timeout, this, [this] {
+    finishImageResize(
+        "Image resizing timed out; reopen before retrying. Unsaved state remains protected");
+  });
   m_splitCellDeadline = new QTimer(this);
   m_splitCellDeadline->setSingleShot(true);
   connect(m_splitCellDeadline, &QTimer::timeout, this, [this] {
@@ -3491,11 +3497,36 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
-    c->engine->m_writerGraphicId = writerGraphicId(QByteArray(payload ? payload : ""));
+    const auto selection =
+        writerGraphicSelection(QByteArray(payload ? payload : ""));
+    c->engine->m_writerGraphicId = selection.id;
+    c->engine->m_writerGraphicBounds = selection.bounds;
+    c->engine->m_writerGraphicHandles.clear();
+    if (selection.valid)
+      for (const auto &handle : selection.handles)
+        c->engine->m_writerGraphicHandles.append(handle);
+    c->engine->m_writerGraphicRotation = selection.rotation;
     emit c->engine->graphicContext(c->epoch, ++c->engine->m_graphicGeneration,
-                                  c->engine->m_writerGraphicId);
+                                  c->engine->m_writerGraphicId,
+                                  c->engine->m_writerGraphicBounds,
+                                  c->engine->m_writerGraphicHandles,
+                                  c->engine->m_writerGraphicRotation);
     c->engine->m_graphicSelectionKnown = true;
     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
+    if (c->engine->m_imageResizeIntent && selection.valid &&
+        selection.id == c->engine->m_imageResizeId &&
+        selection.bounds != c->engine->m_imageResizeBoundsBefore) {
+      const auto epoch = c->engine->m_imageResizeEpoch;
+      const auto intent = c->engine->m_imageResizeIntent;
+      QMetaObject::invokeMethod(
+          c->engine, [worker = c->engine, epoch, intent] {
+            worker->enqueue([worker, epoch, intent] {
+              if (worker->m_epoch == epoch &&
+                  worker->m_imageResizeIntent == intent)
+                worker->finishImageResize();
+            });
+          });
+    }
   }
   if (type == LOK_CALLBACK_TEXT_SELECTION) {
     c->engine->m_nativeTextSelection =
@@ -3771,7 +3802,10 @@ void LibreOfficeWorker::refreshTextContext() {
 }
 void LibreOfficeWorker::invalidateGraphicContext() {
   m_writerGraphicId.clear();
-  emit graphicContext(m_epoch, ++m_graphicGeneration, {});
+  m_writerGraphicBounds = {};
+  m_writerGraphicHandles.clear();
+  m_writerGraphicRotation = 0;
+  emit graphicContext(m_epoch, ++m_graphicGeneration, {}, {}, {}, 0);
 }
 void LibreOfficeWorker::updateTableContext(const QByteArray &payload) {
   const auto object = QJsonDocument::fromJson(payload).object();
@@ -4035,6 +4069,13 @@ void LibreOfficeWorker::close() {
   m_imageReplacementParagraphBefore.clear();
   m_imageReplacementReceipt = false;
   m_imageReplacementSnapshot.reset();
+  m_imageResizeDeadline->stop();
+  m_imageResizeId.clear();
+  m_imageResizeIntent = m_imageResizeGeneration = m_imageResizeEpoch = 0;
+  m_imageResizeHandle = 0;
+  m_imageResizeStart = m_imageResizeEnd = {};
+  m_imageResizeBoundsBefore = {};
+  m_imageResizeUndoBefore = m_imageResizeRedoBefore = -1;
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
   m_documentReadOnly = false;
@@ -10778,6 +10819,115 @@ void LibreOfficeWorker::finishImageAnchor(const QString &failure) {
       m_imageAnchorCaretBefore = m_imageAnchorSelectionBefore = -1;
   m_imageAnchorParagraphBefore.clear();
   emit imageAnchorResult(epoch, intent, generation, id, uno, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::resizeImage(const QString &id, quint64 generation,
+                                    int handle, QPoint start, QPoint end,
+                                    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Image resize rejected before mutation");
+    emit imageResizeResult(epoch, intent, generation, id,
+                           m_writerGraphicBounds, false, reason);
+  };
+  auto *document = m_document.get();
+  if (!document || !intent || epoch != m_epoch || id.isEmpty() ||
+      id != m_writerGraphicId || !generation ||
+      generation != m_graphicGeneration || handle < 1 || handle > 8 ||
+      m_writerGraphicHandles.size() != 8 ||
+      m_writerGraphicHandles.at(handle - 1).toPoint() != start ||
+      !m_writerGraphicBounds.isValid() || m_writerGraphicRotation != 0 ||
+      m_composing || m_imageResizeIntent) {
+    reject("The selected image changed or its native resize handle is unavailable");
+    return;
+  }
+  long documentWidth = 0, documentHeight = 0;
+  document->pClass->getDocumentSize(document, &documentWidth, &documentHeight);
+  if (end == start || end.x() < 0 || end.y() < 0 ||
+      end.x() > documentWidth || end.y() > documentHeight) {
+    reject("Choose a different image size inside the document canvas");
+    return;
+  }
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly =
+      QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+          .object()
+          .value("success");
+  free(raw);
+  if ((readOnly != QJsonValue(false) &&
+       readOnly != QJsonValue(QStringLiteral("false"))) ||
+      !m_imageViewWritable) {
+    reject("Image resizing requires a verified writable document");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Image resizing could not establish native history state");
+    return;
+  }
+  m_imageResizeId = id;
+  m_imageResizeIntent = intent;
+  m_imageResizeGeneration = generation;
+  m_imageResizeEpoch = epoch;
+  m_imageResizeHandle = handle;
+  m_imageResizeStart = start;
+  m_imageResizeEnd = end;
+  m_imageResizeBoundsBefore = m_writerGraphicBounds;
+  m_imageResizeUndoBefore = undoBefore;
+  m_imageResizeRedoBefore = redoBefore;
+  m_imageResizeDeadline->start(15000);
+  document->pClass->setGraphicSelection(
+      document, LOK_SETGRAPHICSELECTION_START, start.x(), start.y());
+  document->pClass->setGraphicSelection(
+      document, LOK_SETGRAPHICSELECTION_END, end.x(), end.y());
+}
+void LibreOfficeWorker::finishImageResize(const QString &failure) {
+  if (!m_imageResizeIntent)
+    return;
+  const auto epoch = m_imageResizeEpoch;
+  const auto intent = m_imageResizeIntent;
+  const auto generation = m_imageResizeGeneration;
+  const auto id = m_imageResizeId;
+  const auto bounds = m_writerGraphicBounds;
+  QString error = failure;
+  bool resized = false;
+  if (m_document && epoch == m_epoch && m_imageResizeUndoBefore >= 0 &&
+      m_imageResizeRedoBefore >= 0) {
+    resized = historyCount(false) == m_imageResizeUndoBefore + 1 &&
+              historyCount(true) == 0 && m_writerGraphicId == id &&
+              bounds.isValid() && bounds != m_imageResizeBoundsBefore;
+  }
+  if (!m_document && error.isEmpty())
+    error =
+        "Image-resize document context disappeared; unsaved state remains protected";
+  if (!resized && m_document && epoch == m_epoch) {
+    const bool unchanged =
+        historyCount(false) == m_imageResizeUndoBefore &&
+        historyCount(true) == m_imageResizeRedoBefore &&
+        m_writerGraphicId == id &&
+        m_writerGraphicBounds == m_imageResizeBoundsBefore;
+    if (unchanged) {
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left the image size unchanged");
+      if (error.isEmpty())
+        error = "The selected image size did not change";
+    } else if (error.isEmpty()) {
+      error =
+          "LibreOffice did not confirm image resizing; unsaved state remains protected";
+    }
+  }
+  if (resized)
+    error.clear();
+  m_imageResizeDeadline->stop();
+  m_imageResizeId.clear();
+  m_imageResizeIntent = m_imageResizeGeneration = m_imageResizeEpoch = 0;
+  m_imageResizeHandle = 0;
+  m_imageResizeStart = m_imageResizeEnd = {};
+  m_imageResizeBoundsBefore = {};
+  m_imageResizeUndoBefore = m_imageResizeRedoBefore = -1;
+  emit imageResizeResult(epoch, intent, generation, id, bounds, resized,
+                         error);
   refreshTextContext();
 }
 void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
