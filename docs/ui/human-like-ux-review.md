@@ -74,7 +74,7 @@ Reviewer 以连续普通用户旅程而非单个测试函数操作生产 Writer�
 | UX-02 | OBSERVED | 输入两段英文，真实选择、更正、Undo、Redo；屏幕正文与最终文档一致。 |
 | UX-03 | OBSERVED | 从 Formatting toolbar 将选区改为 Liberation Sans、16 pt、Bold，并通过可见段落入口居中；状态和正文有反馈。 |
 | UX-04 | PARTIAL | 通过可见 Insert Table 建立 2×2 表格并填写 Alpha/Beta/Gamma；没有在本轮完成一项表格结构编辑，故不宣称完整任务通过。 |
-| UX-05 | PARTIAL / P2 | 通过可见 Image 入口插入受控 PNG，再从 Format 菜单设为 Wrap Before 与 Anchor to Paragraph 并保存；ODF 独立检查确认 embedded PNG、`style:wrap="left"` 与 paragraph anchor。未尝试 resize；wrap 已实际应用，但 UI 给出“completion was not confirmed”的保守警告，反馈与结果不一致。 |
+| UX-05 | OBSERVED / P2 | 通过可见 Image 入口插入受控 PNG，再从 Format 菜单设为 Wrap Before 与 Anchor to Paragraph。后继 private production journey 直接点选图片、观察八个手柄、拖动右下手柄，并通过可见 Save / Undo / Redo / File > Close / Open 完成保存重开。ODF 独立检查确认尺寸、history、正文、anchor 和 embedded PNG pixels。Wrap 已实际应用但 UI 仍给出“completion was not confirmed”的保守警告，此反馈问题保持 P2 / DEFERRED。 |
 | UX-06 | OBSERVED | 从真实 Standard toolbar Find and Replace 入口将 `workflow` 替换为 `journey`，看到完成反馈并保存；ODT 独立检查前者 0 次、后者 1 次。 |
 | UX-07 | OBSERVED | 保存到 run-owned ODT，再通过生产 Open 对话框重开；可见 Writer 页面和内容恢复。完成判断不使用焦点作为伪 oracle。 |
 | UX-08 | OBSERVED | 通过生产 PDF export 与文件对话框输出 PDF；独立检查为一页且包含 `Plain English editing journey.`。 |
@@ -87,7 +87,8 @@ toolbar 依赖水平滚动而没有明显 overflow affordance；Format > Image �
 authoring evidence 为 `.local/human-ux-isolated-runs/20261023-095245-7ffee8d5f3`；保存为
 `20261023-095934-eeefff23f3`；首次 open/PDF 为 `20261023-101302-853a34e2f9`；Find/Replace 为
 `20261023-104422-c742ede787`，其前一轮 open/PDF 为 `20261023-102532-275bc260da`；图片旅程为
-`20261023-103456-3d0caba01e`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
+`20261023-103456-3d0caba01e`；selected-image resize 旅程为
+`.local/human-ux-image-resize-journey-runs/20261023-121107-b383dcdab4`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
 本机可追溯证据，不冒充 clone 中可恢复的发布材料。
 
 ## 当前工具能力审计（2026-10-23）

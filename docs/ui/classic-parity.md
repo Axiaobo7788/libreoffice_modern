@@ -3010,3 +3010,29 @@ save/reopen 与确定 teardown。不得从最后点击伪造 current rotation/mi
 `cd535d525e2554c4f3dd0c012c05f1e07844b335dd8de3dd01478c348094186b`。RESUME WHEN：public
 25.8-compatible LOK 暴露可控的官方 dialog 或文档化 typed object-metadata API，并能证明精确 selection、
 history、readonly、ODF 与确定 teardown。不得用 Qt-only metadata、文件名或 UI fixture 冒充 Writer 功能。
+
+### Canvas selected-image drag resize — bounded common v1（2026-10-23）
+
+application source `ad46466` 使用 public LOK graphic-selection callback 中的 opaque Writer image ID、
+bounds 与八个 exact native handles，在生产 canvas 绘制选区轮廓和可拖动手柄。它没有从
+bitmap 边缘、像素或 Qt fixture 猜测 selection，也没有改变官方菜单、Registry 或图片原始数据。
+非旋转 ordinary embedded PNG 的当前 epoch/generation/ID/handle 一致后，mouse release 只发送一次
+typed resize；成功需要 Core 回传新 bounds 且 Undo 精确 `+1` / Redo `0`。readonly、stale/late/
+duplicate、no-op、selection invalidation、timeout、helper disconnect/restart 和 pending 期间的保存/命令/
+指针输入都 fail closed；失焦、session 切换与销毁会释放 mouse grab。
+
+private production journey `20261023-121107-b383dcdab4` 通过真实可见界面完成选图、拖拽、
+Save、Undo、Redo、Close/Open 和重新选图；人工检查了选中/应用/撤销/重做/重开截图。独立
+ODF oracle 验证 `2.4992 × 1.2492 in` 缩小为 `2.0102 × 1.0047 in`，Undo 恢复、
+Redo/重开保留，正文、anchor、embedded PNG bytes/pixels 不变。targeted `image-wrap` +
+`logic-hardening` **3/3**，Shared Core Smoke **11/11**。完整 registered gate 首轮
+**33/35**：既有 Save As picker 与 stale `Ctrl+H` shortcut-count test 各一项；test source
+`ed2126b` 同步精确快捷键身份后 `architecture-runtime` **2/2 PASS**，故当前仅剩与
+本 Feature 无关的 Save As picker。受控 DPR2 broad Design Lab **186/187**、**807 captures**、
+`qmlWarnings=[]`，唯一失败仍为该 Save As fingerprint；native Fcitx 按 Human 安全冻结
+**NOT RUN**；exact-head CI
+待推送后闭环。
+
+早期错点图片本体导致移动的 run `20261023-113225-d494a56e39` 继续保留，后续 PASS 不抹除
+这份发现性负证据。本 v1 不等于 crop、rotation、aspect-lock、keyboard resize、multi-selection、
+linked/protected image 或完整 image management；图片 Wrap false-negative warning 仍为 P2 / DEFERRED。

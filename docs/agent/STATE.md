@@ -40,6 +40,47 @@ blocker** 已确认由 public LOK 单点造成、LibreOffice Core 已拥有正�
 该修正没有创建新 Milestone。默认折叠 Sidebar rail 已在下方 checkpoint 实现；当前继续由正式
 Classic product surface 排序可见结构与交互断点。
 
+## 最新产品 checkpoint — selected-image drag resize 完整用户旅程
+
+最新验证应用 source：`ed2126b79487fe43fb496709107cb19270e1df4a`；其中产品实现为
+`ad464662341dd3bf43ddb10601792ca3c2b8bce7`，后继只同步了 Find and Replace
+快捷键验证清单。
+
+应用 source `ad46466`把 public LOK `LOK_CALLBACK_GRAPHIC_SELECTION` 的精确图片 identity、bounds
+和八个 native handles 带到现有 Qt canvas，以 24 logical px hit target / 10 logical px 可见手柄提供
+鼠标拖拽缩放。拖拽只在当前 writable document、epoch、graphic generation、opaque image ID、
+native handle 起点与非旋转图片同时匹配时发出一次 typed request；完成需要 native bounds 变化且
+Undo 精确 `+1` / Redo `0`。pending 期间命令、保存和指针输入由现有 exclusive-operation guard 拒绝；
+stale epoch/generation/ID/start、no-op、readonly、selection 变化、late result、timeout、helper crash/restart
+均 fail closed。切换 session、失焦或对象销毁会释放 mouse grab，不留下卡死的拖拽状态。
+
+最终 private-desktop production journey `20261023-121107-b383dcdab4` 只通过屏幕中可见的图片、
+工具栏、File 菜单和 Open dialog 完成：选图见八个手柄 → 拖动右下手柄 → Save → Undo →
+Save → Redo → Save → Close/Open → 重新选图。7 张实际 PNG 已人工查看；ODF oracle 确认尺寸从
+`2.4992 × 1.2492 in` 变为 `2.0102 × 1.0047 in`，Undo 精确恢复，Redo/重开保留新尺寸，
+正文、anchor、embedded PNG bytes/pixels 均不变。早期错点图片本体导致移动而非缩放的 run
+`20261023-113225-d494a56e39` 作为负证据保留。所有操作使用 test-owned bus/XDG/profile/
+KWin/Wayland/EIS/Spectacle，没有启动 Fcitx，没有捕获或操作宿主活动窗口；由于刻意不查询
+宿主 bus，`hostZeroInterferenceVerified=false` 仍如实保留。
+
+当前 exact-content targeted `image-wrap` + `logic-hardening` **3/3**，Shared Core Smoke **11/11**，
+源码 privacy/i18n guard **PASS**。Product Batch 完整 registered gate（明确不含 Human-gated native
+Fcitx）首轮 **33/35**：仅有已知 Save As picker 失效，以及 `Ctrl+H` 已进入
+Registry 而强验证数量仍为 32 的 stale test assumption。后者在 test source `ed2126b`
+增加精确 `edit.findReplace == Ctrl+H` 身份断言后，private `architecture-runtime`
+**2/2 PASS**；原始失败日志保留，当前只剩已登记的 Save As picker `PARKED/HUMAN`。
+DPR2 broad Design Lab 在补齐受控 fixture 与 dictionary 后 **186/187**、**807 captures**、
+`qmlWarnings=[]`，唯一失败为同一 Save As fingerprint；两次缺失 fixture/dictionary 的
+无效调用均提前终止并以 `REJECTED_RUNNER_CONFIGURATION` 保留，不计入 PASS。
+native Fcitx 本地 strong gate 按 Human 安全冻结 **NOT RUN**；没有连接宿主 Fcitx。
+exact-head hosted CI 待推送后闭环。该结论是 ordinary selected embedded PNG resize bounded v1，
+不是 crop/rotation/aspect-lock/multi-selection/protected/linked image 或完整 image management。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** UX-05
+的 resize + layout/save/reopen 用户旅程现已 `OBSERVED`；Wrap false-negative warning 仍是独立 P2 / DEFERRED。
+下一最高价值可见 READY 继续是 UX-04：在真实 Classic product surface 中完成一次可发现的表格
+结构编辑旅程，再依观察结果修复可见断点；不转去扫描隐藏 UNO/LOK 能力。
+
 ## 最新产品 checkpoint — Classic visible workflow closure
 
 最新验证应用 source：`223630f`。Human-like private-desktop 走查发现官方 Standard toolbar / Edit menu 中的
@@ -62,7 +103,7 @@ table 结构编辑缺口的 black-box 观察，再按结果选择可见 GUI 修�
 
 ## 上一产品 checkpoint — Horizontal ruler native-state slice
 
-最新验证应用 source：`3ecdd6ea1c4259075045b456d095cf83b301ce53`。它已实现 desktop Classic horizontal ruler 的最小
+Horizontal ruler 实现 source：`3ecdd6ea1c4259075045b456d095cf83b301ce53`。它已实现 desktop Classic horizontal ruler 的最小
 read-only 结构：解析 public `LOK_CALLBACK_RULER_UPDATE` 的 page/margin/unit 几何，使用现有
 `ModernDocumentView` 的 authoritative document origin/width 对齐 canvas，只绘制 page band、margin 和 centimetre
 ticks。它没有改变 zoom、命令、document semantics 或渲染/保存路径，也没有伪造 tabs、indents、margin drag
@@ -92,15 +133,17 @@ KWin/Wayland socket、EIS input 和 private Spectacle。manifest 明确没有 Fc
 - UX-02 `OBSERVED`：英文输入、选择、更正、Undo/Redo；
 - UX-03 `OBSERVED`：Liberation Sans、16 pt、Bold、Center 均从可见 toolbar 完成；
 - UX-04 `PARTIAL`：真实插入并填写 2×2 表格，但本轮尚未完成可发现的结构编辑；
-- UX-05 `PARTIAL / P2`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、保存均完成，ODF 独立确认 embedded
-  PNG、`style:wrap="left"` 与 paragraph anchor；未做 resize，且已应用 Wrap 后仍显示“不确认完成”的保守 warning；
+- UX-05 `OBSERVED / P2`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、选图八手柄拖拽缩放、
+  Save/Undo/Redo/Close/Open 均从可见生产界面完成；ODF 独立确认 geometry/history/body/anchor/
+  embedded PNG。Wrap 已应用后仍显示“不确认完成”的保守 warning，继续作为 P2 / DEFERRED；
 - UX-06 `OBSERVED`：官方 Find and Replace 入口、Replace All、可见反馈、保存及 ODT oracle 完成；
 - UX-07 `OBSERVED`：通过生产 Save/Open 对话框保存和重开，完成 oracle 不再误用 focus；
 - UX-08 `OBSERVED`：通过生产 PDF export/save 对话框导出，独立检查一页和目标正文。
 
 authoring/table、save、open/PDF、Find/Replace 和 image-layout 的 run IDs 依次为
 `20261023-095245-7ffee8d5f3`、`20261023-095934-eeefff23f3`、`20261023-101302-853a34e2f9`、
-`20261023-104422-c742ede787`、`20261023-103456-3d0caba01e`。完整截图、manifest、controlled ODT/PDF
+`20261023-104422-c742ede787`、`20261023-103456-3d0caba01e`；resize 旅程为
+`20261023-121107-b383dcdab4`。完整截图、manifest、controlled ODT/PDF
 位于 `.local/human-ux-isolated-runs/`，未发布。详细步骤、边界与负证据见协议文档。
 
 ## 上一产品 checkpoint — Classic collapsed Sidebar rail
@@ -145,7 +188,7 @@ viewport 左移 `30.8` logical px、Modern 为居中，保留 collapsed Sidebar/
 **REVIEW_PENDING**。
 固定 Reviewer 标签页 URL/标题已重新核对；Chrome extension 在连接该既有标签页时两次于 CDP
 `Emulation.setFocusEmulationEnabled` 超时，本次没有发送消息、没有创建替代对话。
-最新验证记录：`.local/classic-shell-feature-20261022/verification.json`。
+最新验证记录：`.local/image-resize-checkpoint-ed2126b/verification.json`。
 exact-source targeted UI/A11y/i18n **6/6**；registered CTest **34/35**，唯一失败是长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。DPR1 完整 Design Lab **185/186**、
 802 captures；DPR2 首次运行还因调用遗漏受控 dictionary OXT 出现两项无效环境失败，修正环境且仅排除
