@@ -21,6 +21,11 @@ CASES = (
 )
 
 
+def owned_command(binary, functions):
+    """Prevent a nested smoke child from surviving a killed smoke runner."""
+    return ["setpriv", "--pdeathsig", "SIGKILL", str(binary), *functions]
+
+
 def require_owned_gui_isolation(parser):
     manifest_path = Path(os.environ.get('LM_GUI_TEST_ISOLATION_MANIFEST', ''))
     token = os.environ.get('LM_GUI_TEST_ISOLATION_TOKEN', '')
@@ -82,7 +87,7 @@ def main():
         timed_out = False
         with log.open('w') as stream:
             try:
-                with subprocess.Popen([str(build / binary), *functions], env=current,
+                with subprocess.Popen(owned_command(build / binary, functions), env=current,
                                       stdout=stream, stderr=subprocess.STDOUT,
                                       start_new_session=(os.name == 'posix')) as process:
                     try:

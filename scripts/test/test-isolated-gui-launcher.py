@@ -292,6 +292,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertIn("run-isolated-gui-tests.py", validation)
         self.assertIn("--gui-only", validation)
         self.assertIn("LM_GUI_TEST_ISOLATION_MANIFEST", smoke)
+        self.assertIn('"--pdeathsig", "SIGKILL"', smoke)
         self.assertNotIn("LM_SMOKE_GUI_ISOLATED", smoke)
 
 
