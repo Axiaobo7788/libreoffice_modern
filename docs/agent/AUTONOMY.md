@@ -37,6 +37,10 @@ P0 data loss, privacy/security failure, original-file corruption, or severe cras
 
 After each Task, the agent MUST inventory the Active Milestone, Feature gaps, failure evidence, aging READY work, PARKED resume conditions, and independent workstreams. Candidates SHOULD be ranked by user/product impact, dependency unlock, severity, verifiability, aging, risk, and cost. This is a judgment framework, not a mechanical score.
 
+**Surface-first ordering is mandatory.** Candidate generation starts from the official Classic GUI and the Active Milestone's normal user workflows, not from an inventory of UNO commands, LOK endpoints, LibreOffice source handlers, or easy patches. Every autonomous product candidate MUST name the visible UI entry or active workflow that creates the demand; without one, it is not `READY` unless the Human explicitly directs that capability.
+
+Engine/source investigation begins only after a product candidate has been selected. If a visible workflow is blocked by public LOK, the agent MAY perform a bounded blocker investigation. Once the missing/unsafe contract is established, the agent MUST record `PARKED` / `RESUME WHEN` and return to the visible queue rather than scanning neighboring commands for work. A minimal LibreOffice/LOK extension may be proposed as a remedy for that exact blocker under the existing risk rules; patchability alone never raises priority or creates a new Milestone.
+
 Agents MUST NOT repeatedly choose icons, spacing, documentation, test cleanup, or tiny visual polish while higher-value Writer work remains READY. Roughly three consecutive low-risk tasks in one family SHOULD trigger an explicit priority check. After 4–6 effective Tasks or one Feature, the agent SHOULD perform a Strategic Review covering:
 
 - user capability actually added;

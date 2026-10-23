@@ -20,6 +20,21 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 2026-10-23 产品调度修正 — GUI / workflow first
+
+Human 明确要求后续自治不要把“接更多 LOK/UNO 能力”本身当成进度。**当前可见 GUI 与普通用户工作流
+定义需求，Core/UNO/LOK 只定义实现手段。** 自治候选必须先指出官方 Classic 中已经可见的入口或
+Active Milestone 中明确的用户工作流；仅因为某个命令、handler 或 patch 容易接通，不足以成为
+`READY`。
+
+已登记的 public LOK blocker 不因发现 patched-LOK 路线而自动恢复。只有当某个**当前可见/主工作流
+blocker** 已确认由 public LOK 单点造成、LibreOffice Core 已拥有正确语义，并且最小版本绑定 patch
+可以只暴露现有行为/状态时，才允许按既有风险规则提出 LOK/Core 扩展；不得建立 API-completeness
+工作流、批量扫描 UNO，或为了扩大后端能力面挤占独立的可见 `READY` 工作。
+
+该修正没有创建新 Milestone。默认折叠 Sidebar rail 已在下方 checkpoint 实现；当前继续由正式
+Classic product surface 排序可见结构与交互断点。
+
 ## 最新产品 checkpoint — Classic collapsed Sidebar rail
 
 最新验证应用 source：`b8c0034dff882537bc677f2a7b721a13138c1157`。普通 desktop Classic Writer
@@ -46,7 +61,7 @@ acceptance 继续分别取证，不能用 rail PASS 扩大为完整 Sidebar 或 
 
 ## 上一产品 checkpoint — Classic production shell 结构收敛
 
-最新验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
+历史验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
 官方 menubar、Standard toolbar、Formatting toolbar 开始，不再让品牌/快捷按钮栏、原型文档标签和
 Document / Design Lab / Models & scale 开发导航占用正文高度。三组原型控件没有删除；只有显式
 `--design-lab` 才启用 lab shell，因此现有 Design Lab、Appearance、Inspector 和 Modern 实验仍可从
