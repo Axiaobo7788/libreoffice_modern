@@ -3,9 +3,10 @@
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
 Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
 
-当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；`HOST GUI/FCITX TEST EXECUTION: FROZEN`；
-`GUI VALIDATION: HUMAN-GATED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。冻结只约束会触达桌面、Qt GUI、
-offscreen GUI、KWin 或 Fcitx 的执行，不停止源码研究、实现、静态检查、纯逻辑测试、Git 和 CI。
+当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
+`GUI VALIDATION: HUMAN-GATED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。Human 已单独授权一次当前
+KDE/Wayland 上的有界生产窗口黑盒走查；该授权不包括批量 GUI/CTest、Fcitx mutation 或任意桌面控制。
+本次 run 因截图误抓其它窗口已 `SAFETY-STOPPED`，不能据此解除原冻结。
 
 ## 仓库与架构
 
@@ -56,16 +57,28 @@ runtime/visual acceptance 依赖 Human 授权的安全 GUI 环境；该 claim �
 是按同一 GUI-first 顺序核实 vertical ruler 的官方/native contract 与 canvas allocation，且不能用未运行的 UI
 代码累积成完成声明。
 
-## 2026-10-23 Human-like black-box UX Review 准备
+## 2026-10-23 Human-like black-box UX Review 首次实际运行
 
-[黑盒 UX Review 协议](../ui/human-like-ux-review.md) 已建立，状态 **PREPARED / NOT RUN / HUMAN-GATED**。
-当前机器具备 QEMU/KVM/libvirt、SPICE/VNC clients，但四个现有 system-libvirt domain 是未知受保护用户资产，
-qemu session 没有专用 domain；当前 Agent 也没有安全 native-computer control。嵌套 KWin/offscreen harness 不是
-VM 级黑盒环境，且 host zero-interference 尚未验证，因此没有启动任何 GUI、VM、截图或输入动作。
+[黑盒 UX Review 协议](../ui/human-like-ux-review.md) 状态 **OBSERVED / PARTIAL / SAFETY-STOPPED**。Human 明确
+撤销“必须 disposable VM”的旧限制，并授权在当前 KDE Plasma / Wayland 只操作生产窗口；Fcitx/global desktop、
+批量 GUI/CTest 仍禁止。source `5d92b7dd4f2c00adc463a56faf27d3f195168a4e` 使用生产 binary、manifest-bound
+25.8.3.2 runtime 和 run-owned profile 实际启动。Tester 在读取实现前完成了：
 
-**RESUME WHEN：**Human 批准一台专用 disposable VM 的具体 base/overlay 与运行；验证 guest-only display/input、
-无 host session/Fcitx/profile/directory passthrough；完成 guest controller 的 public API/ownership proof。首次走查
-固定 English + US keyboard，并按八项真实 Writer 任务封存 source-blind observation 后才切换 Developer 角色。
+- Classic 启动表面截图；观察到生产标题 `LibreOffice Modern · Foundation & Design Lab`、初始状态
+  `Foundation validation`、两条可见 toolbar、collapsed Sidebar rail 和空画布；
+- 对 active product frame 内可见 `New` 做一次真实 mouse click，成功建立 live LOK Writer，显示页面、caret、
+  字体/字号和页码/字数状态；
+- 与固定官方图对照确认当前 toolbar 以水平滚动条溢出，live ruler 区没有官方可见的 ticks/indent markers。
+
+随后 `Spectacle --activewindow` 因焦点竞争误抓 Chrome。下一次 AT-SPI 输入在发送前验证 product frame 不再
+ACTIVE，因此没有向 Chrome 或其它窗口发送任何输入；run 立即结束。私密误抓保持 ignored、mode 0600 且
+禁止发布，受控产品截图与封存报告位于 `.local/human-ux-review-20261023-01/`。宿主 Fcitx PID/start/command
+前后不变，本次没有 Fcitx D-Bus query 或 mutation。UX-01 为实际 `OBSERVED`；正文输入、Undo/Redo、formatting、
+table/image/find/save/reopen/PDF 均 **NOT RUN**，不能继承自动化 PASS。
+
+**RESUME WHEN：** 后继宿主 run 使用稳定 product-window identity 截图，并在每次 screenshot/input 前后验证
+PID/frame ownership；不得再把 `activewindow` 当所有权证明。专用 VM 保留为可选更强隔离方案，不再是 Human
+授权宿主产品走查的前置条件。
 
 ## 上一产品 checkpoint — Classic collapsed Sidebar rail
 

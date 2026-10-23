@@ -67,6 +67,13 @@ source `3ecdd6ea1c4259075045b456d095cf83b301ce53` 增加 desktop Classic horizon
 Design Lab 执行、截图、LOK callback runtime、完整 CTest 和主观视觉全部 **NOT RUN / HUMAN-GATED**。因此该切片状态为
 **IMPLEMENTED / GUI VALIDATION PENDING**，不能用源码或编译成功宣称 Classic ruler 视觉/行为完成。
 
+后继 source `5d92b7dd4f2c00adc463a56faf27d3f195168a4e` 获 Human 授权在当前 KDE/Wayland 启动生产应用。
+Tester 通过可见 New 按钮创建真实 live LOK Writer；实际截图中 ruler 结构高度存在，但没有显示官方参考中的
+centimetre ticks、tab/indent markers 或可解释 margin band。因此 runtime/visual claim 从纯 `NOT RUN` 更新为
+**OBSERVED NEGATIVE / PARTIAL**：组件已进入生产 surface，但当前普通新文档没有取得可见 native ruler state，
+不得把 parser 通过当成 ruler Feature 完成。受控图和封存报告位于 ignored
+`.local/human-ux-review-20261023-01/`；run 后继因截图 ownership 事故安全停止，没有继续交互。
+
 ### Index Entry edit/delete and Citation preflight — PARKED（2026-10-22）
 
 官方 `.uno:IndexEntryDialog` 在 current index mark 上能打开 `IndexEntryDialog-edit`，安全 inspect/close 不改变

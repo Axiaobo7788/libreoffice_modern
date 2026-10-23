@@ -61,7 +61,7 @@ flowchart TD
     Governance["DONE: 导航 / 治理方案 / 恢复审计工具"]
     FlutterArchive["DONE: 旧 Flutter 十文件恢复核验与独立远端归档"]
     Reviewer["IN PROGRESS: 有限文字/图片已验证 / 长期机制 PARTIAL"]
-    UXReview["BLOCKED: Human-like black-box UX review PREPARED / VM execution HUMAN-GATED"]
+    UXReview["IN PROGRESS: Human-like black-box UX launch/New OBSERVED / remaining tasks SAFETY-STOPPED"]
     Human["BLOCKED: 完整 Classic 的 Human 视觉验收"]
     Main["DONE: Qt 正式 main / PR 1 已合并"]
     Dev["IN PROGRESS: main 验证与正常远端同步"]
@@ -171,16 +171,17 @@ flowchart TD
     class Qt,Lok,Safe,Structure,Evidence,Governance,FlutterArchive,Main,FontSlice,SaveAs,Pdf,Table,ImageWrap,Find,FormatTransfer,ContentImport done;
     class Ui,Commands,Formatting,ViewAids,ParagraphLayout,Clipboard,Language,TocManage,Sections,Lifecycle,ManualBreaks,TableManagement,TableFormatting,Image,ImageAnchor,Notes,Review,PageStructure,FieldMaintenance,ContentControls,Interaction,A11y,A11yCheck,Reviewer,Dev,Daily active;
     class SortWorkflows,DocumentStats,DocumentMetadata,Epub,Html done;
-    class FullA11y,Runtime,Human,A11yCheck,UXReview blocked;
+    class FullA11y,Runtime,Human,A11yCheck blocked;
+    class UXReview progress;
     class Platforms,Baseline,Release,Advanced planned;
 ```
 
 | 节点 | 依据与范围 |
 | --- | --- |
 | Qt / LOK / Safe | [v2 集成](../integration-review-v2.md)：13 CTest、真实文档与编辑/渲染保护；不代表无限视口或完整 office engine |
-| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；source `c8ed3bc` 让普通 Writer 默认移除三行 prototype/lab chrome，source `b8c0034` 又以官方 Sidebar.xcu / Colibre 身份闭合 60 logical px collapsed desktop rail 及三条真实 deck 入口。source `3ecdd6e` 实现 read-only native-state horizontal ruler slice，但 GUI/PNG/runtime callback 为 HUMAN-GATED / NOT RUN。vertical ruler、完整 Sidebar deck、菜单/六状态与完整视觉/行为仍未全面对齐，Reviewer/Human acceptance 待完成 |
+| Structure / Ui | [官方参考](../ui/classic-reference.md)、[parity](../ui/classic-parity.md)：原始资源和 10/11 分隔符边界保留；source `c8ed3bc` 让普通 Writer 默认移除三行 prototype/lab chrome，source `b8c0034` 又以官方 Sidebar.xcu / Colibre 身份闭合 60 logical px collapsed desktop rail 及三条真实 deck 入口。source `3ecdd6e` 实现 read-only native-state horizontal ruler slice；后继 source `5d92b7d` 的 Human 授权生产截图实际观察到 ruler 高度存在但没有可见 ticks/markers，故为 OBSERVED NEGATIVE / PARTIAL。vertical ruler、完整 Sidebar deck、toolbar overflow、菜单/六状态与完整视觉/行为仍未全面对齐，Reviewer/Human acceptance 待完成 |
 | Evidence | [发布工具](../ui/evidence-publishing.md)：v2 远端 baseline 可读取；same-machine Classic qualification 以 owned X11 client、isolated profile、受控 ODT 与 exact 1280×800 client capture 形成可重复 reference/current/overlay/diff ignored bundle，并明确 pixel diff 只作诊断。Show Track Changes source 686e163 的完整 CTest18/18、DPR1/2新增场景各3/3及真实tile/readonly/helper证据见 STATE；此前失败后修正证据继续由 STATE/Git/ignored bundles 保留，不无差别提交全部截图；本次未发布远端图片 |
-| Human-like UX Review | [black-box protocol](../ui/human-like-ux-review.md)：source-blind 场景、八项普通 Writer 任务、P0–P3、视觉/正确性证据分离和 VM safety gate 已 PREPARED；当前没有获批 disposable VM 或 guest-only input controller，实际执行 NOT RUN / HUMAN-GATED，现有用户 VM 不得复用 |
+| Human-like UX Review | [black-box protocol](../ui/human-like-ux-review.md)：Human 已明确授权当前 KDE/Wayland 的有界产品走查。source `5d92b7d` 上生产启动与可见 New mouse workflow 已 `OBSERVED`；开发标题/状态、toolbar overflow 与空白 ruler 形成 P2 evidence。随后 `Spectacle --activewindow` 误抓 Chrome，输入 guard 在发键前拒绝，run 立即 `SAFETY-STOPPED`；UX-02 至 UX-08 `NOT RUN`。后继必须以稳定 product-window identity 截图，不能把 VM 当唯一许可，也不能把当前部分观察扩成完整 UX PASS |
 | Commands | [唯一覆盖表](../ui/command-coverage.csv)：source `7ae835e` 的 bounded Special Character、source `dfb2b70` 的 default protected Table of Contents 与 source `01ec7e1` 的 Formula Object 已闭合真实 selection/context、Undo/Redo、dirty、save/reopen、readonly、restart 与 DPR1/2；Formula 还闭合 active native editor 的 Close/shutdown 生命周期。source `c6bd896` 进一步闭合原生 LanguageStatus、三种 common language 与 Current/Paragraph/Default scope。source `87756ba` 闭合 Split Cells 三种普通拆分；source `0e8b81a`、`8350f1e`、`98c9ad6` 闭合 current-cell Borders、Background、Vertical Alignment。source `75886ab` / test sync `11c40e4` 闭合 current named paragraph style 的 typed Update Style；source `fb5ccf4` / test sync `0a61a16` 闭合 typed New Style；source `5409161` 又闭合真实 paragraph Styles sidebar 与 typed Delete Style 的 catalogue/history/save/readonly/helper/ODF 契约。Edit Style 缺少 public bounded action transport，Optimal/Minimal sizing 无 public mutation；Number Format、Unprotect 及 Row Split/Header Repeat 的 native Redo 丢失真实属性，均 PARKED。完整 Character Map/locale catalogue、高级 index/OLE/Math、Formatting/完整 Sidebar/输出与复杂功能未完成。Style management bounded paragraph v1 已形成，完整 manager 继续 PARTIAL |
 | ContentControls | [STATE](STATE.md) / [coverage](../ui/command-coverage.csv)：source `52c6a34` 闭合 selected ordinary body text 的 Plain Text Content Control bounded v1；native state、selection bytes/hash、epoch/context、history/save/readonly/helper 与原 Classic Form 入口已有真实证据。collapsed cursor 会留下 placeholder 且一次 Undo 不能恢复 clean cursor，故继续 disabled；Rich Text 和 Picture/Check Box/Combo Box/Drop-Down/Date/Properties variants 继续 PARKED/PLANNED，完整 Content Controls 与 Writer 仍 PARTIAL |
 | DocumentStats / A11yCheck | [STATE](STATE.md) / [Classic parity](../ui/classic-parity.md)：native page/word status source `dd3c476` 与 Word Count 产品 source `ffb2150` / validation `efd8a3a` 已闭合原生 localized status、文档/选区 snapshot、readonly、history/dirty 不变、epoch/helper 和原 Tools 入口。qualified DPR1/DPR2 各 149/149、各 692 captures、report 零 QML warning；官方 modeless live refresh/VCL parity 继续 DEFERRED。Accessibility Check fixed-source/runtime preflight 证明菜单 alias 无动作、direct deck 仅创建不可读空白 child window、online typed toggle 不发布 checked/count 且 dirty state 瞬态抖动，故 manual deck 与 automatic count 均 PARKED，未用 Qt fixture 或自行扫描器冒充 Writer 诊断 |

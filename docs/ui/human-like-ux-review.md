@@ -1,6 +1,6 @@
 # Human-like black-box UX review
 
-状态：**PREPARED / NOT RUN / HUMAN-GATED**。本工作流用于观察生产 Writer 的真实用户体验，不能替代
+状态：**OBSERVED / PARTIAL / SAFETY-STOPPED**。本工作流用于观察生产 Writer 的真实用户体验，不能替代
 Qt Test、ODF/OOXML oracle、LibreOfficeKit runtime contract 或 Human 产品验收。
 
 ## 证据边界
@@ -19,54 +19,76 @@ UX 观察不得宣称数据正确性；自动化测试也不得宣称普通用�
 
 ## 执行安全门
 
-实际走查必须运行在 **Human 明确授权的专用、可丢弃虚拟机** 中。宿主 KDE session、宿主
-Wayland/X11、宿主 session D-Bus、宿主 Fcitx、现有用户虚拟机和仅嵌套的 KWin 测试 session 都不是合格目标。
-第一次走查固定使用 English UI 和普通 US keyboard，不启动 Fcitx。
+实际走查需要 Human 对当次执行环境的明确授权。Human 可以指定专用可丢弃 VM，也可以明确授权当前
+KDE Plasma / Wayland 桌面上的有界产品走查；后者不是批量 GUI/CTest、native Fcitx 或任意桌面自动化的
+通用许可。无论采用哪种环境，都必须使用受控 fixture、应用专用 LibreOffice profile 和独立 evidence root。
 
-每次运行前必须形成一份可机器复核的 run manifest，至少绑定：
+宿主桌面走查还必须同时满足：
 
-- Human 对这一次具体 VM 配置和运行的授权；
-- VM UUID、hypervisor PID/start time，以及 immutable base 与 disposable overlay 的 SHA256；
-- guest run token、精确应用 source/runtime identity、guest viewport/DPR/theme/locale/input layout；
-- 只属于 guest 的 display/input endpoint 和 evidence root；
-- 无 host user directory、clipboard、input device、session bus、Wayland/X11 socket、Fcitx socket 或 personal profile passthrough；
-- 受控 fixture/asset 清单，以及退出后的 overlay/evidence hashes 和 owned-process cleanup。
+- 只定位、聚焦、截图和输入到精确 PID 对应的 LibreOffice Modern 产品窗口；
+- 每次输入前验证产品 frame 仍为 active/showing，所有坐标仍位于其 screen extents 内；
+- 截图必须绑定稳定产品窗口身份，`activewindow` 本身不是所有权证明；
+- 不启动、替换、重载、配置或通过 D-Bus 改变宿主 Fcitx，不改变全局 KDE/Wayland 环境；
+- 不操作其它用户窗口；一旦截图或输入命中其它窗口，立即停止当次 GUI 走查并保留私密事故证据；
+- 私密误抓不得进入 publishable screenshot、manifest、Git 或外部 Reviewer 材料。
 
-任一证明缺失时，结论为 `NOT RUN`，不得退回宿主桌面。脚本 marker、`offscreen`、CTest
-`RESOURCE_LOCK` 或“测试进程会在退出时清理”都不是 VM 隔离证明。走查只操作 run manifest 明确拥有的
-guest 和进程；不得启动、修改、snapshot 或复用未知的现有 libvirt domain。
+专用 VM 仍是更强隔离的可选路径；采用时继续记录 VM UUID、immutable base / disposable overlay、guest-only
+display/input 和无宿主 session/profile/directory passthrough。脚本 marker、`offscreen`、CTest
+`RESOURCE_LOCK` 或 scope cleanup 都不是桌面/Fcitx 隔离证明。
+
+## 首次 Human 授权宿主桌面走查（2026-10-23）
+
+source `5d92b7dd4f2c00adc463a56faf27d3f195168a4e` 使用生产 binary、manifest-bound LibreOffice
+25.8.3.2 runtime 和 run-owned profile 实际启动。Tester 在读取实现前观察并封存了两步：
+
+- 启动页真实显示 Classic menubar、两条 toolbar、collapsed Sidebar rail 和 statusbar，但标题仍是
+  `LibreOffice Modern · Foundation & Design Lab`，初始状态是 `Foundation validation`；
+- 可见 `New` toolbar 按钮的一次真实 mouse click 成功建立 live LOK Writer，页面、caret、字体/字号、页码与
+  word/character 状态出现。
+
+随后 `Spectacle --activewindow` 因桌面焦点变化误抓到 Chrome。下一次 AT-SPI keyboard 操作先验证产品
+frame 的 ACTIVE state，验证失败后没有发送任何输入；走查按 Human 规则立即结束。误抓保留在 ignored、
+mode-0600、明确禁止发布的 evidence 中；宿主 Fcitx PID/start/command 前后不变，且本次没有 Fcitx D-Bus
+查询或 mutation。可发布受控截图为
+`.local/human-ux-review-20261023-01/screenshots/01-launch-classic.png` 和
+`02-new-document.png`；完整 source-blind 报告位于同目录 `ux-tester-report.md`，均不随 clone 分发。
+
+因此 UX-01 为 `OBSERVED / PASS with P2 findings`；UX-02 至 UX-08 的实际正文操作、保存和输出均为
+`NOT RUN`，不得从现有自动化结果补写为 UX PASS。下一次宿主桌面走查必须先用稳定窗口 identity 完成截图，
+不能继续依赖 `activewindow`。
 
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |
 | --- | --- | --- |
 | Hypervisor | QEMU 11.1.1、libvirt 12.7.0、`virt-install` 与可读写 `/dev/kvm` 可用 | 可作为后续专用 VM 基础 |
-| Guest display clients | `spicy`、`gvncviewer` 可用 | 只能打开原生窗口；当前 Agent 没有获准操纵宿主窗口 |
-| Capture tools | `ffmpeg`、`spectacle` 可用 | 宿主 capture 不是隔离 guest 证据，当前禁止使用 |
-| Input tools | 当前没有经验证的 guest-only mouse/keyboard controller；本机 `xdotool`/`ydotool`/`wtype` 不可用 | 实际走查 `NOT RUN` |
+| Guest display clients | `spicy`、`gvncviewer` 可用 | 专用 VM 仍可作为更强隔离的后继路径，但不是 Human 本次授权的前置条件 |
+| Capture tools | `spectacle` 可用 | 已证明 `activewindow` 会受桌面焦点竞争影响；后继必须绑定稳定产品窗口身份 |
+| Input tools | AT-SPI 可按 PID、active state 和 screen extents fail closed；本机 `xdotool`/`ydotool`/`wtype` 不可用 | `New` mouse click 已实际成功；keyboard 因 active guard 失败而未发送 |
 | Existing VMs | system libvirt 有四个已关闭的未知用户 domain；qemu session 无 domain | 既有 domain 全部受保护、未授权、不可复用 |
 | Existing test harness | private bus/XDG/KWin/Fcitx harness 面向测试进程 | 不是 VM 级黑盒桌面，且 host zero-interference 尚未验证 |
-| Codex UI control | 当前浏览器控制不提供安全的 native-computer control | 不能控制 SPICE/VNC 原生窗口 |
+| Codex UI control | 浏览器控制不提供 native-computer control；本次使用系统 AT-SPI + Spectacle | 输入 guard 有效，截图 ownership 仍需修复后才能继续完整走查 |
 
-候选实现是在专用 VM 获批后，验证当前 QEMU 的 public QMP display/input 能力，或使用只暴露该 guest 的
-VNC/SPICE endpoint。控制层必须只产生 guest screen、mouse 和 keyboard 事件，不能调用应用内部接口。
-在验证 public API 和 guest ownership 前，不建立会给出虚假安全结论的控制脚本。
+VM 路径若以后单独获批，可验证当前 QEMU 的 public QMP display/input 能力，或使用只暴露该 guest 的
+VNC/SPICE endpoint。宿主路径则必须先补齐稳定 product-window screenshot ownership。两种控制层都只能产生
+目标桌面或产品窗口的 screen、mouse 和 keyboard 事件，不能调用应用内部接口；不得用未验证的 ownership
+脚本给出虚假安全结论。
 
 ## Source-blind 执行协议
 
-1. Developer 先准备受控空白文档、图片资产和 guest-owned 输出目录，但不提供功能覆盖表或实现提示。
-2. Reviewer 使用不继承 Developer 实现上下文的独立 session，只得到产品目标、任务卡、Classic 25.8.3.2
-   固定参考身份和启动入口；Reviewer session 不挂载/读取仓库 checkout。
+1. Developer 先准备受控空白文档、图片资产和 run-owned 输出目录，但不提供功能覆盖表或实现提示。
+2. Reviewer 使用不继承 Developer 实现上下文的独立阶段，只得到产品目标、任务卡、Classic 25.8.3.2
+   固定参考身份和启动入口；观察报告封存前不得读取仓库实现。
 3. Reviewer 从屏幕自行寻找入口；允许普通用户会尝试的菜单浏览、工具栏、快捷键和对话框操作。
 4. 每个任务使用有界探索：记录尝试过的可见入口，不用内部捷径把失败改写成成功。
 5. 操作前、关键反馈、失败点和最终结果分别截图；记录可复现的 mouse/key steps。
-6. 报告连同 source/runtime/VM manifest 和所有文件 SHA256 封存后，才切换到 Developer 角色。
-7. 修复后使用新的 disposable overlay 复测；原始失败证据继续保留。
+6. 报告连同 source/runtime/run manifest 和所有文件 SHA256 封存后，才切换到 Developer 角色。
+7. 修复后使用新的 run-owned profile/evidence root 复测；VM 模式另用新的 disposable overlay。原始失败证据继续保留。
 
 ## 首轮八项用户任务
 
 每项都必须记录：用户预期、实际可见入口、完整操作步骤、是否无需猜测、反馈是否清楚、功能断点、
-截图 ID、复现步骤，以及最终 guest-owned 文档/输出结果。
+截图 ID、复现步骤，以及最终 run-owned 文档/输出结果。
 
 | ID | 用户任务 | 黑盒完成条件 |
 | --- | --- | --- |
@@ -76,8 +98,8 @@ VNC/SPICE endpoint。控制层必须只产生 guest screen、mouse 和 keyboard 
 | UX-04 | 插入和编辑表格 | 插入 2×2 表格、填写四格，并完成一种可发现的结构编辑；最终文档保持可编辑 |
 | UX-05 | 插入图片并调整布局 | 从受控 PNG 插入，尝试可发现的 resize 与 layout/wrap；记录不可发现或未实现的边界 |
 | UX-06 | 查找与替换 | 查找一个重复词并替换；确认范围、计数/反馈及正文结果，而非调用内部 search API |
-| UX-07 | 保存、关闭、重新打开 | 保存到 guest-owned 路径，关闭并通过生产 UI 重开；内容和可见格式保持 |
-| UX-08 | 导出 PDF | 从生产 UI 导出到 guest-owned 路径，并在 guest 中独立打开/检查页数和可见内容 |
+| UX-07 | 保存、关闭、重新打开 | 保存到 run-owned 路径，关闭并通过生产 UI 重开；内容和可见格式保持 |
+| UX-08 | 导出 PDF | 从生产 UI 导出到 run-owned 路径，并在同一授权环境中独立打开/检查页数和可见内容 |
 
 任务卡不预告按钮名称、命令 ID、对话框控件路径或当前实现状态。标准快捷键可以作为普通用户的独立尝试，
 但必须同时记录界面是否提供可发现入口；快捷键成功不能自动消除入口缺失的 UX 问题。
@@ -103,14 +125,14 @@ revision 与 release tag 并非完整二进制等价；每次对照必须保留�
 - `P2`：任务可完成，但入口、反馈、焦点或步骤明显不合理。
 - `P3`：轻微视觉或易用性问题。
 
-单次观察记录至少包含：scenario ID、source/runtime、VM/base/overlay identity、环境参数、用户预期、可见入口、
+单次观察记录至少包含：scenario ID、source/runtime、授权环境与目标窗口 identity、环境参数、用户预期、可见入口、
 精确输入步骤、发现性判断、反馈、最终结果、severity、截图 SHA256、输出文档/PDF SHA256 和 Reviewer 报告 SHA256。
-publishable manifest 不得包含宿主私人路径、个人文档、cookies、credentials、输入历史或 guest 外任意用户数据。
+publishable manifest 不得包含宿主私人路径、个人文档、cookies、credentials、输入历史或 run 外任意用户数据。
 
 状态只使用：`PREPARED`（方案就绪）、`NOT RUN`（未执行）、`OBSERVED`（黑盒观察封存）、
 `DEVELOPER VERIFIED`（根因/修复另有工程证据）、`HUMAN-GATED`（等待具体运行授权）。没有截图和真实输入证据时，
 不得使用 `OBSERVED`。
 
 Human-like UX Review 在有意义的 Product Batch 结束或重要 GUI Milestone 前执行，不是逐 Task 门禁，也不替代
-固定外部 Reviewer。VM 或控制通道暂不可用时，只将 UX claim 保持 `NOT RUN / HUMAN-GATED`，其它安全 READY
-源码工作继续。
+固定外部 Reviewer。授权环境或可靠控制通道暂不可用时，只将 UX claim 保持 `NOT RUN / HUMAN-GATED`，其它安全
+READY 源码工作继续。
