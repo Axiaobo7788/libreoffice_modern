@@ -15,6 +15,7 @@ qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
  engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
  document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/indexes/IndexEntrySessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/writer/proofreading/ThesaurusSessionState.cpp document/ModernDocumentView.cpp
+ document/writer/ruler/HorizontalRulerState.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
  models/RecentDocuments.cpp

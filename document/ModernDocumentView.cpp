@@ -258,9 +258,11 @@ qreal ModernDocumentView::contentHeight() const {
   return m_session ? m_session->documentSize().height() * m_zoom / 15.0 + 32
                    : 0;
 }
+qreal ModernDocumentView::documentWidth() const {
+  return m_session ? m_session->documentSize().width() * m_zoom / 15.0 : 0;
+}
 QPointF ModernDocumentView::origin() const {
-  auto docWidth =
-      m_session ? m_session->documentSize().width() * m_zoom / 15.0 : 0;
+  const auto docWidth = documentWidth();
   return {qMax(16.0, (width() - docWidth) / 2.0) - m_scrollX, 16 - m_scrollY};
 }
 QPoint ModernDocumentView::twips(QPointF p) const {

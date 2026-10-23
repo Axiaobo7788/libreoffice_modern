@@ -684,6 +684,7 @@ private slots:
 
     auto *rail = findItem("classicSidebarRail");
     auto *canvas = findItem("documentCanvas");
+    auto *ruler = findItem("classicHorizontalRuler");
     auto *properties = findItem("classicSidebarRail-PropertyDeck");
     auto *styles = findItem("classicSidebarRail-StyleListDeck");
     auto *gallery = findItem("classicSidebarRail-GalleryDeck");
@@ -694,12 +695,20 @@ private slots:
     auto *accessibility = findItem("classicSidebarRail-A11yCheckDeck");
     auto *find = findItem("classicSidebarRail-FindDeck");
     auto *settings = findItem("classicSidebarRail-Menu");
-    QVERIFY(rail && canvas && properties && styles && gallery && navigator &&
+    QVERIFY(rail && canvas && ruler && properties && styles && gallery && navigator &&
             page && inspector && changes && accessibility && find && settings);
     QTRY_VERIFY(rail->isVisible());
+    QTRY_VERIFY(ruler->isVisible());
     QCOMPARE(rail->width(), 60.);
     QCOMPARE(rail->mapToScene(QPointF()).x(), 1220.);
     QCOMPARE(canvas->width(), 1220.);
+    QCOMPARE(ruler->width(), 1220.);
+    QCOMPARE(ruler->height(), 22.);
+    QVERIFY(!ruler->property("stateAvailable").toBool());
+    auto *rulerAccessible = QAccessible::queryAccessibleInterface(ruler);
+    QVERIFY(rulerAccessible);
+    QCOMPARE(rulerAccessible->text(QAccessible::Name),
+             QString("Horizontal ruler"));
     QVERIFY(properties->isEnabled() && styles->isEnabled() && changes->isEnabled());
     QVERIFY(!gallery->isEnabled() && !navigator->isEnabled() &&
             !page->isEnabled() && !inspector->isEnabled() &&
@@ -720,6 +729,7 @@ private slots:
     QVERIFY(sidebar && sidebar->isVisible());
     QCOMPARE(sidebar->property("deck").toInt(), 1);
     QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(ruler->width(), 960.);
     QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 960.);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
     capture("classic-sidebar-styles-open");

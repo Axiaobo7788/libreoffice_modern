@@ -9,6 +9,7 @@
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
 #include "document/writer/proofreading/ThesaurusSessionState.h"
+#include "document/writer/ruler/HorizontalRulerState.h"
 
 #include <QJsonArray>
 #include <QCryptographicHash>
@@ -20,6 +21,49 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void horizontalRulerStateContract() {
+    using namespace lm;
+    HorizontalRulerState state;
+    QString error;
+    const QByteArray payload = R"({
+      "margin1": 0,
+      "margin2": "17000",
+      "leftOffset": 2000,
+      "pageOffset": "0",
+      "pageWidth": 21000,
+      "unit": " cm",
+      "tabs": [{"position": 1250, "style": 1}]
+    })";
+    QVERIFY(HorizontalRulerState::parse(payload, &state, &error));
+    QVERIFY(error.isEmpty() && state.valid);
+    QCOMPARE(state.margin1Mm100, 0);
+    QCOMPARE(state.margin2Mm100, 17000);
+    QCOMPARE(state.leftOffsetMm100, 2000);
+    QCOMPARE(state.pageOffsetMm100, 0);
+    QCOMPARE(state.pageWidthMm100, 21000);
+    QCOMPARE(state.unit, QStringLiteral("cm"));
+    QCOMPARE(state.tabs.size(), 1);
+    QCOMPARE(state.tabs.constFirst().positionMm100, 1250);
+    QCOMPARE(state.tabs.constFirst().style, 1);
+
+    const auto invalid = [&](const QByteArray &bytes) {
+      HorizontalRulerState rejected;
+      QString reason;
+      QVERIFY(!HorizontalRulerState::parse(bytes, &rejected, &reason));
+      QVERIFY(!reason.isEmpty() && !rejected.valid);
+    };
+    invalid("not json");
+    invalid(R"({"margin1":0,"margin2":1,"leftOffset":0,"pageOffset":0,"pageWidth":0,"unit":"cm"})");
+    invalid(R"({"margin1":20,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"cm"})");
+    invalid(R"({"margin1":0,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"unknown"})");
+    invalid(R"({"margin1":0,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"cm","tabs":[{"position":0,"style":-1}]})");
+
+    state.reset();
+    QVERIFY(!state.valid);
+    QCOMPARE(state.pageWidthMm100, 0);
+    QVERIFY(state.tabs.isEmpty());
+  }
+
   void thesaurusContractValidation() {
     using namespace lm;
     const QJsonArray entries{

@@ -1389,27 +1389,42 @@ LmApplicationWindow {
             Rectangle {
                 objectName: "documentCanvas"
                 Layout.fillWidth: true; Layout.fillHeight: true; color: LmTheme.background
-                LmDocumentView {
-                    id: document; objectName: "documentView"; anchors.fill: parent
-                    session: documentSession; commands: commandRegistry
-                    onContextMenuRequested: function(position) { contextMenu.popup(position.x, position.y) }
-                    ScrollBar {
-                        anchors.right: parent.right; height: parent.height; orientation: Qt.Vertical
-                        size: Math.min(1, document.height / Math.max(1, document.contentHeight))
-                        position: document.scrollY / Math.max(1, document.contentHeight)
-                        onPositionChanged: if (pressed) document.scrollY = position * document.contentHeight
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    LmClassicHorizontalRuler {
+                        Layout.fillWidth: true
+                        visible: root.layoutMode === 0 && !root.phone && !root.tablet
+                        documentView: document
+                        session: documentSession
                     }
-                    LmMenu {
-                        id: contextMenu
-                        objectName: "documentContextMenu"
-                        commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.editTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
-                        onClosed: document.forceActiveFocus()
+                    Item {
+                        id: documentViewport
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        LmDocumentView {
+                            id: document; objectName: "documentView"; anchors.fill: parent
+                            session: documentSession; commands: commandRegistry
+                            onContextMenuRequested: function(position) { contextMenu.popup(position.x, position.y) }
+                            ScrollBar {
+                                anchors.right: parent.right; height: parent.height; orientation: Qt.Vertical
+                                size: Math.min(1, document.height / Math.max(1, document.contentHeight))
+                                position: document.scrollY / Math.max(1, document.contentHeight)
+                                onPositionChanged: if (pressed) document.scrollY = position * document.contentHeight
+                            }
+                            LmMenu {
+                                id: contextMenu
+                                objectName: "documentContextMenu"
+                                commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.editTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
+                                onClosed: document.forceActiveFocus()
+                            }
+                        }
+                        Text {
+                            anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                            text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Open or drop an ODT / DOCX for real LibreOffice rendering."))
+                            color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
+                        }
                     }
-                }
-                Text {
-                    anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                    text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Open or drop an ODT / DOCX for real LibreOffice rendering."))
-                    color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
             LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }

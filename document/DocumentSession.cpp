@@ -5639,6 +5639,7 @@ void DocumentSession::resetDocument() {
   m_flightTicket = 0;
   m_visibleBytes = 0;
   m_size = {};
+  m_horizontalRuler.reset();
   m_caret = {};
   m_currentWordMisspelled = false;
   m_pageStatus.clear();
@@ -11602,6 +11603,16 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       invalidate();
       emit changed();
     }
+    break;
+  }
+  case LOK_CALLBACK_RULER_UPDATE: {
+    HorizontalRulerState next;
+    QString problem;
+    if (HorizontalRulerState::parse(payload, &next, &problem))
+      m_horizontalRuler = std::move(next);
+    else
+      m_horizontalRuler.reset();
+    emit changed();
     break;
   }
   case LOK_CALLBACK_A11Y_FOCUS_CHANGED:

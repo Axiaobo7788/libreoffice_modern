@@ -13,6 +13,8 @@ class ModernDocumentView : public QQuickItem {
   Q_PROPERTY(qreal scrollY READ scrollY WRITE setScrollY NOTIFY viewportChanged)
   Q_PROPERTY(qreal scrollX READ scrollX WRITE setScrollX NOTIFY viewportChanged)
   Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY viewportChanged)
+  Q_PROPERTY(qreal documentOriginX READ documentOriginX NOTIFY viewportChanged)
+  Q_PROPERTY(qreal documentWidth READ documentWidth NOTIFY viewportChanged)
   Q_PROPERTY(QString preedit READ preedit NOTIFY preeditChanged)
   Q_PROPERTY(int preeditCursorPosition READ preeditCursorPosition NOTIFY
                  preeditChanged)
@@ -37,6 +39,8 @@ public:
   qreal scrollY() const { return m_scrollY; }
   qreal scrollX() const { return m_scrollX; }
   qreal contentHeight() const;
+  qreal documentOriginX() const { return origin().x(); }
+  qreal documentWidth() const;
   QString preedit() const { return m_preedit; }
   int preeditCursorPosition() const { return m_preeditCursor; }
   bool preeditCursorVisible() const { return m_preeditCursorVisible; }

@@ -7,6 +7,7 @@
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
 #include "writer/proofreading/ThesaurusSessionState.h"
+#include "writer/ruler/HorizontalRulerState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -249,6 +250,13 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString pageStatus READ pageStatus NOTIFY changed)
   Q_PROPERTY(QString wordCountStatus READ wordCountStatus NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
+  Q_PROPERTY(bool horizontalRulerAvailable READ horizontalRulerAvailable NOTIFY changed)
+  Q_PROPERTY(int horizontalRulerMargin1Mm100 READ horizontalRulerMargin1Mm100 NOTIFY changed)
+  Q_PROPERTY(int horizontalRulerMargin2Mm100 READ horizontalRulerMargin2Mm100 NOTIFY changed)
+  Q_PROPERTY(int horizontalRulerLeftOffsetMm100 READ horizontalRulerLeftOffsetMm100 NOTIFY changed)
+  Q_PROPERTY(int horizontalRulerPageOffsetMm100 READ horizontalRulerPageOffsetMm100 NOTIFY changed)
+  Q_PROPERTY(int horizontalRulerPageWidthMm100 READ horizontalRulerPageWidthMm100 NOTIFY changed)
+  Q_PROPERTY(QString horizontalRulerUnit READ horizontalRulerUnit NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
   Q_PROPERTY(bool currentWordMisspelled READ currentWordMisspelled NOTIFY changed)
   Q_PROPERTY(int cacheKiB READ cacheKiB NOTIFY tilesChanged)
@@ -566,6 +574,25 @@ public:
   QString pageStatus() const { return m_ready ? m_pageStatus : QString(); }
   QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
   QSize documentSize() const { return m_size; }
+  bool horizontalRulerAvailable() const {
+    return m_ready && m_horizontalRuler.valid;
+  }
+  int horizontalRulerMargin1Mm100() const {
+    return m_horizontalRuler.margin1Mm100;
+  }
+  int horizontalRulerMargin2Mm100() const {
+    return m_horizontalRuler.margin2Mm100;
+  }
+  int horizontalRulerLeftOffsetMm100() const {
+    return m_horizontalRuler.leftOffsetMm100;
+  }
+  int horizontalRulerPageOffsetMm100() const {
+    return m_horizontalRuler.pageOffsetMm100;
+  }
+  int horizontalRulerPageWidthMm100() const {
+    return m_horizontalRuler.pageWidthMm100;
+  }
+  QString horizontalRulerUnit() const { return m_horizontalRuler.unit; }
   QRectF caret() const { return m_caret; }
   bool currentWordMisspelled() const {
     return m_ready && m_currentWordMisspelled;
@@ -1881,6 +1908,7 @@ private:
   QString m_styleCatalogueError;
   quint64 m_paragraphStyleCatalogueGeneration = 0;
   QSize m_size;
+  HorizontalRulerState m_horizontalRuler;
   QRectF m_caret;
   bool m_currentWordMisspelled = false;
   quint64 m_epoch = 0, m_revision = 0;

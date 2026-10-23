@@ -5416,6 +5416,24 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LmClassicHorizontalRuler</name>
+    <message>
+        <location filename="../qml/components/LmClassicHorizontalRuler.qml" line="48"/>
+        <source>Horizontal ruler</source>
+        <translation>水平标尺</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicHorizontalRuler.qml" line="50"/>
+        <source>Read-only Writer ruler; interactive margins and tabs are not yet available</source>
+        <translation>Writer 只读标尺；交互式页边距和制表位尚不可用</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicHorizontalRuler.qml" line="51"/>
+        <source>Writer ruler state unavailable</source>
+        <translation>Writer 标尺状态不可用</translation>
+    </message>
+</context>
+<context>
     <name>lm::RecentDocuments</name>
     <message>
         <location filename="../models/RecentDocuments.cpp" line="77"/>
