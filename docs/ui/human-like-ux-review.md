@@ -1,6 +1,6 @@
 # Human-like black-box UX review
 
-状态：**OBSERVED / PARTIAL / SAFETY-STOPPED**。本工作流用于观察生产 Writer 的真实用户体验，不能替代
+状态：**OBSERVED / PARTIAL / PRIVATE-DESKTOP**。本工作流用于观察生产 Writer 的真实用户体验，不能替代
 Qt Test、ODF/OOXML oracle、LibreOfficeKit runtime contract 或 Human 产品验收。
 
 ## 证据边界
@@ -19,17 +19,19 @@ UX 观察不得宣称数据正确性；自动化测试也不得宣称普通用�
 
 ## 执行安全门
 
-实际走查需要 Human 对当次执行环境的明确授权。Human 可以指定专用可丢弃 VM，也可以明确授权当前
-KDE Plasma / Wayland 桌面上的有界产品走查；后者不是批量 GUI/CTest、native Fcitx 或任意桌面自动化的
-通用许可。无论采用哪种环境，都必须使用受控 fixture、应用专用 LibreOffice profile 和独立 evidence root。
+实际走查需要 Human 对当次执行环境的明确授权。Human 可以指定专用可丢弃 VM，也可以授权仓库 harness
+创建测试自有的 private KWin/Wayland session。两者都必须使用受控 fixture、应用专用 LibreOffice profile
+和独立 evidence root。Human 正在使用的宿主活动窗口绝不是默认截图或输入目标。
 
-宿主桌面走查还必须同时满足：
+private-session 走查必须同时满足：
 
-- 只定位、聚焦、截图和输入到精确 PID 对应的 LibreOffice Modern 产品窗口；
-- 每次输入前验证产品 frame 仍为 active/showing，所有坐标仍位于其 screen extents 内；
-- 截图必须绑定稳定产品窗口身份，`activewindow` 本身不是所有权证明；
-- 不启动、替换、重载、配置或通过 D-Bus 改变宿主 Fcitx，不改变全局 KDE/Wayland 环境；
-- 不操作其它用户窗口；一旦截图或输入命中其它窗口，立即停止当次 GUI 走查并保留私密事故证据；
+- 由 `run-isolated-gui-tests.py --gui-only` 创建并记录 private bus、XDG roots、HOME、LibreOffice profile、
+  virtual KWin socket、run-owned product process 和 evidence root；
+- mouse/keyboard 只能经该 private KWin 的 owned EIS channel 注入，截图只能来自 private display；
+- private `Spectacle` 的 active window 只指 private display 中的 run-owned product，不得调用宿主
+  `activewindow` 或控制宿主焦点；
+- `--gui-only` 不启动 Fcitx；不得启动、替换、重载、配置或通过 D-Bus 改变宿主 Fcitx；
+- harness 不访问宿主 session bus，也不修改全局 KDE/Wayland 环境；
 - 私密误抓不得进入 publishable screenshot、manifest、Git 或外部 Reviewer 材料。
 
 专用 VM 仍是更强隔离的可选路径；采用时继续记录 VM UUID、immutable base / disposable overlay、guest-only
@@ -53,9 +55,40 @@ mode-0600、明确禁止发布的 evidence 中；宿主 Fcitx PID/start/command 
 `.local/human-ux-review-20261023-01/screenshots/01-launch-classic.png` 和
 `02-new-document.png`；完整 source-blind 报告位于同目录 `ux-tester-report.md`，均不随 clone 分发。
 
-因此 UX-01 为 `OBSERVED / PASS with P2 findings`；UX-02 至 UX-08 的实际正文操作、保存和输出均为
-`NOT RUN`，不得从现有自动化结果补写为 UX PASS。下一次宿主桌面走查必须先用稳定窗口 identity 完成截图，
-不能继续依赖 `activewindow`。
+该 run 因此只证明 UX-01 为 `OBSERVED / PASS with P2 findings`；后继 private-session 证据不能抹掉这次
+误抓，也不能把宿主 `activewindow` 恢复成允许的控制方式。
+
+## 测试自有 private desktop 用户旅程（2026-10-23）
+
+后继走查通过 `run-isolated-gui-tests.py --gui-only --human-authorized-active-host` 创建测试自有的 private
+bus、XDG/HOME、LibreOffice profile、virtual KWin/Wayland socket、EIS input channel 和 Spectacle capture
+target。run manifest 明确 `privateFcitxExpected=false`；没有启动或发现 Fcitx 服务，没有访问宿主 session
+bus，没有截取宿主活动窗口。`hostZeroInterferenceVerified=false` 仍被保留，因为 gui-only 模式刻意不查询
+宿主；它证明的是不以宿主为目标，不是对宿主做过侵入式零干扰检测。
+
+Reviewer 以连续普通用户旅程而非单个测试函数操作生产 Writer：
+
+| ID | 状态 | 实际观察和边界 |
+| --- | --- | --- |
+| UX-01 | OBSERVED | 从生产启动页点击可见 New，建立空白 Writer；两条 Classic toolbar、collapsed Sidebar、ruler 区与页面可见。旧标题带 `Foundation & Design Lab`，source `223630f` 已改为 `LibreOffice Modern Writer` 并由 private production PNG 复验。 |
+| UX-02 | OBSERVED | 输入两段英文，真实选择、更正、Undo、Redo；屏幕正文与最终文档一致。 |
+| UX-03 | OBSERVED | 从 Formatting toolbar 将选区改为 Liberation Sans、16 pt、Bold，并通过可见段落入口居中；状态和正文有反馈。 |
+| UX-04 | PARTIAL | 通过可见 Insert Table 建立 2×2 表格并填写 Alpha/Beta/Gamma；没有在本轮完成一项表格结构编辑，故不宣称完整任务通过。 |
+| UX-05 | PARTIAL / P2 | 通过可见 Image 入口插入受控 PNG，再从 Format 菜单设为 Wrap Before 与 Anchor to Paragraph 并保存；ODF 独立检查确认 embedded PNG、`style:wrap="left"` 与 paragraph anchor。未尝试 resize；wrap 已实际应用，但 UI 给出“completion was not confirmed”的保守警告，反馈与结果不一致。 |
+| UX-06 | OBSERVED | 从真实 Standard toolbar Find and Replace 入口将 `workflow` 替换为 `journey`，看到完成反馈并保存；ODT 独立检查前者 0 次、后者 1 次。 |
+| UX-07 | OBSERVED | 保存到 run-owned ODT，再通过生产 Open 对话框重开；可见 Writer 页面和内容恢复。完成判断不使用焦点作为伪 oracle。 |
+| UX-08 | OBSERVED | 通过生产 PDF export 与文件对话框输出 PDF；独立检查为一页且包含 `Plain English editing journey.`。 |
+
+当前没有观察到 P0/P1。按普通用户影响排序的开放问题是：UX-04 缺少一次可发现的表格结构编辑闭环；
+图片 Wrap 已应用却显示无法确认的 P2 warning；horizontal ruler 区仍没有可见 ticks/markers；1280 px 下两条
+toolbar 依赖水平滚动而没有明显 overflow affordance；Format > Image 的 Wrap/Anchor 需要在很长的菜单内滚动。
+这些发现是后续 GUI-first 调度输入，不因后台已有命令或单测而自动视为完成。
+
+authoring evidence 为 `.local/human-ux-isolated-runs/20261023-095245-7ffee8d5f3`；保存为
+`20261023-095934-eeefff23f3`；首次 open/PDF 为 `20261023-101302-853a34e2f9`；Find/Replace 为
+`20261023-104422-c742ede787`，其前一轮 open/PDF 为 `20261023-102532-275bc260da`；图片旅程为
+`20261023-103456-3d0caba01e`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
+本机可追溯证据，不冒充 clone 中可恢复的发布材料。
 
 ## 当前工具能力审计（2026-10-23）
 
@@ -63,16 +96,15 @@ mode-0600、明确禁止发布的 evidence 中；宿主 Fcitx PID/start/command 
 | --- | --- | --- |
 | Hypervisor | QEMU 11.1.1、libvirt 12.7.0、`virt-install` 与可读写 `/dev/kvm` 可用 | 可作为后续专用 VM 基础 |
 | Guest display clients | `spicy`、`gvncviewer` 可用 | 专用 VM 仍可作为更强隔离的后继路径，但不是 Human 本次授权的前置条件 |
-| Capture tools | `spectacle` 可用 | 已证明 `activewindow` 会受桌面焦点竞争影响；后继必须绑定稳定产品窗口身份 |
-| Input tools | AT-SPI 可按 PID、active state 和 screen extents fail closed；本机 `xdotool`/`ydotool`/`wtype` 不可用 | `New` mouse click 已实际成功；keyboard 因 active guard 失败而未发送 |
+| Capture tools | private `spectacle` 可用 | private display 的 active window 是 run-owned product；宿主 `activewindow` 继续禁止 |
+| Input tools | private KWin EIS helper 可用 | mouse/keyboard 仅进入 run-owned virtual compositor；不操作宿主焦点或输入法 |
 | Existing VMs | system libvirt 有四个已关闭的未知用户 domain；qemu session 无 domain | 既有 domain 全部受保护、未授权、不可复用 |
-| Existing test harness | private bus/XDG/KWin/Fcitx harness 面向测试进程 | 不是 VM 级黑盒桌面，且 host zero-interference 尚未验证 |
-| Codex UI control | 浏览器控制不提供 native-computer control；本次使用系统 AT-SPI + Spectacle | 输入 guard 有效，截图 ownership 仍需修复后才能继续完整走查 |
+| Existing test harness | private bus/XDG/KWin harness 可运行 `--gui-only` | 已完成连续 production journey；无 Fcitx，host zero-interference 仍不作侵入式声明 |
+| Codex UI control | 浏览器控制不提供 native-computer control | 本流程复用 private compositor 的 EIS 与 private Spectacle，不依赖宿主窗口控制 |
 
-VM 路径若以后单独获批，可验证当前 QEMU 的 public QMP display/input 能力，或使用只暴露该 guest 的
-VNC/SPICE endpoint。宿主路径则必须先补齐稳定 product-window screenshot ownership。两种控制层都只能产生
-目标桌面或产品窗口的 screen、mouse 和 keyboard 事件，不能调用应用内部接口；不得用未验证的 ownership
-脚本给出虚假安全结论。
+VM 路径仍可作为更强隔离的可选方案。当前默认路径是 run-owned private compositor；两种控制层都只能产生
+目标桌面或产品窗口的 screen、mouse 和 keyboard 事件，不能调用应用内部接口，也不能以 private display
+替代 Writer 数据正确性测试。
 
 ## Source-blind 执行协议
 

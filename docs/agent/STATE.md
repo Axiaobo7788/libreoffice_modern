@@ -4,9 +4,9 @@
 Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
-`GUI VALIDATION: HUMAN-GATED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。Human 已单独授权一次当前
-KDE/Wayland 上的有界生产窗口黑盒走查；该授权不包括批量 GUI/CTest、Fcitx mutation 或任意桌面控制。
-本次 run 因截图误抓其它窗口已 `SAFETY-STOPPED`，不能据此解除原冻结。
+测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
+Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不是自动化目标。private gui-only run 必须
+由 harness 拥有 bus、XDG/HOME、profile、Wayland socket、EIS input 和截图目标，且不启动 Fcitx。
 
 ## 仓库与架构
 
@@ -17,7 +17,7 @@ KDE/Wayland 上的有界生产窗口黑盒走查；该授权不包括批量 GUI/
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5dc925fee501fc89f33e04ccb585a3c8ae572c34` |
+| origin/main | `51a9f015fa3f6de09c927721bdcbc63fe6e8c61b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -40,7 +40,27 @@ blocker** 已确认由 public LOK 单点造成、LibreOffice Core 已拥有正�
 该修正没有创建新 Milestone。默认折叠 Sidebar rail 已在下方 checkpoint 实现；当前继续由正式
 Classic product surface 排序可见结构与交互断点。
 
-## 最新产品 checkpoint — Horizontal ruler native-state slice
+## 最新产品 checkpoint — Classic visible workflow closure
+
+最新验证应用 source：`223630f`。Human-like private-desktop 走查发现官方 Standard toolbar / Edit menu 中的
+`.uno:SearchDialog` 仍是 disabled reference，而真实 bounded Find/Replace 对话框只能从先打开 Find Bar 后的
+次级入口到达。当前 source 将官方 `Find and Replace...`（Ctrl+H）接到既有 typed replacement workflow；
+没有转发 generic raw UNO，也没有改变已验证的 search/history/save 契约。菜单、toolbar、keyboard、focus、
+Accessible 和 readonly 三种 QML 场景实际 **6/6 PASS**。私有 production journey 从可见 toolbar 完成
+`workflow` → `journey` Replace All、反馈和保存，ODT 独立 oracle 为前者 0、后者 1；run
+`20261023-104422-c742ede787` 的四张实际 PNG 和 run manifest 保持 ignored。
+
+同一 source 把误导性的生产窗口标题 `LibreOffice Modern · Foundation & Design Lab` 改为
+`LibreOffice Modern Writer`；en、zh_CN 和 unsupported-locale fallback 在已实例化窗口实际 retranslate
+测试中通过，private production PNG 也直接观察到新标题。完整 search 高级选项和完整 Writer 仍
+**PARTIAL**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 当前
+Product Batch 的黑盒八项旅程已经形成下面的入口/反馈 inventory。最高价值独立 READY 是先完成本轮
+table 结构编辑缺口的 black-box 观察，再按结果选择可见 GUI 修复；图片 Wrap 的 false-negative warning
+为 P2 / DEFERRED，不能以清除保护性 warning 的方式掩盖 Core receipt 不可靠。
+
+## 上一产品 checkpoint — Horizontal ruler native-state slice
 
 最新验证应用 source：`3ecdd6ea1c4259075045b456d095cf83b301ce53`。它已实现 desktop Classic horizontal ruler 的最小
 read-only 结构：解析 public `LOK_CALLBACK_RULER_UPDATE` 的 page/margin/unit 几何，使用现有
@@ -57,28 +77,31 @@ runtime/visual acceptance 依赖 Human 授权的安全 GUI 环境；该 claim �
 是按同一 GUI-first 顺序核实 vertical ruler 的官方/native contract 与 canvas allocation，且不能用未运行的 UI
 代码累积成完成声明。
 
-## 2026-10-23 Human-like black-box UX Review 首次实际运行
+## 2026-10-23 Human-like black-box UX Review 用户旅程
 
-[黑盒 UX Review 协议](../ui/human-like-ux-review.md) 状态 **OBSERVED / PARTIAL / SAFETY-STOPPED**。Human 明确
-撤销“必须 disposable VM”的旧限制，并授权在当前 KDE Plasma / Wayland 只操作生产窗口；Fcitx/global desktop、
-批量 GUI/CTest 仍禁止。source `5d92b7dd4f2c00adc463a56faf27d3f195168a4e` 使用生产 binary、manifest-bound
-25.8.3.2 runtime 和 run-owned profile 实际启动。Tester 在读取实现前完成了：
+[黑盒 UX Review 协议](../ui/human-like-ux-review.md) 状态 **OBSERVED / PARTIAL / PRIVATE-DESKTOP**。
+首次 Human 授权的宿主 run 在生产启动/New 后因 `Spectacle --activewindow` 焦点竞争误抓 Chrome 而
+`SAFETY-STOPPED`；私密负证据继续 ignored，宿主 `activewindow` 永久不作为 UX 截图手段。后继 run 改用
+`run-isolated-gui-tests.py --gui-only` 的测试自有 private bus、XDG/HOME、LibreOffice profile、virtual
+KWin/Wayland socket、EIS input 和 private Spectacle。manifest 明确没有 Fcitx service、没有访问宿主 bus、
+没有 broad cleanup；`hostZeroInterferenceVerified=false` 仍如实保留，因为 gui-only 路径刻意不查询宿主。
 
-- Classic 启动表面截图；观察到生产标题 `LibreOffice Modern · Foundation & Design Lab`、初始状态
-  `Foundation validation`、两条可见 toolbar、collapsed Sidebar rail 和空画布；
-- 对 active product frame 内可见 `New` 做一次真实 mouse click，成功建立 live LOK Writer，显示页面、caret、
-  字体/字号和页码/字数状态；
-- 与固定官方图对照确认当前 toolbar 以水平滚动条溢出，live ruler 区没有官方可见的 ticks/indent markers。
+八项连续普通用户旅程当前结果：
 
-随后 `Spectacle --activewindow` 因焦点竞争误抓 Chrome。下一次 AT-SPI 输入在发送前验证 product frame 不再
-ACTIVE，因此没有向 Chrome 或其它窗口发送任何输入；run 立即结束。私密误抓保持 ignored、mode 0600 且
-禁止发布，受控产品截图与封存报告位于 `.local/human-ux-review-20261023-01/`。宿主 Fcitx PID/start/command
-前后不变，本次没有 Fcitx D-Bus query 或 mutation。UX-01 为实际 `OBSERVED`；正文输入、Undo/Redo、formatting、
-table/image/find/save/reopen/PDF 均 **NOT RUN**，不能继承自动化 PASS。
+- UX-01 `OBSERVED`：生产启动与 New；旧开发标题形成 P2，已由 source `223630f` 修复并实际截图确认；
+- UX-02 `OBSERVED`：英文输入、选择、更正、Undo/Redo；
+- UX-03 `OBSERVED`：Liberation Sans、16 pt、Bold、Center 均从可见 toolbar 完成；
+- UX-04 `PARTIAL`：真实插入并填写 2×2 表格，但本轮尚未完成可发现的结构编辑；
+- UX-05 `PARTIAL / P2`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、保存均完成，ODF 独立确认 embedded
+  PNG、`style:wrap="left"` 与 paragraph anchor；未做 resize，且已应用 Wrap 后仍显示“不确认完成”的保守 warning；
+- UX-06 `OBSERVED`：官方 Find and Replace 入口、Replace All、可见反馈、保存及 ODT oracle 完成；
+- UX-07 `OBSERVED`：通过生产 Save/Open 对话框保存和重开，完成 oracle 不再误用 focus；
+- UX-08 `OBSERVED`：通过生产 PDF export/save 对话框导出，独立检查一页和目标正文。
 
-**RESUME WHEN：** 后继宿主 run 使用稳定 product-window identity 截图，并在每次 screenshot/input 前后验证
-PID/frame ownership；不得再把 `activewindow` 当所有权证明。专用 VM 保留为可选更强隔离方案，不再是 Human
-授权宿主产品走查的前置条件。
+authoring/table、save、open/PDF、Find/Replace 和 image-layout 的 run IDs 依次为
+`20261023-095245-7ffee8d5f3`、`20261023-095934-eeefff23f3`、`20261023-101302-853a34e2f9`、
+`20261023-104422-c742ede787`、`20261023-103456-3d0caba01e`。完整截图、manifest、controlled ODT/PDF
+位于 `.local/human-ux-isolated-runs/`，未发布。详细步骤、边界与负证据见协议文档。
 
 ## 上一产品 checkpoint — Classic collapsed Sidebar rail
 

@@ -976,6 +976,21 @@ Return、focus、Accessible、readonly 与 pending 输入变化也通过。产�
 保留相同终态并在受影响场景复测通过。regex、diacritics、Find All、保护/复杂选区继续 DEFERRED；完整
 Classic/Writer 仍为 PARTIAL。
 
+### Official Find and Replace entry and black-box workflow — 2026-10-23
+
+source `223630f` 将官方 Writer 25.8.3.2 Edit menu order 14 与 Standard toolbar order 28 的
+`.uno:SearchDialog` 映射为 `edit.findReplace`，并保留官方标签、顺序、Colibre search icon 与 Ctrl+H。
+该命令只是打开已有 bounded typed Find/Replace dialog；它不会把 `.uno:SearchDialog` 作为 generic raw
+UNO 转发给 helper，也不改变 Replace Current、Replace All 或 Find All 的既有 native 安全契约。
+
+实际 QML 已覆盖菜单/toolbar、Ctrl+H、初始 Find focus、Escape focus restore、readonly phone、中文与
+Accessible，相关运行 **6/6 PASS**。测试自有 private KWin/Wayland production journey 又从可见 Standard
+toolbar 自行发现入口，将受控 ODT 的 `workflow` Replace All 为 `journey`、看到结果、关闭并保存；独立
+`content.xml` oracle 为 `workflow=0`、`journey=1`。run
+`.local/human-ux-isolated-runs/20261023-104422-c742ede787/` 保留四张实际 PNG、输入步骤和 manifest；没有
+Fcitx 服务，也没有使用宿主活动窗口。正则、变音符号、高级查找选项和完整官方 dialog fidelity 继续
+**PARTIAL / DEFERRED**。
+
 ## Bounded literal Find All v1 — 2026-10-20
 
 固定 LibreOffice 25.8.3.2 `SearchItem` enum、Writer search handler 与 manifest-bound runtime 共同证明

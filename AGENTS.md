@@ -92,7 +92,7 @@ The legacy Flutter checkout has 8 tracked and 2 untracked protected files; archi
 
 Screenshots MUST use controlled documents or fixtures. Credentials, private chats, personal documents, runtime binaries, and forensic logs MUST remain ignored. Negative evidence MUST be preserved; a later PASS does not erase an earlier crash, timeout, race, stall, or contradictory result.
 
-Human-like black-box UX review is a separate Product Batch/Milestone evidence channel. The Reviewer MUST remain source-blind until its observation report is sealed and MUST use only the production screen, mouse, keyboard, menus, toolbars, and dialogs. Actual review requires a Human-authorized disposable VM with guest-only display/input and no host desktop/session/Fcitx passthrough; otherwise it is `NOT RUN / HUMAN-GATED`. See [the black-box UX review contract](docs/ui/human-like-ux-review.md).
+Human-like black-box UX review is a separate Product Batch/Milestone evidence channel. The Reviewer MUST remain source-blind until its observation report is sealed and MUST use only the production screen, mouse, keyboard, menus, toolbars, and dialogs. It MAY run in a Human-authorized disposable VM or in the repository's test-owned private KWin/Wayland session. The latter MUST own its bus, XDG roots, LibreOffice profile, input channel, window and capture target; it MUST NOT capture or control the host active window, connect to the host session bus, or start/change host Fcitx. Without an authorized owned environment the review is `NOT RUN / HUMAN-GATED`. See [the black-box UX review contract](docs/ui/human-like-ux-review.md).
 
 ## Commit contract
 
