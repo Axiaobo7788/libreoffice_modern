@@ -157,6 +157,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Styles"},
       {"edit.gotoPage", QT_TRANSLATE_NOOP("CommandLabels", "Go to Page..."), "page", ".uno:GotoPage", "Ctrl+G", "Edit"},
       {"edit.find", QT_TRANSLATE_NOOP("CommandLabels", "Find..."), "search", "vnd.sun.star.findbar:FocusToFindbar", "Ctrl+F", "Edit"},
+      {"edit.findReplace", QT_TRANSLATE_NOOP("CommandLabels", "Find and Replace..."), "search", ".uno:SearchDialog", "Ctrl+H", "Edit"},
       {"edit.selectAll", QT_TRANSLATE_NOOP("CommandLabels", "Select all"), "select-all", ".uno:SelectAll", "Ctrl+A",
        "Edit"},
       {"edit.copy", QT_TRANSLATE_NOOP("CommandLabels", "Copy"), "copy", ".uno:Copy", "Ctrl+C", "Edit"},
@@ -224,7 +225,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
@@ -740,6 +741,10 @@ void CommandRegistry::refreshValueAvailability() {
     const bool enabled=ioAvailable && m_session->textContextValid();
     if (find->enabled != enabled) { find->enabled=enabled; emit find->stateChanged(); }
   }
+  if (auto *replace=get("edit.findReplace")) {
+    const bool enabled=ioAvailable && m_session->textContextValid();
+    if (replace->enabled != enabled) { replace->enabled=enabled; emit replace->stateChanged(); }
+  }
   for (const auto &id : {"file.saveAs", "file.saveCopy", "file.exportPdf",
                          "file.exportEpub", "file.exportHtml"}) {
     auto *action=get(id);
@@ -912,6 +917,8 @@ void CommandRegistry::execute(Command *c) {
     emit goToPageRequested();
   else if (id == "edit.find")
     emit findRequested();
+  else if (id == "edit.findReplace")
+    emit findReplaceRequested();
   else if (id == "writer.pageBreak")
     m_session->insertPageBreak(m_session->documentEpoch());
   else if (id == "writer.lineBreak")

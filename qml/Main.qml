@@ -10,7 +10,7 @@ LmApplicationWindow {
     objectName: "validationShell"
     width: 1280; height: 820; minimumWidth: 360; minimumHeight: 500
     visible: true
-    title: "LibreOffice Modern · Foundation & Design Lab"
+    title: qsTr("LibreOffice Modern Writer")
     property bool scaleMode: false
     property bool designMode: false
     // Prototype navigation is an explicit lab shell.  Normal Classic Writer
@@ -760,6 +760,7 @@ LmApplicationWindow {
         target: commandRegistry
         function onGoToPageRequested() { root.requestGoToPage() }
         function onFindRequested() { root.requestFind() }
+        function onFindReplaceRequested() { root.requestFindReplace() }
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onSplitTableCellRequested() { root.requestSplitTableCell() }
         function onTablePropertiesRequested() { root.requestTableProperties() }
@@ -820,6 +821,12 @@ LmApplicationWindow {
         Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
     }
     Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
+    function requestFindReplace() {
+        const command = commandRegistry.get("edit.findReplace")
+        if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.paragraphIndentOpen || foreignFormat.visible || unsaved.visible) return
+        replaceDialog.prepare("", false, "", documentSession.documentEpoch)
+    }
+    Shortcut { sequence: "Ctrl+H"; enabled: documentSession.ready && !root.literalReplaceOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.findReplace") }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.copyPending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")

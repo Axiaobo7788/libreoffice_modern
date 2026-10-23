@@ -783,6 +783,7 @@ private slots:
     QVERIFY2(boldCommand, "writer.bold must remain registered");
     QVERIFY2(appearance,
              "appearanceDialog must remain instantiated between UI tests");
+    QCOMPARE(window->title(), QString("LibreOffice Modern Writer"));
     QCOMPARE(about->property("text").toString(), QString("About"));
     QCOMPARE(status->property("text").toString(),
              QString("Foundation validation"));
@@ -804,6 +805,7 @@ private slots:
 
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh_CN"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QTRY_COMPARE(status->property("text").toString(),
                  QString::fromUtf8("基础验证"));
@@ -821,6 +823,7 @@ private slots:
 
     QVERIFY(!uiLanguage->setLocale("unsupported_TEST"));
     QTRY_COMPARE(uiLanguage->locale(), QString("en"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
     QTRY_COMPARE(about->property("text").toString(), QString("About"));
     QTRY_COMPARE(appearance->property("title").toString(),
                  QString("Appearance"));
@@ -3045,6 +3048,26 @@ private slots:
     });
     session->open(QUrl::fromLocalFile(source)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     auto *document=window->findChild<lm::ModernDocumentView *>("documentView"); QVERIFY(document); document->forceActiveFocus();
+    auto *directAction=commands->get("edit.findReplace");
+    auto *dialog=window->findChild<QObject *>("literalReplaceDialog");
+    QVERIFY(directAction && dialog); QTRY_VERIFY(directAction->enabled);
+    QSignalSpy directTriggered(commands.get(),&lm::CommandRegistry::triggered);
+    if(width>=1280) {
+      pressRenderedButton(findItem("classic-menu-1"));
+      auto *list=findItem("classicMenuEntries"); QVERIFY(list); list->forceActiveFocus(); list->setProperty("currentIndex",0);
+      for(int i=0;i<32;++i){auto *item=list->property("currentItem").value<QQuickItem *>();if(item && item->objectName()=="classic-menu-entry-edit.findReplace")break;QTest::keyClick(window,Qt::Key_Down);}
+      auto *officialEntry=list->property("currentItem").value<QQuickItem *>();
+      QVERIFY(officialEntry && officialEntry->objectName()=="classic-menu-entry-edit.findReplace" && officialEntry->isEnabled());
+      pressRenderedButton(officialEntry);
+    } else QTest::keyClick(window,Qt::Key_H,Qt::ControlModifier);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(directTriggered.size(),1);
+    QCOMPARE(directTriggered.last()[0].toString(),QString("edit.findReplace"));
+    auto *directFind=findItem("replaceFindText"); QVERIFY(directFind); QTRY_VERIFY(directFind->hasActiveFocus());
+    QCOMPARE(directFind->property("text").toString(),QString());
+    capture("classic-literal-replace-official-entry-"+name);
+    QTest::keyClick(window,Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
     auto *bar=findItem("classicFindBar"),*query=findItem("find-query");
     QTRY_VERIFY(bar && bar->isVisible() && query && query->hasActiveFocus());
@@ -3058,7 +3081,7 @@ private slots:
     auto *entry=findItem("find-replace"); QVERIFY(entry && entry->isEnabled());
     entry->forceActiveFocus(); QTRY_VERIFY(entry->hasActiveFocus());
     if(width>=1280)pressRenderedButton(entry);else QTest::keyClick(window,Qt::Key_Space);
-    auto *dialog=window->findChild<QObject *>("literalReplaceDialog"); QTRY_VERIFY(dialog && dialog->property("visible").toBool());
+    QTRY_VERIFY(dialog->property("visible").toBool());
     auto *findText=findItem("replaceFindText"),*replacement=findItem("replaceWithText");
     auto *findNext=findItem("replaceFindNext"),*replace=findItem("replaceCurrent");
     auto *replaceAll=findItem("replaceAllReference"),*close=findItem("replaceClose");

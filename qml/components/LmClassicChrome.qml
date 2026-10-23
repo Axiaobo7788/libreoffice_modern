@@ -91,6 +91,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "writer.wordCount", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:SearchDialog")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "edit.findReplace", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:UpdateFields")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,

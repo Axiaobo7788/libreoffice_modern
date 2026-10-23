@@ -720,6 +720,12 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="160"/>
+        <source>Find and Replace...</source>
+        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>查找与替换...</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="160"/>
         <source>Select all</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>全选</translation>
@@ -2234,6 +2240,11 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>Main</name>
+    <message>
+        <location filename="../qml/Main.qml" line="13"/>
+        <source>LibreOffice Modern Writer</source>
+        <translation>LibreOffice Modern Writer</translation>
+    </message>
     <message>
         <location filename="../qml/Main.qml" line="3345"/>
         <source>Convert Table to Text</source>

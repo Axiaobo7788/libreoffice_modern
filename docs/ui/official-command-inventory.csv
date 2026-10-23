@@ -80,7 +80,7 @@ menu,/.uno:EditMenu,10,menu,.uno:SelectionModeMenu,Selection Mode,True,,structur
 menu,/.uno:EditMenu,11,menuitem,.uno:SelectTextMode,Select Text,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SelectTextMode"", ""style"": ""text""}"
 menu,/.uno:EditMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:EditMenu,13,menuitem,vnd.sun.star.findbar:FocusToFindbar,Find...,True,edit.find,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": ""vnd.sun.star.findbar:FocusToFindbar""}"
-menu,/.uno:EditMenu,14,menuitem,.uno:SearchDialog,Find and Replace...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SearchDialog""}"
+menu,/.uno:EditMenu,14,menuitem,.uno:SearchDialog,Find and Replace...,True,edit.findReplace,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SearchDialog""}"
 menu,/.uno:EditMenu,15,menuitem,.uno:GotoPage,Go to Page...,True,edit.gotoPage,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:GotoPage"", ""style"": ""text""}"
 menu,/.uno:EditMenu,16,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:EditMenu/.uno:ChangesMenu,0,menuitem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TrackChanges""}"
@@ -690,7 +690,7 @@ standard,,24,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/t
 standard,,25,toolbaritem,.uno:Undo,Undo,True,edit.undo,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Undo""}"
 standard,,26,toolbaritem,.uno:Redo,Redo,True,edit.redo,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Redo""}"
 standard,,27,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
-standard,,28,toolbaritem,.uno:SearchDialog,Find and Replace...,True,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SearchDialog""}"
+standard,,28,toolbaritem,.uno:SearchDialog,Find and Replace...,True,edit.findReplace,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SearchDialog""}"
 standard,,29,toolbaritem,.uno:Navigator,Navigator,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:Navigator"", ""visible"": ""false""}"
 standard,,30,toolbaritem,.uno:SpellingAndGrammarDialog,Spelling,True,writer.spellingGrammar,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellingAndGrammarDialog""}"
 standard,,31,toolbaritem,.uno:SpellOnline,Auto Spellcheck,False,writer.spellOnline,connected,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:SpellOnline"", ""visible"": ""false""}"

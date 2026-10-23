@@ -84,6 +84,7 @@ signals:
   void insertCommentRequested();
   void goToPageRequested();
   void findRequested();
+  void findReplaceRequested();
   void shortcutConflict(QString existing, QString rejected);
 
 private:

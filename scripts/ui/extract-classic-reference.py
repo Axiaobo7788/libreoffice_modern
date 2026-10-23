@@ -69,6 +69,7 @@ CONNECTED.update({
  '.uno:RejectAllTrackedChanges':'writer.rejectAllTrackedChanges'})
 # Local UI dispatcher, never forwarded as a LOK/UNO command.
 CONNECTED['vnd.sun.star.findbar:FocusToFindbar']='edit.find'
+CONNECTED['.uno:SearchDialog']='edit.findReplace'
 CONNECTED['.uno:GotoPage']='edit.gotoPage'
 def main():
  p=argparse.ArgumentParser(); p.add_argument('--cache',type=Path,required=True); p.add_argument('--fetch',action='store_true'); args=p.parse_args()
