@@ -1387,6 +1387,7 @@ LmApplicationWindow {
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0; visible: !root.scaleMode && !root.designMode
             Rectangle {
+                objectName: "documentCanvas"
                 Layout.fillWidth: true; Layout.fillHeight: true; color: LmTheme.background
                 LmDocumentView {
                     id: document; objectName: "documentView"; anchors.fill: parent
@@ -1411,7 +1412,19 @@ LmApplicationWindow {
                     color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
                 }
             }
-            LmClassicSidebar { Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
+            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && !root.phone && !root.tablet; onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
+            LmClassicSidebarRail {
+                Layout.preferredWidth: 60
+                Layout.fillHeight: true
+                visible: root.layoutMode === 0 && !root.phone && !root.tablet
+                currentDeck: desktopSidebar.deck
+                expanded: root.inspectorOpen
+                onDeckRequested: function(deck) {
+                    desktopSidebar.deck = deck
+                    root.inspectorOpen = true
+                }
+                onCollapseRequested: root.inspectorOpen = false
+            }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
         DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && !root.phone && !root.tablet; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }

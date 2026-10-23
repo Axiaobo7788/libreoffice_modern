@@ -667,6 +667,79 @@ private slots:
     QTest::qWait(25);
     QVERIFY(!window->property("inspectorOpen").toBool());
   }
+  void classicCollapsedSidebarRail() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    auto *rail = findItem("classicSidebarRail");
+    auto *canvas = findItem("documentCanvas");
+    auto *properties = findItem("classicSidebarRail-PropertyDeck");
+    auto *styles = findItem("classicSidebarRail-StyleListDeck");
+    auto *gallery = findItem("classicSidebarRail-GalleryDeck");
+    auto *navigator = findItem("classicSidebarRail-NavigatorDeck");
+    auto *page = findItem("classicSidebarRail-WriterPageDeck");
+    auto *inspector = findItem("classicSidebarRail-InspectorDeck");
+    auto *changes = findItem("classicSidebarRail-SwManageChangesDeck");
+    auto *accessibility = findItem("classicSidebarRail-A11yCheckDeck");
+    auto *find = findItem("classicSidebarRail-FindDeck");
+    auto *settings = findItem("classicSidebarRail-Menu");
+    QVERIFY(rail && canvas && properties && styles && gallery && navigator &&
+            page && inspector && changes && accessibility && find && settings);
+    QTRY_VERIFY(rail->isVisible());
+    QCOMPARE(rail->width(), 60.);
+    QCOMPARE(rail->mapToScene(QPointF()).x(), 1220.);
+    QCOMPARE(canvas->width(), 1220.);
+    QVERIFY(properties->isEnabled() && styles->isEnabled() && changes->isEnabled());
+    QVERIFY(!gallery->isEnabled() && !navigator->isEnabled() &&
+            !page->isEnabled() && !inspector->isEnabled() &&
+            !accessibility->isEnabled() && !find->isEnabled() &&
+            !settings->isEnabled());
+    auto *stylesAccessible = QAccessible::queryAccessibleInterface(styles);
+    auto *galleryAccessible = QAccessible::queryAccessibleInterface(gallery);
+    QVERIFY(stylesAccessible && galleryAccessible);
+    QCOMPARE(stylesAccessible->text(QAccessible::Name), QString("Styles"));
+    QVERIFY(galleryAccessible->state().disabled);
+    QVERIFY(galleryAccessible->text(QAccessible::Description)
+                .contains("not implemented"));
+    capture("classic-sidebar-collapsed");
+
+    pressRenderedButton(styles);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *sidebar = findItem("classicSidebar");
+    QVERIFY(sidebar && sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(), 1);
+    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 960.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
+    capture("classic-sidebar-styles-open");
+
+    styles->forceActiveFocus();
+    QTRY_VERIFY(styles->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 1220.);
+
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 960.);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 1220.);
+
+    window->resize(800, 800);
+    QTRY_VERIFY(!rail->isVisible());
+  }
   void runtimeQtTranslationWorkflow() {
     QVERIFY(uiLanguage->setLocale("en"));
     configure(0, 0, false, false, "en");
@@ -684,14 +757,22 @@ private slots:
     auto *about = findItem("aboutButton");
     auto *appearanceButton = findItem("appearanceButton");
     auto *status = findItem("statusBarState");
-    auto *classicFile = findItem("classic-menu-0");
+    QQuickItem *classicFile = nullptr;
     auto *boldCommand = commands->get("writer.bold");
     const auto translatedBold = [&] {
       const auto source = boldCommand->label.toUtf8();
       return QCoreApplication::translate("CommandLabels", source.constData());
     };
     auto *appearance = window->findChild<QObject *>("appearanceDialog");
-    QVERIFY(about && appearanceButton && status && classicFile && boldCommand && appearance);
+    QVERIFY2(about, "aboutButton must remain instantiated between UI tests");
+    QVERIFY2(appearanceButton,
+             "appearanceButton must remain instantiated between UI tests");
+    QVERIFY2(status, "statusBarState must remain instantiated between UI tests");
+    QTRY_VERIFY2((classicFile = findItem("classic-menu-0")),
+                 "Classic File menu item must settle after a responsive resize");
+    QVERIFY2(boldCommand, "writer.bold must remain registered");
+    QVERIFY2(appearance,
+             "appearanceDialog must remain instantiated between UI tests");
     QCOMPARE(about->property("text").toString(), QString("About"));
     QCOMPARE(status->property("text").toString(),
              QString("Foundation validation"));

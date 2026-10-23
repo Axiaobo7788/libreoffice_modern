@@ -1,0 +1,257 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "region": "sidebar",
+  "logicalIconSize": 18,
+  "source": "officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu",
+  "packs": {
+    "light": {
+      "file": "images_colibre_svg.zip",
+      "sha256": "6e891f47b261a43b440b71c1c5982852db2725d19dcb9e0b9dc8197d03a89528",
+      "linksSha256": "81928aa3820463c14abd976a5324b358d390c1422d1b6942a30a9664a6bc9488"
+    },
+    "dark": {
+      "file": "images_colibre_dark_svg.zip",
+      "sha256": "22467400b0d94f325b05f4a1b37c755ad17a05ee4d7a06b8346a890664a43535",
+      "linksSha256": "77909e36a11d0b3d6483a3ded1c8565eb37533ffcd3dcd35ae35d8f98c67eff2"
+    }
+  },
+  "icons": [
+    {
+      "id": "SidebarMenu",
+      "title": "Sidebar settings",
+      "mode": "light",
+      "requested": "sfx2/res/menu.svg",
+      "resolved": "sfx2/res/menu.svg",
+      "aliases": [],
+      "sha256": "66370879c42bde7436f48589799a23c18b97fea35d15ffc128987bf35dd41274",
+      "asset": "qml/assets/classic/colibre/light/sidebar-sidebarmenu.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/sfx2/res/menu.svg"
+    },
+    {
+      "id": "PropertyDeck",
+      "title": "Properties",
+      "mode": "light",
+      "requested": "sfx2/res/symphony/sidebar-property-large.svg",
+      "resolved": "cmd/lc_configuredialog.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-property-large.svg"
+      ],
+      "sha256": "2cfe6da3979b33377e0d882fc45259d7ca02fb68f5d2c4b1bd05af88122781b8",
+      "asset": "qml/assets/classic/colibre/light/sidebar-propertydeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_configuredialog.svg"
+    },
+    {
+      "id": "StyleListDeck",
+      "title": "Styles",
+      "mode": "light",
+      "requested": "sfx2/res/symphony/sidebar-style-large.svg",
+      "resolved": "cmd/lc_designerdialog.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-style-large.svg"
+      ],
+      "sha256": "d9af63aaa5b4b942066c515ec59a6e152ba0b6cdb1ae1f0d87372f8eb256f248",
+      "asset": "qml/assets/classic/colibre/light/sidebar-stylelistdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_designerdialog.svg"
+    },
+    {
+      "id": "GalleryDeck",
+      "title": "Gallery",
+      "mode": "light",
+      "requested": "sfx2/res/symphony/sidebar-gallery-large.svg",
+      "resolved": "cmd/lc_gallery.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-gallery-large.svg"
+      ],
+      "sha256": "e9070e483c8ea86a0cf49aea07e45f6bc7ae26c6677c4909168af62c6c486ff8",
+      "asset": "qml/assets/classic/colibre/light/sidebar-gallerydeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_gallery.svg"
+    },
+    {
+      "id": "NavigatorDeck",
+      "title": "Navigator",
+      "mode": "light",
+      "requested": "sfx2/res/symphony/sidebar-navigator-large.svg",
+      "resolved": "cmd/lc_navigator.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-navigator-large.svg"
+      ],
+      "sha256": "3a85fcbebe1a017a40c1d67aeef39e8357a2973e086e24358d12689ab61c5d52",
+      "asset": "qml/assets/classic/colibre/light/sidebar-navigatordeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_navigator.svg"
+    },
+    {
+      "id": "WriterPageDeck",
+      "title": "Page",
+      "mode": "light",
+      "requested": "cmd/lc_adddirect.svg",
+      "resolved": "cmd/lc_adddirect.svg",
+      "aliases": [],
+      "sha256": "f9ec9164febfbd0e4ec8817e8eba037af462e2505b5a71aa25e61290ee35b3d0",
+      "asset": "qml/assets/classic/colibre/light/sidebar-writerpagedeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_adddirect.svg"
+    },
+    {
+      "id": "InspectorDeck",
+      "title": "Style Inspector",
+      "mode": "light",
+      "requested": "cmd/lc_inspectordeck.svg",
+      "resolved": "cmd/lc_inspectordeck.svg",
+      "aliases": [],
+      "sha256": "6e72fed3cdbab4fdb20a8ebfc203227ae2c4129cae5ef05ff1d8e2a09faa7a05",
+      "asset": "qml/assets/classic/colibre/light/sidebar-inspectordeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_inspectordeck.svg"
+    },
+    {
+      "id": "SwManageChangesDeck",
+      "title": "Manage Changes",
+      "mode": "light",
+      "requested": "cmd/lc_trackchangesbar.svg",
+      "resolved": "cmd/lc_trackchangesbar.svg",
+      "aliases": [],
+      "sha256": "b0e2fac467570fb93f3f51e9e8ec4aade4ed812a92d36250ba23a457474f8bae",
+      "asset": "qml/assets/classic/colibre/light/sidebar-swmanagechangesdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_trackchangesbar.svg"
+    },
+    {
+      "id": "A11yCheckDeck",
+      "title": "Accessibility Check",
+      "mode": "light",
+      "requested": "sfx2/res/symphony/sidebar-a11y-large.svg",
+      "resolved": "sfx2/res/symphony/sidebar-a11y-large.svg",
+      "aliases": [],
+      "sha256": "f1299127990ed2cbf4771f3a61ed918fff78fb27f89c76f87243d5077fb241eb",
+      "asset": "qml/assets/classic/colibre/light/sidebar-a11ycheckdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/sfx2/res/symphony/sidebar-a11y-large.svg"
+    },
+    {
+      "id": "FindDeck",
+      "title": "Find",
+      "mode": "light",
+      "requested": "cmd/lc_recsearch.svg",
+      "resolved": "cmd/lc_recsearch.svg",
+      "aliases": [],
+      "sha256": "cabc9226cbfc41bb409ac5ad0f6481e1435c7e0ee45d648811e916a2123910b2",
+      "asset": "qml/assets/classic/colibre/light/sidebar-finddeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_recsearch.svg"
+    },
+    {
+      "id": "SidebarMenu",
+      "title": "Sidebar settings",
+      "mode": "dark",
+      "requested": "sfx2/res/menu.svg",
+      "resolved": "sfx2/res/menu.svg",
+      "aliases": [],
+      "sha256": "05e0650ff155a106b3a5c91f0599e1526501a599b4322fa6d6ec83ed7b758e9d",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-sidebarmenu.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/sfx2/res/menu.svg"
+    },
+    {
+      "id": "PropertyDeck",
+      "title": "Properties",
+      "mode": "dark",
+      "requested": "sfx2/res/symphony/sidebar-property-large.svg",
+      "resolved": "cmd/lc_configuredialog.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-property-large.svg"
+      ],
+      "sha256": "45ce9a51f5aa8de134fbde1c4377c024fe741e2357151785b02fa03b745a4550",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-propertydeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_configuredialog.svg"
+    },
+    {
+      "id": "StyleListDeck",
+      "title": "Styles",
+      "mode": "dark",
+      "requested": "sfx2/res/symphony/sidebar-style-large.svg",
+      "resolved": "cmd/lc_designerdialog.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-style-large.svg"
+      ],
+      "sha256": "3eba5bb83beaeee024a9f716aa8a973e102dd243a14ac194424e8afdc674c521",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-stylelistdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_designerdialog.svg"
+    },
+    {
+      "id": "GalleryDeck",
+      "title": "Gallery",
+      "mode": "dark",
+      "requested": "sfx2/res/symphony/sidebar-gallery-large.svg",
+      "resolved": "cmd/lc_gallery.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-gallery-large.svg"
+      ],
+      "sha256": "07666e21620551bdee6b3328635af8ab254fb055e0b0fd735c6f2df61fe5984d",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-gallerydeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_gallery.svg"
+    },
+    {
+      "id": "NavigatorDeck",
+      "title": "Navigator",
+      "mode": "dark",
+      "requested": "sfx2/res/symphony/sidebar-navigator-large.svg",
+      "resolved": "cmd/lc_navigator.svg",
+      "aliases": [
+        "sfx2/res/symphony/sidebar-navigator-large.svg"
+      ],
+      "sha256": "99538253f3bc0ed7f5d1493d36dad90a45cc846130aca3e3ee11246eeb6c9e4f",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-navigatordeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_navigator.svg"
+    },
+    {
+      "id": "WriterPageDeck",
+      "title": "Page",
+      "mode": "dark",
+      "requested": "cmd/lc_adddirect.svg",
+      "resolved": "cmd/lc_adddirect.svg",
+      "aliases": [],
+      "sha256": "c76256b130386ae754fe667481030a69f40fd1a306c8e184e55dc62266711aeb",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-writerpagedeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_adddirect.svg"
+    },
+    {
+      "id": "InspectorDeck",
+      "title": "Style Inspector",
+      "mode": "dark",
+      "requested": "cmd/lc_inspectordeck.svg",
+      "resolved": "cmd/lc_inspectordeck.svg",
+      "aliases": [],
+      "sha256": "c79277b014f02662f7ae95eb1b75938eca65fa8b8dd618d7ed151f32e2d21ba7",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-inspectordeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_inspectordeck.svg"
+    },
+    {
+      "id": "SwManageChangesDeck",
+      "title": "Manage Changes",
+      "mode": "dark",
+      "requested": "cmd/lc_trackchangesbar.svg",
+      "resolved": "cmd/lc_trackchangesbar.svg",
+      "aliases": [],
+      "sha256": "1c8b5c79b828bae48b5aa28dbd7873b79227b24c05d97694d48c4100bc9870c7",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-swmanagechangesdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_trackchangesbar.svg"
+    },
+    {
+      "id": "A11yCheckDeck",
+      "title": "Accessibility Check",
+      "mode": "dark",
+      "requested": "sfx2/res/symphony/sidebar-a11y-large.svg",
+      "resolved": "sfx2/res/symphony/sidebar-a11y-large.svg",
+      "aliases": [],
+      "sha256": "224a9d26d9d0b15daf9fbc81379f682391ce608becda7994e4d32e49047a357d",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-a11ycheckdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/sfx2/res/symphony/sidebar-a11y-large.svg"
+    },
+    {
+      "id": "FindDeck",
+      "title": "Find",
+      "mode": "dark",
+      "requested": "cmd/lc_recsearch.svg",
+      "resolved": "cmd/lc_recsearch.svg",
+      "aliases": [],
+      "sha256": "1a6089bca8e11138aab39c82bbc95080b845c12d400f84ed096e3529c7d9ca97",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-finddeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_recsearch.svg"
+    }
+  ]
+}

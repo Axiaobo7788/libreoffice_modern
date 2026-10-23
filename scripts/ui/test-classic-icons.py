@@ -51,6 +51,30 @@ class IconTests(unittest.TestCase):
                 self.assertEqual(path.name, mapping[e['uno']] + '.svg')
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), e['sha256'])
 
+        manifest = json.loads(
+            (ROOT / 'docs/ui/classic-sidebar-icon-sources.json').read_text())
+        self.assertEqual(manifest['tag'], icons.TAG)
+        self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
+        self.assertEqual(manifest['logicalIconSize'], 18)
+        self.assertEqual(len(manifest['icons']), 20)
+        sidebar_text = (ROOT / 'qml/ClassicSidebar.js').read_text()
+        decks = json.loads(re.search(r'var decks = (\[.*\]);',
+                                     sidebar_text, re.S)[1])
+        self.assertEqual(
+            [deck['id'] for deck in decks],
+            [deck[0] for deck in icons.SIDEBAR_DECKS])
+        self.assertEqual(
+            [deck['orderIndex'] for deck in decks],
+            [deck[2] for deck in icons.SIDEBAR_DECKS])
+        assets = {
+            entry['asset']: entry['sha256'] for entry in manifest['icons']}
+        self.assertEqual(len(assets), 20)
+        for asset, expected_hash in assets.items():
+            path = (ROOT / asset).resolve()
+            self.assertTrue(path.is_relative_to(ROOT))
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             expected_hash)
+
     def test_missing_pack_member_writes_nothing(self):
         # A valid build identity is insufficient if even the last icon is absent.
         with tempfile.TemporaryDirectory() as tmp:
