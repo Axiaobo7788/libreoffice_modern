@@ -24,6 +24,7 @@ import secrets
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -58,6 +59,12 @@ FORBIDDEN_SESSION_KEYS = {
     "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_SESSION_DESKTOP",
     "XDG_SESSION_TYPE", "XMODIFIERS",
 }
+ACTIVE_HOST_GUI_KEYS = {
+    "DBUS_SESSION_BUS_ADDRESS", "DESKTOP_SESSION", "DISPLAY",
+    "KDE_FULL_SESSION", "SESSION_MANAGER", "WAYLAND_DISPLAY",
+    "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE",
+}
+HOST_GUI_AUTHORIZATION_ENV = "LM_GUI_TEST_HUMAN_AUTHORIZED"
 FCITX_ENABLED_ADDONS = (
     "dbus", "dbusfrontend", "keyboard", "pinyin", "punctuation",
 )
@@ -219,6 +226,44 @@ def build_clean_environment(
     if host.get("LM_INPUT_TRACE") == "1":
         environment["LM_INPUT_TRACE"] = "1"
     return environment
+
+
+def active_host_gui_keys(environment: dict[str, str]) -> list[str]:
+    """Return inherited signals that this shell belongs to a GUI session."""
+    return sorted(key for key in ACTIVE_HOST_GUI_KEYS if environment.get(key))
+
+
+def gui_execution_authorization_error(
+    mode: str, human_authorized_active_host: bool,
+    host_environment: dict[str, str],
+) -> str | None:
+    """Refuse GUI execution before creating any child on an active desktop.
+
+    This is a Human-coordination gate, not an isolation proof. Native Fcitx
+    always requires the gate. Other modes require it when the caller inherited
+    an interactive GUI/session environment. The authorization value is never
+    forwarded to the test child.
+    """
+    active_keys = active_host_gui_keys(host_environment)
+    needs_authorization = mode == "with-fcitx" or bool(active_keys)
+    if not needs_authorization:
+        return None
+    reason = (
+        "native Fcitx mode"
+        if mode == "with-fcitx"
+        else "active host GUI session: " + ", ".join(active_keys)
+    )
+    if not human_authorized_active_host:
+        return (
+            f"GUI test execution refused ({reason}); the launcher requires "
+            "--human-authorized-active-host"
+        )
+    if host_environment.get(HOST_GUI_AUTHORIZATION_ENV) != "1":
+        return (
+            f"GUI test execution refused ({reason}); "
+            f"{HOST_GUI_AUTHORIZATION_ENV}=1 is also required"
+        )
+    return None
 
 
 def terminate_owned_group(
@@ -497,6 +542,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--require-fcitx-metrics", action="store_true")
     parser.add_argument("--human-concurrent-check", action="store_true")
+    parser.add_argument(
+        "--human-authorized-active-host", action="store_true",
+        help=(
+            "Human explicitly authorized GUI testing while this invocation "
+            "can see an active host session; also requires "
+            f"{HOST_GUI_AUTHORIZATION_ENV}=1"
+        ),
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.command and args.command[0] == "--":
@@ -536,6 +589,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     host_environment = dict(os.environ)
     host_environment_snapshot = dict(os.environ)
+    authorization_error = gui_execution_authorization_error(
+        args.mode, args.human_authorized_active_host, host_environment
+    )
+    if authorization_error:
+        print(authorization_error, file=sys.stderr)
+        return 125
     observe_host_fcitx = args.mode == "with-fcitx"
     host_before = (
         observe_host(host_environment) if observe_host_fcitx

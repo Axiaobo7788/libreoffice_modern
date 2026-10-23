@@ -86,9 +86,16 @@ if(BUILD_TESTING)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
+ option(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS
+   "Permit GUI test launchers to run from an active Human desktop (also requires LM_GUI_TEST_HUMAN_AUTHORIZED=1 at execution)"
+   OFF)
  set(LM_ISOLATED_GUI_LAUNCHER_BASE ${Python3_EXECUTABLE}
    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
    --owned-base "${CMAKE_CURRENT_SOURCE_DIR}/.local/isolated-gui")
+ if(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS)
+   list(APPEND LM_ISOLATED_GUI_LAUNCHER_BASE
+     --human-authorized-active-host)
+ endif()
  set(LM_OFFSCREEN_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --offscreen)
  set(LM_GUI_ONLY_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --gui-only)
  set(LM_FCITX_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --with-fcitx)

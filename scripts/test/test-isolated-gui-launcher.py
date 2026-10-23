@@ -53,6 +53,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
             "KDE_FULL_SESSION": "true",
             "XDG_CURRENT_DESKTOP": "KDE",
             "XDG_RUNTIME_DIR": "/run/user/1000",
+            "LM_GUI_TEST_HUMAN_AUTHORIZED": "1",
             "LM_INPUT_TRACE": "not-opted-in",
         }
         before = dict(host)
@@ -76,6 +77,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertNotIn("KDE_FULL_SESSION", environment)
         self.assertNotIn("XDG_CURRENT_DESKTOP", environment)
         self.assertNotIn("LM_INPUT_TRACE", environment)
+        self.assertNotIn("LM_GUI_TEST_HUMAN_AUTHORIZED", environment)
         self.assertEqual(environment["HOME"], str(root / "home"))
         self.assertEqual(environment["XDG_RUNTIME_DIR"], str(root / "runtime"))
         self.assertEqual(environment["LM_LO_RUNTIME"], "/opt/test-runtime")
@@ -106,6 +108,70 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertNotIn("XMODIFIERS", environment)
         self.assertNotIn("GTK_IM_MODULE", environment)
         self.assertNotIn("IBUS_ADDRESS", environment)
+
+    def test_active_host_gui_requires_double_authorization(self):
+        host = {
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+            "WAYLAND_DISPLAY": "wayland-0",
+            "XDG_CURRENT_DESKTOP": "KDE",
+        }
+        error = launcher.gui_execution_authorization_error(
+            "offscreen", False, host
+        )
+        self.assertIn("active host GUI session", error)
+        self.assertIn("--human-authorized-active-host", error)
+
+        error = launcher.gui_execution_authorization_error(
+            "offscreen", True, host
+        )
+        self.assertIn(launcher.HOST_GUI_AUTHORIZATION_ENV, error)
+
+        host[launcher.HOST_GUI_AUTHORIZATION_ENV] = "1"
+        self.assertIsNone(launcher.gui_execution_authorization_error(
+            "offscreen", True, host
+        ))
+
+    def test_headless_non_native_mode_needs_no_human_authorization(self):
+        self.assertIsNone(launcher.gui_execution_authorization_error(
+            "offscreen", False, {"PATH": "/usr/bin", "CI": "1"}
+        ))
+
+    def test_active_host_refuses_before_creating_owned_resources(self):
+        host = {
+            "PATH": os.environ.get("PATH", "/usr/bin"),
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+            "WAYLAND_DISPLAY": "wayland-0",
+        }
+        with mock.patch.dict(os.environ, host, clear=True), \
+             mock.patch.object(
+                 launcher.Path, "mkdir",
+                 side_effect=AssertionError("owned resources must not be created"),
+             ), \
+             contextlib.redirect_stderr(io.StringIO()) as stderr:
+            result = launcher.main([
+                "--owned-base", "/tmp/forbidden-gui-run", "--offscreen",
+                "--", "/bin/true",
+            ])
+        self.assertEqual(result, 125)
+        self.assertIn("GUI test execution refused", stderr.getvalue())
+
+    def test_native_mode_always_requires_double_authorization(self):
+        self.assertIn(
+            "--human-authorized-active-host",
+            launcher.gui_execution_authorization_error(
+                "with-fcitx", False, {"PATH": "/usr/bin", "CI": "1"}
+            ),
+        )
+        self.assertIn(
+            launcher.HOST_GUI_AUTHORIZATION_ENV,
+            launcher.gui_execution_authorization_error(
+                "with-fcitx", True, {"PATH": "/usr/bin", "CI": "1"}
+            ),
+        )
+        self.assertIsNone(launcher.gui_execution_authorization_error(
+            "with-fcitx", True,
+            {launcher.HOST_GUI_AUTHORIZATION_ENV: "1"},
+        ))
 
     def test_native_mode_disables_desktop_frontends(self):
         command = launcher.fcitx_command()
@@ -179,6 +245,11 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
                     "--offscreen", "--timeout", "30", "--", "/bin/sleep", "30",
                 ],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                env={
+                    key: value for key, value in os.environ.items()
+                    if key not in launcher.ACTIVE_HOST_GUI_KEYS
+                    and key != launcher.HOST_GUI_AUTHORIZATION_ENV
+                },
             )
             owned: list[tuple[int, int, str]] = []
             owned_root: Path | None = None
@@ -245,6 +316,8 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
 
     def test_ctest_registration_splits_gui_and_native_modes(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn("option(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS", cmake)
+        self.assertIn("--human-authorized-active-host", cmake)
         self.assertIn("set(LM_OFFSCREEN_LAUNCHER", cmake)
         self.assertIn("set(LM_GUI_ONLY_LAUNCHER", cmake)
         self.assertIn("set(LM_FCITX_LAUNCHER", cmake)
