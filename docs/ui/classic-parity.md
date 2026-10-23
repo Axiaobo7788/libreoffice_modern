@@ -74,6 +74,11 @@ centimetre ticks、tab/indent markers 或可解释 margin band。因此 runtime/
 不得把 parser 通过当成 ruler Feature 完成。受控图和封存报告位于 ignored
 `.local/human-ux-review-20261023-01/`；run 后继因截图 ownership 事故安全停止，没有继续交互。
 
+后继 private production 表格旅程 `20261023-132907-99a1af65a5` 使用 test-owned bus/XDG/profile/
+KWin/Wayland/EIS/Spectacle 且不启动 Fcitx；九张实际截图在插行、Undo/Redo 与重开各阶段都继续显示同一空白
+ruler band，无障碍描述为 `Writer ruler state unavailable`。这把问题限定为缺失初始 authoritative ruler state，
+不是标尺 QML 仅在某个 fixture 中不可见。
+
 ### Index Entry edit/delete and Citation preflight — PARKED（2026-10-22）
 
 官方 `.uno:IndexEntryDialog` 在 current index mark 上能打开 `IndexEntryDialog-edit`，安全 inspect/close 不改变

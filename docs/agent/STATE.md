@@ -73,13 +73,15 @@ DPR2 broad Design Lab 在补齐受控 fixture 与 dictionary 后 **186/187**、*
 `qmlWarnings=[]`，唯一失败为同一 Save As fingerprint；两次缺失 fixture/dictionary 的
 无效调用均提前终止并以 `REJECTED_RUNNER_CONFIGURATION` 保留，不计入 PASS。
 native Fcitx 本地 strong gate 按 Human 安全冻结 **NOT RUN**；没有连接宿主 Fcitx。
-exact-head hosted CI 待推送后闭环。该结论是 ordinary selected embedded PNG resize bounded v1，
+exact-head `5bb1e5a` hosted Static quality run `39905803618` **SUCCESS**。该结论是 ordinary selected embedded PNG resize bounded v1，
 不是 crop/rotation/aspect-lock/multi-selection/protected/linked image 或完整 image management。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** UX-05
 的 resize + layout/save/reopen 用户旅程现已 `OBSERVED`；Wrap false-negative warning 仍是独立 P2 / DEFERRED。
-下一最高价值可见 READY 继续是 UX-04：在真实 Classic product surface 中完成一次可发现的表格
-结构编辑旅程，再依观察结果修复可见断点；不转去扫描隐藏 UNO/LOK 能力。
+UX-04 又在 private production run `20261023-132907-99a1af65a5` 中从可见 Table 菜单完成
+Insert Rows Below → Save → Undo → Redo → Save → Close/Open；九张 PNG 与独立 ODF oracle 确认
+`2 → 3 → 2 → 3` 行和重开 3 行，故升级为 `OBSERVED`。截图同时再次证明 horizontal ruler 只有结构高度而无
+刻度/页边距；下一最高价值可见 READY 是闭合该已观察到的标尺断点，不转去扫描隐藏 UNO/LOK 能力。
 
 ## 最新产品 checkpoint — Classic visible workflow closure
 
@@ -132,7 +134,8 @@ KWin/Wayland socket、EIS input 和 private Spectacle。manifest 明确没有 Fc
 - UX-01 `OBSERVED`：生产启动与 New；旧开发标题形成 P2，已由 source `223630f` 修复并实际截图确认；
 - UX-02 `OBSERVED`：英文输入、选择、更正、Undo/Redo；
 - UX-03 `OBSERVED`：Liberation Sans、16 pt、Bold、Center 均从可见 toolbar 完成；
-- UX-04 `PARTIAL`：真实插入并填写 2×2 表格，但本轮尚未完成可发现的结构编辑；
+- UX-04 `OBSERVED`：从可见 Table > Insert > Insert Rows Below 完成插行，并通过 Save/Undo/Redo/
+  Close/Open 与 ODF 行数 oracle 验证结构持久化；
 - UX-05 `OBSERVED / P2`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、选图八手柄拖拽缩放、
   Save/Undo/Redo/Close/Open 均从可见生产界面完成；ODF 独立确认 geometry/history/body/anchor/
   embedded PNG。Wrap 已应用后仍显示“不确认完成”的保守 warning，继续作为 P2 / DEFERRED；
@@ -140,10 +143,10 @@ KWin/Wayland socket、EIS input 和 private Spectacle。manifest 明确没有 Fc
 - UX-07 `OBSERVED`：通过生产 Save/Open 对话框保存和重开，完成 oracle 不再误用 focus；
 - UX-08 `OBSERVED`：通过生产 PDF export/save 对话框导出，独立检查一页和目标正文。
 
-authoring/table、save、open/PDF、Find/Replace 和 image-layout 的 run IDs 依次为
+authoring、save、open/PDF、Find/Replace 和 image-layout 的 run IDs 依次为
 `20261023-095245-7ffee8d5f3`、`20261023-095934-eeefff23f3`、`20261023-101302-853a34e2f9`、
 `20261023-104422-c742ede787`、`20261023-103456-3d0caba01e`；resize 旅程为
-`20261023-121107-b383dcdab4`。完整截图、manifest、controlled ODT/PDF
+`20261023-121107-b383dcdab4`，表格结构旅程为 `20261023-132907-99a1af65a5`。完整截图、manifest、controlled ODT/PDF
 位于 `.local/human-ux-isolated-runs/`，未发布。详细步骤、边界与负证据见协议文档。
 
 ## 上一产品 checkpoint — Classic collapsed Sidebar rail

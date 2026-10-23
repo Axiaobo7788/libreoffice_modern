@@ -73,14 +73,14 @@ Reviewer 以连续普通用户旅程而非单个测试函数操作生产 Writer�
 | UX-01 | OBSERVED | 从生产启动页点击可见 New，建立空白 Writer；两条 Classic toolbar、collapsed Sidebar、ruler 区与页面可见。旧标题带 `Foundation & Design Lab`，source `223630f` 已改为 `LibreOffice Modern Writer` 并由 private production PNG 复验。 |
 | UX-02 | OBSERVED | 输入两段英文，真实选择、更正、Undo、Redo；屏幕正文与最终文档一致。 |
 | UX-03 | OBSERVED | 从 Formatting toolbar 将选区改为 Liberation Sans、16 pt、Bold，并通过可见段落入口居中；状态和正文有反馈。 |
-| UX-04 | PARTIAL | 通过可见 Insert Table 建立 2×2 表格并填写 Alpha/Beta/Gamma；没有在本轮完成一项表格结构编辑，故不宣称完整任务通过。 |
+| UX-04 | OBSERVED | 从生产 Writer 中可见的 Table > Insert > Insert Rows Below 完成一项结构编辑；第三行在画布中出现，随后通过可见 Save / Undo / Redo / File > Close / Open 闭环。ODF oracle 确认行数 `2 → 3 → 2 → 3`，重开仍为 3 行且原单元格文字保持。 |
 | UX-05 | OBSERVED / P2 | 通过可见 Image 入口插入受控 PNG，再从 Format 菜单设为 Wrap Before 与 Anchor to Paragraph。后继 private production journey 直接点选图片、观察八个手柄、拖动右下手柄，并通过可见 Save / Undo / Redo / File > Close / Open 完成保存重开。ODF 独立检查确认尺寸、history、正文、anchor 和 embedded PNG pixels。Wrap 已实际应用但 UI 仍给出“completion was not confirmed”的保守警告，此反馈问题保持 P2 / DEFERRED。 |
 | UX-06 | OBSERVED | 从真实 Standard toolbar Find and Replace 入口将 `workflow` 替换为 `journey`，看到完成反馈并保存；ODT 独立检查前者 0 次、后者 1 次。 |
 | UX-07 | OBSERVED | 保存到 run-owned ODT，再通过生产 Open 对话框重开；可见 Writer 页面和内容恢复。完成判断不使用焦点作为伪 oracle。 |
 | UX-08 | OBSERVED | 通过生产 PDF export 与文件对话框输出 PDF；独立检查为一页且包含 `Plain English editing journey.`。 |
 
-当前没有观察到 P0/P1。按普通用户影响排序的开放问题是：UX-04 缺少一次可发现的表格结构编辑闭环；
-图片 Wrap 已应用却显示无法确认的 P2 warning；horizontal ruler 区仍没有可见 ticks/markers；1280 px 下两条
+当前没有观察到 P0/P1。按普通用户影响排序的开放问题是：horizontal ruler 区仍没有可见 ticks/markers；
+图片 Wrap 已应用却显示无法确认的 P2 warning；1280 px 下两条
 toolbar 依赖水平滚动而没有明显 overflow affordance；Format > Image 的 Wrap/Anchor 需要在很长的菜单内滚动。
 这些发现是后续 GUI-first 调度输入，不因后台已有命令或单测而自动视为完成。
 
@@ -88,7 +88,8 @@ authoring evidence 为 `.local/human-ux-isolated-runs/20261023-095245-7ffee8d5f3
 `20261023-095934-eeefff23f3`；首次 open/PDF 为 `20261023-101302-853a34e2f9`；Find/Replace 为
 `20261023-104422-c742ede787`，其前一轮 open/PDF 为 `20261023-102532-275bc260da`；图片旅程为
 `20261023-103456-3d0caba01e`；selected-image resize 旅程为
-`.local/human-ux-image-resize-journey-runs/20261023-121107-b383dcdab4`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
+`.local/human-ux-image-resize-journey-runs/20261023-121107-b383dcdab4`；表格结构旅程为
+`.local/human-ux-table-journey-runs/20261023-132907-99a1af65a5`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
 本机可追溯证据，不冒充 clone 中可恢复的发布材料。
 
 ## 当前工具能力审计（2026-10-23）
