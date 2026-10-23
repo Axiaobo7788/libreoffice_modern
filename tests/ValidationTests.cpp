@@ -1042,12 +1042,13 @@ private slots:
     screenshot("scale-models");
     const auto originalCommands = commands->rowCount();
     const auto originalShortcuts = commands->shortcutCount();
-    // Existing 20, plus the verified Classic Go to Page, Hyperlink,
-    // Formatting Marks, manual Line Break, Column Break, No-break Space,
-    // Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto Spellcheck,
-    // Spelling and Grammar, and Thesaurus entries.
-    QCOMPARE(originalShortcuts, 32);
+    // Existing 20, plus the verified Classic Go to Page, Find and Replace,
+    // Hyperlink, Formatting Marks, manual Line Break, Column Break, No-break
+    // Space, Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto
+    // Spellcheck, Spelling and Grammar, and Thesaurus entries.
+    QCOMPARE(originalShortcuts, 33);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
+    QCOMPARE(commands->get("edit.findReplace")->shortcut, QString("Ctrl+H"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
              QString("Ctrl+K"));
     QCOMPARE(commands->get("view.formattingMarks")->shortcut,
