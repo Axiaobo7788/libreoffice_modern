@@ -90,6 +90,9 @@ Fcitx 环境与 D-Bus service owner PID。任意不匹配均在 mutation 前 fai
 仍在 private offscreen/software 环境快速执行，不连接任何 Fcitx daemon。
 launcher 还会解析 owned process group 的 Unix socket peer；测试子进程连接 host runtime path
 或非本次 private daemon 的 `/bus/fcitx5` endpoint 时立即失败。
+所有 launcher 直接拥有的进程以及 Shared Core Smoke 的 nested Qt Test 还使用 Linux parent-death signal；
+即使 CTest 先强杀 Python launcher，private bus、monitor 和测试子进程也不会成为 orphan。正常完成、失败、
+timeout 与 SIGTERM 仍走精确 PID/start-time/process-group cleanup；这不改变“不以 host desktop 为 fixture”的边界。
 host service/PID/current IM 前后相同只表示持久观测未变，不能证明运行期间零干扰。
 2026-10-22 Human concurrent use 已复现 host 输入干扰；在 Human 用新的有界诊断重新确认前，
 `HOST ZERO INTERFERENCE` 保持 **NOT VERIFIED / HUMAN REPRODUCED FAILURE**。

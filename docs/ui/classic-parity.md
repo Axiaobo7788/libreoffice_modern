@@ -8,7 +8,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
-| Sidebar | Optional Properties/Styles/Gallery/Navigator decks | Three verified actions; other decks/heading navigation fixtures |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, scrollable toolbars, optional drawer | Adaptation preserves hierarchy; does not reproduce every VCL pixel |
@@ -35,6 +35,24 @@ exact registered CTest **34/35**，唯一失败为已登记 Save As
 picker；DPR1 完整 **185/186** 同一失败，DPR2 正确环境且只排除该项为 **185/185**、801 captures、
 `qmlWarnings=[]`。raw pixel equality 仍不作为跨 toolkit 验收，Reviewer/Human visual acceptance 为
 **REVIEW_PENDING**。
+
+### Collapsed Sidebar rail（2026-10-23）
+
+source `b8c0034dff882537bc677f2a7b721a13138c1157` 从官方 25.8.3.2
+`officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu` 提取默认 deck order/title，并从同 runtime 的
+Colibre light/dark zip 固定十个 Sidebar SVG identity/hash。desktop Classic 在 collapsed/expanded 两种状态都
+保留 60 logical px rail；Properties、Styles、Manage Changes 复用现有真实 panel deck，mouse、Space 与
+Escape 可打开/折叠，焦点和 Accessible state 可观察。Gallery、Navigator、Page、Style Inspector、
+Accessibility Check、Find 与 Sidebar settings 没有足够真实功能契约，因此仍 disabled 并明确标记
+not implemented。phone/tablet 与 Modern/MD3 layout 不消费该 Classic rail。
+
+exact-source targeted **3/3**、资源 generator/hash **4/4**、Shared Core Smoke **11/11**。相同产品实现的
+完整 Design Lab **186/187**，唯一失败为独立长期 PARKED 的 Save As picker；两条既有
+`DelegateModel::cancel` 与 cleanup warning 继续保留。实际截图显示 collapsed canvas 1220 px，Styles
+expanded 时 panel 260 px + rail 60 px、canvas 960 px。该结果只闭合 rail 的结构/身份/基本交互；完整
+Sidebar deck 功能、vertical ruler、horizontal ruler、跨 toolkit pixel fidelity 与 Reviewer/Human 视觉验收仍
+**PARTIAL / REVIEW_PENDING**。下一 READY 是独立 horizontal ruler / canvas geometry 切片，不以 rail 的
+固定宽度推断文档 zoom。
 
 ### Index Entry edit/delete and Citation preflight — PARKED（2026-10-22）
 

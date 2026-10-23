@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-22**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
 
 ## 仓库与架构
 
@@ -12,7 +12,7 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `d75d80fca532e5e12e5355f89f89703309327b26` |
+| origin/main | `b2e195b073a0e72d84d2068bafd851ab95b18d00` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -20,7 +20,31 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic production shell 结构收敛
+## 最新产品 checkpoint — Classic collapsed Sidebar rail
+
+最新验证应用 source：`b8c0034dff882537bc677f2a7b721a13138c1157`。普通 desktop Classic Writer
+现在始终保留 **60 logical px** 的折叠 Sidebar rail；顺序、标题与 light/dark 图标来自固定
+LibreOffice 25.8.3.2 `Sidebar.xcu` 和 Colibre 包。Properties、Styles、Manage Changes 三个已有真实
+deck 可由 mouse / Space 打开，再次激活或 Escape 折叠；其余官方 deck 和 Sidebar settings 仍明确
+disabled / not implemented，不把静态入口宣称成功能。rail 在 expanded Sidebar 右侧保持位置，画布从
+1220 缩到 960 logical px；phone/tablet 与非 Classic layout 不显示该 desktop rail。Accessible name、
+disabled description、focus border 与中英 catalogue 均接入现有 Qt i18n / A11y 路径。
+
+exact-source targeted Sidebar **3/3**，官方资源/hash unit **4/4**，Shared Core Smoke **11/11**；后者记录于
+`.local/core-smoke-sidebar-b8c0034/report.json`，`workingPatchSha256` 为空补丁哈希。相同产品实现的完整
+Design Lab **186 passed / 1 known failure**；唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As
+post-Ready `selectedFile`，另保留两条既有 `DelegateModel::cancel` 与 cleanup 9-item warning。首次完整调用
+遗漏 `LM_LO_RUNTIME` 的失败和中止时暴露的 launcher orphan 均保留为负证据；后者已由下方安全维护闭合。
+最新两次 private offscreen run 都没有启动/发现 Fcitx、没有连接宿主 runtime socket，owned root 与所有
+owned PID 已回收。截图 `classic-sidebar-collapsed.png` / `classic-sidebar-styles-open.png` 为实际本轮输出；
+完整 Classic 主观视觉与固定 Reviewer/Human acceptance 继续 **REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** collapsed
+Sidebar rail 的 0→70 结构切片已退出；下一 machine-actionable READY 是独立核实并实现官方 Writer 的
+horizontal ruler 与 canvas geometry 最小切片。vertical ruler、完整 deck 功能、完整视觉/行为与 Human
+acceptance 继续分别取证，不能用 rail PASS 扩大为完整 Sidebar 或 Classic 完成。
+
+## 上一产品 checkpoint — Classic production shell 结构收敛
 
 最新验证应用 source：`c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2`。普通 Classic Writer 现在默认从
 官方 menubar、Standard toolbar、Formatting toolbar 开始，不再让品牌/快捷按钮栏、原型文档标签和
@@ -49,14 +73,12 @@ Index Entry 后继调查得到两个明确 blocker：`.uno:IndexEntryDialog` 只
 LOK 不暴露 target identity，且两种非受支持 modal event 调度都触发 SIGSEGV；
 `.uno:InsertAuthoritiesEntry` 可安全 toggle 打开/关闭 `BibliographyEntryDialog`，却只提供 raw window
 identity/bitmap surface，没有语义 control/record identity 或 typed citation API。两项均 **PARKED**，不得用
-可见文本、像素坐标、Tab 顺序或个人 bibliography profile 猜 target。**当前 Active Milestone：Classic UI
-structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一 machine-actionable READY 是依据官方
-Sidebar source 与已归一化的 `-30.8` logical-pixel center offset，调查并实现默认折叠 icon strip 的最小
-Classic 结构；ruler 与 canvas allocation 继续分开取证，不改变文档 zoom 或语义。
+可见文本、像素坐标、Tab 顺序或个人 bibliography profile 猜 target。两项保持 **PARKED**；当前 Active
+Milestone 与 READY 以上方最新 Sidebar checkpoint 为准。
 
 ## 最近安全维护 — Fcitx host 干扰与 private offscreen 边界
 
-**PRIVATE OFFSCREEN HARNESS VERIFIED / QT GUI RETEST NOT RUN / HUMAN CONCURRENT HOST INPUT
+**PRIVATE OFFSCREEN HARNESS VERIFIED / PRIVATE QT GUI RETEST VERIFIED / HUMAN CONCURRENT HOST INPUT
 FAILED AND NOT RETESTED。** 2026-10-22 Human 在完整 Design Lab offscreen suite 执行期间报告宿主
 Fcitx 持续被抢占；该 run 已立即终止，未完成门禁不能计作 PASS。重新审计确认此前只隔离了 Wayland
 注册项，`design-lab`、formatting、logic、render、synthetic IME 等 QGui suite 仍直接继承宿主
@@ -70,12 +92,22 @@ owner 或 child 连接 host-runtime/foreign Fcitx socket 都会失败。十个�
 Design Lab/validation 脚本、Shared Core Smoke 与 validation planner 已转入 owned launcher；marker-only
 smoke 也会 fail closed。实际非 Qt isolation probe **PASS**：manifest bus PID/start/config、private socket、
 owned paths、Fcitx absence 与 cleanup 全部通过，compositor/Fcitx 均为 null；生成 CTest 中直接
-`QT_QPA_PLATFORM=offscreen` 注册数为 **0**。launcher unit **10/10**、planner **14/14**、handoff
+`QT_QPA_PLATFORM=offscreen` 注册数为 **0**。初始 launcher unit **10/10**、planner **14/14**、handoff
 **76/76**、publisher **9/9**、privacy **233/233**、静态 recovery VERIFIED。
 
-为保护 Human 正在使用的桌面，本 checkpoint 没有启动任何 Qt GUI/LOKit/native Fcitx case；实际 Qt
-offscreen、Wayland 与 native Fcitx integration 均 **NOT RUN**。此前 source `7dc729c` 的 private native
-Fcitx 功能证据继续保留，但不能覆盖本次 Human failure。`HOST ZERO INTERFERENCE` 继续
+后继验证中，第一次完整 suite 因漏传 runtime 出现预期配置失败；手动中止又发现 CTest 可先杀死 launcher，
+使独立 session 的 child/private bus/monitor 暂时 orphan。精确 owned PID 已停止且临时根已删除；负证据没有
+被后续 PASS 覆盖。source `b2e195b073a0e72d84d2068bafd851ab95b18d00` 将 private bus 改成前台 owned
+child，并用 `setpriv --pdeathsig SIGKILL` 给 launcher 的 bus、monitor、compositor、Fcitx 与 test child 加
+内核级 parent-death 约束；SIGKILL launcher 回归证明三个 offscreen child 均不会 orphan。source `b0b36fb`
+又给 Shared Core Smoke 的 nested Qt Test 加同样约束。launcher unit 现 **11/11**，registered
+offscreen-isolation-safety **1/1**，exact `b2e195b` Static quality **SUCCESS**。
+
+修复后实际 Qt Sidebar targeted **3/3**、manifest-bound 完整 Design Lab **186/187**（唯一既有 Save As）、
+exact-source Shared Core Smoke **11/11** 均通过 private offscreen wrapper；每个 result 都记录 compositor/Fcitx
+为 null、private bus 无 Fcitx、host bus `NOT OBSERVED`、owned root removed、所有 owned process false、
+未使用 broad cleanup。此前 source `7dc729c` 的 private native Fcitx 功能证据继续保留，但本次没有重新运行
+native Fcitx 或 Human concurrent diagnostic。`HOST ZERO INTERFERENCE` 继续
 **NOT VERIFIED / HUMAN REPRODUCED FAILURE**；只有 Human 明确选择的后续并发诊断才能改变该状态。
 
 ## 上一产品 checkpoint — selected-text Index Entry bounded v1

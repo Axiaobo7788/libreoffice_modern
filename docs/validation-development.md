@@ -228,6 +228,10 @@ proof check: missing proof, a marker alone, a foreign runtime/bus/PID, the wrong
 a skipped native case causes refusal before `SetCurrentIM`. Cleanup checks PID, start time, UID,
 executable and run-specific command identity and never uses broad process matching. If the harness
 cannot start, the affected gate is INFRA / NOT RUN and MUST NOT fall back to the host desktop.
+Each direct owned process is also launched with a Linux parent-death signal, and the private bus
+runs in the foreground as an owned child. Shared Core Smoke applies the same boundary to its nested
+Qt Test processes. This closes the CTest-interrupt case where the Python launcher can be killed
+before `finally` executes; ordinary cleanup still uses the recorded process identity and group.
 
 The earlier host-before/after comparison is retained only as **HOST FINAL OBSERVATION UNCHANGED**.
 Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference and invalidated the
