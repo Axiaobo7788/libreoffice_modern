@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-22**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
 
 ## 仓库与架构
 
@@ -19,6 +19,14 @@ Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状�
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 2026-10-23 产品调度修正 — GUI / workflow first
+
+Human 明确要求后续自治不要把“接更多 LOK/UNO 能力”本身当成进度。**当前可见 GUI 与普通用户工作流定义需求，Core/UNO/LOK 只定义实现手段。** 自治候选必须先指出官方 Classic 中已经可见的入口或 Active Milestone 中明确的用户工作流；仅因为某个命令、handler 或 patch 容易接通，不足以成为 `READY`。
+
+已登记的 public LOK blocker 不因发现 ElyOffice 一类 patched-LOK 路线而自动恢复。只有当某个**当前可见/主工作流 blocker** 已确认由 public LOK 单点造成、LibreOffice Core 已拥有正确语义，并且最小版本绑定 patch 可以只暴露现有行为/状态时，才允许按既有风险规则提出 LOK/Core 扩展；不得建立 API-completeness 工作流、批量扫描 UNO，或为了扩大后端能力面挤占独立的可见 `READY` 工作。
+
+当前 Active Milestone 与下一项 `READY` **不因此改变**：继续完成 Classic production surface，优先处理用户已经看得见的结构与交互断点；现阶段仍是默认折叠 Sidebar icon strip 的最小 Classic 结构调查/实现。文档治理变更本身不是新的产品 Milestone。
 
 ## 最新产品 checkpoint — Classic production shell 结构收敛
 
