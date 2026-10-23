@@ -6,6 +6,8 @@
 不是要求所有并行工作按同一顺序开发，也不是自治调度的全局停止条件。Qt main
 已正式接入；Human 视觉/发行门禁只阻塞相应验收，不阻止 main 的正常产品开发。
 
+**本路线图由可见产品面和用户工作流驱动。** 官方 Classic 中已经暴露但禁用、断裂或仅部分闭合的普通入口，优先于隐藏的 Core/UNO/LOK 能力。UNO/LOK 能力清单不得自行生成新节点；它们只能作为既有节点的实现证据或 blocker 解法。即使某项 LibreOffice 能力可以通过新增 LOK patch 暴露，也只有在它解除当前 GUI/主工作流 blocker 时才进入候选调查，不能以 API completeness 代替产品完成度。
+
 ```mermaid
 flowchart TD
     Qt["DONE: Qt 根目录构建与迁移验证"]
