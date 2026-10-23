@@ -6,11 +6,15 @@ from __future__ import annotations
 import importlib.util
 import contextlib
 import io
+import json
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -165,6 +169,79 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         )
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("manifest or token is absent", completed.stderr)
+
+    def test_launcher_sigkill_cannot_orphan_owned_children(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary) / "runs"
+            process = subprocess.Popen(
+                [
+                    sys.executable, str(SCRIPT), "--owned-base", str(base),
+                    "--offscreen", "--timeout", "30", "--", "/bin/sleep", "30",
+                ],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            owned: list[tuple[int, int, str]] = []
+            owned_root: Path | None = None
+            try:
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    manifests = list(base.glob("*/isolation-manifest.json"))
+                    children_file = Path(
+                        f"/proc/{process.pid}/task/{process.pid}/children"
+                    )
+                    if manifests and children_file.exists():
+                        child_pids = [
+                            int(value) for value in
+                            children_file.read_text(encoding="utf-8").split()
+                        ]
+                        try:
+                            identities = [
+                                (
+                                    pid, launcher.process_start_ticks(pid),
+                                    launcher.process_executable(pid),
+                                )
+                                for pid in child_pids
+                            ]
+                        except (FileNotFoundError, ProcessLookupError):
+                            time.sleep(0.05)
+                            continue
+                        if {item[2] for item in identities} >= {
+                            "dbus-daemon", "dbus-monitor", "sleep",
+                        }:
+                            owned = identities
+                            manifest = json.loads(
+                                manifests[0].read_text(encoding="utf-8")
+                            )
+                            owned_root = Path(manifest["ownedRoot"])
+                            break
+                    time.sleep(0.05)
+                self.assertTrue(owned, "launcher did not start its owned children")
+                process.kill()
+                process.wait(timeout=3)
+                deadline = time.monotonic() + 3
+                while (any(Path(f"/proc/{pid}").exists() for pid, _, _ in owned)
+                       and time.monotonic() < deadline):
+                    time.sleep(0.05)
+                self.assertFalse(
+                    [pid for pid, _, _ in owned if Path(f"/proc/{pid}").exists()],
+                    "owned children survived launcher SIGKILL",
+                )
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=3)
+                if process.stdout:
+                    process.stdout.close()
+                for pid, ticks, executable in owned:
+                    if launcher.process_identity_matches(pid, ticks, executable):
+                        os.kill(pid, signal.SIGKILL)
+                if owned_root and owned_root.exists():
+                    self.assertEqual(owned_root.parent, Path("/tmp"))
+                    self.assertTrue(
+                        owned_root.name.startswith(f"lm-gui-{os.getuid()}-")
+                    )
+                    self.assertEqual(owned_root.stat().st_uid, os.getuid())
+                    shutil.rmtree(owned_root)
 
     def test_ctest_registration_splits_gui_and_native_modes(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")

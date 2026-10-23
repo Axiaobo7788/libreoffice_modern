@@ -78,6 +78,27 @@ def process_executable(pid: int) -> str:
         return Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip()
 
 
+def owned_command(command: Sequence[str]) -> list[str]:
+    """Make a direct child die even when the launcher itself is SIGKILLed."""
+    return ["setpriv", "--pdeathsig", "SIGKILL", *command]
+
+
+def wait_for_owned_exec(process: subprocess.Popen[Any], timeout: float = 2.0) -> str:
+    """Wait until setpriv has exec'd the intended owned process."""
+    deadline = time.monotonic() + timeout
+    executable = process_executable(process.pid)
+    while executable == "setpriv" and time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"owned process exited before exec with {process.returncode}"
+            )
+        time.sleep(0.01)
+        executable = process_executable(process.pid)
+    if executable == "setpriv":
+        raise RuntimeError("timed out waiting for owned process exec")
+    return executable
+
+
 def process_environment(pid: int) -> dict[str, str]:
     result: dict[str, str] = {}
     for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
@@ -269,7 +290,9 @@ def wait_for(predicate, processes: list[subprocess.Popen[Any]], timeout: float, 
     raise RuntimeError(f"timed out waiting for {label}")
 
 
-def create_bus(environment: dict[str, str], runtime: Path) -> tuple[str, int]:
+def create_bus(
+    environment: dict[str, str], runtime: Path,
+) -> tuple[str, subprocess.Popen[Any], str]:
     encoded_socket = urllib.parse.quote(str(runtime / "bus"), safe="/")
     address = f"unix:path={encoded_socket}"
     config = runtime / "session-bus.conf"
@@ -289,15 +312,28 @@ def create_bus(environment: dict[str, str], runtime: Path) -> tuple[str, int]:
 </busconfig>
 """, encoding="utf-8",
     )
-    completed = subprocess.run(
-        ["dbus-daemon", f"--config-file={config}", "--fork",
-         "--print-address=1", "--print-pid=1", "--nopidfile", "--nosyslog"],
-        env=environment, text=True, capture_output=True, check=True,
+    bus_log = (runtime / "dbus.log").open("wb")
+    process = subprocess.Popen(
+        owned_command([
+            "dbus-daemon", f"--config-file={config}", "--nofork",
+            "--print-address=1", "--nopidfile", "--nosyslog",
+        ]),
+        env=environment, text=True, stdout=subprocess.PIPE, stderr=bus_log,
+        start_new_session=True,
     )
-    lines = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
-    if len(lines) != 2 or not lines[0].lower().startswith(address.lower()):
-        raise RuntimeError(f"unexpected dbus-daemon identity output: {lines!r}")
-    return lines[0], int(lines[1])
+    executable = wait_for_owned_exec(process)
+    assert process.stdout is not None
+    reported_address = process.stdout.readline().strip()
+    process.stdout.close()
+    if not reported_address.lower().startswith(address.lower()):
+        terminate_owned_group(
+            process, process_start_ticks(process.pid), executable,
+            required_command_token=f"--config-file={config}",
+        )
+        raise RuntimeError(
+            f"unexpected dbus-daemon identity output: {reported_address!r}"
+        )
+    return reported_address, process, executable
 
 
 def write_fcitx_profile(config_home: Path) -> None:
@@ -528,16 +564,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         host_environment, root, runtime, config, data, cache, home, profile,
         evidence, args.mode,
     )
+    bus: subprocess.Popen[Any] | None = None
     bus_pid, bus_start_ticks = -1, 0
+    bus_executable = "dbus-daemon"
     bus_monitor: subprocess.Popen[Any] | None = None
     bus_monitor_start_ticks = 0
+    bus_monitor_executable = "dbus-monitor"
     bus_monitor_log_path = evidence_root / "fcitx-bus-monitor.log"
     compositor: subprocess.Popen[Any] | None = None
     compositor_start_ticks = 0
+    compositor_executable = "kwin_wayland"
     fcitx: subprocess.Popen[Any] | None = None
     fcitx_pid, fcitx_start_ticks = -1, 0
+    fcitx_executable = "fcitx5"
     child: subprocess.Popen[Any] | None = None
     child_start_ticks = 0
+    child_executable = Path(args.command[0]).name
     result, failure = 125, ""
     socket_name = f"lm-gui-{run_id[-10:]}"
     wayland_socket = runtime / socket_name
@@ -559,7 +601,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         previous_signal_handlers[signum] = signal.getsignal(signum)
         signal.signal(signum, request_cleanup)
     try:
-        address, bus_pid = create_bus(environment, runtime)
+        address, bus, bus_executable = create_bus(environment, runtime)
+        bus_pid = bus.pid
         bus_start_ticks = process_start_ticks(bus_pid)
         environment["DBUS_SESSION_BUS_ADDRESS"] = address
         needs_compositor = args.mode != "offscreen"
@@ -570,15 +613,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.with_fcitx:
             bus_monitor_log = bus_monitor_log_path.open("wb")
             bus_monitor = subprocess.Popen(
-                [
+                owned_command([
                     "dbus-monitor", "--session",
                     "type='signal',sender='org.freedesktop.DBus',"
                     "interface='org.freedesktop.DBus',member='NameOwnerChanged',"
                     "arg0='org.fcitx.Fcitx5'",
-                ],
+                ]),
                 env=environment, stdout=bus_monitor_log,
                 stderr=subprocess.STDOUT, start_new_session=True,
             )
+            bus_monitor_executable = wait_for_owned_exec(bus_monitor)
             bus_monitor_start_ticks = process_start_ticks(bus_monitor.pid)
             time.sleep(0.1)
             if bus_monitor.poll() is not None:
@@ -587,12 +631,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if needs_compositor:
             kwin_log = (evidence_root / "kwin.log").open("wb")
             compositor = subprocess.Popen(
-                ["kwin_wayland", "--virtual", "--socket", socket_name,
-                 "--width", "1280", "--height", "900", "--no-lockscreen",
-                 "--no-global-shortcuts", "--no-kactivities"],
+                owned_command([
+                    "kwin_wayland", "--virtual", "--socket", socket_name,
+                    "--width", "1280", "--height", "900", "--no-lockscreen",
+                    "--no-global-shortcuts", "--no-kactivities",
+                ]),
                 env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
+            compositor_executable = wait_for_owned_exec(compositor)
             compositor_start_ticks = process_start_ticks(compositor.pid)
             wait_for(
                 lambda: wayland_socket.exists()
@@ -610,9 +657,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.with_fcitx:
             fcitx_log = (evidence_root / "fcitx.log").open("wb")
             fcitx = subprocess.Popen(
-                fcitx_command(), env=environment, stdout=fcitx_log,
+                owned_command(fcitx_command()), env=environment, stdout=fcitx_log,
                 stderr=subprocess.STDOUT, start_new_session=True,
             )
+            fcitx_executable = wait_for_owned_exec(fcitx)
             fcitx_start_ticks = process_start_ticks(fcitx.pid)
             wait_for(
                 lambda: run_gdbus(
@@ -670,11 +718,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         child_log = (evidence_root / "child.log").open("wb")
         child = subprocess.Popen(
-            args.command, env=environment, stdout=child_log,
+            owned_command(args.command), env=environment, stdout=child_log,
             stderr=subprocess.STDOUT, start_new_session=True,
         )
         child_start_ticks = process_start_ticks(child.pid)
-        child_executable = process_executable(child.pid)
+        child_executable = wait_for_owned_exec(child)
 
         def merge_socket_paths(label: str, values: list[str]) -> None:
             socket_inventory[label] = sorted(
@@ -797,28 +845,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             if bus_monitor and bus_monitor.poll() is None:
                 terminate_owned_group(
-                    bus_monitor, bus_monitor_start_ticks, "dbus-monitor"
+                    bus_monitor, bus_monitor_start_ticks, bus_monitor_executable
                 )
         except Exception as error:
             cleanup_errors.append(f"bus-monitor: {error}")
         try:
             if fcitx and fcitx.poll() is None:
-                terminate_owned_group(fcitx, fcitx_start_ticks, "fcitx5")
+                terminate_owned_group(
+                    fcitx, fcitx_start_ticks, fcitx_executable
+                )
         except Exception as error:
             cleanup_errors.append(f"fcitx: {error}")
         try:
             if compositor and compositor.poll() is None:
                 terminate_owned_group(
-                    compositor, compositor_start_ticks, "kwin_wayland",
+                    compositor, compositor_start_ticks, compositor_executable,
                     required_command_token=socket_name,
                 )
         except Exception as error:
             cleanup_errors.append(f"compositor: {error}")
         try:
-            if bus_pid > 1:
-                terminate_owned_pid(
-                    bus_pid, bus_start_ticks, "dbus-daemon",
-                    f"--config-file={runtime / 'session-bus.conf'}",
+            if bus and bus.poll() is None:
+                terminate_owned_group(
+                    bus, bus_start_ticks, bus_executable,
+                    required_command_token=(
+                        f"--config-file={runtime / 'session-bus.conf'}"
+                    ),
                 )
         except Exception as error:
             cleanup_errors.append(f"dbus: {error}")
@@ -861,17 +913,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 child.pid, child_start_ticks, child_executable
             )),
             "fcitxBusMonitor": bool(bus_monitor and process_identity_matches(
-                bus_monitor.pid, bus_monitor_start_ticks, "dbus-monitor"
+                bus_monitor.pid, bus_monitor_start_ticks, bus_monitor_executable
             )),
             "fcitx": bool(fcitx and process_identity_matches(
-                fcitx.pid, fcitx_start_ticks, "fcitx5"
+                fcitx.pid, fcitx_start_ticks, fcitx_executable
             )),
             "compositor": bool(compositor and process_identity_matches(
-                compositor.pid, compositor_start_ticks, "kwin_wayland",
+                compositor.pid, compositor_start_ticks, compositor_executable,
                 required_command_token=socket_name,
             )),
-            "dbus": bool(bus_pid > 1 and process_identity_matches(
-                bus_pid, bus_start_ticks, "dbus-daemon",
+            "dbus": bool(bus and process_identity_matches(
+                bus.pid, bus_start_ticks, bus_executable,
                 required_command_token=f"--config-file={runtime / 'session-bus.conf'}",
             )),
         }
