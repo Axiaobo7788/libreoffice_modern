@@ -25,30 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — official View > Styles entry bounded v1
+## 最新产品 checkpoint — official View > Sidebar toggle bounded v1
 
-最新验证应用 source：`9e555611e9b1d12a7c50158feaf8b0d622fdc0c9`；测试桩后继为
-`97cc6e98c9e7af5d5d77a24a1a3ec981949b81f9`，两者之间仅修改 `tests/DesignLabTests.cpp`。
-官方 Writer 25.8.3.2 的 `View > Styles`（`.uno:ViewSidebarStyles`）现从原菜单位置直接打开既有真实
-Styles deck，并选中同一 Sidebar rail 条目。mouse/Return、Accessible name、真实 paragraph-style list
-可见性以及 document epoch/dirty 不变均由生产 QML 验证；没有新增 generic UNO dispatch、fixture 状态或
-第二套 style catalogue。`.uno:Sidebar` 的整栏 toggle 语义仍是独立未实现入口。
+最新验证应用 source：`0c24f4eb1f0bb0cf25e9cf64928a195b68122c62`；测试 source 为同一提交。官方 Writer
+25.8.3.2 的 `View > Sidebar`（`.uno:Sidebar`）现从原菜单位置切换 desktop Sidebar 的 expanded
+状态；它保留当前 deck，与 `View > Styles` / `View > Navigator` 的 deck 直达语义分离。菜单 checked
+状态来自当前真实 panel visibility，mouse/Return、菜单焦点恢复、Accessible checkable/checked、
+当前 Navigator deck 保留、canvas `1220 ↔ 960` logical px allocation 以及 document epoch/dirty 不变均由
+生产 QML 验证。phone/tablet 没有 desktop rail/panel，入口保持 disabled；没有发送 guessed UNO 或创建
+第二套 Sidebar 状态。
 
-targeted **4/4**，Styles + collapsed rail + paragraph style + Navigator 相邻路径 **7/7**。应用源码上的
-registered CTest 为 **34/35 suites**；唯一 suite failure 是 Design Lab。该首次完整 Design Lab 保留了
-两个 narrow→wide 菜单重建等待缺失和既有 Save As 失败（**188 passed / 3 failed**）。测试桩后继只增加
-严格的 wide-menu 可见等待；随后完整 DPR1/DPR2 各 **190/191**、各 813 captures、`qmlWarnings=[]`，
-唯一失败恢复为已登记 Qt Quick Save As post-Ready `selectedFile` fingerprint。native Fcitx **NOT RUN**；
-所有 GUI 证据均来自 test-owned bus/XDG/HOME/profile，未捕获或控制宿主活动窗口。最新验证记录：
-`.local/classic-styles-menu/exact-97cc6e9/verification.json`（SHA256
-`40b71e4a73f8baad977738a0791dba7647e1b3d331d3f21fcc69605a57c26b00`）。
+首次 mouse 定向运行因测试没有把虚拟列表中的 Sidebar 行滚进 viewport，实际点击未打开 panel；该负证据
+保留在 `.local/classic-sidebar-toggle/targeted-*`。测试随后按目标 index 定位，并继续要求真实 mouse
+activation。最终 targeted **4/4**，Styles + collapsed rail + Navigator 相邻路径 **8/8**；完整
+Design Lab **192/193**、819 captures、`qmlWarnings=[]`，唯一失败仍为已登记 Qt Quick Save As
+post-Ready `selectedFile` fingerprint；compiled production smoke **PASS**。DPR2 代表路径 **4/4**、
+6 captures、`qmlWarnings=[]`。全部 GUI 证据来自 test-owned offscreen bus/XDG/HOME/profile，没有
+compositor、Fcitx、宿主 bus、宿主活动窗口捕获或控制；native Fcitx **NOT RUN**。主要证据位于
+`.local/classic-sidebar-toggle/final-targeted-evidence/`、`adjacent-evidence/`、`dpr2-evidence/`
+及 `.local/design-lab/`。
+最新验证记录：`.local/classic-sidebar-toggle/exact-0c24f4e/verification.json`（SHA256
+`f5cb21fb23bd42bdb5969543ae07f5854a04c4189df7918a3a447f1f7473b8a5`）。
 
-本 Feature 只闭合官方菜单到既有 deck 的可发现入口；完整 Styles manager、每个 style family、窄屏 drawer
-parity 与 Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
+实际 PNG 审查同时确认 expanded panel 仍显示 `SIDEBAR · REFERENCE`、重复 deck 按钮和实现说明文字；
+这些是明显 prototype chrome，不属于完整官方 Sidebar。完整 deck header/toolbar、所有 deck 功能、窄屏
+drawer parity 与 Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一可见 READY 是把官方 `View > Sidebar` 与 deck 直达动作分开，实现保留当前 deck 的 desktop toggle、
-checked/A11y/focus 与 canvas allocation；不得把它实现成 Styles 的别名，也不得扩展到缺乏真实契约的 deck。
+下一可见 READY 是依据 25.8.3.2 官方 Sidebar title/deck 结构，移除生产 expanded panel 的 prototype
+`REFERENCE` chrome 和重复 deck selector，同时保留现有 rail、真实 deck 与功能边界；证据不足的官方
+toolbar/close/menu 行为不猜测。该项完成后继续按可见 Classic 表面重排，不扫描隐藏 UNO/LOK 能力。
 
 ## 上一产品 checkpoint — Navigator page / bookmark bounded v1
 
