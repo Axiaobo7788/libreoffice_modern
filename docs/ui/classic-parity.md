@@ -12,7 +12,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
-| Responsiveness | Menu collapse, fixed-end toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; overflow popup chrome/size and every VCL pixel are not yet identical |
+| Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
 `command-coverage.csv` remains the authority for real functionality. `official-command-inventory.csv` is a source/layout occurrence ledger with implementation status, attributes and source file, not a competing command registry. Human review is required before the candidate becomes the accepted visual baseline. Complete English/Chinese translation, native platform skin, Writer dialogs and Legacy Compatibility remain future work.
 
@@ -82,9 +82,20 @@ dispatch 与 official source data 不变。mouse、Return、Escape focus restore
 
 修复后 targeted **4/4**、相邻实际 formatting paths **10/10**、Shared Core Smoke **11/11**。
 registered strong gate **34/35**、exact DPR1/DPR2 各 **187/188** 和 **809 captures**，唯一失败均为
-既有 Save As picker；两份 report `qmlWarnings=[]`。当前通用 reference popup 的尺寸/title chrome 仍比
-官方 ToolBox menu 更重，是下一项可见 bounded READY；完整 Classic/Writer 与 Human/Reviewer acceptance
-继续 **PARTIAL / REVIEW_PENDING**。
+既有 Save As picker；两份 report `qmlWarnings=[]`。
+
+后继 source `a652c3f752854ac183b90c774d4f326d92bc3271` 将 overflow 单独呈现为 280 px 上限、按实际
+command/separator rows 计算高度的锚定 popup，并隐藏通用菜单的 title、Back/Close 与 fixture footer。
+Formatting 中四个短标签通过既有 Registry label 暴露完整 Accessible name。production black-box journey
+从真实 Standard overflow 打开 Comment dialog，又从 Formatting overflow 应用 paragraph spacing 并 Undo；
+首轮 journey 因 A11y 只有模糊 `Increase/Decrease` 判为失败，修复后的六步、六截图连续旅程为
+`OBSERVED`。registered gate 首轮还暴露 Insert menu 滚动到底后 Caption 行只显示 29/34 px；测试改为
+按目标 index 定位，仍要求整行可见和真实 mouse activation，定向 **3/3**。最终 exact-source DPR1/DPR2
+均为 **187/188**、各 **809 captures**、零 QML warning，唯一失败回到既有 Save As picker。
+
+toolbar overflow common path 已达到 bounded v1；完整 pixel-identical VCL popup、完整 Classic/Writer 与
+Human/Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。下一项按 0→70 收益回到可见但 partial/
+disabled 的 Sidebar 普通工作流，不继续积累 toolbar 微调。
 
 ### Horizontal ruler visible v1（2026-10-25）
 

@@ -25,36 +25,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic toolbar overflow
+## 最新产品 checkpoint — Classic toolbar overflow 用户旅程
 
-最新验证应用 source：`bb731910baa0f96ebfb89299df0e82cf88a96b48`。官方 Writer 25.8.3.2
-`ToolBox` 在空间不足时使用末端 more indicator，并按原顺序把被裁剪的非 separator 条目放入
-custom menu；受控官方截图同样显示末端 `»`，旧 Qt 生产截图则在 Standard 和 Formatting 下方显示
-两条粗重 horizontal scrollbar。当前实现删除这两条产品滚动条，保留 official item order/Registry/state，
-在每条溢出的 toolbar 末端提供固定 `»` 按钮；直接 toolbar 上被裁剪的 delegate 不再进入 focus/A11y，
-同一条目从 overflow menu 进入，separator 不伪装成命令。mouse、Escape focus restore、Return reopen 和
-`Accessible.name=More commands` 已通过真实 QML 路径验证。
+最新验证应用 source：`a652c3f752854ac183b90c774d4f326d92bc3271`。前一 source `bb73191`
+已用 fixed-end `»` overflow menu 替代 Standard/Formatting 的产品 horizontal scrollbar；本 checkpoint
+又把该入口从 560 px 通用 reference popup 收敛为 toolbar-specific、content-sized command menu。弹层
+锚定在实际 `»` 下方，只保留命令行和 8 px padding，不再显示标题、Back/Close chrome 或
+“Unavailable entries”说明；命令 identity、顺序、Registry enabled/checked、separator 归一化和 dispatch
+均未改变。Formatting 中官方短标签 `Increase/Decrease` 现在通过已有 Registry label 暴露为明确的
+Indent/Paragraph Spacing Accessible name。
 
-修复前定向 run 真实生成两张菜单 PNG，但暴露 overflow 按钮缺少 Return/Enter 激活；该负证据保留在
-`.local/classic-overflow/targeted-final-20261025-234953/`。修复后 targeted **4/4**、相邻 Standard/
-keyboard/A11y/paragraph/list/formatting workflows **10/10**，Shared Core Smoke **11/11**。排除且仅排除
-Human-frozen native Fcitx 的 registered strong gate **34/35**，完整 Writer Formatting 通过；唯一失败仍是
-既有 Qt Quick Save As post-Ready `selectedFile` fingerprint。exact-source DPR1/DPR2 均为 **187/188**、
-各 **809 PNG**、`qmlWarnings=[]`，唯一失败为同一 Save As picker。DPR evidence 分别位于
-`.local/classic-overflow/exact-bb73191-dpr1-20261026-003626/` 与
-`.local/classic-overflow/exact-bb73191-dpr2-20261026-004611/`。所有 GUI run 使用 test-owned
-bus/XDG/HOME/profile/offscreen 或 private KWin，未启动 Fcitx、未观察宿主 bus。
-最新验证记录：`.local/classic-overflow/checkpoint-bb73191/verification.json`。
+生产 black-box journey 使用 test-owned private KWin/Wayland、private bus/XDG/HOME/profile、owned EIS
+和 private Spectacle，只从真实屏幕完成：打开受控 ODT、发现两条 `More commands`、从 Standard overflow
+打开真实 Comment dialog 并取消、从 Formatting overflow 执行 Increase Paragraph Spacing、看到 Undo
+可用并撤销。首轮 journey 暴露四个 Formatting 条目的 Accessible name 只有 `Increase/Decrease`；负证据
+保留在 `.local/human-ux-toolbar-overflow-runs/20261026-011136-7cae193e78`。修复后六步 journey 为
+`OBSERVED`，六张生产 PNG 与报告位于
+`.local/human-ux-toolbar-overflow-runs/20261026-011718-725b958e7a/`。它没有启动 Fcitx，也没有瞄准
+宿主 session/window。Undo 后 statusbar 显示 `state unknown — save to confirm` 是已观察 P2 精度边界；
+本 checkpoint 不以清除保守状态换取视觉 PASS。
 
-上一 source `7442202` 的 flat idle chrome 结论继续有效。当前 overflow common path 已达到 bounded v1；
-截图同时显示 overflow 仍复用通用 reference popup，尺寸/标题 chrome 比官方 ToolBox menu 更重，记录为
-可见 P2，而非把局部 PASS 扩大成完整 VCL parity。固定 Reviewer/Human visual acceptance 继续
-**REVIEW_PENDING**。
+最终 targeted/adjacent 为 **4/4** 与 **8/8**，Shared Core Smoke **11/11**。首轮 registered strong gate
+排除且仅排除 Human-frozen native Fcitx 后为 **34/35 suites**；完整 Writer Formatting 通过。Design Lab
+先同时保留既有 Save As picker 与菜单滚动后 Caption 行只显示 29/34 px 的新负证据；后者通过按目标 index
+定位且继续要求完整可见、真实 mouse activation 修复，定向 **3/3**。exact-source DPR1/DPR2 完整
+Design Lab 均为 **187/188**、各 **809 PNG**、`qmlWarnings=[]`，唯一失败恢复为既有 Qt Quick Save As
+post-Ready `selectedFile` fingerprint。证据分别在
+`.local/classic-overflow-compact/exact-a652c3f-dpr1-20261026-021834/` 与
+`.local/classic-overflow-compact/exact-a652c3f-dpr2-20261026-022828/`。最新验证记录：
+`.local/classic-overflow-compact/checkpoint-a652c3f/verification.json`。
+
+当前 toolbar overflow 普通用户路径达到 bounded v1；这不宣称 pixel-identical VCL popup、完整六状态或
+完整 Classic。固定 Reviewer/Human visual acceptance 继续 **REVIEW_PENDING**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一最高价值 machine-actionable READY 是把 toolbar-specific overflow popup 收敛为 content-sized Classic
-菜单，不改变 item identity/dispatch；完整 Sidebar decks、interactive ruler markers 与完整六状态继续分别
-PARTIAL/PARKED/REVIEW_PENDING。
+下一轮不继续 toolbar 微调；按 GUI-first 和 0→70 收益，最高价值候选回到可见但 disabled/partial 的
+Sidebar 普通工作流，先以 official Navigator 入口和当前生产旅程建立有界可用性契约。interactive ruler
+markers、Undo 后保守 dirty feedback 与完整六状态分别保持 PARTIAL/DEFERRED/REVIEW_PENDING。
 
 ## 上一产品 checkpoint — Horizontal ruler 可见用户旅程闭合
 

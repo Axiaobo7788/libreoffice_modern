@@ -95,6 +95,25 @@ authoring evidence 为 `.local/human-ux-isolated-runs/20261023-095245-7ffee8d5f3
 `.local/human-ux-ruler-exact-runs/20261025-210007-0b6cb0a7f8`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
 本机可追溯证据，不冒充 clone 中可恢复的发布材料。
 
+### Toolbar overflow 连续生产旅程（2026-10-26）
+
+toolbar popup patch（后提交为 `a652c3f752854ac183b90c774d4f326d92bc3271`）使用同一 private
+KWin/Wayland、owned EIS 与 private Spectacle 通道执行了一次 bounded 连续旅程。Reviewer 从生产屏幕
+发现两条可见 `More commands`，依次打开 Standard overflow、点击真实 Comment、取消真实 dialog，
+再打开 Formatting overflow、执行 Increase Paragraph Spacing、观察 Undo 可用并撤销。过程中没有调用
+DocumentSession/UNO/LOK 或 Design Lab，没有启动 Fcitx，也没有捕获/控制宿主活动窗口。
+
+首轮 `.local/human-ux-toolbar-overflow-runs/20261026-011136-7cae193e78` 因四个 Formatting 行只暴露
+模糊的 `Increase`/`Decrease` Accessible name 判为失败；这项实际可发现性问题没有被视觉截图 PASS
+覆盖。修复后 `.local/human-ux-toolbar-overflow-runs/20261026-011718-725b958e7a` 为 `OBSERVED`，包含
+六个实际 mouse step、六张生产 PNG 和 manifest。Comment dialog 与 paragraph-spacing mutation/Undo 都从
+屏幕入口完成；后继 exact DPR1/DPR2 correctness matrix 各 **187/188**，唯一失败为独立 Save As picker。
+
+Undo 后 statusbar 显示 `state unknown — save to confirm`，记录为 P2 保守反馈边界：任务可完成且不会漏报
+未保存修改，但 clean history 的反馈不够明确。它不在本次低风险视觉修复中通过直接清除 dirty 来解决。
+overflow popup 右上附近短暂残留的 `More commands` tooltip 记录为 P3；两项均不阻止当前 0→70 GUI
+工作流继续推进。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |
