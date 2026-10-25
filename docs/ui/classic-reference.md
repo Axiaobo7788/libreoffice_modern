@@ -34,6 +34,15 @@ The first autonomous Classic trial replaced the Standard toolbar's 32 letter/sym
 
 The running visual reference is Writer LibreOfficeDev 25.8.3.2.0 build `f48bd21eb74b0791477f054da186b072e103d642`, GTK3/X11, English, Classic Standard/Formatting toolbars, Colibre small icons, an isolated profile and the repository-generated eight-page ODT. The release tag itself is `8ca8d55c161d602844f5428fa4b58097424e324e`; the validated local Dev build has a different revision. Its installed Standard and Formatting XMLs match the release tag byte-for-byte, as do all vendored icons. These checks establish resource identity, not equivalence of every runtime behavior or of a separately verified official distribution binary. Captures use only that owned client window. Icons are 16 logical pixels and rasterized at the actual Qt DPR. Skin and density still use their existing independent settings; dark mode selects the original dark SVG variant. Registry dispatch and original entry order are retained. Disabled icon attenuation uses the Qt component's opacity treatment; exact VCL grayscale rendering, button chrome, density and split-button arrows remain differences. Full visual or functional parity is not established. See [the historical trial](classic-iteration-01.md) and [current parity](classic-parity.md).
 
+The normal-state reference shows plain menubar labels and flat toolbar actions; persistent rounded
+plates are absent until an interaction/state requires feedback. Source `7442202` applies that bounded
+normal-state rule only to Classic menus/actions, retaining selector boundaries and existing hover,
+pressed, checked and focus feedback. Complete six-state cross-toolkit fidelity remains pending.
+The pinned Writer configuration defaults are `ShowRulers=true`, `HorizontalRuler=true` and
+`VerticalRuler=false` in `officecfg/registry/schema/org/openoffice/Office/Writer.xcs`; the controlled
+reference screenshot likewise has no vertical ruler. A valid LOK vertical-ruler callback therefore
+documents implementation capability, not a default Classic-surface requirement.
+
 ## Same-machine visual reference preflight — 2026-10-16
 
 **VERIFIED:** the controlled normal-state path can now capture the exact owned LibreOfficeDev

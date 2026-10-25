@@ -5,10 +5,10 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, density, split arrows and disabled grayscale still differ |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
-| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins, vertical ruler and complete Human/Reviewer fidelity remain pending |
+| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
@@ -51,10 +51,26 @@ exact-source targeted **3/3**、资源 generator/hash **4/4**、Shared Core Smok
 完整 Design Lab **186/187**，唯一失败为独立长期 PARKED 的 Save As picker；两条既有
 `DelegateModel::cancel` 与 cleanup warning 继续保留。实际截图显示 collapsed canvas 1220 px，Styles
 expanded 时 panel 260 px + rail 60 px、canvas 960 px。该结果只闭合 rail 的结构/身份/基本交互；完整
-Sidebar deck 功能、vertical ruler、interactive horizontal ruler、跨 toolkit pixel fidelity 与
+Sidebar deck 功能、optional vertical ruler、interactive horizontal ruler、跨 toolkit pixel fidelity 与
 Reviewer/Human 视觉验收仍 **PARTIAL / REVIEW_PENDING**。horizontal ruler 的 read-only visible v1 已由下方
-后继 checkpoint 闭合；下一 READY 是独立 vertical ruler / canvas allocation 切片，不以 rail 或水平标尺
-的验证扩大成完整 Sidebar、Rulers 或 Classic 完成。
+后继 checkpoint 闭合。官方配置和受控截图证明 vertical ruler 默认关闭；native callback preflight 只保留为
+future capability 证据。下一 READY 按可见 toolbar overflow 差距排序，不以 rail、水平标尺或 callback
+局部 PASS 扩大成完整 Sidebar、Rulers 或 Classic 完成。
+
+### Classic normal-state chrome（2026-10-25）
+
+source `7442202913d3ab1cdf04cf188fe4410af25ca984` 依据同机受控 Writer 25.8.3.2
+与旧 Qt 生产截图之间的明确差异，移除 Classic 顶层 menu、Standard/Formatting action 和 Font Color
+action 在 normal state 持续显示的圆角底板。`flatWhenIdle` 默认关闭，只有上述 Classic presentation
+显式启用；字体、字号、样式 selector、对话框及 Modern/MD3 未改变。hover、pressed、checked、disabled
+与 active-focus 仍来自现有真实控件/Command Registry 状态，未从截图猜测命令状态。
+
+exact-source private offscreen `20261025-214630-5b38c0a442` **4/4 PASS**，直接检查真实 QML normal
+背景/边框、focus、hover、pressed、high contrast 及 Standard/Formatting 条目。private KWin production
+journey `20261025-214642-e5f0f86099` 通过真实 File menu/Open dialog 完成打开、首末页导航、关闭和重开；
+五张 PNG 显示 flat normal chrome、selector boundaries、checked alignment 和 disabled feedback。排除
+Human-frozen native Fcitx 的 HIGH registered gate **34/35 PASS**，唯一失败仍是既有 Save As picker。
+完整官方六状态跨 toolkit fidelity 与 Reviewer/Human acceptance 继续 **REVIEW_PENDING**。
 
 ### Horizontal ruler visible v1（2026-10-25）
 

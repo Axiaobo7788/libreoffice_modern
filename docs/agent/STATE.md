@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `51a9f015fa3f6de09c927721bdcbc63fe6e8c61b` |
+| origin/main | `583373cf9b67c1af9705ad81ce203528baef8612` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,44 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Horizontal ruler 可见用户旅程闭合
+## 最新产品 checkpoint — Classic 常态菜单/工具栏 chrome
 
-最新验证应用 source：`49b78d0549ec96c29bd3e0d4a3d592a0446933a3`。先前生产走查已经证明
+最新验证应用 source：`7442202913d3ab1cdf04cf188fe4410af25ca984`。同机受控
+LibreOffice Writer 25.8.3.2 Classic 截图显示 menubar 与普通 toolbar action 在 normal state
+没有持续按钮底板；旧 Qt 生产截图则让每个菜单和动作始终显示圆角框。当前实现给通用 `LmButton`
+增加默认关闭的 `flatWhenIdle` presentation，仅由 Classic 顶层菜单、Standard/Formatting action 和
+专用 Font Color action 启用；字体、字号和样式选择器仍保留输入控件边界。hover、pressed、checked
+和 active-focus 继续使用原有 elevated/selected/focus 反馈，命令身份、enabled/checked 来源、dispatch、
+Writer state 和 Modern/MD3 均未改变。
+
+exact-source private offscreen `20261025-214630-5b38c0a442` 对 Standard、Formatting Font Color、
+menu normal chrome，以及 focus/hover/pressed/high-contrast 真实 QML 状态 **4/4 PASS**。private KWin
+production journey `20261025-214642-e5f0f86099` 使用受控 8 页 ODT，经真实 File menu/Open dialog 完成
+打开、首末页导航、关闭和重开；五张 PNG 已直接检查，normal chrome 平整、disabled actions 可辨、
+checked alignment 与 selector 边界保留。没有运行或发现 Fcitx，也没有观察宿主 bus。
+
+HIGH registered gate（明确排除 Human-frozen native Fcitx）为 **34/35 PASS**，总实耗 1952.32 秒；
+唯一失败仍是已登记的 Qt Quick Save As post-Ready `selectedFile`，实际/期望 fingerprint 与历史一致，
+其后 font color、paragraph、table、export、foundation、architecture 和 compiled-app cases 均通过。
+DPR1/DPR2 broad Design Lab 均为 **186/187**、各 **807 PNG**、`qmlWarnings=[]`；唯一失败为同一
+Save As fingerprint。最新验证记录：`.local/classic-flat-chrome/checkpoint-7442202/verification.json`。
+完整官方 hover/pressed/checked/disabled/focus 跨 toolkit 视觉一致性与固定 Reviewer/Human acceptance 仍
+**REVIEW_PENDING**；当前不能操作 Human 的浏览器窗口，因此没有伪造外部复审。
+
+垂直标尺调度同时得到纠正：25.8.3.2 官方 Writer 配置默认 `ShowRulers=true`、
+`HorizontalRuler=true`、`VerticalRuler=false`，受控官方截图也只显示水平标尺。public LOK
+`LOK_CALLBACK_VERTICAL_RULER_UPDATE` 已在 private preflight 中发布有效 page/margin geometry，但能力
+存在不等于默认产品需求；默认 vertical ruler 从 `READY` 降为 optional/future，只有可见 `.uno:VRuler`
+入口及 checked-state contract 完成后才恢复。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+常态 chrome bounded v1 已退出；下一最高价值可见 READY 是核实并收敛官方 toolbar overflow affordance，
+当前粗重 horizontal scrollbar 与官方末端 overflow chevrons 明显不同。interactive ruler markers、完整
+Sidebar decks、完整六状态和 Human/Reviewer acceptance 继续分别保留，不把本 Task 扩大成 Classic 完成。
+
+## 上一产品 checkpoint — Horizontal ruler 可见用户旅程闭合
+
+上一验证应用 source：`49b78d0549ec96c29bd3e0d4a3d592a0446933a3`。先前生产走查已经证明
 horizontal ruler 只占据结构高度、没有刻度。真实 25.8.3.2 runtime 又证明：Writer 在首个 viewport
 布局前返回 `pageWidth=0`，布局后才给出有效 `.uno:RulerState`；官方 `tabs` 同时使用重复空 member name
 编码 tab-stop 序列，普通 `QJsonObject` 会折叠这些条目。当前实现只在得到正页面宽度后发布首次状态，
@@ -49,12 +84,11 @@ Human-frozen native Fcitx 后 **34/35**，唯一失败仍是已登记的 Qt Quic
 `selectedFile`。Writer formatting、architecture runtime、foundation lifecycle、表格、图片、可访问性和
 compiled production smoke 均通过；native Fcitx **NOT RUN**，所有本轮 GUI run 都使用 test-owned
 bus/XDG/HOME/profile/KWin 或 offscreen，且没有启动 Fcitx。source privacy/i18n guard **PASS**。
-最新验证记录：`.local/ruler-checkpoint-49b78d0/verification.json`。
+上一验证记录：`.local/ruler-checkpoint-49b78d0/verification.json`。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 horizontal ruler 的普通 read-only visible v1 已退出；interactive tabs/indents/margin drag 与完整视觉验收
-仍 PARTIAL。下一最高价值可见 READY 是核实并实现 official Writer vertical ruler 的最小 native-state /
-canvas-allocation 切片；不能用静态刻度或修改 zoom 伪造几何。
+仍 PARTIAL。后继官方配置审计证明 vertical ruler 默认关闭，因此不能把 native callback 可用性扩大为
+默认产品需求；当前调度以本文件顶部 checkpoint 为准。
 
 ## 2026-10-23 产品调度修正 — GUI / workflow first
 
