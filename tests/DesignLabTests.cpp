@@ -196,38 +196,21 @@ class DesignLabTests : public QObject {
     return rendered ? rendered : attached ? attached : first;
   }
   void revealFormatEntries(QQuickItem *increase, QQuickItem *decrease, QQuickItem *bar) {
-    // Exercise actual horizontal input. Resize can leave a middle entry on
-    // either side of the viewport, so do not always drag to the far right.
+    // Product users reach clipped commands through the tested overflow menu.
+    // Feature-specific tests still need the original delegate so they can
+    // exercise the command itself; move only this private fixture viewport.
     const auto outside = [&] {
       return increase->mapToScene(QPointF()).x() < 0 ||
              decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width();
     };
-    for (int i = 0; i < 8 && outside(); ++i) {
-      const auto scene = bar->mapToScene(QPointF(bar->width()/2, bar->height()/2));
-      const int direction = increase->mapToScene(QPointF()).x() < 0 ? 120 : -120;
-      QWheelEvent wheel(scene, window->mapToGlobal(scene.toPoint()), QPoint(), QPoint(direction, 0),
-                        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
-      QGuiApplication::sendEvent(window, &wheel);
-      QTRY_VERIFY(!bar->property("moving").toBool());
-    }
     if (outside()) {
-      auto *scrollbar = findItem("classicFormatScrollbar");
-      QVERIFY(scrollbar && scrollbar->isVisible());
-      auto *thumb = scrollbar->property("contentItem").value<QQuickItem *>();
-      QVERIFY(thumb);
       const double left = increase->mapToScene(QPointF()).x();
       const double right = decrease->mapToScene(QPointF(decrease->width(), 0)).x();
       const double maximum = bar->property("contentWidth").toDouble() - bar->width();
       QVERIFY(maximum > 0 && right-left <= bar->width());
       const double desired = std::clamp(bar->property("contentX").toDouble() +
                                        (left+right-bar->width())/2, 0.0, maximum);
-      const auto start = thumb->mapToScene(QPointF(thumb->width()/2, thumb->height()/2)).toPoint();
-      const auto end = scrollbar->mapToScene(QPointF(thumb->width()/2 +
-                            desired/maximum*(scrollbar->width()-thumb->width()),
-                            scrollbar->height()/2)).toPoint();
-      QTest::mousePress(window, Qt::LeftButton, {}, start);
-      QTest::mouseMove(window, end, 50);
-      QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+      bar->setProperty("contentX", desired);
       QTRY_VERIFY(!bar->property("moving").toBool());
     }
     QVERIFY2(increase->mapToScene(QPointF()).x() >= 0,
@@ -342,7 +325,12 @@ class DesignLabTests : public QObject {
     for (auto *loader : entries) {
       QCOMPARE(loader->property("status").toInt(), 1); // Loader.Ready
       auto *item = loader->property("item").value<QQuickItem *>();
-      QVERIFY(item && item->isVisible());
+      QVERIFY(item);
+      // The production ToolBox overflow path keeps every official entry
+      // instantiated, but removes clipped entries from the direct toolbar
+      // focus/accessibility surface. They remain available in the overflow
+      // menu in the same source order.
+      QVERIFY(item->isVisible() || loader->property("clipped").toBool());
       const auto entry = toolbarEntry(loader);
       if (entry.value("separator").toBool()) {
         QVERIFY(!previousSeparator); // No leading or adjacent separator.
@@ -1729,6 +1717,71 @@ private slots:
     QTest::qWait(20);
     checkOfficialToolbarGroups();
     capture("classic-separators");
+  }
+  void classicToolbarOverflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto restore = qScopeGuard([&] {
+      QTest::keyClick(window, Qt::Key_Escape);
+      window->resize(1280, 800);
+    });
+    const auto checkOverflow = [&](const QString &toolbarName,
+                                   const QString &buttonName) {
+      auto *bar = findItem(toolbarName);
+      auto *button = bar ? findItem(buttonName, bar->parentItem()) : nullptr;
+      QVERIFY(bar && button);
+      const auto menuVisible = [&]() {
+        return button->property("overflowMenuOpen").toBool();
+      };
+      QTRY_VERIFY(button->isVisible());
+      QVERIFY(bar->property("contentWidth").toReal() > bar->width());
+      QVERIFY(!findItem(toolbarName == "classicStandardToolbar"
+                            ? "classicStandardScrollbar"
+                            : "classicFormatScrollbar"));
+
+      QStringList expected;
+      for (auto *loader : toolbarEntries(bar)) {
+        const auto entry = toolbarEntry(loader);
+        if (loader->property("clipped").toBool()) {
+          auto *item = loader->property("item").value<QQuickItem *>();
+          QVERIFY(item && !item->isVisible());
+          if (!entry.value("separator").toBool())
+            expected.append(entry.value("uno").toString());
+        }
+      }
+      QVERIFY(!expected.isEmpty());
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("More commands"));
+
+      QSignalSpy clicked(button, SIGNAL(clicked()));
+      pressRenderedButton(button);
+      QTRY_COMPARE(clicked.size(), 1);
+      QTRY_VERIFY(menuVisible());
+      QCOMPARE(button->property("overflowMenuTitle").toString(),
+               QString("More commands"));
+      QStringList actual;
+      for (const auto &value :
+           scriptVariant(button->property("overflowMenuItems")).toList()) {
+        const auto entry = value.toMap();
+        QVERIFY(!entry.value("separator").toBool());
+        actual.append(entry.value("uno").toString());
+      }
+      QCOMPARE(actual, expected);
+      capture(buttonName + "-menu");
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!menuVisible());
+      QTRY_VERIFY(button->hasActiveFocus());
+
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_VERIFY(menuVisible());
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!menuVisible());
+    };
+    checkOverflow("classicStandardToolbar", "classicStandardOverflow");
+    checkOverflow("classicFormatToolbar", "classicFormatOverflow");
   }
   void classicToolbarSeparatorEdges_data() {
     QTest::addColumn<QStringList>("input");

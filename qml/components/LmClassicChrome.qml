@@ -344,93 +344,146 @@ Rectangle {
         }
         Repeater {
             model: [Official.data.standard, Official.data.format]
-            delegate: Flickable {
-                id: bar
+            delegate: Item {
+                id: toolbarBand
                 required property var modelData
                 required property int index
-                objectName: index === 0 ? "classicStandardToolbar" : "classicFormatToolbar"
                 width: root.width; height: LmTheme.controlHeight + 8; clip: true
-                contentWidth: toolbarRow.width; contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.horizontal: ScrollBar { objectName: bar.index === 0 ? "classicStandardScrollbar" : "classicFormatScrollbar"; policy: bar.contentWidth > bar.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-                Row {
-                    id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
-                    Repeater {
-                        model: root.visibleToolbarItems(bar.modelData)
-                        delegate: Loader {
-                            required property var modelData
-                            property var entry: modelData
-                            height: LmTheme.controlHeight
-                            sourceComponent: entry.separator ? separator
-                                : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
-                                : entry.uno === ".uno:Color" ? colorSelector : tool
-                            Component { id: separator; Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
-                            Component {
-                                id: fontSelector
-                                LmFontSelector {
-                                    readonly property var entry: parent.entry
-                                    pointSize: entry.uno === ".uno:FontHeight"
-                                    paragraphStyle: entry.uno === ".uno:StyleApply"
-                                    command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
-                                    objectName: "classic-reference-" + entry.uno
-                                    width: pointSize ? 64 : 172
-                                    height: LmTheme.controlHeight
-                                    onCompleted: root.formattingCompleted()
+                readonly property bool overflowed: toolbarRow.width > width
+                Flickable {
+                    id: bar
+                    property var modelData: toolbarBand.modelData
+                    objectName: toolbarBand.index === 0 ? "classicStandardToolbar" : "classicFormatToolbar"
+                    width: toolbarBand.width - (toolbarBand.overflowed ? overflowButton.width : 0)
+                    height: parent.height; clip: true
+                    contentWidth: toolbarRow.width; contentHeight: height
+                    interactive: false
+                    flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+                    function itemClipped(loader) {
+                        if (!loader) return false
+                        return loader.x < contentX || loader.x + loader.width > contentX + width
+                    }
+                    function clippedEntries() {
+                        const result = []
+                        for (let i = 0; i < toolbarRepeater.count; ++i) {
+                            const loader = toolbarRepeater.itemAt(i)
+                            if (loader && loader.entry && !loader.entry.separator && itemClipped(loader))
+                                result.push(loader.entry)
+                        }
+                        return result
+                    }
+                    Row {
+                        id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
+                        Repeater {
+                            id: toolbarRepeater
+                            model: root.visibleToolbarItems(bar.modelData)
+                            delegate: Loader {
+                                required property var modelData
+                                property var entry: modelData
+                                readonly property bool clipped: bar.itemClipped(this)
+                                height: LmTheme.controlHeight
+                                sourceComponent: entry.separator ? separator
+                                    : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
+                                    : entry.uno === ".uno:Color" ? colorSelector : tool
+                                Component { id: separator; Rectangle { visible: !parent.clipped; width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
+                                Component {
+                                    id: fontSelector
+                                    LmFontSelector {
+                                        readonly property var entry: parent.entry
+                                        visible: !parent.clipped
+                                        pointSize: entry.uno === ".uno:FontHeight"
+                                        paragraphStyle: entry.uno === ".uno:StyleApply"
+                                        command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
+                                        objectName: "classic-reference-" + entry.uno
+                                        width: pointSize ? 64 : 172
+                                        height: LmTheme.controlHeight
+                                        onCompleted: root.formattingCompleted()
+                                    }
                                 }
-                            }
-                            Component {
-                                id: colorSelector
-                                LmClassicColorPicker {
-                                    entry: parent.entry
-                                    command: commandRegistry.get("writer.fontColor")
-                                    objectName: "classic-reference-" + entry.uno
-                                    onCompleted: root.formattingCompleted()
+                                Component {
+                                    id: colorSelector
+                                    LmClassicColorPicker {
+                                        visible: !parent.clipped
+                                        entry: parent.entry
+                                        command: commandRegistry.get("writer.fontColor")
+                                        objectName: "classic-reference-" + entry.uno
+                                        onCompleted: root.formattingCompleted()
+                                    }
                                 }
-                            }
-                            Component {
-                                id: tool
-                                LmButton {
-                                    readonly property var entry: parent.entry
-                                    readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
-                                    readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
-                                    readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
-                                    readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
-                                        ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                                    readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
-                                    objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
-                                    flatWhenIdle: true
-                                    width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
-                                    height: LmTheme.controlHeight
-                                    // Mouse formatting keeps the document typing target;
-                                    // toolbar keyboard traversal still uses Tab focus.
-                                    focusPolicy: Qt.TabFocus
-                                    text: entry.label
-                                    icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
-                                    icon.width: 16; icon.height: 16
-                                    font.pixelSize: 13
-                                    enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
-                                    checked: command ? command.checked : false
-                                    Accessible.checkable: command ? command.checkable : false
-                                    Accessible.checked: checked
-                                    Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
-                                    // Official ContextLabel/TooltipLabel disambiguate
-                                    // these short Label="Increase"/"Decrease" entries.
-                                    Accessible.name: root.supported(entry) || entry.children
-                                        ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: listIndent
-                                        ? qsTr("%1 · list levels only; paragraph indent not implemented").arg(displayLabel)
-                                        : root.supported(entry) || entry.children
-                                        ? displayLabel : qsTr("%1 · reference slot; not implemented").arg(displayLabel)
-                                    // Official ToolBox::KeyInput activates the focused item on Return.
-                                    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                                    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                                    onClicked: entry.children && !referenceMenu.visible
-                                        ? root.openMenu(entry.children, entry.label, this)
-                                        : root.activate(entry)
+                                Component {
+                                    id: tool
+                                    LmButton {
+                                        readonly property var entry: parent.entry
+                                        readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
+                                        readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
+                                        readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
+                                        readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
+                                            ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
+                                        readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
+                                        objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
+                                        visible: !parent.clipped
+                                        flatWhenIdle: true
+                                        width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
+                                        height: LmTheme.controlHeight
+                                        // Mouse formatting keeps the document typing target;
+                                        // toolbar keyboard traversal still uses Tab focus.
+                                        focusPolicy: parent.clipped ? Qt.NoFocus : Qt.TabFocus
+                                        text: entry.label
+                                        icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
+                                        icon.width: 16; icon.height: 16
+                                        font.pixelSize: 13
+                                        enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
+                                        checked: command ? command.checked : false
+                                        Accessible.ignored: parent.clipped
+                                        Accessible.checkable: command ? command.checkable : false
+                                        Accessible.checked: checked
+                                        Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
+                                        // Official ContextLabel/TooltipLabel disambiguate
+                                        // these short Label="Increase"/"Decrease" entries.
+                                        Accessible.name: root.supported(entry) || entry.children
+                                            ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: listIndent
+                                            ? qsTr("%1 · list levels only; paragraph indent not implemented").arg(displayLabel)
+                                            : root.supported(entry) || entry.children
+                                            ? displayLabel : qsTr("%1 · reference slot; not implemented").arg(displayLabel)
+                                        // Official ToolBox::KeyInput activates the focused item on Return.
+                                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
+                                        onClicked: entry.children && !referenceMenu.visible
+                                            ? root.openMenu(entry.children, entry.label, this)
+                                            : root.activate(entry)
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+                LmButton {
+                    id: overflowButton
+                    objectName: toolbarBand.index === 0 ? "classicStandardOverflow" : "classicFormatOverflow"
+                    z: 2
+                    anchors.right: parent.right; anchors.top: parent.top
+                    width: LmTheme.controlHeight; height: LmTheme.controlHeight
+                    visible: toolbarBand.overflowed
+                    readonly property bool overflowMenuOpen: referenceMenu.visible && root.menuAnchor === overflowButton
+                    readonly property string overflowMenuTitle: root.menuTitle
+                    readonly property var overflowMenuItems: root.currentItems
+                    flatWhenIdle: true
+                    text: "»"
+                    Accessible.name: qsTr("More commands")
+                    Accessible.description: qsTr("Show commands clipped by the toolbar width")
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("More commands")
+                    Keys.onReturnPressed: event => {
+                        if (!event.isAutoRepeat) click()
+                    }
+                    Keys.onEnterPressed: event => {
+                        if (!event.isAutoRepeat) click()
+                    }
+                    onClicked: {
+                        const items = bar.clippedEntries()
+                        Qt.callLater(() => root.openMenu(items, qsTr("More commands"), overflowButton))
                     }
                 }
             }
