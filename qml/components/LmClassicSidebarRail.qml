@@ -25,6 +25,7 @@ Rectangle {
         case "PropertyDeck": return 0
         case "StyleListDeck": return 1
         case "NavigatorDeck": return 3
+        case "CommentsDeck": return 4
         case "SwManageChangesDeck": return 5
         default: return -1
         }
@@ -45,10 +46,22 @@ Rectangle {
         case "WriterPageDeck": return qsTranslate("LibreOfficeSidebar", "Page")
         case "InspectorDeck": return qsTranslate("LibreOfficeSidebar", "Style Inspector")
         case "SwManageChangesDeck": return qsTranslate("LibreOfficeSidebar", "Manage Changes")
+        case "CommentsDeck": return qsTranslate("LibreOfficeSidebar", "Comments")
         case "A11yCheckDeck": return qsTranslate("LibreOfficeSidebar", "Accessibility Check")
         case "FindDeck": return qsTranslate("LibreOfficeSidebar", "Find")
         }
         return ""
+    }
+
+    function focusCurrentDeckButton() {
+        for (let index = 0; index < deckRepeater.count; ++index) {
+            const button = deckRepeater.itemAt(index)
+            if (button && button.panelDeck === root.currentDeck) {
+                button.forceActiveFocus()
+                return true
+            }
+        }
+        return false
     }
 
     component RailButton: Button {
@@ -102,6 +115,7 @@ Rectangle {
         }
 
         Repeater {
+            id: deckRepeater
             model: SidebarData.decks
             delegate: RailButton {
                 required property var modelData

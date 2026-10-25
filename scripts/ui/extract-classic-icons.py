@@ -28,6 +28,7 @@ SIDEBAR_DECKS = (
     ("InspectorDeck", "Style Inspector", 600, "cmd/lc_inspectordeck.svg"),
     ("SwManageChangesDeck", "Manage Changes", 600,
      "cmd/lc_trackchangesbar.svg"),
+    ("CommentsDeck", "Comments", 900, "cmd/lc_showannotations.svg"),
     ("A11yCheckDeck", "Accessibility Check", 900,
      "sfx2/res/symphony/sidebar-a11y-large.svg"),
     ("FindDeck", "Find", 1000, "cmd/lc_recsearch.svg"),
@@ -144,7 +145,7 @@ def main():
             for identifier, title, order, _requested in SIDEBAR_DECKS
         ], indent=2) + ";\n")
     print("Extracted 33 Standard (32 default-visible) + 25 Formatting icons "
-          "+ 9 Sidebar deck icons and its menu icon in each color mode; "
+          "+ 10 Sidebar deck icons and its menu icon in each color mode; "
           "three selector fixtures retain text")
 
 

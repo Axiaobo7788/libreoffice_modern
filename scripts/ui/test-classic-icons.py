@@ -56,7 +56,7 @@ class IconTests(unittest.TestCase):
         self.assertEqual(manifest['tag'], icons.TAG)
         self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
         self.assertEqual(manifest['logicalIconSize'], 18)
-        self.assertEqual(len(manifest['icons']), 20)
+        self.assertEqual(len(manifest['icons']), 22)
         sidebar_text = (ROOT / 'qml/ClassicSidebar.js').read_text()
         decks = json.loads(re.search(r'var decks = (\[.*\]);',
                                      sidebar_text, re.S)[1])
@@ -68,7 +68,7 @@ class IconTests(unittest.TestCase):
             [deck[2] for deck in icons.SIDEBAR_DECKS])
         assets = {
             entry['asset']: entry['sha256'] for entry in manifest['icons']}
-        self.assertEqual(len(assets), 20)
+        self.assertEqual(len(assets), 22)
         for asset, expected_hash in assets.items():
             path = (ROOT / asset).resolve()
             self.assertTrue(path.is_relative_to(ROOT))

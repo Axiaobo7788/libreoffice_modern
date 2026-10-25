@@ -45,6 +45,12 @@ var decks = [
     "icon": "sidebar-swmanagechangesdeck"
   },
   {
+    "id": "CommentsDeck",
+    "title": "Comments",
+    "orderIndex": 900,
+    "icon": "sidebar-commentsdeck"
+  },
+  {
     "id": "A11yCheckDeck",
     "title": "Accessibility Check",
     "orderIndex": 900,

@@ -114,6 +114,17 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_trackchangesbar.svg"
     },
     {
+      "id": "CommentsDeck",
+      "title": "Comments",
+      "mode": "light",
+      "requested": "cmd/lc_showannotations.svg",
+      "resolved": "cmd/lc_showannotations.svg",
+      "aliases": [],
+      "sha256": "0e86c6afa401945ecc862484c6948734bcb285b6fd5fc15d7a5784a3e6cd924a",
+      "asset": "qml/assets/classic/colibre/light/sidebar-commentsdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/lc_showannotations.svg"
+    },
+    {
       "id": "A11yCheckDeck",
       "title": "Accessibility Check",
       "mode": "light",
@@ -230,6 +241,17 @@
       "sha256": "1c8b5c79b828bae48b5aa28dbd7873b79227b24c05d97694d48c4100bc9870c7",
       "asset": "qml/assets/classic/colibre/dark/sidebar-swmanagechangesdeck.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_trackchangesbar.svg"
+    },
+    {
+      "id": "CommentsDeck",
+      "title": "Comments",
+      "mode": "dark",
+      "requested": "cmd/lc_showannotations.svg",
+      "resolved": "cmd/lc_showannotations.svg",
+      "aliases": [],
+      "sha256": "10ec90526ff3d15232d0a907d5c61b74ff87367094b7bea449debb402f1ef032",
+      "asset": "qml/assets/classic/colibre/dark/sidebar-commentsdeck.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_showannotations.svg"
     },
     {
       "id": "A11yCheckDeck",

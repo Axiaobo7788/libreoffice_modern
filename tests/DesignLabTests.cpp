@@ -680,11 +680,12 @@ private slots:
     auto *page = findItem("classicSidebarRail-WriterPageDeck");
     auto *inspector = findItem("classicSidebarRail-InspectorDeck");
     auto *changes = findItem("classicSidebarRail-SwManageChangesDeck");
+    auto *comments = findItem("classicSidebarRail-CommentsDeck");
     auto *accessibility = findItem("classicSidebarRail-A11yCheckDeck");
     auto *find = findItem("classicSidebarRail-FindDeck");
     auto *settings = findItem("classicSidebarRail-Menu");
     QVERIFY(rail && canvas && ruler && properties && styles && gallery && navigator &&
-            page && inspector && changes && accessibility && find && settings);
+            page && inspector && changes && comments && accessibility && find && settings);
     QTRY_VERIFY(rail->isVisible());
     QTRY_VERIFY(ruler->isVisible());
     QCOMPARE(rail->width(), 60.);
@@ -698,7 +699,8 @@ private slots:
     QCOMPARE(rulerAccessible->text(QAccessible::Name),
              QString("Horizontal ruler"));
     QVERIFY(properties->isEnabled() && styles->isEnabled() &&
-            navigator->isEnabled() && changes->isEnabled());
+            navigator->isEnabled() && changes->isEnabled() &&
+            comments->isEnabled());
     QVERIFY(!gallery->isEnabled() &&
             !page->isEnabled() && !inspector->isEnabled() &&
             !accessibility->isEnabled() && !find->isEnabled() &&
@@ -728,18 +730,74 @@ private slots:
     QTRY_COMPARE(ruler->width(), 960.);
     QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 960.);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
+    auto *titleBar = findItem("classicSidebarTitleBar");
+    auto *title = findItem("classicSidebarDeckTitle");
+    auto *close = findItem("classicSidebarClose");
+    QVERIFY(titleBar && title && close && titleBar->isVisible() &&
+            title->isVisible() && close->isVisible());
+    QTRY_COMPARE(sidebar->mapToScene(QPointF()).y(),
+                 canvas->mapToScene(QPointF()).y());
+    QTRY_COMPARE(sidebar->height(), canvas->height());
+    QTRY_COMPARE(titleBar->mapToScene(QPointF()).y(),
+                 sidebar->mapToScene(QPointF()).y());
+    QCOMPARE(title->property("text").toString(), QString("Styles"));
+    QCOMPARE(findItem("classicSidebarDeck-1"), nullptr);
+    auto *titleAccessible = QAccessible::queryAccessibleInterface(title);
+    auto *closeAccessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(titleAccessible && closeAccessible &&
+            !closeAccessible->state().disabled);
+    QCOMPARE(titleAccessible->text(QAccessible::Name), QString("Styles"));
+    QCOMPARE(closeAccessible->text(QAccessible::Name),
+             QString("Close Sidebar Deck"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(title->property("text").toString(),
+                 QString::fromUtf8("样式"));
+    titleAccessible = QAccessible::queryAccessibleInterface(title);
+    closeAccessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(titleAccessible && closeAccessible);
+    QCOMPARE(titleAccessible->text(QAccessible::Name),
+             QString::fromUtf8("样式"));
+    QCOMPARE(closeAccessible->text(QAccessible::Name),
+             QString::fromUtf8("关闭侧边栏面板"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(title->property("text").toString(), QString("Styles"));
     capture("classic-sidebar-styles-open");
 
-    styles->forceActiveFocus();
+    pressRenderedButton(close);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_VERIFY(styles->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(title->property("text").toString(), QString("Styles"));
     QTRY_VERIFY(styles->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
     QTRY_COMPARE(canvas->width(), 1220.);
 
-    QTest::keyClick(window, Qt::Key_Space);
+    pressRenderedButton(comments);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
     QTRY_COMPARE(canvas->width(), 960.);
-    QTest::keyClick(window, Qt::Key_Space);
+    QCOMPARE(sidebar->property("deck").toInt(), 4);
+    QTRY_COMPARE(title->property("text").toString(), QString("Comments"));
+    auto *commentList = findItem("classicCommentsList");
+    QVERIFY(commentList && commentList->isVisible());
+    capture("classic-sidebar-comments-open");
+    pressRenderedButton(close);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 1220.);
+
+    pressRenderedButton(properties);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 960.);
+    QCOMPARE(sidebar->property("deck").toInt(), 0);
+    QTRY_COMPARE(title->property("text").toString(), QString("Properties"));
+    QTRY_COMPARE(titleBar->mapToScene(QPointF()).y(),
+                 sidebar->mapToScene(QPointF()).y());
+    capture("classic-sidebar-properties-open");
+    pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
     QTRY_COMPARE(canvas->width(), 1220.);
 
@@ -7009,8 +7067,12 @@ private slots:
     capture("classic-comment-applied-"+mode);
     auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
     QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);
-    window->setProperty("inspectorOpen",true);QQuickItem *sidebar=nullptr;
-    QTRY_VERIFY((sidebar=findItem("classicSidebar")) && sidebar->isVisible());sidebar->setProperty("deck",4);
+    window->setProperty("inspectorOpen",false);QQuickItem *sidebar=nullptr;
+    auto *commentsDeck=findItem("classicSidebarRail-CommentsDeck");
+    QVERIFY(commentsDeck && commentsDeck->isVisible() && commentsDeck->isEnabled());
+    pressRenderedButton(commentsDeck);
+    QTRY_VERIFY((sidebar=findItem("classicSidebar")) && sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(),4);
     const auto commentId=session->comments().first().toMap().value("id").toString();QVERIFY(!commentId.isEmpty());
     QQuickItem *commentButton=nullptr;QTRY_VERIFY((commentButton=findItem("classicComment-"+commentId)) && commentButton->isVisible() && commentButton->isEnabled());
     accessible=QAccessible::queryAccessibleInterface(commentButton);QVERIFY(accessible && !accessible->state().disabled);
@@ -11772,7 +11834,7 @@ private slots:
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
     window->setProperty("designMode", false);
-    window->setProperty("inspectorOpen", true);
+    window->setProperty("inspectorOpen", false);
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto owned = temporary.path() + "/style sidebar UI 中文.odt";
@@ -11790,7 +11852,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *document =
         window->findChild<lm::ModernDocumentView *>("documentView");
-    auto *stylesDeck = findItem("classicSidebarDeck-1");
+    auto *stylesDeck = findItem("classicSidebarRail-StyleListDeck");
     QVERIFY(document && stylesDeck && stylesDeck->isVisible());
     pressRenderedButton(stylesDeck);
     auto *list = findItem("classicParagraphStyleList");

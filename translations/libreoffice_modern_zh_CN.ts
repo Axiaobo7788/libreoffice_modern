@@ -1122,6 +1122,17 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>样式</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="26"/>
+        <location filename="../qml/components/LmClassicSidebarRail.qml" line="49"/>
+        <source>Comments</source>
+        <translation>批注</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="63"/>
+        <source>Close Sidebar Deck</source>
+        <translation>关闭侧边栏面板</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicSidebarRail.qml" line="43"/>
         <source>Gallery</source>
         <translation>图库</translation>

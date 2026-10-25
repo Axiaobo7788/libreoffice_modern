@@ -5,6 +5,7 @@ Rectangle {
     id: root
     objectName: "classicSidebar"
     property int deck: 0
+    signal collapseRequested()
     signal commentNavigationRequested(string commentId)
     signal commentDeletionRequested(string commentId)
     signal redlineNavigationRequested(string redlineId)
@@ -14,21 +15,73 @@ Rectangle {
     signal paragraphStyleCreationRequested()
     signal paragraphStyleDeletionRequested(string styleName)
     color: LmTheme.surface; border.color: LmTheme.border
+
+    // LibreOffice 25.8.3.2 Sidebar.xcu deck titles. The numeric values are
+    // the bounded Qt panel identities, not UNO command or protocol values.
+    function deckTitle() {
+        switch (root.deck) {
+        case 0: return qsTranslate("LibreOfficeSidebar", "Properties")
+        case 1: return qsTranslate("LibreOfficeSidebar", "Styles")
+        case 3: return qsTranslate("LibreOfficeSidebar", "Navigator")
+        case 4: return qsTranslate("LibreOfficeSidebar", "Comments")
+        case 5: return qsTranslate("LibreOfficeSidebar", "Manage Changes")
+        }
+        return ""
+    }
+
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 12; spacing: LmTheme.spacing
-        Text { Layout.fillWidth: true; text: qsTr("SIDEBAR · REFERENCE"); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
-        Flow {
-            Layout.fillWidth: true; spacing: 4
-            Repeater {
-                model: [qsTr("Properties"), qsTr("Styles"), qsTr("Gallery"), qsTr("Navigator"), qsTr("Comments"), qsTr("Manage Changes")]
-                delegate: LmButton { required property int index; required property string modelData; objectName: "classicSidebarDeck-" + index; text: modelData; checked: root.deck === index; onClicked: root.deck = index }
+        anchors.fill: parent
+        spacing: 0
+        Rectangle {
+            id: titleBar
+            objectName: "classicSidebarTitleBar"
+            Layout.fillWidth: true
+            Layout.minimumHeight: LmTheme.controlHeight
+            Layout.preferredHeight: LmTheme.controlHeight
+            Layout.maximumHeight: LmTheme.controlHeight
+            color: LmTheme.elevated
+            border.color: LmTheme.border
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: LmTheme.spacing
+                spacing: 4
+                Text {
+                    id: deckTitleLabel
+                    objectName: "classicSidebarDeckTitle"
+                    Layout.fillWidth: true
+                    text: root.deckTitle()
+                    color: LmTheme.text
+                    font.pixelSize: LmTheme.bodySize
+                    font.bold: true
+                    elide: Text.ElideRight
+                    Accessible.name: text
+                    Accessible.role: Accessible.StaticText
+                }
+                LmButton {
+                    objectName: "classicSidebarClose"
+                    implicitWidth: LmTheme.controlHeight
+                    implicitHeight: LmTheme.controlHeight
+                    text: "×"
+                    Accessible.name: qsTranslate("LibreOfficeSidebar", "Close Sidebar Deck")
+                    ToolTip.visible: hovered
+                    ToolTip.text: Accessible.name
+                    onClicked: root.collapseRequested()
+                }
             }
         }
-        Text { Layout.fillWidth: true; text: qsTr("Reference decks. Only marked commands use the Writer session."); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.margins: 12
+            spacing: LmTheme.spacing
         RowLayout {
             visible: root.deck === 0
             LmButton { text: "B"; enabled: commandRegistry.get("writer.bold").enabled; checked: commandRegistry.get("writer.bold").checked; onClicked: commandRegistry.trigger("writer.bold"); Accessible.name: qsTr("Bold · live") }
             LmButton { text: "I"; enabled: commandRegistry.get("writer.italic").enabled; checked: commandRegistry.get("writer.italic").checked; onClicked: commandRegistry.trigger("writer.italic"); Accessible.name: qsTr("Italic · live") }
+        }
+        Item {
+            visible: root.deck === 0
+            Layout.fillHeight: visible
         }
         ColumnLayout {
             visible: root.deck === 1
@@ -172,7 +225,6 @@ Rectangle {
         }
         ColumnLayout {
             visible: root.deck === 4; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
-            Text { Layout.fillWidth: true; text: qsTr("Comments"); color: LmTheme.text; font.pixelSize: LmTheme.bodySize; font.bold: true }
             Text {
                 objectName: "classicCommentsError"; Layout.fillWidth: true
                 visible: documentSession.commentCatalogueError !== "" || documentSession.commentNavigationError !== "" || documentSession.commentDeletionError !== ""
@@ -219,7 +271,6 @@ Rectangle {
         }
         ColumnLayout {
             visible: root.deck === 5; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
-            Text { Layout.fillWidth: true; text: qsTr("Manage Changes"); color: LmTheme.text; font.pixelSize: LmTheme.bodySize; font.bold: true }
             Text {
                 objectName: "classicRedlinesError"; Layout.fillWidth: true
                 visible: documentSession.redlineCatalogueError !== "" || documentSession.redlineNavigationError !== "" || documentSession.redlineDecisionError !== ""
@@ -292,6 +343,6 @@ Rectangle {
                 }
             }
         }
-        Text { id: message; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck !== 3 && root.deck !== 1 && root.deck !== 4 && root.deck !== 5; wrapMode: Text.WordWrap; text: qsTr("Paragraph, style collection and gallery editing await verified command parameters. No unsupported UNO command is sent."); color: LmTheme.muted; font.pixelSize: LmTheme.bodySize }
+        }
     }
 }
