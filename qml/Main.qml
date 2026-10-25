@@ -1369,7 +1369,23 @@ LmApplicationWindow {
                 LmButton { objectName: "appearanceButton"; text: "⚙"; Accessible.name: qsTr("Appearance"); onClicked: appearance.open() }
             }
         }
-        LmClassicChrome { Layout.fillWidth: true; visible: root.layoutMode === 0 && !root.scaleMode && (!root.designMode || root.designScenario === 8); recentDocuments: recentDocumentsModel; onNewDocumentRequested: root.requestNewDocument(); onOpenRequested: openDialog.open(); onRecentDocumentRequested: target => documentSession.open(target); onClearRecentDocumentsRequested: recentDocumentsModel.clear(); onCloseDocumentRequested: documentSession.close(); onQuitRequested: root.close(); onFormattingCompleted: document.forceActiveFocus() }
+        LmClassicChrome {
+            Layout.fillWidth: true
+            visible: root.layoutMode === 0 && !root.scaleMode &&
+                     (!root.designMode || root.designScenario === 8)
+            recentDocuments: recentDocumentsModel
+            onNewDocumentRequested: root.requestNewDocument()
+            onOpenRequested: openDialog.open()
+            onRecentDocumentRequested: target => documentSession.open(target)
+            onClearRecentDocumentsRequested: recentDocumentsModel.clear()
+            onCloseDocumentRequested: documentSession.close()
+            onQuitRequested: root.close()
+            onNavigatorRequested: {
+                desktopSidebar.deck = 3
+                root.inspectorOpen = true
+            }
+            onFormattingCompleted: document.forceActiveFocus()
+        }
         LmDocumentTabs { objectName: "developmentDocumentTabs"; visible: root.developmentToolsVisible; Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             objectName: "developmentNavigation"

@@ -129,9 +129,19 @@ void ModernDocumentView::setSession(DocumentSession *s) {
   m_navigationRevealTicket = 0;
   if (s) {
     connect(s, &DocumentSession::pageNavigationFinished, this,
-            [this](quint64 epoch, quint64, int, const QRectF &, const QString &error) {
+            [this](quint64 epoch, quint64, int, const QRectF &caret,
+                   const QString &error) {
               if (error.isEmpty() && epoch == m_session->documentEpoch() &&
-                  m_session->ready() && isVisible()) revealCaret();
+                  m_session->ready() && isVisible())
+                revealDocumentRectangle(caret);
+            });
+    connect(s, &DocumentSession::bookmarkNavigationFinished, this,
+            [this](quint64 epoch, quint64, const QString &, quint64,
+                   const QString &, int, const QRectF &caret,
+                   const QString &error) {
+              if (error.isEmpty() && epoch == m_session->documentEpoch() &&
+                  m_session->ready() && isVisible())
+                revealDocumentRectangle(caret);
             });
     connect(s, &DocumentSession::navigationKeyHandled, this,
             [this](quint64 epoch, quint64 ticket) {
@@ -144,13 +154,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
               if (!found || !error.isEmpty() || epoch != m_session->documentEpoch() || !isVisible()) return;
               // Native Find keeps focus in its text field; explicit results
               // reveal the match without enabling generic toolbar caret-follow.
-              const qreal margin=16;
-              auto r=documentRectToItem(rectangle);
-              if (r.top()<margin || r.height()>height()-2*margin) setScrollY(m_scrollY+r.top()-margin);
-              else if (r.bottom()>height()-margin) setScrollY(m_scrollY+r.bottom()-height()+margin);
-              r=documentRectToItem(rectangle);
-              if (r.left()<margin || r.width()>width()-2*margin) setScrollX(m_scrollX+r.left()-margin);
-              else if (r.right()>width()-margin) setScrollX(m_scrollX+r.right()-width()+margin);
+              revealDocumentRectangle(rectangle);
             });
     connect(s, &DocumentSession::commentNavigationFinished, this,
             [this](quint64 epoch, quint64, const QString &,
@@ -158,19 +162,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
               if (!error.isEmpty() || target.height() <= 0 ||
                   epoch != m_session->documentEpoch() || !isVisible())
                 return;
-              const qreal margin = 16;
-              auto rectangle = documentRectToItem(target);
-              if (rectangle.top() < margin ||
-                  rectangle.height() > height() - 2 * margin)
-                setScrollY(m_scrollY + rectangle.top() - margin);
-              else if (rectangle.bottom() > height() - margin)
-                setScrollY(m_scrollY + rectangle.bottom() - height() + margin);
-              rectangle = documentRectToItem(target);
-              if (rectangle.left() < margin ||
-                  rectangle.width() > width() - 2 * margin)
-                setScrollX(m_scrollX + rectangle.left() - margin);
-              else if (rectangle.right() > width() - margin)
-                setScrollX(m_scrollX + rectangle.right() - width() + margin);
+              revealDocumentRectangle(target);
             });
     connect(s, &DocumentSession::invalidated, this,
             &ModernDocumentView::scheduleRefresh);
@@ -287,8 +279,11 @@ QRectF ModernDocumentView::documentRectToItem(QRectF r) const {
   return QRectF(documentToItem(r.topLeft()), r.size() * m_zoom / 15.0);
 }
 void ModernDocumentView::revealCaret() {
+  revealDocumentRectangle(m_session ? m_session->caret() : QRectF());
+}
+void ModernDocumentView::revealDocumentRectangle(QRectF rectangle) {
   const qreal margin = 16;
-  auto r = documentRectToItem(m_session ? m_session->caret() : QRectF());
+  auto r = documentRectToItem(rectangle);
   if (r.height() <= 0)
     return;
   r.setWidth(qMax(1.5, r.width()));
@@ -296,7 +291,7 @@ void ModernDocumentView::revealCaret() {
     setScrollY(m_scrollY + r.top() - margin);
   else if (r.bottom() > height() - margin)
     setScrollY(m_scrollY + r.bottom() - height() + margin);
-  r = documentRectToItem(m_session->caret());
+  r = documentRectToItem(rectangle);
   if (r.left() < margin)
     setScrollX(m_scrollX + r.left() - margin);
   else if (r.right() > width() - margin)

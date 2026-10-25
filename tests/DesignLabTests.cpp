@@ -697,15 +697,23 @@ private slots:
     QVERIFY(rulerAccessible);
     QCOMPARE(rulerAccessible->text(QAccessible::Name),
              QString("Horizontal ruler"));
-    QVERIFY(properties->isEnabled() && styles->isEnabled() && changes->isEnabled());
-    QVERIFY(!gallery->isEnabled() && !navigator->isEnabled() &&
+    QVERIFY(properties->isEnabled() && styles->isEnabled() &&
+            navigator->isEnabled() && changes->isEnabled());
+    QVERIFY(!gallery->isEnabled() &&
             !page->isEnabled() && !inspector->isEnabled() &&
             !accessibility->isEnabled() && !find->isEnabled() &&
             !settings->isEnabled());
     auto *stylesAccessible = QAccessible::queryAccessibleInterface(styles);
     auto *galleryAccessible = QAccessible::queryAccessibleInterface(gallery);
-    QVERIFY(stylesAccessible && galleryAccessible);
+    auto *navigatorAccessible =
+        QAccessible::queryAccessibleInterface(navigator);
+    QVERIFY(stylesAccessible && galleryAccessible && navigatorAccessible);
     QCOMPARE(stylesAccessible->text(QAccessible::Name), QString("Styles"));
+    QCOMPARE(navigatorAccessible->text(QAccessible::Name),
+             QString("Navigator"));
+    QVERIFY(!navigatorAccessible->state().disabled);
+    QVERIFY(navigatorAccessible->text(QAccessible::Description)
+                .contains("Open Navigator"));
     QVERIFY(galleryAccessible->state().disabled);
     QVERIFY(galleryAccessible->text(QAccessible::Description)
                 .contains("not implemented"));
@@ -737,6 +745,237 @@ private slots:
 
     window->resize(800, 800);
     QTRY_VERIFY(!rail->isVisible());
+  }
+  void classicNavigatorPageAndBookmarkWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("bookmark range navigation.odt");
+    const auto source = temporary.path() +
+                        "/Navigator page and bookmark 中文.odt";
+    QVERIFY2(QFile::copy(fixture, source), qPrintable(fixture));
+    QFile originalFile(source);
+    QVERIFY(originalFile.open(QIODevice::ReadOnly));
+    const auto original = originalFile.readAll();
+    originalFile.close();
+    QVERIFY(!original.isEmpty());
+    QSignalSpy pageFinished(session.get(),
+                            &lm::DocumentSession::pageNavigationFinished);
+    QSignalSpy bookmarkFinished(
+        session.get(), &lm::DocumentSession::bookmarkNavigationFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-navigator-workflow-failure");
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->physicalPageCount(), 8, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->pageNavigationAvailable());
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    // Use the original Writer View > Navigator entry. The Sidebar rail is
+    // verified separately and remains the direct icon entry for the same deck.
+    auto *railButton = findItem("classicSidebarRail-NavigatorDeck");
+    QVERIFY(railButton && railButton->isEnabled());
+    auto *viewMenu = findItem("classic-menu-2");
+    QVERIFY(viewMenu && viewMenu->isEnabled());
+    pressRenderedButton(viewMenu);
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    QQuickItem *navigatorEntry = nullptr;
+    for (int index = 0; index < menuList->property("count").toInt(); ++index) {
+      menuList->setProperty("currentIndex", index);
+      QCoreApplication::processEvents();
+      auto *candidate =
+          menuList->property("currentItem").value<QQuickItem *>();
+      if (candidate &&
+          candidate->objectName() == "classic-menu-entry-.uno:Navigator") {
+        navigatorEntry = candidate;
+        break;
+      }
+    }
+    QVERIFY2(navigatorEntry, "missing official View > Navigator entry");
+    QVERIFY(navigatorEntry->isEnabled());
+    auto *navigatorEntryAccessible =
+        QAccessible::queryAccessibleInterface(navigatorEntry);
+    QVERIFY(navigatorEntryAccessible);
+    QCOMPARE(navigatorEntryAccessible->text(QAccessible::Name),
+             QString("Navigator"));
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *sidebar = findItem("classicSidebar");
+    auto *navigator = findItem("classicNavigator");
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *pageNumber = findItem("classicNavigatorPageNumber");
+    auto *goToPage = findItem("classicNavigatorGoToPage");
+    auto *tree = findItem("classicNavigatorContentTree");
+    QQuickItem *headings = nullptr;
+    QQuickItem *bookmarks = nullptr;
+    QVERIFY2(sidebar, "missing Classic Sidebar");
+    QVERIFY2(navigator, "missing Navigator panel");
+    QVERIFY2(document, "missing production Writer document view");
+    QVERIFY2(pageNumber, "missing Navigator page control");
+    QVERIFY2(goToPage, "missing Navigator Go button");
+    QVERIFY2(tree, "missing Navigator content tree");
+    QCOMPARE(sidebar->property("deck").toInt(), 3);
+    QVERIFY(navigator->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (headings = findItem("classicNavigatorCategory-headings")), 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (bookmarks = findItem("classicNavigatorCategory-bookmarks")), 3000);
+    QCOMPARE(pageNumber->property("value").toInt(), 1);
+    QCOMPARE(pageNumber->property("to").toInt(), 8);
+    QVERIFY(goToPage->isEnabled());
+    QVERIFY(!headings->isEnabled() && bookmarks->isEnabled());
+    auto *treeAccessible = QAccessible::queryAccessibleInterface(tree);
+    auto *headingsAccessible =
+        QAccessible::queryAccessibleInterface(headings);
+    auto *bookmarksAccessible =
+        QAccessible::queryAccessibleInterface(bookmarks);
+    QVERIFY(treeAccessible && headingsAccessible && bookmarksAccessible);
+    QCOMPARE(treeAccessible->text(QAccessible::Name),
+             QString("Document contents"));
+    QVERIFY(headingsAccessible->state().disabled);
+    QVERIFY(headingsAccessible->text(QAccessible::Description)
+                .contains("not available"));
+    QVERIFY(!bookmarksAccessible->state().disabled);
+    QTRY_COMPARE(tree->property("count").toInt(), 18);
+
+    // Exercise the visible page control while preserving navigation-only
+    // dirty/history behavior.
+    QVERIFY(navigator->setProperty("targetPage", 8));
+    pressRenderedButton(goToPage);
+    QTRY_COMPARE_WITH_TIMEOUT(pageFinished.size(), 1, 12000);
+    QVERIFY2(pageFinished.last()[4].toString().isEmpty(),
+             qPrintable(pageFinished.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        document->boundingRect().contains(
+            document->caretItemRectangle().center()), 3000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    auto *notice = findItem("classicNavigatorNotice");
+    QVERIFY(notice);
+    QTRY_VERIFY(notice->isVisible());
+    QVERIFY(notice->property("text").toString().contains("page 8"));
+
+    auto *first = findItem("classicNavigatorBookmark-0");
+    auto *last = findItem("classicNavigatorBookmark-2");
+    QVERIFY(first && last && first->isVisible() && last->isVisible());
+    const auto firstName = session->bookmarks().at(0);
+    QCOMPARE(firstName, QStringLiteral("LM First α"));
+    QCOMPARE(first->property("text").toString(),
+             firstName);
+    auto *firstAccessible = QAccessible::queryAccessibleInterface(first);
+    QVERIFY(firstAccessible);
+    QCOMPARE(firstAccessible->text(QAccessible::Name),
+             firstName);
+    QVERIFY(firstAccessible->text(QAccessible::Description)
+                .contains("Double-click"));
+    const auto firstPoint = first->mapToScene(
+        QPointF(first->width() / 2., first->height() / 2.)).toPoint();
+    QTest::mouseDClick(window, Qt::LeftButton, {}, firstPoint);
+    QTRY_COMPARE_WITH_TIMEOUT(bookmarkFinished.size(), 1, 12000);
+    QCOMPARE(bookmarkFinished.last()[2].toString(),
+             firstName);
+    QCOMPARE(bookmarkFinished.last()[5].toInt(), 1);
+    QVERIFY2(bookmarkFinished.last()[7].toString().isEmpty(),
+             qPrintable(bookmarkFinished.last()[7].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        document->boundingRect().contains(
+            document->caretItemRectangle().center()), 3000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-navigator-bookmark-page");
+
+    // The same live row is keyboard navigable. Navigation must not add an
+    // Undo/Redo entry or alter the document bytes.
+    last->forceActiveFocus();
+    QTRY_VERIFY(last->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(bookmarkFinished.size(), 2, 12000);
+    QCOMPARE(bookmarkFinished.last()[2].toString(),
+             QStringLiteral("LM Last % mark"));
+    QCOMPARE(bookmarkFinished.last()[5].toInt(), 8);
+    QVERIFY2(bookmarkFinished.last()[7].toString().isEmpty(),
+             qPrintable(bookmarkFinished.last()[7].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        document->boundingRect().contains(
+            document->caretItemRectangle().center()), 3000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled);
+    QFile unchanged(source);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), original);
+
+    // Escape from the rail retains the existing Classic collapse behavior.
+    railButton->forceActiveFocus();
+    QTRY_VERIFY(railButton->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+
+    // Navigation remains a read-only operation. Exercise the same production
+    // panel against an owned read-only fixture and retain the file oracle.
+    session->close(true);
+    const auto readonlyFixture =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir()
+            .filePath("readonly bookmark point navigation.odt");
+    const auto readonlySource = temporary.path() +
+        "/Navigator readonly bookmark 中文.odt";
+    QVERIFY2(QFile::copy(readonlyFixture, readonlySource),
+             qPrintable(readonlyFixture));
+    QFile readonlyFile(readonlySource);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyOriginal = readonlyFile.readAll();
+    readonlyFile.close();
+    QVERIFY(!readonlyOriginal.isEmpty());
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(session->readOnly());
+    QTRY_COMPARE_WITH_TIMEOUT(session->bookmarks().size(), 3, 10000);
+    QTRY_VERIFY(session->pageNavigationAvailable());
+    QTRY_VERIFY(session->bookmarkNavigationAvailable());
+    pressRenderedButton(railButton);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *readonlyLast = findItem("classicNavigatorBookmark-2");
+    QVERIFY(readonlyLast);
+    QTRY_VERIFY(readonlyLast->isEnabled());
+    readonlyLast->forceActiveFocus();
+    QTRY_VERIFY(readonlyLast->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(bookmarkFinished.size(), 3, 12000);
+    QCOMPARE(bookmarkFinished.last()[2].toString(),
+             QStringLiteral("LM Last % mark"));
+    QCOMPARE(bookmarkFinished.last()[5].toInt(), 8);
+    QVERIFY(bookmarkFinished.last()[7].toString().isEmpty());
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        document->boundingRect().contains(
+            document->caretItemRectangle().center()), 3000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled);
+    QFile readonlyUnchanged(readonlySource);
+    QVERIFY(readonlyUnchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyUnchanged.readAll(), readonlyOriginal);
+    capture("classic-navigator-readonly");
   }
   void runtimeQtTranslationWorkflow() {
     QVERIFY(uiLanguage->setLocale("en"));

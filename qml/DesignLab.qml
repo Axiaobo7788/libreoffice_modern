@@ -51,11 +51,38 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
-            LmNavigator {
-                objectName: "fixtureNavigator"; Layout.preferredWidth: Math.min(220, root.width * 0.3); Layout.fillHeight: true
-                visible: root.scenario === 4 && root.navigatorOpen && root.width >= 600
-                entries: [qsTr("1 Overview"), qsTr("2 Working together"), qsTr("3 Next steps")]
-                onEntryActivated: function(index) { root.fixtureMessage = qsTr("Fixture heading %1").arg(index + 1) }
+            Rectangle {
+                objectName: "fixtureNavigator"
+                Layout.preferredWidth: Math.min(220, root.width * 0.3)
+                Layout.fillHeight: true
+                visible: root.scenario === 4 && root.navigatorOpen &&
+                         root.width >= 600
+                color: LmTheme.surface
+                border.color: LmTheme.border
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: LmTheme.pageMargin
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Navigator · fixture")
+                        color: LmTheme.muted
+                        font.pixelSize: LmTheme.smallSize
+                    }
+                    Repeater {
+                        model: [qsTr("1 Overview"),
+                                qsTr("2 Working together"),
+                                qsTr("3 Next steps")]
+                        delegate: LmButton {
+                            required property string modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            text: modelData
+                            onClicked: root.fixtureMessage =
+                                qsTr("Fixture heading %1").arg(index + 1)
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
             }
             Rectangle {
                 objectName: "fixtureCanvas"; Layout.fillWidth: true; Layout.fillHeight: true

@@ -164,7 +164,12 @@ Rectangle {
                 ScrollBar.vertical: ScrollBar {}
             }
         }
-        LmNavigator { objectName: "classicNavigator"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.deck === 3; entries: [qsTr("Fixture: Introduction"), qsTr("Fixture: Working notes")]; onEntryActivated: function(index) { message.text = qsTr("Fixture heading %1").arg(index + 1) } }
+        LmNavigator {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.deck === 3
+            session: documentSession
+        }
         ColumnLayout {
             visible: root.deck === 4; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing
             Text { Layout.fillWidth: true; text: qsTr("Comments"); color: LmTheme.text; font.pixelSize: LmTheme.bodySize; font.bold: true }

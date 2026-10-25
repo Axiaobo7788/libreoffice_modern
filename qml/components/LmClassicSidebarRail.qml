@@ -24,6 +24,7 @@ Rectangle {
         switch (identifier) {
         case "PropertyDeck": return 0
         case "StyleListDeck": return 1
+        case "NavigatorDeck": return 3
         case "SwManageChangesDeck": return 5
         default: return -1
         }
