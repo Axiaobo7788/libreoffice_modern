@@ -25,24 +25,30 @@ Rectangle {
                                       + (stateAvailable
                                          ? session.horizontalRulerLeftOffsetMm100 * scale
                                          : 0)
-    readonly property bool centimetres: stateAvailable
-                                        && session.horizontalRulerUnit === "cm"
-    readonly property int minorStepMm100: 250
-    readonly property int firstTickMm100: centimetres
+    readonly property bool metricUnit: stateAvailable
+                                       && session.horizontalRulerUnit === "cm"
+    readonly property bool inchUnit: stateAvailable
+                                     && session.horizontalRulerUnit === "\""
+    readonly property bool measurementUnitSupported: metricUnit || inchUnit
+    readonly property real majorStepMm100: metricUnit ? 1000
+                                                       : inchUnit ? 2540 : 0
+    readonly property int minorDivisions: metricUnit ? 4 : inchUnit ? 8 : 0
+    readonly property real minorStepMm100: measurementUnitSupported
+                                           ? majorStepMm100 / minorDivisions : 0
+    readonly property int firstTickOrdinal: measurementUnitSupported
                                                 ? Math.ceil((-session.horizontalRulerLeftOffsetMm100)
                                                             / minorStepMm100)
-                                                  * minorStepMm100
                                                 : 0
-    readonly property int finalTickMm100: centimetres
+    readonly property int finalTickOrdinal: measurementUnitSupported
                                                 ? Math.floor((session.horizontalRulerPageWidthMm100
                                                               - session.horizontalRulerLeftOffsetMm100)
                                                              / minorStepMm100)
-                                                  * minorStepMm100
                                                 : -1
-    readonly property int tickCount: centimetres && finalTickMm100 >= firstTickMm100
-                                             ? Math.floor((finalTickMm100 - firstTickMm100)
-                                                          / minorStepMm100) + 1
+    readonly property int tickCount: measurementUnitSupported
+                                             && finalTickOrdinal >= firstTickOrdinal
+                                             ? finalTickOrdinal - firstTickOrdinal + 1
                                              : 0
+    readonly property color tickColor: LmTheme.muted
 
     Accessible.role: Accessible.StaticText
     Accessible.name: qsTr("Horizontal ruler")
@@ -53,7 +59,7 @@ Rectangle {
     Rectangle {
         id: pageBand
         objectName: "classicHorizontalRulerPage"
-        visible: root.stateAvailable
+        z: 1
         x: root.pageX
         width: Math.max(0, root.pageWidth)
         height: parent.height
@@ -63,39 +69,46 @@ Rectangle {
     }
 
     Rectangle {
+        id: leftMargin
         objectName: "classicHorizontalRulerLeftMargin"
-        visible: root.stateAvailable
+        z: 2
         x: root.pageX + 1
         y: 1
         width: Math.max(0, root.zeroX
                            + root.session.horizontalRulerMargin1Mm100 * root.scale
                            - x)
         height: Math.max(0, root.height - 2)
-        color: LmTheme.elevated
+        color: root.stateAvailable ? LmTheme.elevated : "transparent"
     }
 
     Rectangle {
+        id: rightMargin
         objectName: "classicHorizontalRulerRightMargin"
-        visible: root.stateAvailable
+        z: 2
         x: root.zeroX + root.session.horizontalRulerMargin2Mm100 * root.scale
         y: 1
         width: Math.max(0, root.pageX + root.pageWidth - 1 - x)
         height: Math.max(0, root.height - 2)
-        color: LmTheme.elevated
+        color: root.stateAvailable ? LmTheme.elevated : "transparent"
     }
 
     Repeater {
+        objectName: "classicHorizontalRulerTickRepeater"
         model: root.tickCount
+        z: 3
         delegate: Item {
             required property int index
-            readonly property int valueMm100: root.firstTickMm100
-                                                    + index * root.minorStepMm100
-            readonly property bool major: valueMm100 % 1000 === 0
-            readonly property bool middle: valueMm100 % 500 === 0
-            x: root.zeroX + valueMm100 * root.scale
+            readonly property int ordinal: root.firstTickOrdinal + index
+            readonly property real valueMm100: ordinal * root.minorStepMm100
+            readonly property bool major: ordinal % root.minorDivisions === 0
+            readonly property bool middle: root.minorDivisions % 2 === 0
+                                                   && Math.abs(ordinal)
+                                                      % (root.minorDivisions / 2) === 0
+            x: Math.round(root.zeroX + valueMm100 * root.scale)
             y: 1
             width: 1
             height: root.height - 2
+            z: 3
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -104,22 +117,23 @@ Rectangle {
                 height: parent.major ? Math.max(6, parent.height * 0.45)
                                      : parent.middle ? Math.max(4, parent.height * 0.32)
                                                      : Math.max(3, parent.height * 0.22)
-                color: LmTheme.muted
+                color: root.tickColor
             }
 
             Text {
-                visible: parent.major && parent.valueMm100 !== 0
+                visible: parent.major && parent.ordinal !== 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 1
-                text: Math.abs(parent.valueMm100 / 1000).toString()
-                color: LmTheme.muted
+                text: Math.abs(parent.ordinal / root.minorDivisions).toString()
+                color: root.tickColor
                 font.pixelSize: Math.max(8, LmTheme.smallSize - 2)
             }
         }
     }
 
     Rectangle {
+        z: 4
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

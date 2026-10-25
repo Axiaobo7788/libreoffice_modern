@@ -485,6 +485,8 @@ signals:
                             QString selected, QRectF rectangle, QString error);
 
 private:
+  void publishInitialRulerState();
+  bool m_initialRulerStatePending = false;
   void finishPageNavigation(const QString &error = {});
   quint64 m_pageTicket = 0;
   int m_targetPage = 0, m_physicalPages = 0, m_currentPage = 0;

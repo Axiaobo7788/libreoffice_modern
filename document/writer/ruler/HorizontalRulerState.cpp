@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <cctype>
 #include <cmath>
 #include <limits>
 
@@ -50,6 +51,86 @@ bool supportedUnit(const QString &unit) {
   return units.contains(unit);
 }
 
+bool officialObjectTabs(const QByteArray &payload,
+                        QList<QJsonObject> *tabObjects) {
+  if (!tabObjects)
+    return false;
+  tabObjects->clear();
+
+  const auto key = payload.indexOf("\"tabs\"");
+  if (key < 0)
+    return false;
+  auto cursor = key + qsizetype(sizeof("\"tabs\"") - 1);
+  while (cursor < payload.size() && std::isspace(
+             static_cast<unsigned char>(payload.at(cursor))))
+    ++cursor;
+  if (cursor >= payload.size() || payload.at(cursor++) != ':')
+    return false;
+  while (cursor < payload.size() && std::isspace(
+             static_cast<unsigned char>(payload.at(cursor))))
+    ++cursor;
+  if (cursor >= payload.size() || payload.at(cursor) != '{')
+    return false;
+
+  const auto objectStart = cursor++;
+  qsizetype childStart = -1;
+  int depth = 1;
+  bool inString = false;
+  bool escaped = false;
+  for (; cursor < payload.size() && depth > 0; ++cursor) {
+    const char value = payload.at(cursor);
+    if (inString) {
+      if (escaped)
+        escaped = false;
+      else if (value == '\\')
+        escaped = true;
+      else if (value == '"')
+        inString = false;
+      continue;
+    }
+    if (value == '"') {
+      inString = true;
+      continue;
+    }
+    if (value == '{') {
+      if (depth == 1)
+        childStart = cursor;
+      ++depth;
+      continue;
+    }
+    if (value != '}')
+      continue;
+    --depth;
+    if (depth == 1 && childStart >= 0) {
+      QJsonParseError error;
+      const auto child = QJsonDocument::fromJson(
+          payload.mid(childStart, cursor - childStart + 1), &error);
+      if (error.error != QJsonParseError::NoError || !child.isObject() ||
+          tabObjects->size() >= kMaximumRulerTabs)
+        return false;
+      tabObjects->append(child.object());
+      childStart = -1;
+    }
+  }
+  if (depth != 0 || inString || childStart >= 0)
+    return false;
+
+  const auto rawInterior = payload.mid(objectStart + 1,
+                                       cursor - objectStart - 2).trimmed();
+  return rawInterior.isEmpty() || !tabObjects->isEmpty();
+}
+
+bool appendTab(const QJsonObject &tabObject,
+               QList<HorizontalRulerTabState> *tabs) {
+  HorizontalRulerTabState tab;
+  if (!boundedInteger(tabObject, "position", &tab.positionMm100) ||
+      !boundedInteger(tabObject, "style", &tab.style) || tab.style < 0 ||
+      tab.style > 65535)
+    return false;
+  tabs->append(tab);
+  return true;
+}
+
 } // namespace
 
 void HorizontalRulerState::reset() { *this = {}; }
@@ -87,18 +168,30 @@ bool HorizontalRulerState::parse(const QByteArray &payload,
 
   const auto tabsValue = object.value(QStringLiteral("tabs"));
   if (!tabsValue.isUndefined()) {
-    if (!tabsValue.isArray() || tabsValue.toArray().size() > kMaximumRulerTabs)
+    if (tabsValue.isArray()) {
+      if (tabsValue.toArray().size() > kMaximumRulerTabs)
+        return reject(QStringLiteral("Invalid horizontal-ruler tabs"));
+      for (const auto &tabValue : tabsValue.toArray()) {
+        if (!tabValue.isObject() ||
+            !appendTab(tabValue.toObject(), &parsed.tabs))
+          return reject(QStringLiteral("Invalid horizontal-ruler tab"));
+      }
+    } else if (tabsValue.isObject()) {
+      // JsonWriter::startNode("") emits repeated empty member names for the
+      // official Writer tab sequence. QJsonObject intentionally collapses
+      // duplicate names, so scan the already syntax-validated raw node to
+      // preserve each direct child object.
+      for (const auto &value : tabsValue.toObject())
+        if (!value.isObject())
+          return reject(QStringLiteral("Invalid horizontal-ruler tabs"));
+      QList<QJsonObject> tabObjects;
+      if (!officialObjectTabs(payload, &tabObjects))
+        return reject(QStringLiteral("Invalid horizontal-ruler tabs"));
+      for (const auto &tabObject : tabObjects)
+        if (!appendTab(tabObject, &parsed.tabs))
+          return reject(QStringLiteral("Invalid horizontal-ruler tab"));
+    } else {
       return reject(QStringLiteral("Invalid horizontal-ruler tabs"));
-    for (const auto &tabValue : tabsValue.toArray()) {
-      if (!tabValue.isObject())
-        return reject(QStringLiteral("Invalid horizontal-ruler tab"));
-      const auto tabObject = tabValue.toObject();
-      HorizontalRulerTabState tab;
-      if (!boundedInteger(tabObject, "position", &tab.positionMm100) ||
-          !boundedInteger(tabObject, "style", &tab.style) || tab.style < 0 ||
-          tab.style > 65535)
-        return reject(QStringLiteral("Invalid horizontal-ruler tab"));
-      parsed.tabs.append(tab);
     }
   }
 

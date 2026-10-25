@@ -46,6 +46,30 @@ private slots:
     QCOMPARE(state.tabs.constFirst().positionMm100, 1250);
     QCOMPARE(state.tabs.constFirst().style, 1);
 
+    const QByteArray officialEmptyTabs = R"({
+      "margin1": 2000,
+      "margin2": 19000,
+      "leftOffset": 0,
+      "pageOffset": 0,
+      "pageWidth": 21000,
+      "unit": "cm",
+      "tabs": {}
+    })";
+    QVERIFY(HorizontalRulerState::parse(officialEmptyTabs, &state, &error));
+    QVERIFY(state.valid && state.tabs.isEmpty());
+
+    const QByteArray officialPopulatedTabs =
+        "{\"margin1\":0,\"margin2\":17590,\"leftOffset\":2000,"
+        "\"pageOffset\":501,\"pageWidth\":21590,\"tabs\":{"
+        "\"\":{\"position\":2000,\"style\":4},"
+        "\"\":{\"position\":4001,\"style\":4},"
+        "\"\":{\"position\":6001,\"style\":1}},\"unit\":\"\\\"\"}";
+    QVERIFY(HorizontalRulerState::parse(officialPopulatedTabs, &state, &error));
+    QCOMPARE(state.tabs.size(), 3);
+    QCOMPARE(state.tabs.at(0).positionMm100, 2000);
+    QCOMPARE(state.tabs.at(1).positionMm100, 4001);
+    QCOMPARE(state.tabs.at(2).style, 1);
+
     const auto invalid = [&](const QByteArray &bytes) {
       HorizontalRulerState rejected;
       QString reason;
@@ -57,6 +81,7 @@ private slots:
     invalid(R"({"margin1":20,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"cm"})");
     invalid(R"({"margin1":0,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"unknown"})");
     invalid(R"({"margin1":0,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"cm","tabs":[{"position":0,"style":-1}]})");
+    invalid(R"({"margin1":0,"margin2":10,"leftOffset":0,"pageOffset":0,"pageWidth":21000,"unit":"cm","tabs":{"position":0}})");
 
     state.reset();
     QVERIFY(!state.valid);

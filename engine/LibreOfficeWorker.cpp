@@ -46,6 +46,7 @@
 namespace lm {
 namespace {
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
+constexpr qsizetype MaximumRulerStateBytes = 64 * 1024;
 
 bool validCaption(const QString &caption) {
   if (caption.isEmpty() || caption.size() > 256)
@@ -407,6 +408,30 @@ static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char 
       ? QByteArray(raw, size) : QByteArray();
   free(raw);
   return result;
+}
+static QByteArray initialRulerStateJson(LibreOfficeKitDocument *document) {
+  char *raw = document->pClass->getCommandValues(document, ".uno:RulerState");
+  qsizetype size = 0;
+  if (raw)
+    while (size <= MaximumRulerStateBytes && raw[size])
+      ++size;
+  const auto payload = raw && size <= MaximumRulerStateBytes
+      ? QByteArray(raw, size) : QByteArray();
+  free(raw);
+
+  QJsonParseError error;
+  const auto json = QJsonDocument::fromJson(payload, &error);
+  return error.error == QJsonParseError::NoError && json.isObject()
+      ? payload : QByteArray();
+}
+static bool usableInitialRulerState(const QByteArray &payload) {
+  const auto object = QJsonDocument::fromJson(payload).object();
+  bool widthValid = false;
+  const auto width = object.value("pageWidth").toVariant().toLongLong(
+      &widthValid);
+  const auto tabs = object.value("tabs");
+  const bool supportedTabs = tabs.isArray() || tabs.isObject();
+  return widthValid && width > 0 && supportedTabs;
 }
 static QByteArray commentCatalogueJson(LibreOfficeKitDocument *document) {
   char *raw = document->pClass->getCommandValues(document, ".uno:ViewAnnotations");
@@ -3723,6 +3748,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
   d->pClass->initializeForRendering(d,
                                     "{\"Author\":{\"type\":\"string\","
                                     "\"value\":\"Architecture Validation\"}}");
+  m_initialRulerStatePending = true;
   long w = 0, h = 0;
   d->pClass->getDocumentSize(d, &w, &h);
   char *version = o->pClass->getVersionInfo(o);
@@ -3754,6 +3780,15 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
   refreshCommentCatalogue();
   refreshRedlineCatalogue();
   refreshTextContext();
+}
+void LibreOfficeWorker::publishInitialRulerState() {
+  if (!m_initialRulerStatePending || !m_document)
+    return;
+  const auto payload = initialRulerStateJson(m_document.get());
+  if (!usableInitialRulerState(payload))
+    return;
+  m_initialRulerStatePending = false;
+  emit callback(m_epoch, LOK_CALLBACK_RULER_UPDATE, payload);
 }
 void LibreOfficeWorker::refreshTextContext() {
   auto *d = m_document.get();
@@ -3924,6 +3959,7 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
         twips.x(), twips.y());
 }
 void LibreOfficeWorker::close() {
+  m_initialRulerStatePending = false;
   // The bounded TOC adapter owns an asynchronous native dialog. Close it
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
@@ -4359,6 +4395,9 @@ void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
       image = image.rgbSwapped();
     result.push_back({r.key, image});
   }
+  // The public state is zeroed before Writer has laid out its first viewport.
+  // A completed real tile paint is the earliest reliable fallback point.
+  publishInitialRulerState();
   emit tiles(epoch, ticket, revision, result, clock.nsecsElapsed() / 1e6);
 }
 int LibreOfficeWorker::historyCount(bool redo) const {
@@ -11180,6 +11219,7 @@ void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
                              twips.height());
     d->pClass->setClientVisibleArea(d, area.x(), area.y(), area.width(),
                                     area.height());
+    publishInitialRulerState();
   }
 }
 } // namespace lm

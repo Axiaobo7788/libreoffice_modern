@@ -209,7 +209,70 @@ private slots:
   void renderingAndViewport() {
     QVERIFY(session->documentSize().height() > 50000);
     QVERIFY(view->visibleTileCount() > 0);
-    screenshot("document-desktop");
+    QTRY_VERIFY_WITH_TIMEOUT(session->horizontalRulerAvailable(), 20000);
+    QVERIFY(session->horizontalRulerPageWidthMm100() > 10000);
+    QVERIFY(session->horizontalRulerMargin1Mm100() <=
+            session->horizontalRulerMargin2Mm100());
+    QVERIFY(!session->horizontalRulerUnit().isEmpty());
+    auto *ruler = window->findChild<QQuickItem *>("classicHorizontalRuler");
+    QVERIFY(ruler);
+    QTRY_VERIFY_WITH_TIMEOUT(ruler->property("tickCount").toInt() > 0, 5000);
+    auto *rulerTicks =
+        ruler->findChild<QObject *>("classicHorizontalRulerTickRepeater");
+    QVERIFY(rulerTicks);
+    auto *rulerPage = visualItem("classicHorizontalRulerPage", ruler);
+    QVERIFY(rulerPage && rulerPage->isVisible());
+    const int expectedTickCount = ruler->property("tickCount").toInt();
+    QTRY_COMPARE_WITH_TIMEOUT(rulerTicks->property("count").toInt(),
+                              expectedTickCount, 5000);
+    metrics["rulerUnit"] = session->horizontalRulerUnit();
+    metrics["rulerPageWidthMm100"] = session->horizontalRulerPageWidthMm100();
+    metrics["rulerLeftOffsetMm100"] =
+        session->horizontalRulerLeftOffsetMm100();
+    metrics["rulerMargin1Mm100"] = session->horizontalRulerMargin1Mm100();
+    metrics["rulerMargin2Mm100"] = session->horizontalRulerMargin2Mm100();
+    metrics["rulerPageX"] = ruler->property("pageX").toDouble();
+    metrics["rulerPageWidth"] = ruler->property("pageWidth").toDouble();
+    metrics["rulerZeroX"] = ruler->property("zeroX").toDouble();
+    metrics["rulerFirstTickOrdinal"] =
+        ruler->property("firstTickOrdinal").toInt();
+    metrics["rulerFinalTickOrdinal"] =
+        ruler->property("finalTickOrdinal").toInt();
+    metrics["rulerTickCount"] = expectedTickCount;
+    metrics["rulerSceneY"] = ruler->mapToScene({}).y();
+    metrics["rulerTickColor"] =
+        ruler->property("tickColor").value<QColor>().name();
+    metrics["rulerPageSceneX"] = rulerPage->mapToScene({}).x();
+    metrics["rulerPageSceneY"] = rulerPage->mapToScene({}).y();
+    const auto tickColor =
+        ruler->property("tickColor").value<QColor>().rgb();
+    const auto rulerBounds = ruler->mapRectToScene(ruler->boundingRect());
+    const auto imageScale = window->devicePixelRatio();
+    QImage renderedRuler = window->grabWindow();
+    QVERIFY(!renderedRuler.isNull());
+    const auto left = qBound(0, qFloor(rulerBounds.left() * imageScale),
+                             renderedRuler.width() - 1);
+    const auto right = qBound(0, qCeil(rulerBounds.right() * imageScale),
+                              renderedRuler.width() - 1);
+    const auto top = qBound(0, qFloor(rulerBounds.top() * imageScale),
+                            renderedRuler.height() - 1);
+    const auto bottom = qBound(0, qFloor((rulerBounds.bottom() - 1) * imageScale),
+                               renderedRuler.height() - 1);
+    int visibleTickPixels = 0;
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+      window->update();
+      renderedRuler = window->grabWindow();
+      if (renderedRuler.isNull())
+        return false;
+      visibleTickPixels = 0;
+      for (int y = top; y <= bottom; ++y)
+        for (int x = left; x <= right; ++x)
+          if (renderedRuler.pixelColor(x, y).rgb() == tickColor)
+            ++visibleTickPixels;
+      return visibleTickPixels >= ruler->property("tickCount").toInt();
+    })(), 5000);
+    QVERIFY(renderedRuler.save(evidence + "/document-desktop.png"));
+    metrics["rulerVisibleTickPixels"] = visibleTickPixels;
     QElapsedTimer clock;
     clock.start();
     const auto cpuStart = cpuSeconds(QCoreApplication::applicationPid()) +
