@@ -688,9 +688,9 @@ private slots:
     QTRY_VERIFY(rail->isVisible());
     QTRY_VERIFY(ruler->isVisible());
     QCOMPARE(rail->width(), 60.);
-    QCOMPARE(rail->mapToScene(QPointF()).x(), 1220.);
-    QCOMPARE(canvas->width(), 1220.);
-    QCOMPARE(ruler->width(), 1220.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(ruler->width(), 1220.);
     QCOMPARE(ruler->height(), 22.);
     QVERIFY(!ruler->property("stateAvailable").toBool());
     auto *rulerAccessible = QAccessible::queryAccessibleInterface(ruler);
@@ -745,6 +745,85 @@ private slots:
 
     window->resize(800, 800);
     QTRY_VERIFY(!rail->isVisible());
+  }
+  void classicStylesMenuEntry_data() {
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("mouse") << false;
+    QTest::newRow("keyboard") << true;
+  }
+  void classicStylesMenuEntry() {
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    const auto epochBefore = session->documentEpoch();
+    const bool dirtyBefore = session->dirty();
+    auto cleanup = qScopeGuard([&] {
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    auto *chrome = findItem("classicChrome");
+    auto *viewMenu = findItem("classic-menu-2");
+    QVERIFY(chrome && viewMenu && viewMenu->isEnabled());
+    QSignalSpy requested(chrome, SIGNAL(stylesRequested()));
+    pressRenderedButton(viewMenu);
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    QQuickItem *stylesEntry = nullptr;
+    int stylesIndex = -1;
+    for (int index = 0; index < menuList->property("count").toInt(); ++index) {
+      menuList->setProperty("currentIndex", index);
+      QCoreApplication::processEvents();
+      auto *candidate = menuList->property("currentItem").value<QQuickItem *>();
+      if (candidate && candidate->objectName() ==
+                           "classic-menu-entry-.uno:ViewSidebarStyles") {
+        stylesEntry = candidate;
+        stylesIndex = index;
+        break;
+      }
+    }
+    QVERIFY2(stylesEntry, "missing official View > Styles entry");
+    QVERIFY(stylesEntry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(stylesEntry);
+    QVERIFY(entryAccessible);
+    QCOMPARE(entryAccessible->text(QAccessible::Name), QString("Styles"));
+    QVERIFY(!entryAccessible->state().disabled);
+
+    if (keyboard) {
+      menuList->forceActiveFocus();
+      QTRY_VERIFY(menuList->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      QVERIFY(QMetaObject::invokeMethod(
+          menuList, "positionViewAtIndex", Q_ARG(int, stylesIndex),
+          Q_ARG(int, 0)));
+      QTRY_VERIFY(stylesEntry->isVisible());
+      pressRenderedButton(stylesEntry);
+    }
+
+    QTRY_COMPARE(requested.size(), 1);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *sidebar = findItem("classicSidebar");
+    auto *styleList = findItem("classicParagraphStyleList");
+    auto *railEntry = findItem("classicSidebarRail-StyleListDeck");
+    QVERIFY(sidebar && sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(), 1);
+    QVERIFY(styleList && styleList->isVisible());
+    QVERIFY(railEntry && railEntry->property("checked").toBool());
+    auto *listAccessible = QAccessible::queryAccessibleInterface(styleList);
+    QVERIFY(listAccessible);
+    QCOMPARE(listAccessible->text(QAccessible::Name), QString("Style List"));
+    QCOMPARE(session->documentEpoch(), epochBefore);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    capture(QString("classic-view-styles-%1")
+                .arg(keyboard ? "keyboard" : "mouse"));
   }
   void classicNavigatorPageAndBookmarkWorkflow() {
     configure(0, 1, false, false, "en");

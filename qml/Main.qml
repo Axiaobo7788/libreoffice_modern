@@ -1380,6 +1380,10 @@ LmApplicationWindow {
             onClearRecentDocumentsRequested: recentDocumentsModel.clear()
             onCloseDocumentRequested: documentSession.close()
             onQuitRequested: root.close()
+            onStylesRequested: {
+                desktopSidebar.deck = 1
+                root.inspectorOpen = true
+            }
             onNavigatorRequested: {
                 desktopSidebar.deck = 3
                 root.inspectorOpen = true

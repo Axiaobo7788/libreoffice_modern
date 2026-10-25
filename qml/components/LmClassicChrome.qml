@@ -43,6 +43,7 @@ Rectangle {
     signal closeDocumentRequested()
     signal quitRequested()
     signal sidebarRequested()
+    signal stylesRequested()
     signal navigatorRequested()
     signal formattingCompleted()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
@@ -267,7 +268,7 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Navigator" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
@@ -310,6 +311,7 @@ Rectangle {
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
             else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
             else if (entry.uno === ".uno:Quit") quitRequested()
+            else if (entry.uno === ".uno:ViewSidebarStyles") stylesRequested()
             else if (entry.uno === ".uno:Navigator") navigatorRequested()
             return
         }
@@ -330,6 +332,7 @@ Rectangle {
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
         else if (entry.uno === ".uno:Quit") afterMenuClose = function() { root.quitRequested() }
+        else if (entry.uno === ".uno:ViewSidebarStyles") afterMenuClose = function() { root.stylesRequested() }
         else if (entry.uno === ".uno:Navigator") afterMenuClose = function() { root.navigatorRequested() }
         referenceMenu.close()
     }
