@@ -770,8 +770,12 @@ private slots:
     });
 
     auto *chrome = findItem("classicChrome");
-    auto *viewMenu = findItem("classic-menu-2");
-    QVERIFY(chrome && viewMenu && viewMenu->isEnabled());
+    QVERIFY(chrome);
+    QTRY_VERIFY(chrome->isVisible());
+    QTRY_VERIFY(!chrome->property("narrow").toBool());
+    QQuickItem *viewMenu = nullptr;
+    QTRY_VERIFY((viewMenu = findItem("classic-menu-2")) &&
+                viewMenu->isVisible() && viewMenu->isEnabled());
     QSignalSpy requested(chrome, SIGNAL(stylesRequested()));
     pressRenderedButton(viewMenu);
     auto *menuList = findItem("classicMenuEntries");
