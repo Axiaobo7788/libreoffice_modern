@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `81edfdddd2b2f4b351440bec0036995bdad705d5` |
+| origin/main | `f52511b519ad4151934016703fc0d43b0f1ea044` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,34 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Navigator page / bookmark bounded v1
+## 最新产品 checkpoint — official View > Styles entry bounded v1
 
-最新验证应用 source：`7fb7504c433ad1111fdf2dffd03fb82d8f0c108e`。原 `View > Navigator` 和官方
+最新验证应用 source：`9e555611e9b1d12a7c50158feaf8b0d622fdc0c9`；测试桩后继为
+`97cc6e98c9e7af5d5d77a24a1a3ec981949b81f9`，两者之间仅修改 `tests/DesignLabTests.cpp`。
+官方 Writer 25.8.3.2 的 `View > Styles`（`.uno:ViewSidebarStyles`）现从原菜单位置直接打开既有真实
+Styles deck，并选中同一 Sidebar rail 条目。mouse/Return、Accessible name、真实 paragraph-style list
+可见性以及 document epoch/dirty 不变均由生产 QML 验证；没有新增 generic UNO dispatch、fixture 状态或
+第二套 style catalogue。`.uno:Sidebar` 的整栏 toggle 语义仍是独立未实现入口。
+
+targeted **4/4**，Styles + collapsed rail + paragraph style + Navigator 相邻路径 **7/7**。应用源码上的
+registered CTest 为 **34/35 suites**；唯一 suite failure 是 Design Lab。该首次完整 Design Lab 保留了
+两个 narrow→wide 菜单重建等待缺失和既有 Save As 失败（**188 passed / 3 failed**）。测试桩后继只增加
+严格的 wide-menu 可见等待；随后完整 DPR1/DPR2 各 **190/191**、各 813 captures、`qmlWarnings=[]`，
+唯一失败恢复为已登记 Qt Quick Save As post-Ready `selectedFile` fingerprint。native Fcitx **NOT RUN**；
+所有 GUI 证据均来自 test-owned bus/XDG/HOME/profile，未捕获或控制宿主活动窗口。最新验证记录：
+`.local/classic-styles-menu/exact-97cc6e9/verification.json`（SHA256
+`40b71e4a73f8baad977738a0791dba7647e1b3d331d3f21fcc69605a57c26b00`）。
+
+本 Feature 只闭合官方菜单到既有 deck 的可发现入口；完整 Styles manager、每个 style family、窄屏 drawer
+parity 与 Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一可见 READY 是把官方 `View > Sidebar` 与 deck 直达动作分开，实现保留当前 deck 的 desktop toggle、
+checked/A11y/focus 与 canvas allocation；不得把它实现成 Styles 的别名，也不得扩展到缺乏真实契约的 deck。
+
+## 上一产品 checkpoint — Navigator page / bookmark bounded v1
+
+上一验证应用 source：`7fb7504c433ad1111fdf2dffd03fb82d8f0c108e`。原 `View > Navigator` 和官方
 Sidebar rail Navigator 入口现打开同一个生产 deck；面板保留 Writer 25.8.3.2 的 15 个
 content-category 顺序，用 typed `goToPage` 和 live bookmark catalogue / `goToBookmark` 闭合 physical
 page 与 bookmark 两个普通路径。Headings 与其余类别保留 disabled；没有用 fixture、可见文本或
@@ -44,7 +69,7 @@ exact-source registered CTest 排除且仅排除 Human-frozen native Fcitx 后�
 已登记 Qt Quick Save As post-Ready `selectedFile` fingerprint，Navigator 在同一完整 Design Lab 中 PASS。
 exact DPR2 为 **188/189**、811 captures、`qmlWarnings=[]`，同样只有 Save As 失败。native Fcitx
 **NOT RUN**；所有 GUI 证据都在 test-owned bus/XDG/HOME/profile 上，没有启动 Fcitx。完整记录位于
-`.local/classic-navigator-v1/exact-7fb7504/`。最新验证记录：
+`.local/classic-navigator-v1/exact-7fb7504/`。上一验证记录：
 `.local/classic-navigator-v1/exact-7fb7504/verification.json`（SHA256
 `dd9349936b74a591968a5b37a3f10a36a37178de50ede4c56fd9b87e94c72524`）。
 
@@ -54,10 +79,6 @@ popup Close 与虚拟列表之间无法稳定聚焦到 Navigator 行；失败分
 `20261026-045055-26698e5fd6/`。该独立黑盒入口走查是 **PARTIAL**，不把 test PASS 冒充全黑盒 PASS。
 live heading catalogue/navigation 继续 **PARKED**：只在 public LOK 提供 text/level/stable identity 和可独立
 确认的 target navigation 后恢复。
-
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一个可见 READY 是核对并连接官方 `View > Styles` 到已有真实 Styles deck，并把官方 Sidebar toggle
-与 deck 直达语义分开验证；Gallery、Page、A11y Check 等仍不能从后端能力猜测实现。
 
 ## 上一产品 checkpoint — Classic toolbar overflow 用户旅程
 

@@ -164,7 +164,7 @@ menu,/.uno:ViewMenu,22,menuitem,.uno:Fieldnames,Field Names,True,,not-implemente
 menu,/.uno:ViewMenu,23,menuitem,.uno:ShowHiddenParagraphs,Field Hidden Paragraphs,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowHiddenParagraphs""}"
 menu,/.uno:ViewMenu,24,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu,25,menuitem,.uno:Sidebar,Sidebar,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Sidebar""}"
-menu,/.uno:ViewMenu,26,menuitem,.uno:ViewSidebarStyles,Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewSidebarStyles""}"
+menu,/.uno:ViewMenu,26,menuitem,.uno:ViewSidebarStyles,Styles,True,,qt-styles-sidebar-deck,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewSidebarStyles""}"
 menu,/.uno:ViewMenu,27,menuitem,.uno:Gallery,Gallery,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Gallery""}"
 menu,/.uno:ViewMenu,28,menuitem,.uno:Navigator,Navigator,True,,qt-navigator-page-bookmarks,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Navigator""}"
 menu,/.uno:ViewMenu,29,menuitem,.uno:ViewDataSourceBrowser,Data Sources,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewDataSourceBrowser""}"

@@ -18,7 +18,7 @@ flowchart TD
     Ui["IN PROGRESS: Classic 视觉与交互完整复刻"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号/字体颜色 + uniform 字号增减有界工作流"]
-    Formatting["IN PROGRESS: Common formatting + list continuity + paragraph style select/update/new/delete/sidebar bounded v1 DONE / advanced PARTIAL"]
+    Formatting["IN PROGRESS: Common formatting + list continuity + paragraph style select/update/new/delete/sidebar + official View Styles entry bounded v1 DONE / advanced PARTIAL"]
     ViewAids["IN PROGRESS: Formatting Marks typed view-state v1 DONE / other view aids PARTIAL"]
     ParagraphLayout["IN PROGRESS: collapsed-current-paragraph direct indents bounded v1 DONE / spacing and mixed state PARKED"]
     Clipboard["DONE: rich Paste + Paste Unformatted common clipboard bounded v1 / advanced formats PARTIAL"]

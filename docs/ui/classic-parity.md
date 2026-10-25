@@ -4,12 +4,12 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; remaining reference entries disabled |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
-| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes plus bounded Navigator page/bookmark deck are live; the other official rail entries remain disabled, and full deck behavior is incomplete |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes plus bounded Navigator page/bookmark deck are live; View > Styles reaches the same real Styles deck; Sidebar toggle and the other official rail entries remain incomplete/disabled |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
@@ -56,6 +56,20 @@ Reviewer/Human 视觉验收仍 **PARTIAL / REVIEW_PENDING**。horizontal ruler �
 后继 checkpoint 闭合。官方配置和受控截图证明 vertical ruler 默认关闭；native callback preflight 只保留为
 future capability 证据。下一 READY 按可见 toolbar overflow 差距排序，不以 rail、水平标尺或 callback
 局部 PASS 扩大成完整 Sidebar、Rulers 或 Classic 完成。
+
+### Official View > Styles entry bounded v1（2026-10-26）
+
+source `9e555611e9b1d12a7c50158feaf8b0d622fdc0c9` 把官方 25.8.3.2
+`View > Styles`（`.uno:ViewSidebarStyles`）从 disabled reference entry 连接到既有真实 Styles deck。
+它与 rail 的 `StyleListDeck` 共享同一 paragraph-style catalogue、apply/New/Delete 边界；menu action 只选择
+deck 并展开 Sidebar，不发送 guessed UNO，也不改变 document epoch、dirty 或 history。mouse、Return、
+Accessible name、deck/rail checked 与真实 list 可见性均由生产 QML 用例覆盖。
+
+targeted **4/4**，相邻 Styles/rail/Navigator **7/7**。exact application source 的 registered CTest
+**34/35 suites**，首轮 Design Lab 还保留 narrow→wide menu rebuild 的两个异步等待失败和既有 Save As
+失败。仅测试后继 `97cc6e9` 增加真实 menu 可见等待后，完整 DPR1/DPR2 各 **190/191**、各 813 captures、
+`qmlWarnings=[]`，唯一失败恢复为既有 Save As fingerprint。该结果不宣称完整 Style manager、窄屏 parity、
+`.uno:Sidebar` toggle 或 Human/Reviewer visual acceptance；它们继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Navigator page / bookmark bounded v1（2026-10-26）
 
