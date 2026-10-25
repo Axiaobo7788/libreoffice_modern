@@ -14,6 +14,7 @@ LmButton {
 
     width: LmTheme.controlHeight + 10
     height: LmTheme.controlHeight
+    flatWhenIdle: true
     text: entry.label
     enabled: command.enabled
     focusPolicy: Qt.TabFocus

@@ -325,6 +325,7 @@ Rectangle {
             objectName: "classicMenubar"; width: parent.width; height: LmTheme.controlHeight + 8; spacing: 2
             LmButton {
                 objectName: "classicCollapsedMenu"; visible: root.narrow; text: qsTr("Menus")
+                flatWhenIdle: true
                 height: LmTheme.controlHeight; anchors.verticalCenter: parent.verticalCenter
                 onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
             }
@@ -334,6 +335,7 @@ Rectangle {
                     required property var modelData
                     required property int index
                     objectName: "classic-menu-" + index
+                    flatWhenIdle: true
                     text: root.menuNames[index]; height: LmTheme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: root.openMenu(modelData.children, text, this)
@@ -396,6 +398,7 @@ Rectangle {
                                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                                     readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
                                     objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
+                                    flatWhenIdle: true
                                     width: Math.max(implicitWidth, LmTheme.controlHeight + 10)
                                     height: LmTheme.controlHeight
                                     // Mouse formatting keeps the document typing target;

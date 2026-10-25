@@ -1266,20 +1266,42 @@ private slots:
     auto *open = findItem("classic-reference-.uno:OpenFromWriter");
     auto *save = findItem("tool-file.save");
     auto *print = findItem("classic-reference-.uno:Print");
-    QVERIFY(open && save && print);
+    auto *fontColor = findItem("classic-reference-.uno:Color");
+    QVERIFY(open && save && print && fontColor);
     QVERIFY(open->isEnabled());
     QVERIFY(!save->isEnabled() && !print->isEnabled());
+    auto *fileMenu = findItem("classic-menu-0");
+    QVERIFY(fileMenu);
+    for (auto *button : {open, save, print, fontColor, fileMenu}) {
+      QVERIFY(button->property("flatWhenIdle").toBool());
+      QVERIFY(!button->property("chromeEmphasized").toBool());
+      QCOMPARE(QQmlProperty(button, "background.color").read().value<QColor>(),
+               QColor(Qt::transparent));
+      QCOMPARE(QQmlProperty(button, "background.border.width").read().toInt(),
+               0);
+    }
     checkStandardIcons();
     checkFormattingIcons();
     open->forceActiveFocus();
     QTRY_VERIFY(open->hasActiveFocus());
+    QVERIFY(open->property("chromeEmphasized").toBool());
+    QVERIFY(QQmlProperty(open, "background.border.color")
+                .read().value<QColor>().alpha() > 0);
+    QVERIFY(QQmlProperty(open, "background.border.width").read().toInt() > 0);
     capture("classic-icon-focus");
     const auto center = open->mapToScene(QPointF(open->width()/2, open->height()/2)).toPoint();
     QTest::mouseMove(window, center);
     QTRY_VERIFY(open->property("hovered").toBool());
+    const auto hoverColor = QQmlProperty(open, "background.color")
+                                .read().value<QColor>();
+    QVERIFY(hoverColor.alpha() > 0);
     capture("classic-icon-hover", true);
     QTest::mousePress(window, Qt::LeftButton, {}, center);
     QTRY_VERIFY(open->property("down").toBool());
+    const auto pressedColor = QQmlProperty(open, "background.color")
+                                  .read().value<QColor>();
+    QVERIFY(pressedColor.alpha() > 0);
+    QVERIFY(pressedColor != hoverColor);
     capture("classic-icon-pressed", true);
     // Release outside the trigger to avoid opening the file chooser.
     QTest::mouseRelease(window, Qt::LeftButton, {}, QPoint(15, 740));
