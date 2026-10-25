@@ -79,8 +79,10 @@ Reviewer 以连续普通用户旅程而非单个测试函数操作生产 Writer�
 | UX-07 | OBSERVED | 保存到 run-owned ODT，再通过生产 Open 对话框重开；可见 Writer 页面和内容恢复。完成判断不使用焦点作为伪 oracle。 |
 | UX-08 | OBSERVED | 通过生产 PDF export 与文件对话框输出 PDF；独立检查为一页且包含 `Plain English editing journey.`。 |
 
-当前没有观察到 P0/P1。按普通用户影响排序的开放问题是：horizontal ruler 区仍没有可见 ticks/markers；
-图片 Wrap 已应用却显示无法确认的 P2 warning；1280 px 下两条
+当前没有观察到 P0/P1。source `49b78d0` 的后继 private production journey 已实际看到 horizontal ruler
+inch ticks，并完成首末页导航、关闭与重开，因此先前“只有空白 ruler 区”的观察已由真实 GUI 修复证据闭合。
+按普通用户影响排序的开放问题是：vertical ruler 与 horizontal interactive markers 仍缺失；图片 Wrap
+已应用却显示无法确认的 P2 warning；1280 px 下两条
 toolbar 依赖水平滚动而没有明显 overflow affordance；Format > Image 的 Wrap/Anchor 需要在很长的菜单内滚动。
 这些发现是后续 GUI-first 调度输入，不因后台已有命令或单测而自动视为完成。
 
@@ -89,7 +91,8 @@ authoring evidence 为 `.local/human-ux-isolated-runs/20261023-095245-7ffee8d5f3
 `20261023-104422-c742ede787`，其前一轮 open/PDF 为 `20261023-102532-275bc260da`；图片旅程为
 `20261023-103456-3d0caba01e`；selected-image resize 旅程为
 `.local/human-ux-image-resize-journey-runs/20261023-121107-b383dcdab4`；表格结构旅程为
-`.local/human-ux-table-journey-runs/20261023-132907-99a1af65a5`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
+`.local/human-ux-table-journey-runs/20261023-132907-99a1af65a5`；horizontal ruler 修复后 journey 为
+`.local/human-ux-ruler-exact-runs/20261025-210007-0b6cb0a7f8`。这些目录保持 ignored，包含实际 PNG、run manifest 和受控输出；路径只作为
 本机可追溯证据，不冒充 clone 中可恢复的发布材料。
 
 ## 当前工具能力审计（2026-10-23）

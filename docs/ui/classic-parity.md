@@ -8,7 +8,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; VCL chrome, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
-| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry | Read-only page/margin/centimetre tick slice is implemented; interactive tabs/indents/margins, vertical ruler and actual GUI/visual validation remain pending |
+| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins, vertical ruler and complete Human/Reviewer fidelity remain pending |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
@@ -51,9 +51,28 @@ exact-source targeted **3/3**、资源 generator/hash **4/4**、Shared Core Smok
 完整 Design Lab **186/187**，唯一失败为独立长期 PARKED 的 Save As picker；两条既有
 `DelegateModel::cancel` 与 cleanup warning 继续保留。实际截图显示 collapsed canvas 1220 px，Styles
 expanded 时 panel 260 px + rail 60 px、canvas 960 px。该结果只闭合 rail 的结构/身份/基本交互；完整
-Sidebar deck 功能、vertical ruler、horizontal ruler、跨 toolkit pixel fidelity 与 Reviewer/Human 视觉验收仍
-**PARTIAL / REVIEW_PENDING**。下一 READY 是独立 horizontal ruler / canvas geometry 切片，不以 rail 的
-固定宽度推断文档 zoom。
+Sidebar deck 功能、vertical ruler、interactive horizontal ruler、跨 toolkit pixel fidelity 与
+Reviewer/Human 视觉验收仍 **PARTIAL / REVIEW_PENDING**。horizontal ruler 的 read-only visible v1 已由下方
+后继 checkpoint 闭合；下一 READY 是独立 vertical ruler / canvas allocation 切片，不以 rail 或水平标尺
+的验证扩大成完整 Sidebar、Rulers 或 Classic 完成。
+
+### Horizontal ruler visible v1（2026-10-25）
+
+source `49b78d0549ec96c29bd3e0d4a3d592a0446933a3` 闭合了上一轮实际截图中的空白标尺断点。真实
+LibreOfficeDev 25.8.3.2（build `f48bd21eb74b0791477f054da186b072e103d642`）在布局前给出
+`pageWidth=0`，布局后才给出有效 ruler state；其 `tabs` 对象以重复空键承载 direct child objects。
+实现现在等待有效 viewport/layout 后再发布首次状态，并在 64 KiB 上限和整体 JSON 语法验证后保留
+所有 official tab records。QML 继续只画 read-only page/margin/ticks，使用真实 canvas geometry；当前
+runtime 的 inch unit 以八分之一英寸 minor ticks 呈现，没有伪造交互 tab、indent 或 margin drag。
+
+exact-source private KWin targeted run `20261025-205947-acea4bf1d8` **3/3 PASS**；production black-box
+journey `20261025-210007-0b6cb0a7f8` 从可见产品界面完成打开、首末页导航、关闭和重开，五张实际 PNG
+均再次显示 ruler。DPR2 private offscreen/software run `20261025-205829-d567f6635b` 为 **PASS**，实际
+截图 2560×1640、69 ticks、1594 tick-color pixels；不推定真实 Wayland/Vulkan DPR2。首次 private KWin
+DPR2 因 scale 2 使固定 virtual screen 进入窄屏响应式布局、隐藏 desktop ruler 而失败，负证据保留。
+candidate strong gate 在排除 Human-frozen native Fcitx 后 **34/35**，唯一失败仍是既有 Save As picker；
+Shared Core Smoke **11/11**。horizontal read-only visible v1 为 **VERIFIED**，vertical ruler 与完整交互仍
+**PARTIAL / REVIEW_PENDING**。
 
 ### Horizontal ruler native-state slice（2026-10-23）
 

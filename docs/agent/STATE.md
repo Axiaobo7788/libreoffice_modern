@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-23**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-25**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -25,6 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Horizontal ruler 可见用户旅程闭合
+
+最新验证应用 source：`49b78d0549ec96c29bd3e0d4a3d592a0446933a3`。先前生产走查已经证明
+horizontal ruler 只占据结构高度、没有刻度。真实 25.8.3.2 runtime 又证明：Writer 在首个 viewport
+布局前返回 `pageWidth=0`，布局后才给出有效 `.uno:RulerState`；官方 `tabs` 同时使用重复空 member name
+编码 tab-stop 序列，普通 `QJsonObject` 会折叠这些条目。当前实现只在得到正页面宽度后发布首次状态，
+按 64 KiB 上限读取，并从已完成整体语法校验的原始对象中保留全部 official tab records。Classic QML
+继续是 read-only 呈现，使用 authoritative canvas origin/width，现同时显示官方 runtime 返回的 inch
+刻度；没有改变 zoom、命令、保存或文档内容。
+
+exact-source private KWin run `20261025-205947-acea4bf1d8` 的实际 callback、geometry、Repeater count
+与窗口像素断言 **3/3 PASS**；production black-box journey `20261025-210007-0b6cb0a7f8` 只通过可见
+界面完成打开 8 页受控文档、鼠标聚焦、`Ctrl+End` / `Ctrl+Home`、`File > Close`、生产 Open 对话框
+重开，并再次观察到 ruler。五张 PNG 已直接审查，A11y 暴露 `Horizontal ruler`，且明确说明 tabs/margins
+交互尚不可用。DPR2 private offscreen/software run `20261025-205829-d567f6635b` 为 **PASS**：实际
+DPR 2、69 个 inch ticks、1594 个可见 tick-color pixels；它不冒充真实 Wayland/Vulkan DPR2。
+先前 private KWin DPR2 run `20261025-205747-4d016b2e9f` 因固定 1280×900 物理屏在 scale 2 下进入
+窄屏布局并隐藏 desktop ruler，保持为响应式负证据，未重跑抹除。
+
+完整构建 **PASS**；candidate working patch 的 Shared Core Smoke **11/11**；注册门禁明确排除
+Human-frozen native Fcitx 后 **34/35**，唯一失败仍是已登记的 Qt Quick Save As post-Ready
+`selectedFile`。Writer formatting、architecture runtime、foundation lifecycle、表格、图片、可访问性和
+compiled production smoke 均通过；native Fcitx **NOT RUN**，所有本轮 GUI run 都使用 test-owned
+bus/XDG/HOME/profile/KWin 或 offscreen，且没有启动 Fcitx。source privacy/i18n guard **PASS**。
+最新验证记录：`.local/ruler-checkpoint-49b78d0/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+horizontal ruler 的普通 read-only visible v1 已退出；interactive tabs/indents/margin drag 与完整视觉验收
+仍 PARTIAL。下一最高价值可见 READY 是核实并实现 official Writer vertical ruler 的最小 native-state /
+canvas-allocation 切片；不能用静态刻度或修改 zoom 伪造几何。
+
 ## 2026-10-23 产品调度修正 — GUI / workflow first
 
 Human 明确要求后续自治不要把“接更多 LOK/UNO 能力”本身当成进度。**当前可见 GUI 与普通用户工作流
@@ -42,7 +73,7 @@ Classic product surface 排序可见结构与交互断点。
 
 ## 最新产品 checkpoint — selected-image drag resize 完整用户旅程
 
-最新验证应用 source：`ed2126b79487fe43fb496709107cb19270e1df4a`；其中产品实现为
+上一验证应用 source：`ed2126b79487fe43fb496709107cb19270e1df4a`；其中产品实现为
 `ad464662341dd3bf43ddb10601792ca3c2b8bce7`，后继只同步了 Find and Replace
 快捷键验证清单。
 
@@ -191,7 +222,7 @@ viewport 左移 `30.8` logical px、Modern 为居中，保留 collapsed Sidebar/
 **REVIEW_PENDING**。
 固定 Reviewer 标签页 URL/标题已重新核对；Chrome extension 在连接该既有标签页时两次于 CDP
 `Emulation.setFocusEmulationEnabled` 超时，本次没有发送消息、没有创建替代对话。
-最新验证记录：`.local/image-resize-checkpoint-ed2126b/verification.json`。
+上一验证记录：`.local/image-resize-checkpoint-ed2126b/verification.json`。
 exact-source targeted UI/A11y/i18n **6/6**；registered CTest **34/35**，唯一失败是长期
 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready `selectedFile`。DPR1 完整 Design Lab **185/186**、
 802 captures；DPR2 首次运行还因调用遗漏受控 dictionary OXT 出现两项无效环境失败，修正环境且仅排除
