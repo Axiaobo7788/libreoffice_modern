@@ -9,7 +9,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
-| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes plus bounded Navigator page/bookmark deck are live; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
@@ -43,7 +43,7 @@ source `b8c0034dff882537bc677f2a7b721a13138c1157` 从官方 25.8.3.2
 `officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu` 提取默认 deck order/title，并从同 runtime 的
 Colibre light/dark zip 固定十个 Sidebar SVG identity/hash。desktop Classic 在 collapsed/expanded 两种状态都
 保留 60 logical px rail；Properties、Styles、Manage Changes 复用现有真实 panel deck，mouse、Space 与
-Escape 可打开/折叠，焦点和 Accessible state 可观察。Gallery、Navigator、Page、Style Inspector、
+Escape 可打开/折叠，焦点和 Accessible state 可观察。Gallery、Page、Style Inspector、
 Accessibility Check、Find 与 Sidebar settings 没有足够真实功能契约，因此仍 disabled 并明确标记
 not implemented。phone/tablet 与 Modern/MD3 layout 不消费该 Classic rail。
 
@@ -56,6 +56,29 @@ Reviewer/Human 视觉验收仍 **PARTIAL / REVIEW_PENDING**。horizontal ruler �
 后继 checkpoint 闭合。官方配置和受控截图证明 vertical ruler 默认关闭；native callback preflight 只保留为
 future capability 证据。下一 READY 按可见 toolbar overflow 差距排序，不以 rail、水平标尺或 callback
 局部 PASS 扩大成完整 Sidebar、Rulers 或 Classic 完成。
+
+### Navigator page / bookmark bounded v1（2026-10-26）
+
+source `7fb7504c433ad1111fdf2dffd03fb82d8f0c108e` 把原 `View > Navigator` 和已定源的
+Sidebar rail Navigator 按钮连到同一个生产 deck。面板按 Writer 25.8.3.2 `ContentTypeId` 顺序显示
+Headings、Tables、Text frames、Images、OLE objects、Bookmarks、Sections、Hyperlinks、
+References、Indexes、Comments、Drawing objects、Fields、Footnotes 与 Endnotes。其中只有
+physical-page 和 live Bookmarks 是真实功能；其余类别保留官方结构并 disabled，没有用
+fixture 或保存后 ODT 解析伪造 current-document catalogue。
+
+page 和 bookmark 都复用现有 typed API、epoch/catalogue generation/ticket guard、readonly 与 helper
+lifecycle 契约。实际截图发现原生导航成功但 canvas 仍停留在旧页的 P1 产品缺陷；
+`ModernDocumentView` 现对 page/bookmark 结果的精确 caret rectangle 执行显式 reveal，同时让 Find 和
+Comment 复用同一个有界 helper。修复前截图保留在
+`.local/classic-navigator-v1/readonly-targeted-2/`；修复后 page 1 / readonly page 8 证据位于
+`.local/classic-navigator-v1/viewport-fixed/`。
+
+exact-source registered CTest 排除 Human-frozen native Fcitx 后 **34/35 suites**，唯一失败是已登记
+Qt Quick Save As post-Ready `selectedFile` 不稳定；Navigator 用例在同一完整 Design Lab 中通过。
+DPR2 为 **188/189**、811 captures、`qmlWarnings=[]`，同样只有 Save As 失败；Shared Core
+Smoke **11/11**。生产 private-KWin black-box 已真实启动 app 并捕获 Classic/View 菜单，但固定
+driver 未能可靠把焦点从 popup Close 移入虚拟列表的 Navigator 行，因此该独立入口走查保留
+**PARTIAL**，不冒充全黑盒 PASS。live heading outline 与完整 Navigator 继续 **PARKED/PARTIAL**。
 
 ### Classic normal-state chrome（2026-10-25）
 

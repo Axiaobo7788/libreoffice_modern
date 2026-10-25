@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `6d07a9aaa4c02933470bbb518d991ec4031eb1a8` |
+| origin/main | `81edfdddd2b2f4b351440bec0036995bdad705d5` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic toolbar overflow 用户旅程
+## 最新产品 checkpoint — Navigator page / bookmark bounded v1
 
-最新验证应用 source：`a652c3f752854ac183b90c774d4f326d92bc3271`。前一 source `bb73191`
+最新验证应用 source：`7fb7504c433ad1111fdf2dffd03fb82d8f0c108e`。原 `View > Navigator` 和官方
+Sidebar rail Navigator 入口现打开同一个生产 deck；面板保留 Writer 25.8.3.2 的 15 个
+content-category 顺序，用 typed `goToPage` 和 live bookmark catalogue / `goToBookmark` 闭合 physical
+page 与 bookmark 两个普通路径。Headings 与其余类别保留 disabled；没有用 fixture、可见文本或
+保存后 ODT 解析伪造 current-document state。readonly 可导航，dirty/history 与文件 bytes 不变。
+
+首轮真实截图暴露一个 P1：native page/bookmark 结果成功，面板也显示目标页，但 canvas 没有
+跟随 bookmark caret。共享 `ModernDocumentView` 现根据结果的精确 rectangle 显式 reveal，Find 与
+Comment 复用同一有界 helper。修复前 page/canvas 错配保留于
+`.local/classic-navigator-v1/readonly-targeted-2/`；修复后 page 1 和 readonly page 8 截图位于
+`.local/classic-navigator-v1/viewport-fixed/`。targeted Navigator + adjacent Find/Comment/Bookmark **12/12**，
+Logic guards **9/9**，Formatting page/bookmark lifecycle **9/9**，Shared Core Smoke **11/11**。
+
+exact-source registered CTest 排除且仅排除 Human-frozen native Fcitx 后为 **34/35 suites**；唯一失败是
+已登记 Qt Quick Save As post-Ready `selectedFile` fingerprint，Navigator 在同一完整 Design Lab 中 PASS。
+exact DPR2 为 **188/189**、811 captures、`qmlWarnings=[]`，同样只有 Save As 失败。native Fcitx
+**NOT RUN**；所有 GUI 证据都在 test-owned bus/XDG/HOME/profile 上，没有启动 Fcitx。完整记录位于
+`.local/classic-navigator-v1/exact-7fb7504/`。最新验证记录：
+`.local/classic-navigator-v1/exact-7fb7504/verification.json`（SHA256
+`dd9349936b74a591968a5b37a3f10a36a37178de50ede4c56fd9b87e94c72524`）。
+
+生产 private-KWin black-box 三次真实启动 exact app 并截取 Classic/View 菜单，但固定 driver 在
+popup Close 与虚拟列表之间无法稳定聚焦到 Navigator 行；失败分别保留于
+`.local/isolated-gui/20261026-044900-85a856b75f/`、`20261026-045006-b9c8cc8016/` 与
+`20261026-045055-26698e5fd6/`。该独立黑盒入口走查是 **PARTIAL**，不把 test PASS 冒充全黑盒 PASS。
+live heading catalogue/navigation 继续 **PARKED**：只在 public LOK 提供 text/level/stable identity 和可独立
+确认的 target navigation 后恢复。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一个可见 READY 是核对并连接官方 `View > Styles` 到已有真实 Styles deck，并把官方 Sidebar toggle
+与 deck 直达语义分开验证；Gallery、Page、A11y Check 等仍不能从后端能力猜测实现。
+
+## 上一产品 checkpoint — Classic toolbar overflow 用户旅程
+
+上一验证应用 source：`a652c3f752854ac183b90c774d4f326d92bc3271`。前一 source `bb73191`
 已用 fixed-end `»` overflow menu 替代 Standard/Formatting 的产品 horizontal scrollbar；本 checkpoint
 又把该入口从 560 px 通用 reference popup 收敛为 toolbar-specific、content-sized command menu。弹层
 锚定在实际 `»` 下方，只保留命令行和 8 px padding，不再显示标题、Back/Close chrome 或
@@ -52,7 +86,7 @@ Indent/Paragraph Spacing Accessible name。
 Design Lab 均为 **187/188**、各 **809 PNG**、`qmlWarnings=[]`，唯一失败恢复为既有 Qt Quick Save As
 post-Ready `selectedFile` fingerprint。证据分别在
 `.local/classic-overflow-compact/exact-a652c3f-dpr1-20261026-021834/` 与
-`.local/classic-overflow-compact/exact-a652c3f-dpr2-20261026-022828/`。最新验证记录：
+`.local/classic-overflow-compact/exact-a652c3f-dpr2-20261026-022828/`。上一验证记录：
 `.local/classic-overflow-compact/checkpoint-a652c3f/verification.json`。
 
 当前 toolbar overflow 普通用户路径达到 bounded v1；这不宣称 pixel-identical VCL popup、完整六状态或

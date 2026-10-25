@@ -50,7 +50,7 @@ flowchart TD
     Html["DONE: guarded HTML non-owning export bounded v1 / general Export dialog PARTIAL"]
     Notes["IN PROGRESS: Notes/Bookmark/Hyperlink插入与受控external web open/页码Reference普通v1 + Bookmark Go To/Delete bounded v1 DONE / rename-protection PARTIAL"]
     Review["IN PROGRESS: Comments基础管理 + Track Changes决定/移至下一条/显示切换v1 DONE / edit-reply-resolve-record PARKED"]
-    PageStructure["IN PROGRESS: Page Number／Count／Fixed Date／Title 四种自动字段v1 DONE / Header-Footer、Navigator、Page orientation PARKED"]
+    PageStructure["IN PROGRESS: Page Number／Count／Fixed Date／Title + Navigator page/bookmark bounded v1 DONE / live headings、Header-Footer、Page orientation PARKED"]
     FieldMaintenance["IN PROGRESS: Update Fields bounded v1 DONE / Update All与selected-field PARKED / index与完整management PARTIAL"]
     Advanced["PLANNED: Advanced Formatting / 复杂上下文与管理"]
     Interaction["IN PROGRESS: IME / selection / focus / 响应式质量"]
