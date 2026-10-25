@@ -200,6 +200,20 @@ class EvidenceTests(unittest.TestCase):
         result = self.check(data, expected='VERIFIED')
         self.assertEqual(result['validationMaintenanceHead'], 'd' * 40)
 
+    def test_compact_checkpoint_preserves_test_harness_head(self):
+        data = self.compact_schema()
+        data['testHarnessHead'] = 'd' * 40
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['testHarnessHead'], 'd' * 40)
+
+    def test_compact_checkpoint_rejects_malformed_test_harness_head(self):
+        baseline = self.compact_schema()
+        for value in ('HEAD', '97cc6e9', ['d' * 40], 42):
+            with self.subTest(value=value):
+                data = copy.deepcopy(baseline)
+                data['testHarnessHead'] = value
+                self.check(data)
+
     def test_compact_checkpoint_rejects_malformed_validation_maintenance_head(self):
         baseline = self.compact_schema()
         for value in ('HEAD', '9dcc004', ['d' * 40], 42):

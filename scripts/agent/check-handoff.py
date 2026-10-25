@@ -670,6 +670,11 @@ def latest_evidence(root, state, source, errors, required):
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']
             nonvisual_checkpoint = data.get('visualImpact') == 'NONE'
+            test_harness_head = data.get('testHarnessHead')
+            if (test_harness_head is not None and
+                    not re.fullmatch(r'[a-f0-9]{40}', str(test_harness_head))):
+                errors.append('Current compact evidence test harness is not an exact commit SHA')
+                test_harness_head = None
             if (data.get('sourceCommit') != source or
                     data.get('status') != 'VERIFIED_WITH_KNOWN_QUALIFICATION' or
                     data.get('workingPatchSha256') != empty_patch or
@@ -793,6 +798,7 @@ def latest_evidence(root, state, source, errors, required):
                     'knownUnrelatedFailures': ['save-as-picker-selected-file'],
                     'validationRegistrationHead': validation_head,
                     'validationMaintenanceHead': validation_maintenance_head,
+                    'testHarnessHead': test_harness_head,
                     'applicationRegressionThisRun': 'NOT RUN; auditing saved results only'}
         if split_identity:
             strong_gate = data.get('strongGate', {})
