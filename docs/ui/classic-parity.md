@@ -12,7 +12,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes open real existing decks; the other official rail entries remain disabled, and full deck behavior is incomplete |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
-| Responsiveness | Menu collapse, scrollable toolbars, optional drawer | Adaptation preserves hierarchy; does not reproduce every VCL pixel |
+| Responsiveness | Menu collapse, fixed-end toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; overflow popup chrome/size and every VCL pixel are not yet identical |
 
 `command-coverage.csv` remains the authority for real functionality. `official-command-inventory.csv` is a source/layout occurrence ledger with implementation status, attributes and source file, not a competing command registry. Human review is required before the candidate becomes the accepted visual baseline. Complete English/Chinese translation, native platform skin, Writer dialogs and Legacy Compatibility remain future work.
 
@@ -71,6 +71,20 @@ journey `20261025-214642-e5f0f86099` 通过真实 File menu/Open dialog 完成�
 五张 PNG 显示 flat normal chrome、selector boundaries、checked alignment 和 disabled feedback。排除
 Human-frozen native Fcitx 的 HIGH registered gate **34/35 PASS**，唯一失败仍是既有 Save As picker。
 完整官方六状态跨 toolkit fidelity 与 Reviewer/Human acceptance 继续 **REVIEW_PENDING**。
+
+### Classic toolbar overflow（2026-10-26）
+
+source `bb731910baa0f96ebfb89299df0e82cf88a96b48` 依据官方 25.8.3.2
+`vcl/source/window/toolbox.cxx` / `toolbox2.cxx` 的 clipped-item custom-menu 行为和同机官方截图，
+用 Standard/Formatting 末端固定 `»` + 原顺序 overflow menu 替换旧 Qt horizontal scrollbar。被裁剪
+条目不再留在直接 toolbar 的 focus/A11y surface；separator 不进入 menu；Registry identity、enabled/checked、
+dispatch 与 official source data 不变。mouse、Return、Escape focus restore 与 Accessible name 均走生产 QML。
+
+修复后 targeted **4/4**、相邻实际 formatting paths **10/10**、Shared Core Smoke **11/11**。
+registered strong gate **34/35**、exact DPR1/DPR2 各 **187/188** 和 **809 captures**，唯一失败均为
+既有 Save As picker；两份 report `qmlWarnings=[]`。当前通用 reference popup 的尺寸/title chrome 仍比
+官方 ToolBox menu 更重，是下一项可见 bounded READY；完整 Classic/Writer 与 Human/Reviewer acceptance
+继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Horizontal ruler visible v1（2026-10-25）
 

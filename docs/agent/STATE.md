@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-25**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-26**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `583373cf9b67c1af9705ad81ce203528baef8612` |
+| origin/main | `6d07a9aaa4c02933470bbb518d991ec4031eb1a8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,40 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic 常态菜单/工具栏 chrome
+## 最新产品 checkpoint — Classic toolbar overflow
 
-最新验证应用 source：`7442202913d3ab1cdf04cf188fe4410af25ca984`。同机受控
-LibreOffice Writer 25.8.3.2 Classic 截图显示 menubar 与普通 toolbar action 在 normal state
-没有持续按钮底板；旧 Qt 生产截图则让每个菜单和动作始终显示圆角框。当前实现给通用 `LmButton`
-增加默认关闭的 `flatWhenIdle` presentation，仅由 Classic 顶层菜单、Standard/Formatting action 和
-专用 Font Color action 启用；字体、字号和样式选择器仍保留输入控件边界。hover、pressed、checked
-和 active-focus 继续使用原有 elevated/selected/focus 反馈，命令身份、enabled/checked 来源、dispatch、
-Writer state 和 Modern/MD3 均未改变。
+最新验证应用 source：`bb731910baa0f96ebfb89299df0e82cf88a96b48`。官方 Writer 25.8.3.2
+`ToolBox` 在空间不足时使用末端 more indicator，并按原顺序把被裁剪的非 separator 条目放入
+custom menu；受控官方截图同样显示末端 `»`，旧 Qt 生产截图则在 Standard 和 Formatting 下方显示
+两条粗重 horizontal scrollbar。当前实现删除这两条产品滚动条，保留 official item order/Registry/state，
+在每条溢出的 toolbar 末端提供固定 `»` 按钮；直接 toolbar 上被裁剪的 delegate 不再进入 focus/A11y，
+同一条目从 overflow menu 进入，separator 不伪装成命令。mouse、Escape focus restore、Return reopen 和
+`Accessible.name=More commands` 已通过真实 QML 路径验证。
 
-exact-source private offscreen `20261025-214630-5b38c0a442` 对 Standard、Formatting Font Color、
-menu normal chrome，以及 focus/hover/pressed/high-contrast 真实 QML 状态 **4/4 PASS**。private KWin
-production journey `20261025-214642-e5f0f86099` 使用受控 8 页 ODT，经真实 File menu/Open dialog 完成
-打开、首末页导航、关闭和重开；五张 PNG 已直接检查，normal chrome 平整、disabled actions 可辨、
-checked alignment 与 selector 边界保留。没有运行或发现 Fcitx，也没有观察宿主 bus。
+修复前定向 run 真实生成两张菜单 PNG，但暴露 overflow 按钮缺少 Return/Enter 激活；该负证据保留在
+`.local/classic-overflow/targeted-final-20261025-234953/`。修复后 targeted **4/4**、相邻 Standard/
+keyboard/A11y/paragraph/list/formatting workflows **10/10**，Shared Core Smoke **11/11**。排除且仅排除
+Human-frozen native Fcitx 的 registered strong gate **34/35**，完整 Writer Formatting 通过；唯一失败仍是
+既有 Qt Quick Save As post-Ready `selectedFile` fingerprint。exact-source DPR1/DPR2 均为 **187/188**、
+各 **809 PNG**、`qmlWarnings=[]`，唯一失败为同一 Save As picker。DPR evidence 分别位于
+`.local/classic-overflow/exact-bb73191-dpr1-20261026-003626/` 与
+`.local/classic-overflow/exact-bb73191-dpr2-20261026-004611/`。所有 GUI run 使用 test-owned
+bus/XDG/HOME/profile/offscreen 或 private KWin，未启动 Fcitx、未观察宿主 bus。
+最新验证记录：`.local/classic-overflow/checkpoint-bb73191/verification.json`。
 
-HIGH registered gate（明确排除 Human-frozen native Fcitx）为 **34/35 PASS**，总实耗 1952.32 秒；
-唯一失败仍是已登记的 Qt Quick Save As post-Ready `selectedFile`，实际/期望 fingerprint 与历史一致，
-其后 font color、paragraph、table、export、foundation、architecture 和 compiled-app cases 均通过。
-DPR1/DPR2 broad Design Lab 均为 **186/187**、各 **807 PNG**、`qmlWarnings=[]`；唯一失败为同一
-Save As fingerprint。最新验证记录：`.local/classic-flat-chrome/checkpoint-7442202/verification.json`。
-完整官方 hover/pressed/checked/disabled/focus 跨 toolkit 视觉一致性与固定 Reviewer/Human acceptance 仍
-**REVIEW_PENDING**；当前不能操作 Human 的浏览器窗口，因此没有伪造外部复审。
-
-垂直标尺调度同时得到纠正：25.8.3.2 官方 Writer 配置默认 `ShowRulers=true`、
-`HorizontalRuler=true`、`VerticalRuler=false`，受控官方截图也只显示水平标尺。public LOK
-`LOK_CALLBACK_VERTICAL_RULER_UPDATE` 已在 private preflight 中发布有效 page/margin geometry，但能力
-存在不等于默认产品需求；默认 vertical ruler 从 `READY` 降为 optional/future，只有可见 `.uno:VRuler`
-入口及 checked-state contract 完成后才恢复。
+上一 source `7442202` 的 flat idle chrome 结论继续有效。当前 overflow common path 已达到 bounded v1；
+截图同时显示 overflow 仍复用通用 reference popup，尺寸/标题 chrome 比官方 ToolBox menu 更重，记录为
+可见 P2，而非把局部 PASS 扩大成完整 VCL parity。固定 Reviewer/Human visual acceptance 继续
+**REVIEW_PENDING**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-常态 chrome bounded v1 已退出；下一最高价值可见 READY 是核实并收敛官方 toolbar overflow affordance，
-当前粗重 horizontal scrollbar 与官方末端 overflow chevrons 明显不同。interactive ruler markers、完整
-Sidebar decks、完整六状态和 Human/Reviewer acceptance 继续分别保留，不把本 Task 扩大成 Classic 完成。
+下一最高价值 machine-actionable READY 是把 toolbar-specific overflow popup 收敛为 content-sized Classic
+菜单，不改变 item identity/dispatch；完整 Sidebar decks、interactive ruler markers 与完整六状态继续分别
+PARTIAL/PARKED/REVIEW_PENDING。
 
 ## 上一产品 checkpoint — Horizontal ruler 可见用户旅程闭合
 
