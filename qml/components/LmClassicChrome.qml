@@ -18,6 +18,9 @@ Rectangle {
     property bool returnToDocument: false
     property var afterMenuClose: null
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
+    readonly property bool currentMenuIsToolbarOverflow: menuAnchor
+        && (menuAnchor.objectName === "classicStandardOverflow"
+            || menuAnchor.objectName === "classicFormatOverflow")
     //: LibreOffice-originated top-level labels; temporary compatibility
     //: translations pending authoritative upstream-localized metadata.
     property var menuNames: [
@@ -235,6 +238,14 @@ Rectangle {
         // Header, popup padding and layout spacing. The generic menu footer is
         // hidden for this fully implemented submenu.
         return LmTheme.controlHeight + rows + 40
+    }
+    function toolbarOverflowMenuHeight(items) {
+        let rows = 0
+        for (const item of items)
+            rows += item.separator ? 8 : LmTheme.rowHeight
+        // ToolBox overflow is a compact command popup: no title bar, close
+        // button or explanatory footer. Padding is the only vertical chrome.
+        return rows + 16
     }
     function resolveEntries(items) {
         const result = []
@@ -492,13 +503,30 @@ Rectangle {
     Popup {
         id: referenceMenu; objectName: "classicReferenceMenu"
         parent: Overlay.overlay
-        width: Math.min(370, parent.width - 24)
-        height: Math.min(root.currentMenuIsRecent
+        readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
+        width: Math.min(toolbarOverflowPresentation ? 280 : 370,
+                        parent.width - 24)
+        height: Math.min(toolbarOverflowPresentation
+                         ? root.toolbarOverflowMenuHeight(root.currentItems)
+                         : root.currentMenuIsRecent
                          ? root.recentDocumentMenuHeight(root.currentItems)
                          : 560,
                          parent.height - 24)
-        x: Math.max(12, Math.min(parent.width - width - 12, root.menuAnchor ? root.menuAnchor.mapToItem(parent,0,0).x : 12))
-        y: Math.max(12, Math.min(parent.height - height - 12, root.mapToItem(parent,0,LmTheme.controlHeight + 8).y))
+        x: Math.max(12, Math.min(parent.width - width - 12,
+                                 root.menuAnchor
+                                 ? root.menuAnchor.mapToItem(
+                                       parent,
+                                       toolbarOverflowPresentation
+                                           ? root.menuAnchor.width - width : 0,
+                                       0).x
+                                 : 12))
+        y: Math.max(12, Math.min(parent.height - height - 12,
+                                 toolbarOverflowPresentation && root.menuAnchor
+                                 ? root.menuAnchor.mapToItem(
+                                       parent, 0, root.menuAnchor.height).y
+                                 : root.mapToItem(
+                                       parent, 0,
+                                       LmTheme.controlHeight + 8).y))
         padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: root.resetMenuViewport(true)
@@ -513,8 +541,13 @@ Rectangle {
             if (action) Qt.callLater(action)
         }
         contentItem: ColumnLayout {
+            spacing: referenceMenu.toolbarOverflowPresentation ? 0 : LmTheme.spacing
             RowLayout {
+                objectName: "classicMenuHeader"
+                visible: !referenceMenu.toolbarOverflowPresentation
                 Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                Layout.maximumHeight: Layout.preferredHeight
                 LmButton { text: "‹"; Accessible.name: qsTr("Back"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport(true) } }
                 Text { Layout.fillWidth: true; text: root.menuTitle; font.bold: true; color: LmTheme.text; elide: Text.ElideRight }
                 LmButton { text: "×"; Accessible.name: qsTr("Close menu"); onClicked: referenceMenu.close() }
@@ -536,7 +569,9 @@ Rectangle {
                         ? translatedCommandLabel : modelData.label
                     readonly property bool commandAccessibleLabel: command
                         && (command.id === "edit.pasteUnformatted"
-                            || command.id === "writer.formatPaintbrush")
+                            || command.id === "writer.formatPaintbrush"
+                            || command.id.indexOf("writer.indent") === 0
+                            || command.id.indexOf("writer.paragraphSpacing") === 0)
                     readonly property string accessibleLabel: commandAccessibleLabel
                         ? translatedCommandLabel : modelData.label
                     checked: modelData.languageName !== undefined && modelData.languageScope === "Current"
@@ -557,7 +592,18 @@ Rectangle {
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
             }
-            Text { Layout.fillWidth: true; visible: !root.currentMenuIsRecent; text: qsTr("Unavailable entries document the official structure."); color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; wrapMode: Text.WordWrap }
+            Text {
+                objectName: "classicMenuFooter"
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                Layout.maximumHeight: Layout.preferredHeight
+                visible: !root.currentMenuIsRecent
+                    && !referenceMenu.toolbarOverflowPresentation
+                text: qsTr("Unavailable entries document the official structure.")
+                color: LmTheme.muted
+                font.pixelSize: LmTheme.smallSize
+                wrapMode: Text.WordWrap
+            }
         }
     }
 }

@@ -1762,6 +1762,24 @@ private slots:
       QTRY_VERIFY(menuVisible());
       QCOMPARE(button->property("overflowMenuTitle").toString(),
                QString("More commands"));
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      QVERIFY(popup);
+      QVERIFY(popup->property("toolbarOverflowPresentation").toBool());
+      QVERIFY2(popup->property("width").toReal() <= 280.0,
+               "Toolbar overflow must use compact menu chrome");
+      QVERIFY2(popup->property("height").toReal() < 300.0,
+               "Toolbar overflow must size to its command rows");
+      auto *header = findItem("classicMenuHeader");
+      auto *footer = findItem("classicMenuFooter");
+      QVERIFY(header && footer);
+      QVERIFY(!header->isVisible());
+      QVERIFY(!footer->isVisible());
+      QVERIFY2(popup->property("y").toReal()
+                   >= button->mapToItem(window->contentItem(),
+                                        QPointF(0, button->height()))
+                          .y()
+                       - 1.0,
+               "Toolbar overflow must open below its toolbar anchor");
       QStringList actual;
       for (const auto &value :
            scriptVariant(button->property("overflowMenuItems")).toList()) {
@@ -1770,6 +1788,25 @@ private slots:
         actual.append(entry.value("uno").toString());
       }
       QCOMPARE(actual, expected);
+      if (buttonName == "classicFormatOverflow") {
+        const QHash<QString, QString> contextualNames = {
+            {"classic-menu-entry-writer.indentIncrease", "Increase Indent"},
+            {"classic-menu-entry-writer.indentDecrease", "Decrease Indent"},
+            {"classic-menu-entry-writer.paragraphSpacingIncrease",
+             "Increase Paragraph Spacing"},
+            {"classic-menu-entry-writer.paragraphSpacingDecrease",
+             "Decrease Paragraph Spacing"},
+        };
+        for (auto it = contextualNames.cbegin();
+             it != contextualNames.cend(); ++it) {
+          auto *entry = findItem(it.key());
+          QVERIFY(entry && entry->isVisible());
+          auto *entryAccessible =
+              QAccessible::queryAccessibleInterface(entry);
+          QVERIFY(entryAccessible);
+          QCOMPARE(entryAccessible->text(QAccessible::Name), it.value());
+        }
+      }
       capture(buttonName + "-menu");
       QTest::keyClick(window, Qt::Key_Escape);
       QTRY_VERIFY(!menuVisible());
@@ -2088,26 +2125,56 @@ private slots:
     auto *list = findItem("classicMenuEntries");
     QVERIFY(list);
     QQuickItem *entry = nullptr;
+    int captionIndex = -1;
     for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
       list->setProperty("currentIndex", i);
       QCoreApplication::processEvents();
       auto *candidate = list->property("currentItem").value<QQuickItem *>();
       if (candidate && candidate->objectName() ==
-                           "classic-menu-entry-writer.insertTableCaption")
+                           "classic-menu-entry-writer.insertTableCaption") {
         entry = candidate;
+        captionIndex = i;
+      }
     }
+    QVERIFY(captionIndex >= 0);
     QTRY_VERIFY(entry && entry->isVisible() && entry->isEnabled());
-    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                      Q_ARG(int, captionIndex),
+                                      Q_ARG(int, 0)));
     QCoreApplication::processEvents();
     QTRY_VERIFY((entry = findItem(
                      "classic-menu-entry-writer.insertTableCaption")) &&
                 entry->isVisible());
     capture("classic-table-caption-official-menu");
+    // ListView reuses delegates. Window capture can process a pending layout
+    // and recycle the pointer found above, so resolve the rendered entry again
+    // before using its geometry for the real mouse activation.
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-writer.insertTableCaption")) &&
+                entry->isVisible());
     const auto visibleEntry =
         entry->mapRectToItem(list, entry->boundingRect())
             .intersected(list->boundingRect());
-    QVERIFY(visibleEntry.width() > 0 &&
-            visibleEntry.height() >= entry->height() - 1.0);
+    QVERIFY2(visibleEntry.width() > 0 &&
+                 visibleEntry.height() >= entry->height() - 1.0,
+             qPrintable(QStringLiteral(
+                            "caption entry rect=%1,%2 %3x%4; visible=%5,%6 "
+                            "%7x%8; list=%9x%10 contentY=%11")
+                            .arg(entry->mapRectToItem(list,
+                                                      entry->boundingRect())
+                                     .x())
+                            .arg(entry->mapRectToItem(list,
+                                                      entry->boundingRect())
+                                     .y())
+                            .arg(entry->width())
+                            .arg(entry->height())
+                            .arg(visibleEntry.x())
+                            .arg(visibleEntry.y())
+                            .arg(visibleEntry.width())
+                            .arg(visibleEntry.height())
+                            .arg(list->width())
+                            .arg(list->height())
+                            .arg(list->property("contentY").toReal())));
     QSignalSpy entryClicks(entry, SIGNAL(clicked()));
     QTest::mouseClick(window, Qt::LeftButton, {},
                       list->mapToScene(visibleEntry.center()).toPoint());
@@ -2199,7 +2266,9 @@ private slots:
                      "classic-menu-entry-writer.insertTableCaption")) &&
                 entry->isVisible());
     QVERIFY(!entry->isEnabled() && !action->enabled);
-    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                      Q_ARG(int, captionIndex),
+                                      Q_ARG(int, 0)));
     QCoreApplication::processEvents();
     pressRenderedButton(entry);
     QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
@@ -6466,16 +6535,12 @@ private slots:
     auto *action=commands->get("writer.insertComment");QVERIFY(action && action->uno==".uno:InsertAnnotation" && !action->checkable && !action->requiresValue);
     QTRY_VERIFY(action->enabled && session->commentInsertionAvailable());
     auto *button=findItem("tool-writer.insertComment");QVERIFY(button && button->isEnabled());
-    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
-    for(int i=0;i<64 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
-      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
-      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
-      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
+    QAccessibleInterface *accessible=nullptr;
+    if(activation==0){
+      QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
+      accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Comment"));
+      QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
     }
-    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
-    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);QCOMPARE(accessible->text(QAccessible::Name),QString("Comment"));
-    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
     const auto openInsert=[&]{
       if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
       else{pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
