@@ -1374,12 +1374,18 @@ LmApplicationWindow {
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
             recentDocuments: recentDocumentsModel
+            sidebarAvailable: !root.phone && !root.tablet
+            sidebarVisible: root.inspectorOpen && sidebarAvailable
             onNewDocumentRequested: root.requestNewDocument()
             onOpenRequested: openDialog.open()
             onRecentDocumentRequested: target => documentSession.open(target)
             onClearRecentDocumentsRequested: recentDocumentsModel.clear()
             onCloseDocumentRequested: documentSession.close()
             onQuitRequested: root.close()
+            onSidebarRequested: {
+                if (!root.phone && !root.tablet)
+                    root.inspectorOpen = !root.inspectorOpen
+            }
             onStylesRequested: {
                 desktopSidebar.deck = 1
                 root.inspectorOpen = true

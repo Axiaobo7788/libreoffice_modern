@@ -17,6 +17,8 @@ Rectangle {
     property Item menuAnchor
     property bool returnToDocument: false
     property var afterMenuClose: null
+    property bool sidebarAvailable: true
+    property bool sidebarVisible: false
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
@@ -268,11 +270,12 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
+        if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
     }
     function glyph(entry) {
@@ -311,6 +314,7 @@ Rectangle {
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
             else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
             else if (entry.uno === ".uno:Quit") quitRequested()
+            else if (entry.uno === ".uno:Sidebar") sidebarRequested()
             else if (entry.uno === ".uno:ViewSidebarStyles") stylesRequested()
             else if (entry.uno === ".uno:Navigator") navigatorRequested()
             return
@@ -332,6 +336,7 @@ Rectangle {
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
         else if (entry.uno === ".uno:Quit") afterMenuClose = function() { root.quitRequested() }
+        else if (entry.uno === ".uno:Sidebar") afterMenuClose = function() { root.sidebarRequested() }
         else if (entry.uno === ".uno:ViewSidebarStyles") afterMenuClose = function() { root.stylesRequested() }
         else if (entry.uno === ".uno:Navigator") afterMenuClose = function() { root.navigatorRequested() }
         referenceMenu.close()
@@ -580,10 +585,12 @@ Rectangle {
                             || command.id.indexOf("writer.paragraphSpacing") === 0)
                     readonly property string accessibleLabel: commandAccessibleLabel
                         ? translatedCommandLabel : modelData.label
-                    checked: modelData.languageName !== undefined && modelData.languageScope === "Current"
+                    checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
+                        : modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
                         : command ? command.checked : false
-                    Accessible.checkable: modelData.languageName !== undefined
+                    Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
+                        : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
                         : command ? command.checkable : false
                     Accessible.checked: checked
