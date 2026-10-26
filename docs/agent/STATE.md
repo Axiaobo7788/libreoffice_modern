@@ -25,9 +25,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic 1024 logical px desktop surface
+## 最新产品 checkpoint — Classic page-top allocation
 
-最新验证应用 source：`ec49dac112b8191fd211ebf1419ba2589bf548c1`。同机 Writer 25.8.3.2
+最新验证应用 source：`a90ac1fd1ef1dbeb0261ed4fc170a1ab3cd06ce9`；产品变更为 `a2a9bae`，
+`900e049` 同步相邻 QML teardown / menu assertion，`a90ac1f` 只修正 visual evidence detector。
+同机 Writer 25.8.3.2 reference 的 page top 为 164 captured px，在已核实的 1.25 output scale 下是
+`131.2` logical px。上一 source `ec49dac` 的相同 1024 logical px 场景为 `150`；Classic 此前仍把
+Modern / MD3 使用的 16 px document top margin 带入正式 reference layout。Classic 现在把该 margin
+设为 0，Modern / MD3 继续为 16。页面 origin 因实际 viewport 分配移动，Writer zoom、页面宽度、
+文档内容、ruler、Sidebar rail、Registry 与文档语义均未改变。
+
+exact-source 目标截图检测到 DPR1 `{x:72,y:134,width:819}`、DPR2
+`{x:146,y:271,width:1635}`，归一化后 page top 分别为 `134` / `135.5`，相对官方差距由
+`18.8` 收敛到 `2.8` / `4.3` logical px。两张真实 PNG 已人工检查，未见页面、ruler、rail、状态栏
+裁剪；DPR1 / DPR2 targeted 均 PASS、`qmlWarnings=[]`，Shared Core Smoke **11/11 PASS**。
+证据检测器另修正 DPR2 把约 83.4% 宽 ruler band 误认作页面的假阳性，官方、修复前及 exact
+DPR1/DPR2 四张真实图片现在分别稳定返回预期 page edge。
+
+应用 source `900e049` 排除且仅排除 Human-gated native Fcitx 的 exact registered gate 为
+**34/35 suites PASS**；唯一失败仍是
+既有 Qt Quick Save As post-Ready picker，Design Lab **196 PASS / 1 FAIL**、843 captures、
+`qmlWarnings=[]`，Writer Formatting 与其它注册套件均通过。native Fcitx **NOT RUN / HUMAN-GATED**。
+最新验证记录：`.local/classic-page-top/checkpoint-a90ac1f/verification.json`（SHA256
+`e9c472d8fa059efb6a23ad9f111818aac03d5ba39ba97c929acf34d9728160f6`）。exact `a90ac1f`
+重新 configure/build，并在干净工作树完成 DPR1/DPR2 targeted 与 Shared Core Smoke；首次 targeted DPR1
+调用在 QTest 打开日志前因父目录不存在而被 infrastructure 拒绝；该负证据保留，后继新目录 PASS
+不覆盖它。所有 GUI run 使用 test-owned offscreen bus/XDG/HOME/profile，不启动或观察宿主 Fcitx，
+不捕获宿主窗口；`HOST ZERO-INTERFERENCE` 仍不作侵入式声明。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本 Product Batch 已连续闭合 selector allocation、content-driven menubar、menu visible/A11y identity、
+1024 desktop surface 与 page-top allocation。下一步先按固定 Reviewer cadence 对代表截图做独立复核；
+无论 Reviewer 是否可用，随后都从正式 Classic 可见面重新选择一个结构性 READY，优先核实 horizontal
+ruler 的官方 markers/tab selector 与当前只读刻度之间的可观察差距，不横向扫描 UNO/LOK 能力。
+
+## 上一产品 checkpoint — Classic 1024 logical px desktop surface
+
+上一验证应用 source：`ec49dac112b8191fd211ebf1419ba2589bf548c1`。同机 Writer 25.8.3.2
 reference 在 1280 physical px、1.25 output scale 下等价于 1024 logical px，仍显示 horizontal ruler、
 collapsed Sidebar icon strip 与完整 desktop canvas。此前 production 把 `600 <= width < 1050` 一律视为
 tablet，导致同一 1024 allocation 同时隐藏 ruler 和 Sidebar rail。Classic 现在使用独立、证据限定的
@@ -39,7 +73,7 @@ exact-source `classicCollapsedSidebarRail + classicCompactToolbarGeometry` 在 D
 **4/4 PASS、9 captures、`qmlWarnings=[]`**；Shared Core Smoke **11/11 PASS**。DPR1 截图
 `classic-selector-allocation-1024.png` 已人工检查，确认真实文档、ruler ticks、Sidebar official-order icons
 及缩窄页面同时可见；DPR2 同路径通过。ignored evidence 位于
-`.local/classic-sidebar-reference-width/exact-ec49dac-*`。最新验证记录：
+`.local/classic-sidebar-reference-width/exact-ec49dac-*`。验证记录：
 `.local/classic-sidebar-reference-width/checkpoint-ec49dac/verification.json`（SHA256
 `9cbe480c014fd7c9fb5ff2c96d372e474ca0d87a3f4b781382472aebb3d26ff4`）。完整 CTest、native Fcitx、宿主桌面捕获与固定
 Reviewer 本 checkpoint **NOT RUN / REVIEW_PENDING**。
@@ -48,11 +82,6 @@ Reviewer 本 checkpoint **NOT RUN / REVIEW_PENDING**。
 去除外部进程错误的 59 px decoration offset 后，KDE picker 仍未向 private AT-SPI 暴露可定位的
 Open button；同机官方 LibreOfficeDev GTK3 reference 在 private KWin/Wayland 下又于窗口出现前
 `Failed to open display`。两条路径保留为 **PARKED / INFRA**，没有回退到宿主显示、坐标猜测或 Tab 顺序。
-
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一
-machine-actionable READY 是基于同一 scale-normalized reference 核实 official page top `131.2` logical px
-与当前约 `150` logical px 的 canvas vertical allocation 差距，先分离 ruler、viewport padding 和 page
-placement 再决定最小修复；不得通过 Writer zoom 或文档内容变化伪造一致。
 
 ## 上一产品 checkpoint — Classic 菜单语义与连续黑盒旅程
 

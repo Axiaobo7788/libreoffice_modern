@@ -153,6 +153,15 @@ ruler ticks and the 60 logical-pixel rail together, and opening Styles consumes 
 deck without changing document zoom. This is structural evidence, not a claim of complete Sidebar or
 cross-toolkit pixel parity.
 
+Source `a2a9bae` closes the remaining bounded page-top allocation mismatch without changing document
+zoom. The previous 1024 logical-pixel capture placed the page top at `150`; Classic inherited the
+16-pixel document top margin used by the Modern/MD3 layouts. Classic now uses a zero top margin while
+the experimental layouts retain 16. Exact DPR1/DPR2 captures measure page tops at `134` / `135.5`
+logical pixels, compared with the scale-normalized reference `131.2`; page widths remain `819` /
+`817.5` versus reference `818.4`. The screenshot inspection keeps ruler, collapsed rail, page and
+status bar visible without clipping. This is a bounded allocation result, not cross-toolkit pixel
+parity or complete ruler/Sidebar fidelity.
+
 The comparison tool now fails closed unless sanitized provenance supplies an explicit positive
 `captureScale` for both images. Its manifest retains raw captured geometry and separately reports
 scale-normalized logical geometry, viewport, and page-center offset. Historical bundle hashes and

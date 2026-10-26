@@ -3356,3 +3356,19 @@ exact-source DPR1 / DPR2 的 `classicCollapsedSidebarRail + classicCompactToolba
 已人工确认 ruler ticks、official-order rail icons、页面与窄化画布同时存在；完整 CTest、native Fcitx、
 宿主桌面与 Reviewer **NOT RUN / REVIEW_PENDING**。external picker driver 两次 bounded 修复和官方
 GTK3 private-Wayland reference 均受明确 INFRA 阻塞，不得用宿主 display、坐标或 Tab 顺序绕过。
+
+### Classic page-top allocation（2026-10-27）
+
+source `a2a9bae` 将 Classic 的 document top margin 从共享的 16 logical px 改为 0；Modern / MD3
+继续保留 16。相同受控文档、100% zoom 与 1024 logical px viewport 下，page top 由 `150` 收敛为
+DPR1 `134`；DPR2 captured `{x:146,y:271,width:1635}` 归一化为
+`{x:73,y:135.5,width:817.5}`。同机官方 25.8.3.2 reference 为
+`{x:72,y:131.2,width:818.4}`，故纵向差距由 `18.8` 降为 `2.8` / `4.3` logical px。
+Writer zoom、页面宽度、文档内容、ruler、Sidebar rail、Registry 与命令语义不变。
+
+exact-source DPR1 / DPR2 targeted、Shared Core Smoke **11/11** 均 PASS，真实截图未见页面、ruler、
+rail 或状态栏裁剪。排除且仅排除 Human-gated native Fcitx 的 registered gate 为 **34/35 suites**；
+Design Lab **196 PASS / 1 FAIL**，唯一失败仍是既有 Qt Quick Save As post-Ready picker，843 captures
+且 `qmlWarnings=[]`。native Fcitx **NOT RUN / HUMAN-GATED**。evidence detector 的 DPR2 ruler-band
+假阳性由 source `a90ac1f` 修正并以真实四图和 deterministic unit test 复核；完整 Classic 与
+Human/Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
