@@ -67,6 +67,7 @@ public:
   void setCaretColor(QColor color);
   QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
   Q_INVOKABLE void refresh();
+  Q_INVOKABLE void zoomToPageWidth();
   Q_INVOKABLE void zoomToFit();
 signals:
   void sessionChanged();

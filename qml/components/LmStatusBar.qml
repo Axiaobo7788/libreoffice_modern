@@ -36,10 +36,20 @@ Rectangle {
             Accessible.description: qsTr("Set the language for the current selection")
             onClicked: languagePopup.open()
         }
-        LmButton { text: qsTr("Fit"); visible: root.narrow; onClicked: root.fitRequested() }
-        LmButton { text: "−"; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
-        Text { text: Math.round(root.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: LmTheme.smallSize }
-        LmButton { text: "+"; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
+        LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); visible: root.narrow; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
+        LmButton { objectName: "statusZoomOut"; text: "−"; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
+        Slider {
+            objectName: "statusZoomSlider"
+            visible: !root.narrow
+            Layout.preferredWidth: 130
+            from: 0.25; to: 3.0; stepSize: 0.05
+            value: root.zoom
+            Accessible.name: qsTr("Zoom")
+            Accessible.description: qsTr("Adjust document zoom")
+            onMoved: root.zoomRequested(value)
+        }
+        LmButton { objectName: "statusZoomIn"; text: "+"; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
+        Text { objectName: "statusZoomValue"; text: Math.round(root.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: LmTheme.smallSize; Accessible.name: qsTr("Zoom: %1%").arg(Math.round(root.zoom * 100)) }
     }
     Popup {
         id: languagePopup

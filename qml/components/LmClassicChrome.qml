@@ -19,6 +19,8 @@ Rectangle {
     property var afterMenuClose: null
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
+    property bool viewportZoomAvailable: false
+    property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
@@ -47,6 +49,8 @@ Rectangle {
     signal sidebarRequested()
     signal stylesRequested()
     signal navigatorRequested()
+    signal viewportZoomRequested(real value)
+    signal viewportPageWidthRequested()
     signal formattingCompleted()
     implicitHeight: 3 * (LmTheme.controlHeight + 8)
     color: LmTheme.surface
@@ -173,6 +177,25 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "writer.thesaurus", order: entry.order,
                     attributes: entry.attributes}
+        const fixedZooms = {
+            ".uno:Zoom50Percent": 0.5,
+            ".uno:Zoom75Percent": 0.75,
+            ".uno:Zoom100Percent": 1.0,
+            ".uno:Zoom150Percent": 1.5,
+            ".uno:Zoom200Percent": 2.0
+        }
+        if (fixedZooms[entry.uno] !== undefined)
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewportZoomValue: fixedZooms[entry.uno]}
+        if (entry.uno === ".uno:ZoomPageWidth")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewportZoomMode: "page-width"}
         if (entry.uno === ".uno:AnchorMenu")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -251,6 +274,15 @@ Rectangle {
         // button or explanatory footer. Padding is the only vertical chrome.
         return rows + 16
     }
+    function classicMenuHeight(items) {
+        let rows = 0
+        for (const item of items)
+            rows += item.separator ? 8 : LmTheme.rowHeight
+        // Header, one layout gap and popup padding. Long menus remain capped
+        // by the available window height and scroll; compact submenus do not
+        // inherit a large empty panel from their parent menu.
+        return LmTheme.controlHeight + rows + LmTheme.spacing + 16
+    }
     function resolveEntries(items) {
         const result = []
         for (const item of items) result.push(resolveEntry(item))
@@ -270,12 +302,14 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
+        if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width")
+            return viewportZoomAvailable
         return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
     }
     function glyph(entry) {
@@ -304,6 +338,20 @@ Rectangle {
             afterMenuClose = function() {
                 if (documentSession.documentEpoch === epoch && documentSession.textContextGeneration === generation)
                     documentSession.setLanguage(entry.languageScope, entry.languageName, epoch, generation)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width") {
+            const epoch = documentSession.documentEpoch
+            const zoom = entry.viewportZoomValue
+            const pageWidth = entry.viewportZoomMode === "page-width"
+            returnToDocument = viewportZoomAvailable
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch !== epoch || !root.viewportZoomAvailable)
+                    return
+                if (pageWidth) root.viewportPageWidthRequested()
+                else root.viewportZoomRequested(zoom)
             }
             referenceMenu.close()
             return
@@ -521,7 +569,7 @@ Rectangle {
                          ? root.toolbarOverflowMenuHeight(root.currentItems)
                          : root.currentMenuIsRecent
                          ? root.recentDocumentMenuHeight(root.currentItems)
-                         : 560,
+                         : root.classicMenuHeight(root.currentItems),
                          parent.height - 24)
         x: Math.max(12, Math.min(parent.width - width - 12,
                                  root.menuAnchor
@@ -586,10 +634,13 @@ Rectangle {
                     readonly property string accessibleLabel: commandAccessibleLabel
                         ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
+                        : modelData.viewportZoomValue !== undefined
+                        ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
                         : modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
                         : command ? command.checked : false
                     Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
+                        : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
                         : command ? command.checkable : false
@@ -610,9 +661,11 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
-                visible: !root.currentMenuIsRecent
-                    && !referenceMenu.toolbarOverflowPresentation
-                text: qsTr("Unavailable entries document the official structure.")
+                // Disabled rows already expose implementation status through
+                // their accessible label. Keep internal implementation notes
+                // out of the production Classic menu surface.
+                visible: false
+                text: ""
                 color: LmTheme.muted
                 font.pixelSize: LmTheme.smallSize
                 wrapMode: Text.WordWrap

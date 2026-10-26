@@ -1640,6 +1640,209 @@ private slots:
                  "目录更新需要当前可写的目录光标；请重新选择此操作"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
   }
+  void classicViewportZoomWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Viewport zoom owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(document && popup && chrome);
+    document->setZoom(1.0);
+    document->forceActiveFocus();
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    const auto openZoomMenu = [&] {
+      pressRenderedButton(findItem("classic-menu-2"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto viewItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int zoomIndex = -1;
+      for (int i = 0; i < viewItems.size(); ++i)
+        if (viewItems[i].toMap().value("uno").toString() ==
+            QStringLiteral(".uno:ZoomMenu"))
+          zoomIndex = i;
+      QVERIFY(zoomIndex >= 0);
+      list->setProperty("currentIndex", zoomIndex);
+      QVERIFY(QMetaObject::invokeMethod(
+          list, "positionViewAtIndex", Q_ARG(int, zoomIndex), Q_ARG(int, 0)));
+      list->forceActiveFocus();
+      QQuickItem *zoomMenu = nullptr;
+      QTRY_VERIFY((zoomMenu = list->property("currentItem")
+                                 .value<QQuickItem *>()) &&
+                  zoomMenu->objectName() ==
+                      "classic-menu-entry-.uno:ZoomMenu" &&
+                  zoomMenu->isVisible() && zoomMenu->isEnabled());
+      pressRenderedButton(zoomMenu);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Zoom"));
+    };
+    openZoomMenu();
+    auto *menuFooter = findItem("classicMenuFooter");
+    QVERIFY(menuFooter && !menuFooter->isVisible());
+    QVERIFY2(popup->property("height").toReal() < 430.0,
+             "The Zoom submenu must size to its official command rows");
+    auto *page = findItem("classic-menu-entry-.uno:ZoomPage");
+    auto *pageWidth = findItem("classic-menu-entry-.uno:ZoomPageWidth");
+    auto *optimal = findItem("classic-menu-entry-.uno:ZoomOptimal");
+    auto *percent50 = findItem("classic-menu-entry-.uno:Zoom50Percent");
+    auto *percent75 = findItem("classic-menu-entry-.uno:Zoom75Percent");
+    auto *percent100 = findItem("classic-menu-entry-.uno:Zoom100Percent");
+    auto *percent150 = findItem("classic-menu-entry-.uno:Zoom150Percent");
+    auto *percent200 = findItem("classic-menu-entry-.uno:Zoom200Percent");
+    auto *zoomDialog = findItem("classic-menu-entry-.uno:Zoom");
+    QVERIFY(page && pageWidth && optimal && percent50 && percent75 &&
+            percent100 && percent150 && percent200 && zoomDialog);
+    QVERIFY(!page->isEnabled() && pageWidth->isEnabled() &&
+            !optimal->isEnabled() && !zoomDialog->isEnabled());
+    for (auto *entry : {percent50, percent75, percent100, percent150,
+                        percent200}) {
+      QVERIFY(entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().checkable &&
+              !accessible->state().disabled);
+    }
+    QVERIFY(QAccessible::queryAccessibleInterface(percent100)->state().checked);
+    QVERIFY(!QAccessible::queryAccessibleInterface(percent150)->state().checked);
+    capture("classic-viewport-zoom-menu");
+    pressRenderedButton(percent150);
+    QTRY_COMPARE(document->zoom(), 1.5);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openZoomMenu();
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    const auto items = scriptVariant(chrome->property("currentItems")).toList();
+    int index75 = -1;
+    for (int i = 0; i < items.size(); ++i)
+      if (items[i].toMap().value("uno").toString() ==
+          QStringLiteral(".uno:Zoom75Percent"))
+        index75 = i;
+    QVERIFY(index75 >= 0);
+    list->setProperty("currentIndex", index75);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(document->zoom(), 0.75);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openZoomMenu();
+    pageWidth = findItem("classic-menu-entry-.uno:ZoomPageWidth");
+    QVERIFY(pageWidth && pageWidth->isEnabled());
+    pressRenderedButton(pageWidth);
+    const auto expectedPageWidth = std::clamp(
+        (document->width() - 32.0) * 15.0 /
+            session->documentSize().width(),
+        0.25, 3.0);
+    QTRY_VERIFY(std::abs(document->zoom() - expectedPageWidth) < 0.001);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    auto *slider = findItem("statusZoomSlider");
+    auto *zoomOut = findItem("statusZoomOut");
+    auto *zoomIn = findItem("statusZoomIn");
+    auto *zoomValue = findItem("statusZoomValue");
+    QVERIFY(slider && slider->isVisible() && zoomOut && zoomIn && zoomValue);
+    QTRY_VERIFY(std::abs(slider->property("value").toDouble() -
+                         document->zoom()) < 0.001);
+    auto *sliderAccessible = QAccessible::queryAccessibleInterface(slider);
+    QVERIFY(sliderAccessible);
+    QCOMPARE(sliderAccessible->text(QAccessible::Name), QString("Zoom"));
+    const auto beforeOut = document->zoom();
+    pressRenderedButton(zoomOut);
+    QTRY_VERIFY(document->zoom() < beforeOut);
+    pressRenderedButton(zoomIn);
+    QTRY_VERIFY(std::abs(document->zoom() - beforeOut) < 0.001);
+    slider->forceActiveFocus();
+    QTRY_VERIFY(slider->hasActiveFocus());
+    const auto beforeKey = document->zoom();
+    const auto beforeKeyPaintedTiles = session->paintedTiles();
+    QSignalSpy zoomFrames(document, &lm::ModernDocumentView::frameChanged);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(document->zoom() > beforeKey);
+    QTRY_COMPARE(zoomValue->property("text").toString(),
+                 QString::number(qRound(document->zoom() * 100)) + "%");
+    QTRY_VERIFY_WITH_TIMEOUT(session->paintedTiles() > beforeKeyPaintedTiles,
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0 &&
+                                 zoomFrames.size() >= 2 &&
+                                 document->visibleTileCount() > 0,
+                             10000);
+
+    openZoomMenu();
+    percent100 = findItem("classic-menu-entry-.uno:Zoom100Percent");
+    QVERIFY(percent100 && percent100->isEnabled());
+    pressRenderedButton(percent100);
+    QTRY_COMPARE(document->zoom(), 1.0);
+    QTRY_VERIFY(std::abs(slider->property("value").toDouble() - 1.0) < 0.001);
+    zoomFrames.clear();
+    const auto beforeCapturePaintedTiles = session->paintedTiles();
+    slider->forceActiveFocus();
+    QTRY_VERIFY(slider->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(document->zoom() > 1.0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->paintedTiles() > beforeCapturePaintedTiles, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0 &&
+                                 zoomFrames.size() >= 2 &&
+                                 document->visibleTileCount() > 0,
+                             10000);
+    capture("classic-statusbar-viewport-zoom");
+
+    session->close(true);
+    const auto readonlySource =
+        temporary.path() + "/Viewport zoom readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonlySource));
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->setZoom(1.0);
+    openZoomMenu();
+    percent200 = findItem("classic-menu-entry-.uno:Zoom200Percent");
+    QVERIFY(percent200 && percent200->isEnabled());
+    pressRenderedButton(percent200);
+    QTRY_COMPARE(document->zoom(), 2.0);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(slider)
+                     ->text(QAccessible::Name),
+                 QString::fromUtf8("缩放"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(slider)
+                 ->text(QAccessible::Description),
+             QString::fromUtf8("调整文档缩放"));
+    auto *fitPageWidth = findItem("statusZoomPageWidth");
+    QVERIFY(fitPageWidth);
+    QCOMPARE(QAccessible::queryAccessibleInterface(fitPageWidth)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("适合页宽"));
+  }
   void classicStatusBarUsesNativeDocumentState() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);
@@ -2486,6 +2689,10 @@ private slots:
         return button->property("overflowMenuOpen").toBool();
       };
       QTRY_VERIFY(button->isVisible());
+      QTRY_VERIFY(button->mapToScene(
+                               QPointF(button->width() / 2,
+                                       button->height() / 2))
+                           .x() < window->width());
       QVERIFY(bar->property("contentWidth").toReal() > bar->width());
       QVERIFY(!findItem(toolbarName == "classicStandardToolbar"
                             ? "classicStandardScrollbar"

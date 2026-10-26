@@ -1377,11 +1377,6 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Close menu</source>
         <translation>关闭菜单</translation>
     </message>
-    <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="607"/>
-        <source>Unavailable entries document the official structure.</source>
-        <translation>不可用条目用于记录官方结构。</translation>
-    </message>
 </context>
 <context>
     <name>LmClassicColorPicker</name>
@@ -2306,14 +2301,34 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>适合</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="39"/>
+        <source>Fit page width</source>
+        <translation>适合页宽</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="40"/>
         <source>Zoom out</source>
         <translation>缩小</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="47"/>
+        <source>Zoom</source>
+        <translation>缩放</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="48"/>
+        <source>Adjust document zoom</source>
+        <translation>调整文档缩放</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="42"/>
         <source>Zoom in</source>
         <translation>放大</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="52"/>
+        <source>Zoom: %1%</source>
+        <translation>缩放：%1%</translation>
     </message>
     <message>
         <location filename="../qml/components/LmStatusBar.qml" line="54"/>

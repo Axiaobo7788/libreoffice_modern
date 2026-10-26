@@ -393,10 +393,11 @@ void ModernDocumentView::clickDocument(QPointF p, int count) {
   m_session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, twips(p), count, 1, 0);
   m_session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, twips(p), count, 1, 0);
 }
-void ModernDocumentView::zoomToFit() {
+void ModernDocumentView::zoomToPageWidth() {
   if (m_session && m_session->ready() && m_session->documentSize().width() > 0)
     setZoom((width() - 32) * 15.0 / m_session->documentSize().width());
 }
+void ModernDocumentView::zoomToFit() { zoomToPageWidth(); }
 void ModernDocumentView::setZoom(qreal z) {
   if (!std::isfinite(z))
     return;

@@ -1376,6 +1376,8 @@ LmApplicationWindow {
             recentDocuments: recentDocumentsModel
             sidebarAvailable: !root.phone && !root.tablet
             sidebarVisible: root.inspectorOpen && sidebarAvailable
+            viewportZoomAvailable: documentSession.ready
+            viewportZoom: document.zoom
             onNewDocumentRequested: root.requestNewDocument()
             onOpenRequested: openDialog.open()
             onRecentDocumentRequested: target => documentSession.open(target)
@@ -1394,6 +1396,8 @@ LmApplicationWindow {
                 desktopSidebar.deck = 3
                 root.inspectorOpen = true
             }
+            onViewportZoomRequested: function(value) { document.zoom = value }
+            onViewportPageWidthRequested: document.zoomToPageWidth()
             onFormattingCompleted: document.forceActiveFocus()
         }
         LmDocumentTabs { objectName: "developmentDocumentTabs"; visible: root.developmentToolsVisible; Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
@@ -1502,7 +1506,7 @@ LmApplicationWindow {
                     document.forceActiveFocus()
             }
             onZoomRequested: function(value) { document.zoom = value }
-            onFitRequested: document.zoomToFit()
+            onFitRequested: document.zoomToPageWidth()
         }
     }
     LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } } }
