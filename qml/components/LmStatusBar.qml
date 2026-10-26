@@ -10,6 +10,7 @@ Rectangle {
     property string languageStatus: ""
     property bool languageEnabled: false
     property bool languagePending: false
+    property bool compact: false
     property bool narrow: false
     property real zoom: 1
     signal zoomRequested(real value)
@@ -33,7 +34,7 @@ Rectangle {
             text: root.pageStyleName
             color: LmTheme.muted
             font.pixelSize: LmTheme.smallSize
-            visible: !root.narrow && text.length > 0
+            visible: !root.narrow && !root.compact && text.length > 0
             elide: Text.ElideRight
             Layout.minimumWidth: 79
             Layout.preferredWidth: Math.min(160, Math.max(79, implicitWidth))

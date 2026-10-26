@@ -2073,9 +2073,11 @@ private slots:
     capture("classic-status-bar-page-style-readonly");
 
     window->resize(800, 800);
-    QTRY_VERIFY(pageStyle->isVisible());
-    const auto tabletBounds = pageStyle->mapRectToItem(
-        window->contentItem(), pageStyle->boundingRect());
+    QTRY_VERIFY(!pageStyle->isVisible());
+    auto *zoomValue = findItem("statusZoomValue");
+    QVERIFY(zoomValue && zoomValue->isVisible());
+    const auto tabletBounds = zoomValue->mapRectToItem(
+        window->contentItem(), zoomValue->boundingRect());
     QVERIFY(tabletBounds.left() >= 0.0 &&
             tabletBounds.right() <= window->width());
     capture("classic-status-bar-page-style-tablet");

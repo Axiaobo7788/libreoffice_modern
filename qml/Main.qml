@@ -1501,7 +1501,7 @@ LmApplicationWindow {
         LmStatusBar {
             objectName: "statusBar"
             visible: root.classicStatusBarVisible
-            Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
+            Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.dirty ? qsTr("Unsaved changes") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? qsTr("Writer · live LOK") : qsTr("Foundation validation")
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
