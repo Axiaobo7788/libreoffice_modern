@@ -9,7 +9,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
-| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail and uses one official-style titlebar/close action | Properties/Styles/Navigator/Comments/Manage Changes plus bounded Navigator page/bookmark and Comments workflows are live; View > Styles reaches the same real Styles deck; View > Sidebar toggles it without changing decks; other official rail entries remain incomplete/disabled |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
@@ -105,6 +105,34 @@ Save As picker；DPR2 受影响/相邻路径 **8/8**、26 captures、`qmlWarning
 **11/11**。所有 GUI 证据来自 test-owned offscreen session，未捕获或
 控制宿主活动窗口，也未启动或连接 Fcitx。Styles family selectors 仍显示 `·` 占位，是下一项需由官方资源
 核实的可见差距；完整 Sidebar、Classic 与 Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
+
+### Official Styles identities + Properties basic workflow bounded v1（2026-10-26）
+
+source `c2cb070` 使用 pinned LibreOffice 25.8.3.2 Colibre 资源替换 Styles deck 的五个 `·` 占位，保留
+Paragraph、Character、Frame、Page、List、Table 的官方 family 顺序。只有已经拥有 live catalogue、apply、
+New/Delete 契约的 Paragraph family 保持 enabled；其它 family 只有正式 identity，继续 disabled，没有把图标
+改善扩大成 Style 功能完成。
+
+source `c8a1deb` 又依据同版本 `Sidebar.xcu` 的 `TextPropertyPanel`（Character，order 120）与
+`ParaPropertyPanel`（Paragraph，order 200）建立 Properties basic slice。Character 只复用已验证的 font
+family/size、Bold/Italic/Underline/Strikethrough；Paragraph 只复用四种 alignment、Bullets/Numbering。
+所有 value/enabled/checked state 与 dispatch 都来自现有 Registry/typed API；没有修改官方顺序、猜测 UNO
+参数或用 fixture 冒充 current-document state。
+
+真实受控 Writer workflow 覆盖 mouse Bold、keyboard Center、typed `18.5 pt`、native state 同步、焦点恢复、
+dirty、save/reopen、readonly/no-dispatch、Accessible state，以及两种 skin × 三种 density × light/dark 与
+运行时 `en/zh_CN`。首次 DPR2 PNG 审查发现语言/密度切换后 paragraph-style editor 虽保留 authoritative
+value，水平滚动位置却把可见文字移出边界；负证据保留于
+`.local/classic-properties-sidebar/exact-c8a1deb-dpr2/`。source `77115f4` 在 unfocused restore/retranslation
+后复位 cursor/selection；exact-source DPR1/DPR2 受影响及相邻路径各 **5/5**、`qmlWarnings=[]`，Shared Core
+Smoke **11/11**。registered non-native gate 的 `image-wrap` 120 秒旧 watchdog failure 也作为负证据保留；
+validation-only source `2b943c6` 将与真实 121.247 秒 suite runtime 相容的 deadline 调到 180/210 秒后
+注册复跑 **2/2 PASS**，未放宽内容断言。
+
+这只闭合已有能力在 Properties 的普通 basic workflow，以及 Styles family 的官方可辨认 identity。完整
+Properties controls/contextual panels、其它 Style families、窄屏 drawer、native Fcitx、Human/固定 Reviewer
+视觉验收继续 **PARTIAL / NOT RUN / REVIEW_PENDING**。`command-coverage.csv` 无需新增能力行，因为本批次
+没有增加后端命令，只增加第二个官方 presentation surface。
 
 ### Navigator page / bookmark bounded v1（2026-10-26）
 

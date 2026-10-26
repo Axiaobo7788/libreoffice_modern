@@ -25,9 +25,45 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — official expanded Sidebar deck chrome bounded v1
+## 最新产品 checkpoint — official Styles identities + Properties basic workflow bounded v1
 
-最新验证应用 source：`c1a9a598d297c79bb3eddf087a769abb71ac0e5a`；测试 source 为同一提交。expanded desktop Sidebar
+最新验证应用 source：`77115f4423c610c61501ccfd146acf17f895925d`。本 Product Batch 先在
+`c2cb070` 用固定 LibreOffice 25.8.3.2 Colibre 资源替换 Styles deck 的五个不可辨认 `·`，保留官方
+Paragraph、Character、Frame、Page、List、Table 顺序；只有已有真实 paragraph family 保持 enabled，
+其它 family 仍 disabled。随后 `c8a1deb` 依据同版本 `Sidebar.xcu` 的 `TextPropertyPanel`（Character，
+order 120）与 `ParaPropertyPanel`（Paragraph，order 200）建立 Properties 基础面板，只复用已经验证的
+font family/size、Bold/Italic/Underline/Strikethrough、四种 alignment、Bullets/Numbering Registry 状态和
+typed dispatch，没有新增或猜测 UNO 参数。
+
+真实受控 Writer 路径验证了 mouse Bold、keyboard Center、typed 18.5 pt、native checked/value 同步、
+document focus 恢复、dirty、保存重开、readonly 禁用与无 dispatch、Accessible name/state，以及两种 skin ×
+三种 density × light/dark 和运行时 `en/zh_CN`。首次 DPR2 PNG 审查又发现段落样式 selector 在切换中文
+Touch 后虽保留 native value，实际 TextField 却因水平滚动位置显示为空；负证据保留于
+`.local/classic-properties-sidebar/exact-c8a1deb-dpr2/`。`77115f4` 在失焦恢复和运行时重译后把可见位置复位
+到 authoritative value 开头，并增加 visible editor/cursor 回归；修复后 exact-source DPR1/DPR2 受影响与
+相邻路径各 **5/5**、`qmlWarnings=[]`，PNG 位于
+`.local/classic-properties-sidebar/exact-77115f4-dpr1/` 与 `exact-77115f4-dpr2/`。Shared Core Smoke
+**11/11**，记录于 `.local/classic-properties-sidebar/exact-77115f4-core-smoke/report.json`。
+最新验证记录：`.local/classic-properties-sidebar/checkpoint-77115f4/verification.json`（SHA256
+`8eb0a85379450419d07d4e33c89a3136348bec6ea7a02ed07e3a4b5d3ca79a60`）。
+
+完整 registered non-native-Fcitx gate 在 Properties source `c8a1deb` 上保留一个既有 Qt Quick Save As
+post-Ready `selectedFile` failure；`image-wrap` 首次 120 秒 aggregate watchdog failure 也保留，诊断证明
+15/15 内容通过且真实耗时 121.247 秒，validation-only source `2b943c6` 将 launcher/CTest deadline 调整为
+180/210 秒后注册复跑 **2/2 PASS**。该完整 gate 没有在 `77115f4` 上重复；后者改变的是共享 selector
+呈现并已支付 exact-source related suite、DPR1/DPR2 与 Shared Core Smoke。native Fcitx **NOT RUN**；所有
+GUI 证据由 test-owned offscreen/private-KWin session 产生，未捕获或控制宿主活动窗口，也未访问宿主 bus/Fcitx。
+
+完整官方 Character/Paragraph 控件集、其它 Properties contextual panels、其它 Style families、窄屏 drawer
+parity 与 Human/固定 Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。**当前 Active Milestone：
+Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 该 Sidebar 0→70 batch 结束后，
+下一最高可见 READY 是对当前 rail 中仍 disabled 的官方 Writer Page deck 做有界 product-surface preflight：
+先核对 25.8.3.2 `WriterPageDeck` 的真实 panel/order、当前可观察 page state 和可验证用户入口；契约不足则
+精确 PARKED，并回到其它可见 Classic queue，不横向扫描相邻 UNO/LOK 能力。
+
+## 上一产品 checkpoint — official expanded Sidebar deck chrome bounded v1
+
+上一验证应用 source：`c1a9a598d297c79bb3eddf087a769abb71ac0e5a`；测试 source 为同一提交。expanded desktop Sidebar
 不再显示 `SIDEBAR · REFERENCE`、重复 deck selector 和实现说明文字；Properties、Styles、Navigator、
 Comments 与 Manage Changes 现在复用同一个 official-style deck titlebar。close button 折叠当前 deck 并把
 焦点还给当前 rail button，title 与 close 的 Accessible text 随运行时 `en/zh_CN` 切换。Comments 使用
@@ -42,7 +78,7 @@ DPR2 受影响/相邻路径 **8/8**、26 captures、`qmlWarnings=[]`；Shared Co
 collapsed、Styles、Comments、Properties PNG 位于
 `.local/classic-sidebar-titlebar/exact-c1a9a59-full/`，全部来自 test-owned offscreen bus/XDG/HOME/profile，
 没有 compositor、Fcitx、宿主 bus、宿主活动窗口捕获或控制；native Fcitx **NOT RUN**。
-最新验证记录：`.local/classic-sidebar-titlebar/checkpoint-c1a9a59/verification.json`（SHA256
+上一验证记录：`.local/classic-sidebar-titlebar/checkpoint-c1a9a59/verification.json`（SHA256
 `a603c734a64958a67c5fb36d833bc31f19261823a5b4816b4a692368a84b1349`）。
 
 完整 deck-specific toolbar、全部官方 deck 功能、窄屏 drawer parity 与 Human/固定 Reviewer 视觉验收仍
