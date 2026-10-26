@@ -3363,7 +3363,12 @@ private slots:
     // Original official Table menu shares the same local parameter workflow.
     const auto menus=scriptVariant(findItem("classicChrome")->property("menus")).toList();int index=-1;for(int i=0;i<menus.size();++i)if(menus[i].toMap()["uno"]==QString(".uno:TableMenu"))index=i;QVERIFY(index>=0);
     auto *menu=findItem(QString("classic-menu-%1").arg(index));QVERIFY(menu);pressRenderedButton(menu);QQuickItem *entry=nullptr;
-    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.insertTable")) && entry->isVisible() && entry->isEnabled());capture("classic-table-official-menu");pressRenderedButton(entry);
+    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.insertTable")) && entry->isVisible() && entry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible);
+    QCOMPARE(entry->property("displayLabel").toString(), action->label);
+    QCOMPARE(entryAccessible->text(QAccessible::Name), action->label);
+    capture("classic-table-official-menu");pressRenderedButton(entry);
     QTRY_VERIFY(dialog->property("visible").toBool());QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
     QGuiApplication::clipboard()->setText("Insert Table");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY(dialog->property("visible").toBool());

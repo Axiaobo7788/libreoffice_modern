@@ -676,13 +676,6 @@ Rectangle {
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                     readonly property string displayLabel: command
                         ? translatedCommandLabel : modelData.label
-                    readonly property bool commandAccessibleLabel: command
-                        && (command.id === "edit.pasteUnformatted"
-                            || command.id === "writer.formatPaintbrush"
-                            || command.id.indexOf("writer.indent") === 0
-                            || command.id.indexOf("writer.paragraphSpacing") === 0)
-                    readonly property string accessibleLabel: commandAccessibleLabel
-                        ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
@@ -703,8 +696,10 @@ Rectangle {
                     hoverEnabled: true
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
-                    Accessible.name: root.supported(modelData) || modelData.children
-                        ? accessibleLabel : qsTr("%1 — not implemented").arg(accessibleLabel)
+                    Accessible.ignored: modelData.separator
+                    Accessible.name: modelData.separator ? ""
+                        : root.supported(modelData) || modelData.children
+                        ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
                     contentItem: Text { text: (parent.checked ? "✓ " : "") + parent.displayLabel + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
                     background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
