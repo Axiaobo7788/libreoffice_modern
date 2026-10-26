@@ -3718,8 +3718,14 @@ private slots:
     menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
     QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
     entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
-    QTRY_VERIFY(menuList->property("contentHeight").toDouble()>menuList->height());
-    QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+    const auto menuContentHeight =
+        menuList->property("contentHeight").toDouble();
+    QVERIFY(menuContentHeight > 0.0);
+    // The final official entry must be reachable whether this menu needs to
+    // scroll at the current density or fits completely in a tall viewport.
+    // Requiring overflow made a valid, fully visible 1440x900 menu fail.
+    if (menuContentHeight > menuList->height())
+      QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTRY_VERIFY(entry->mapToScene(QPointF()).y()>=menuList->mapToScene(QPointF()).y());
     QTRY_VERIFY(entry->mapToScene(QPointF(0,entry->height())).y()<=menuList->mapToScene(QPointF(0,menuList->height())).y());
     auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
