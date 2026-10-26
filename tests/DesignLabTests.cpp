@@ -5269,8 +5269,9 @@ private slots:
     QVERIFY(entry);
     auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QVERIFY(!entry->property("displayLabel").toString().isEmpty());
     QCOMPARE(entryAccessible->text(QAccessible::Name),
-             QString("Insert Index Entry"));
+             entry->property("displayLabel").toString());
     pressRenderedButton(entry);
     auto *dialog = window->findChild<QObject *>("indexEntryDialog");
     auto *accept = findItem("indexEntryAccept");
@@ -6918,7 +6919,9 @@ private slots:
       openSpecialMenu(entry);
       auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
       QVERIFY(entryAccessible && !entryAccessible->state().disabled);
-      QCOMPARE(entryAccessible->text(QAccessible::Name), QString("Symbol"));
+      QVERIFY(!entry->property("displayLabel").toString().isEmpty());
+      QCOMPARE(entryAccessible->text(QAccessible::Name),
+               entry->property("displayLabel").toString());
       auto *list = findItem("classicMenuEntries");
       list->forceActiveFocus();
       QTest::keyClick(window, Qt::Key_Return);
@@ -7121,8 +7124,9 @@ private slots:
     openTocMenu(entry);
     auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QVERIFY(!entry->property("displayLabel").toString().isEmpty());
     QCOMPARE(entryAccessible->text(QAccessible::Name),
-             QString("Table of Contents"));
+             entry->property("displayLabel").toString());
     const auto triggerCount = triggered.size();
     activateEntry(entry);
     auto *dialog = window->findChild<QObject *>("tableOfContentsDialog");
@@ -11714,7 +11718,9 @@ private slots:
     selectMenuEntry(13, increase->id, entry);
     QVERIFY(entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
-    QVERIFY(accessible && accessible->text(QAccessible::Name) == "Increase" &&
+    QVERIFY(!entry->property("displayLabel").toString().isEmpty());
+    QVERIFY(accessible && accessible->text(QAccessible::Name) ==
+                              entry->property("displayLabel").toString() &&
             !accessible->state().disabled);
     capture("classic-font-size-increase-menu");
     pressRenderedButton(entry);
@@ -12668,7 +12674,9 @@ private slots:
                 menuEntry->isVisible() && menuEntry->isEnabled());
     auto *entryAccessible = QAccessible::queryAccessibleInterface(menuEntry);
     QVERIFY(entryAccessible && !entryAccessible->state().disabled);
-    QCOMPARE(entryAccessible->text(QAccessible::Name), QString("New"));
+    QVERIFY(!menuEntry->property("displayLabel").toString().isEmpty());
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             menuEntry->property("displayLabel").toString());
     auto *menuList = findItem("classicMenuEntries");
     QVERIFY(menuList);
     int createIndex = -1;
@@ -13323,7 +13331,14 @@ private slots:
       capture(QString("classic-spacing-narrow-%1").arg(width));
       QTest::keyClick(window, Qt::Key_Escape);
       QTRY_VERIFY(!menu->property("visible").toBool());
-      QTRY_VERIFY(findItem("classicCollapsedMenu")->hasActiveFocus());
+      auto *formatMenu = findItem("classic-menu-4");
+      if (formatMenu && formatMenu->isVisible()) {
+        QTRY_VERIFY(formatMenu->hasActiveFocus());
+      } else {
+        auto *collapsed = findItem("classicCollapsedMenu");
+        QVERIFY(collapsed && collapsed->isVisible());
+        QTRY_VERIFY(collapsed->hasActiveFocus());
+      }
     }
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

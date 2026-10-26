@@ -41,10 +41,15 @@ LmFontPicker {
         return text.slice(0, -pointUnit.length).trim()
     }
     function restore() {
-        if (!command) return
+        // Runtime retranslation can queue this callback while a Loader is
+        // tearing the selector down.  At that point QML has already removed
+        // JavaScript methods from the half-destroyed object.  Ignore that
+        // obsolete callback instead of evaluating it against the replacement
+        // selector; the live instance restores itself on completion.
+        if (!command || typeof root.displayValue !== "function") return
         inputError = false
         currentIndex = find(command.value)
-        editText = displayValue(command.value)
+        editText = root.displayValue(command.value)
         userEdited = false
         // Editable ComboBox keeps TextField's horizontal scroll position
         // across runtime retranslation. A long native value whose catalogue
