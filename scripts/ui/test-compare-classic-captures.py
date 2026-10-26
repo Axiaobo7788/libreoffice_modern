@@ -45,7 +45,7 @@ class ClassicCaptureScaleTests(unittest.TestCase):
 
         # A Sidebar-narrowed ruler creates a bounded horizontal candidate, but
         # the area below it remains the same canvas color on both sides.
-        for x in range(30, 271):
+        for x in range(20, 280):
             pixels[x, 110] = (200, 200, 200)
 
         # The later page edge has a white surface below its bounded top edge

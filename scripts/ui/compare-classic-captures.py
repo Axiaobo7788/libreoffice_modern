@@ -62,9 +62,10 @@ def page_surface_separation(image: Image.Image, left: int, right: int,
     length = right - left + 1
     inset = max(1, length // 4)
     inside = range(left + inset, right - inset + 1)
-    outside = list(range(0, max(1, left // 2)))
-    outside += list(range(min(width, right + max(1, (width - right) // 2)),
-                          width))
+    # Sample the stable far-left canvas.  The far-right area may contain the
+    # Sidebar rail, while pixels immediately beside the page include its
+    # antialiased shadow and are not a reliable canvas color.
+    outside_left = range(0, max(1, left // 2))
 
     def mean(indices: object) -> tuple[float, float, float]:
         values = list(indices)
@@ -72,8 +73,8 @@ def page_surface_separation(image: Image.Image, left: int, right: int,
                      len(values) for channel in range(3))
 
     inside_mean = mean(inside)
-    outside_mean = mean(outside)
-    return max(abs(inside_mean[channel] - outside_mean[channel])
+    left_mean = mean(outside_left)
+    return max(abs(inside_mean[channel] - left_mean[channel])
                for channel in range(3))
 
 
@@ -96,7 +97,7 @@ def detect_page_top(image: Image.Image) -> dict[str, int]:
             for x in range(width)
         ]
         left, right, length = longest_run(edge)
-        if (width * 0.50 <= length <= width * 0.90
+        if (width * 0.50 <= length <= width * 0.85
                 and left >= width * 0.05 and right <= width * 0.95
                 and page_surface_separation(rgb, left, right, y) >= 10):
             return {"x": left, "y": y, "width": length}
