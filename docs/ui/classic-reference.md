@@ -83,6 +83,11 @@ The normal-state reference shows plain menubar labels and flat toolbar actions; 
 plates are absent until an interaction/state requires feedback. Source `7442202` applies that bounded
 normal-state rule only to Classic menus/actions, retaining selector boundaries and existing hover,
 pressed, checked and focus feedback. Complete six-state cross-toolkit fidelity remains pending.
+The same-machine reference also uses compact menu and toolbar rows rather than dialog-height vertical
+padding. Source `62ff958` keeps the existing 30 logical-pixel Compact action/selector targets and uses
+32 logical-pixel bands for the menubar, Standard toolbar and Formatting toolbar. Standard and Touch
+density spacing remain independent. This is a bounded structure/allocation correction, not a claim of
+cross-toolkit pixel identity or complete control-state parity.
 The pinned Writer configuration defaults are `ShowRulers=true`, `HorizontalRuler=true` and
 `VerticalRuler=false` in `officecfg/registry/schema/org/openoffice/Office/Writer.xcs`; the controlled
 reference screenshot likewise has no vertical ruler. A valid LOK vertical-ruler callback therefore

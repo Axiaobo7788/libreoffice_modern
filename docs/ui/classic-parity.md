@@ -5,8 +5,8 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, density, split arrows and disabled grayscale still differ |
-| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, split arrows and disabled grayscale still differ |
+| Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; View > Rulers > Rulers now hides/restores it and reclaims canvas height. Interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
@@ -48,6 +48,19 @@ Accessible、typed language popup 和 viewport zoom 语义均保持。exact-sour
 截图确认 idle 段已平面化且 label／slider／percentage 未裁剪；该结论不扩大为完整 statusbar 或跨 toolkit
 pixel parity。父 source `e9ffa4b` 的 strong gate 仍是本 Product Batch 的完整回归依据；固定 Reviewer 主观
 复核保持 **REVIEW_PENDING**。
+
+### Compact toolbar band geometry bounded increment（2026-10-27）
+
+source `62ff9587b8dd13b595c4465de161fe6353f67a79` 依据同机 Writer 25.8.3.2 reference 和当前
+production 截图，让 Compact Classic 的 menubar、Standard、Formatting 三条 band 使用 32 logical px，
+同时保留全部按钮与 selector 的 30 logical px 点击目标；三行总 chrome 由 114 收敛为 96。Standard / Touch
+density、不同行为状态、官方条目/顺序、Registry、ruler、Sidebar、zoom 与 Writer 文档语义不变。
+
+exact-source DPR1 / DPR2 受影响/相邻路径各 **6/6 PASS**、各 103 captures、`qmlWarnings=[]`；覆盖真实
+formatting ODT、三个 native selector、separator、overflow 与 96 组 Classic 结构矩阵。Shared Core Smoke
+**11/11 PASS**。两次依赖 QQuick Flickable child `mapToScene()` 的内部坐标断言失败保留为负证据，最终测试
+没有降低可见结果，而改用稳定的 chrome/canvas/ruler 几何与每个 target 位于 band 内的断言。完整 VCL
+pixel identity、六状态视觉与 Human/固定 Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Native Page Style status bounded v1（2026-10-26）
 

@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `e3f74f704c077d0a202f9c8cf4aba350563f0ed6` |
+| origin/main | `fbee39d98c5b995ba5e80f7bd3e9494cb2be8fb6` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic status-bar action fidelity bounded increment
+## 最新产品 checkpoint — Classic Compact toolbar geometry bounded increment
 
-最新验证应用 source：`cc5b04336fb41ee02705f5124a74b48f79537b3f`。同版本官方 Writer 运行截图显示
+最新验证应用 source：`62ff9587b8dd13b595c4465de161fe6353f67a79`。同机 Writer
+25.8.3.2 reference 与 production 截图确认：Compact Classic 的 menubar、Standard 和 Formatting 三条
+band 不应继续复用 dialog-style 的 8 px 纵向 padding。Compact 现在保留每个控件原有 30 logical px
+点击目标，把三条 band 从 38 收敛为 32 logical px，总 chrome 从 114 收敛为 96；Standard 与 Touch
+density 维持原 spacing。命令顺序、Registry、enabled/checked、ruler 22 px、Sidebar、viewport zoom 与
+Writer document semantics 均未改变。
+
+exact-source DPR1 / DPR2 受影响与相邻路径各 **6/6 PASS**、各 103 captures、`qmlWarnings=[]`；
+Shared Core Smoke **11/11 PASS**。代表截图使用能提供真实 initial native state 的受控 formatting ODT，
+实际显示 `Default Paragraph Style`、`Liberation Serif`、`12`；这不会掩盖另一类文档已登记的 inherited-font
+bootstrap 缺口，也没有从 catalogue 伪造 selection。两次不稳定 QQuick 内部 child-coordinate 断言失败均
+保留，最终回归验证稳定的 chrome/canvas/ruler 几何、30 px target containment、separator、overflow 和
+96 组 Classic 结构矩阵。最新验证记录：`.local/classic-toolbar-geometry/checkpoint-62ff958/verification.json`
+（SHA256 `25076f4b20f414e6a611781930b66040c0fe5d1219a0afdf2288a00df3891a05`）。native Fcitx
+**NOT RUN / HUMAN-GATED**；所有 GUI 运行使用 test-owned private bus/XDG/HOME/profile，没有观察宿主
+bus/Fcitx 或活动窗口。
+
+父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 Classic structure Product Batch 的
+registered strong gate；完整 cross-toolkit pixel identity、六状态 toolbar fidelity 与 Human/固定 Reviewer
+主观验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一项
+GUI-first READY 先核实最常用 Formatting size selector 的可见单位差距：官方 reference 显示 `12 pt`，当前
+production 显示 native 数值 `12`。只有在官方 controller/source 与 typed edit contract 证明 suffix 不会污染
+dispatch、mixed/readonly/focus/A11y 时才做有界修复；证据不足则 PARKED 并重新盘点其它正式可见差距。
+
+## 上一产品 checkpoint — Classic status-bar action fidelity bounded increment
+
+上一验证应用 source：`cc5b04336fb41ee02705f5124a74b48f79537b3f`。同版本官方 Writer 运行截图显示
 LanguageStatus 与 zoom 端动作在 idle 状态是平面 status segments；当前 Qt 实现此前仍显示持续圆角按钮。
 现在语言段以及 Fit／minus／plus 共用现有 `LmButton.flatWhenIdle` 呈现契约，normal 状态透明，已有 hover、
 pressed、focus、Accessible、typed language popup 和 viewport zoom 行为不变。DPR1 与 DPR2 exact-source
@@ -36,17 +64,13 @@ pressed、focus、Accessible、typed language popup 和 viewport zoom 行为不�
 
 父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 status-bar Product Batch 的强验证：
 registered CTest **34/35**、qualified DPR1/DPR2 各 **195/196**，唯一保留失败是既有 Qt Quick Save As
-post-Ready picker。最新验证记录：`.local/language-status-fidelity/checkpoint-cc5b043/verification.json`
+post-Ready picker。上一验证记录：`.local/language-status-fidelity/checkpoint-cc5b043/verification.json`
 （SHA256 `5ac722dd63b2a4ef677f77ed517914fa8418ea0e98d6a28bc03c0e174d638031`）。native Fcitx **NOT RUN /
 HUMAN-GATED**；所有运行使用 test-owned private bus/XDG/HOME/profile，未观察宿主 bus/Fcitx 或活动窗口。
 完整 statusbar、跨 toolkit pixel identity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL /
 REVIEW_PENDING**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 连续两个
-status-bar Task 已形成有界 checkpoint；下一项 GUI-first READY 切回 0→70 的正式工具栏结构：用同机官方
-reference 与 production 截图核对 Standard／Formatting 两行的 row height、selector footprint、点击目标和
-canvas allocation，只修复有明确测量依据的高影响差距。不得借该调查扩展命令或再做低价值 status-bar
-像素微调。
+该段的后继 READY 已由上方 Compact toolbar geometry checkpoint 闭合；不得再次把它作为未完成任务。
 
 ## 上一产品 checkpoint — native Page Style status bounded v1
 
