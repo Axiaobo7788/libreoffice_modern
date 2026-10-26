@@ -101,6 +101,36 @@ class IconTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                              entry['sha256'])
 
+        status_manifest = json.loads(
+            (ROOT / 'docs/ui/classic-status-icon-sources.json').read_text())
+        self.assertEqual(status_manifest['tag'], icons.TAG)
+        self.assertEqual(status_manifest['runtimeBuild'], icons.BUILD)
+        self.assertEqual(status_manifest['logicalIconSize'], 16)
+        self.assertEqual(status_manifest['region'],
+                         'writer-statusbar-modified')
+        standard_manifest = json.loads(
+            (ROOT / 'docs/ui/classic-icon-sources.json').read_text())
+        self.assertEqual(status_manifest['packs'], {
+            mode: {
+                'file': pack['file'],
+                'sha256': pack['sha256'],
+            }
+            for mode, pack in standard_manifest['packs'].items()
+        })
+        self.assertEqual(
+            {(entry['state'], entry['mode'])
+             for entry in status_manifest['icons']},
+            {(state, mode) for state in ('no', 'yes', 'feedback')
+             for mode in ('light', 'dark')})
+        for entry in status_manifest['icons']:
+            path = (ROOT / entry['asset']).resolve()
+            self.assertTrue(path.is_relative_to(ROOT))
+            self.assertEqual(path.name,
+                             'doc_modified_' + entry['state'] + '.svg')
+            self.assertEqual(path.parent.name, entry['mode'])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             entry['sha256'])
+
     def test_missing_pack_member_writes_nothing(self):
         # A valid build identity is insufficient if even the last icon is absent.
         with tempfile.TemporaryDirectory() as tmp:

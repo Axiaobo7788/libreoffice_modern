@@ -2020,8 +2020,24 @@ private slots:
     auto *page = window->findChild<QQuickItem *>("statusBarPageDetail");
     auto *detail = window->findChild<QQuickItem *>("statusBarDetail");
     auto *pageStyle = window->findChild<QQuickItem *>("statusBarPageStyle");
+    auto *statusBar = window->findChild<QQuickItem *>("statusBar");
+    auto *modified = window->findChild<QQuickItem *>("statusBarModifiedStatus");
+    auto *modifiedIcon = window->findChild<QQuickItem *>("statusBarModifiedIcon");
     QVERIFY(page && page->isVisible() && detail && detail->isVisible() &&
-            pageStyle && pageStyle->isVisible());
+            pageStyle && pageStyle->isVisible() && statusBar && modified &&
+            modifiedIcon);
+    QVERIFY(modified->isVisible() && modified->isEnabled());
+    QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
+    QCOMPARE(statusBar->property("modifiedIconState").toString(),
+             QString("no"));
+    QVERIFY(modifiedIcon->property("source").toUrl().path().endsWith(
+        "/light/doc_modified_no.svg"));
+    configure(0, 1, true, false, "en");
+    QTRY_VERIFY(modifiedIcon->property("source").toUrl().path().endsWith(
+        "/dark/doc_modified_no.svg"));
+    configure(0, 1, false, false, "en");
+    QTRY_VERIFY(modifiedIcon->property("source").toUrl().path().endsWith(
+        "/light/doc_modified_no.svg"));
     QTRY_COMPARE(page->property("text").toString(), session->pageStatus());
     QTRY_COMPARE(detail->property("text").toString(),
                  session->wordCountStatus());
@@ -2041,16 +2057,33 @@ private slots:
              QString("Page Style: Default Page Style"));
     QCOMPARE(accessible->text(QAccessible::Description),
              QString("Current Writer page style"));
+    auto *modifiedAccessible = QAccessible::queryAccessibleInterface(modified);
+    QVERIFY(modifiedAccessible);
+    QCOMPARE(modifiedAccessible->text(QAccessible::Name),
+             QString("Document not modified"));
+    QCOMPARE(modifiedAccessible->text(QAccessible::Description),
+             QString("No changes need saving"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    pressRenderedButton(modified);
+    QTest::qWait(50);
+    QCOMPARE(saved.size(), 0);
+    QVERIFY(!session->savePending());
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(accessible->text(QAccessible::Name),
                  QString::fromUtf8("页面样式：Default Page Style"));
     QTRY_COMPARE(accessible->text(QAccessible::Description),
                  QString::fromUtf8("当前 Writer 页面样式"));
+    QTRY_COMPARE(modifiedAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("文档未修改"));
+    QTRY_COMPARE(modifiedAccessible->text(QAccessible::Description),
+                 QString::fromUtf8("没有需要保存的更改"));
     QCOMPARE(pageStyle->property("text").toString(),
              QString("Default Page Style"));
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(accessible->text(QAccessible::Name),
                  QString("Page Style: Default Page Style"));
+    QTRY_COMPARE(modifiedAccessible->text(QAccessible::Name),
+                 QString("Document not modified"));
 
     auto *document = window->findChild<QQuickItem *>("documentView");
     QVERIFY(document);
@@ -2063,6 +2096,40 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-status-bar-native-state");
 
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Q);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty() &&
+                                 !session->dirtyStateUnknown(),
+                             10000);
+    QTRY_COMPARE(statusBar->property("modifiedIconState").toString(),
+                 QString("yes"));
+    QVERIFY(modifiedIcon->property("source").toUrl().path().endsWith(
+        "/light/doc_modified_yes.svg"));
+    QTRY_COMPARE(modifiedAccessible->text(QAccessible::Name),
+                 QString("Document modified"));
+    QCOMPARE(modifiedAccessible->text(QAccessible::Description),
+             QString("Activate to save the document"));
+    capture("classic-status-bar-modified");
+    modified->forceActiveFocus();
+    QTRY_VERIFY(modified->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    QTRY_VERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE(statusBar->property("modifiedIconState").toString(),
+                 QString("no"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-status-bar-saved");
+
+    session->close(false);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->surroundingText().endsWith("q"), 10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
     session->open(QUrl::fromLocalFile(readonly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY_WITH_TIMEOUT(session->pageStyleNameObserved(), 10000);
@@ -2070,6 +2137,9 @@ private slots:
                  QString("Default Page Style"));
     QVERIFY(pageStyle->isVisible());
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(statusBar->property("modifiedIconState").toString(),
+             QString("no"));
+    QVERIFY(!commands->get("file.save")->enabled);
     capture("classic-status-bar-page-style-readonly");
 
     window->resize(800, 800);
@@ -2083,6 +2153,7 @@ private slots:
     capture("classic-status-bar-page-style-tablet");
     window->resize(390, 760);
     QTRY_VERIFY(!pageStyle->isVisible());
+    QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
     capture("classic-status-bar-page-style-phone");
   }
   void classicLanguageStatusWorkflow() {

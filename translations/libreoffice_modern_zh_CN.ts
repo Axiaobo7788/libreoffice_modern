@@ -2281,6 +2281,31 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>文档状态</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="65"/>
+        <source>Document modification state is uncertain</source>
+        <translation>文档修改状态不确定</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="66"/>
+        <source>Document modified</source>
+        <translation>文档已修改</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="66"/>
+        <source>Document not modified</source>
+        <translation>文档未修改</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="68"/>
+        <source>Activate to save the document</source>
+        <translation>激活以保存文档</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="68"/>
+        <source>No changes need saving</source>
+        <translation>没有需要保存的更改</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="41"/>
         <source>Page Style: %1</source>
         <translation>页面样式：%1</translation>

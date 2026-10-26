@@ -1502,7 +1502,11 @@ LmApplicationWindow {
             objectName: "statusBar"
             visible: root.classicStatusBarVisible
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
-            status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.dirty ? qsTr("Unsaved changes") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? qsTr("Writer · live LOK") : qsTr("Foundation validation")
+            status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("Foundation validation")
+            documentAvailable: documentSession.ready
+            modified: documentSession.dirty
+            modifiedStateUnknown: documentSession.dirtyStateUnknown
+            saveEnabled: commandRegistry.get("file.save").enabled
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             pageStyleName: documentSession.ready && documentSession.pageStyleNameObserved ? documentSession.pageStyleName : ""
@@ -1513,6 +1517,11 @@ LmApplicationWindow {
                 documentSession.setLanguage(scope, language,
                     documentSession.documentEpoch,
                     documentSession.textContextGeneration)
+                if (documentSession.ready && !root.designMode && !root.scaleMode)
+                    document.forceActiveFocus()
+            }
+            onSaveRequested: {
+                commandRegistry.trigger("file.save")
                 if (documentSession.ready && !root.designMode && !root.scaleMode)
                     document.forceActiveFocus()
             }

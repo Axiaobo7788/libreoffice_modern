@@ -10,23 +10,103 @@ Rectangle {
     property string languageStatus: ""
     property bool languageEnabled: false
     property bool languagePending: false
+    property bool documentAvailable: false
+    property bool modified: false
+    property bool modifiedStateUnknown: false
+    property bool saveEnabled: false
     property bool compact: false
     property bool narrow: false
     property real zoom: 1
+    property bool modifiedFeedbackActive: false
+    property bool previousModified: false
+    readonly property real statusControlHeight: LmTheme.density === 2 ? 48 : 24
+    readonly property string modifiedIconState: modifiedStateUnknown || modifiedFeedbackActive
+        ? "feedback" : modified ? "yes" : "no"
     signal zoomRequested(real value)
     signal fitRequested()
     signal languageRequested(string scope, string language)
+    signal saveRequested()
+    function clearModifiedFeedback() {
+        if (!modified)
+            modifiedFeedbackActive = false
+    }
+    onModifiedChanged: {
+        const saved = previousModified && !modified && !modifiedStateUnknown
+        previousModified = modified
+        if (saved) {
+            // Writer shows its feedback image for one low-priority idle turn.
+            // Defer once rather than inventing a fixed animation duration.
+            modifiedFeedbackActive = true
+            Qt.callLater(clearModifiedFeedback)
+        } else if (modified) {
+            modifiedFeedbackActive = false
+        }
+    }
     function languageLabel(value) {
         if (value === "*") return qsTr("Multiple Languages")
         const split = value.lastIndexOf(";")
         return split > 0 ? value.slice(0, split) : value
     }
-    implicitHeight: LmTheme.controlHeight + 2 * LmTheme.spacing
+    // The 25.8 Classic status bar is a dense, single-line strip. Density may
+    // enlarge its targets, but ordinary desktop chrome must not consume a
+    // second toolbar row of document height.
+    implicitHeight: LmTheme.density === 2 ? 48 : LmTheme.density === 1 ? 28 : 24
     color: LmTheme.surface
     Accessible.name: qsTr("Document status")
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: LmTheme.pageMargin; anchors.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
-        Text { objectName: "statusBarState"; text: root.status; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; elide: Text.ElideRight; Layout.fillWidth: true }
+        Control {
+            id: modifiedStatus
+            objectName: "statusBarModifiedStatus"
+            enabled: root.documentAvailable
+            focusPolicy: Qt.StrongFocus
+            activeFocusOnTab: enabled
+            Layout.preferredWidth: LmTheme.density === 2 ? 48 : 24
+            Layout.minimumWidth: Layout.preferredWidth
+            Layout.fillHeight: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.modifiedStateUnknown
+                ? qsTr("Document modification state is uncertain")
+                : root.modified ? qsTr("Document modified") : qsTr("Document not modified")
+            Accessible.description: root.modified || root.modifiedStateUnknown
+                ? qsTr("Activate to save the document") : qsTr("No changes need saving")
+            Keys.onPressed: function(event) {
+                if ((event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                        && root.saveEnabled && (root.modified || root.modifiedStateUnknown)) {
+                    root.saveRequested()
+                    event.accepted = true
+                }
+            }
+            background: Rectangle {
+                color: modifiedTap.pressed ? LmTheme.selected
+                    : modifiedHover.hovered ? LmTheme.elevated : "transparent"
+                border.color: modifiedStatus.activeFocus ? LmTheme.accent : "transparent"
+                border.width: modifiedStatus.activeFocus ? LmTheme.focusWidth : 0
+                radius: LmTheme.radius
+            }
+            contentItem: Item {
+                Image {
+                    objectName: "statusBarModifiedIcon"
+                    anchors.centerIn: parent
+                    width: 16
+                    height: 16
+                    source: Qt.resolvedUrl("../assets/classic/colibre/"
+                        + (LmTheme.effectiveDark ? "dark/" : "light/")
+                        + "doc_modified_" + root.modifiedIconState + ".svg")
+                    sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectFit
+                }
+            }
+            HoverHandler { id: modifiedHover; enabled: modifiedStatus.enabled }
+            TapHandler {
+                id: modifiedTap
+                enabled: modifiedStatus.enabled
+                acceptedButtons: Qt.LeftButton
+                onTapped: if (root.saveEnabled && (root.modified || root.modifiedStateUnknown))
+                    root.saveRequested()
+            }
+        }
         Text { objectName: "statusBarPageDetail"; text: root.pageDetail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow && text.length > 0; Accessible.name: text }
         Text { objectName: "statusBarDetail"; text: root.detail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow; Accessible.name: text }
         Text {
@@ -49,21 +129,34 @@ Rectangle {
             text: root.languagePending ? qsTr("Language…") : root.languageLabel(root.languageStatus)
             Accessible.name: qsTr("Language: %1").arg(root.languageLabel(root.languageStatus))
             Accessible.description: qsTr("Set the language for the current selection")
+            Layout.preferredHeight: root.statusControlHeight
             onClicked: languagePopup.open()
         }
-        LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); visible: root.narrow; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
-        LmButton { objectName: "statusZoomOut"; text: "−"; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
+        Text {
+            objectName: "statusBarState"
+            text: root.status
+            color: LmTheme.muted
+            font.pixelSize: LmTheme.smallSize
+            elide: Text.ElideRight
+            visible: text.length > 0
+            Layout.fillWidth: true
+            Accessible.name: text
+        }
+        Item { visible: root.status.length === 0; Layout.fillWidth: true }
+        LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); visible: root.narrow; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
+        LmButton { objectName: "statusZoomOut"; text: "−"; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
         Slider {
             objectName: "statusZoomSlider"
             visible: !root.narrow
             Layout.preferredWidth: 130
             from: 0.25; to: 3.0; stepSize: 0.05
             value: root.zoom
+            Layout.preferredHeight: root.statusControlHeight
             Accessible.name: qsTr("Zoom")
             Accessible.description: qsTr("Adjust document zoom")
             onMoved: root.zoomRequested(value)
         }
-        LmButton { objectName: "statusZoomIn"; text: "+"; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
+        LmButton { objectName: "statusZoomIn"; text: "+"; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
         Text { objectName: "statusZoomValue"; text: Math.round(root.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: LmTheme.smallSize; Accessible.name: qsTr("Zoom: %1%").arg(Math.round(root.zoom * 100)) }
     }
     Popup {
