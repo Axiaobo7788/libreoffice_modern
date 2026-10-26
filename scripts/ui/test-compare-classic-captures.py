@@ -43,10 +43,14 @@ class ClassicCaptureScaleTests(unittest.TestCase):
         image = Image.new("RGB", (300, 220), (238, 241, 245))
         pixels = image.load()
 
-        # A Sidebar-narrowed ruler creates a bounded horizontal candidate, but
-        # the area below it remains the same canvas color on both sides.
-        for x in range(20, 280):
+        # A Sidebar-narrowed ruler creates a bounded horizontal candidate.
+        # Match the observed DPR2 false candidate: the ruler occupies about
+        # 83.4% of the viewport and also has a light surface below its edge.
+        for x in range(25, 275):
             pixels[x, 110] = (200, 200, 200)
+        for x in range(25, 275):
+            for y in range(111, 140):
+                pixels[x, y] = (255, 255, 255)
 
         # The later page edge has a white surface below its bounded top edge
         # and the darker canvas remains visible outside the page.

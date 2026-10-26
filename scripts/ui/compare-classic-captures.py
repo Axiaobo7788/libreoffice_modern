@@ -97,7 +97,12 @@ def detect_page_top(image: Image.Image) -> dict[str, int]:
             for x in range(width)
         ]
         left, right, length = longest_run(edge)
-        if (width * 0.50 <= length <= width * 0.85
+        # The controlled 100% Writer page is about 80% of the capture width.
+        # At DPR2 the ruler band can leave Sidebar margins yet still span
+        # roughly 83.4%, so accepting it would report the ruler top as the
+        # page edge.  Keep a small allowance around the measured page ratio
+        # while rejecting that wider, structurally different band.
+        if (width * 0.50 <= length <= width * 0.82
                 and left >= width * 0.05 and right <= width * 0.95
                 and page_surface_separation(rgb, left, right, y) >= 10):
             return {"x": left, "y": y, "width": length}
