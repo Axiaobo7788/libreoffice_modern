@@ -2281,6 +2281,16 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>文档状态</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="41"/>
+        <source>Page Style: %1</source>
+        <translation>页面样式：%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="42"/>
+        <source>Current Writer page style</source>
+        <translation>当前 Writer 页面样式</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="34"/>
         <source>Language…</source>
         <translation>语言…</translation>

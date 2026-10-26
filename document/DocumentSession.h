@@ -254,6 +254,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString runtimeVersion READ runtimeVersion NOTIFY changed)
   Q_PROPERTY(QString pageStatus READ pageStatus NOTIFY changed)
   Q_PROPERTY(QString wordCountStatus READ wordCountStatus NOTIFY changed)
+  Q_PROPERTY(QString pageStyleName READ pageStyleName NOTIFY changed)
+  Q_PROPERTY(bool pageStyleNameObserved READ pageStyleNameObserved NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
   Q_PROPERTY(bool horizontalRulerAvailable READ horizontalRulerAvailable NOTIFY changed)
   Q_PROPERTY(int horizontalRulerMargin1Mm100 READ horizontalRulerMargin1Mm100 NOTIFY changed)
@@ -592,6 +594,12 @@ public:
   QString runtimeVersion() const { return m_version; }
   QString pageStatus() const { return m_ready ? m_pageStatus : QString(); }
   QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
+  QString pageStyleName() const {
+    return pageStyleNameObserved() ? m_pageStyleName : QString();
+  }
+  bool pageStyleNameObserved() const {
+    return m_ready && m_pageStyleNameObserved;
+  }
   QSize documentSize() const { return m_size; }
   bool horizontalRulerAvailable() const {
     return m_ready && m_horizontalRuler.valid;
@@ -1938,7 +1946,8 @@ private:
   quint64 m_textContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
-  QString m_pageStatus, m_wordCountStatus, m_languageStatus;
+  QString m_pageStatus, m_wordCountStatus, m_pageStyleName, m_languageStatus;
+  bool m_pageStyleNameObserved = false;
   QString m_unconfirmedWrapNotice;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;

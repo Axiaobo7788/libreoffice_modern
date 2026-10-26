@@ -236,6 +236,8 @@ private slots:
         "mixed script formatting.odt"));
     QTRY_VERIFY_WITH_TIMEOUT(!session->wordCountStatus().isEmpty(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(!session->pageStatus().isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageStyleNameObserved(), 10000);
+    QCOMPARE(session->pageStyleName(), QString("Default Page Style"));
     const auto initial = session->wordCountStatus();
     QVERIFY(initial.contains("word", Qt::CaseInsensitive));
     QVERIFY(initial.contains("character", Qt::CaseInsensitive));
@@ -263,10 +265,30 @@ private slots:
     session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
                             ".uno:StatePageNumber=Page 2\x7f of 8");
     QVERIFY(session->pageStatus().isEmpty());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:PageStyleName=First Page");
+    QVERIFY(session->pageStyleNameObserved());
+    QCOMPARE(session->pageStyleName(), QString("First Page"));
+    session->m_readOnly = true;
+    QCOMPARE(session->pageStyleName(), QString("First Page"));
+    session->m_readOnly = false;
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:PageStyleName=First\nPage");
+    QVERIFY(!session->pageStyleNameObserved());
+    QVERIFY(session->pageStyleName().isEmpty());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            QByteArray(".uno:PageStyleName=") +
+                                QByteArray(257, 'x'));
+    QVERIFY(!session->pageStyleNameObserved());
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            ".uno:PageStyleName=Default Page Style");
+    QVERIFY(session->pageStyleNameObserved());
 
     session->close(true);
     QVERIFY(session->wordCountStatus().isEmpty());
     QVERIFY(session->pageStatus().isEmpty());
+    QVERIFY(!session->pageStyleNameObserved());
+    QVERIFY(session->pageStyleName().isEmpty());
     Q_UNUSED(initial);
   }
   void tableSelectionCannotMasqueradeAsCollapsedCursor() {

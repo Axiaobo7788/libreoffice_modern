@@ -6,6 +6,7 @@ Rectangle {
     property string status: ""
     property string pageDetail: ""
     property string detail: ""
+    property string pageStyleName: ""
     property string languageStatus: ""
     property bool languageEnabled: false
     property bool languagePending: false
@@ -27,6 +28,19 @@ Rectangle {
         Text { objectName: "statusBarState"; text: root.status; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; elide: Text.ElideRight; Layout.fillWidth: true }
         Text { objectName: "statusBarPageDetail"; text: root.pageDetail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow && text.length > 0; Accessible.name: text }
         Text { objectName: "statusBarDetail"; text: root.detail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow; Accessible.name: text }
+        Text {
+            objectName: "statusBarPageStyle"
+            text: root.pageStyleName
+            color: LmTheme.muted
+            font.pixelSize: LmTheme.smallSize
+            visible: !root.narrow && text.length > 0
+            elide: Text.ElideRight
+            Layout.minimumWidth: 79
+            Layout.preferredWidth: Math.min(160, Math.max(79, implicitWidth))
+            Layout.maximumWidth: 160
+            Accessible.name: qsTr("Page Style: %1").arg(text)
+            Accessible.description: qsTr("Current Writer page style")
+        }
         LmButton {
             objectName: "statusBarLanguage"
             visible: !root.narrow && root.languageStatus.length > 0

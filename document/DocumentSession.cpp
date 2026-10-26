@@ -33,17 +33,16 @@
 #include <limits>
 namespace lm {
 namespace {
-bool validCaptionText(const QString &caption) {
-  if (caption.isEmpty() || caption.size() > 256)
+bool validUserFacingSingleLineText(const QString &text) {
+  if (text.isEmpty() || text.size() > 256)
     return false;
-  for (qsizetype i = 0; i < caption.size(); ++i) {
-    const auto character = caption.at(i);
+  for (qsizetype i = 0; i < text.size(); ++i) {
+    const auto character = text.at(i);
     if (character.category() == QChar::Other_Control ||
         character == QChar::LineSeparator ||
         character == QChar::ParagraphSeparator ||
         (character.isHighSurrogate() &&
-         (i + 1 >= caption.size() ||
-          !caption.at(++i).isLowSurrogate())) ||
+         (i + 1 >= text.size() || !text.at(++i).isLowSurrogate())) ||
         character.isLowSurrogate())
       return false;
   }
@@ -5746,6 +5745,8 @@ void DocumentSession::resetDocument() {
   m_currentWordMisspelled = false;
   m_pageStatus.clear();
   m_wordCountStatus.clear();
+  m_pageStyleName.clear();
+  m_pageStyleNameObserved = false;
   m_languageStatus.clear();
   m_title.clear();
   m_path.clear();
@@ -9843,7 +9844,7 @@ bool DocumentSession::insertTableCaption(
     return false;
   };
   const auto normalized = caption.trimmed();
-  if (!validCaptionText(normalized))
+  if (!validUserFacingSingleLineText(normalized))
     return reject(tr(
         "Enter one non-empty caption line of at most 256 characters"));
   if (expectedEpoch != m_epoch ||
@@ -9910,7 +9911,7 @@ bool DocumentSession::insertImageCaption(
     return false;
   };
   const auto normalized = caption.trimmed();
-  if (!validCaptionText(normalized))
+  if (!validUserFacingSingleLineText(normalized))
     return reject(tr(
         "Enter one non-empty caption line of at most 256 characters"));
   if (expectedEpoch != m_epoch || expectedGraphicId != m_writerGraphicId ||
@@ -11907,6 +11908,18 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
                                                    : m_wordCountStatus;
       if (next != status) {
         status = next;
+        emit changed();
+      }
+    }
+    if (i > 0 && uno == ".uno:PageStyleName") {
+      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const bool valid = validUserFacingSingleLineText(value);
+      const auto next = valid ? value : QString();
+      const bool observed = valid;
+      if (next != m_pageStyleName ||
+          observed != m_pageStyleNameObserved) {
+        m_pageStyleName = next;
+        m_pageStyleNameObserved = observed;
         emit changed();
       }
     }

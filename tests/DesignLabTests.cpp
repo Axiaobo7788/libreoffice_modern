@@ -1998,9 +1998,14 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     const auto source = temporary.path() + "/Status count owned.odt";
+    const auto readonly = temporary.path() + "/Status count readonly.odt";
     QVERIFY(QFile::copy(
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
             .dir().filePath("mixed script formatting.odt"), source));
+    QVERIFY(QFile::copy(source, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
     auto cleanup = qScopeGuard([&] {
       session->close(true);
       configure(0, 0, false, false, "en");
@@ -2010,12 +2015,18 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QTRY_VERIFY_WITH_TIMEOUT(!session->wordCountStatus().isEmpty(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(!session->pageStatus().isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageStyleNameObserved(), 10000);
+    QCOMPARE(session->pageStyleName(), QString("Default Page Style"));
     auto *page = window->findChild<QQuickItem *>("statusBarPageDetail");
     auto *detail = window->findChild<QQuickItem *>("statusBarDetail");
-    QVERIFY(page && page->isVisible() && detail && detail->isVisible());
+    auto *pageStyle = window->findChild<QQuickItem *>("statusBarPageStyle");
+    QVERIFY(page && page->isVisible() && detail && detail->isVisible() &&
+            pageStyle && pageStyle->isVisible());
     QTRY_COMPARE(page->property("text").toString(), session->pageStatus());
     QTRY_COMPARE(detail->property("text").toString(),
                  session->wordCountStatus());
+    QTRY_COMPARE(pageStyle->property("text").toString(),
+                 session->pageStyleName());
     QVERIFY(!detail->property("text").toString().contains("KiB"));
     auto *accessible = QAccessible::queryAccessibleInterface(detail);
     QVERIFY(accessible);
@@ -2024,6 +2035,22 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(page);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), session->pageStatus());
+    accessible = QAccessible::queryAccessibleInterface(pageStyle);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Page Style: Default Page Style"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Current Writer page style"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("页面样式：Default Page Style"));
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("当前 Writer 页面样式"));
+    QCOMPARE(pageStyle->property("text").toString(),
+             QString("Default Page Style"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString("Page Style: Default Page Style"));
 
     auto *document = window->findChild<QQuickItem *>("documentView");
     QVERIFY(document);
@@ -2035,6 +2062,26 @@ private slots:
                  session->wordCountStatus());
     QVERIFY(!session->dirty());
     capture("classic-status-bar-native-state");
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageStyleNameObserved(), 10000);
+    QTRY_COMPARE(pageStyle->property("text").toString(),
+                 QString("Default Page Style"));
+    QVERIFY(pageStyle->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-status-bar-page-style-readonly");
+
+    window->resize(800, 800);
+    QTRY_VERIFY(pageStyle->isVisible());
+    const auto tabletBounds = pageStyle->mapRectToItem(
+        window->contentItem(), pageStyle->boundingRect());
+    QVERIFY(tabletBounds.left() >= 0.0 &&
+            tabletBounds.right() <= window->width());
+    capture("classic-status-bar-page-style-tablet");
+    window->resize(390, 760);
+    QTRY_VERIFY(!pageStyle->isVisible());
+    capture("classic-status-bar-page-style-phone");
   }
   void classicLanguageStatusWorkflow() {
     configure(0, 1, false, false, "en");
