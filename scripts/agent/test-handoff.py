@@ -237,6 +237,43 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['repositoryHealth'], 'DEGRADED')
         self.assertEqual(result['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
 
+    def feature_compact_schema(self):
+        data = self.compact_schema()
+        data['validationGate'] = 'FEATURE'
+        data['results']['ctest'] = {
+            'status': 'NOT RUN',
+            'reason': 'Feature budget used exact related suites and Shared Core Smoke',
+        }
+        data['results'].pop('dpr2DesignLab')
+        data['results']['relatedDpr1DesignLab'] = {
+            'status': 'PASS', 'passed': 9, 'total': 9, 'scaleFactor': 1,
+            'pngCount': 1, 'qmlWarnings': 0,
+        }
+        data['results']['relatedDpr2DesignLab'] = {
+            'status': 'PASS', 'passed': 9, 'total': 9, 'scaleFactor': 2,
+            'pngCount': 1, 'qmlWarnings': 0,
+        }
+        return data
+
+    def test_compact_feature_checkpoint_preserves_bounded_validation_budget(self):
+        result = self.check(self.feature_compact_schema(), expected='VERIFIED')
+        self.assertEqual(result['checkedScreenshotHashes'], 1)
+
+    def test_compact_feature_checkpoint_rejects_missing_ctest_not_run_reason(self):
+        data = self.feature_compact_schema()
+        data['results']['ctest']['reason'] = ''
+        self.check(data)
+
+    def test_compact_feature_checkpoint_requires_both_dprs(self):
+        data = self.feature_compact_schema()
+        del data['results']['relatedDpr2DesignLab']
+        self.check(data)
+
+    def test_compact_feature_checkpoint_requires_shared_core_smoke(self):
+        data = self.feature_compact_schema()
+        del data['results']['sharedCoreSmoke']
+        self.check(data)
+
     def test_compact_checkpoint_rejects_changed_file(self):
         data = self.compact_schema()
         (self.root / data['files'][0]['path']).write_text('changed after indexing')

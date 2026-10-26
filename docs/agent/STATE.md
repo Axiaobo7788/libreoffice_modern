@@ -44,8 +44,8 @@ exact-source Logic **3/3 PASS**；DPR1 / DPR2 受影响与相邻路径各 **9/9 
 cleanup warning，不扩写为本功能回归。native Fcitx **NOT RUN**；GUI 证据来自 test-owned
 offscreen/private-KWin 会话，没有捕获或控制宿主窗口，也没有访问宿主 bus/Fcitx。
 
-代表记录：`.local/page-style-status/checkpoint-c7d188f/verification.json`（SHA256
-`ed11c5d7483e33933ac7fcceac7f88fd0c4980304020307938b4fbf2c9d80487`）。Page Style mutation、
+最新验证记录：`.local/page-style-status/checkpoint-c7d188f/verification.json`（SHA256
+`898bd380529c911032b2ca9bf57e060269cc7a63d16ad053f970d8f5e4d1604c`）。Page Style mutation、
 Page Style dialog、orientation 与不同 page-style 间的 caret transition 没有因此实现；它们继续按既有
 native contract **PARKED / NOT RUN**。完整 status bar 与 Human/固定 Reviewer 视觉验收继续
 **PARTIAL / REVIEW_PENDING**。
@@ -78,7 +78,7 @@ Save As 外，所有 Design Lab case 都有 exact-source PASS；不把单次完�
 
 代表截图与报告位于 `.local/classic-view-controls/exact-f3f22a4-targeted/`、
 `exact-f3f22a4-dpr2/`、`exact-f3f22a4-core-smoke/`、`exact-f3f22a4-designlab/` 和
-`exact-f3f22a4-dictionaries/`。最新验证记录：
+`exact-f3f22a4-dictionaries/`。上一验证记录：
 `.local/classic-view-controls/checkpoint-f3f22a4/verification.json`（SHA256
 `7b03b0d342ce183005a08fe440a2f70f131e7c95e46d69718b6445a012f53363`）。
 

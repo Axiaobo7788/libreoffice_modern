@@ -670,6 +670,10 @@ def latest_evidence(root, state, source, errors, required):
             empty_patch = hashlib.sha256(b'').hexdigest()
             results = data['results']
             nonvisual_checkpoint = data.get('visualImpact') == 'NONE'
+            validation_gate = data.get('validationGate', 'STRONG')
+            feature_gate = validation_gate == 'FEATURE'
+            if validation_gate not in ('FEATURE', 'STRONG'):
+                errors.append('Current compact evidence has an unknown validation gate')
             test_harness_head = data.get('testHarnessHead')
             if (test_harness_head is not None and
                     not re.fullmatch(r'[a-f0-9]{40}', str(test_harness_head))):
@@ -700,13 +704,23 @@ def latest_evidence(root, state, source, errors, required):
                     errors.append(f'Current compact evidence {name} result is missing or failed')
             ctest = results.get('ctest', {})
             failure = ctest.get('onlyFailure', {})
-            if (ctest.get('status') != 'QUALIFIED' or
-                    not isinstance(ctest.get('passed'), int) or
-                    not isinstance(ctest.get('total'), int) or
-                    ctest.get('passed') + 1 != ctest.get('total') or
-                    failure.get('test') != 'design-lab' or
-                    failure.get('case') != 'classicSaveAsPickerWorkflow' or
-                    'PARKED/HUMAN' not in str(failure.get('classification', ''))):
+            if feature_gate:
+                if (ctest.get('status') != 'NOT RUN' or
+                        not isinstance(ctest.get('reason'), str) or
+                        not ctest.get('reason')):
+                    errors.append('Current compact Feature gate must preserve CTest NOT RUN')
+                smoke = results.get('sharedCoreSmoke', {})
+                if (smoke.get('status') != 'PASS' or
+                        not isinstance(smoke.get('passed'), int) or
+                        smoke.get('passed') < 1 or smoke.get('passed') != smoke.get('total')):
+                    errors.append('Current compact Feature gate requires Shared Core Smoke')
+            elif (ctest.get('status') != 'QUALIFIED' or
+                  not isinstance(ctest.get('passed'), int) or
+                  not isinstance(ctest.get('total'), int) or
+                  ctest.get('passed') + 1 != ctest.get('total') or
+                  failure.get('test') != 'design-lab' or
+                  failure.get('case') != 'classicSaveAsPickerWorkflow' or
+                  'PARKED/HUMAN' not in str(failure.get('classification', ''))):
                 errors.append('Current compact CTest qualification mismatch')
             if nonvisual_checkpoint:
                 visual = results.get('visualValidation', {})
@@ -739,8 +753,11 @@ def latest_evidence(root, state, source, errors, required):
                         has_broad_coverage = True
                 legacy_single_dpr2 = ('dpr2DesignLab' in results and
                                       len(design_results) == 1 and scales == {2})
-                if ((scales != {1, 2} and not legacy_single_dpr2) or
-                        not has_broad_coverage):
+                if feature_gate:
+                    if scales != {1, 2} or not design_results:
+                        errors.append('Current compact Feature gate needs exact related evidence at both DPRs')
+                elif ((scales != {1, 2} and not legacy_single_dpr2) or
+                      not has_broad_coverage):
                     errors.append('Current compact visual evidence needs both DPRs and one broad run')
 
             seen = set()
