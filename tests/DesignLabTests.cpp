@@ -976,6 +976,16 @@ private slots:
                  QString::fromUtf8("字符"));
     QTRY_COMPARE(paragraphHeader->property("title").toString(),
                  QString::fromUtf8("段落"));
+    auto *styleSelector = findItem("classic-reference-.uno:StyleApply");
+    auto *styleEditor =
+        findItem("fontSelectorEditor-writer.paragraphStyle");
+    QVERIFY(styleSelector && styleEditor);
+    QVERIFY(!commands->get("writer.paragraphStyle")->value.isEmpty());
+    QTRY_COMPARE(styleSelector->property("editText").toString(),
+                 commands->get("writer.paragraphStyle")->value);
+    QTRY_COMPARE(styleEditor->property("text").toString(),
+                 commands->get("writer.paragraphStyle")->value);
+    QTRY_COMPARE(styleEditor->property("cursorPosition").toInt(), 0);
     capture("classic-properties-sidebar-touch-zh");
     configure(0, 0, false, false, "en");
     QTRY_COMPARE(characterHeader->property("title").toString(),

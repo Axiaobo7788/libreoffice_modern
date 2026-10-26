@@ -32,6 +32,15 @@ LmFontPicker {
         currentIndex = find(command.value)
         editText = command.value
         userEdited = false
+        // Editable ComboBox keeps TextField's horizontal scroll position
+        // across runtime retranslation. A long native value whose catalogue
+        // identity differs from its display name can otherwise remain present
+        // in editText while being scrolled entirely out of view. Once editing
+        // has ended, present the authoritative value from its beginning.
+        if (!editor.activeFocus) {
+            editor.cursorPosition = 0
+            editor.deselect()
+        }
     }
     function apply(value) {
         // Editable ComboBox can emit activated during focus-out with Tab.
@@ -49,6 +58,7 @@ LmFontPicker {
         }
     }
     Component.onCompleted: restore()
+    onAccessibleLabelChanged: Qt.callLater(restore)
     onModelChanged: restore()
     onEnabledChanged: if (!enabled) { popup.close(); restore() }
     onAccepted: apply(editText)
