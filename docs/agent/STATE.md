@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `53b84710fa3301a3feb29da3beb7b2ae0c9b2f75` |
+| origin/main | `b160faebdf98e2e7e9e979c5005b33bc383dc2be` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,39 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic View 可见性控制 bounded v1
+## 最新产品 checkpoint — native Page Style status bounded v1
 
-最新验证应用 source：`f3f22a4a5fca780639baf43b0734a553cfeebc23`；产品实现 source：
+最新验证应用 source：`c7d188f3b35be8fb0d3c35e59a1f7d4761e949f0`；产品实现 source：
+`5bf2ea261ac4e6627e6227decacf7813ad8dc353`。Writer 25.8.3.2 官方
+`statusbar.xml` order 4、width 79 的 `.uno:PageStyleName` 现在显示来自真实
+`LOK_CALLBACK_STATE_CHANGED` 的当前页面样式；初始受控文档值为 `Default Page Style`，并非
+静态 catalogue 或 fixture。该状态按 document reset 清除，拒绝 control/newline、畸形 surrogate 和
+超过 256 个 QString units 的 payload；readonly 文档仍可观察，dirty/history 不变。Accessible label 与
+description 支持运行时 `en/zh_CN` 重译，但 Core 提供的动态样式名保持原值。桌面顺序为
+page/word → Page Style → Language → Zoom；800×800 Tablet 与 390×760 Phone 隐藏这个官方非 mandatory
+槽位，避免挤出右端 zoom 控件。
+
+exact-source Logic **3/3 PASS**；DPR1 / DPR2 受影响与相邻路径各 **9/9 PASS**、各 **120 captures**、
+`qmlWarnings=[]`；Shared Core Smoke **11/11 PASS**。首轮把 `open(url, true)` 错当成 readonly open 的
+测试假设，以及 source `5bf2ea2` 在 800 px Tablet 的越界负证据均保留；最终 readonly 使用受控只读
+文件，响应式修复位于 `c7d188f`。aggregate suite 仍报告一个早于本 Feature 的 engine-destruction
+cleanup warning，不扩写为本功能回归。native Fcitx **NOT RUN**；GUI 证据来自 test-owned
+offscreen/private-KWin 会话，没有捕获或控制宿主窗口，也没有访问宿主 bus/Fcitx。
+
+代表记录：`.local/page-style-status/checkpoint-c7d188f/verification.json`（SHA256
+`ed11c5d7483e33933ac7fcceac7f88fd0c4980304020307938b4fbf2c9d80487`）。Page Style mutation、
+Page Style dialog、orientation 与不同 page-style 间的 caret transition 没有因此实现；它们继续按既有
+native contract **PARKED / NOT RUN**。完整 status bar 与 Human/固定 Reviewer 视觉验收继续
+**PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Print / Print Preview 和 Page deck mutation 已各自有明确 PARKED 证据，不能再次作为 READY。下一项必须
+从当前正式 Classic production surface 重新选择一个可见且有独立 contract 的 0→70 工作流；不得因
+`.uno:PageStyleName` 已可观察而用只读状态伪装完整 Page deck。
+
+## 上一产品 checkpoint — Classic View 可见性控制 bounded v1
+
+该 checkpoint 验证应用 source：`f3f22a4a5fca780639baf43b0734a553cfeebc23`；产品实现 source：
 `40921b5d545d1e904b43cc41ddb2466c64dd3885`。Writer 25.8.3.2 官方菜单中的
 `View > Status Bar`（`.uno:StatusBarVisible`）和 `View > Rulers > Rulers`（`.uno:Ruler`）
 现在连接到实际 Classic shell 的应用级 view state，而不是 raw UNO 或 UI fixture。mouse / keyboard
@@ -54,11 +84,8 @@ Save As 外，所有 Design Lab case 都有 exact-source PASS；不把单次完�
 
 view state 尚未跨应用重启持久化；vertical ruler、scrollbar toggles、完整 View/statusbar、六状态
 视觉 fidelity 与 Human/固定 Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。当前用户正在使用
-宿主桌面，Reviewer 浏览器操作不在本 checkpoint 执行。**当前 Active Milestone：Classic UI structure
-and visual fidelity（PARTIAL / REVIEW_PENDING）。** 连续 View 局部切片已经达到边际收益下降；下一轮
-按 GUI-first 重新盘点常用途径。当前最高候选是已在 File/Standard 表面可见但 disabled 的 Print 入口，
-只允许先做 bounded product-surface/official-runtime preflight；若找不到安全、可验证且不会 stall 的
-Qt/LOKit contract，立即 PARKED 并返回其它可见 Classic queue，不横向扫描 UNO/LOK 能力。
+宿主桌面，Reviewer 浏览器操作不在本 checkpoint 执行。该段记录当时的候选；后续 Print bounded
+preflight 已确认 stall 并 PARKED，当前 Active Milestone 与 READY 以上方最新 checkpoint 为准。
 
 ## 上一产品 checkpoint — Classic viewport zoom bounded v1
 

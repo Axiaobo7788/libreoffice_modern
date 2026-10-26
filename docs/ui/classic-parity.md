@@ -10,7 +10,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; View > Rulers > Rulers now hides/restores it and reclaims canvas height. Interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; View > Status Bar hides/restores the actual region and reclaims canvas height. ViewLayout and remaining slots are incomplete |
+| Status | Official bottom order, native Page Style order/width and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/Page Style/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; View > Status Bar hides/restores the actual region and reclaims canvas height. The non-mandatory Page Style slot is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -19,6 +19,21 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Native Page Style status bounded v1（2026-10-26）
+
+source `c7d188f3b35be8fb0d3c35e59a1f7d4761e949f0` 在 Writer 25.8.3.2
+`statusbar.xml` order 4、width 79 的位置显示 `.uno:PageStyleName` 的真实 native callback 值；
+受控文档初始显示 `Default Page Style`。payload 经过有界单行 Unicode 校验，并随 document reset 清除；
+readonly 仍可观察，dirty/history 不变。Accessible 字符串可在 `en/zh_CN` 间运行时重译，native style
+name 不被应用自行翻译。800×800 Tablet 与 390×760 Phone 隐藏这个官方非 mandatory 槽位，避免压出
+zoom 端控件；桌面保持 page/word → Page Style → Language → Zoom 的官方顺序。
+
+exact-source Logic **3/3**、DPR1/DPR2 各 **9/9**、各 120 captures、零 QML warning，Shared Core
+Smoke **11/11**。初始 readonly 误假设与 800 px 越界负证据均保留，记录位于
+`.local/page-style-status/checkpoint-c7d188f/verification.json`。该状态展示不等于 Page Style mutation、
+dialog 或完整 Page deck；这些能力仍 **PARKED / NOT RUN**，完整 status bar 与视觉验收继续
+**PARTIAL / REVIEW_PENDING**。
 
 ### Classic View visibility controls bounded v1（2026-10-26）
 
