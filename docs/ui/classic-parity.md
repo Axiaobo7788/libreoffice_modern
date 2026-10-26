@@ -9,7 +9,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
-| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail | Properties/Styles/Manage Changes plus bounded Navigator page/bookmark deck are live; View > Styles reaches the same real Styles deck; View > Sidebar toggles it without changing decks; other official rail entries remain incomplete/disabled |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail order and Colibre light/dark identities; expanded panel stays left of the rail and uses one official-style titlebar/close action | Properties/Styles/Navigator/Comments/Manage Changes plus bounded Navigator page/bookmark and Comments workflows are live; View > Styles reaches the same real Styles deck; View > Sidebar toggles it without changing decks; other official rail entries remain incomplete/disabled |
 | Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
@@ -85,8 +85,26 @@ targeted **4/4**、相邻 Styles/rail/Navigator **8/8**。exact-source 完整 De
 compiled production smoke **PASS**，DPR2 代表路径 **4/4**、6 captures、零 QML warning。
 所有截图都来自 test-owned offscreen 会话，没有触及宿主窗口、session bus 或 Fcitx。
 
-实际截图仍显示 `SIDEBAR · REFERENCE`、重复 deck buttons 与实现说明；完整官方 deck title/toolbar、
-其它 deck、窄屏 parity 和 Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
+该 checkpoint 后继 source `c1a9a59` 已移除截图中暴露的 `SIDEBAR · REFERENCE`、重复 deck buttons 与
+实现说明；具体 titlebar/close/Comments rail 证据见下一节。完整 deck-specific toolbar、其它 deck、窄屏
+parity 和 Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
+
+### Official expanded Sidebar deck chrome bounded v1（2026-10-26）
+
+source `c1a9a598d297c79bb3eddf087a769abb71ac0e5a` 依据 pinned 25.8.3.2 `Sidebar.xcu`、
+`sfx/uiconfig/ui/deck.ui` 和同版本 Colibre 资源，让 expanded desktop Sidebar 只保留一个 deck titlebar、
+official deck title 与 close action。Properties、Styles、Navigator、Comments、Manage Changes 共用该结构；
+Comments 取得 official `CommentsDeck` icon 和真实 rail 入口。关闭后焦点返回当前 rail button；title、close
+Accessible text 与运行时 `en/zh_CN` 一起重译。命令顺序、Registry、document epoch、dirty/history 与现有
+真实 deck 功能没有改变。
+
+实际 PNG 审查在较早 targeted PASS 后发现 Properties titlebar 和 B/I 控件被垂直居中；该负证据保留于
+`.local/classic-sidebar-titlebar/targeted-3/`，修复后截图位于 `targeted-5/`。最终 targeted/adjacent
+**8/8**；exact-source Design Lab **192/193**、821 captures、`qmlWarnings=[]`，唯一失败为既有 Qt Quick
+Save As picker；DPR2 受影响/相邻路径 **8/8**、26 captures、`qmlWarnings=[]`；Shared Core Smoke
+**11/11**。所有 GUI 证据来自 test-owned offscreen session，未捕获或
+控制宿主活动窗口，也未启动或连接 Fcitx。Styles family selectors 仍显示 `·` 占位，是下一项需由官方资源
+核实的可见差距；完整 Sidebar、Classic 与 Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Navigator page / bookmark bounded v1（2026-10-26）
 

@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `f52511b519ad4151934016703fc0d43b0f1ea044` |
+| origin/main | `c946e9c90e751474d3e8a41e9361e4dc46a263ce` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,36 +25,31 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — official View > Sidebar toggle bounded v1
+## 最新产品 checkpoint — official expanded Sidebar deck chrome bounded v1
 
-最新验证应用 source：`0c24f4eb1f0bb0cf25e9cf64928a195b68122c62`；测试 source 为同一提交。官方 Writer
-25.8.3.2 的 `View > Sidebar`（`.uno:Sidebar`）现从原菜单位置切换 desktop Sidebar 的 expanded
-状态；它保留当前 deck，与 `View > Styles` / `View > Navigator` 的 deck 直达语义分离。菜单 checked
-状态来自当前真实 panel visibility，mouse/Return、菜单焦点恢复、Accessible checkable/checked、
-当前 Navigator deck 保留、canvas `1220 ↔ 960` logical px allocation 以及 document epoch/dirty 不变均由
-生产 QML 验证。phone/tablet 没有 desktop rail/panel，入口保持 disabled；没有发送 guessed UNO 或创建
-第二套 Sidebar 状态。
+最新验证应用 source：`c1a9a598d297c79bb3eddf087a769abb71ac0e5a`；测试 source 为同一提交。expanded desktop Sidebar
+不再显示 `SIDEBAR · REFERENCE`、重复 deck selector 和实现说明文字；Properties、Styles、Navigator、
+Comments 与 Manage Changes 现在复用同一个 official-style deck titlebar。close button 折叠当前 deck 并把
+焦点还给当前 rail button，title 与 close 的 Accessible text 随运行时 `en/zh_CN` 切换。Comments 使用
+25.8.3.2 `CommentsDeck` 的官方 Colibre light/dark icon，并由真实 rail 入口到达；没有改变命令 identity、
+document epoch、dirty/history 或现有 Comments 后端边界。
 
-首次 mouse 定向运行因测试没有把虚拟列表中的 Sidebar 行滚进 viewport，实际点击未打开 panel；该负证据
-保留在 `.local/classic-sidebar-toggle/targeted-*`。测试随后按目标 index 定位，并继续要求真实 mouse
-activation。最终 targeted **4/4**，Styles + collapsed rail + Navigator 相邻路径 **8/8**；完整
-Design Lab **192/193**、819 captures、`qmlWarnings=[]`，唯一失败仍为已登记 Qt Quick Save As
-post-Ready `selectedFile` fingerprint；compiled production smoke **PASS**。DPR2 代表路径 **4/4**、
-6 captures、`qmlWarnings=[]`。全部 GUI 证据来自 test-owned offscreen bus/XDG/HOME/profile，没有
-compositor、Fcitx、宿主 bus、宿主活动窗口捕获或控制；native Fcitx **NOT RUN**。主要证据位于
-`.local/classic-sidebar-toggle/final-targeted-evidence/`、`adjacent-evidence/`、`dpr2-evidence/`
-及 `.local/design-lab/`。
-最新验证记录：`.local/classic-sidebar-toggle/exact-0c24f4e/verification.json`（SHA256
-`f5cb21fb23bd42bdb5969543ae07f5854a04c4189df7918a3a447f1f7473b8a5`）。
+首轮截图虽已通过 targeted assertion，却暴露 Properties 的 titlebar 与 B/I 控件被垂直居中的真实布局错误；
+负证据保留于 `.local/classic-sidebar-titlebar/targeted-3/`。修复 fixed titlebar geometry 和 Properties fill
+后，targeted/adjacent **8/8**，更正截图位于 `targeted-5/`。exact-source 完整 Design Lab **192/193**、
+821 captures、`qmlWarnings=[]`，唯一失败仍是已登记 Qt Quick Save As post-Ready `selectedFile` fingerprint；
+DPR2 受影响/相邻路径 **8/8**、26 captures、`qmlWarnings=[]`；Shared Core Smoke **11/11**。代表性
+collapsed、Styles、Comments、Properties PNG 位于
+`.local/classic-sidebar-titlebar/exact-c1a9a59-full/`，全部来自 test-owned offscreen bus/XDG/HOME/profile，
+没有 compositor、Fcitx、宿主 bus、宿主活动窗口捕获或控制；native Fcitx **NOT RUN**。
+最新验证记录：`.local/classic-sidebar-titlebar/checkpoint-c1a9a59/verification.json`（SHA256
+`a603c734a64958a67c5fb36d833bc31f19261823a5b4816b4a692368a84b1349`）。
 
-实际 PNG 审查同时确认 expanded panel 仍显示 `SIDEBAR · REFERENCE`、重复 deck 按钮和实现说明文字；
-这些是明显 prototype chrome，不属于完整官方 Sidebar。完整 deck header/toolbar、所有 deck 功能、窄屏
-drawer parity 与 Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
-
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一可见 READY 是依据 25.8.3.2 官方 Sidebar title/deck 结构，移除生产 expanded panel 的 prototype
-`REFERENCE` chrome 和重复 deck selector，同时保留现有 rail、真实 deck 与功能边界；证据不足的官方
-toolbar/close/menu 行为不猜测。该项完成后继续按可见 Classic 表面重排，不扫描隐藏 UNO/LOK 能力。
+完整 deck-specific toolbar、全部官方 deck 功能、窄屏 drawer parity 与 Human/固定 Reviewer 视觉验收仍
+**PARTIAL / REVIEW_PENDING**。**当前 Active Milestone：Classic UI structure and visual fidelity
+（PARTIAL / REVIEW_PENDING）。** 下一可见候选来自同一生产截图：Styles deck 左侧五个 family selector
+仍是不可辨认的 `·` 占位，需先用 25.8.3.2 官方 Styles Sidebar 资源核实其 icon/order/checked semantics；
+若证据成立，再做有界呈现修复，不扫描隐藏 UNO/LOK 能力。
 
 ## 上一产品 checkpoint — Navigator page / bookmark bounded v1
 
