@@ -865,8 +865,35 @@ private slots:
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
     QTRY_COMPARE(canvas->width(), 1220.);
 
+    // The official 25.8.3.2 reference was captured at 1024 logical px and
+    // still retains the desktop ruler and collapsed Sidebar icon strip.
+    // This boundary is Classic-specific; narrower tablet layouts stay hidden.
+    window->resize(1024, 800);
+    QTRY_VERIFY(rail->isVisible());
+    QTRY_VERIFY(ruler->isVisible());
+    QCOMPARE(window->property("classicDesktopSurface").toBool(), true);
+    QCOMPARE(window->property("desktopSidebarAvailable").toBool(), true);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 964.);
+    QTRY_COMPARE(canvas->width(), 964.);
+    QTRY_COMPARE(ruler->width(), 964.);
+    capture("classic-sidebar-collapsed-1024");
+
+    pressRenderedButton(styles);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QTRY_VERIFY(sidebar->isVisible());
+    QTRY_COMPARE(canvas->width(), 704.);
+    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 704.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 964.);
+    capture("classic-sidebar-styles-open-1024");
+    pressRenderedButton(close);
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_COMPARE(canvas->width(), 964.);
+
     window->resize(800, 800);
     QTRY_VERIFY(!rail->isVisible());
+    QTRY_VERIFY(!ruler->isVisible());
+    QCOMPARE(window->property("classicDesktopSurface").toBool(), false);
+    QCOMPARE(window->property("desktopSidebarAvailable").toBool(), false);
   }
   void classicPropertiesSidebarWorkflow() {
     configure(0, 0, false, false, "en");
