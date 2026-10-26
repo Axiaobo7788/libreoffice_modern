@@ -219,12 +219,26 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(ruler->property("tickCount").toInt() > 0, 5000);
     auto *rulerTicks =
         ruler->findChild<QObject *>("classicHorizontalRulerTickRepeater");
-    QVERIFY(rulerTicks);
+    auto *rulerTabs =
+        ruler->findChild<QObject *>("classicHorizontalRulerTabRepeater");
+    QVERIFY(rulerTicks && rulerTabs);
     auto *rulerPage = visualItem("classicHorizontalRulerPage", ruler);
     QVERIFY(rulerPage && rulerPage->isVisible());
     const int expectedTickCount = ruler->property("tickCount").toInt();
     QTRY_COMPARE_WITH_TIMEOUT(rulerTicks->property("count").toInt(),
                               expectedTickCount, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->horizontalRulerTabs().isEmpty(), 5000);
+    const int expectedTabCount = session->horizontalRulerTabs().size();
+    QTRY_COMPARE_WITH_TIMEOUT(ruler->property("tabCount").toInt(),
+                              expectedTabCount, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rulerTabs->property("count").toInt(),
+                              expectedTabCount, 5000);
+    auto *firstTabMarker =
+        visualItem("classicHorizontalRulerTabMarker", ruler);
+    QVERIFY(firstTabMarker && firstTabMarker->isVisible());
+    QVERIFY(firstTabMarker->property("positionMm100").toDouble() > 0);
+    QVERIFY(firstTabMarker->property("markerX").toDouble() >
+            ruler->property("zeroX").toDouble());
     metrics["rulerUnit"] = session->horizontalRulerUnit();
     metrics["rulerPageWidthMm100"] = session->horizontalRulerPageWidthMm100();
     metrics["rulerLeftOffsetMm100"] =
@@ -239,6 +253,8 @@ private slots:
     metrics["rulerFinalTickOrdinal"] =
         ruler->property("finalTickOrdinal").toInt();
     metrics["rulerTickCount"] = expectedTickCount;
+    metrics["rulerTabCount"] = expectedTabCount;
+    metrics["rulerFirstTabX"] = firstTabMarker->property("markerX").toDouble();
     metrics["rulerSceneY"] = ruler->mapToScene({}).y();
     metrics["rulerTickColor"] =
         ruler->property("tickColor").value<QColor>().name();
@@ -271,8 +287,25 @@ private slots:
             ++visibleTickPixels;
       return visibleTickPixels >= ruler->property("tickCount").toInt();
     })(), 5000);
+    const auto tabBounds =
+        firstTabMarker->mapRectToScene(firstTabMarker->boundingRect());
+    const auto tabLeft = qBound(0, qFloor(tabBounds.left() * imageScale),
+                                renderedRuler.width() - 1);
+    const auto tabRight = qBound(0, qCeil(tabBounds.right() * imageScale),
+                                 renderedRuler.width() - 1);
+    const auto tabTop = qBound(0, qFloor(tabBounds.top() * imageScale),
+                               renderedRuler.height() - 1);
+    const auto tabBottom = qBound(0, qCeil(tabBounds.bottom() * imageScale),
+                                  renderedRuler.height() - 1);
+    int visibleTabPixels = 0;
+    for (int y = tabTop; y <= tabBottom; ++y)
+      for (int x = tabLeft; x <= tabRight; ++x)
+        if (renderedRuler.pixelColor(x, y).rgb() == tickColor)
+          ++visibleTabPixels;
+    QVERIFY(visibleTabPixels >= 5);
     QVERIFY(renderedRuler.save(evidence + "/document-desktop.png"));
     metrics["rulerVisibleTickPixels"] = visibleTickPixels;
+    metrics["rulerFirstTabVisiblePixels"] = visibleTabPixels;
     QElapsedTimer clock;
     clock.start();
     const auto cpuStart = cpuSeconds(QCoreApplication::applicationPid()) +

@@ -48,6 +48,8 @@ Rectangle {
                                              && finalTickOrdinal >= firstTickOrdinal
                                              ? finalTickOrdinal - firstTickOrdinal + 1
                                              : 0
+    readonly property var tabs: stateAvailable ? session.horizontalRulerTabs : []
+    readonly property int tabCount: tabs.length
     readonly property color tickColor: LmTheme.muted
 
     Accessible.role: Accessible.StaticText
@@ -132,8 +134,68 @@ Rectangle {
         }
     }
 
-    Rectangle {
+    // LibreOffice 25.8.3.2 publishes the current ruler tabs as
+    // position/style records. Keep this slice read-only: the callback does not
+    // expose the selector state or paragraph-indent handles needed for honest
+    // interaction. svtools/ruler.hxx defines styles 0..4 as left, right,
+    // centre, decimal and default, with 0x2000 marking an invisible tab.
+    Repeater {
+        objectName: "classicHorizontalRulerTabRepeater"
+        model: root.tabs
         z: 4
+        delegate: Item {
+            objectName: "classicHorizontalRulerTabMarker"
+            required property var modelData
+            readonly property real positionMm100: Number(modelData.positionMm100)
+            readonly property int tabStyle: Number(modelData.style) & 0x000f
+            readonly property bool invisible: (Number(modelData.style) & 0x2000) !== 0
+            readonly property bool defaultTab: tabStyle === 4
+            readonly property real markerX: root.zeroX
+                                                   + positionMm100 * root.scale
+            visible: root.stateAvailable && !invisible
+                     && markerX >= root.pageX
+                     && markerX <= root.pageX + root.pageWidth
+            x: Math.round(markerX) - Math.floor(width / 2)
+            y: root.height - (defaultTab ? 6 : 8)
+            width: defaultTab ? 5 : 7
+            height: defaultTab ? 5 : 7
+            z: 4
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                width: 1
+                height: parent.height
+                color: root.tickColor
+            }
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                x: parent.tabStyle === 1 ? 0
+                   : parent.tabStyle === 0 || parent.defaultTab
+                     ? Math.floor(parent.width / 2) : 0
+                width: parent.tabStyle === 0 || parent.tabStyle === 1
+                       || parent.defaultTab
+                       ? Math.ceil(parent.width / 2) : parent.width
+                height: 1
+                color: root.tickColor
+            }
+
+            Rectangle {
+                visible: parent.tabStyle === 3
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 1
+                anchors.bottomMargin: 2
+                width: 1
+                height: 1
+                color: root.tickColor
+            }
+        }
+    }
+
+    Rectangle {
+        z: 5
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

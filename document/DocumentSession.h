@@ -264,6 +264,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(int horizontalRulerPageOffsetMm100 READ horizontalRulerPageOffsetMm100 NOTIFY changed)
   Q_PROPERTY(int horizontalRulerPageWidthMm100 READ horizontalRulerPageWidthMm100 NOTIFY changed)
   Q_PROPERTY(QString horizontalRulerUnit READ horizontalRulerUnit NOTIFY changed)
+  Q_PROPERTY(QVariantList horizontalRulerTabs READ horizontalRulerTabs NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
   Q_PROPERTY(bool currentWordMisspelled READ currentWordMisspelled NOTIFY changed)
   Q_PROPERTY(int cacheKiB READ cacheKiB NOTIFY tilesChanged)
@@ -620,6 +621,17 @@ public:
     return m_horizontalRuler.pageWidthMm100;
   }
   QString horizontalRulerUnit() const { return m_horizontalRuler.unit; }
+  QVariantList horizontalRulerTabs() const {
+    QVariantList tabs;
+    if (!horizontalRulerAvailable())
+      return tabs;
+    tabs.reserve(m_horizontalRuler.tabs.size());
+    for (const auto &tab : m_horizontalRuler.tabs)
+      tabs.append(QVariantMap{{QStringLiteral("positionMm100"),
+                               tab.positionMm100},
+                              {QStringLiteral("style"), tab.style}});
+    return tabs;
+  }
   QRectF caret() const { return m_caret; }
   bool currentWordMisspelled() const {
     return m_ready && m_currentWordMisspelled;
