@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `a93e58f5a501f77beb8b7d13fcc301d8e0d20fe0` |
+| origin/main | `60bff315dbb46892522c0c2969e2e1a777cf3572` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic font-size point-unit fidelity bounded increment
+## 最新产品 checkpoint — Classic Formatting selector allocation bounded increment
 
-最新验证应用 source：`9c1a980b6bac2d36ccd63b9bef18163a6920213e`。固定 Writer 25.8.3.2
+最新验证应用 source：`5ee42e2cb901df03e656a5965212c1aa6a67cfb8`。Writer 25.8.3.2
+`SvxStyleBox_Base` 与 `SvxFontNameBox_Base` 分别请求 21／23 字符的传统宽度；同机 GTK3 reference
+按已验证的 `1.25` capture scale 归一化后，Style／Font Name／Font Size 完整边框约为
+`193.6 / 213.6 / 88.8` logical px。Classic toolbar 现在使用 `194 / 214 / 89`，不再把前两者都压到
+172、字号压到 64；Sidebar 自有布局、native state、typed dispatch 与文档语义不变。
+
+扩大 selector 后，首轮回归发现 Formatting overflow popup 超过已有 300 px 紧凑上限；负证据保留。
+最终 popup 上限为 288 logical px，现有 ListView 滚动保留全部尾部官方命令、顺序、focus 与
+Accessible 入口。exact-source DPR1 / DPR2 相关矩阵各 **9/9 PASS、各 133 captures、
+`qmlWarnings=[]`**，覆盖 production 1280 与 scale-normalized 1024、800/390、三 density、两 skin、
+明暗、中英、真实 font/mixed-script/Properties 工作流、separator 和 overflow；Shared Core Smoke
+**11/11 PASS**。最新验证记录：`.local/classic-selector-allocation/checkpoint-5ee42e2/verification.json`
+（SHA256 `d081a7e3a74dd692a44a2d24ce38afcdfb052f6730039a94238b518518693807`）。native Fcitx
+**NOT RUN / HUMAN-GATED**；所有 GUI run 使用 test-owned bus/XDG/HOME/profile，private bus 上 Fcitx
+不存在，未捕获宿主窗口；`HOST ZERO-INTERFERENCE` 仍 **NOT VERIFIED**。
+
+父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 Product Batch 的 registered
+strong gate；本切片未重复完整 CTest。完整 Formatting toolbar、cross-toolkit pixel identity、六状态
+fidelity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 新截图
+又给出下一项 GUI-first 候选：同机官方 reference 的 1024 logical px viewport 仍显示完整 11 项 menubar，
+而 production 因硬编码 `width < 1050` 已折叠为 `Menus`。下一 READY 是核对官方 menubar 的实际最小
+分配与 Qt 本地化宽度，在不让菜单越界的前提下把折叠阈值降到有证据的边界；若中文或 Touch 证据不支持，
+则保持响应式差异为 PARTIAL 并重新盘点其它正式可见差距。
+
+## 上一产品 checkpoint — Classic font-size point-unit fidelity bounded increment
+
+上一验证应用 source：`9c1a980b6bac2d36ccd63b9bef18163a6920213e`。固定 Writer 25.8.3.2
 `FontSizeBox` 使用 `FieldUnit::POINT`，以本地化 point 单位格式化编辑框和 popup 可见值；
 `SvxFontSizeBox_Base` 仍把纯数值作为 `FontHeight.Height:float` 分发。Classic Formatting toolbar 与
 Properties Sidebar 现在显示 `12 pt`（`zh_CN` 为 `12 磅`），popup 预设同样带单位；QML 在调用现有
@@ -42,7 +70,7 @@ Undo/Redo、save/reopen 与 readonly。Shared Core Smoke **11/11 PASS**；transl
 `.local/classic-font-unit/exact-9c1a980/evidence/classic-fonts-uniform.png`、
 `classic-fonts-popup.png`、`classic-properties-sidebar-touch-zh.png`。首次运行遗漏 `LM_LO_RUNTIME`，两个
 document-ready 失败后由 SIGINT 终止；该 INFRA-invalid 日志与 owned-resource cleanup 结果保留，未冒充产品
-回归或 PASS。最新验证记录：`.local/classic-font-unit/checkpoint-9c1a980/verification.json`（SHA256
+回归或 PASS。上一验证记录：`.local/classic-font-unit/checkpoint-9c1a980/verification.json`（SHA256
 `11f610e2c46e84312738ce603433646c09ab610a11d478e8061af6225040db93`）。native Fcitx **NOT RUN /
 HUMAN-GATED**；所有 GUI 验证使用 test-owned bus/XDG/HOME/profile，Fcitx 未出现，未捕获宿主窗口。
 
@@ -50,11 +78,7 @@ HUMAN-GATED**；所有 GUI 验证使用 test-owned bus/XDG/HOME/profile，Fcitx 
 registered strong gate；本切片未重复完整 CTest。完整 Formatting toolbar、cross-toolkit pixel identity、
 六状态 fidelity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL / REVIEW_PENDING**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一项
-GUI-first READY 是核实 Formatting 三个 selector 的官方 25.8.3.2 width request 与 scale-normalized allocation；
-当前 production 的 style/font/size 控件仍明显窄于同机 reference。只有官方 UI/source 与窄屏 overflow
-证据共同支持时才调整，不通过扩大控件隐藏常用尾部命令；若 contract 不足则 PARKED 并重新盘点其它正式
-可见差距。
+该段的后继 READY 已由上方 selector allocation checkpoint 闭合；不得再次把它作为未完成任务。
 
 ## 上一产品 checkpoint — Classic Compact toolbar geometry bounded increment
 

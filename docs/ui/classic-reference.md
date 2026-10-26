@@ -101,6 +101,13 @@ formats its `FieldUnit::POINT` value with the localized unit, while
 [`SvxFontSizeBox_Base`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/tbxctrls/tbunocontroller.cxx)
 continues to dispatch the numeric height. Source `9c1a980` follows that presentation/command split for
 the toolbar and Properties Sidebar; it does not change native selection authority or UNO parameters.
+The same tag keeps the style and font-name selectors at distinct traditional requests:
+`SvxStyleBox_Base` uses `COMBO_WIDTH_IN_CHARS + 3` (21 characters) and
+`SvxFontNameBox_Base` uses `COMBO_WIDTH_IN_CHARS + 5` (23 characters), with both implementations
+preserving those widths through AppFont size requests. The same-machine GTK3 capture normalizes to
+approximately `193.6 / 213.6 / 88.8` logical px for Style / Font Name / Font Size. Source `5ee42e2`
+uses the rounded `194 / 214 / 89` allocations only in the Classic toolbar. Commands clipped after the
+wider controls remain in the original order in a 288 logical-pixel, scrollable overflow popup.
 The pinned Writer configuration defaults are `ShowRulers=true`, `HorizontalRuler=true` and
 `VerticalRuler=false` in `officecfg/registry/schema/org/openoffice/Office/Writer.xcs`; the controlled
 reference screenshot likewise has no vertical ruler. A valid LOK vertical-ruler callback therefore
