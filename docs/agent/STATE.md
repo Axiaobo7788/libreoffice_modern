@@ -25,9 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Formatting selector allocation bounded increment
+## 最新产品 checkpoint — Classic menubar content-driven collapse bounded increment
 
-最新验证应用 source：`5ee42e2cb901df03e656a5965212c1aa6a67cfb8`。Writer 25.8.3.2
+最新验证应用 source：`d7465798f6d58ec28a95d9d27b4be6385cfbaced`。同机 Writer 25.8.3.2
+reference 在 1280 physical px、`1.25` capture scale（1024 logical px）仍显示 File 到 Help 全部 11 项菜单；
+此前 production 用固定 `width < 1050` 过早替换为 `Menus`。Classic menubar 现在按当前 locale、字体、
+density 的真实 label advance、control padding、最小点击宽度与 Row spacing 计算所需宽度，只在内容实际
+放不下时折叠。1024 和 800 的英文 Compact、800 的中文 Touch 均保留完整菜单，390 phone 仍折叠；
+菜单顺序、Registry、command state、toolbar overflow、Sidebar 与文档语义不变。
+
+exact-source DPR1 / DPR2 受影响 menubar 矩阵与相邻 toolbar overflow 各 **5/5 PASS、各 103 captures、
+`qmlWarnings=[]`**；Shared Core Smoke **11/11 PASS**。首次 exact DPR1 调用遗漏 `LM_TEST_DOCUMENT`，
+受控 fixture copy 在产品交互前失败；该日志与 launcher 安全清理结果保留，随后使用新建受控 fixture
+目录通过，没有覆盖失败证据。最新验证记录：
+`.local/classic-menubar-allocation/checkpoint-d746579/verification.json`（SHA256
+`aa12fbe5e08ecfd1e5e5311da4e133e7945ec766c97b448a657dc6c37e636de6`）。完整 CTest 按 Feature budget
+**NOT RUN**；native Fcitx **NOT RUN / HUMAN-GATED**。所有 GUI run 使用 test-owned bus/XDG/HOME/profile，
+private bus 上 Fcitx 不存在，未捕获宿主窗口；`HOST ZERO-INTERFERENCE` 仍 **NOT VERIFIED**。
+
+父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 Product Batch 的 registered
+strong gate。完整菜单交互 parity、cross-toolkit pixel identity、六状态 fidelity 与 Human/固定 Reviewer
+主观验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 本轮下一
+READY 不再拆另一个孤立控件尺寸，而是使用既有 test-owned 生产截图流程做 1024 logical px 的完整 Classic
+启动／普通格式化 journey，对照同机 reference 同时核查 menubar、两条 toolbar、ruler、默认折叠 Sidebar、
+canvas allocation 与 status bar；从这份 source-blind 用户面观察中选择一个 P0/P1 或最高价值 P2 可见断点。
+固定 Reviewer 的本 Product Batch 视觉复核为 **REVIEW_PENDING**；Reviewer 不可用不阻塞该本地 READY。
+
+## 上一产品 checkpoint — Classic Formatting selector allocation bounded increment
+
+上一验证应用 source：`5ee42e2cb901df03e656a5965212c1aa6a67cfb8`。Writer 25.8.3.2
 `SvxStyleBox_Base` 与 `SvxFontNameBox_Base` 分别请求 21／23 字符的传统宽度；同机 GTK3 reference
 按已验证的 `1.25` capture scale 归一化后，Style／Font Name／Font Size 完整边框约为
 `193.6 / 213.6 / 88.8` logical px。Classic toolbar 现在使用 `194 / 214 / 89`，不再把前两者都压到
@@ -38,20 +66,9 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 Accessible 入口。exact-source DPR1 / DPR2 相关矩阵各 **9/9 PASS、各 133 captures、
 `qmlWarnings=[]`**，覆盖 production 1280 与 scale-normalized 1024、800/390、三 density、两 skin、
 明暗、中英、真实 font/mixed-script/Properties 工作流、separator 和 overflow；Shared Core Smoke
-**11/11 PASS**。最新验证记录：`.local/classic-selector-allocation/checkpoint-5ee42e2/verification.json`
-（SHA256 `d081a7e3a74dd692a44a2d24ce38afcdfb052f6730039a94238b518518693807`）。native Fcitx
-**NOT RUN / HUMAN-GATED**；所有 GUI run 使用 test-owned bus/XDG/HOME/profile，private bus 上 Fcitx
-不存在，未捕获宿主窗口；`HOST ZERO-INTERFERENCE` 仍 **NOT VERIFIED**。
-
-父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 Product Batch 的 registered
-strong gate；本切片未重复完整 CTest。完整 Formatting toolbar、cross-toolkit pixel identity、六状态
-fidelity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL / REVIEW_PENDING**。
-
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 新截图
-又给出下一项 GUI-first 候选：同机官方 reference 的 1024 logical px viewport 仍显示完整 11 项 menubar，
-而 production 因硬编码 `width < 1050` 已折叠为 `Menus`。下一 READY 是核对官方 menubar 的实际最小
-分配与 Qt 本地化宽度，在不让菜单越界的前提下把折叠阈值降到有证据的边界；若中文或 Touch 证据不支持，
-则保持响应式差异为 PARTIAL 并重新盘点其它正式可见差距。
+**11/11 PASS**。验证记录：`.local/classic-selector-allocation/checkpoint-5ee42e2/verification.json`
+（SHA256 `d081a7e3a74dd692a44a2d24ce38afcdfb052f6730039a94238b518518693807`）。完整 CTest 按 Feature
+budget **NOT RUN**；完整 Formatting toolbar 与视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
 ## 上一产品 checkpoint — Classic font-size point-unit fidelity bounded increment
 
