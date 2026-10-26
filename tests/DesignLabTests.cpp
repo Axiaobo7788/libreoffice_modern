@@ -1767,6 +1767,8 @@ private slots:
     auto *zoomIn = findItem("statusZoomIn");
     auto *zoomValue = findItem("statusZoomValue");
     QVERIFY(slider && slider->isVisible() && zoomOut && zoomIn && zoomValue);
+    QVERIFY(zoomOut->property("flatWhenIdle").toBool());
+    QVERIFY(zoomIn->property("flatWhenIdle").toBool());
     QTRY_VERIFY(std::abs(slider->property("value").toDouble() -
                          document->zoom()) < 0.001);
     auto *sliderAccessible = QAccessible::queryAccessibleInterface(slider);
@@ -1839,6 +1841,7 @@ private slots:
              QString::fromUtf8("调整文档缩放"));
     auto *fitPageWidth = findItem("statusZoomPageWidth");
     QVERIFY(fitPageWidth);
+    QVERIFY(fitPageWidth->property("flatWhenIdle").toBool());
     QCOMPARE(QAccessible::queryAccessibleInterface(fitPageWidth)
                  ->text(QAccessible::Name),
              QString::fromUtf8("适合页宽"));
@@ -2184,13 +2187,22 @@ private slots:
     QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
     QTRY_VERIFY(language->isVisible() && language->isEnabled());
     QCOMPARE(language->property("text").toString(), QString("English (USA)"));
+    QVERIFY(language->property("flatWhenIdle").toBool());
+    QVERIFY(!language->property("labelClipped").toBool());
     auto *accessible = QAccessible::queryAccessibleInterface(language);
     QVERIFY(accessible);
     QVERIFY(accessible->text(QAccessible::Name).contains("English (USA)"));
     QSignalSpy finished(session.get(),
                         &lm::DocumentSession::languageSelectionFinished);
-    pressRenderedButton(language);
     auto *popup = window->findChild<QObject *>("statusLanguagePopup");
+    QVERIFY(popup && !popup->property("visible").toBool());
+    language->forceActiveFocus();
+    QTRY_VERIFY(language->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    pressRenderedButton(language);
     QTRY_VERIFY(popup && popup->property("visible").toBool());
     auto *french = findItem("statusLanguage-French-France");
     QVERIFY(french && french->isVisible() && french->isEnabled());

@@ -126,6 +126,10 @@ Rectangle {
             objectName: "statusBarLanguage"
             visible: !root.narrow && root.languageStatus.length > 0
             enabled: root.languageEnabled && !root.languagePending
+            // Writer renders LanguageStatus as a status-bar segment rather
+            // than a persistent dialog-style button. LmButton still supplies
+            // hover, press and keyboard-focus feedback on interaction.
+            flatWhenIdle: true
             text: root.languagePending ? qsTr("Language…") : root.languageLabel(root.languageStatus)
             Accessible.name: qsTr("Language: %1").arg(root.languageLabel(root.languageStatus))
             Accessible.description: qsTr("Set the language for the current selection")
@@ -143,8 +147,8 @@ Rectangle {
             Accessible.name: text
         }
         Item { visible: root.status.length === 0; Layout.fillWidth: true }
-        LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); visible: root.narrow; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
-        LmButton { objectName: "statusZoomOut"; text: "−"; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
+        LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); flatWhenIdle: true; visible: root.narrow; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
+        LmButton { objectName: "statusZoomOut"; text: "−"; flatWhenIdle: true; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
         Slider {
             objectName: "statusZoomSlider"
             visible: !root.narrow
@@ -156,7 +160,7 @@ Rectangle {
             Accessible.description: qsTr("Adjust document zoom")
             onMoved: root.zoomRequested(value)
         }
-        LmButton { objectName: "statusZoomIn"; text: "+"; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
+        LmButton { objectName: "statusZoomIn"; text: "+"; flatWhenIdle: true; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
         Text { objectName: "statusZoomValue"; text: Math.round(root.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: LmTheme.smallSize; Accessible.name: qsTr("Zoom: %1%").arg(Math.round(root.zoom * 100)) }
     }
     Popup {
