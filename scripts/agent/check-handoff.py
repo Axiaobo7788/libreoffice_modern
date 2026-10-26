@@ -36,6 +36,7 @@ REQUIRED = (
 VISUAL_QUALIFICATION_TOOLS = {
     'scripts/ui/capture-lo-classic.py',
     'scripts/ui/compare-classic-captures.py',
+    'scripts/ui/test-compare-classic-captures.py',
 }
 
 

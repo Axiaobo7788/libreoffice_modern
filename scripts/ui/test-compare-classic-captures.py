@@ -5,13 +5,39 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-from PIL import Image
-
-
 SCRIPT = Path(__file__).with_name("compare-classic-captures.py")
 SPEC = importlib.util.spec_from_file_location("classic_compare", SCRIPT)
 COMPARE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(COMPARE)
+
+
+class PixelBuffer:
+    def __init__(self, width, height, color):
+        self.rows = [[color for _ in range(width)] for _ in range(height)]
+
+    def __getitem__(self, point):
+        x, y = point
+        return self.rows[y][x]
+
+    def __setitem__(self, point, value):
+        x, y = point
+        self.rows[y][x] = value
+
+
+class SyntheticRgbImage:
+    """Small PIL-compatible surface for dependency-free static CI checks."""
+
+    def __init__(self, width, height, color):
+        self.size = (width, height)
+        self._pixels = PixelBuffer(width, height, color)
+
+    def convert(self, mode):
+        if mode != "RGB":
+            raise ValueError(f"unsupported synthetic mode: {mode}")
+        return self
+
+    def load(self):
+        return self._pixels
 
 
 class ClassicCaptureScaleTests(unittest.TestCase):
@@ -40,7 +66,7 @@ class ClassicCaptureScaleTests(unittest.TestCase):
                     COMPARE.capture_scale(provenance, "reference")
 
     def test_page_detection_rejects_narrowed_ruler_boundary(self):
-        image = Image.new("RGB", (300, 220), (238, 241, 245))
+        image = SyntheticRgbImage(300, 220, (238, 241, 245))
         pixels = image.load()
 
         # A Sidebar-narrowed ruler creates a bounded horizontal candidate.

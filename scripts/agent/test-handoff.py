@@ -885,7 +885,9 @@ class ApplicationIdentityTests(unittest.TestCase):
                      'docs/ui/official-command-inventory.csv',
                      'qml/Main.qml', 'docs/ui/unknown.csv',
                      'scripts/ui/capture-lo-classic.py',
-                     'scripts/ui/compare-classic-captures.py', 'scripts/ui/unknown.py')
+                     'scripts/ui/compare-classic-captures.py',
+                     'scripts/ui/test-compare-classic-captures.py',
+                     'scripts/ui/unknown.py')
             for name in names:
                 p=root/name; p.parent.mkdir(parents=True,exist_ok=True); p.write_text('before')
             subprocess.run(['git','add','.'],cwd=root,check=True)
