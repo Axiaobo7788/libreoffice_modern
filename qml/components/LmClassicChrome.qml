@@ -58,7 +58,13 @@ Rectangle {
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
     signal formattingCompleted()
-    implicitHeight: 3 * (LmTheme.controlHeight + 8)
+    // The same-machine Writer reference puts the menu and the two Classic
+    // toolbars on compact rows. Keep the 30 px Compact click target, but do
+    // not add the dialog-style 8 px band padding around every row. Standard
+    // and Touch retain their independent density spacing.
+    readonly property int bandPadding: LmTheme.density === 0 ? 2 : 8
+    readonly property int bandHeight: LmTheme.controlHeight + bandPadding
+    implicitHeight: 3 * bandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
         const result = []
@@ -410,7 +416,7 @@ Rectangle {
     Column {
         anchors.fill: parent; spacing: 0
         Row {
-            objectName: "classicMenubar"; width: parent.width; height: LmTheme.controlHeight + 8; spacing: 2
+            objectName: "classicMenubar"; width: parent.width; height: root.bandHeight; spacing: 2
             LmButton {
                 objectName: "classicCollapsedMenu"; visible: root.narrow; text: qsTr("Menus")
                 flatWhenIdle: true
@@ -436,7 +442,7 @@ Rectangle {
                 id: toolbarBand
                 required property var modelData
                 required property int index
-                width: root.width; height: LmTheme.controlHeight + 8; clip: true
+                width: root.width; height: root.bandHeight; clip: true
                 readonly property bool overflowed: toolbarRow.width > width
                 Flickable {
                     id: bar
@@ -462,6 +468,7 @@ Rectangle {
                     }
                     Row {
                         id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
+                        anchors.verticalCenter: parent.verticalCenter
                         Repeater {
                             id: toolbarRepeater
                             model: root.visibleToolbarItems(bar.modelData)

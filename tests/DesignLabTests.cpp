@@ -2374,6 +2374,85 @@ private slots:
     QVERIFY(!session->ready());
     QVERIFY(!commands->get("writer.bold")->enabled);
   }
+  void classicCompactToolbarGeometry() {
+    const bool previousDevelopmentTools =
+        window->property("developmentToolsVisible").toBool();
+    const bool previousDesignMode = window->property("designMode").toBool();
+    const bool previousScaleMode = window->property("scaleMode").toBool();
+    auto restore = qScopeGuard([&] {
+      if (session->ready())
+        session->close(true);
+      window->setProperty("developmentToolsVisible", previousDevelopmentTools);
+      window->setProperty("designMode", previousDesignMode);
+      window->setProperty("scaleMode", previousScaleMode);
+    });
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("scaleMode", false);
+    window->setProperty("designMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    auto *menubar = findItem("classicMenubar", chrome);
+    auto *standard = findItem("classicStandardToolbar", chrome);
+    auto *format = findItem("classicFormatToolbar", chrome);
+    auto *canvas = findItem("documentCanvas");
+    auto *ruler = findItem("classicHorizontalRuler");
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(menubar && standard && format && canvas && ruler && document);
+    QTRY_VERIFY(chrome->isVisible() && menubar->isVisible() &&
+                standard->isVisible() && format->isVisible() &&
+                canvas->isVisible() && ruler->isVisible());
+    QTRY_COMPARE(chrome->height(), 96.0);
+    QCOMPARE(chrome->property("bandPadding").toInt(), 2);
+    QCOMPARE(chrome->property("bandHeight").toInt(), 32);
+    QCOMPARE(menubar->height(), 32.0);
+    QCOMPARE(standard->height(), 32.0);
+    QCOMPARE(format->height(), 32.0);
+    QCOMPARE(menubar->mapToScene(QPointF()).y(), 0.0);
+    QCOMPARE(canvas->mapToScene(QPointF()).y(), 96.0);
+    QCOMPARE(ruler->height(), 22.0); // Ruler fidelity remains independent.
+    QCOMPARE(document->mapToScene(QPointF()).y(), 118.0);
+
+    for (auto *bar : {standard, format}) {
+      for (auto *loader : toolbarEntries(bar)) {
+        auto *item = loader->property("item").value<QQuickItem *>();
+        QVERIFY(item);
+        QCOMPARE(item->height(), 30.0);
+        const auto top = item->mapToItem(bar, QPointF()).y();
+        QVERIFY(top >= 0.0 && top + item->height() <= bar->height());
+      }
+    }
+    auto *style = findItem("classic-reference-.uno:StyleApply", format);
+    auto *font = findItem("classic-reference-.uno:CharFontName", format);
+    auto *size = findItem("classic-reference-.uno:FontHeight", format);
+    QVERIFY(style && font && size);
+    QCOMPARE(style->height(), 30.0);
+    QCOMPARE(font->height(), 30.0);
+    QCOMPARE(size->height(), 30.0);
+
+    const auto owned = temporary.path() + "/compact toolbar geometry.odt";
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("formatting validation.odt");
+    QVERIFY(QFile::copy(source, owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             20000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
+    QTRY_VERIFY(style->isEnabled() && font->isEnabled() && size->isEnabled());
+    QTRY_VERIFY(!style->property("editText").toString().isEmpty());
+    QTRY_COMPARE(font->property("editText").toString(),
+                 QString("Liberation Serif"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+    capture("classic-compact-toolbar-geometry");
+    checkLabels(window->contentItem());
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+  }
+
   void classicReferenceStructureAndSizes() {
     window->setProperty("designMode", true);
     window->setProperty("designScenario", 8);
