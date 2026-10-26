@@ -25,9 +25,39 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — official Styles identities + Properties basic workflow bounded v1
+## 最新产品 checkpoint — Classic viewport zoom bounded v1
 
-最新验证应用 source：`77115f4423c610c61501ccfd146acf17f895925d`。本 Product Batch 先在
+最新验证应用 source：`52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea`。原 `View > Zoom` 现在以
+Writer 25.8.3.2 `menubar.xml` 的原始位置和顺序提供 50% / 75% / 100% / 150% /
+200% 以及 Page Width；状态栏依据同版本 `statusbar.xml` 的 130 logical px
+`.uno:ZoomSlider` 槽位提供 minus / slider / plus / percentage。这些是应用拥有的
+viewport action，不经 raw UNO，不修改文档、dirty 或 history；它们校验当前 document
+epoch，readonly 文档也可使用，操作后焦点返回文档。固定比例的 checked 与 A11y
+checkable 状态来自当前 viewport zoom。长菜单仍保持滚动，Zoom 子菜单改为内容高度并
+移除了面向内部开发的 footer。
+
+exact-source DPR1 / DPR2 受影响与相邻路径各 **3/3 PASS**、各 6 张 PNG、
+`qmlWarnings=[]`，证据分别位于 `.local/classic-viewport-zoom/exact-52daa51-targeted/`
+和 `.local/classic-viewport-zoom/exact-52daa51-dpr2/`；Shared Core Smoke **11/11**，记录于
+`.local/classic-viewport-zoom/exact-52daa51-core-smoke/report.json`。完整 registered gate 排除且仅
+排除 Human-gated native Fcitx 后为 **34/35 suites PASS**；唯一失败是长期登记的 Qt Quick
+Save As post-Ready `selectedFile` fingerprint，Design Lab 为 **194/195**。Writer formatting、
+rendering、runtime/helper、table/image 和 accessibility 相关套件均通过。native Fcitx **NOT RUN**；
+所有 GUI 证据使用 test-owned offscreen bus/XDG/HOME/profile，没有捕获或控制宿主活动
+窗口，也没有访问宿主 bus/Fcitx。
+最新验证记录：`.local/classic-viewport-zoom/checkpoint-52daa51/verification.json`（SHA256
+`59a20b7e57469765b3d30b4978aa383fd4fed3c1dcaf04f97e42001a0d234450`）。
+
+Entire Page、Optimal View 和官方 Zoom dialog 继续 disabled / not implemented；status percentage
+不冒充该 dialog。完整 statusbar slots、六状态跨 toolkit fidelity 和 Human/固定 Reviewer
+视觉验收继续 **PARTIAL / REVIEW_PENDING**。**当前 Active Milestone：Classic UI structure
+and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一轮必须重新盘点官方正式
+Classic product surface：优先于继续 zoom 70→90 细化，选择一个未被 Page/Find/
+Accessibility native blocker 占据、又能独立验证的可见 0→70 入口。
+
+## 上一产品 checkpoint — official Styles identities + Properties basic workflow bounded v1
+
+上一验证应用 source：`77115f4423c610c61501ccfd146acf17f895925d`。本 Product Batch 先在
 `c2cb070` 用固定 LibreOffice 25.8.3.2 Colibre 资源替换 Styles deck 的五个不可辨认 `·`，保留官方
 Paragraph、Character、Frame、Page、List、Table 顺序；只有已有真实 paragraph family 保持 enabled，
 其它 family 仍 disabled。随后 `c8a1deb` 依据同版本 `Sidebar.xcu` 的 `TextPropertyPanel`（Character，
@@ -44,7 +74,7 @@ Touch 后虽保留 native value，实际 TextField 却因水平滚动位置显�
 相邻路径各 **5/5**、`qmlWarnings=[]`，PNG 位于
 `.local/classic-properties-sidebar/exact-77115f4-dpr1/` 与 `exact-77115f4-dpr2/`。Shared Core Smoke
 **11/11**，记录于 `.local/classic-properties-sidebar/exact-77115f4-core-smoke/report.json`。
-最新验证记录：`.local/classic-properties-sidebar/checkpoint-77115f4/verification.json`（SHA256
+上一验证记录：`.local/classic-properties-sidebar/checkpoint-77115f4/verification.json`（SHA256
 `8eb0a85379450419d07d4e33c89a3136348bec6ea7a02ed07e3a4b5d3ca79a60`）。
 
 完整 registered non-native-Fcitx gate 在 Properties source `c8a1deb` 上保留一个既有 Qt Quick Save As

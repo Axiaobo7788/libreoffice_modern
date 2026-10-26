@@ -10,7 +10,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Bottom status and zoom | Save guards, dirty/unknown, read-only and zoom live; page/word/language/view-layout slots inventoried only |
+| Status | Official bottom order and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; ViewLayout and remaining slots are incomplete |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -19,6 +19,28 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Classic viewport zoom bounded v1（2026-10-26）
+
+source `52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea` 依据 Writer 25.8.3.2
+`menubar.xml` 和 `statusbar.xml` 闭合了官方 `View > Zoom` 中 50% / 75% / 100% /
+150% / 200% / Page Width 的 viewport-only action，以及状态栏官方 130 logical px
+`.uno:ZoomSlider` 槽位的 minus / slider / plus / percentage。命令保留官方顺序，
+使用当前 document epoch guard，readonly 也可使用，操作后恢复文档焦点；它们不通过
+raw UNO，也不改变 dirty/history。固定比例行以实际 viewport zoom 提供 checked
+和 Accessible checkable 状态。Zoom 子菜单使用内容高度，不再显示内部开发 footer；原长
+菜单的滚动契约仍保留。
+
+exact-source DPR1 / DPR2 受影响与相邻流程各 **3/3 PASS**、各 6 PNG、
+`qmlWarnings=[]`；Shared Core Smoke **11/11**。registered strong gate 排除且仅排除
+Human-gated native Fcitx 后 **34/35 suites PASS**，唯一失败是已登记 Qt Quick Save As
+post-Ready picker；Design Lab 为 **194/195**。证据位于 ignored
+`.local/classic-viewport-zoom/`，包含菜单虚拟化、readonly 误解、无文档像素、过早捕获和
+toolbar resize 跨用例污染的负证据，后来的 PASS 没有覆盖它们。native Fcitx **NOT RUN**。
+
+Entire Page、Optimal View 和官方 Zoom dialog 仍 disabled / not implemented；status 中的百分比
+不冒充 dialog parity。该 bounded v1 不扩大为完整 status bar、完整 View 命令、完整
+Classic 或 Writer 完成。
 
 ### Production Classic shell structure（2026-10-22）
 
