@@ -917,7 +917,7 @@ private slots:
                 bold->isVisible() && bold->isEnabled() &&
                 center->isVisible() && center->isEnabled() &&
                 bullets->isVisible() && bullets->isEnabled());
-    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     auto *boldAccessible = QAccessible::queryAccessibleInterface(bold);
     auto *familyAccessible = QAccessible::queryAccessibleInterface(family);
     auto *sizeAccessible = QAccessible::queryAccessibleInterface(size);
@@ -2445,7 +2445,7 @@ private slots:
     QTRY_VERIFY(!style->property("editText").toString().isEmpty());
     QTRY_COMPARE(font->property("editText").toString(),
                  QString("Liberation Serif"));
-    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
     capture("classic-compact-toolbar-geometry");
     checkLabels(window->contentItem());
@@ -12008,7 +12008,8 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper), QColor(Qt::white), 20000); capture("classic-cjk-font-before");
     const auto cursorState = [&](const QString &font, const QString &height) {
       QTRY_COMPARE(family->property("editText").toString(), font);
-      QTRY_COMPARE(size->property("editText").toString(), height);
+      QTRY_COMPARE(size->property("editText").toString(),
+                   height.isEmpty() ? height : height + " pt");
       QVERIFY(family->isEnabled() && size->isEnabled() && document->hasActiveFocus());
       QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     };
@@ -12047,12 +12048,12 @@ private slots:
     QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
     QTRY_VERIFY(commands->get("writer.fontSize")->indeterminate); QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));
     QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
-    QTRY_COMPARE(size->property("editText").toString(), QString("18.5"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("18.5 pt"));
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved); QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
     QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
     session->open(QUrl::fromLocalFile(owned)); QVERIFY(!family->isEnabled() && !size->isEnabled()); QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     document->forceActiveFocus(); QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier); QTest::keyClick(window, Qt::Key_Right);
-    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono")); QTRY_COMPARE(size->property("editText").toString(), QString("18.5"));
+    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono")); QTRY_COMPARE(size->property("editText").toString(), QString("18.5 pt"));
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier); selected.clear(); session->requestSelection(); QTRY_VERIFY(!selected.isEmpty());
     QCOMPARE(selected.last()[0].toString().trimmed(), QString("Alpha 中文样例。 Alpha formatting sample.\nBeta 字体测试。"));
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && document->visibleTileCount() > 0 && session->pendingTileCount() == 0, 20000); capture("classic-cjk-font-reopened");
@@ -12078,7 +12079,7 @@ private slots:
     auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
     QVERIFY(size && family && document);
     QTRY_VERIFY(size->isEnabled() && family->isEnabled());
-    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Serif"));
     QVERIFY2(session->fontCatalogueError().isEmpty(), qPrintable(session->fontCatalogueError()));
     QTRY_COMPARE(family->property("model").toStringList(), session->fontFamilies());
@@ -12102,6 +12103,7 @@ private slots:
     for (char ch : QByteArray("18.5")) QTest::keyClick(window, ch);
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("18.5"), 10000);
+    QTRY_COMPARE(size->property("editText").toString(), QString("18.5 pt"));
     QCOMPARE(dispatched.size(), 1);
     QTRY_VERIFY(document->hasActiveFocus());
     click("fontSelectorEditor-writer.fontName");
@@ -12120,10 +12122,10 @@ private slots:
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
     click(editor->objectName());
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-    for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
+    for (char ch : QByteArray("12 pt")) QTest::keyClick(window, ch);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(document->hasActiveFocus());
-    QCOMPARE(size->property("editText").toString(), QString("18.5"));
+    QCOMPARE(size->property("editText").toString(), QString("18.5 pt"));
     QCOMPARE(dispatched.size(), 2);
     QVERIFY(!session->dirty());
     click(editor->objectName());
@@ -12141,9 +12143,10 @@ private slots:
     // both accepted/activated on some entry paths).
     click(editor->objectName());
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-    for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
+    for (char ch : QByteArray("12 pt")) QTest::keyClick(window, ch);
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("12"), 10000);
+    QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     QCOMPARE(dispatched.size(), 3);
     QTRY_VERIFY(document->hasActiveFocus());
     click(editor->objectName());
@@ -12166,6 +12169,7 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(!popup->property("visible").toBool());
     QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontSize")->value, QString("13"), 10000);
+    QTRY_COMPARE(size->property("editText").toString(), QString("13 pt"));
     QCOMPARE(dispatched.size(), 4);
     QTRY_VERIFY(document->hasActiveFocus());
     for (int skin = 0; skin < 2; ++skin)
@@ -12173,7 +12177,9 @@ private slots:
         for (int dark = 0; dark < 2; ++dark) {
           configure(skin, density, dark, density == 2, density % 2 ? "zh" : "en");
           window->resize(density == 2 ? QSize(800, 800) : QSize(1280, 800));
-          QTRY_COMPARE(size->property("editText").toString(), QString("13"));
+          QTRY_COMPARE(size->property("editText").toString(),
+                       density % 2 ? QString::fromUtf8("13 磅")
+                                   : QString("13 pt"));
           QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Mono"));
           checkOfficialToolbarGroups();
           capture(QString("classic-fonts-skin-%1-density-%2-dark-%3").arg(skin).arg(density).arg(dark));

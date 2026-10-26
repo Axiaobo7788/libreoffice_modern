@@ -9,6 +9,11 @@ LmFontPicker {
     property bool inputError: false
     property bool tabTraversal: false
     property bool userEdited: false
+    // LibreOffice's FontSizeBox displays its POINT unit while dispatching the
+    // numeric FontHeight.Height value. Keep that presentation detail out of
+    // the typed command contract.
+    //: Unit suffix shown beside Writer font sizes; follows LibreOffice's point unit.
+    readonly property string pointUnit: qsTr("pt")
     signal completed()
     editable: true
     enabled: command.enabled
@@ -26,11 +31,20 @@ LmFontPicker {
         : command.indeterminate ? qsTr("Mixed or unavailable native selection value")
         : paragraphStyle ? qsTr("Native paragraph style; selected paragraphs may have different styles.")
         : !pointSize && documentSession.fontCatalogueError ? documentSession.fontCatalogueError : ""
+    function displayValue(value) {
+        const text = String(value)
+        return pointSize && text.length > 0 ? text + " " + pointUnit : text
+    }
+    function commandValue(value) {
+        const text = String(value).trim()
+        if (!pointSize || !text.endsWith(pointUnit)) return text
+        return text.slice(0, -pointUnit.length).trim()
+    }
     function restore() {
         if (!command) return
         inputError = false
         currentIndex = find(command.value)
-        editText = command.value
+        editText = displayValue(command.value)
         userEdited = false
         // Editable ComboBox keeps TextField's horizontal scroll position
         // across runtime retranslation. A long native value whose catalogue
@@ -46,7 +60,7 @@ LmFontPicker {
         // Editable ComboBox can emit activated during focus-out with Tab.
         // A native value restored by binding is not a user formatting edit.
         if (tabTraversal && !userEdited) { restore(); return }
-        if (commandRegistry.setValue(command.id, String(value))) {
+        if (commandRegistry.setValue(command.id, commandValue(value))) {
             inputError = false
             userEdited = false
             if (!tabTraversal) completed()
@@ -59,10 +73,19 @@ LmFontPicker {
     }
     Component.onCompleted: restore()
     onAccessibleLabelChanged: Qt.callLater(restore)
+    onPointUnitChanged: Qt.callLater(restore)
     onModelChanged: restore()
     onEnabledChanged: if (!enabled) { popup.close(); restore() }
     onAccepted: apply(editText)
     onActivated: apply(currentText)
+    delegate: ItemDelegate {
+        required property var modelData
+        width: root.width
+        implicitHeight: LmTheme.rowHeight
+        text: root.displayValue(modelData)
+        palette.text: LmTheme.text
+        background: Rectangle { color: parent.highlighted ? LmTheme.selected : LmTheme.surface }
+    }
     Connections {
         target: root.command
         function onStateChanged() {

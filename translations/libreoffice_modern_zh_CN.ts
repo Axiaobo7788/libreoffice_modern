@@ -1828,6 +1828,12 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmFontSelector</name>
     <message>
+        <location filename="../qml/components/LmFontSelector.qml" line="17"/>
+        <source>pt</source>
+        <extracomment>Unit suffix shown beside Writer font sizes; follows LibreOffice&apos;s point unit.</extracomment>
+        <translation>磅</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmFontSelector.qml" line="14"/>
         <source>Paragraph style</source>
         <translation>段落样式</translation>
