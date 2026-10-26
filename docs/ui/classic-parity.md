@@ -10,7 +10,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; View > Rulers > Rulers now hides/restores it and reclaims canvas height. Interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width and 130 logical-pixel ZoomSlider position; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
+| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -38,6 +38,16 @@ clean/dirty/feedback/save/reopen、readonly、mouse/keyboard/focus/Accessible、
 边界。native Fcitx **NOT RUN / HUMAN-GATED**；证据由 test-owned offscreen session 产生，没有观察
 宿主 bus/Fcitx 或活动窗口。完整状态栏、跨 toolkit pixel identity 与 Human/固定 Reviewer 主观验收继续
 **PARTIAL / REVIEW_PENDING**。
+
+### Status-bar flat action fidelity bounded increment（2026-10-27）
+
+source `cc5b04336fb41ee02705f5124a74b48f79537b3f` 依据同版本官方 normal-state 运行截图，移除
+LanguageStatus 与 Fit／minus／plus zoom 动作在 idle 状态下的持续圆角底板；已有 hover、pressed、focus、
+Accessible、typed language popup 和 viewport zoom 语义均保持。exact-source DPR1／DPR2 受影响工作流各
+**5/5 PASS**、各 11 captures、`qmlWarnings=[]`，Shared Core Smoke **11/11 PASS**。人工核看的 exact DPR2
+截图确认 idle 段已平面化且 label／slider／percentage 未裁剪；该结论不扩大为完整 statusbar 或跨 toolkit
+pixel parity。父 source `e9ffa4b` 的 strong gate 仍是本 Product Batch 的完整回归依据；固定 Reviewer 主观
+复核保持 **REVIEW_PENDING**。
 
 ### Native Page Style status bounded v1（2026-10-26）
 

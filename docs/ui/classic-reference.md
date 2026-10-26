@@ -9,7 +9,7 @@ The layout baseline is the official Writer Standard Toolbar (Classic) configurat
 | Formatting toolbar | [textobjectbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml) | 28 default visible command slots; font family/size and existing paragraph styles have native editable selectors; bounded paragraph-style Update/New use original entries; default bullets/numbering use native toggles; Strikethrough and Superscript/Subscript use native checked state; Clear Direct Formatting uses native availability; Edit/full manager remain unavailable |
 | Canvas | Native LOK tile API | Existing real Writer document view; Design Lab scenario 8 is explicitly a UI fixture |
 | Sidebar | [Sidebar.xcu](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu), `sfx/uiconfig/ui/deck.ui`, `svx/uiconfig/ui/sidebartextpanel.ui`, `svx/uiconfig/ui/sidebarparagraph.ui`, [swcont.hxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/inc/swcont.hxx), [StyleList.cxx](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/StyleList.cxx), [stylecontextmenu.ui](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/stylecontextmenu.ui) | Official collapsed rail/deck order and one expanded titlebar/close action; Styles uses the official six family identities with only the real paragraph family enabled; Properties exposes a bounded Character/Paragraph workflow from existing typed commands; Navigator has real physical-page/live-bookmark navigation and Comments has its official rail identity; unsupported content stays disabled; optional, collapsed by default; mobile drawer |
-| Status | [statusbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml) | Bottom status position; modified/saving/read-only/unknown, page/word/Page Style/language and viewport zoom live; native Page Style uses official order 4 and width 79, while the official 130 px ZoomSlider slot has minus/slider/plus/percentage; remaining official slots and the Zoom dialog are not all implemented |
+| Status | [statusbar.xml](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml) | Bottom status position; modified/saving/read-only/unknown, page/word/Page Style/language and viewport zoom live; native Page Style uses official order 4 and width 79, while the official 130 px ZoomSlider slot has minus/slider/plus/percentage; LanguageStatus and zoom end actions are flat while idle and retain interaction feedback; remaining official slots and the Zoom dialog are not all implemented |
 | Future Tabbed | [notebookbar.ui](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/notebookbar.ui) | Source reference only; no Ribbon implementation |
 | Labels and command properties | GenericCommands.xcu, WriterCommands.xcu | Official English labels; connected commands use the existing localized registry |
 | Shortcuts | [Accelerators.xcu](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Accelerators.xcu) | Pinned source retained by digest; implemented shortcuts remain the fourteen existing verified registry bindings |
@@ -56,6 +56,13 @@ Space and Return restore document focus after activation. Standard density uses 
 28 logical-pixel status strip and no longer reserves its leading width for the
 internal `Writer · live LOK` diagnostic text. This bounded parity does not claim
 the remaining official status controls or exact VCL pixel rendering.
+
+The same-machine official normal-state capture also shows LanguageStatus and the
+zoom end actions as flat status-bar segments rather than persistent rounded dialog
+buttons. Source `cc5b043` applies the existing Classic flat-idle contract to those
+already-live controls while retaining hover, press, keyboard focus, popup dispatch,
+zoom behavior and accessibility. It does not expand the language catalogue or add
+status-bar commands.
 
 The Page Style status item follows the official `statusbar.xml` order 4, width 79
 `.uno:PageStyleName` occurrence and displays only a bounded value observed from the
