@@ -114,6 +114,24 @@ Undo 后 statusbar 显示 `state unknown — save to confirm`，记录为 P2 保
 overflow popup 右上附近短暂残留的 `More commands` tooltip 记录为 P3；两项均不阻止当前 0→70 GUI
 工作流继续推进。
 
+### Classic holistic startup / formatting journey（2026-10-27）
+
+source-blind run `20261027-034625-006ae22a96` 从生产启动页连续完成 New、英文输入、字体、字号、
+Bold、Undo/Redo、Center 以及 Edit/Insert/Table 菜单浏览，随后在屏幕 `Insert Table...` 与 AT-SPI
+`Table` 的同一 row 上停止并封存报告。Developer 阶段确认菜单视觉与语义名称来自不同 label source；
+source `c97d421` 统一两者，并把 separator 从可操作语义中忽略。
+
+exact run `20261027-040826-a0038e9ed5` 使用同一 private KWin/EIS/Spectacle 通道，成功按
+`Insert Table...` 定位并完成 2×2 表格插入、三格文字输入、Save As、ODT 文件生成和 Close。独立
+ZIP/XML 检查为 1 table / 4 cells，正文包含受控输入；AT-SPI dump 的 mismatch 已消失，separator 的
+错误实现状态名称由 6 项降为 0。21 张生产 PNG、ODT、run manifest 与报告留在 ignored evidence；
+报告 SHA256 为 `2dd503182fa3ea52c23a2a60c3517783bb834cba254f8afb60aa5ee5c080bf7a`。
+
+本次 source 的 reopen/PDF 保持 **NOT RUN**：系统 Open dialog 属于独立辅助进程，driver 找到了屏幕和
+文件 row，但沿用了主应用的 window-decoration 坐标补偿，未完成激活。没有改用内部 open API、坐标猜测
+或 Tab 猜测制造通过；早期定位失败和后续 driver failure 全部保留。截图还显示 English application 与
+中文 system picker 混合语言，先作为 P2 candidate，待同机官方 Writer/private-session 对照确定 ownership。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |

@@ -25,9 +25,42 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic menubar content-driven collapse bounded increment
+## 最新产品 checkpoint — Classic 菜单语义与连续黑盒旅程
 
-最新验证应用 source：`d7465798f6d58ec28a95d9d27b4be6385cfbaced`。同机 Writer 25.8.3.2
+最新验证应用 source：`c97d42107334dfaf4029b8c83b3f794234ff0a2b`。一次 source-blind private
+KWin/Wayland 生产旅程发现：Table 菜单屏幕显示 `Insert Table...`，同一 showing/enabled AT-SPI row
+却名为 `Table`；六条 separator 还被暴露为空的 `— not implemented` 项。根因是菜单视觉文字使用
+Command Registry `displayLabel`，Accessible name 仅对白名单命令使用同一来源，其余退回官方结构数据中的
+短 Label。菜单 row 现在让可见文字与 Accessible name 共用 `displayLabel`，separator 标记为 ignored 且
+不再生成实现状态名称；命令顺序、enabled/checked、Registry、dispatch 和文档语义均未改变。
+
+exact-source `classicTableInsertionWorkflow` 在 DPR1 / DPR2 各 **3/3 PASS、14 captures、零 QML warning**，
+同时断言实际 QML Table row 的 `displayLabel == Accessible.name == command.label`；Shared Core Smoke
+**11/11 PASS**。修复后 production
+旅程从启动页依次完成 New、英文输入、Liberation Sans、16 pt、Bold、Undo/Redo、Center、Edit/Insert/Table
+菜单、2×2 表格插入与三格输入、Save As、ODT 生成及 Close。ODT 独立 ZIP/XML 检查为 1 table、4 cells，
+正文包含受控三格内容。相同 AT-SPI dump 中 `Insert Table...` 已一致，separator 的错误实现状态名称由
+6 项降为 0。exact run `.local/classic-holistic-journey-runs/20261027-040826-a0038e9ed5/` 封存
+21 张 private-display PNG、ODT 与 source-blind 报告；报告 SHA256
+`2dd503182fa3ea52c23a2a60c3517783bb834cba254f8afb60aa5ee5c080bf7a`。
+最新验证记录：`.local/human-ux-accessible-menu/checkpoint-c97d421/verification.json`（SHA256
+`26b4f00ea707e4f29439e1bdf355af5a5d71342f8f9df9c95067d470e672c4b4`）。
+
+reopen completion / PDF export 在本次新旅程中 **NOT RUN**：跨进程系统 Open dialog 的屏幕、文件行与
+私有 AT-SPI identity 均已观察，但 driver 错用了主应用 59 px decoration 补偿，未激活外部窗口；没有用
+内部 API 或猜测 Tab 顺序绕过。此前 UX-07/08 的独立 production journey 仍是历史 PASS，不能冒充本次
+source 的结果。所有 run 使用 test-owned bus/XDG/HOME/profile/KWin/EIS/Spectacle，不启动 Fcitx，不访问
+宿主窗口或 session bus；`HOST ZERO-INTERFERENCE` 仍不作侵入式声明。完整 CTest、native Fcitx 和固定
+Reviewer 本轮 **NOT RUN / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一
+READY 是对本次可见的 English application + 中文 system file-dialog 混合语言做同机官方 Writer
+25.8.3.2/private-session 对照，先确定 Qt portal/system-locale ownership 与官方行为，再决定是否存在可修复的
+Classic P2；同时把黑盒 external-dialog 点击改为窗口自有坐标，不把 driver failure 误报为产品 failure。
+
+## 上一产品 checkpoint — Classic menubar content-driven collapse bounded increment
+
+上一验证应用 source：`d7465798f6d58ec28a95d9d27b4be6385cfbaced`。同机 Writer 25.8.3.2
 reference 在 1280 physical px、`1.25` capture scale（1024 logical px）仍显示 File 到 Help 全部 11 项菜单；
 此前 production 用固定 `width < 1050` 过早替换为 `Menus`。Classic menubar 现在按当前 locale、字体、
 density 的真实 label advance、control padding、最小点击宽度与 Row spacing 计算所需宽度，只在内容实际
@@ -37,7 +70,7 @@ density 的真实 label advance、control padding、最小点击宽度与 Row sp
 exact-source DPR1 / DPR2 受影响 menubar 矩阵与相邻 toolbar overflow 各 **5/5 PASS、各 103 captures、
 `qmlWarnings=[]`**；Shared Core Smoke **11/11 PASS**。首次 exact DPR1 调用遗漏 `LM_TEST_DOCUMENT`，
 受控 fixture copy 在产品交互前失败；该日志与 launcher 安全清理结果保留，随后使用新建受控 fixture
-目录通过，没有覆盖失败证据。最新验证记录：
+目录通过，没有覆盖失败证据。上一验证记录：
 `.local/classic-menubar-allocation/checkpoint-d746579/verification.json`（SHA256
 `aa12fbe5e08ecfd1e5e5311da4e133e7945ec766c97b448a657dc6c37e636de6`）。完整 CTest 按 Feature budget
 **NOT RUN**；native Fcitx **NOT RUN / HUMAN-GATED**。所有 GUI run 使用 test-owned bus/XDG/HOME/profile，
@@ -47,11 +80,8 @@ private bus 上 Fcitx 不存在，未捕获宿主窗口；`HOST ZERO-INTERFERENC
 strong gate。完整菜单交互 parity、cross-toolkit pixel identity、六状态 fidelity 与 Human/固定 Reviewer
 主观验收继续 **PARTIAL / REVIEW_PENDING**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 本轮下一
-READY 不再拆另一个孤立控件尺寸，而是使用既有 test-owned 生产截图流程做 1024 logical px 的完整 Classic
-启动／普通格式化 journey，对照同机 reference 同时核查 menubar、两条 toolbar、ruler、默认折叠 Sidebar、
-canvas allocation 与 status bar；从这份 source-blind 用户面观察中选择一个 P0/P1 或最高价值 P2 可见断点。
-固定 Reviewer 的本 Product Batch 视觉复核为 **REVIEW_PENDING**；Reviewer 不可用不阻塞该本地 READY。
+该段声明的完整启动／普通格式化 journey 已由上方 `c97d421` checkpoint 执行；其最高价值 P2 菜单语义
+断点已闭合。不得再次把这份 journey 或同一 Accessible mismatch 当作未完成 READY。
 
 ## 上一产品 checkpoint — Classic Formatting selector allocation bounded increment
 

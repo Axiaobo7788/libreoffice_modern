@@ -3327,3 +3327,17 @@ Redo/重开保留，正文、anchor、embedded PNG bytes/pixels 不变。targete
 早期错点图片本体导致移动的 run `20261023-113225-d494a56e39` 继续保留，后续 PASS 不抹除
 这份发现性负证据。本 v1 不等于 crop、rotation、aspect-lock、keyboard resize、multi-selection、
 linked/protected image 或完整 image management；图片 Wrap false-negative warning 仍为 P2 / DEFERRED。
+
+### Production menu visible / accessible identity（2026-10-27）
+
+source `c97d421` 修正 private production black-box journey 发现的实际语义差异：Table 菜单第一行
+屏幕显示 `Insert Table...`，AT-SPI 却只暴露官方结构短 Label `Table`；separator 还被读成空的
+`— not implemented` 项。菜单 row 现在以屏幕 `displayLabel` 作为 Accessible name，未实现后缀仍只加在
+真实 command row；separator ignored 且 name 为空。命令顺序、Registry、state 与 dispatch 不变。
+
+exact-source Table QML workflow 在 DPR1 / DPR2 各 **3/3 PASS、14 captures、零 QML warning**；
+Shared Core Smoke **11/11 PASS**。修复前 run
+`20261027-034625-006ae22a96` 和修复后 exact run `20261027-040826-a0038e9ed5` 保留同一 Table
+菜单的 private PNG / AT-SPI dump；后者继续从真实生产 UI 完成 2×2 表格插入、编辑、Save As、ODT
+生成和 Close。该 source 的 reopen / PDF 因 external file-dialog driver 坐标边界 **NOT RUN**，不扩大为
+Writer 功能回归。完整菜单键盘/读屏验收与 Classic Human acceptance 仍 **PARTIAL / REVIEW_PENDING**。
