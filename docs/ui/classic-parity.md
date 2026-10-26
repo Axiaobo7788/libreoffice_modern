@@ -10,7 +10,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; View > Rulers > Rulers now hides/restores it and reclaims canvas height. Interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order, native Page Style order/width and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/Page Style/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; View > Status Bar hides/restores the actual region and reclaims canvas height. The non-mandatory Page Style slot is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
+| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width and 130 logical-pixel ZoomSlider position; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -19,6 +19,25 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Modified Status icon and official-height status bar bounded v1（2026-10-27）
+
+source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 按 Writer 25.8.3.2
+`statusbar.xml` order 0、mandatory、owner-draw、width 16 建立首个 Modified Status 槽位，并使用同版本
+Colibre light/dark 的 clean、modified、feedback 三种原始 SVG。状态只来自 `DocumentSession` 的
+dirty / dirty-unknown；点击、Space 或 Return 仅在现有 `file.save` Registry action 可用时调用同一 typed
+保存路径，保存后把焦点还给文档。modified→clean 的 feedback 采用下一个 Qt event-loop turn，不猜测
+VCL timer 时长。原内部 `Writer · live LOK` 文本退出正式状态栏首位，Standard 状态栏由约 56 px 收敛为
+28 logical px，官方 page/word/Page Style/language 槽位从左侧连续排列。
+
+exact-source registered CTest **34/35 suites**；唯一失败仍是早于本 Feature 的 Qt Quick Save As
+post-Ready picker。DPR1 Design Lab **195/196**；DPR2 首轮因手工调用漏传注册的 dictionary extension
+得到 **193/196**，补齐同一扩展后 Spelling/Thesaurus **4/4 PASS**，形成 qualified composite
+**195/196**；两种 DPR report 均 `qmlWarnings=[]`。Shared Core Smoke **11/11**。真实 UI 已覆盖
+clean/dirty/feedback/save/reopen、readonly、mouse/keyboard/focus/Accessible、light/dark 与 tablet/phone
+边界。native Fcitx **NOT RUN / HUMAN-GATED**；证据由 test-owned offscreen session 产生，没有观察
+宿主 bus/Fcitx 或活动窗口。完整状态栏、跨 toolkit pixel identity 与 Human/固定 Reviewer 主观验收继续
+**PARTIAL / REVIEW_PENDING**。
 
 ### Native Page Style status bounded v1（2026-10-26）
 

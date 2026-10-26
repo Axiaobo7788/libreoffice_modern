@@ -46,6 +46,17 @@ reference data remain unchanged; these actions do not dispatch guessed raw UNO.
 This bounded slice is session-local. Cross-restart persistence, the optional
 vertical ruler and scrollbar visibility commands remain unavailable.
 
+The first mandatory status-bar item follows the official order 0, owner-draw,
+16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre
+clean, modified and feedback assets for the active light or dark palette. The
+display state comes from the session's authoritative dirty/dirty-unknown state;
+activation is permitted only when the existing typed `file.save` action is
+enabled, so the icon does not introduce an alternate save implementation. Mouse,
+Space and Return restore document focus after activation. Standard density uses a
+28 logical-pixel status strip and no longer reserves its leading width for the
+internal `Writer · live LOK` diagnostic text. This bounded parity does not claim
+the remaining official status controls or exact VCL pixel rendering.
+
 The Page Style status item follows the official `statusbar.xml` order 4, width 79
 `.uno:PageStyleName` occurrence and displays only a bounded value observed from the
 current Writer document's native state callback. The application does not derive it

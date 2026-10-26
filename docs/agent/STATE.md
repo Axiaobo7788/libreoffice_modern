@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-26**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-27**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `b160faebdf98e2e7e9e979c5005b33bc383dc2be` |
+| origin/main | `d8ed8eeb759d2db5d8d2ddfaeec1f6a42ba488cf` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — native Page Style status bounded v1
+## 最新产品 checkpoint — Modified Status icon and official-height status bar bounded v1
 
-最新验证应用 source：`c7d188f3b35be8fb0d3c35e59a1f7d4761e949f0`；产品实现 source：
+最新验证应用 source：`e9ffa4bab3b3bf331988a97c5cb728a026384c10`。Writer 25.8.3.2 官方
+`statusbar.xml` order 0、mandatory、owner-draw、width 16 的 `.uno:ModifiedStatus` 现在是正式状态栏
+首项，使用匹配 Colibre light/dark 的 clean、modified、feedback 原始 SVG。它从现有
+`DocumentSession.dirty` / `dirtyStateUnknown` 取状态；mouse、Space、Return 仅在现有 `file.save`
+Registry action 可用时触发同一 typed 保存路径，保存后恢复文档焦点。正式状态栏不再用内部
+`Writer · live LOK` 状态占据整段左侧空间，Standard 高度收敛到 28 logical px，page/word/Page Style/
+language 与 zoom 保持可见顺序和响应式边界。
+
+exact-source registered CTest **34/35 suites**；唯一失败是未改动且已 PARKED/HUMAN 的 Qt Quick
+Save As post-Ready picker。DPR1 Design Lab **195/196**。DPR2 原始全序列因手工调用漏传 CTest 已注册
+的 dictionary extension 为 **193/196**；相同 exact source 补齐环境后 Spelling/Thesaurus **4/4 PASS**，
+形成 qualified composite **195/196**，唯一剩余同一 Save As fingerprint。两种 DPR report 均
+`qmlWarnings=[]`；Shared Core Smoke **11/11**。clean/dirty/feedback、真实 keyboard edit、mouse/keyboard
+save、save/reopen、readonly、focus、Accessible、light/dark 与 tablet/phone 均有实际 UI 证据。
+native Fcitx **NOT RUN / HUMAN-GATED**；所有运行都在 test-owned private bus/XDG/HOME/profile 的
+offscreen session，未观察宿主 bus/Fcitx 或活动窗口，`HOST ZERO-INTERFERENCE` 仍不扩大为 VERIFIED。
+
+最新验证记录：`.local/modified-status/checkpoint-e9ffa4b/verification.json`（SHA256
+`e7b18e68ece1e46f17c4517e68be7dac41bfa3467f0dbbbc61a928e6a9ebee4e`）。完整 statusbar、剩余官方
+slots、跨 toolkit pixel identity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一项
+GUI-first READY 是当前正式状态栏已经暴露的 LanguageStatus 交互外观：依据同版本官方运行证据，把持续
+圆角按钮收敛为 Classic 平面 status segment，同时保留现有真实 popup、native language state、keyboard、
+focus 与 Accessible 契约。不得借此扩充 locale catalogue 或扫描相邻 UNO/LOK 能力。
+
+## 上一产品 checkpoint — native Page Style status bounded v1
+
+上一验证应用 source：`c7d188f3b35be8fb0d3c35e59a1f7d4761e949f0`；产品实现 source：
 `5bf2ea261ac4e6627e6227decacf7813ad8dc353`。Writer 25.8.3.2 官方
 `statusbar.xml` order 4、width 79 的 `.uno:PageStyleName` 现在显示来自真实
 `LOK_CALLBACK_STATE_CHANGED` 的当前页面样式；初始受控文档值为 `Default Page Style`，并非
@@ -44,7 +72,7 @@ exact-source Logic **3/3 PASS**；DPR1 / DPR2 受影响与相邻路径各 **9/9 
 cleanup warning，不扩写为本功能回归。native Fcitx **NOT RUN**；GUI 证据来自 test-owned
 offscreen/private-KWin 会话，没有捕获或控制宿主窗口，也没有访问宿主 bus/Fcitx。
 
-最新验证记录：`.local/page-style-status/checkpoint-c7d188f/verification.json`（SHA256
+上一验证记录：`.local/page-style-status/checkpoint-c7d188f/verification.json`（SHA256
 `898bd380529c911032b2ca9bf57e060269cc7a63d16ad053f970d8f5e4d1604c`）。Page Style mutation、
 Page Style dialog、orientation 与不同 page-style 间的 caret transition 没有因此实现；它们继续按既有
 native contract **PARKED / NOT RUN**。完整 status bar 与 Human/固定 Reviewer 视觉验收继续
