@@ -5,6 +5,8 @@ import importlib.util
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 
 SCRIPT = Path(__file__).with_name("compare-classic-captures.py")
 SPEC = importlib.util.spec_from_file_location("classic_compare", SCRIPT)
@@ -36,6 +38,26 @@ class ClassicCaptureScaleTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(ValueError, "explicit positive number"):
                     COMPARE.capture_scale(provenance, "reference")
+
+    def test_page_detection_rejects_narrowed_ruler_boundary(self):
+        image = Image.new("RGB", (300, 220), (238, 241, 245))
+        pixels = image.load()
+
+        # A Sidebar-narrowed ruler creates a bounded horizontal candidate, but
+        # the area below it remains the same canvas color on both sides.
+        for x in range(30, 271):
+            pixels[x, 110] = (200, 200, 200)
+
+        # The later page edge has a white surface below its bounded top edge
+        # and the darker canvas remains visible outside the page.
+        for x in range(60, 240):
+            for y in range(151, 220):
+                pixels[x, y] = (255, 255, 255)
+        for x in range(60, 240):
+            pixels[x, 150] = (200, 200, 200)
+
+        self.assertEqual(COMPARE.detect_page_top(image),
+                         {"x": 60, "y": 149, "width": 180})
 
 
 if __name__ == "__main__":

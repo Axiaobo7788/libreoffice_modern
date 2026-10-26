@@ -47,6 +47,36 @@ def longest_run(bits: list[bool]) -> tuple[int, int, int]:
     return best_start, best_end, best_length
 
 
+def page_surface_separation(image: Image.Image, left: int, right: int,
+                            y: int) -> float:
+    """Measure the light page interior against the surrounding canvas.
+
+    Toolbar and ruler separators can have the same bounded horizontal length
+    as a page edge once a Sidebar rail narrows the canvas.  A real page edge
+    additionally has a light interior below it and a darker canvas outside.
+    """
+
+    width, height = image.size
+    pixels = image.load()
+    sample_y = min(height - 1, y + 4)
+    length = right - left + 1
+    inset = max(1, length // 4)
+    inside = range(left + inset, right - inset + 1)
+    outside = list(range(0, max(1, left // 2)))
+    outside += list(range(min(width, right + max(1, (width - right) // 2)),
+                          width))
+
+    def mean(indices: object) -> tuple[float, float, float]:
+        values = list(indices)
+        return tuple(sum(pixels[x, sample_y][channel] for x in values) /
+                     len(values) for channel in range(3))
+
+    inside_mean = mean(inside)
+    outside_mean = mean(outside)
+    return max(abs(inside_mean[channel] - outside_mean[channel])
+               for channel in range(3))
+
+
 def detect_page_top(image: Image.Image) -> dict[str, int]:
     """Locate the controlled Writer page's long horizontal top edge.
 
@@ -67,7 +97,8 @@ def detect_page_top(image: Image.Image) -> dict[str, int]:
         ]
         left, right, length = longest_run(edge)
         if (width * 0.50 <= length <= width * 0.90
-                and left >= width * 0.05 and right <= width * 0.95):
+                and left >= width * 0.05 and right <= width * 0.95
+                and page_surface_separation(rgb, left, right, y) >= 10):
             return {"x": left, "y": y, "width": length}
     raise ValueError("controlled Writer page top edge was not found")
 
