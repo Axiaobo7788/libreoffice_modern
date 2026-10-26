@@ -2428,9 +2428,15 @@ private slots:
     auto *font = findItem("classic-reference-.uno:CharFontName", format);
     auto *size = findItem("classic-reference-.uno:FontHeight", format);
     QVERIFY(style && font && size);
+    QCOMPARE(chrome->property("paragraphStyleSelectorWidth").toInt(), 194);
+    QCOMPARE(chrome->property("fontFamilySelectorWidth").toInt(), 214);
+    QCOMPARE(chrome->property("fontSizeSelectorWidth").toInt(), 89);
     QCOMPARE(style->height(), 30.0);
     QCOMPARE(font->height(), 30.0);
     QCOMPARE(size->height(), 30.0);
+    QCOMPARE(style->width(), 194.0);
+    QCOMPARE(font->width(), 214.0);
+    QCOMPARE(size->width(), 89.0);
 
     const auto owned = temporary.path() + "/compact toolbar geometry.odt";
     const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
@@ -2448,6 +2454,21 @@ private slots:
     QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
     capture("classic-compact-toolbar-geometry");
+    // The official reference was captured at 1280 physical px on a 1.25
+    // output (1024 logical px). At that comparable allocation all three
+    // selectors remain directly usable while later commands use overflow.
+    window->resize(1024, 800);
+    QTRY_VERIFY(style->isVisible() && font->isVisible() && size->isVisible());
+    for (auto *selector : {style, font, size}) {
+      const auto left = selector->mapToItem(format, QPointF()).x();
+      const auto right = selector->mapToItem(
+          format, QPointF(selector->width(), 0)).x();
+      QVERIFY(left >= 0.0);
+      QVERIFY(right <= format->width());
+    }
+    auto *overflow = findItem("classicFormatOverflow");
+    QVERIFY(overflow && overflow->isVisible());
+    capture("classic-selector-allocation-1024");
     checkLabels(window->contentItem());
     session->close(true);
     QTRY_VERIFY(!session->ready());
@@ -3086,6 +3107,7 @@ private slots:
                "Toolbar overflow must use compact menu chrome");
       QVERIFY2(popup->property("height").toReal() < 300.0,
                "Toolbar overflow must size to its command rows");
+      QVERIFY(popup->property("height").toReal() <= 288.0);
       auto *header = findItem("classicMenuHeader");
       auto *footer = findItem("classicMenuFooter");
       QVERIFY(header && footer);
@@ -3105,6 +3127,23 @@ private slots:
         actual.append(entry.value("uno").toString());
       }
       QCOMPARE(actual, expected);
+      auto *menuList = findItem("classicMenuEntries");
+      QVERIFY(menuList);
+      const auto contentHeight = menuList->property("contentHeight").toReal();
+      if (contentHeight > menuList->height()) {
+        // A wider official selector allocation moves more tail commands into
+        // overflow. The compact popup must scroll without dropping them.
+        menuList->setProperty("contentY", contentHeight - menuList->height());
+        QTest::qWait(1);
+        const auto lastName = "classic-menu-entry-" + expected.constLast();
+        auto *last = findItem(lastName, menuList);
+        QVERIFY(last && last->isVisible());
+        const auto top = last->mapToItem(menuList, QPointF()).y();
+        const auto bottom =
+            last->mapToItem(menuList, QPointF(0, last->height())).y();
+        QVERIFY(top >= -1.0 && bottom <= menuList->height() + 1.0);
+        menuList->setProperty("contentY", 0.0);
+      }
       if (buttonName == "classicFormatOverflow") {
         const QHash<QString, QString> contextualNames = {
             {"classic-menu-entry-writer.indentIncrease", "Increase Indent"},

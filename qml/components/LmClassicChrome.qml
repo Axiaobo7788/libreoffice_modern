@@ -64,6 +64,15 @@ Rectangle {
     // and Touch retain their independent density spacing.
     readonly property int bandPadding: LmTheme.density === 0 ? 2 : 8
     readonly property int bandHeight: LmTheme.controlHeight + bandPadding
+    // Writer 25.8.3.2 preserves distinct traditional widths for the style and
+    // font-name boxes (21 and 23 character requests). The same-machine GTK3
+    // reference, normalized from its 1.25 capture scale, also gives the size
+    // box enough room for the localized point suffix. These are Classic
+    // toolbar allocations only; Sidebar selectors keep their own layout.
+    readonly property int paragraphStyleSelectorWidth: 194
+    readonly property int fontFamilySelectorWidth: 214
+    readonly property int fontSizeSelectorWidth: 89
+    readonly property int toolbarOverflowMenuMaximumHeight: 288
     implicitHeight: 3 * bandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
@@ -490,7 +499,9 @@ Rectangle {
                                         paragraphStyle: entry.uno === ".uno:StyleApply"
                                         command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
                                         objectName: "classic-reference-" + entry.uno
-                                        width: pointSize ? 64 : 172
+                                        width: paragraphStyle ? root.paragraphStyleSelectorWidth
+                                            : pointSize ? root.fontSizeSelectorWidth
+                                            : root.fontFamilySelectorWidth
                                         height: LmTheme.controlHeight
                                         onCompleted: root.formattingCompleted()
                                     }
@@ -591,7 +602,8 @@ Rectangle {
         width: Math.min(toolbarOverflowPresentation ? 280 : 370,
                         parent.width - 24)
         height: Math.min(toolbarOverflowPresentation
-                         ? root.toolbarOverflowMenuHeight(root.currentItems)
+                         ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
+                                    root.toolbarOverflowMenuMaximumHeight)
                          : root.currentMenuIsRecent
                          ? root.recentDocumentMenuHeight(root.currentItems)
                          : root.classicMenuHeight(root.currentItems),
