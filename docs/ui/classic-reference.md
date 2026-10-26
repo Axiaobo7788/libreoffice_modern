@@ -26,6 +26,13 @@ the native catalogue or point presets. See the current
 [typed font contract](../runtime-contract.md#writer-font-dispatch-and-selection-state) and
 [coverage](command-coverage.csv); the older preflight below remains historical evidence.
 
+Writer 25.8.3.2's `FontSizeBox` uses `FieldUnit::POINT` and formats both the editor and list entries with
+the localized point-unit suffix, while `SvxFontSizeBox_Base` dispatches the numeric
+`FontHeight.Height:float`. Source `9c1a980` mirrors that boundary: Classic shows `12 pt` in English and
+`12 磅` in Simplified Chinese, but the existing Registry/native state remains the bare value `12`.
+Mixed and unavailable state remains empty/`—`; the font catalogue and preset list never manufacture a
+current selection value.
+
 The top menu order is File, Edit, View, Insert, Format, Styles, Table, Form, Tools, Window, Help. Narrow screens provide that same hierarchy from a single Menus entry. Toolbars keep command order and expose clipped non-separator commands through a fixed-end, anchor-aligned popup sized to its actual rows; they do not show a product horizontal scrollbar or the larger reference-menu title/footer chrome. Skin and density can change without changing the layout data. Normal Classic Writer no longer displays application branding, prototype document tabs or lab navigation above the document; those development controls remain available only in the explicit `--design-lab` shell and are not claimed as official Writer elements.
 
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
@@ -88,6 +95,12 @@ padding. Source `62ff958` keeps the existing 30 logical-pixel Compact action/sel
 32 logical-pixel bands for the menubar, Standard toolbar and Formatting toolbar. Standard and Touch
 density spacing remain independent. This is a bounded structure/allocation correction, not a claim of
 cross-toolkit pixel identity or complete control-state parity.
+The reference font-size selector displays `12 pt`. Pinned 25.8.3.2
+[`FontSizeBox`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svtools/source/control/ctrlbox.cxx)
+formats its `FieldUnit::POINT` value with the localized unit, while
+[`SvxFontSizeBox_Base`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/tbxctrls/tbunocontroller.cxx)
+continues to dispatch the numeric height. Source `9c1a980` follows that presentation/command split for
+the toolbar and Properties Sidebar; it does not change native selection authority or UNO parameters.
 The pinned Writer configuration defaults are `ShowRulers=true`, `HorizontalRuler=true` and
 `VerticalRuler=false` in `officecfg/registry/schema/org/openoffice/Office/Writer.xcs`; the controlled
 reference screenshot likewise has no vertical ruler. A valid LOK vertical-ruler callback therefore

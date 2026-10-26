@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `fbee39d98c5b995ba5e80f7bd3e9494cb2be8fb6` |
+| origin/main | `a93e58f5a501f77beb8b7d13fcc301d8e0d20fe0` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,40 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Compact toolbar geometry bounded increment
+## 最新产品 checkpoint — Classic font-size point-unit fidelity bounded increment
 
-最新验证应用 source：`62ff9587b8dd13b595c4465de161fe6353f67a79`。同机 Writer
+最新验证应用 source：`9c1a980b6bac2d36ccd63b9bef18163a6920213e`。固定 Writer 25.8.3.2
+`FontSizeBox` 使用 `FieldUnit::POINT`，以本地化 point 单位格式化编辑框和 popup 可见值；
+`SvxFontSizeBox_Base` 仍把纯数值作为 `FontHeight.Height:float` 分发。Classic Formatting toolbar 与
+Properties Sidebar 现在显示 `12 pt`（`zh_CN` 为 `12 磅`），popup 预设同样带单位；QML 在调用现有
+typed Registry 前只剥离自己生成的本地化显示后缀。native state、mixed/unavailable、readonly、参数范围、
+dirty、Undo/Redo 与保存契约均保持纯数值和原有 authority，不把单位文本写入 UNO 参数。
+
+exact-source 受影响真实 Writer UI 路径 DPR1 / DPR2 各 **6/6 PASS、各 30 captures、
+`qmlWarnings=[]`**，覆盖 toolbar、
+Sidebar、mixed CJK selection、普通输入、带单位输入、Escape、popup、运行时 en/zh 切换、focus、Accessible、
+Undo/Redo、save/reopen 与 readonly。Shared Core Smoke **11/11 PASS**；translation release 生成 981 个完整
+翻译且无 unfinished，source privacy/i18n guard 通过。代表截图：
+`.local/classic-font-unit/exact-9c1a980/evidence/classic-fonts-uniform.png`、
+`classic-fonts-popup.png`、`classic-properties-sidebar-touch-zh.png`。首次运行遗漏 `LM_LO_RUNTIME`，两个
+document-ready 失败后由 SIGINT 终止；该 INFRA-invalid 日志与 owned-resource cleanup 结果保留，未冒充产品
+回归或 PASS。最新验证记录：`.local/classic-font-unit/checkpoint-9c1a980/verification.json`（SHA256
+`11f610e2c46e84312738ce603433646c09ab610a11d478e8061af6225040db93`）。native Fcitx **NOT RUN /
+HUMAN-GATED**；所有 GUI 验证使用 test-owned bus/XDG/HOME/profile，Fcitx 未出现，未捕获宿主窗口。
+
+父应用 source `e9ffa4bab3b3bf331988a97c5cb728a026384c10` 仍拥有当前 Classic structure Product Batch 的
+registered strong gate；本切片未重复完整 CTest。完整 Formatting toolbar、cross-toolkit pixel identity、
+六状态 fidelity 与 Human/固定 Reviewer 主观验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一项
+GUI-first READY 是核实 Formatting 三个 selector 的官方 25.8.3.2 width request 与 scale-normalized allocation；
+当前 production 的 style/font/size 控件仍明显窄于同机 reference。只有官方 UI/source 与窄屏 overflow
+证据共同支持时才调整，不通过扩大控件隐藏常用尾部命令；若 contract 不足则 PARKED 并重新盘点其它正式
+可见差距。
+
+## 上一产品 checkpoint — Classic Compact toolbar geometry bounded increment
+
+上一验证应用 source：`62ff9587b8dd13b595c4465de161fe6353f67a79`。同机 Writer
 25.8.3.2 reference 与 production 截图确认：Compact Classic 的 menubar、Standard 和 Formatting 三条
 band 不应继续复用 dialog-style 的 8 px 纵向 padding。Compact 现在保留每个控件原有 30 logical px
 点击目标，把三条 band 从 38 收敛为 32 logical px，总 chrome 从 114 收敛为 96；Standard 与 Touch
@@ -39,7 +70,7 @@ Shared Core Smoke **11/11 PASS**。代表截图使用能提供真实 initial nat
 实际显示 `Default Paragraph Style`、`Liberation Serif`、`12`；这不会掩盖另一类文档已登记的 inherited-font
 bootstrap 缺口，也没有从 catalogue 伪造 selection。两次不稳定 QQuick 内部 child-coordinate 断言失败均
 保留，最终回归验证稳定的 chrome/canvas/ruler 几何、30 px target containment、separator、overflow 和
-96 组 Classic 结构矩阵。最新验证记录：`.local/classic-toolbar-geometry/checkpoint-62ff958/verification.json`
+96 组 Classic 结构矩阵。上一验证记录：`.local/classic-toolbar-geometry/checkpoint-62ff958/verification.json`
 （SHA256 `25076f4b20f414e6a611781930b66040c0fe5d1219a0afdf2288a00df3891a05`）。native Fcitx
 **NOT RUN / HUMAN-GATED**；所有 GUI 运行使用 test-owned private bus/XDG/HOME/profile，没有观察宿主
 bus/Fcitx 或活动窗口。
@@ -48,10 +79,7 @@ bus/Fcitx 或活动窗口。
 registered strong gate；完整 cross-toolkit pixel identity、六状态 toolbar fidelity 与 Human/固定 Reviewer
 主观验收继续 **PARTIAL / REVIEW_PENDING**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一项
-GUI-first READY 先核实最常用 Formatting size selector 的可见单位差距：官方 reference 显示 `12 pt`，当前
-production 显示 native 数值 `12`。只有在官方 controller/source 与 typed edit contract 证明 suffix 不会污染
-dispatch、mixed/readonly/focus/A11y 时才做有界修复；证据不足则 PARKED 并重新盘点其它正式可见差距。
+该段的后继 READY 已由上方 font-size point-unit checkpoint 闭合；不得再次把它作为未完成任务。
 
 ## 上一产品 checkpoint — Classic status-bar action fidelity bounded increment
 
