@@ -19,6 +19,10 @@ Rectangle {
     property var afterMenuClose: null
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
+    property bool statusBarToggleAvailable: true
+    property bool statusBarVisible: true
+    property bool rulerToggleAvailable: true
+    property bool rulerVisible: true
     property bool viewportZoomAvailable: false
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
@@ -49,6 +53,8 @@ Rectangle {
     signal sidebarRequested()
     signal stylesRequested()
     signal navigatorRequested()
+    signal statusBarVisibilityRequested()
+    signal rulerVisibilityRequested()
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
     signal formattingCompleted()
@@ -302,12 +308,14 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
+        if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
+        if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
         if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width")
             return viewportZoomAvailable
         return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
@@ -352,6 +360,16 @@ Rectangle {
                     return
                 if (pageWidth) root.viewportPageWidthRequested()
                 else root.viewportZoomRequested(zoom)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler") {
+            returnToDocument = documentSession.ready
+            const statusBar = entry.uno === ".uno:StatusBarVisible"
+            afterMenuClose = function() {
+                if (statusBar) root.statusBarVisibilityRequested()
+                else root.rulerVisibilityRequested()
             }
             referenceMenu.close()
             return
@@ -634,12 +652,15 @@ Rectangle {
                     readonly property string accessibleLabel: commandAccessibleLabel
                         ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
+                        : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
+                        : modelData.uno === ".uno:Ruler" ? root.rulerVisible
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
                         : modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
                         : command ? command.checked : false
                     Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
+                        : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler" ? true
                         : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"

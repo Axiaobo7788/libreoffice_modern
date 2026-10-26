@@ -1843,6 +1843,155 @@ private slots:
                  ->text(QAccessible::Name),
              QString::fromUtf8("适合页宽"));
   }
+  void classicViewVisibilityWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("classicStatusBarVisible", true);
+    window->setProperty("classicHorizontalRulerVisible", true);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/View controls owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(popup, "close");
+      window->setProperty("classicStatusBarVisible", true);
+      window->setProperty("classicHorizontalRulerVisible", true);
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *chrome = findItem("classicChrome");
+    auto *statusBar = findItem("statusBar");
+    auto *ruler = findItem("classicHorizontalRuler");
+    auto *canvas = findItem("documentCanvas");
+    QVERIFY(document && popup && chrome && statusBar && ruler && canvas);
+    document->forceActiveFocus();
+    QTRY_VERIFY(statusBar->isVisible() && ruler->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    const auto initialCanvasHeight = canvas->height();
+    const auto initialDocumentHeight = document->height();
+    capture("classic-view-controls-default");
+
+    auto selectCurrentEntry = [&](const QString &uno, QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value("uno").toString() == uno)
+          index = i;
+      QVERIFY2(index >= 0, qPrintable("missing Classic menu entry " + uno));
+      list->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(
+          list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
+      QTRY_VERIFY((entry = list->property("currentItem")
+                              .value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + uno &&
+                  entry->isVisible());
+    };
+    auto openViewEntry = [&](const QString &uno, QQuickItem *&entry) {
+      pressRenderedButton(findItem("classic-menu-2"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      selectCurrentEntry(uno, entry);
+    };
+    auto openRulerEntry = [&](QQuickItem *&entry) {
+      QQuickItem *submenu = nullptr;
+      openViewEntry(QStringLiteral(".uno:RulerMenu"), submenu);
+      QVERIFY(submenu && submenu->isEnabled());
+      pressRenderedButton(submenu);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Rulers"));
+      selectCurrentEntry(QStringLiteral(".uno:Ruler"), entry);
+    };
+    auto verifyViewEntry = [&](QQuickItem *entry, const QString &name,
+                               bool checked) {
+      QVERIFY(entry && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), name);
+      QVERIFY(accessible->state().checkable);
+      QCOMPARE(accessible->state().checked, checked);
+      QVERIFY(!accessible->state().disabled);
+    };
+
+    QQuickItem *statusEntry = nullptr;
+    openViewEntry(QStringLiteral(".uno:StatusBarVisible"), statusEntry);
+    verifyViewEntry(statusEntry, QString("Status Bar"), true);
+    capture("classic-view-statusbar-menu");
+    pressRenderedButton(statusEntry);
+    QTRY_VERIFY(!statusBar->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(canvas->height() > initialCanvasHeight);
+    const auto statusHiddenDocumentHeight = document->height();
+
+    QQuickItem *rulerEntry = nullptr;
+    openRulerEntry(rulerEntry);
+    verifyViewEntry(rulerEntry, QString("Rulers"), true);
+    capture("classic-view-rulers-menu");
+    pressRenderedButton(rulerEntry);
+    QTRY_VERIFY(!ruler->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(document->height() > statusHiddenDocumentHeight);
+    capture("classic-view-controls-hidden");
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openViewEntry(QStringLiteral(".uno:StatusBarVisible"), statusEntry);
+    verifyViewEntry(statusEntry, QString("Status Bar"), false);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(statusBar->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openRulerEntry(rulerEntry);
+    verifyViewEntry(rulerEntry, QString("Rulers"), false);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(ruler->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(std::abs(canvas->height() - initialCanvasHeight) < 0.5);
+    QTRY_VERIFY(std::abs(document->height() - initialDocumentHeight) < 0.5);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    session->close(true);
+    const auto readonlySource =
+        temporary.path() + "/View controls readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonlySource));
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openViewEntry(QStringLiteral(".uno:StatusBarVisible"), statusEntry);
+    verifyViewEntry(statusEntry, QString("Status Bar"), true);
+    pressRenderedButton(statusEntry);
+    QTRY_VERIFY(!statusBar->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+  }
   void classicStatusBarUsesNativeDocumentState() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

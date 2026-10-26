@@ -17,6 +17,8 @@ LmApplicationWindow {
     // starts with the official menubar/toolbars directly at the top.
     property bool developmentToolsVisible: false
     property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
+    property bool classicStatusBarVisible: true
+    property bool classicHorizontalRulerVisible: true
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
     readonly property bool phone: width < 600
@@ -1376,6 +1378,10 @@ LmApplicationWindow {
             recentDocuments: recentDocumentsModel
             sidebarAvailable: !root.phone && !root.tablet
             sidebarVisible: root.inspectorOpen && sidebarAvailable
+            statusBarToggleAvailable: true
+            statusBarVisible: root.classicStatusBarVisible
+            rulerToggleAvailable: !root.phone && !root.tablet
+            rulerVisible: root.classicHorizontalRulerVisible
             viewportZoomAvailable: documentSession.ready
             viewportZoom: document.zoom
             onNewDocumentRequested: root.requestNewDocument()
@@ -1396,6 +1402,8 @@ LmApplicationWindow {
                 desktopSidebar.deck = 3
                 root.inspectorOpen = true
             }
+            onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
+            onRulerVisibilityRequested: root.classicHorizontalRulerVisible = !root.classicHorizontalRulerVisible
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportPageWidthRequested: document.zoomToPageWidth()
             onFormattingCompleted: document.forceActiveFocus()
@@ -1432,6 +1440,7 @@ LmApplicationWindow {
                     LmClassicHorizontalRuler {
                         Layout.fillWidth: true
                         visible: root.layoutMode === 0 && !root.phone && !root.tablet
+                                 && root.classicHorizontalRulerVisible
                         documentView: document
                         session: documentSession
                     }
@@ -1491,6 +1500,7 @@ LmApplicationWindow {
         }
         LmStatusBar {
             objectName: "statusBar"
+            visible: root.classicStatusBarVisible
             Layout.fillWidth: true; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.dirty ? qsTr("Unsaved changes") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? qsTr("Writer · live LOK") : qsTr("Foundation validation")
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
