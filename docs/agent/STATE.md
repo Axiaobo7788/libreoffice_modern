@@ -25,9 +25,38 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic 菜单语义与连续黑盒旅程
+## 最新产品 checkpoint — Classic 1024 logical px desktop surface
 
-最新验证应用 source：`c97d42107334dfaf4029b8c83b3f794234ff0a2b`。一次 source-blind private
+最新验证应用 source：`ec49dac112b8191fd211ebf1419ba2589bf548c1`。同机 Writer 25.8.3.2
+reference 在 1280 physical px、1.25 output scale 下等价于 1024 logical px，仍显示 horizontal ruler、
+collapsed Sidebar icon strip 与完整 desktop canvas。此前 production 把 `600 <= width < 1050` 一律视为
+tablet，导致同一 1024 allocation 同时隐藏 ruler 和 Sidebar rail。Classic 现在使用独立、证据限定的
+`width >= 1024` desktop-surface 边界；Modern / MD3 的原 tablet breakpoint 不变。collapsed rail 占用真实
+60 logical px，Styles 可由 mouse / keyboard 在该宽度展开真实 deck，画布按 `1024 -> 964 -> 704`
+收敛；800 与 390 窄屏仍不显示 desktop rail / ruler，未通过修改 Writer zoom 伪造几何一致。
+
+exact-source `classicCollapsedSidebarRail + classicCompactToolbarGeometry` 在 DPR1 / DPR2 各
+**4/4 PASS、9 captures、`qmlWarnings=[]`**；Shared Core Smoke **11/11 PASS**。DPR1 截图
+`classic-selector-allocation-1024.png` 已人工检查，确认真实文档、ruler ticks、Sidebar official-order icons
+及缩窄页面同时可见；DPR2 同路径通过。ignored evidence 位于
+`.local/classic-sidebar-reference-width/exact-ec49dac-*`。最新验证记录：
+`.local/classic-sidebar-reference-width/checkpoint-ec49dac/verification.json`（SHA256
+`9cbe480c014fd7c9fb5ff2c96d372e474ca0d87a3f4b781382472aebb3d26ff4`）。完整 CTest、native Fcitx、宿主桌面捕获与固定
+Reviewer 本 checkpoint **NOT RUN / REVIEW_PENDING**。
+
+本次 source-blind continuous journey 的 external Open dialog driver 已做两次有根据的私有修复尝试：
+去除外部进程错误的 59 px decoration offset 后，KDE picker 仍未向 private AT-SPI 暴露可定位的
+Open button；同机官方 LibreOfficeDev GTK3 reference 在 private KWin/Wayland 下又于窗口出现前
+`Failed to open display`。两条路径保留为 **PARKED / INFRA**，没有回退到宿主显示、坐标猜测或 Tab 顺序。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一
+machine-actionable READY 是基于同一 scale-normalized reference 核实 official page top `131.2` logical px
+与当前约 `150` logical px 的 canvas vertical allocation 差距，先分离 ruler、viewport padding 和 page
+placement 再决定最小修复；不得通过 Writer zoom 或文档内容变化伪造一致。
+
+## 上一产品 checkpoint — Classic 菜单语义与连续黑盒旅程
+
+上一验证应用 source：`c97d42107334dfaf4029b8c83b3f794234ff0a2b`。一次 source-blind private
 KWin/Wayland 生产旅程发现：Table 菜单屏幕显示 `Insert Table...`，同一 showing/enabled AT-SPI row
 却名为 `Table`；六条 separator 还被暴露为空的 `— not implemented` 项。根因是菜单视觉文字使用
 Command Registry `displayLabel`，Accessible name 仅对白名单命令使用同一来源，其余退回官方结构数据中的
@@ -43,7 +72,7 @@ exact-source `classicTableInsertionWorkflow` 在 DPR1 / DPR2 各 **3/3 PASS、14
 6 项降为 0。exact run `.local/classic-holistic-journey-runs/20261027-040826-a0038e9ed5/` 封存
 21 张 private-display PNG、ODT 与 source-blind 报告；报告 SHA256
 `2dd503182fa3ea52c23a2a60c3517783bb834cba254f8afb60aa5ee5c080bf7a`。
-最新验证记录：`.local/human-ux-accessible-menu/checkpoint-c97d421/verification.json`（SHA256
+上一验证记录：`.local/human-ux-accessible-menu/checkpoint-c97d421/verification.json`（SHA256
 `26b4f00ea707e4f29439e1bdf355af5a5d71342f8f9df9c95067d470e672c4b4`）。
 
 reopen completion / PDF export 在本次新旅程中 **NOT RUN**：跨进程系统 Open dialog 的屏幕、文件行与
@@ -53,10 +82,8 @@ source 的结果。所有 run 使用 test-owned bus/XDG/HOME/profile/KWin/EIS/Sp
 宿主窗口或 session bus；`HOST ZERO-INTERFERENCE` 仍不作侵入式声明。完整 CTest、native Fcitx 和固定
 Reviewer 本轮 **NOT RUN / REVIEW_PENDING**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 下一
-READY 是对本次可见的 English application + 中文 system file-dialog 混合语言做同机官方 Writer
-25.8.3.2/private-session 对照，先确定 Qt portal/system-locale ownership 与官方行为，再决定是否存在可修复的
-Classic P2；同时把黑盒 external-dialog 点击改为窗口自有坐标，不把 driver failure 误报为产品 failure。
+该段原定的同机 system-dialog 对照与 driver 修复已由上方 checkpoint 执行并进入 `PARKED / INFRA`；
+不得再次把它们当作无需新证据即可重复尝试的 READY。
 
 ## 上一产品 checkpoint — Classic menubar content-driven collapse bounded increment
 

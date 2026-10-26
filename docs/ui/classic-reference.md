@@ -145,6 +145,14 @@ Modern is centered, which is evidence for the official collapsed Sidebar strip/c
 not for changing document zoom. Raw pixel difference remains diagnostic because VCL/GTK and Qt
 Quick rasterize differently and the two captures represent different logical viewport sizes.
 
+Source `ec49dac` closes the resulting bounded breakpoint mismatch: the reference's 1280 physical px
+at scale 1.25 is 1024 logical px, where Writer still exposes the horizontal ruler and collapsed
+Sidebar strip. Classic therefore keeps its desktop surface at `width >= 1024`; the experimental
+Modern/MD3 tablet breakpoint remains independent. The exact-source screenshot shows a real document,
+ruler ticks and the 60 logical-pixel rail together, and opening Styles consumes the existing 260 px
+deck without changing document zoom. This is structural evidence, not a claim of complete Sidebar or
+cross-toolkit pixel parity.
+
 The comparison tool now fails closed unless sanitized provenance supplies an explicit positive
 `captureScale` for both images. Its manifest retains raw captured geometry and separately reports
 scale-normalized logical geometry, viewport, and page-center offset. Historical bundle hashes and

@@ -3341,3 +3341,18 @@ Shared Core Smoke **11/11 PASS**。修复前 run
 菜单的 private PNG / AT-SPI dump；后者继续从真实生产 UI 完成 2×2 表格插入、编辑、Save As、ODT
 生成和 Close。该 source 的 reopen / PDF 因 external file-dialog driver 坐标边界 **NOT RUN**，不扩大为
 Writer 功能回归。完整菜单键盘/读屏验收与 Classic Human acceptance 仍 **PARTIAL / REVIEW_PENDING**。
+
+### 1024 logical px Classic desktop surface（2026-10-27）
+
+同机官方 reference 的 1280 physical capture 来自 1.25 output scale，即 1024 logical px；该 allocation
+仍显示 horizontal ruler、collapsed Sidebar icon strip 与完整 desktop canvas。此前 production 的通用
+`tablet < 1050` 判断同时隐藏 ruler 与 rail，造成可直接观察的结构差距。source `ec49dac` 为 Classic
+建立独立的 `width >= 1024` desktop-surface 边界；Modern / MD3 保留既有 tablet 行为。1024 下 rail
+占用 60 px、collapsed canvas/ruler 为 964 px，Styles 展开后 canvas 为 704 px；800 下两项仍隐藏。
+命令顺序、Registry、native state、Writer zoom 与文档语义不变。
+
+exact-source DPR1 / DPR2 的 `classicCollapsedSidebarRail + classicCompactToolbarGeometry` 各
+**4/4 PASS、9 captures、`qmlWarnings=[]`**，Shared Core Smoke **11/11 PASS**。DPR1 的真实文档截图
+已人工确认 ruler ticks、official-order rail icons、页面与窄化画布同时存在；完整 CTest、native Fcitx、
+宿主桌面与 Reviewer **NOT RUN / REVIEW_PENDING**。external picker driver 两次 bounded 修复和官方
+GTK3 private-Wayland reference 均受明确 INFRA 阻塞，不得用宿主 display、坐标或 Tab 顺序绕过。
