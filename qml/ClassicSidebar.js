@@ -63,3 +63,41 @@ var decks = [
     "icon": "sidebar-finddeck"
   }
 ];
+var styleFamilies = [
+  {
+    "id": "Paragraph",
+    "title": "Paragraph Styles",
+    "familyId": 2,
+    "icon": "style-family-paragraph"
+  },
+  {
+    "id": "Character",
+    "title": "Character Styles",
+    "familyId": 1,
+    "icon": "style-family-character"
+  },
+  {
+    "id": "Frame",
+    "title": "Frame Styles",
+    "familyId": 3,
+    "icon": "style-family-frame"
+  },
+  {
+    "id": "Page",
+    "title": "Page Styles",
+    "familyId": 4,
+    "icon": "style-family-page"
+  },
+  {
+    "id": "List",
+    "title": "List Styles",
+    "familyId": 5,
+    "icon": "style-family-list"
+  },
+  {
+    "id": "Table",
+    "title": "Table Styles",
+    "familyId": 6,
+    "icon": "style-family-table"
+  }
+];

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../ClassicSidebar.js" as SidebarData
 Rectangle {
     id: root
     objectName: "classicSidebar"
@@ -25,6 +26,20 @@ Rectangle {
         case 3: return qsTranslate("LibreOfficeSidebar", "Navigator")
         case 4: return qsTranslate("LibreOfficeSidebar", "Comments")
         case 5: return qsTranslate("LibreOfficeSidebar", "Manage Changes")
+        }
+        return ""
+    }
+
+    // LibreOffice Writer style-family names. The model identities and family
+    // IDs remain machine values; only these visible labels are translated.
+    function styleFamilyTitle(identifier) {
+        switch (identifier) {
+        case "Paragraph": return qsTr("Paragraph Styles")
+        case "Character": return qsTr("Character Styles")
+        case "Frame": return qsTr("Frame Styles")
+        case "Page": return qsTr("Page Styles")
+        case "List": return qsTr("List Styles")
+        case "Table": return qsTr("Table Styles")
         }
         return ""
     }
@@ -89,18 +104,27 @@ Rectangle {
             spacing: 4
             RowLayout {
                 Layout.fillWidth: true; spacing: 2
-                LmButton {
-                    objectName: "classicStylesParagraphFamily"
-                    text: "¶"; checked: true
-                    Accessible.name: qsTr("Paragraph Styles")
-                    ToolTip.visible: hovered; ToolTip.text: Accessible.name
-                }
                 Repeater {
-                    model: [qsTr("Character Styles"), qsTr("Frame Styles"), qsTr("Page Styles"), qsTr("List Styles"), qsTr("Table Styles")]
+                    model: SidebarData.styleFamilies
                     delegate: LmButton {
-                        required property string modelData
-                        text: "·"; enabled: false
-                        Accessible.name: qsTr("%1 — not implemented").arg(modelData)
+                        required property var modelData
+                        readonly property bool implemented: modelData.id === "Paragraph"
+                        readonly property string iconSource: icon.source.toString()
+                        objectName: "classicStylesFamily-" + modelData.id
+                        flatWhenIdle: true
+                        checkable: true
+                        checked: implemented
+                        enabled: implemented
+                        icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
+                                                    + (LmTheme.effectiveDark ? "dark/" : "light/")
+                                                    + modelData.icon + ".svg")
+                        icon.width: LmTheme.iconSize
+                        icon.height: LmTheme.iconSize
+                        Accessible.name: implemented
+                            ? root.styleFamilyTitle(modelData.id)
+                            : qsTr("%1 — not implemented").arg(root.styleFamilyTitle(modelData.id))
+                        Accessible.checkable: true
+                        Accessible.checked: checked
                         ToolTip.visible: hovered; ToolTip.text: Accessible.name
                     }
                 }

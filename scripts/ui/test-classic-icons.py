@@ -58,7 +58,7 @@ class IconTests(unittest.TestCase):
         self.assertEqual(manifest['logicalIconSize'], 18)
         self.assertEqual(len(manifest['icons']), 22)
         sidebar_text = (ROOT / 'qml/ClassicSidebar.js').read_text()
-        decks = json.loads(re.search(r'var decks = (\[.*\]);',
+        decks = json.loads(re.search(r'var decks = (\[.*?\]);',
                                      sidebar_text, re.S)[1])
         self.assertEqual(
             [deck['id'] for deck in decks],
@@ -74,6 +74,32 @@ class IconTests(unittest.TestCase):
             self.assertTrue(path.is_relative_to(ROOT))
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                              expected_hash)
+
+        family_manifest = json.loads(
+            (ROOT / 'docs/ui/classic-style-family-icon-sources.json').read_text())
+        self.assertEqual(family_manifest['tag'], icons.TAG)
+        self.assertEqual(family_manifest['runtimeBuild'], icons.BUILD)
+        self.assertEqual(family_manifest['logicalIconSize'], 16)
+        self.assertEqual(len(family_manifest['icons']), 12)
+        families = json.loads(re.search(r'var styleFamilies = (\[.*\]);',
+                                        sidebar_text, re.S)[1])
+        self.assertEqual([family['id'] for family in families],
+                         [family[0] for family in icons.STYLE_FAMILIES])
+        self.assertEqual([family['familyId'] for family in families],
+                         [family[2] for family in icons.STYLE_FAMILIES])
+        self.assertEqual(
+            {(entry['id'], entry['mode'])
+             for entry in family_manifest['icons']},
+            {(family[0], mode) for family in icons.STYLE_FAMILIES
+             for mode in ('light', 'dark')})
+        for entry in family_manifest['icons']:
+            path = (ROOT / entry['asset']).resolve()
+            self.assertTrue(path.is_relative_to(ROOT))
+            expected = next(family['icon'] for family in families
+                            if family['id'] == entry['id'])
+            self.assertEqual(path.name, expected + '.svg')
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             entry['sha256'])
 
     def test_missing_pack_member_writes_nothing(self):
         # A valid build identity is insufficient if even the last icon is absent.

@@ -761,7 +761,41 @@ private slots:
              QString::fromUtf8("关闭侧边栏面板"));
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(title->property("text").toString(), QString("Styles"));
+    const QStringList familyIds{"Paragraph", "Character", "Frame",
+                                "Page", "List", "Table"};
+    const QStringList familyNames{"Paragraph Styles", "Character Styles",
+                                  "Frame Styles", "Page Styles",
+                                  "List Styles", "Table Styles"};
+    QList<QQuickItem *> familyButtons;
+    qreal previousFamilyX = -1;
+    for (int index = 0; index < familyIds.size(); ++index) {
+      auto *button = findItem("classicStylesFamily-" + familyIds[index]);
+      QVERIFY(button && button->isVisible());
+      familyButtons.append(button);
+      const auto x = button->mapToScene(QPointF()).x();
+      QVERIFY(x > previousFamilyX);
+      previousFamilyX = x;
+      QCOMPARE(button->isEnabled(), index == 0);
+      QCOMPARE(button->property("checked").toBool(), index == 0);
+      QVERIFY(button->property("iconSource").toString()
+                  .endsWith("/light/style-family-" +
+                            familyIds[index].toLower() + ".svg"));
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->state().disabled, index != 0);
+      QCOMPARE(accessible->state().checked, index == 0);
+      QCOMPARE(accessible->text(QAccessible::Name),
+               index == 0 ? familyNames[index]
+                          : familyNames[index] + " — not implemented");
+    }
+    QCOMPARE(findItem("classicStylesParagraphFamily"), nullptr);
     capture("classic-sidebar-styles-open");
+
+    configure(0, 0, true, false, "en");
+    QTRY_VERIFY(familyButtons[0]->property("iconSource").toString()
+                    .endsWith("/dark/style-family-paragraph.svg"));
+    capture("classic-sidebar-styles-open-dark");
+    configure(0, 0, false, false, "en");
 
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
