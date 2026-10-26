@@ -2459,6 +2459,15 @@ private slots:
     // selectors remain directly usable while later commands use overflow.
     window->resize(1024, 800);
     QTRY_VERIFY(style->isVisible() && font->isVisible() && size->isVisible());
+    QTRY_VERIFY(!chrome->property("narrow").toBool());
+    QVERIFY(chrome->property("fullMenuRequiredWidth").toInt() <= 1024);
+    for (int index = 0; index < 11; ++index) {
+      auto *menu = findItem(QString("classic-menu-%1").arg(index));
+      QVERIFY(menu && menu->isVisible());
+      QVERIFY(!menu->property("labelClipped").toBool());
+    }
+    auto *collapsedMenu = findItem("classicCollapsedMenu");
+    QVERIFY(collapsedMenu && !collapsedMenu->isVisible());
     for (auto *selector : {style, font, size}) {
       const auto left = selector->mapToItem(format, QPointF()).x();
       const auto right = selector->mapToItem(
@@ -2498,10 +2507,11 @@ private slots:
               configure(skin, density, dark, false, language);
               window->resize(size);
               QTest::qWait(15);
+              auto *menubar = findItem("classicMenubar");
               auto *standard = findItem("classicStandardToolbar");
               auto *format = findItem("classicFormatToolbar");
               auto *canvas = window->findChild<QQuickItem *>("fixtureCanvas");
-              QVERIFY(standard && format && canvas);
+              QVERIFY(menubar && standard && format && canvas);
               QVERIFY(standard->isVisible() && format->isVisible());
               QVERIFY(format->mapToScene(QPointF()).y() >=
                       standard->mapToScene(QPointF()).y() + standard->height());
@@ -2532,8 +2542,21 @@ private slots:
               QVERIFY(footer->mapToItem(canvas, QPointF(0, footer->height()))
                           .y() <= canvas->height());
               flick->setProperty("contentY", 0.);
-              QCOMPARE(chrome->property("narrow").toBool(),
-                       size.width() < 1050);
+              const bool narrow = chrome->property("narrow").toBool();
+              const int required =
+                  chrome->property("fullMenuRequiredWidth").toInt();
+              QCOMPARE(narrow, size.width() < required);
+              auto *collapsedMenu = findItem("classicCollapsedMenu");
+              QVERIFY(collapsedMenu && collapsedMenu->isVisible() == narrow);
+              if (!narrow) {
+                auto *lastMenu = findItem("classic-menu-10");
+                QVERIFY(lastMenu && lastMenu->isVisible());
+                QVERIFY(!lastMenu->property("labelClipped").toBool());
+                QVERIFY(lastMenu->mapToItem(
+                                     menubar,
+                                     QPointF(lastMenu->width(), 0)).x()
+                        <= menubar->width());
+              }
               checkLabels(window->contentItem());
               checkStandardIcons();
               checkFormattingIcons();

@@ -8,7 +8,6 @@ import "../ClassicAnchorPopup.js" as AnchorPopup
 Rectangle {
     id: root
     objectName: "classicChrome"
-    property bool narrow: width < 1050
     property var menus: Official.data.menu
     required property var recentDocuments
     property var currentItems: []
@@ -44,6 +43,20 @@ Rectangle {
         qsTranslate("LibreOfficeClassicMenus", "Window"),
         qsTranslate("LibreOfficeClassicMenus", "Help")
     ]
+    FontMetrics {
+        id: classicMenuFontMetrics
+        font.pixelSize: LmTheme.bodySize
+    }
+    function fullMenuWidth() {
+        let result = Math.max(0, menuNames.length - 1) * 2 // Row spacing.
+        for (const label of menuNames)
+            result += Math.max(Math.ceil(classicMenuFontMetrics.advanceWidth(label)
+                                         + 2 * LmTheme.controlPadding),
+                               LmTheme.controlHeight)
+        return result
+    }
+    readonly property int fullMenuRequiredWidth: Math.ceil(fullMenuWidth())
+    property bool narrow: width < fullMenuRequiredWidth
     signal newDocumentRequested()
     signal openRequested()
     signal recentDocumentRequested(url target)
