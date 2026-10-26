@@ -830,6 +830,36 @@ private slots:
     QTRY_COMPARE(title->property("text").toString(), QString("Properties"));
     QTRY_COMPARE(titleBar->mapToScene(QPointF()).y(),
                  sidebar->mapToScene(QPointF()).y());
+    const QStringList propertyItems{
+        "classicSidebarFontFamily", "classicSidebarFontSize",
+        "classicSidebar-writer.bold",
+        "classicSidebar-writer.italic", "classicSidebar-writer.underline",
+        "classicSidebar-writer.strikeout",
+        "classicSidebar-writer.alignLeft", "classicSidebar-writer.alignCenter",
+        "classicSidebar-writer.alignRight", "classicSidebar-writer.alignJustify",
+        "classicSidebar-writer.bullets", "classicSidebar-writer.numbering"};
+    for (const auto &name : propertyItems) {
+      auto *item = findItem(name);
+      QVERIFY2(item && item->isVisible(), qPrintable(name));
+      QVERIFY2(!item->isEnabled(), qPrintable(name));
+      auto *accessible = QAccessible::queryAccessibleInterface(item);
+      QVERIFY2(accessible && !accessible->text(QAccessible::Name).isEmpty(),
+               qPrintable(name));
+      QVERIFY2(accessible->state().disabled, qPrintable(name));
+    }
+    for (const auto &headerName : {"classicSidebarCharacterHeader",
+                                   "classicSidebarParagraphHeader"}) {
+      auto *header = findItem(headerName);
+      QVERIFY(header && header->isVisible());
+      auto *accessible = QAccessible::queryAccessibleInterface(header);
+      QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    }
+    QCOMPARE(findItem("classicSidebarCharacterHeader")
+                 ->property("title").toString(), QString("Character"));
+    QCOMPARE(findItem("classicSidebarParagraphHeader")
+                 ->property("title").toString(), QString("Paragraph"));
+    QCOMPARE(findItem("classicSidebar-writer.bold")
+                 ->property("text").toString(), QString());
     capture("classic-sidebar-properties-open");
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
@@ -837,6 +867,184 @@ private slots:
 
     window->resize(800, 800);
     QTRY_VERIFY(!rail->isVisible());
+  }
+  void classicPropertiesSidebarWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/Properties Sidebar UI.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("blank validation.odt"), owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-properties-sidebar-failure");
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *properties = findItem("classicSidebarRail-PropertyDeck");
+    QVERIFY(document && properties && properties->isEnabled());
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    for (char ch : QByteArray("Sidebar formatting"))
+      QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.fontName")->stateObserved &&
+                commands->get("writer.fontSize")->stateObserved);
+
+    pressRenderedButton(properties);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *family = findItem("classicSidebarFontFamily");
+    auto *size = findItem("classicSidebarFontSize");
+    auto *bold = findItem("classicSidebar-writer.bold");
+    auto *center = findItem("classicSidebar-writer.alignCenter");
+    auto *bullets = findItem("classicSidebar-writer.bullets");
+    QVERIFY(family && size && bold && center && bullets);
+    QTRY_VERIFY(family->isVisible() && family->isEnabled() &&
+                size->isVisible() && size->isEnabled() &&
+                bold->isVisible() && bold->isEnabled() &&
+                center->isVisible() && center->isEnabled() &&
+                bullets->isVisible() && bullets->isEnabled());
+    QTRY_COMPARE(size->property("editText").toString(), QString("12"));
+    auto *boldAccessible = QAccessible::queryAccessibleInterface(bold);
+    auto *familyAccessible = QAccessible::queryAccessibleInterface(family);
+    auto *sizeAccessible = QAccessible::queryAccessibleInterface(size);
+    QVERIFY(boldAccessible && familyAccessible && sizeAccessible);
+    QCOMPARE(boldAccessible->text(QAccessible::Name), QString("Bold"));
+    QCOMPARE(familyAccessible->text(QAccessible::Name), QString("Font family"));
+    QCOMPARE(sizeAccessible->text(QAccessible::Name), QString("Font size"));
+    QVERIFY(boldAccessible->state().checkable &&
+            !boldAccessible->state().checked);
+    capture("classic-properties-sidebar-ready");
+
+    auto *sidebar = findItem("classicSidebar");
+    auto *characterHeader = findItem("classicSidebarCharacterHeader");
+    auto *paragraphHeader = findItem("classicSidebarParagraphHeader");
+    QVERIFY(sidebar && characterHeader && paragraphHeader);
+    const auto assertInsideSidebar = [&](QQuickItem *item) {
+      QVERIFY(item->mapToScene(QPointF()).x() >=
+              sidebar->mapToScene(QPointF()).x());
+      QVERIFY(item->mapToScene(QPointF(item->width(), 0)).x() <=
+              sidebar->mapToScene(QPointF(sidebar->width(), 0)).x());
+      QVERIFY(item->mapToScene(QPointF()).y() >=
+              characterHeader->mapToScene(QPointF()).y());
+    };
+    const QList<QQuickItem *> responsiveItems{
+        family, size, bold, center, bullets,
+        findItem("classicSidebar-writer.italic"),
+        findItem("classicSidebar-writer.underline"),
+        findItem("classicSidebar-writer.strikeout"),
+        findItem("classicSidebar-writer.alignLeft"),
+        findItem("classicSidebar-writer.alignRight"),
+        findItem("classicSidebar-writer.alignJustify"),
+        findItem("classicSidebar-writer.numbering")};
+    QVERIFY(std::all_of(responsiveItems.cbegin(), responsiveItems.cend(),
+                        [](QQuickItem *item) { return item != nullptr; }));
+    for (int skin = 0; skin < 2; ++skin) {
+      for (int density = 0; density < 3; ++density) {
+        for (bool dark : {false, true}) {
+          configure(skin, density, dark, false, "en");
+          QTest::qWait(10);
+          for (auto *item : responsiveItems) {
+            QVERIFY(item->isVisible());
+            assertInsideSidebar(item);
+          }
+          QVERIFY(characterHeader->isVisible() && paragraphHeader->isVisible());
+          QVERIFY(findItem("classicSidebar-writer.bold")
+                      ->property("iconSource").toString()
+                      .endsWith(dark ? "/dark/bold.svg"
+                                     : "/light/bold.svg"));
+        }
+      }
+    }
+    configure(0, 0, true, false, "en");
+    capture("classic-properties-sidebar-dark");
+    configure(0, 2, false, false, "zh");
+    QTRY_COMPARE(characterHeader->property("title").toString(),
+                 QString::fromUtf8("字符"));
+    QTRY_COMPARE(paragraphHeader->property("title").toString(),
+                 QString::fromUtf8("段落"));
+    capture("classic-properties-sidebar-touch-zh");
+    configure(0, 0, false, false, "en");
+    QTRY_COMPARE(characterHeader->property("title").toString(),
+                 QString("Character"));
+
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    pressRenderedButton(bold);
+    QTRY_COMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.bold"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    center->forceActiveFocus();
+    QTRY_VERIFY(center->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE(dispatched.size(), 2);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.alignCenter"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignCenter")->checked,
+                             10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    auto *sizeEditor =
+        findItem("classicSidebar-fontSelectorEditor-writer.fontSize");
+    QVERIFY(sizeEditor);
+    click("classicSidebar-fontSelectorEditor-writer.fontSize");
+    QTRY_VERIFY(sizeEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (char ch : QByteArray("18.5"))
+      QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(dispatched.size(), 3);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.fontSize"));
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-properties-sidebar-formatted");
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+    QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QVERIFY(!session->dirty());
+    capture("classic-properties-sidebar-reopened");
+
+    session->close(true);
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly formatting.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    for (auto *item : {family, size, bold, center, bullets}) {
+      QTRY_VERIFY(!item->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(accessible && accessible->state().disabled);
+    }
+    const auto dispatchCount = dispatched.size();
+    pressRenderedButton(bold);
+    auto *boldActions = boldAccessible->actionInterface();
+    QVERIFY(boldActions);
+    boldActions->doAction(
+        QAccessibleActionInterface::pressAction());
+    QCOMPARE(dispatched.size(), dispatchCount);
+    QVERIFY(!session->dirty());
+    capture("classic-properties-sidebar-readonly");
   }
   void classicStylesMenuEntry_data() {
     QTest::addColumn<bool>("keyboard");

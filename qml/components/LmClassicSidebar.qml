@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../ClassicSidebar.js" as SidebarData
+import "../ClassicIcons.js" as Icons
 Rectangle {
     id: root
     objectName: "classicSidebar"
@@ -15,6 +16,7 @@ Rectangle {
     signal paragraphStyleApplicationRequested(string styleName)
     signal paragraphStyleCreationRequested()
     signal paragraphStyleDeletionRequested(string styleName)
+    signal formattingCompleted()
     color: LmTheme.surface; border.color: LmTheme.border
 
     // LibreOffice 25.8.3.2 Sidebar.xcu deck titles. The numeric values are
@@ -42,6 +44,54 @@ Rectangle {
         case "Table": return qsTr("Table Styles")
         }
         return ""
+    }
+
+    component PropertySectionHeader: Rectangle {
+        required property string title
+        Layout.fillWidth: true
+        implicitHeight: 28
+        color: LmTheme.elevated
+        border.color: LmTheme.border
+        Accessible.name: title
+        Accessible.role: Accessible.StaticText
+        Text {
+            anchors.fill: parent
+            anchors.leftMargin: LmTheme.spacing
+            anchors.rightMargin: LmTheme.spacing
+            text: parent.title
+            color: LmTheme.text
+            font.pixelSize: LmTheme.smallSize
+            font.bold: true
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+    }
+
+    component PropertyCommandButton: LmButton {
+        required property string commandId
+        required property string uno
+        readonly property QtObject command: commandRegistry.get(commandId)
+        readonly property string iconSource: icon.source.toString()
+        objectName: "classicSidebar-" + commandId
+        Layout.preferredWidth: LmTheme.controlHeight
+        flatWhenIdle: true
+        checkable: command.checkable
+        checked: command.checked
+        enabled: command.enabled
+        icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
+                                    + (LmTheme.effectiveDark ? "dark/" : "light/")
+                                    + Icons.formatting[uno] + ".svg")
+        icon.width: LmTheme.iconSize
+        icon.height: LmTheme.iconSize
+        Accessible.name: qsTranslate("CommandLabels", command.label)
+        Accessible.checkable: command.checkable
+        Accessible.checked: checked
+        ToolTip.visible: hovered
+        ToolTip.text: Accessible.name
+        onClicked: {
+            if (commandRegistry.trigger(commandId))
+                root.formattingCompleted()
+        }
     }
 
     ColumnLayout {
@@ -89,14 +139,69 @@ Rectangle {
             Layout.fillHeight: true
             Layout.margins: 12
             spacing: LmTheme.spacing
-        RowLayout {
+        ColumnLayout {
             visible: root.deck === 0
-            LmButton { text: "B"; enabled: commandRegistry.get("writer.bold").enabled; checked: commandRegistry.get("writer.bold").checked; onClicked: commandRegistry.trigger("writer.bold"); Accessible.name: qsTr("Bold · live") }
-            LmButton { text: "I"; enabled: commandRegistry.get("writer.italic").enabled; checked: commandRegistry.get("writer.italic").checked; onClicked: commandRegistry.trigger("writer.italic"); Accessible.name: qsTr("Italic · live") }
-        }
-        Item {
-            visible: root.deck === 0
-            Layout.fillHeight: visible
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 4
+            PropertySectionHeader {
+                objectName: "classicSidebarCharacterHeader"
+                //: LibreOffice-originated Sidebar panel title; temporary
+                //: compatibility translation pending upstream-localized metadata.
+                title: qsTranslate("LibreOfficeSidebar", "Character")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                LmFontSelector {
+                    objectName: "classicSidebarFontFamily"
+                    objectNamePrefix: "classicSidebar-"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 100
+                    command: commandRegistry.get("writer.fontName")
+                    onCompleted: root.formattingCompleted()
+                }
+                LmFontSelector {
+                    objectName: "classicSidebarFontSize"
+                    objectNamePrefix: "classicSidebar-"
+                    Layout.minimumWidth: 64
+                    Layout.preferredWidth: 68
+                    Layout.maximumWidth: 76
+                    pointSize: true
+                    command: commandRegistry.get("writer.fontSize")
+                    onCompleted: root.formattingCompleted()
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                PropertyCommandButton { commandId: "writer.bold"; uno: ".uno:Bold" }
+                PropertyCommandButton { commandId: "writer.italic"; uno: ".uno:Italic" }
+                PropertyCommandButton { commandId: "writer.underline"; uno: ".uno:Underline" }
+                PropertyCommandButton { commandId: "writer.strikeout"; uno: ".uno:Strikeout" }
+                Item { Layout.fillWidth: true }
+            }
+            PropertySectionHeader {
+                objectName: "classicSidebarParagraphHeader"
+                title: qsTranslate("LibreOfficeSidebar", "Paragraph")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                PropertyCommandButton { commandId: "writer.alignLeft"; uno: ".uno:LeftPara" }
+                PropertyCommandButton { commandId: "writer.alignCenter"; uno: ".uno:CenterPara" }
+                PropertyCommandButton { commandId: "writer.alignRight"; uno: ".uno:RightPara" }
+                PropertyCommandButton { commandId: "writer.alignJustify"; uno: ".uno:JustifyPara" }
+                Item { Layout.fillWidth: true }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                PropertyCommandButton { commandId: "writer.bullets"; uno: ".uno:DefaultBullet" }
+                PropertyCommandButton { commandId: "writer.numbering"; uno: ".uno:DefaultNumbering" }
+                Item { Layout.fillWidth: true }
+            }
+            Item { Layout.fillHeight: true }
         }
         ColumnLayout {
             visible: root.deck === 1

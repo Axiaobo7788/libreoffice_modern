@@ -3,6 +3,7 @@ import QtQuick.Controls
 LmFontPicker {
     id: root
     required property QtObject command
+    property string objectNamePrefix: ""
     property bool pointSize: false
     property bool paragraphStyle: false
     property bool inputError: false
@@ -60,7 +61,7 @@ LmFontPicker {
     }
     contentItem: TextField {
         id: editor
-        objectName: "fontSelectorEditor-" + root.command.id
+        objectName: root.objectNamePrefix + "fontSelectorEditor-" + root.command.id
         text: root.editText
         font: root.font
         color: root.enabled ? LmTheme.text : LmTheme.muted

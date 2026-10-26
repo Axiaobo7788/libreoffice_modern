@@ -1106,6 +1106,17 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeSidebar</name>
     <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="151"/>
+        <source>Character</source>
+        <extracomment>LibreOffice-originated Sidebar panel title; temporary compatibility translation pending upstream-localized metadata.</extracomment>
+        <translation>字符</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="186"/>
+        <source>Paragraph</source>
+        <translation>段落</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicSidebarRail.qml" line="20"/>
         <source>Sidebar</source>
         <translation>侧边栏</translation>
