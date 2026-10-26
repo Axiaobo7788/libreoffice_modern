@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `c946e9c90e751474d3e8a41e9361e4dc46a263ce` |
+| origin/main | `53b84710fa3301a3feb29da3beb7b2ae0c9b2f75` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,44 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic viewport zoom bounded v1
+## 最新产品 checkpoint — Classic View 可见性控制 bounded v1
 
-最新验证应用 source：`52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea`。原 `View > Zoom` 现在以
+最新验证应用 source：`f3f22a4a5fca780639baf43b0734a553cfeebc23`；产品实现 source：
+`40921b5d545d1e904b43cc41ddb2466c64dd3885`。Writer 25.8.3.2 官方菜单中的
+`View > Status Bar`（`.uno:StatusBarVisible`）和 `View > Rulers > Rulers`（`.uno:Ruler`）
+现在连接到实际 Classic shell 的应用级 view state，而不是 raw UNO 或 UI fixture。mouse / keyboard
+均可切换；菜单 checked 与 Accessible checkable/checked 状态同步；动作后恢复文档焦点。隐藏
+status bar 或 horizontal ruler 会把实际高度归还给 document/canvas。readonly 允许使用；document
+dirty、Undo/Redo history、command registry identity、官方菜单顺序和源数据均不改变。
+
+exact-source affected/adjacent targeted **10/10 PASS**、DPR2 **5/5 PASS**、Shared Core Smoke
+**11/11 PASS**，均为 `qmlWarnings=[]`。registered non-native-Fcitx gate 保留 **34/35 suites PASS**：
+唯一 suite failure 是 Design Lab；其中新 View workflow 已通过，首轮另暴露并修正了 1440×900 下
+Table 菜单本来可完整容纳却被测试强制要求 overflow 的 stale geometry assumption。修正后完整
+Design Lab 单序列为 **193/196**；已登记的 Qt Quick Save As post-Ready picker failure 继续保留，另两项
+spelling/thesaurus failure 来自该手工调用漏传 CTest 注册的 dictionary extension。使用相同 exact source
+补齐注册环境后 spelling/thesaurus **4/4 PASS**。因此当前为 qualified composite evidence：除已知
+Save As 外，所有 Design Lab case 都有 exact-source PASS；不把单次完整序列误报为全绿。native Fcitx
+**NOT RUN**；所有 GUI 证据来自 test-owned offscreen bus/XDG/HOME/profile，没有观察或控制宿主活动
+窗口，也没有访问宿主 bus/Fcitx。
+
+代表截图与报告位于 `.local/classic-view-controls/exact-f3f22a4-targeted/`、
+`exact-f3f22a4-dpr2/`、`exact-f3f22a4-core-smoke/`、`exact-f3f22a4-designlab/` 和
+`exact-f3f22a4-dictionaries/`。最新验证记录：
+`.local/classic-view-controls/checkpoint-f3f22a4/verification.json`（SHA256
+`7b03b0d342ce183005a08fe440a2f70f131e7c95e46d69718b6445a012f53363`）。
+
+view state 尚未跨应用重启持久化；vertical ruler、scrollbar toggles、完整 View/statusbar、六状态
+视觉 fidelity 与 Human/固定 Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。当前用户正在使用
+宿主桌面，Reviewer 浏览器操作不在本 checkpoint 执行。**当前 Active Milestone：Classic UI structure
+and visual fidelity（PARTIAL / REVIEW_PENDING）。** 连续 View 局部切片已经达到边际收益下降；下一轮
+按 GUI-first 重新盘点常用途径。当前最高候选是已在 File/Standard 表面可见但 disabled 的 Print 入口，
+只允许先做 bounded product-surface/official-runtime preflight；若找不到安全、可验证且不会 stall 的
+Qt/LOKit contract，立即 PARKED 并返回其它可见 Classic queue，不横向扫描 UNO/LOK 能力。
+
+## 上一产品 checkpoint — Classic viewport zoom bounded v1
+
+该 checkpoint 验证应用 source：`52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea`。原 `View > Zoom` 现在以
 Writer 25.8.3.2 `menubar.xml` 的原始位置和顺序提供 50% / 75% / 100% / 150% /
 200% 以及 Page Width；状态栏依据同版本 `statusbar.xml` 的 130 logical px
 `.uno:ZoomSlider` 槽位提供 minus / slider / plus / percentage。这些是应用拥有的
@@ -45,7 +80,7 @@ Save As post-Ready `selectedFile` fingerprint，Design Lab 为 **194/195**。Wri
 rendering、runtime/helper、table/image 和 accessibility 相关套件均通过。native Fcitx **NOT RUN**；
 所有 GUI 证据使用 test-owned offscreen bus/XDG/HOME/profile，没有捕获或控制宿主活动
 窗口，也没有访问宿主 bus/Fcitx。
-最新验证记录：`.local/classic-viewport-zoom/checkpoint-52daa51/verification.json`（SHA256
+该 checkpoint 记录：`.local/classic-viewport-zoom/checkpoint-52daa51/verification.json`（SHA256
 `59a20b7e57469765b3d30b4978aa383fd4fed3c1dcaf04f97e42001a0d234450`）。
 
 Entire Page、Optimal View 和官方 Zoom dialog 继续 disabled / not implemented；status percentage

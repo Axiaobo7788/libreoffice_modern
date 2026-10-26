@@ -8,9 +8,9 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, density, split arrows and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; default bullets/numbering and Clear Direct Formatting; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
-| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
+| Rulers | Horizontal Classic structure consumes public native ruler geometry and existing authoritative canvas geometry; inch ticks are visible in production screenshots | Read-only horizontal v1 is runtime/visual verified; View > Rulers > Rulers now hides/restores it and reclaims canvas height. Interactive tabs/indents/margins remain pending. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; ViewLayout and remaining slots are incomplete |
+| Status | Official bottom order and 130 logical-pixel ZoomSlider position | Save guards, dirty/unknown, read-only, page/word/language and viewport zoom live; fixed zoom/Page Width and slider/minus/plus/percentage are connected; View > Status Bar hides/restores the actual region and reclaims canvas height. ViewLayout and remaining slots are incomplete |
 | Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
 | Responsiveness | Menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | Adaptation preserves hierarchy; cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -19,6 +19,21 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Classic View visibility controls bounded v1（2026-10-26）
+
+product source `40921b5d545d1e904b43cc41ddb2466c64dd3885`、test source
+`f3f22a4a5fca780639baf43b0734a553cfeebc23` 将官方 `View > Status Bar` 与
+`View > Rulers > Rulers` 接到 Classic shell 的真实 application-local view state。mouse/keyboard、
+checked/Accessible state、focus return、readonly、dirty/history 不变，以及隐藏后实际回收
+document/canvas 高度均已验证；官方命令 identity、顺序、Registry mapping 与生成 reference data
+没有改变，也没有发送 raw UNO。
+
+exact-source targeted **10/10**、DPR2 **5/5**、Shared Core Smoke **11/11**。registered gate
+为 **34/35 suites PASS**；Design Lab 的 qualified composite exact-source evidence 覆盖除长期
+Save As picker 外的全部 case，且保留单序列 `193/196` 及缺失 dictionary extension 的负证据，未把
+补充 `4/4` 误报成完整单次 PASS。native Fcitx **NOT RUN**。view state 跨重启持久化、vertical ruler、
+scrollbar controls、完整 View/statusbar 和 Human/Reviewer fidelity 仍 **PARTIAL / REVIEW_PENDING**。
 
 ### Classic viewport zoom bounded v1（2026-10-26）
 
