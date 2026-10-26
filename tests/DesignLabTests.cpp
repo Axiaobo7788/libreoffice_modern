@@ -2431,6 +2431,14 @@ private slots:
     QTRY_VERIFY(chrome->isVisible() && menubar->isVisible() &&
                 standard->isVisible() && format->isVisible() &&
                 canvas->isVisible() && ruler->isVisible());
+    QCOMPARE(document->documentTopMargin(), 0.0);
+    QCOMPARE(document->documentToItem(QPointF(0, 0)).y(), 0.0);
+    window->setProperty("layoutMode", 1);
+    QTRY_COMPARE(document->documentTopMargin(), 16.0);
+    QCOMPARE(document->documentToItem(QPointF(0, 0)).y(), 16.0);
+    window->setProperty("layoutMode", 0);
+    QTRY_COMPARE(document->documentTopMargin(), 0.0);
+    QCOMPARE(document->documentToItem(QPointF(0, 0)).y(), 0.0);
     QTRY_COMPARE(chrome->height(), 96.0);
     QCOMPARE(chrome->property("bandPadding").toInt(), 2);
     QCOMPARE(chrome->property("bandHeight").toInt(), 32);

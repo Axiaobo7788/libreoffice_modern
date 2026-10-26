@@ -258,7 +258,8 @@ void ModernDocumentView::setSession(DocumentSession *s) {
   scheduleRefresh();
 }
 qreal ModernDocumentView::contentHeight() const {
-  return m_session ? m_session->documentSize().height() * m_zoom / 15.0 + 32
+  return m_session ? m_session->documentSize().height() * m_zoom / 15.0 +
+                         m_documentTopMargin + 16
                    : 0;
 }
 qreal ModernDocumentView::documentWidth() const {
@@ -266,7 +267,8 @@ qreal ModernDocumentView::documentWidth() const {
 }
 QPointF ModernDocumentView::origin() const {
   const auto docWidth = documentWidth();
-  return {qMax(16.0, (width() - docWidth) / 2.0) - m_scrollX, 16 - m_scrollY};
+  return {qMax(16.0, (width() - docWidth) / 2.0) - m_scrollX,
+          m_documentTopMargin - m_scrollY};
 }
 QPoint ModernDocumentView::twips(QPointF p) const {
   auto t = (p - origin()) * (15.0 / m_zoom);
@@ -446,6 +448,19 @@ void ModernDocumentView::setScrollX(qreal x) {
     return;
   m_navigationRevealTicket = 0;
   m_scrollX = x;
+  emit viewportChanged();
+  scheduleRefresh();
+  updateCaret();
+  updateSelectionHandles();
+}
+void ModernDocumentView::setDocumentTopMargin(qreal margin) {
+  if (!std::isfinite(margin))
+    return;
+  margin = qBound(0.0, margin, 64.0);
+  if (qFuzzyCompare(m_documentTopMargin + 1, margin + 1))
+    return;
+  m_documentTopMargin = margin;
+  setScrollY(m_scrollY);
   emit viewportChanged();
   scheduleRefresh();
   updateCaret();

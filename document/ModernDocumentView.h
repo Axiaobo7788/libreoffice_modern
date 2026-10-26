@@ -12,6 +12,8 @@ class ModernDocumentView : public QQuickItem {
   Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY viewportChanged)
   Q_PROPERTY(qreal scrollY READ scrollY WRITE setScrollY NOTIFY viewportChanged)
   Q_PROPERTY(qreal scrollX READ scrollX WRITE setScrollX NOTIFY viewportChanged)
+  Q_PROPERTY(qreal documentTopMargin READ documentTopMargin WRITE
+                 setDocumentTopMargin NOTIFY viewportChanged)
   Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY viewportChanged)
   Q_PROPERTY(qreal documentOriginX READ documentOriginX NOTIFY viewportChanged)
   Q_PROPERTY(qreal documentWidth READ documentWidth NOTIFY viewportChanged)
@@ -42,6 +44,7 @@ public:
   qreal zoom() const { return m_zoom; }
   qreal scrollY() const { return m_scrollY; }
   qreal scrollX() const { return m_scrollX; }
+  qreal documentTopMargin() const { return m_documentTopMargin; }
   qreal contentHeight() const;
   qreal documentOriginX() const { return origin().x(); }
   qreal documentWidth() const;
@@ -52,6 +55,7 @@ public:
   void setZoom(qreal zoom);
   void setScrollY(qreal y);
   void setScrollX(qreal x);
+  void setDocumentTopMargin(qreal margin);
   QRectF caretItemRectangle() const { return m_caret; }
   QPointF documentToItem(QPointF point) const;
   QRectF documentRectToItem(QRectF rect) const;
@@ -123,6 +127,7 @@ private:
   DocumentSession *m_session = nullptr;
   CommandRegistry *m_commands = nullptr;
   qreal m_zoom = 1, m_scrollY = 0, m_scrollX = 0;
+  qreal m_documentTopMargin = 16;
   bool m_refreshScheduled = false;
   quint64 m_nextNavigationTicket = 0, m_navigationRevealTicket = 0;
   QString m_preedit;

@@ -1457,6 +1457,7 @@ LmApplicationWindow {
                         LmDocumentView {
                             id: document; objectName: "documentView"; anchors.fill: parent
                             session: documentSession; commands: commandRegistry
+                            documentTopMargin: root.layoutMode === 0 ? 0 : 16
                             onContextMenuRequested: function(position) { contextMenu.popup(position.x, position.y) }
                             ScrollBar {
                                 anchors.right: parent.right; height: parent.height; orientation: Qt.Vertical
