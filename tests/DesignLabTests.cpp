@@ -354,7 +354,11 @@ class DesignLabTests : public QObject {
               : previousCommand == ".uno:CharFontName" ? "writer.fontName"
               : previousCommand == ".uno:StyleApply" ? "writer.paragraphStyle" : ""
             : registryId);
-        QCOMPARE(item->isEnabled(), command ? command->enabled
+        const bool renderedCommandEnabled =
+            item->property("commandEnabled").isValid()
+                ? item->property("commandEnabled").toBool()
+                : item->isEnabled();
+        QCOMPARE(renderedCommandEnabled, command ? command->enabled
                    : composite || previousCommand == ".uno:AddDirect"
                      || previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
@@ -2445,7 +2449,7 @@ private slots:
     QCOMPARE(menubar->height(), 32.0);
     QCOMPARE(standard->height(), 32.0);
     QCOMPARE(format->height(), 32.0);
-    QCOMPARE(menubar->mapToScene(QPointF()).y(), 0.0);
+    QTRY_COMPARE(menubar->mapToScene(QPointF()).y(), 0.0);
     QCOMPARE(canvas->mapToScene(QPointF()).y(), 96.0);
     QCOMPARE(ruler->height(), 22.0); // Ruler fidelity remains independent.
     QCOMPARE(document->mapToScene(QPointF()).y(), 118.0);
@@ -2693,6 +2697,128 @@ private slots:
       capture(QString("classic-icon-high-contrast-%1").arg(dark));
     }
     configure(0, 0, false, false, "en");
+  }
+  void classicToolbarSplitControllers() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto *chrome = findItem("classicChrome");
+    auto *toolbar = findItem("classicStandardToolbar");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && toolbar && popup);
+    // The Open split-button empty state is part of this fixture.  Other
+    // Design Lab tests may legitimately record documents in the same private
+    // model, so establish the state explicitly instead of depending on order.
+    QVERIFY(recentDocuments->clear());
+    auto cleanup = qScopeGuard([&] {
+      if (popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      if (auto *dialog = window->property("saveCopyDialog").value<QObject *>())
+        QMetaObject::invokeMethod(dialog, "close");
+      if (QTest::currentTestFailed())
+        capture("classic-toolbar-split-failure");
+      session->close(true);
+      recentDocuments->clear();
+      window->setProperty("designMode", true);
+      window->setProperty("designScenario", 8);
+      configure(0, 0, false, false, "en");
+    });
+
+    auto *open = findItem("classic-dropdown-.uno:OpenFromWriter");
+    auto *save = findItem("classic-dropdown-.uno:Save");
+    auto *paste = findItem("classic-dropdown-.uno:Paste");
+    QVERIFY(open && save && paste);
+    QVERIFY(open->isVisible() && open->isEnabled());
+    QVERIFY(save->isVisible() && !save->isEnabled());
+    QVERIFY(paste->isVisible() && !paste->isEnabled());
+    for (auto *button : {open, save, paste}) {
+      QVERIFY(button->width() >= 10);
+      QVERIFY(button->height() > 0);
+      QCOMPARE(button->height(), open->height());
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QVERIFY(accessible->text(QAccessible::Name).endsWith(" options"));
+    }
+    open->forceActiveFocus();
+    QTRY_VERIFY(open->hasActiveFocus());
+    pressRenderedButton(open);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(popup->property("toolbarPresentation").toBool());
+    const auto recent = scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(recent.size(), 1);
+    QVERIFY(recent.first().toMap().value("recentPlaceholder").toBool());
+    auto *emptyRecent = findItem("classic-menu-entry-recent-document-empty");
+    QVERIFY(emptyRecent && emptyRecent->isVisible() && !emptyRecent->isEnabled());
+    capture("classic-open-split-empty");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(open->hasActiveFocus());
+
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/toolbar split source.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QGuiApplication::clipboard()->setText(QStringLiteral("toolbar split text"));
+    QTRY_VERIFY(commands->get("edit.pasteUnformatted")->enabled);
+    QTRY_VERIFY(save->isEnabled() && paste->isEnabled());
+
+    revealStandardToolbarButton(save, toolbar);
+    pressRenderedButton(save);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    const auto saveItems = scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(saveItems.size(), 6);
+    QCOMPARE(saveItems[0].toMap().value("uno").toString(), QString(".uno:SaveAs"));
+    QCOMPARE(saveItems[1].toMap().value("uno").toString(), QString(".uno:ExportTo"));
+    QCOMPARE(saveItems[2].toMap().value("uno").toString(), QString(".uno:SaveACopy"));
+    QCOMPARE(saveItems[3].toMap().value("uno").toString(), QString(".uno:SaveAsTemplate"));
+    QVERIFY(saveItems[4].toMap().value("separator").toBool());
+    QCOMPARE(saveItems[5].toMap().value("uno").toString(), QString(".uno:SaveAsRemote"));
+    auto *saveAs = findItem("classic-menu-entry-file.saveAs");
+    auto *exportTo = findItem("classic-menu-entry-file.exportHtml");
+    auto *saveCopy = findItem("classic-menu-entry-file.saveCopy");
+    auto *saveTemplate = findItem("classic-menu-entry-.uno:SaveAsTemplate");
+    auto *saveRemote = findItem("classic-menu-entry-.uno:SaveAsRemote");
+    QVERIFY(saveAs && saveAs->isEnabled());
+    QVERIFY(exportTo && exportTo->isEnabled());
+    QVERIFY(saveCopy && saveCopy->isEnabled());
+    QVERIFY(saveTemplate && !saveTemplate->isEnabled());
+    QVERIFY(saveRemote && !saveRemote->isEnabled());
+    capture("classic-save-split-menu");
+    QSignalSpy saveTriggered(commands.get(), &lm::CommandRegistry::triggered);
+    pressRenderedButton(saveCopy);
+    QTRY_COMPARE(saveTriggered.size(), 1);
+    QCOMPARE(saveTriggered.constFirst().constFirst().toString(),
+             QString("file.saveCopy"));
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QPointer<QObject> saveCopyDialog;
+    QTRY_VERIFY((saveCopyDialog =
+                     window->property("saveCopyDialog").value<QObject *>()) &&
+                saveCopyDialog->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!saveCopyDialog ||
+                !saveCopyDialog->property("visible").toBool());
+
+    revealStandardToolbarButton(paste, toolbar);
+    paste->forceActiveFocus();
+    QTRY_VERIFY(paste->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    const auto pasteItems = scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(pasteItems.size(), 1);
+    QCOMPARE(pasteItems.first().toMap().value("registryId").toString(),
+             QString("edit.pasteUnformatted"));
+    auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted");
+    QVERIFY(plain && plain->isVisible() && plain->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(plain);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Paste Unformatted Text"));
+    capture("classic-paste-split-menu");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
   }
   void classicNewWriterWorkflow() {
     configure(0, 0, false, false, "en");
@@ -3023,9 +3149,15 @@ private slots:
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
     QTRY_VERIFY(session->textSelectionValid());
 
-    const auto openPasteSpecial = [&](QQuickItem *&entry) {
-      if (auto *editMenu = findItem("classic-menu-1");
-          editMenu && editMenu->isVisible()) {
+    const auto openPasteSpecial = [&](QQuickItem *&entry, bool toolbarPath) {
+      if (toolbarPath) {
+        auto *bar = findItem("classicStandardToolbar");
+        auto *dropDown = findItem("classic-dropdown-.uno:Paste");
+        QVERIFY(bar && dropDown && dropDown->isEnabled());
+        revealStandardToolbarButton(dropDown, bar);
+        pressRenderedButton(dropDown);
+      } else if (auto *editMenu = findItem("classic-menu-1");
+                 editMenu && editMenu->isVisible()) {
         pressRenderedButton(editMenu);
       } else {
         pressRenderedButton(findItem("classicCollapsedMenu"));
@@ -3036,18 +3168,20 @@ private slots:
         pressRenderedButton(editEntry);
       }
       QTRY_VERIFY(popup->property("visible").toBool());
-      QQuickItem *submenu = nullptr;
-      QTRY_VERIFY((submenu = findItem(
-                       "classic-menu-entry-.uno:PasteSpecialMenu")) &&
-                  submenu->isVisible());
-      pressRenderedButton(submenu);
+      if (!toolbarPath) {
+        QQuickItem *submenu = nullptr;
+        QTRY_VERIFY((submenu = findItem(
+                         "classic-menu-entry-.uno:PasteSpecialMenu")) &&
+                    submenu->isVisible());
+        pressRenderedButton(submenu);
+      }
       QTRY_VERIFY((entry = findItem(
                        "classic-menu-entry-edit.pasteUnformatted")) &&
                   entry->isVisible());
     };
 
     QQuickItem *entry = nullptr;
-    openPasteSpecial(entry);
+    openPasteSpecial(entry, true);
     QVERIFY(entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled &&
@@ -3067,7 +3201,7 @@ private slots:
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
     QTRY_VERIFY(session->textSelectionValid());
-    openPasteSpecial(entry);
+    openPasteSpecial(entry, false);
     auto *entries = findItem("classicMenuEntries");
     QVERIFY(entries);
     entries->setProperty("currentIndex", 0);
@@ -3091,7 +3225,7 @@ private slots:
     QTRY_VERIFY(!action->enabled);
     configure(1, 2, true, true, "zh");
     window->resize(390, 760);
-    openPasteSpecial(entry);
+    openPasteSpecial(entry, false);
     QVERIFY(!entry->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled &&
