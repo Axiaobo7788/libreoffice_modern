@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; print remains unimplemented; full VCL state calibration, split arrows and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; Open/Save/Paste use bounded verified split arrows and compact official-order popups | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; Open uses real recent-document state, Save exposes the exact six-row official popup, and Paste exposes only the verified unformatted-text path; print remains unimplemented; New/Undo/Redo/Insert Table dropdowns, the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
@@ -19,6 +19,26 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Standard toolbar Open/Save/Paste split controllers（2026-10-28）
+
+source `60992c979d155d075743233c310cf2e8a9cff85d` replaces three misleading single-action
+Standard toolbar presentations with bounded split controls while keeping their primary Registry commands unchanged.
+Pinned official evidence is `sw/uiconfig/swriter/toolbar/standardbar.xml`, the 25.8.3.2 controller
+registration (`OpenFromWriter` / `SaveToolbarController` / `SvxClipBoardControl`) and
+`framework/source/uielement/resourcemenucontroller.cxx` for the exact `.uno:SaveAsMenu` order.
+
+The Open arrow displays the real application recent-document model or its empty state. The Save arrow
+uses the exact six official rows: Save As, Export, Save a Copy, disabled Save as Template, separator,
+and disabled Save Remote. The Paste arrow exposes only the already-verified typed Paste Unformatted Text
+workflow; VCL's complete runtime clipboard-format catalogue is not guessed. Mouse/keyboard focus,
+Accessible names, popup bounds, disabled no-document state and actual Save a Copy dispatch are covered.
+
+Exact-source affected/adjacent Design Lab is **8/8 PASS** with zero report QML warnings, Shared Core
+Smoke is **11/11**, and the registered gate excluding only Human-gated native Fcitx is **34/35**. Its
+only failure is the unchanged `PARKED/HUMAN` Qt Quick Save As picker; full Design Lab is **197/198** and
+Writer Formatting passes. New-document type, Undo/Redo history and Insert Table quick-grid dropdowns,
+plus the complete clipboard-format popup, remain **PARTIAL / PARKED** rather than fabricated options.
 
 ### Horizontal ruler authoritative tab markers（2026-10-27）
 

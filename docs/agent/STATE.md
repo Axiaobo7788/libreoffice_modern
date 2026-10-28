@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-27**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-28**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `60bff315dbb46892522c0c2969e2e1a777cf3572` |
+| origin/main | `65b2bd9c71d4a59d79f49d518a4d4d0b5fa33c6c` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,7 +25,40 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Horizontal ruler authoritative tabs
+## 最新产品 checkpoint — Standard toolbar verified split controllers
+
+最新验证应用 source：`60992c979d155d075743233c310cf2e8a9cff85d`。固定
+LibreOffice Writer 25.8.3.2 的 `standardbar.xml` 与 controller registration 证明 Open、Save、
+Paste 不是普通单动作按钮：Open 使用 `RecentFileList`，Save 使用
+`.uno:SaveAsMenu`，Paste 的 popup 由当前 clipboard formats 构造。production Standard toolbar
+现在为三者保留独立 primary action 与可聚焦的箭头动作：Open 显示当前真实 Recent
+Documents/空态；Save 严格显示 Save As、Export、Save a Copy、disabled Template、separator、
+disabled Remote 六行；Paste 只显示当前 typed API 真实拥有的 Paste Unformatted Text，
+不伪造其它 clipboard formats。命令顺序、Registry state、primary dispatch 和文档语义未改变。
+
+exact-source private offscreen 相关/相邻回归 **8/8 PASS**，报告
+`sourceCommit=60992c979d155d075743233c310cf2e8a9cff85d`且 `qmlWarnings=[]`；实际 Save a Copy
+从 toolbar popup 只分发一次并打开 production dialog，Paste Unformatted 真实 workflow、
+keyboard/focus/Accessible 及 readonly 相邻路径均通过。Shared Core Smoke **11/11 PASS**。
+排除且仅排除 Human-gated native Fcitx 的 registered strong gate 为 **34/35 suites PASS**；
+唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick Save As post-Ready picker，完整 Design Lab
+为 **197/198 PASS**，Writer Formatting **PASS**，其它 runtime/table/accessibility/compiled suites 均通过。
+native Fcitx **NOT RUN / HUMAN-GATED**。
+
+ignored 证据位于 `.local/classic-toolbar-split/exact-60992c9/` 与
+`.local/classic-toolbar-split/core-smoke-60992c9-retry/`。修复前实际 Save Copy 点击暴露的
+test raw-pointer use-after-free/SIGSEGV、组合运行中的布局等待与 Recent Documents 顺序依赖、
+以及首次 Shared Core Smoke 遗漏 runtime manifest 的失败记录均继续保留；后继 PASS 不覆盖它们。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+当前 page-top/ruler/Sidebar/toolbar 结构 Product Batch 等待固定 Reviewer 独立复核；Reviewer 不可用
+不阻塞 READY。下一 machine-actionable visible candidate 是核实并尝试用现有 typed
+`writer.insertTable` 闭合官方 Insert Table split-button quick grid 的最小真实 slice；必须先取得
+25.8.3.2 `TableToolBoxControl` 的尺寸/键盘/参数证据，不猜 grid 语义。New 文档类型、
+Undo/Redo history dropdown 与完整 Paste format catalogue 继续 **PARTIAL / PARKED**，不从相邻 UNO
+扫描扩张产品范围。
+
+## 上一产品 checkpoint — Horizontal ruler authoritative tabs
 
 最新验证应用 source：`54d398aea379c3487db47aecc4fe3fe421469726`。LibreOffice Writer
 25.8.3.2 的 `SvxRuler::CreateJsonNotification()` 会发布 current tab 的 mm100 position/style，
@@ -47,12 +80,6 @@ Repeater visual-child lookup 误用及 delegate 被 page band 覆盖的三份负
 public ruler callback 不提供 left tab-selector state 或 paragraph-indent handle identity，因此交互 selector、
 indent/margin drag 明确 **PARKED / RESUME WHEN：**固定 25.8 public contract 提供 authoritative state/action，
 或 Human 授权一个满足现有最小 patch 边界的 Core exposure。不得从可见像素猜 handle identity。
-
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-当前 page-top/ruler/Sidebar 结构 Product Batch 等待固定 Reviewer 独立复核；Reviewer 不可用不阻塞其它
-READY。下一 machine-actionable visible candidate 是核实官方 Standard toolbar 中实际 split-button/dropdown
-结构与当前单动作按钮之间的普通用户差距；仅在官方 XML/runtime 证据与现有 Registry action 足够时实现，
-不得把相邻 UNO 能力扫描成 backlog。
 
 ## 上一产品 checkpoint — Classic page-top allocation
 
