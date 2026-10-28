@@ -25,7 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic page-top allocation
+## 最新产品 checkpoint — Horizontal ruler authoritative tabs
+
+最新验证应用 source：`54d398aea379c3487db47aecc4fe3fe421469726`。LibreOffice Writer
+25.8.3.2 的 `SvxRuler::CreateJsonNotification()` 会发布 current tab 的 mm100 position/style，
+`svtools/ruler.hxx` 则定义 left/right/center/decimal/default 与 invisible flag。此前 parser 已保留这些
+authoritative records，但 production ruler 只显示 page/margin/ticks；本 checkpoint 将 records 作为
+read-only QML model 暴露，并在真实 page geometry 上绘制对应 marker，不改变 Writer zoom、文档状态、
+命令、dirty/history 或 View visibility contract。
+
+exact-source pure state test **3/3 PASS**；private offscreen DPR1/DPR2 targeted 各 **3/3 PASS**，
+均取得 8 个 authoritative tabs，首个 marker 的实际 tick-color pixels 分别为 **7 / 28**；相邻
+collapsed Sidebar 与 View ruler workflow **4/4 PASS**。排除且仅排除未获授权的 native Fcitx 后，
+registered strong gate 为 **34/35 suites PASS**；唯一失败仍是长期 `PARKED/HUMAN` 的 Qt Quick
+Save As post-Ready picker。完整 Design Lab **196/197**，其 report 明确记录 exact source `54d398a`；
+Writer Formatting、Architecture Runtime、Foundation、render/table/accessibility 与 compiled smoke 均通过。
+ignored 验证记录：`.local/ruler-tabs/checkpoint-54d398a/verification.json`（SHA256
+`7719f45e8c6ab13ca4e6b591ea14e5acafedbdfe3f8db851dd8a3aa76b4e0b65`）。早期 empty-tabs race、
+Repeater visual-child lookup 误用及 delegate 被 page band 覆盖的三份负证据继续保留。
+
+public ruler callback 不提供 left tab-selector state 或 paragraph-indent handle identity，因此交互 selector、
+indent/margin drag 明确 **PARKED / RESUME WHEN：**固定 25.8 public contract 提供 authoritative state/action，
+或 Human 授权一个满足现有最小 patch 边界的 Core exposure。不得从可见像素猜 handle identity。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+当前 page-top/ruler/Sidebar 结构 Product Batch 等待固定 Reviewer 独立复核；Reviewer 不可用不阻塞其它
+READY。下一 machine-actionable visible candidate 是核实官方 Standard toolbar 中实际 split-button/dropdown
+结构与当前单动作按钮之间的普通用户差距；仅在官方 XML/runtime 证据与现有 Registry action 足够时实现，
+不得把相邻 UNO 能力扫描成 backlog。
+
+## 上一产品 checkpoint — Classic page-top allocation
 
 最新验证应用 source：`a90ac1fd1ef1dbeb0261ed4fc170a1ab3cd06ce9`；产品变更为 `a2a9bae`，
 `900e049` 同步相邻 QML teardown / menu assertion，`a90ac1f` 只修正 visual evidence detector。
@@ -53,7 +82,7 @@ DPR1/DPR2 四张真实图片现在分别稳定返回预期 page edge。
 不覆盖它。所有 GUI run 使用 test-owned offscreen bus/XDG/HOME/profile，不启动或观察宿主 Fcitx，
 不捕获宿主窗口；`HOST ZERO-INTERFERENCE` 仍不作侵入式声明。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+**该 checkpoint 后的调度状态：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 本 Product Batch 已连续闭合 selector allocation、content-driven menubar、menu visible/A11y identity、
 1024 desktop surface 与 page-top allocation。下一步先按固定 Reviewer cadence 对代表截图做独立复核；
 无论 Reviewer 是否可用，随后都从正式 Classic 可见面重新选择一个结构性 READY，优先核实 horizontal
