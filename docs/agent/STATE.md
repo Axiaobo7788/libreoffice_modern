@@ -25,9 +25,32 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Standard toolbar verified split controllers
+## 最新产品 checkpoint — Classic Insert Table quick grid
 
-最新验证应用 source：`60992c979d155d075743233c310cf2e8a9cff85d`。固定
+最新验证应用 source：`ae52ab208e51034fc4f5fd9a757ca639f6753977`。固定
+LibreOffice `libreoffice-25.8.3.2` 的 `svx/source/tbxctrls/layctrl.cxx` 明确给出
+`TableToolBoxControl` 的 **10 列 × 15 行、15 logical px cell**、鼠标选择、方向键边界、
+Enter 插入与 More Options 完整对话框契约。production Standard toolbar 现在让 Insert Table
+保持原 primary dialog，并由独立可聚焦箭头打开同结构 quick grid；网格只复用既有 typed
+`DocumentSession::insertTable(rows, columns, epoch)`，没有新增 raw UNO、IPC 或猜测参数。
+
+exact source DPR1/DPR2 相关/相邻验证各 **12/12 PASS**、各 126 captures、`qmlWarnings=[]`；
+真实鼠标从网格插入 3×2 表格并由独立 ODT oracle 验证，键盘、More Options、stale epoch、readonly、
+document focus、Accessible 与 en/zh_CN runtime retranslation 均通过。Shared Core Smoke
+**11/11 PASS**。本 Feature checkpoint 按 validation budget 未重复 full CTest；native Fcitx
+**NOT RUN / HUMAN-GATED**，既有 Qt Quick Save As post-Ready picker 继续与本 Feature 无关。
+最新验证记录：`.local/classic-table-quick-grid/checkpoint-ae52ab2/verification.json`（SHA256
+`e65c40628d31bbb7908d96a26f8bcd9a6c65c956b3d1e7a62b84a53e7c0bf952`）。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Standard toolbar 的官方结构已有 Open/Save/Paste 与 Insert Table 有界 split controller；下一步按
+GUI-first 重新核对可见高频差距。New 文档类型受 Writer-only 产品边界约束，Undo/Redo history
+dropdown 与完整 Paste format catalogue 在没有 authoritative list/state contract 前继续
+**PARTIAL / PARKED**；不得因相邻 UNO/LOK 容易探测而把隐藏能力提升为 READY。
+
+## 上一产品 checkpoint — Standard toolbar verified split controllers
+
+上一验证应用 source：`60992c979d155d075743233c310cf2e8a9cff85d`。固定
 LibreOffice Writer 25.8.3.2 的 `standardbar.xml` 与 controller registration 证明 Open、Save、
 Paste 不是普通单动作按钮：Open 使用 `RecentFileList`，Save 使用
 `.uno:SaveAsMenu`，Paste 的 popup 由当前 clipboard formats 构造。production Standard toolbar
@@ -49,16 +72,11 @@ ignored 证据位于 `.local/classic-toolbar-split/exact-60992c9/` 与
 `.local/classic-toolbar-split/core-smoke-60992c9-retry/`。修复前实际 Save Copy 点击暴露的
 test raw-pointer use-after-free/SIGSEGV、组合运行中的布局等待与 Recent Documents 顺序依赖、
 以及首次 Shared Core Smoke 遗漏 runtime manifest 的失败记录均继续保留；后继 PASS 不覆盖它们。
-最新验证记录：`.local/classic-toolbar-split/checkpoint-60992c9/verification.json`（SHA256
+上一验证记录：`.local/classic-toolbar-split/checkpoint-60992c9/verification.json`（SHA256
 `f1975bc2add00a816e370a85d4198fd1746d2f664f85925f9277b8d9b9588f47`）。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-当前 page-top/ruler/Sidebar/toolbar 结构 Product Batch 等待固定 Reviewer 独立复核；Reviewer 不可用
-不阻塞 READY。下一 machine-actionable visible candidate 是核实并尝试用现有 typed
-`writer.insertTable` 闭合官方 Insert Table split-button quick grid 的最小真实 slice；必须先取得
-25.8.3.2 `TableToolBoxControl` 的尺寸/键盘/参数证据，不猜 grid 语义。New 文档类型、
-Undo/Redo history dropdown 与完整 Paste format catalogue 继续 **PARTIAL / PARKED**，不从相邻 UNO
-扫描扩张产品范围。
+该 checkpoint 的下一候选 Insert Table quick grid 已由最新 checkpoint 闭合。page-top/ruler/
+Sidebar/toolbar 结构 Product Batch 仍等待固定 Reviewer 独立复核；Reviewer 不可用不阻塞其它 READY。
 
 ## 上一产品 checkpoint — Horizontal ruler authoritative tabs
 
