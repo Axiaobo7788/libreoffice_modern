@@ -49,6 +49,8 @@ ignored 证据位于 `.local/classic-toolbar-split/exact-60992c9/` 与
 `.local/classic-toolbar-split/core-smoke-60992c9-retry/`。修复前实际 Save Copy 点击暴露的
 test raw-pointer use-after-free/SIGSEGV、组合运行中的布局等待与 Recent Documents 顺序依赖、
 以及首次 Shared Core Smoke 遗漏 runtime manifest 的失败记录均继续保留；后继 PASS 不覆盖它们。
+最新验证记录：`.local/classic-toolbar-split/checkpoint-60992c9/verification.json`（SHA256
+`f1975bc2add00a816e370a85d4198fd1746d2f664f85925f9277b8d9b9588f47`）。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 当前 page-top/ruler/Sidebar/toolbar 结构 Product Batch 等待固定 Reviewer 独立复核；Reviewer 不可用
@@ -60,7 +62,7 @@ Undo/Redo history dropdown 与完整 Paste format catalogue 继续 **PARTIAL / P
 
 ## 上一产品 checkpoint — Horizontal ruler authoritative tabs
 
-最新验证应用 source：`54d398aea379c3487db47aecc4fe3fe421469726`。LibreOffice Writer
+上一验证应用 source：`54d398aea379c3487db47aecc4fe3fe421469726`。LibreOffice Writer
 25.8.3.2 的 `SvxRuler::CreateJsonNotification()` 会发布 current tab 的 mm100 position/style，
 `svtools/ruler.hxx` 则定义 left/right/center/decimal/default 与 invisible flag。此前 parser 已保留这些
 authoritative records，但 production ruler 只显示 page/margin/ticks；本 checkpoint 将 records 作为
@@ -83,7 +85,7 @@ indent/margin drag 明确 **PARKED / RESUME WHEN：**固定 25.8 public contract
 
 ## 上一产品 checkpoint — Classic page-top allocation
 
-最新验证应用 source：`a90ac1fd1ef1dbeb0261ed4fc170a1ab3cd06ce9`；产品变更为 `a2a9bae`，
+上一验证应用 source：`a90ac1fd1ef1dbeb0261ed4fc170a1ab3cd06ce9`；产品变更为 `a2a9bae`，
 `900e049` 同步相邻 QML teardown / menu assertion，`a90ac1f` 只修正 visual evidence detector。
 同机 Writer 25.8.3.2 reference 的 page top 为 164 captured px，在已核实的 1.25 output scale 下是
 `131.2` logical px。上一 source `ec49dac` 的相同 1024 logical px 场景为 `150`；Classic 此前仍把
@@ -102,7 +104,7 @@ DPR1/DPR2 四张真实图片现在分别稳定返回预期 page edge。
 **34/35 suites PASS**；唯一失败仍是
 既有 Qt Quick Save As post-Ready picker，Design Lab **196 PASS / 1 FAIL**、843 captures、
 `qmlWarnings=[]`，Writer Formatting 与其它注册套件均通过。native Fcitx **NOT RUN / HUMAN-GATED**。
-最新验证记录：`.local/classic-page-top/checkpoint-a90ac1f/verification.json`（SHA256
+上一验证记录：`.local/classic-page-top/checkpoint-a90ac1f/verification.json`（SHA256
 `e9c472d8fa059efb6a23ad9f111818aac03d5ba39ba97c929acf34d9728160f6`）。exact `a90ac1f`
 重新 configure/build，并在干净工作树完成 DPR1/DPR2 targeted 与 Shared Core Smoke；首次 targeted DPR1
 调用在 QTest 打开日志前因父目录不存在而被 infrastructure 拒绝；该负证据保留，后继新目录 PASS
