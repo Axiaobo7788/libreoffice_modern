@@ -3497,6 +3497,101 @@ private slots:
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--dimensions",QString::number(wantedRows),QString::number(wantedColumns),fixture,output});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
     if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()){QVERIFY(QDir().mkpath(evidence));QVERIFY(QFile::copy(output,evidence+"/"+QFileInfo(output).fileName()));QFile result(evidence+"/dimension-"+QString::fromLatin1(QTest::currentDataTag())+".json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
   }
+  void classicTableQuickGridWorkflow() {
+    configure(0,1,false,false,"en",0);window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt");
+    const auto source=temporary.path()+"/quick grid source.odt";QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};const auto original=bytes(source);
+    auto *popup=window->findChild<QObject *>("classicTableQuickPopup");
+    auto *dialog=window->findChild<QObject *>("tableInsertionDialog");
+    auto *document=findItem("documentView");
+    QVERIFY(popup && dialog && document);
+    const auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("classic-table-quick-grid-failure",true);
+      QMetaObject::invokeMethod(popup,"close");QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);QCoreApplication::processEvents();
+    });
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),saved(session.get(),&lm::DocumentSession::saved);
+    const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;return false;};
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),20000);
+    document->forceActiveFocus();QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->textContextValid());
+    auto *primary=findItem("tool-writer.insertTable");
+    auto *dropDown=findItem("classic-dropdown-.uno:InsertTable");
+    QVERIFY(primary && dropDown && primary->isEnabled() && dropDown->isEnabled());
+
+    // The primary action remains the complete dialog; only the separate arrow
+    // owns Writer's 10x15 quick-grid controller.
+    pressRenderedButton(primary);QTRY_VERIFY(dialog->property("visible").toBool());
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!dialog->property("visible").toBool());
+    pressRenderedButton(dropDown);QTRY_VERIFY(popup->property("visible").toBool());
+    auto *grid=findItem("classicTableQuickGrid");QVERIFY(grid);QTRY_VERIFY(grid->hasActiveFocus());
+    auto *accessible=QAccessible::queryAccessibleInterface(grid);QVERIFY(accessible);
+    QCOMPARE(accessible->role(),QAccessible::Table);
+    QCOMPARE(accessible->text(QAccessible::Name),QString("Choose table size"));
+    QCOMPARE(popup->property("selectedColumns").toInt(),0);
+    QCOMPARE(popup->property("selectedRows").toInt(),0);
+    QTest::keyClick(window,Qt::Key_Right);QTest::keyClick(window,Qt::Key_Right);QTest::keyClick(window,Qt::Key_Down);
+    QTRY_COMPARE(popup->property("selectedColumns").toInt(),2);
+    QTRY_COMPARE(popup->property("selectedRows").toInt(),2);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),QString::fromUtf8("Insert 2 × 2 table"));
+    capture("classic-table-quick-grid-keyboard",true);
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name),QString::fromUtf8("插入 2 × 2 表格"));
+    capture("classic-table-quick-grid-keyboard-zh",true);
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name),QString::fromUtf8("Insert 2 × 2 table"));
+    QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(dropDown->hasActiveFocus());QVERIFY(!session->dirty());
+
+    // The official More Options row must still route to the existing complete
+    // dialog rather than inventing a second parameter workflow.
+    pressRenderedButton(dropDown);QTRY_VERIFY(popup->property("visible").toBool());
+    auto *more=findItem("classicTableQuickMoreOptions");QVERIFY(more && more->isEnabled());
+    auto *moreAccessible=QAccessible::queryAccessibleInterface(more);QVERIFY(moreAccessible);
+    QCOMPARE(moreAccessible->text(QAccessible::Name),QString("More table options"));
+    pressRenderedButton(more);QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(dialog->property("visible").toBool());QTest::keyClick(window,Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
+
+    // A document replacement invalidates the captured epoch and closes the
+    // popup before a late click can mutate the replacement document.
+    pressRenderedButton(dropDown);QTRY_VERIFY(popup->property("visible").toBool());
+    const auto staleEpoch=session->documentEpoch();session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch()!=staleEpoch,20000);
+    QTRY_VERIFY(!popup->property("visible").toBool());QVERIFY(!session->dirty());
+    document->forceActiveFocus();QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(session->tableInsertionAvailable() && session->textContextValid());
+
+    // Use the rendered grid, not an internal API, for the real 3x2 insertion.
+    pressRenderedButton(dropDown);QTRY_VERIFY(popup->property("visible").toBool());
+    auto *cell=findItem("classicTableQuickCell-3-2");QVERIFY(cell);
+    const auto center=cell->mapToScene(QPointF(cell->width()/2,cell->height()/2)).toPoint();
+    QTest::mouseMove(window,center);
+    QTRY_COMPARE(popup->property("selectedColumns").toInt(),3);
+    QTRY_COMPARE(popup->property("selectedRows").toInt(),2);
+    capture("classic-table-quick-grid-mouse",true);
+    const auto from=results.size();QTest::mouseClick(window,Qt::LeftButton,{},center);
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable",from),10000);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(document->hasActiveFocus());
+    const auto output=temporary.path()+"/quick grid 3x2.odt";
+    session->save(QUrl::fromLocalFile(output));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);
+    QVERIFY(saved.first()[0].toBool() && !session->dirty());QCOMPARE(bytes(source),original);
+    QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--dimensions","2","3",fixture,output});
+    QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
+
+    const auto readonly=temporary.path()+"/quick grid readonly.odt";
+    QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),readonly));const auto readonlyBytes=bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    QTRY_VERIFY(session->readOnly() && !dropDown->isEnabled());
+    pressRenderedButton(dropDown);QVERIFY(!popup->property("visible").toBool());
+    QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-quick-grid-readonly");
+  }
   void classicTableInsertionWorkflow() {
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);

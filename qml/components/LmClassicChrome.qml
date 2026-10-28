@@ -16,6 +16,7 @@ Rectangle {
     property Item menuAnchor
     property bool returnToDocument: false
     property var afterMenuClose: null
+    property Item tableQuickAnchor
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
     property bool statusBarToggleAvailable: true
@@ -333,9 +334,14 @@ Rectangle {
         return entry.uno === ".uno:OpenFromWriter"
             || entry.uno === ".uno:Save"
             || entry.uno === ".uno:Paste"
+            || entry.uno === ".uno:InsertTable"
     }
     function toolbarDropDownAvailable(entry) {
         if (entry.uno === ".uno:OpenFromWriter") return true
+        if (entry.uno === ".uno:InsertTable") {
+            const command = commandRegistry.get("writer.insertTable")
+            return command && command.enabled
+        }
         const items = toolbarDropDownEntries(entry)
         for (const item of items) {
             if (item.separator) continue
@@ -350,6 +356,17 @@ Rectangle {
         return false
     }
     function openToolbarDropDown(entry, anchor) {
+        if (entry.uno === ".uno:InsertTable") {
+            referenceMenu.close()
+            tableQuickAnchor = anchor
+            tableQuickPopup.requestEpoch = documentSession.documentEpoch
+            tableQuickPopup.selectedColumns = 0
+            tableQuickPopup.selectedRows = 0
+            tableQuickPopup.restoreDocumentFocus = false
+            tableQuickPopup.afterClose = null
+            tableQuickPopup.open()
+            return
+        }
         if (entry.uno === ".uno:OpenFromWriter" && recentDocuments)
             recentDocuments.refreshAvailability()
         openMenu(toolbarDropDownEntries(entry), entry.label, anchor)
@@ -506,6 +523,227 @@ Rectangle {
         else if (entry.uno === ".uno:ViewSidebarStyles") afterMenuClose = function() { root.stylesRequested() }
         else if (entry.uno === ".uno:Navigator") afterMenuClose = function() { root.navigatorRequested() }
         referenceMenu.close()
+    }
+    Popup {
+        id: tableQuickPopup
+        objectName: "classicTableQuickPopup"
+        parent: Overlay.overlay
+        property double requestEpoch: -1
+        property int selectedColumns: 0
+        property int selectedRows: 0
+        property bool restoreDocumentFocus: false
+        property var afterClose: null
+        readonly property int cellSize: 15
+        readonly property int columnCount: 10
+        readonly property int rowCount: 15
+        readonly property bool selectionValid: selectedColumns > 0
+                                                && selectedRows > 0
+        readonly property QtObject command: commandRegistry.get("writer.insertTable")
+        width: columnCount * cellSize + 16
+        height: rowCount * cellSize + LmTheme.controlHeight * 2 + 24
+        x: Math.max(12, Math.min(parent.width - width - 12,
+                                 root.tableQuickAnchor
+                                 ? root.tableQuickAnchor.mapToItem(
+                                       parent,
+                                       root.tableQuickAnchor.width - width,
+                                       0).x
+                                 : 12))
+        y: Math.max(12, Math.min(parent.height - height - 12,
+                                 root.tableQuickAnchor
+                                 ? root.tableQuickAnchor.mapToItem(
+                                       parent, 0,
+                                       root.tableQuickAnchor.height).y
+                                 : 12))
+        padding: 8
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: LmTheme.surface
+            border.color: LmTheme.border
+            radius: LmTheme.radius
+        }
+        function closeAndInsert() {
+            if (!selectionValid || !command || !command.enabled) return
+            const rows = selectedRows
+            const columns = selectedColumns
+            const epoch = requestEpoch
+            restoreDocumentFocus = true
+            afterClose = function() {
+                if (documentSession.documentEpoch === epoch)
+                    documentSession.insertTable(rows, columns, epoch)
+            }
+            close()
+        }
+        function closeAndShowDialog() {
+            const epoch = requestEpoch
+            restoreDocumentFocus = false
+            afterClose = function() {
+                if (documentSession.documentEpoch === epoch)
+                    commandRegistry.trigger("writer.insertTable")
+            }
+            close()
+        }
+        function moveSelection(horizontal, vertical) {
+            let columns = selectedColumns
+            let rows = selectedRows
+            if (horizontal > 0) {
+                if (columns >= columnCount) {
+                    closeAndShowDialog()
+                    return
+                }
+                columns += 1
+                if (rows === 0) rows = 1
+            } else if (horizontal < 0) {
+                if (columns <= 1) {
+                    close()
+                    return
+                }
+                columns -= 1
+            }
+            if (vertical > 0) {
+                if (rows >= rowCount) {
+                    closeAndShowDialog()
+                    return
+                }
+                rows += 1
+                if (columns === 0) columns = 1
+            } else if (vertical < 0) {
+                if (rows <= 1) {
+                    close()
+                    return
+                }
+                rows -= 1
+            }
+            selectedColumns = columns
+            selectedRows = rows
+        }
+        onOpened: tableQuickGrid.forceActiveFocus()
+        onClosed: {
+            const action = afterClose
+            afterClose = null
+            if (restoreDocumentFocus) root.formattingCompleted()
+            else if (root.tableQuickAnchor) root.tableQuickAnchor.forceActiveFocus()
+            restoreDocumentFocus = false
+            if (action) Qt.callLater(action)
+        }
+        Connections {
+            target: documentSession
+            function onChanged() {
+                if (tableQuickPopup.visible
+                        && (documentSession.documentEpoch
+                            !== tableQuickPopup.requestEpoch
+                            || !tableQuickPopup.command
+                            || !tableQuickPopup.command.enabled))
+                    tableQuickPopup.close()
+            }
+        }
+        contentItem: Column {
+            spacing: 6
+            FocusScope {
+                id: tableQuickGrid
+                objectName: "classicTableQuickGrid"
+                width: tableQuickPopup.columnCount * tableQuickPopup.cellSize
+                height: tableQuickPopup.rowCount * tableQuickPopup.cellSize
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Table
+                Accessible.name: tableQuickPopup.selectionValid
+                    ? qsTr("Insert %1 × %2 table")
+                          .arg(tableQuickPopup.selectedColumns)
+                          .arg(tableQuickPopup.selectedRows)
+                    : qsTr("Choose table size")
+                Accessible.description: qsTr("10 columns by 15 rows; use arrow keys and Enter")
+                Keys.onLeftPressed: event => {
+                    tableQuickPopup.moveSelection(-1, 0)
+                    event.accepted = true
+                }
+                Keys.onRightPressed: event => {
+                    tableQuickPopup.moveSelection(1, 0)
+                    event.accepted = true
+                }
+                Keys.onUpPressed: event => {
+                    tableQuickPopup.moveSelection(0, -1)
+                    event.accepted = true
+                }
+                Keys.onDownPressed: event => {
+                    tableQuickPopup.moveSelection(0, 1)
+                    event.accepted = true
+                }
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat) tableQuickPopup.closeAndInsert()
+                    event.accepted = true
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat) tableQuickPopup.closeAndInsert()
+                    event.accepted = true
+                }
+                Grid {
+                    anchors.fill: parent
+                    columns: tableQuickPopup.columnCount
+                    spacing: 0
+                    Repeater {
+                        model: tableQuickPopup.columnCount
+                               * tableQuickPopup.rowCount
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property int tableColumn:
+                                index % tableQuickPopup.columnCount + 1
+                            readonly property int tableRow:
+                                Math.floor(index
+                                           / tableQuickPopup.columnCount) + 1
+                            objectName: "classicTableQuickCell-"
+                                        + tableColumn + "-" + tableRow
+                            width: tableQuickPopup.cellSize
+                            height: tableQuickPopup.cellSize
+                            color: tableColumn
+                                       <= tableQuickPopup.selectedColumns
+                                   && tableRow
+                                       <= tableQuickPopup.selectedRows
+                                   ? LmTheme.selected : LmTheme.surface
+                            border.color: LmTheme.border
+                            border.width: 1
+                            Accessible.ignored: true
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: tableQuickPopup.command
+                                         && tableQuickPopup.command.enabled
+                                onEntered: {
+                                    tableQuickPopup.selectedColumns
+                                            = parent.tableColumn
+                                    tableQuickPopup.selectedRows
+                                            = parent.tableRow
+                                }
+                                onReleased: tableQuickPopup.closeAndInsert()
+                            }
+                        }
+                    }
+                }
+            }
+            Text {
+                objectName: "classicTableQuickSize"
+                width: parent.width
+                height: LmTheme.controlHeight
+                text: tableQuickPopup.selectionValid
+                    ? qsTr("%1 × %2 table")
+                          .arg(tableQuickPopup.selectedColumns)
+                          .arg(tableQuickPopup.selectedRows)
+                    : qsTr("Choose table size")
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: LmTheme.text
+                font.pixelSize: LmTheme.bodySize
+            }
+            LmButton {
+                objectName: "classicTableQuickMoreOptions"
+                width: parent.width
+                height: LmTheme.controlHeight
+                text: qsTr("More Options...")
+                enabled: tableQuickPopup.command
+                         && tableQuickPopup.command.enabled
+                Accessible.name: qsTr("More table options")
+                Accessible.description: qsTr("Open the full Insert Table dialog")
+                onClicked: tableQuickPopup.closeAndShowDialog()
+            }
+        }
     }
     Column {
         anchors.fill: parent; spacing: 0
