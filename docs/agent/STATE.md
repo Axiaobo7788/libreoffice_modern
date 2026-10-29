@@ -44,14 +44,15 @@ target **3/3 PASS**，Shared Core Smoke **11/11 PASS**，privacy/i18n/static rec
 **34/35 suites PASS**；唯一失败仍是既有 Qt Quick Save As post-Ready `selectedFile`
 回落到 `profile.odt`，继续 **PARKED / HUMAN**，不归因本切片。Design Lab 本身为
 **201/202 PASS**，本次 `classicEmbeddedImageWorkflow` 通过。
+最新验证记录：`.local/object-size-status-3487150/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Size 只读 bounded v1 已退出；Position、Insert/Overwrite、数字签名、其他状态槽和完整
 Classic 仍未完成。下一 READY 必须重新从正式可见 Classic 产品面按 GUI-first 排序。
 
-## 最新产品 checkpoint — Official Writer Selection Mode
+## 上一产品 checkpoint — Official Writer Selection Mode
 
-最新验证应用 source：`ea3a9585db45d8eb5663da898532cea43275c18a`。固定 Writer 25.8.3.2 `statusbar.xml`、`selctrl.cxx`、
+上一验证应用 source：`ea3a9585db45d8eb5663da898532cea43275c18a`。固定 Writer 25.8.3.2 `statusbar.xml`、`selctrl.cxx`、
 `selectionmenu.ui` 与 `swriter.sdi` 共同固定了 status order 7 / width 32，以及 Standard、
 Extending、Adding、Block 四种模式和 `SelectionMode:unsigned short` 参数。production 现在在原
 Classic 状态栏槽位显示同版本 Colibre light/dark 图标，并从状态 popup 和既有 Edit > Selection
@@ -70,7 +71,7 @@ ignored evidence 位于 `.local/selection-mode-feature-2026-10-30/`。首次 QML
 Button、以及 control 可见但 RowLayout 尚未结算 width 的两条失败均保留；后继改用 Qt 标准 Space
 路径和异步等待精确 32 px，并未放宽产品几何。所有 GUI 使用 test-owned offscreen bus/XDG/HOME/
 profile，未启动/观察 Fcitx 或宿主 bus；native Fcitx **NOT RUN / HUMAN-GATED**。
-最新验证记录：`.local/selection-mode-feature-ea3a958/verification.json`。
+上一验证记录：`.local/selection-mode-feature-ea3a958/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Selection Mode bounded v1 已退出；Insert/Overwrite、数字签名与完整 Classic 状态栏仍未完成。下一
