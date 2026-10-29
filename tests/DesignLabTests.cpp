@@ -10594,7 +10594,7 @@ private slots:
     }
     QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,n),10000); QTRY_VERIFY(document->hasActiveFocus());
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
-    auto *notice=findItem("documentErrorNotice");QVERIFY(notice);QTRY_VERIFY(notice->isVisible());QCOMPARE(notice->property("severity").toString(),QString("warning"));QVERIFY(!session->error().isEmpty());
+    auto *notice=findItem("documentErrorNotice");QVERIFY(notice);QTRY_VERIFY(!notice->isVisible());QVERIFY(session->error().isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels() && session->pendingTileCount()==0,10000); capture("classic-image-wrap-applied-"+mode);
     n=saved.size();session->save(QUrl::fromLocalFile(applied));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
     QTRY_VERIFY(commands->get("edit.undo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(receipt(".uno:Undo",n));

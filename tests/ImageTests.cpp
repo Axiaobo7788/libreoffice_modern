@@ -235,7 +235,7 @@ private slots:
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/wrap-native-profile";
     lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
-    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),graphics(&native,&lm::LibreOfficeEngine::graphicContext),rejected(&native,&lm::LibreOfficeEngine::imageWrapRejected),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
+    QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened),callbacks(&native,&lm::LibreOfficeEngine::callback),context(&native,&lm::LibreOfficeEngine::textContext),graphics(&native,&lm::LibreOfficeEngine::graphicContext),rejected(&native,&lm::LibreOfficeEngine::imageWrapRejected),wrapResults(&native,&lm::LibreOfficeEngine::imageWrapResult),unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),saved(&native,&lm::LibreOfficeEngine::saved),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
     const auto receipt=[&](const QString &name,int from){for(int i=from;i<callbacks.size();++i)if(callbacks[i][1].toInt()==LOK_CALLBACK_UNO_COMMAND_RESULT && QJsonDocument::fromJson(callbacks[i][2].toByteArray()).object().value("commandName")==name)return true;return false;};
     const auto state=[&](const QString &uno){for(int i=callbacks.size()-1;i>=0;--i){auto c=callbacks[i];if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray().startsWith(uno.toUtf8()+"="))return QString::fromUtf8(c[2].toByteArray().mid(uno.size()+1));}return QString();};
     native.open(source,77);QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);
@@ -261,8 +261,9 @@ private slots:
     const auto click=[&](QPoint point){native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN,point.x(),point.y(),1,1,0);native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP,point.x(),point.y(),1,1,0);};
     click(QPoint(1600,1600));QTRY_VERIFY(!graphics.isEmpty() && graphics.last()[2].toString().isEmpty());click(bounds.center());QTRY_VERIFY(!graphics.last()[2].toString().isEmpty());
     for(const auto &uno:QStringList{".uno:WrapOff",".uno:WrapOn",".uno:WrapIdeal",".uno:WrapLeft",".uno:WrapRight",".uno:WrapThrough"}) {
-      QTRY_COMPARE(state(uno),QString("enabled"));const auto current=graphics.last();n=callbacks.size();r=rejected.size();
-      native.imageWrap(uno,current[2].toString(),current[1].toULongLong(),77,940);QTRY_VERIFY(receipt(uno,n));QCOMPARE(rejected.size(),r);
+      QTRY_COMPARE(state(uno),QString("enabled"));const auto current=graphics.last();n=callbacks.size();r=rejected.size();const auto resultCount=wrapResults.size();
+      native.imageWrap(uno,current[2].toString(),current[1].toULongLong(),77,940);QTRY_VERIFY(receipt(uno,n));QTRY_COMPARE(wrapResults.size(),resultCount+1);QCOMPARE(rejected.size(),r);
+      const auto result=wrapResults.last();QCOMPARE(result[1].toULongLong(),quint64(940));QCOMPARE(result[2].toString(),uno);QVERIFY(result[3].toBool());QVERIFY(!result[4].toBool());QVERIFY(result[5].toString().isEmpty());
     }
     native.save(applied,950);QTRY_COMPARE(saved.size(),2);QVERIFY(saved.last()[2].toBool());
     // Bypass GUI availability: queue a selection change then the old token.
@@ -336,7 +337,7 @@ private slots:
     const auto bytes=[](const QString &path){QFile f(path);if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll();};
     const auto original=bytes(source);auto config=lm::RuntimeConfig::discover();config.profile=prefix+" profile";
     lm::DocumentSession owned(config);lm::CommandRegistry registry(&owned);
-    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved),rejected(&owned,&lm::DocumentSession::imageWrapRejected),triggered(&registry,&lm::CommandRegistry::triggered);
+    QSignalSpy results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved),rejected(&owned,&lm::DocumentSession::imageWrapRejected),finished(&owned,&lm::DocumentSession::imageWrapFinished),triggered(&registry,&lm::CommandRegistry::triggered);
     auto *action=registry.get(id);QVERIFY(action && !action->enabled && !action->checkable);
     QVERIFY(!owned.imageWrap(uno,owned.documentEpoch()));QVERIFY(!owned.dirty());
     const auto receipt=[&](const QString &name,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object().value("commandName")==name)return true;return false;};
@@ -352,9 +353,13 @@ private slots:
     n=results.size();QVERIFY(registry.trigger(id));QCOMPARE(triggered.last()[0].toString(),id);
     // Frontend permits one request only; no optimistic checked value.
     QVERIFY(!owned.imageWrap(uno,owned.documentEpoch()));QVERIFY(!action->enabled && !action->checked);
-    QTRY_VERIFY(receipt(uno,n));QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
-    QVERIFY(!owned.error().isEmpty());QCOMPARE(owned.errorSeverity(),QString("warning"));
+    QTRY_VERIFY(receipt(uno,n));QTRY_COMPARE(finished.size(),1);QVERIFY(finished.last()[2].toBool());QVERIFY(!finished.last()[3].toBool());QVERIFY(finished.last()[4].toString().isEmpty());
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());QVERIFY(owned.error().isEmpty());
     save(applied);QTRY_COMPARE(saved.size(),2);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+    // Reapplying the already-current mode is a confirmed native no-op: it
+    // must not create history, dirty the document, or show a false warning.
+    const auto unchangedCount=finished.size();n=results.size();QVERIFY(registry.trigger(id));QTRY_VERIFY(receipt(uno,n));QTRY_COMPARE(finished.size(),unchangedCount+1);
+    QVERIFY(!finished.last()[2].toBool());QVERIFY(finished.last()[3].toBool());QVERIFY(finished.last()[4].toString().isEmpty());QVERIFY(!owned.dirty());QVERIFY(owned.error().isEmpty());
     n=results.size();owned.command(".uno:Undo");QTRY_VERIFY(receipt(".uno:Undo",n));save(undone);QTRY_COMPARE(saved.size(),3);QVERIFY(saved.last()[0].toBool());
     n=results.size();owned.command(".uno:Redo");QTRY_VERIFY(receipt(".uno:Redo",n));save(redone);QTRY_COMPARE(saved.size(),4);QVERIFY(saved.last()[0].toBool() && !owned.dirty());
     owned.close();QTRY_VERIFY(!owned.ready());QVERIFY(!action->enabled);

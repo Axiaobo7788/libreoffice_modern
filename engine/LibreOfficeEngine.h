@@ -482,6 +482,8 @@ signals:
   void graphicContext(quint64 epoch, quint64 generation, QString id,
                       QRectF bounds, QVariantList handles, int rotation);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void imageWrapResult(quint64 epoch, quint64 intent, QString uno,
+                       bool applied, bool unchanged, QString error);
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
                          QString error);

@@ -476,6 +476,8 @@ signals:
   void graphicContext(quint64 epoch, quint64 generation, QString id,
                       QRectF bounds, QVariantList handles, int rotation);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
+  void imageWrapResult(quint64 epoch, quint64 intent, QString uno,
+                       bool applied, bool unchanged, QString error);
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
                          QString error);
@@ -986,6 +988,7 @@ private:
   int m_tableRow = -1, m_tableColumn = -1;
   quint64 m_tableContextGeneration = 0;
   void invalidateGraphicContext();
+  void finishImageWrap(const QString &error = {});
   void finishImageAnchor(const QString &error = {});
   void finishImageReplacement(const QString &error = {});
   void finishImageResize(const QString &error = {});
@@ -995,6 +998,11 @@ private:
   int m_writerGraphicRotation = 0;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
+  QString m_imageWrapCommand, m_imageWrapId;
+  quint64 m_imageWrapIntent = 0, m_imageWrapGeneration = 0,
+          m_imageWrapEpoch = 0;
+  int m_imageWrapUndoBefore = -1, m_imageWrapRedoBefore = -1;
+  QTimer *m_imageWrapDeadline = nullptr;
   QString m_imageAnchorCommand, m_imageAnchorId;
   quint64 m_imageAnchorIntent = 0, m_imageAnchorGeneration = 0,
           m_imageAnchorEpoch = 0;

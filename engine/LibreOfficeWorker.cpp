@@ -639,6 +639,12 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableSelectionDeadline, &QTimer::timeout, this, [this] {
     finishTableSelection("Table selection timed out; reopen before retrying");
   });
+  m_imageWrapDeadline = new QTimer(this);
+  m_imageWrapDeadline->setSingleShot(true);
+  connect(m_imageWrapDeadline, &QTimer::timeout, this, [this] {
+    finishImageWrap(
+        "Image wrapping timed out; reopen before retrying. Unsaved state remains protected");
+  });
   m_imageAnchorDeadline = new QTimer(this);
   m_imageAnchorDeadline->setSingleShot(true);
   connect(m_imageAnchorDeadline, &QTimer::timeout, this, [this] {
@@ -2252,6 +2258,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_tableCellVerticalAlignmentIntent == intent)
                   worker->finishTableCellVerticalAlignment();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_imageWrapIntent) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_imageWrapCommand) {
+      if (!result.value("success").isBool()) {
+        c->engine->finishImageWrap(
+            "LibreOffice returned a malformed image-wrap receipt; unsaved state remains protected");
+      } else {
+        // Writer's SfxVoidItem wrap slots report success=false for verified
+        // mutations. Native history, not that boolean, is the bounded result.
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->engine->m_imageWrapEpoch,
+             intent = c->engine->m_imageWrapIntent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_imageWrapEpoch == epoch &&
+                    worker->m_imageWrapIntent == intent)
+                  worker->finishImageWrap();
               });
             });
       }
@@ -4201,6 +4232,11 @@ void LibreOfficeWorker::close() {
   m_composing = false;
   m_nonTextContext = false;
   m_graphicSelectionKnown = m_graphicSelectionActive = false;
+  m_imageWrapDeadline->stop();
+  m_imageWrapCommand.clear();
+  m_imageWrapId.clear();
+  m_imageWrapIntent = m_imageWrapGeneration = m_imageWrapEpoch = 0;
+  m_imageWrapUndoBefore = m_imageWrapRedoBefore = -1;
   m_imageReplacementDeadline->stop();
   m_imageReplacementId.clear();
   m_imageReplacementIntent = m_imageReplacementGeneration =
@@ -10994,7 +11030,7 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
   auto *d = m_document.get();
   if (!d || epoch != m_epoch || !isImageWrapCommand(uno) || id.isEmpty() ||
       id != m_writerGraphicId || !generation || generation != m_graphicGeneration ||
-      m_composing) {
+      m_composing || m_imageWrapIntent) {
     reject("The selected image changed or the native wrap action is unavailable"); return;
   }
   char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
@@ -11007,9 +11043,63 @@ void LibreOfficeWorker::imageWrap(const QString &uno, const QString &id, quint64
   if (!m_imageWrapEnabled.contains(uno)) {
     reject("The native wrap action is unavailable"); return;
   }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Image wrapping could not establish native history state");
+    return;
+  }
+  m_imageWrapCommand = uno;
+  m_imageWrapId = id;
+  m_imageWrapIntent = intent;
+  m_imageWrapGeneration = generation;
+  m_imageWrapEpoch = epoch;
+  m_imageWrapUndoBefore = undoBefore;
+  m_imageWrapRedoBefore = redoBefore;
+  m_imageWrapDeadline->start(15000);
   // A prior queued input invalidates this token before returning to VCL. Its
   // callback flush then supplies the next selection; never query clipboard/SVG.
   d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishImageWrap(const QString &failure) {
+  if (!m_imageWrapIntent)
+    return;
+  const auto epoch = m_imageWrapEpoch;
+  const auto intent = m_imageWrapIntent;
+  const auto uno = m_imageWrapCommand;
+  const auto id = m_imageWrapId;
+  QString error = failure;
+  bool applied = false;
+  bool unchanged = false;
+  if (m_document && epoch == m_epoch && m_imageWrapUndoBefore >= 0 &&
+      m_imageWrapRedoBefore >= 0) {
+    const int undoAfter = historyCount(false);
+    const int redoAfter = historyCount(true);
+    applied = undoAfter == m_imageWrapUndoBefore + 1 && redoAfter == 0;
+    unchanged = !applied && undoAfter == m_imageWrapUndoBefore &&
+                redoAfter == m_imageWrapRedoBefore &&
+                m_writerGraphicId == id;
+  }
+  if (!m_document && error.isEmpty())
+    error =
+        "Image-wrap document context disappeared; unsaved state remains protected";
+  if (unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left the image wrapping unchanged");
+    error.clear();
+  } else if (!applied && error.isEmpty()) {
+    error =
+        "LibreOffice did not confirm image wrapping; unsaved state remains protected";
+  }
+  if (applied)
+    error.clear();
+  m_imageWrapDeadline->stop();
+  m_imageWrapCommand.clear();
+  m_imageWrapId.clear();
+  m_imageWrapIntent = m_imageWrapGeneration = m_imageWrapEpoch = 0;
+  m_imageWrapUndoBefore = m_imageWrapRedoBefore = -1;
+  emit imageWrapResult(epoch, intent, uno, applied, unchanged, error);
+  refreshTextContext();
 }
 void LibreOfficeWorker::imageAnchor(const QString &uno, const QString &id,
                                     quint64 generation, quint64 epoch,

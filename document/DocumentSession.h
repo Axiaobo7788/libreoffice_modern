@@ -625,9 +625,7 @@ public:
                           int from, int length, const QString &commit);
   void setSelectionHandle(bool start, QPoint twips);
   QString error() const { return m_error; }
-  QString errorSeverity() const {
-    return !m_error.isEmpty() && m_error == m_unconfirmedWrapNotice ? "warning" : "error";
-  }
+  QString errorSeverity() const { return "error"; }
   QString title() const { return m_title; }
   QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
   quint64 documentEpoch() const { return m_epoch; }
@@ -1510,6 +1508,8 @@ signals:
   void formatPaintbrushApplyFinished(quint64 epoch, bool applied,
                                      QString error);
   void imageWrapRejected(QString error);
+  void imageWrapFinished(quint64 epoch, QString uno, bool applied,
+                         bool unchanged, QString error);
   void imageAnchorFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QString uno, bool applied,
                            QString error);
@@ -2049,7 +2049,6 @@ private:
   QString m_error, m_title, m_path, m_version;
   QString m_pageStatus, m_wordCountStatus, m_pageStyleName, m_languageStatus;
   bool m_pageStyleNameObserved = false;
-  QString m_unconfirmedWrapNotice;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;
   QStringList m_paragraphStyles;

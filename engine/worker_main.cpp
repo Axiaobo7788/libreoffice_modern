@@ -125,6 +125,15 @@ int main(int argc, char **argv) {
           send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageWrapResult, &app,
+        [&](quint64 e, quint64 intent, QString uno, bool applied,
+            bool unchanged, QString error) {
+          send(lm::Message::ImageWrapResult, e,
+               {{"intent", QVariant::fromValue(intent)}, {"uno", uno},
+                {"applied", applied}, {"unchanged", unchanged},
+                {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::imageAnchorResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation, QString id,
             QString uno, bool applied, QString error) {

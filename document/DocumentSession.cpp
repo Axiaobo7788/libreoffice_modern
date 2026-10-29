@@ -5526,6 +5526,35 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             m_error = reason; emit changed(); emit imageWrapRejected(reason);
           });
+  connect(m_engine, &LibreOfficeEngine::imageWrapResult, this,
+          [this](quint64 epoch, quint64 intent, const QString &uno,
+                 bool applied, bool unchanged, const QString &error) {
+            if (epoch != m_epoch || !intent ||
+                intent != m_pendingWrapIntent ||
+                uno != m_pendingWrapCommand)
+              return;
+            const bool valid = isImageWrapCommand(uno) &&
+                error.size() <= 4096 && !(applied && unchanged) &&
+                ((error.isEmpty() && (applied || unchanged)) ||
+                 (!error.isEmpty() && !applied && !unchanged));
+            const QString problem = valid
+                ? error : QStringLiteral("Malformed image-wrap result");
+            m_pendingWrapCommand.clear();
+            m_pendingWrapIntent = 0;
+            if (applied && problem.isEmpty()) {
+              m_unconfirmedEdits.remove(intent);
+              m_validatedHistoryBoundary = true;
+              m_error.clear();
+            } else if (unchanged && problem.isEmpty()) {
+              m_error.clear();
+            } else {
+              m_error = problem;
+            }
+            emit changed();
+            emit imageWrapFinished(epoch, uno,
+                                   applied && problem.isEmpty(),
+                                   unchanged && problem.isEmpty(), problem);
+          });
   connect(
       m_engine, &LibreOfficeEngine::imageAnchorResult, this,
       [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -6245,7 +6274,6 @@ void DocumentSession::resetDocument() {
   m_pendingImageResizeStart = m_pendingImageResizeEnd = {};
   m_imageResizeError.clear();
   m_imageResizeBlocked = false;
-  m_unconfirmedWrapNotice.clear();
   m_pendingTableCommand.clear();
   m_pendingTableIntent = 0;
   m_dirtyReason.clear();
@@ -12362,17 +12390,6 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
             tr("LibreOffice did not confirm the font-size adjustment; unsaved state remains protected. Reopen before retrying"),
             true);
       }
-    }
-    if (!m_pendingWrapCommand.isEmpty() &&
-        result.value("commandName").toString() == m_pendingWrapCommand) {
-      m_pendingWrapCommand.clear(); m_pendingWrapIntent = 0;
-      // SfxVoidItem can change wrapping while reporting success=false. Keep
-      // the inconclusive-result notice and dirty fences, without calling this
-      // a proven native failure. Pre-dispatch rejection/timeout remain errors.
-      m_unconfirmedWrapNotice = result.value("success") == QJsonValue(true) ? QString()
-          : "Image wrap completion was not confirmed. Check the result before saving; unsaved changes remain protected.";
-      m_error = m_unconfirmedWrapNotice;
-      emit changed();
     }
     if (m_pageBreakPending && result.value("commandName").toString() == ".uno:InsertPagebreak") {
       m_pageBreakPending = false; m_pendingPageBreakIntent = 0;

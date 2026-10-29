@@ -184,6 +184,7 @@ enum class Message : quint16 {
   SetSelectionMode,
   SelectionModeResult,
   UndoRedoHistory,
+  ImageWrapResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

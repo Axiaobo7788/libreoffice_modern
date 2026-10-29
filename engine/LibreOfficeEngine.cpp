@@ -1992,6 +1992,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::ImageWrapRejected:
     emit imageWrapRejected(epoch, p.value("intent").toULongLong(), p.value("reason").toString());
     break;
+  case Message::ImageWrapResult:
+    emit imageWrapResult(epoch, p.value("intent").toULongLong(),
+                         p.value("uno").toString(),
+                         p.value("applied").toBool(),
+                         p.value("unchanged").toBool(),
+                         p.value("error").toString());
+    break;
   case Message::ImageAnchorResult:
     emit imageAnchorResult(
         epoch, p.value("intent").toULongLong(),
