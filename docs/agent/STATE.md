@@ -47,7 +47,8 @@ registered gate 为 **34/35 suites PASS**（34 绿，1933.49 s）；Design Lab *
 KWin PID 清理均保留。
 native Fcitx **NOT RUN / HUMAN-GATED**；所有实际 QML 执行都使用 test-owned bus/XDG/
 HOME/profile，未观察或修改宿主 Fcitx。ignored evidence 位于
-`.local/image-wrap-confirmation-fix/exact-5dcf271/`。
+`.local/image-wrap-confirmation-fix/exact-5dcf271/`。最新验证记录：
+`.local/image-wrap-confirmation-fix/exact-5dcf271/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Image Wrap feedback P2 已退出，不把全部 Image 或 Classic 扩大为 DONE。推送/exact-head CI 后必须从
@@ -80,7 +81,7 @@ post-Ready `selectedFile` 回落到 `profile.odt`，继续 **PARKED / HUMAN**。
 fail closed 为两项 disabled + indeterminate。selected-range direction 为 **PARKED**：
 `RESUME WHEN` 为 public 25.8-compatible authoritative state，或 Human 授权的最小版本固定
 Core/LOK state exposure。完整 bidi/complex contexts 与 Formatting/Classic 仍 **PARTIAL**。
-最新验证记录：`.local/paragraph-direction-v1/verification.json`。
+上一验证记录：`.local/paragraph-direction-v1/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Paragraph direction collapsed-current-paragraph v1 已退出；下一 READY 必须重新从正式可见
