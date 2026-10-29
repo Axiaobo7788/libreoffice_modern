@@ -2868,8 +2868,13 @@ private slots:
     QVERIFY(open && save && print && fontColor);
     QVERIFY(open->isEnabled());
     QVERIFY(!save->isEnabled() && !print->isEnabled());
-    auto *fileMenu = findItem("classic-menu-0");
-    QVERIFY(fileMenu);
+    QQuickItem *fileMenu = nullptr;
+    // The preceding status-bar workflow performs a real en/zh_CN/en
+    // retranslation. Menu delegates are therefore recreated on the next
+    // polish cycle; require the current rendered delegate rather than
+    // assuming that the old Repeater instance survived translation.
+    QTRY_VERIFY((fileMenu = findItem("classic-menu-0")) &&
+                fileMenu->isVisible());
     for (auto *button : {open, save, print, fontColor, fileMenu}) {
       QVERIFY(button->property("flatWhenIdle").toBool());
       QVERIFY(!button->property("chromeEmphasized").toBool());
@@ -2939,13 +2944,15 @@ private slots:
       configure(0, 0, false, false, "en");
     });
 
-    auto *open = findItem("classic-dropdown-.uno:OpenFromWriter");
-    auto *save = findItem("classic-dropdown-.uno:Save");
-    auto *paste = findItem("classic-dropdown-.uno:Paste");
-    QVERIFY(open && save && paste);
-    QVERIFY(open->isVisible() && open->isEnabled());
-    QVERIFY(save->isVisible() && !save->isEnabled());
-    QVERIFY(paste->isVisible() && !paste->isEnabled());
+    QQuickItem *open = nullptr;
+    QQuickItem *save = nullptr;
+    QQuickItem *paste = nullptr;
+    QTRY_VERIFY((open = findItem("classic-dropdown-.uno:OpenFromWriter")) &&
+                (save = findItem("classic-dropdown-.uno:Save")) &&
+                (paste = findItem("classic-dropdown-.uno:Paste")) &&
+                open->isVisible() && open->isEnabled() &&
+                save->isVisible() && !save->isEnabled() &&
+                paste->isVisible() && !paste->isEnabled());
     for (auto *button : {open, save, paste}) {
       QVERIFY(button->width() >= 10);
       QVERIFY(button->height() > 0);
