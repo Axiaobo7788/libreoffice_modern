@@ -9074,6 +9074,10 @@ private slots:
     auto *standard = findItem("classicStandardToolbar");
     auto *toggle = findItem("classic-reference-.uno:TrackChangesBar");
     QVERIFY(chrome && standard && toggle);
+    auto restoreToolbarState = qScopeGuard([&] {
+      chrome->setProperty("trackChangesToolbarVisible", false);
+      window->resize(1440, 900);
+    });
     const auto closedHeight = chrome->height();
     const auto bandHeight = chrome->property("bandHeight").toReal();
     QVERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
@@ -9093,7 +9097,10 @@ private slots:
     pressRenderedButton(toggle);
     QTRY_VERIFY(chrome->property("trackChangesToolbarVisible").toBool());
     QTRY_VERIFY(changes->isVisible() && changes->height() == bandHeight);
-    QCOMPARE(chrome->height(), closedHeight + bandHeight);
+    // In the complete matrix an earlier popup may leave a pending polish;
+    // the row state changes synchronously, while the parent implicit-height
+    // propagation is queued for the next layout pass.
+    QTRY_VERIFY(qFuzzyCompare(chrome->height(), closedHeight + bandHeight));
     QVERIFY(toggle->property("checked").toBool());
     accessible = QAccessible::queryAccessibleInterface(toggle);
     QVERIFY(accessible && accessible->state().checked);
@@ -9137,7 +9144,7 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
     QTRY_VERIFY(!changes->isVisible() && changes->height() == 0);
-    QCOMPARE(chrome->height(), closedHeight);
+    QTRY_VERIFY(qFuzzyCompare(chrome->height(), closedHeight));
 
     // At phone width the same official toggle remains reachable from the
     // Standard ToolBox overflow; opening the fourth row must not depend on a
