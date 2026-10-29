@@ -7,6 +7,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; Open/Save/Paste and Insert Table use bounded verified split arrows; Insert Table opens the official 10×15 quick grid while retaining the full dialog as its primary action | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; Open uses real recent-document state, Save exposes the exact six-row official popup, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; New/Undo/Redo dropdowns, the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
+| Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
@@ -19,6 +20,37 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Official Track Changes Functions toolbar bounded v1（2026-10-29）
+
+source `1ebb1a07274b095aeb9507b9d396f42c97b6feeb` imports the pinned Writer
+`toolbar/changes.xml` and the matching Colibre assets instead of inventing a Review toolbar. The original
+Standard-toolbar `Track Changes Functions` action controls an application-owned fourth-row visibility state,
+matching the official resource-toolbar controller; it does not mutate the document or dispatch guessed UNO.
+The 16 command identities and three separators remain in exact order. Existing verified Review Registry
+actions are connected, while recording, the full Manage dialog, comment-on-change, protection, compare and
+merge stay present but disabled.
+
+Private offscreen exact-source structure checks pass at DPR1 and DPR2 (**3/3** each), including desktop,
+dark mode, phone overflow, Return/Escape, focus and Accessible state. The controlled live Writer workflow is
+also **3/3 PASS**: it opens the row through the real Standard overflow, activates the existing typed Show
+Track Changes action from that row, and verifies checked-state synchronization, readonly, dirty/history
+invariance and save/reopen. Shared Core Smoke is **11/11 PASS**. The product-source registered gate excluding
+the Human-gated native Fcitx suite is **34/35**: every non-Design-Lab suite passed. The first complete Design Lab
+exposed an asynchronous height-baseline assertion and its state cascade; test-sync sources `997e5d2` and
+`0a8265a` add queued-layout waiting plus scope cleanup without changing product behavior. The final complete
+Design Lab is **198/200**, 845 captures and `qmlWarnings=[]`; only the existing PDF picker visibility and Save As
+post-Ready preselection failures remain. The first exact live invocation also omitted the controlled fixture
+path and failed before opening a document. Both negative paths remain preserved rather than being overwritten.
+Complete Review, Classic and Human/Reviewer visual acceptance remain **PARTIAL / REVIEW_PENDING**.
+
+The adjacent visible Formatting slot `.uno:SetOutline` remains **PARKED**, not a hidden capability backlog.
+Pinned source defines preset values 1–8, and a controlled existing numbered-list fixture proved that values
+1/4/8 produce distinct ODF list templates, history, Undo/Redo and save/reopen behavior. However, fixed public
+LOK exposes neither `getCommandValues(.uno:CurrentOutlineType)` nor a state callback, and startup/list-context
+timing is not deterministic enough to establish the current checked preset. The UI therefore remains disabled.
+`RESUME WHEN`: public pinned LOK exposes authoritative current outline type, or the Human authorizes a minimal
+version-pinned Core/LOK state exposure; no catalogue/default guess may stand in for current selection state.
 
 ### Standard toolbar Open/Save/Paste split controllers（2026-10-28）
 

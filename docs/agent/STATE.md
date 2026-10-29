@@ -25,7 +25,51 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Line Spacing toolbar popup
+## 最新产品 checkpoint — Official Track Changes Functions toolbar
+
+最新验证应用 source：`1ebb1a07274b095aeb9507b9d396f42c97b6feeb`。固定 LibreOffice
+`libreoffice-25.8.3.2` 的 `sw/uiconfig/swriter/toolbar/changes.xml` 定义 16 个命令与三个分组；
+`SvxTbxCtlDraw` 则证明 Standard toolbar 的 `.uno:TrackChangesBar` 是
+`private:resource/toolbar/changes` 的 shell visibility controller。production Classic 现在从该原入口
+打开可选第四行，并在窄屏从同一 Standard overflow 到达；已验证的 Show/Previous/Next/
+Accept/Reject/bulk/to-next/comment Registry actions 真实连接，其余 recording/Manage/protection/
+compare/merge 等入口保持可见 disabled，不伪造能力。
+
+exact-source private offscreen 结构在 DPR1 / DPR2 各 **3/3 PASS**，覆盖官方顺序、三组 separator、
+light/dark Colibre、desktop/phone overflow、mouse/Return/Escape、focus 与 Accessible。受控 live Writer
+**3/3 PASS**：通过真实 Standard overflow 打开第四行，再从真实 toolbar 调用既有 typed
+Show Track Changes，验证 checked 同步、readonly、dirty/history 不变与 save/reopen。Shared Core Smoke
+**11/11 PASS**，source/working patch 均精确绑定；ignored evidence 位于
+`.local/track-changes-toolbar/exact-1ebb1a0/`。首次 exact live 调用漏传 `LM_TEST_DOCUMENT`，在复制
+fixture 前失败，保留为调用负证据；后继新目录 PASS 不覆盖它。所有 GUI run 使用 test-owned
+offscreen bus/XDG/HOME/profile，不启动 compositor/Fcitx，也不观察宿主 bus；
+`HOST ZERO-INTERFERENCE` 仍不作侵入式声明。
+
+product-source registered strong gate 排除且仅排除 Human-gated native Fcitx 后为 **34/35 suites PASS**：
+formatting、foundation、architecture、logic/render、table、accessibility、compiled app 等 34 个套件通过；
+唯一失败 suite 为完整 Design Lab。首次完整矩阵的即时 height 基线导致 Track Changes 两个函数
+级联失败，另有既有 PDF/Save As picker；test-sync `997e5d2` / `0a8265a` 只加入 queued-layout 等待与
+scope cleanup。最终 test source `0a8265a214bfb705b96b76ad82f925adfe80ad1c` 的完整 Design Lab
+为 **198/200 PASS**、845 captures、`qmlWarnings=[]`，两个 Track Changes 函数均 PASS；仅剩既有
+`classicPdfExportWorkflow` picker 未出现与 `classicSaveAsPickerWorkflow` post-Ready selectedFile
+回退到 profile path。前两次完整矩阵 **196/200**、**197/200** 及全部隔离结果继续保留，不以最终
+结果覆盖。代表 PNG SHA256：DPR1 toolbar
+`5d9aa3e4d2329ba45a7e389496a0a19060839ce799fabdd587514dee7498f69c`，DPR2 toolbar
+`8a41b7e55793c9b6e045d9e688b5edeb5ef73c2e43c313bce14a54bce590aaed`，live Writer
+`0d20fdd5ff1b3934189704dbc08c86390a74a74ed5933a40808d14cac522b3e2`。
+
+相邻可见 Formatting `.uno:SetOutline` 预检已精确 **PARKED**：既有编号列表中 UInt16 1/4/8
+确实产生不同 ODF template、history、Undo/Redo 与 save/reopen，但固定 public LOK 不提供
+`.uno:CurrentOutlineType` command-values/state callback，且启动/列表上下文时序不足以建立可靠 checked
+preset。`RESUME WHEN`：public pinned LOK 暴露 authoritative current type，或 Human 授权最小、版本固定的
+Core/LOK state exposure；不得以 preset catalogue 猜当前选择。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Track Changes Functions 结构切片已达普通用户可用的 bounded v1；完整 Review/Classic、记录模式、完整
+Manage dialog 和 Human/固定 Reviewer 视觉验收仍未完成。完成 strong gate / exact-head CI 后，从正式
+Classic 可见面重新排序下一项 0→70 READY，不以 disabled toolbar 相邻 UNO 库存生成队列。
+
+## 上一产品 checkpoint — Classic Line Spacing toolbar popup
 
 最新验证应用 source：`95c621e3457602241376e5940bacd36c3d0b1182`。固定 LibreOffice
 `libreoffice-25.8.3.2` 的 `ParaLineSpacingPopup` 把 Formatting toolbar `.uno:LineSpacing`
