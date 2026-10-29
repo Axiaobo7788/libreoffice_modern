@@ -53,9 +53,9 @@ HOME/profile，未观察或修改宿主 Fcitx。ignored evidence 位于
 Image Wrap feedback P2 已退出，不把全部 Image 或 Classic 扩大为 DONE。推送/exact-head CI 后必须从
 当前正式可见 Classic 产品面重新 inventory，不从隐藏 UNO/LOK 能力生成队列。
 
-## 最新产品 checkpoint — Paragraph direction controls
+## 上一产品 checkpoint — Paragraph direction controls
 
-最新验证应用 source：`32415a7fc0272c2611ffce4fb6c5dafb932a341c`；产品实现提交为
+上一验证应用 source：`32415a7fc0272c2611ffce4fb6c5dafb932a341c`；产品实现提交为
 `7566879b9626af326cf0fbebb8bf860f484d65b2`。固定 Writer
 25.8.3.2 的 `textobjectbar.xml`、`svx.sdi`、Writer text shell 与公开 LOK
 `ParaDirectionPayload` 共同固定了 Formatting toolbar 的 Left-To-Right / Right-To-Left
