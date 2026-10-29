@@ -25,9 +25,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Standard Undo/Redo native history menus
+
+最新验证应用 source：`81c01fa0c3da27dbb9230827dff5cf89205f28e7`。Writer 25.8.3.2 的
+`getCommandValues(.uno:Undo/.uno:Redo)`、`UndoCount` / `RedoCount` 与官方 `SfxUInt16Item`
+handler 已固定 native catalogue、action label/order 和多步 `unsigned short` 参数契约。production
+Standard toolbar 现从原 Undo/Redo 独立箭头显示 current document 的真实 native action catalogue；点击第
+N 行只发送 typed `Undo` / `Redo = N`，不从 UI 文本、enabled 状态或应用侧编辑日志猜测 history。
+
+worker 对 payload/count/索引/label 做有界原子解析，并在 state/command-result/edit/IME/paste 边界合并刷新；
+session 与 QML 双层保持 epoch/catalogue-generation、readonly、步数及 Registry availability 防护。
+helper 断开/重启、document reset、stale/late/duplicate、malformed catalogue 均 fail closed。受控真实 Writer
+流程建立 Paste + Insert Special Character 两条不同历史，Undo 2 恢复原文和 clean，Redo 2 恢复 `Ω` 和
+dirty，保存重开保留正文且新文档 history 为空；只读 split arrows 和 Accessible state 同步禁用。
+
+targeted domain / logic / native workflow / production QML 均 PASS；Shared Core Smoke **11/11 PASS**。
+排除且仅排除 Human-gated native Fcitx 的 registered high-risk gate 为 **34/35 suites PASS**；完整
+Design Lab **200/201 PASS**，唯一失败是既有 Qt Quick Save As post-Ready `selectedFile` 回落到
+`profile.odt`，保持 **PARKED / HUMAN**，不归因本 Feature。最终 DPR1 / DPR2 production QML 各
+**3/3 PASS**；Undo/Redo PNG SHA256 为 DPR1
+`aacfd3b2…d21d3fc0` / `d14391d5…e6e8cfa`，DPR2
+`72a6d43c…7d91bd` / `7ae8437e…3334009`，均已实际检查 popup anchoring、文字裁剪与焦点边框。
+ignored evidence 位于 `.local/ui-evidence/undo-redo-history-exact-dpr1/`、
+`.local/ui-evidence/undo-redo-history-exact-dpr2/`、`.local/undo-redo-history-core-smoke-exact/`、
+`.local/ctest/undo-redo-history-*.txt`；较早 empty-stack/string-index/stale catalogue 失败继续保留为
+负证据。native Fcitx **NOT RUN / HUMAN-GATED**，所有本轮 GUI 均使用 test-owned private
+bus/XDG/HOME/profile，未观察宿主 bus/Fcitx。
+最新验证记录：`.local/undo-redo-history/checkpoint-81c01fa/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Undo/Redo bounded history controller 已退出；New document type dropdown、完整 clipboard-format popup、
+Print、若干 status slots 和完整 Classic Human/固定 Reviewer 视觉验收仍未完成或已有 PARKED 边界。
+exact-head CI 后必须按当前正式可见 Classic 面重新 inventory 并选择新的 0→70 READY，不能把相邻
+UNO/LOK catalogue 横向扫描成队列。
+
 ## 最新产品 checkpoint — Official Writer ViewLayout status control
 
-最新验证应用 source：`67ebd366454b774617a0949e227d29ea34ffb297`
+上一验证应用 source：`67ebd366454b774617a0949e227d29ea34ffb297`
 测试生命周期同步 source：`4c6bacee8ea77d7be5e78cb0164dc03709a80d53`。Writer 25.8.3.2 官方 `statusbar.xml`、
 `viewlayoutctrl.cxx`、`swriter.sdi` 与 Colibre 包固定了 order 10 / width 74 的 Single、
 Automatic、Book 三项状态栏控件。production 已从该原槽位使用 typed
@@ -51,7 +85,7 @@ exact DPR1/DPR2 Book PNG SHA256 分别为
 native Fcitx **NOT RUN / HUMAN-GATED**。ignored evidence 位于
 `.local/view-layout-feature-2026-10-29/`、`.local/design-lab-full-exact-4c6bace/` 和
 `.local/isolated-gui/20261029-211850-02f2809e0e/`。
-最新验证记录：`.local/view-layout-feature-2026-10-29/checkpoint-67ebd36/verification.json`。
+上一验证记录：`.local/view-layout-feature-2026-10-29/checkpoint-67ebd36/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 ViewLayout bounded v1 已退出，不把完整状态栏或 Classic 扩大为 DONE。下一 READY 必须重新从

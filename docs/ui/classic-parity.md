@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; Open/Save/Paste and Insert Table use bounded verified split arrows; Insert Table opens the official 10×15 quick grid while retaining the full dialog as its primary action | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; Open uses real recent-document state, Save exposes the exact six-row official popup, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; New/Undo/Redo dropdowns, the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; Insert Table opens the official 10×15 quick grid while retaining the full dialog as its primary action | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the New dropdown, full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
@@ -20,6 +20,37 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Standard toolbar Undo/Redo history split controllers（2026-10-29）
+
+source `81c01fa0c3da27dbb9230827dff5cf89205f28e7` closes the visible gap where the
+official Undo and Redo toolbar controls had only their primary one-step actions. Pinned Writer
+25.8.3.2 exposes the current action catalogues through `getCommandValues(.uno:Undo/.uno:Redo)`
+and native `UndoCount` / `RedoCount`; the official multi-step dispatch uses an `unsigned short`
+`Undo` or `Redo` property. The product now parses that bounded native catalogue, preserves the
+official action order and labels, and sends only the typed count selected from the current
+document epoch and catalogue generation. It does not infer history from toolbar state, visible
+text or an application-maintained command log.
+
+The split arrows are enabled only when the primary Registry action and a current non-empty native
+catalogue are both available. Mouse and keyboard activation, focus restoration, Accessible names,
+readonly disablement, stale/late generation rejection and helper disconnect/reset are covered.
+A real controlled Writer workflow creates two heterogeneous actions, undoes both to the clean
+baseline, redoes both, saves and reopens with a fresh empty history. DPR1 and DPR2 rendered checks
+each pass **3/3**. Final PNG SHA256 values are
+`aacfd3b2ab23c76a92586f0092c7c5e9fa257a88dcde0c91b9c29625d21d3fc0` /
+`d14391d5f3170329f0312de5759a675fd4dacf2b5d86fed9e9f5c46a8e6e8cfa`
+at DPR1 and
+`72a6d43cd939b2bfbe2c30e3769ff5ed5de42096367b80ec07c07768cd7d91bd` /
+`7ae8437ee1c35941a184681c26d4b2e546b4c950b83d033c8dccbb59c3334009`
+at DPR2 for Undo / Redo respectively; both images were inspected for clipping, popup anchoring and
+focus visibility.
+
+The high-risk registered gate is **34/35 suites PASS**. Its only failure is the unchanged Qt Quick
+Save As post-Ready preselection fingerprint; the complete Design Lab passes **200/201** and the
+new history menu passes. Shared Core Smoke passes **11/11**. Native Fcitx remains **NOT RUN /
+HUMAN-GATED**. New-document type choices and the complete clipboard-format catalogue remain
+**PARTIAL**; this bounded controller does not make the full Standard toolbar or Classic UI complete.
 
 ### Official Writer text context menu bounded v1（2026-10-29）
 
