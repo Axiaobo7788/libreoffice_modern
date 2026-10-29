@@ -3442,3 +3442,20 @@ exact-source private offscreen 结构、split/overflow 及完整 Line Spacing �
 均为 **6/6 PASS**、各 123 captures、`qmlWarnings=[]`；native Registry workflow **3/3 PASS**，Shared Core Smoke
 **11/11 PASS**。实际 PNG 确认 popup 锚定于官方 toolbar slot，checked 与 disabled row 可区分。
 完整 custom line-spacing dialog 与 Classic/Human 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
+
+### Insert / Overwrite status preflight（2026-10-29）
+
+Writer 25.8.3.2 在 `statusbar.xml` order 6 把 `.uno:InsertMode` 放在 LanguageStatus 与
+SelectionMode 之间；Linux/Windows 的 insert 文本为空，overwrite 文本为 `Overwrite`。
+`SvxInsertStatusBarControl` 点击后分发零参 `.uno:InsertMode`，Insert 键也映射到同一
+Writer slot；首次进入 overwrite 可触发 Core `QuerySetInsMode` 确认对话。
+
+固定 public LOK 能发布初始布尔 `.uno:InsertMode=true`，但受控文档中真实 Insert key
+和精确零参 action 都未改变该状态；两条路径也没有产生可被当前 embedding
+消费的 `LOK_CALLBACK_JSDIALOG`。试验曾确认 rendered click signal 与 epoch guard，随后
+回退全部 product/API/test 半成品，不将可读 state 伪装成可用 toggle。ignored 负证据
+保留在 `.local/insert-mode-status/`。
+
+该槽位现为 **NOT IMPLEMENTED / PARKED**。`RESUME WHEN`：固定版本 public LOK 暴露
+安全 setter 或完整 query/action lifecycle，或 Human 授权一个版本固定的最小
+Core/LOK exposure。本结论不扩大为整个 status bar 或 Classic 完成。

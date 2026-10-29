@@ -47,10 +47,15 @@ Shared Core Smoke **11/11 PASS**。代表 PNG SHA256
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 本批已连续闭合 Standard split controllers、Insert Table quick grid 与 Formatting Line Spacing
 popup；固定 Reviewer 复核在不能安全操作 Human 正在使用的 Chrome 时保持
-**REVIEW_PENDING**。下一个 machine-actionable READY 是对官方状态栏已可见结构缺口
-`.uno:InsertMode` 和真实 Insert-key 行为做 bounded official/native contract preflight；只针对这个
-用户可见反馈，不扫描相邻 UNO/LOK。Character Highlighting、Chart、Text Box、Print
-等已有 PARKED 证据的入口不重复调查。
+**REVIEW_PENDING**。官方状态栏 `.uno:InsertMode` 预检现已精确
+**PARKED**：25.8.3.2 固定 public LOK 可读取布尔状态，但真实 Insert key 与官方零参
+`.uno:InsertMode` 都未切换模式；首次进入 overwrite 的 Core 查询对话也没有通过当前
+LOK JSDialog 产生可消费 callback。已回退全部半成品 UI/API，没有伪造可点操作。
+`RESUME WHEN`：固定版本 public LOK 暴露安全 setter 或完整 query/action lifecycle，或 Human
+授权一个版本固定的最小 Core/LOK exposure。ignored 负证据位于
+`.local/insert-mode-status/`；实验不更改宿主 Fcitx，且不计作产品 PASS。下一项从正式
+Classic 可见面重新排序，不横向扫描相邻 status/UNO/LOK 能力。Character Highlighting、
+Chart、Text Box、Print 等已有 PARKED 证据的入口不重复调查。
 
 ## 上一产品 checkpoint — Classic Insert Table quick grid
 
