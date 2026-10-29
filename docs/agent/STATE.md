@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `df352c4d7f5e82938121c0b2cbc9acb3025dfdd3` |
+| origin/main | `08c126da9356ec3d15d9d6f0676ba513f3816737` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,42 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Official Writer ViewLayout status control
+
+最新验证应用 source：`67ebd366454b774617a0949e227d29ea34ffb297`
+测试生命周期同步 source：`4c6bacee8ea77d7be5e78cb0164dc03709a80d53`。Writer 25.8.3.2 官方 `statusbar.xml`、
+`viewlayoutctrl.cxx`、`swriter.sdi` 与 Colibre 包固定了 order 10 / width 74 的 Single、
+Automatic、Book 三项状态栏控件。production 已从该原槽位使用 typed
+`ViewLayout: []com.sun.star.beans.PropertyValue` 调用 fixed 25.8.3.2 runtime：Single 使用
+`Columns=1/BookMode=false`，Automatic 使用 `0/false`，Book 使用 `2/true`。
+
+成功确认同时要求 current epoch/ticket、exact typed receipt、`wasModified=false`、不变的
+Undo/Redo 与合法 native page rectangles；不从 `getPart()==0`、QML 点击或 preset catalogue 猜测
+Writer 状态。默认 Automatic 来自 pinned `SwViewOption`；公开 LOK 不发布可消费 checked
+callback，故未声称跨重启持久化。readonly、stale/late/duplicate、timeout、helper disconnect/restart、
+dirty/history 不变已验证。实图使用官方 light/dark active assets，保留 18/31/25 宽度、
+mouse/Space/Return/focus/Accessible，并在 compact/narrow 隐藏这个 non-mandatory slot。
+
+exact DPR1/DPR2 Book PNG SHA256 分别为
+`0478185f8b7adb45265ebd24e8a43dfb0e92c490ca8abda1289e7a2faa6284d8` /
+`f03cf46ad49ea60c6671cc2204362258540dd87232499c9be234a868aed70218`；Shared Core Smoke
+**11/11 PASS**。test source `4c6bacee` 的完整 Design Lab **200/201 PASS**、858 captures、
+`qmlWarnings=[]`；PDF 与文档插入均 PASS。此前 disabled Insert popup 残留使 PDF 的第一次
+工具栏点击只关闭 popup，已用真实 Escape 及 anchor-focus 路径修正测试隔离。唯一失败仍是
+既有 Qt Quick Save As post-Ready `selectedFile -> profile.odt`，保持 **PARKED / HUMAN**；
+native Fcitx **NOT RUN / HUMAN-GATED**。ignored evidence 位于
+`.local/view-layout-feature-2026-10-29/`、`.local/design-lab-full-exact-4c6bace/` 和
+`.local/isolated-gui/20261029-211850-02f2809e0e/`。
+最新验证记录：`.local/view-layout-feature-2026-10-29/checkpoint-67ebd36/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+ViewLayout bounded v1 已退出，不把完整状态栏或 Classic 扩大为 DONE。下一 READY 必须重新从
+正式可见 Classic 面按 GUI-first 排序；完整状态栏、跨重启 view-state persistence 与 Human/
+固定 Reviewer 主观验收仍为 **PARTIAL / REVIEW_PENDING**。
+
 ## 最新产品 checkpoint — Official Writer text context menu
 
-最新验证应用 source：`7177bd75680696a059e8dd432ada00d526e9dc1d`。固定 Writer
+上一验证应用 source：`7177bd75680696a059e8dd432ada00d526e9dc1d`。固定 Writer
 25.8.3.2 `sw/uiconfig/swriter/popupmenu/text.xml` 的 45 个根条目与 79 个递归 occurrence 已进入
 官方 reference generator；结构 inventory 从 823 增至 902，但它仍只是来源/布局 ledger，不代表
 902 个功能。production document popup 不再使用项目自造的固定命令数组，而按原 source order、当前
@@ -48,7 +81,7 @@ ignored evidence 位于 `.local/context-menu-runs/` 与
 readonly TOC context 误判、ListView `QObject::findChild` 误用及 stale source identity 均作为负证据保留；
 后继 PASS 不覆盖它们。所有 GUI 执行使用 test-owned bus/XDG/HOME/profile，offscreen 或 private KWin，
 不启动/观察宿主 Fcitx 或活动窗口；native Fcitx **NOT RUN / HUMAN-GATED**。
-最新验证记录：`.local/context-menu-runs/checkpoint-7177bd7/verification.json`
+上一验证记录：`.local/context-menu-runs/checkpoint-7177bd7/verification.json`
 （SHA256 `de0687801637d3fe7c70cd3e218243a50fb25d8c10154e920877252d7157e0e4`）。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
@@ -724,7 +757,7 @@ Insert Rows Below → Save → Undo → Redo → Save → Close/Open；九张 PN
 
 ## 最新产品 checkpoint — Classic visible workflow closure
 
-最新验证应用 source：`223630f`。Human-like private-desktop 走查发现官方 Standard toolbar / Edit menu 中的
+上一验证应用 source：`223630f`。Human-like private-desktop 走查发现官方 Standard toolbar / Edit menu 中的
 `.uno:SearchDialog` 仍是 disabled reference，而真实 bounded Find/Replace 对话框只能从先打开 Find Bar 后的
 次级入口到达。当前 source 将官方 `Find and Replace...`（Ctrl+H）接到既有 typed replacement workflow；
 没有转发 generic raw UNO，也没有改变已验证的 search/history/save 契约。菜单、toolbar、keyboard、focus、

@@ -11,7 +11,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
+| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 74 px ViewLayout owner-draw slot and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style and ViewLayout are omitted on tablet/phone so zoom remains usable. Insert/Overwrite, Selection Mode, digital signature and remaining slots are incomplete |
 | Context | Official Writer `text.xml` hierarchy/order/separators drive the production text popup; live Registry availability hides unsupported context-only rows and normalizes separator runs; desktop/phone bounds and nested headers follow the same shared Classic menu | Paste/Paste Special, Clone Formatting, Clear Direct Formatting, Character/Paragraph/List submenus, Insert Comment and Page Style identity are present in the ordinary text context; selection adds real Cut/Copy, current TOC adds real Edit/Remove, and actual Copy dispatch is verified. Unsupported field/hyperlink/redline/footnote/section variants remain hidden or disabled until their native context is authoritative; complete contextual toolbars remain PARTIAL |
 | Responsiveness | Localized content-driven menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | 1024/800 keep full menus when labels fit and 390 collapses; adaptation preserves hierarchy, while cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -3514,3 +3514,33 @@ Writer slot；首次进入 overwrite 可触发 Core `QuerySetInsMode` 确认对�
 该槽位现为 **NOT IMPLEMENTED / PARKED**。`RESUME WHEN`：固定版本 public LOK 暴露
 安全 setter 或完整 query/action lifecycle，或 Human 授权一个版本固定的最小
 Core/LOK exposure。本结论不扩大为整个 status bar 或 Classic 完成。
+
+### Official Writer ViewLayout status control — bounded v1（2026-10-29）
+
+Writer 25.8.3.2 的 `statusbar.xml` 在 order 10 以 74 logical px owner-draw 槽位放置
+`.uno:ViewLayout`；`viewlayoutctrl.cxx` 按 Single / Automatic / Book 的原顺序使用
+`emptypage` / `twopages` / `doublepage` 及各自 active Colibre 图标。产品 source
+`67ebd366454b774617a0949e227d29ea34ffb297` 现在从原 status slot 通过 typed API 发送
+`ViewLayout: []com.sun.star.beans.PropertyValue`：Single 为 `Columns=1, BookMode=false`，
+Automatic 为 `Columns=0, BookMode=false`，Book 为 `Columns=2, BookMode=true`。没有将
+`getPart()==0` 或最后点击的 QML 状态当作 Writer 页视图身份。
+
+fixed public LOK 不发布可直接消费的 checked callback，因此 session 只从 pinned
+`SwViewOption` 默认建立 Automatic；后续变更必须同时匹配 current epoch/ticket、exact typed
+receipt、`wasModified=false`、Undo/Redo 不变以及 native `getPartPageRectangles` 几何。八页
+fixture 从 Automatic 的 `12808×129276` 变为 Book 的 `25048×80904`；单物理页无法从排列
+区分模式，只在 exact typed receipt 与合法 native rectangle 同时存在时接受。readonly 可用；
+stale/late/duplicate、timeout 和 helper disconnect/restart 均由已有 epoch/ticket/reset 边界 fail closed，
+不污染 dirty 或 history。
+
+domain/logic/production QML targeted 均通过，Shared Core Smoke **11/11 PASS**。DPR1 / DPR2
+Book 实图 SHA256 分别为
+`0478185f8b7adb45265ebd24e8a43dfb0e92c490ca8abda1289e7a2faa6284d8` 和
+`f03cf46ad49ea60c6671cc2204362258540dd87232499c9be234a868aed70218`。test source
+`4c6bacee8ea77d7be5e78cb0164dc03709a80d53` 的完整 Design Lab 为 **200/201 PASS**、
+858 captures、`qmlWarnings=[]`；文档插入后残留的 disabled Insert popup 曾使紧随其后的
+PDF 点击只关闭菜单，现已以真实 Escape/focus-anchor 路径修正测试隔离；PDF 全工作流
+PASS。唯一失败继续是既有 Qt Quick Save As post-Ready `selectedFile` 回落到
+`profile.odt`，与本 Feature 无关并保持 **PARKED / HUMAN**。native Fcitx **NOT RUN /
+HUMAN-GATED**。完整状态栏、跨重启 view-state persistence、Classic 像素一致性与 Human/
+固定 Reviewer 验收仍为 **PARTIAL / REVIEW_PENDING**。
