@@ -11,7 +11,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 32 px Selection Mode and 74 px ViewLayout owner-draw slots, and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, four native Selection Modes, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style, Selection Mode and ViewLayout are omitted on tablet/phone so zoom remains usable. Insert/Overwrite, digital signature and remaining slots are incomplete |
+| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 32 px Selection Mode, selected-object Size and 74 px ViewLayout slots, and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, four native Selection Modes, selected non-rotated image size, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Optional controls are omitted on compact/narrow layouts so zoom remains usable. Position, Insert/Overwrite, digital signature and remaining slots are incomplete |
 | Context | Official Writer `text.xml` hierarchy/order/separators drive the production text popup; live Registry availability hides unsupported context-only rows and normalizes separator runs; desktop/phone bounds and nested headers follow the same shared Classic menu | Paste/Paste Special, Clone Formatting, Clear Direct Formatting, Character/Paragraph/List submenus, Insert Comment and Page Style identity are present in the ordinary text context; selection adds real Cut/Copy, current TOC adds real Edit/Remove, and actual Copy dispatch is verified. Unsupported field/hyperlink/redline/footnote/section variants remain hidden or disabled until their native context is authoritative; complete contextual toolbars remain PARTIAL |
 | Responsiveness | Localized content-driven menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | 1024/800 keep full menus when labels fit and 390 collapses; adaptation preserves hierarchy, while cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -20,6 +20,24 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Official selected-image Size status control（2026-10-30）
+
+source `3487150` fills Writer 25.8.3.2 status-bar order 9 with the official light/dark
+`sc_size` Colibre asset. The value comes only from the current native graphic-selection callback:
+valid positive twip width/height are converted to Writer's authoritative current ruler field unit
+(`cm` or inch), localized to two decimal places, and exposed as translated static accessibility
+text. Read-only documents retain the display; selection invalidation, unsupported units, rotated
+graphics and compact/narrow layouts hide it rather than showing an inferred or stale value.
+
+DPR1/DPR2 production workflows each pass **3/3**, produce eight captures and report
+`qmlWarnings=[]`; the existing real image insert/Undo/Redo/save/reopen/readonly/ODF journey remains
+intact. The registered strong gate is **34/35 suites PASS** and full Design Lab is **201/202 PASS**;
+the sole failure is the pre-existing PARKED Qt Quick Save As post-Ready `selectedFile` reset, not an
+object-size regression. The adjacent official Position control is deliberately not fabricated: Writer computes it
+from `GetAnchorObjDiff()`, whereas the current public LOK callback exposes document bounds. This
+bounded slice therefore does not claim Position, rotated-object dimensions, complete status-bar
+parity or Human/Reviewer visual acceptance.
 
 ### Official Writer Selection Mode status control（2026-10-30）
 

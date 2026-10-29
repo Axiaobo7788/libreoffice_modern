@@ -17,13 +17,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `3e72272a1c1f1cdf0cfec6be541ac71ed07a7d1b` |
+| origin/main | `354bf2421968b3b784398cef1ff37399cd124737` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — selected-image Size status
+
+最新验证应用 source：`34871506a3fca55cb502d899728ad462d81396bb` 。固定 Writer 25.8.3.2
+`statusbar.xml` 的 order 9，以及 `SvxPosSizeStatusBarControl` / Writer shell 源码，共同固定了
+选中图片的尺寸文本、当前 Writer field unit 和官方 `sc_size` Colibre 图标。production
+现在只在 current epoch/generation 的非旋转、有效 native graphic selection 上，将 LOK 回调的
+twip 宽高转成两位小数的 cm / in，并在官方 Selection Mode 之后、ViewLayout 之前显示。
+readonly 仍可观察；selection invalidation 立即隐藏；compact/narrow 不挤占状态栏。
+
+DPR1 / DPR2 真实 production QML 各 **3/3 PASS**，各生成 8 张 capture，`qmlWarnings=[]`；
+插入受控 PNG 后的实际显示为 `2.50 x 1.25`，中英 runtime retranslation、Accessible 文本、
+Escape/End 失效与后续 Undo/Redo/save/reopen/readonly/ODF 原有图片旅程继续通过。Logic
+target **3/3 PASS**，Shared Core Smoke **11/11 PASS**，privacy/i18n/static recovery PASS。实图与
+报告位于 `.local/object-size-status-3487150/`。官方 Position 使用 `GetAnchorObjDiff()`，而
+当前 public LOK 回调只有 document bounds；本切片不用 x/y 猜测官方 Position，旋转图片
+也 fail closed。排除且仅排除 Human-gated native Fcitx 的 registered strong gate 为
+**34/35 suites PASS**；唯一失败仍是既有 Qt Quick Save As post-Ready `selectedFile`
+回落到 `profile.odt`，继续 **PARKED / HUMAN**，不归因本切片。Design Lab 本身为
+**201/202 PASS**，本次 `classicEmbeddedImageWorkflow` 通过。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Size 只读 bounded v1 已退出；Position、Insert/Overwrite、数字签名、其他状态槽和完整
+Classic 仍未完成。下一 READY 必须重新从正式可见 Classic 产品面按 GUI-first 排序。
 
 ## 最新产品 checkpoint — Official Writer Selection Mode
 
