@@ -52,7 +52,7 @@ identity 不可伪造。下一 READY 必须重新从正式可见 Classic 面选�
 
 ## 上一产品 checkpoint — Standard Undo/Redo native history menus
 
-最新验证应用 source：`81c01fa0c3da27dbb9230827dff5cf89205f28e7`。Writer 25.8.3.2 的
+上一验证应用 source：`81c01fa0c3da27dbb9230827dff5cf89205f28e7`。Writer 25.8.3.2 的
 `getCommandValues(.uno:Undo/.uno:Redo)`、`UndoCount` / `RedoCount` 与官方 `SfxUInt16Item`
 handler 已固定 native catalogue、action label/order 和多步 `unsigned short` 参数契约。production
 Standard toolbar 现从原 Undo/Redo 独立箭头显示 current document 的真实 native action catalogue；点击第
@@ -76,7 +76,7 @@ ignored evidence 位于 `.local/ui-evidence/undo-redo-history-exact-dpr1/`、
 `.local/ctest/undo-redo-history-*.txt`；较早 empty-stack/string-index/stale catalogue 失败继续保留为
 负证据。native Fcitx **NOT RUN / HUMAN-GATED**，所有本轮 GUI 均使用 test-owned private
 bus/XDG/HOME/profile，未观察宿主 bus/Fcitx。
-最新验证记录：`.local/undo-redo-history/checkpoint-81c01fa/verification.json`。
+上一验证记录：`.local/undo-redo-history/checkpoint-81c01fa/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Undo/Redo bounded history controller 已退出；New document type dropdown、完整 clipboard-format popup、
