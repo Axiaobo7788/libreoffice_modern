@@ -42,6 +42,34 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void paragraphDirectionJsonStateIsBounded() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/paragraph-direction-state-profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy states(&owned, &lm::DocumentSession::commandState);
+
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:ParaLeftToRight","disabled":"false","state":"false"})");
+    QCOMPARE(states.size(), 0);
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:ParaLeftToRight","disabled":true,"state":"true"})");
+    QCOMPARE(states.size(), 1);
+    QCOMPARE(states.last()[0].toString(), QString(".uno:ParaLeftToRight"));
+    QCOMPARE(states.last()[1].toString(), QString("disabled"));
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:ParaRightToLeft","disabled":false,"state":"false"})");
+    QCOMPARE(states.size(), 2);
+    QCOMPARE(states.last()[0].toString(), QString(".uno:ParaRightToLeft"));
+    QCOMPARE(states.last()[1].toString(), QString("false"));
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:Unrelated","disabled":false,"state":"true"})");
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, QByteArrayLiteral("{"));
+    QCOMPARE(states.size(), 2);
+  }
   void undoRedoHistoryCatalogueGuards() {
     auto config = lm::RuntimeConfig::discover();
     config.profile = work.path() + "/undo-redo-history-profile";

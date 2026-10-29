@@ -153,6 +153,10 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        "Ctrl+R", "Paragraph", true},
       {"writer.alignJustify", QT_TRANSLATE_NOOP("CommandLabels", "Justified"), "align-justify", ".uno:JustifyPara",
        "Ctrl+J", "Paragraph", true},
+      {"writer.directionLtr", QT_TRANSLATE_NOOP("CommandLabels", "Left-To-Right"), "paralefttoright",
+       ".uno:ParaLeftToRight", "Ctrl+Shift+A", "Paragraph", true},
+      {"writer.directionRtl", QT_TRANSLATE_NOOP("CommandLabels", "Right-To-Left"), "pararighttoleft",
+       ".uno:ParaRightToLeft", "Ctrl+Shift+D", "Paragraph", true},
       {"writer.heading1", QT_TRANSLATE_NOOP("CommandLabels", "Heading 1"), "style", ".uno:StyleApply", "Ctrl+1",
        "Styles"},
       {"edit.gotoPage", QT_TRANSLATE_NOOP("CommandLabels", "Go to Page..."), "page", ".uno:GotoPage", "Ctrl+G", "Edit"},
@@ -228,6 +232,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id == "file.exportPdf" || c->id == "file.exportEpub" || c->id == "file.exportHtml" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
+          c->id.startsWith("writer.direction") ||
           c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
@@ -860,6 +865,32 @@ void CommandRegistry::refreshValueAvailability() {
       }
       continue;
     }
+    if (c->id.startsWith("writer.direction")) {
+      const bool reset = !m_session->ready() &&
+          (c->stateObserved || c->enabled || c->checked ||
+           c->indeterminate || !c->value.isEmpty());
+      if (reset) {
+        c->stateObserved = c->enabled = c->checked = c->indeterminate = false;
+        c->value.clear();
+        emit c->stateChanged();
+        continue;
+      }
+      const bool selected = m_session->textSelectionValid();
+      const bool activeState = c->stateObserved &&
+          (c->value == "true" || c->value == "false");
+      const bool enabled = m_session->ready() && !m_session->readOnly() &&
+          m_session->textContextValid() && activeState && !selected;
+      const bool checked = activeState && !selected && c->value == "true";
+      const bool indeterminate = activeState && selected;
+      if (c->enabled != enabled || c->checked != checked ||
+          c->indeterminate != indeterminate) {
+        c->enabled = enabled;
+        c->checked = checked;
+        c->indeterminate = indeterminate;
+        emit c->stateChanged();
+      }
+      continue;
+    }
     const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
@@ -1116,6 +1147,24 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         emit c->stateChanged();
         continue;
       }
+      if (c->id.startsWith("writer.direction")) {
+        // Writer 25.8 serializes these two SfxBoolItem states as a JSON
+        // ParaDirectionPayload. DocumentSession normalizes that public
+        // payload, including disabled. Core does not publish a mixed-range
+        // transition, so selected text is deliberately indeterminate and
+        // unavailable instead of retaining a misleading endpoint state.
+        c->stateObserved = value == "true" || value == "false" ||
+                           value == "disabled";
+        c->value = c->stateObserved ? value : QString();
+        const bool selected = m_session->textSelectionValid();
+        const bool activeState = value == "true" || value == "false";
+        c->indeterminate = activeState && selected;
+        c->checked = activeState && !selected && value == "true";
+        c->enabled = m_session->ready() && !m_session->readOnly() &&
+                     m_session->textContextValid() && activeState && !selected;
+        emit c->stateChanged();
+        continue;
+      }
       if (c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align")) {
         // Official IsActivePayload is a native boolean; do not infer state
@@ -1197,7 +1246,10 @@ bool CommandRegistry::dispatchKey(QKeyEvent *event) {
     return false;
   // Reset has an authoritative EnabledPayload contract. Consume an unavailable
   // shortcut without falling through to raw LOK input or inventing availability.
-  if ((id == "writer.clearDirectFormatting" || id == "file.save" || id == "file.saveAs") && !c->enabled) return true;
+  if ((id == "writer.clearDirectFormatting" || id == "file.save" ||
+       id == "file.saveAs" || id.startsWith("writer.direction")) &&
+      !c->enabled)
+    return true;
   // A state callback can lag a preceding Ctrl+A or edit in the same key burst.
   // Keep keyboard intents on the ordered backend path: Core checks the actual
   // current state. UI surfaces still use trigger() and their enabled binding.

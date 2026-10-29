@@ -6302,7 +6302,8 @@ DocumentSession::commandSemantics(const QString &uno) {
   // conditional, never guessed to be navigation based on their spelling.
   if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" ||
       uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
-      uno == ".uno:RightPara" || uno == ".uno:StyleApply" ||
+      uno == ".uno:RightPara" || uno == ".uno:ParaLeftToRight" ||
+      uno == ".uno:ParaRightToLeft" || uno == ".uno:StyleApply" ||
       uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
       uno == ".uno:Color" || uno == ".uno:ChangeCaseToUpper" ||
       uno == ".uno:ChangeCaseToLower" ||
@@ -6810,6 +6811,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if ((uno == ".uno:ParaLeftToRight" ||
+       uno == ".uno:ParaRightToLeft") && !args.isEmpty()) {
+    m_error = tr("Paragraph direction does not accept unverified arguments");
     emit changed();
     return;
   }
@@ -12149,10 +12156,29 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     break;
   }
   case LOK_CALLBACK_STATE_CHANGED: {
-    const auto i = payload.indexOf('=');
-    const auto uno = QString::fromUtf8(payload.left(i));
+    QByteArray statePayload = payload;
+    if (payload.startsWith('{')) {
+      QJsonParseError parseError;
+      const auto object = QJsonDocument::fromJson(payload, &parseError).object();
+      const auto commandName = object.value("commandName");
+      const auto disabled = object.value("disabled");
+      const auto state = object.value("state");
+      const bool paragraphDirection =
+          commandName == QStringLiteral(".uno:ParaLeftToRight") ||
+          commandName == QStringLiteral(".uno:ParaRightToLeft");
+      const bool validState = state == QStringLiteral("true") ||
+                              state == QStringLiteral("false");
+      if (parseError.error == QJsonParseError::NoError &&
+          paragraphDirection && disabled.isBool() && validState) {
+        statePayload = commandName.toString().toUtf8() + '=' +
+            (disabled.toBool() ? QByteArrayLiteral("disabled")
+                               : state.toString().toUtf8());
+      }
+    }
+    const auto i = statePayload.indexOf('=');
+    const auto uno = QString::fromUtf8(statePayload.left(i));
     if (i > 0 && uno == ".uno:FontHeight") {
-      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const auto value = QString::fromUtf8(statePayload.mid(i + 1));
       bool ok = false;
       const double points = value.toDouble(&ok);
       m_fontHeightKnown = ok && std::isfinite(points) && points >= 0.0 &&
@@ -12172,7 +12198,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     }
     if (i > 0 && (uno == ".uno:StatePageNumber" ||
                   uno == ".uno:StateWordCount")) {
-      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const auto value = QString::fromUtf8(statePayload.mid(i + 1));
       const bool valid = !value.isEmpty() && value.size() <= 512 &&
           std::none_of(value.cbegin(), value.cend(), [](QChar character) {
             const auto code = character.unicode();
@@ -12187,7 +12213,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       }
     }
     if (i > 0 && uno == ".uno:PageStyleName") {
-      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const auto value = QString::fromUtf8(statePayload.mid(i + 1));
       const bool valid = validUserFacingSingleLineText(value);
       const auto next = valid ? value : QString();
       const bool observed = valid;
@@ -12199,7 +12225,7 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       }
     }
     if (i > 0 && uno == ".uno:LanguageStatus") {
-      const auto value = QString::fromUtf8(payload.mid(i + 1));
+      const auto value = QString::fromUtf8(statePayload.mid(i + 1));
       const auto next = isBoundedLanguageStatus(value) ? value : QString();
       if (next != m_languageStatus) {
         m_languageStatus = next;
@@ -12208,66 +12234,66 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     }
     if (i > 0 && uno == ".uno:SelectionMode") {
       bool ok = false;
-      const int mode = payload.mid(i + 1).toInt(&ok);
+      const int mode = statePayload.mid(i + 1).toInt(&ok);
       m_selectionModeState->observe(ok ? mode : -1);
       emit changed();
     }
-    if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertColumnBreak") { m_columnBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertDateField") { m_fixedDateFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertTitleField") { m_titleFieldEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertColumnBreak") { m_columnBreakEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPageNumberField") { m_pageNumberFieldEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertPageCountField") { m_pageCountFieldEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertDateField") { m_fixedDateFieldEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertTitleField") { m_titleFieldEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertFootnote") { m_footnoteEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertEndnote") { m_endnoteEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertPlainTextContentControl") {
       m_plainTextContentControlEnabled =
-          payload.mid(i + 1) == "enabled";
+          statePayload.mid(i + 1) == "enabled";
       emit changed();
     }
-    if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertSection") { m_sectionState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:EditRegion") { m_sectionState->renameEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertIndexesEntry") { m_indexEntryState->enabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertCaptionDialog") { m_tableCaptionEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
-    if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertBookmark") { m_bookmarkState->enabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertSection") { m_sectionState->enabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:EditRegion") { m_sectionState->renameEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:HyperlinkDialog") { m_hyperlinkState->enabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertReferenceField") { m_referenceState->enabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertMultiIndex") { m_tableOfContentsEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertIndexesEntry") { m_indexEntryState->enabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertCaptionDialog") { m_tableCaptionEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:UpdateCurIndex") { m_tableOfContentsUpdateEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
+    if (i > 0 && uno == ".uno:InsertAnnotation") { m_commentEnabled = statePayload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:ShowTrackedChanges" &&
-        (payload.mid(i + 1) == "true" ||
-         payload.mid(i + 1) == "false")) {
+        (statePayload.mid(i + 1) == "true" ||
+         statePayload.mid(i + 1) == "false")) {
       m_trackedChangesVisibilityKnown = true;
-      m_trackedChangesVisible = payload.mid(i + 1) == "true";
+      m_trackedChangesVisible = statePayload.mid(i + 1) == "true";
       emit changed();
     }
     if (i > 0 && uno == ".uno:ControlCodes" &&
-        (payload.mid(i + 1) == "true" ||
-         payload.mid(i + 1) == "false")) {
+        (statePayload.mid(i + 1) == "true" ||
+         statePayload.mid(i + 1) == "false")) {
       m_formattingMarksKnown = true;
-      m_formattingMarksVisible = payload.mid(i + 1) == "true";
+      m_formattingMarksVisible = statePayload.mid(i + 1) == "true";
       emit changed();
     }
     if (i > 0 && uno == ".uno:SpellOnline" &&
-        (payload.mid(i + 1) == "true" ||
-         payload.mid(i + 1) == "false")) {
+        (statePayload.mid(i + 1) == "true" ||
+         statePayload.mid(i + 1) == "false")) {
       m_spellcheckKnown = true;
-      m_spellcheckEnabled = payload.mid(i + 1) == "true";
+      m_spellcheckEnabled = statePayload.mid(i + 1) == "true";
       emit changed();
     }
     if (i > 0 && isImageWrapCommand(uno)) {
-      if (payload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
+      if (statePayload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);
       emit changed();
     }
     if (i > 0 && isTableMutationStateCommand(uno)) {
-      if (payload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
+      if (statePayload.mid(i + 1) == "enabled") m_tableCommandsEnabled.insert(uno);
       else m_tableCommandsEnabled.remove(uno);
       emit changed();
     }
     if (i > 0 && uno == ".uno:FormatPaintbrush") {
-      const auto value = payload.mid(i + 1);
+      const auto value = statePayload.mid(i + 1);
       const bool known = value == "true" || value == "false";
       const bool active = value == "true";
       if (m_formatPaintbrushKnown != known ||
@@ -12278,8 +12304,8 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
       }
     }
     if (i > 0)
-      emit commandState(QString::fromUtf8(payload.left(i)),
-                        QString::fromUtf8(payload.mid(i + 1)));
+      emit commandState(QString::fromUtf8(statePayload.left(i)),
+                        QString::fromUtf8(statePayload.mid(i + 1)));
     // .uno:ReadOnly reports IsLoadReadonly only. EditDoc's native bool also
     // covers a medium opened read-only after a stale lock / permission issue.
     // Its false/disabled serialization is conservatively non-editable.

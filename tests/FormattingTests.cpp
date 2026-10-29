@@ -72,6 +72,8 @@ class FormattingTests : public QObject {
                   uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" ||
                   uno == ".uno:SuperScript" || uno == ".uno:SubScript" ||
                   uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" ||
+                  uno == ".uno:ParaLeftToRight" ||
+                  uno == ".uno:ParaRightToLeft" ||
                   uno == ".uno:EditRegion" ||
                   uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
@@ -7320,6 +7322,132 @@ private slots:
       emit session->commandState(unos[i], "true"); // fault injection, not real readonly state
       QVERIFY(!commands->get(ids[i])->enabled && !commands->trigger(ids[i]));
     }
+    QVERIFY(!session->dirty());
+  }
+  void paragraphDirectionWorkflow() {
+    open("alignment validation.odt");
+    const QStringList unos{".uno:ParaLeftToRight",
+                           ".uno:ParaRightToLeft"};
+    const QStringList ids{"writer.directionLtr", "writer.directionRtl"};
+    const auto check = [&](int active) {
+      for (int i = 0; i < ids.size(); ++i) {
+        QTRY_COMPARE(states.value(unos[i]),
+                     i == active ? QString("true") : QString("false"));
+        auto *action = commands->get(ids[i]);
+        QVERIFY(action && action->stateObserved && action->enabled &&
+                action->checkable && !action->requiresValue);
+        QCOMPARE(action->checked, i == active);
+      }
+    };
+    check(0);
+    QVERIFY(!session->dirty());
+
+    // The official SfxBoolItem commands are argument-free. Refuse an
+    // invented payload before it can reserve dirty state or reach Core.
+    session->command(unos[1], R"({"Direction":{"type":"string","value":"rtl"}})");
+    QVERIFY(session->error().contains("does not accept"));
+    QVERIFY(!session->dirty());
+
+    QVERIFY(commands->trigger(ids[1]));
+    barrier();
+    check(1);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("writer.alignRight")->checked);
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    check(0);
+    QTRY_VERIFY(commands->get("writer.alignLeft")->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    check(1);
+    QTRY_VERIFY(commands->get("writer.alignRight")->checked);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+    QMap<QString, QString> snapshots;
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto snapshot = work.path() + "/native-direction-" + phase + ".odt";
+      QFile::remove(snapshot);
+      QVERIFY(QFile::copy(owned, snapshot));
+      snapshots.insert(phase, snapshot);
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        const auto target = evidence + "/native-direction-" + phase + ".odt";
+        QFile::remove(target);
+        QVERIFY(QFile::copy(owned, target));
+      }
+    };
+    savePhase("rtl");
+    QVERIFY(commands->trigger(ids[0]));
+    barrier();
+    check(0);
+    QTRY_VERIFY(commands->get("writer.alignLeft")->checked);
+    savePhase("ltr");
+    session->open(QUrl::fromLocalFile(owned));
+    for (const auto &id : ids) {
+      QVERIFY(!commands->get(id)->enabled &&
+              !commands->get(id)->stateObserved);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    check(0);
+    QVERIFY(!session->dirty());
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_paragraph_direction.py"),
+         snapshots.value("rtl"), snapshots.value("ltr")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QCOMPARE(oracle.exitStatus(), QProcess::NormalExit);
+    QCOMPARE(oracle.exitCode(), 0);
+
+    // Make only the first paragraph RTL. Public LOK does not publish a new
+    // direction state for the following mixed selection, so the UI must
+    // invalidate both endpoint states instead of presenting a false check.
+    key(1029 | 0x2000);
+    QVERIFY(commands->trigger(ids[1]));
+    barrier();
+    check(1);
+    key(1028 | 0x2000);
+    check(0);
+    session->command(".uno:SelectAll");
+    barrier();
+    QTRY_VERIFY(session->textSelectionValid());
+    for (const auto &id : ids) {
+      auto *action = commands->get(id);
+      QVERIFY(action->stateObserved && action->indeterminate &&
+              !action->enabled && !action->checked &&
+              !commands->trigger(id));
+    }
+    QSignalSpy mixedTriggered(commands.get(), &lm::CommandRegistry::triggered);
+    QKeyEvent mixedRtlShortcut(QEvent::KeyPress, Qt::Key_D,
+                               Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(commands->dispatchKey(&mixedRtlShortcut));
+    QCOMPARE(mixedTriggered.size(), 0);
+
+    session->close(true);
+    for (const auto &id : ids) {
+      QVERIFY(!commands->get(id)->enabled &&
+              !commands->get(id)->stateObserved &&
+              !commands->get(id)->checked);
+    }
+    open("readonly formatting.odt");
+    QVERIFY(session->readOnly());
+    for (int i = 0; i < ids.size(); ++i) {
+      emit session->commandState(unos[i], "true");
+      QVERIFY(!commands->get(ids[i])->enabled &&
+              !commands->trigger(ids[i]));
+    }
+    QKeyEvent rtlShortcut(QEvent::KeyPress, Qt::Key_D,
+                          Qt::ControlModifier | Qt::ShiftModifier);
+    QVERIFY(commands->dispatchKey(&rtlShortcut));
     QVERIFY(!session->dirty());
   }
   void listIndentRegistryWorkflow() {

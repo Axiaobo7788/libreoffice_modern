@@ -1140,8 +1140,9 @@ private slots:
     // Existing 20, plus the verified Classic Go to Page, Find and Replace,
     // Hyperlink, Formatting Marks, manual Line Break, Column Break, No-break
     // Space, Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto
-    // Spellcheck, Spelling and Grammar, and Thesaurus entries.
-    QCOMPARE(originalShortcuts, 33);
+    // Spellcheck, Spelling and Grammar, Thesaurus, and the two official
+    // paragraph-direction entries.
+    QCOMPARE(originalShortcuts, 35);
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     QCOMPARE(commands->get("edit.findReplace")->shortcut, QString("Ctrl+H"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
@@ -1165,6 +1166,10 @@ private slots:
              QString("F7"));
     QCOMPARE(commands->get("writer.thesaurus")->shortcut,
              QString("Ctrl+F7"));
+    QCOMPARE(commands->get("writer.directionLtr")->shortcut,
+             QString("Ctrl+Shift+A"));
+    QCOMPARE(commands->get("writer.directionRtl")->shortcut,
+             QString("Ctrl+Shift+D"));
     QSignalSpy hyperlinkRequests(commands.get(),
                                  &lm::CommandRegistry::insertHyperlinkRequested);
     QKeyEvent hyperlinkKey(QEvent::KeyPress, Qt::Key_K, Qt::ControlModifier);

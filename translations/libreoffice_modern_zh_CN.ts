@@ -702,6 +702,18 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="156"/>
+        <source>Left-To-Right</source>
+        <translatorcomment>LibreOffice 25.8.3.2 official zh-CN GenericCommands.xcu translation.</translatorcomment>
+        <translation>从左向右</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="158"/>
+        <source>Right-To-Left</source>
+        <translatorcomment>LibreOffice 25.8.3.2 official zh-CN GenericCommands.xcu translation.</translatorcomment>
+        <translation>从右向左</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="160"/>
         <source>Heading 1</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>标题 1</translation>

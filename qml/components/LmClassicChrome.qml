@@ -257,6 +257,16 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "writer.thesaurus", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:ParaLeftToRight")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "writer.directionLtr", order: entry.order,
+                    attributes: entry.attributes}
+        if (entry.uno === ".uno:ParaRightToLeft")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "writer.directionRtl", order: entry.order,
+                    attributes: entry.attributes}
         const fixedZooms = {
             ".uno:Zoom50Percent": 0.5,
             ".uno:Zoom75Percent": 0.75,
@@ -1053,10 +1063,19 @@ Rectangle {
                                         readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                         readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
                                         readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
+                                        // The two paragraph-direction labels have exact
+                                        // LibreOffice 25.8.3.2 zh-CN provenance in the
+                                        // CommandLabels catalogue. Keep unverified reference
+                                        // labels untouched, but let these supported entries
+                                        // retranslate their tooltip and accessibility name.
+                                        readonly property bool localizedOfficialLabel: command
+                                            && (command.id === "writer.directionLtr"
+                                                || command.id === "writer.directionRtl")
                                         readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
                                         readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                             ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                                        readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
+                                        readonly property string displayLabel: contextualLabel || localizedOfficialLabel
+                                            ? translatedCommandLabel : entry.label
                                         readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
                                         readonly property bool commandEnabled: primary.enabled
                                         readonly property bool checked: primary.checked

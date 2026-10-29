@@ -3216,12 +3216,17 @@ private slots:
     QCOMPARE(saveItems[5].toMap().value("uno").toString(), QString(".uno:SaveAsRemote"));
     auto *saveAs = findItem("classic-menu-entry-file.saveAs");
     auto *exportTo = findItem("classic-menu-entry-file.exportHtml");
-    auto *saveCopy = findItem("classic-menu-entry-file.saveCopy");
+    QQuickItem *saveCopy = nullptr;
     auto *saveTemplate = findItem("classic-menu-entry-.uno:SaveAsTemplate");
     auto *saveRemote = findItem("classic-menu-entry-.uno:SaveAsRemote");
     QVERIFY(saveAs && saveAs->isEnabled());
     QVERIFY(exportTo && exportTo->isEnabled());
-    QVERIFY(saveCopy && saveCopy->isEnabled());
+    // The popup ListView creates and binds its command delegates
+    // asynchronously. Resolve the rendered delegate after its Registry
+    // availability binding settles instead of inspecting the first recycled
+    // instance returned in the opening frame.
+    QTRY_VERIFY((saveCopy = findItem("classic-menu-entry-file.saveCopy")) &&
+                saveCopy->isVisible() && saveCopy->isEnabled());
     QVERIFY(saveTemplate && !saveTemplate->isEnabled());
     QVERIFY(saveRemote && !saveRemote->isEnabled());
     capture("classic-save-split-menu");
@@ -3790,11 +3795,19 @@ private slots:
       if (contentHeight > menuList->height()) {
         // A wider official selector allocation moves more tail commands into
         // overflow. The compact popup must scroll without dropping them.
-        menuList->setProperty("contentY", contentHeight - menuList->height());
-        QTest::qWait(1);
-        const auto lastName = "classic-menu-entry-" + expected.constLast();
-        auto *last = findItem(lastName, menuList);
-        QVERIFY(last && last->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtEnd"));
+        const auto overflowItems =
+            scriptVariant(button->property("overflowMenuItems")).toList();
+        const auto lastEntry = overflowItems.constLast().toMap();
+        const auto lastIdentity = !lastEntry.value("menuId").toString().isEmpty()
+            ? lastEntry.value("menuId").toString()
+            : !lastEntry.value("registryId").toString().isEmpty()
+            ? lastEntry.value("registryId").toString()
+            : lastEntry.value("uno").toString();
+        const auto lastName = "classic-menu-entry-" + lastIdentity;
+        QQuickItem *last = nullptr;
+        QTRY_VERIFY((last = findItem(lastName, menuList)) &&
+                    last->isVisible());
         const auto top = last->mapToItem(menuList, QPointF()).y();
         const auto bottom =
             last->mapToItem(menuList, QPointF(0, last->height())).y();
@@ -14765,6 +14778,103 @@ private slots:
       QVERIFY(QAccessible::queryAccessibleInterface(buttons[i])->state().disabled);
     }
     capture("classic-alignment-readonly");
+  }
+  void classicParagraphDirectionWorkflow() {
+    configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned=temporary.path()+"/paragraph direction 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("alignment validation.odt"),owned));
+    auto closeOwned=qScopeGuard([&]{session->close(true);});
+    session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    auto *document=window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *bar=findItem("classicFormatToolbar");
+    auto *ltr=findItem("tool-writer.directionLtr");
+    auto *rtl=findItem("tool-writer.directionRtl");
+    auto *ltrAction=commands->get("writer.directionLtr");
+    auto *rtlAction=commands->get("writer.directionRtl");
+    QVERIFY(document && bar && ltr && rtl && ltrAction && rtlAction);
+    revealFormatEntries(ltr,rtl,bar);
+    auto *ltrAccessible=QAccessible::queryAccessibleInterface(ltr);
+    auto *rtlAccessible=QAccessible::queryAccessibleInterface(rtl);
+    QVERIFY(ltrAccessible && rtlAccessible);
+    const auto check=[&](int active) {
+      const QList<lm::Command *> actions{ltrAction,rtlAction};
+      const QList<QQuickItem *> buttons{ltr,rtl};
+      const QList<QAccessibleInterface *> accessible{ltrAccessible,rtlAccessible};
+      for(int i=0;i<actions.size();++i) {
+        QTRY_VERIFY(actions[i]->stateObserved && actions[i]->enabled && buttons[i]->isEnabled());
+        QTRY_VERIFY(!actions[i]->indeterminate);
+        QTRY_COMPARE(actions[i]->checked,i==active);
+        QTRY_COMPARE(buttons[i]->property("checked").toBool(),i==active);
+        QVERIFY(accessible[i]->state().checkable && !accessible[i]->state().disabled);
+        QCOMPARE(accessible[i]->state().checked,i==active);
+      }
+    };
+    check(0); QVERIFY(!session->dirty());
+    QCOMPARE(ltrAccessible->text(QAccessible::Name),QString("Left-To-Right"));
+    QCOMPARE(rtlAccessible->text(QAccessible::Name),QString("Right-To-Left"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-paragraph-direction-ltr");
+
+    QSignalSpy dispatched(commands.get(),&lm::CommandRegistry::triggered);
+    document->forceActiveFocus(); QTRY_VERIFY(document->hasActiveFocus());
+    click(rtl->objectName()); check(1); QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(dispatched.size(),1); QCOMPARE(dispatched.last()[0].toString(),rtlAction->id);
+    QTRY_VERIFY(commands->get("writer.alignRight")->checked);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-paragraph-direction-rtl");
+    QTRY_VERIFY(commands->get("edit.undo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier); check(0);
+    QTRY_VERIFY(commands->get("writer.alignLeft")->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled); QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier|Qt::ShiftModifier); check(1);
+    QSignalSpy saved(session.get(),&lm::DocumentSession::saved); QTest::keyClick(window,Qt::Key_S,Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(),10000); QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!ltr->isEnabled() && !rtl->isEnabled()); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); check(1);
+    QVERIFY(!session->dirty()); QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-paragraph-direction-reopened");
+
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier|Qt::ShiftModifier); check(0);
+    QTest::keyClick(window,Qt::Key_D,Qt::ControlModifier|Qt::ShiftModifier); check(1);
+    ltr->forceActiveFocus(); auto count=dispatched.size(); QTest::keyClick(window,Qt::Key_Space);
+    QTRY_COMPARE(dispatched.size(),count+1); check(0);
+    rtl->forceActiveFocus(); count=dispatched.size(); QTest::keyClick(window,Qt::Key_Return);
+    QTRY_COMPARE(dispatched.size(),count+1); check(1);
+    auto *ltrPress=ltrAccessible->actionInterface();
+    QVERIFY(ltrPress && ltrPress->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    count=dispatched.size(); ltrPress->doAction(QAccessibleActionInterface::pressAction());
+    QTRY_COMPARE(dispatched.size(),count+1); check(0);
+
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
+    QVERIFY(commands->trigger("writer.directionRtl")); check(1);
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier); check(0);
+    QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(!ltr->isEnabled() && !rtl->isEnabled());
+    QVERIFY(ltrAction->stateObserved && rtlAction->stateObserved &&
+            ltrAction->indeterminate && rtlAction->indeterminate &&
+            !ltrAction->checked && !rtlAction->checked);
+    QVERIFY(ltrAccessible->state().disabled && rtlAccessible->state().disabled);
+    count=dispatched.size(); QTest::keyClick(window,Qt::Key_D,Qt::ControlModifier|Qt::ShiftModifier);
+    QCOMPARE(dispatched.size(),count); capture("classic-paragraph-direction-mixed");
+
+    document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); check(1);
+    for(int skin=0;skin<2;++skin) for(int density=0;density<3;++density) for(bool dark:{false,true}) {
+      configure(skin,density,dark,false,"en"); QTest::qWait(10); check(1); checkLabels(window->contentItem());
+    }
+    configure(0,2,false,true,"zh");
+    QTRY_COMPARE(ltrAccessible->text(QAccessible::Name),QString::fromUtf8("从左向右"));
+    QTRY_COMPARE(rtlAccessible->text(QAccessible::Name),QString::fromUtf8("从右向左"));
+    for(const int width:{800,390}) {
+      window->resize(width,760); QTest::qWait(20); revealFormatEntries(ltr,rtl,bar);
+      check(1); checkLabels(window->contentItem());
+    }
+    configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
+    session->close(true); QVERIFY(!ltr->isEnabled() && !rtl->isEnabled());
+    session->open(QUrl::fromLocalFile(dir.filePath("readonly formatting.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000); QVERIFY(session->readOnly() && !session->dirty());
+    QVERIFY(!ltr->isEnabled() && !rtl->isEnabled() &&
+            ltrAccessible->state().disabled && rtlAccessible->state().disabled &&
+            !commands->trigger(ltrAction->id) && !commands->trigger(rtlAction->id));
+    capture("classic-paragraph-direction-readonly");
   }
   void classicTextToTableWorkflow() {
     configure(0, 0, false, false, "en");
