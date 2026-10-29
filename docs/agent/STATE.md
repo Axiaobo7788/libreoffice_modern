@@ -17,13 +17,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `79e30aefd10b7a01c0368d11c58398b417be9252` |
+| origin/main | `df352c4d7f5e82938121c0b2cbc9acb3025dfdd3` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Official Writer text context menu
+
+最新验证应用 source：`7177bd75680696a059e8dd432ada00d526e9dc1d`。固定 Writer
+25.8.3.2 `sw/uiconfig/swriter/popupmenu/text.xml` 的 45 个根条目与 79 个递归 occurrence 已进入
+官方 reference generator；结构 inventory 从 823 增至 902，但它仍只是来源/布局 ledger，不代表
+902 个功能。production document popup 不再使用项目自造的固定命令数组，而按原 source order、当前
+Registry availability 和官方 `HideDisabledEntries` separator 语义生成显示列表。普通正文、selection
+与 current TOC 分别显示各自真正可用的命令；未知 field/hyperlink/redline/footnote/section context 不会
+因 XML 中存在就被猜测分发。
+
+同机官方 private Writer reference 确认普通文本根顺序；Qt root popup、Paste Special 子菜单、selection、
+phone/dark、mouse/Return/Space/Escape、focus、Accessible 与真实 `edit.copy` Registry dispatch 均已验证。
+exact-source DPR1 / DPR2 相关矩阵各 **7/7 PASS**、各 12 captures、`qmlWarnings=[]`；Shared Core
+Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的 registered strong gate为
+**34/35 suites PASS**；完整 Writer Formatting **PASS**，新 Context Menu 及相邻 TOC edit/remove 均
+PASS。唯一失败 suite 仍是完整 Design Lab，其两条 `FAIL!` 与既有指纹相同：PDF picker 未出现、Save As
+post-Ready `selectedFile` 回落到 profile path；未归因于本 Feature，也没有 retry 掩盖。
+
+ignored evidence 位于 `.local/context-menu-runs/` 与
+`.local/context-menu-core-smoke-exact-7177bd7/`。最早无 runtime／无 text context／未等待 Comment state、
+readonly TOC context 误判、ListView `QObject::findChild` 误用及 stale source identity 均作为负证据保留；
+后继 PASS 不覆盖它们。所有 GUI 执行使用 test-owned bus/XDG/HOME/profile，offscreen 或 private KWin，
+不启动/观察宿主 Fcitx 或活动窗口；native Fcitx **NOT RUN / HUMAN-GATED**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+official text context bounded v1 已退出；完整 field/hyperlink/redline/footnote/section context、contextual
+toolbar 与完整 Classic 视觉验收仍 PARTIAL。下一 READY 必须从当前正式可见 Classic 面重新 inventory；
+不能把新增的 79 条 official occurrence 当作 UNO/LOK backlog。固定 Reviewer 在本 Product Batch
+结束前保持 **REVIEW_PENDING**，不阻塞独立可见 READY。
 
 ## 最新产品 checkpoint — Official Track Changes Functions toolbar
 

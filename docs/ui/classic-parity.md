@@ -12,7 +12,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
 | Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style is omitted on tablet/phone so zoom remains usable. ViewLayout and remaining slots are incomplete |
-| Context | No-document/read-only command disabling; fixture image/table scenarios | Complete contextual toolbar switching awaits verified native state |
+| Context | Official Writer `text.xml` hierarchy/order/separators drive the production text popup; live Registry availability hides unsupported context-only rows and normalizes separator runs; desktop/phone bounds and nested headers follow the same shared Classic menu | Paste/Paste Special, Clone Formatting, Clear Direct Formatting, Character/Paragraph/List submenus, Insert Comment and Page Style identity are present in the ordinary text context; selection adds real Cut/Copy, current TOC adds real Edit/Remove, and actual Copy dispatch is verified. Unsupported field/hyperlink/redline/footnote/section variants remain hidden or disabled until their native context is authoritative; complete contextual toolbars remain PARTIAL |
 | Responsiveness | Localized content-driven menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | 1024/800 keep full menus when labels fit and 390 collapses; adaptation preserves hierarchy, while cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
 `command-coverage.csv` remains the authority for real functionality. `official-command-inventory.csv` is a source/layout occurrence ledger with implementation status, attributes and source file, not a competing command registry. Human review is required before the candidate becomes the accepted visual baseline. Complete English/Chinese translation, native platform skin, Writer dialogs and Legacy Compatibility remain future work.
@@ -20,6 +20,29 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Official Writer text context menu bounded v1（2026-10-29）
+
+source `7177bd75680696a059e8dd432ada00d526e9dc1d` replaces the project-specific hard-coded
+document popup with the pinned Writer 25.8.3.2 `popupmenu/text.xml` structure. The generated reference
+retains 45 top-level entries and 79 recursive occurrences; the runtime display list uses current Registry
+availability and the same leading/trailing/adjacent-separator normalization as the official
+`HideDisabledEntries` path. It does not change command order, Registry identity, enabled state or Writer
+document semantics, and it does not dispatch unsupported context commands.
+
+The same-machine official private reference establishes the ordinary-text root order (Paste, Clone
+Formatting, Clear Direct Formatting, Character, Paragraph, List, Insert Comment and Page Style). Production
+evidence adds current selection Cut/Copy and current-TOC Edit/Remove only when their native-backed actions are
+available. The root popup uses no application header, nested official submenus retain Back/title navigation,
+and mouse, Return/Space, Escape/focus restoration, Accessible state and desktop/phone bounds are covered.
+
+Exact-source DPR1 and DPR2 related matrices each pass **7/7**, produce 12 captures and report
+`qmlWarnings=[]`; the real command-surface test dispatches `edit.copy`, and Shared Core Smoke passes
+**11/11**. The registered gate excluding the Human-gated native Fcitx suite passes **34/35 suites**. Its
+only failed suite is the complete Design Lab: the new context-menu and both TOC adjacent workflows pass, while
+the only `FAIL!` entries remain the pre-existing PDF picker visibility and Save As post-Ready selected-file
+failures. Unsupported field, content-control, hyperlink, tracked-change, footnote and section contexts remain
+**PARTIAL**, and complete Classic visual acceptance remains **REVIEW_PENDING**.
 
 ### Official Track Changes Functions toolbar bounded v1（2026-10-29）
 
