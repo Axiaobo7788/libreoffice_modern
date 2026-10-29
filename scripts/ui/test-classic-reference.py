@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Pinned LibreOffice Classic layout provenance and generated-data checks."""
+
+import csv
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+
+SCRIPT = Path(__file__).with_name("extract-classic-reference.py")
+SPEC = importlib.util.spec_from_file_location("classic_reference", SCRIPT)
+REFERENCE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(REFERENCE)
+ROOT = REFERENCE.ROOT
+
+
+def generated_data():
+    source = (ROOT / "qml/ClassicReference.js").read_text()
+    return json.loads(
+        source.split("var data = ", 1)[1].strip().removesuffix(";")
+    )
+
+
+class ClassicReferenceTests(unittest.TestCase):
+    def test_text_context_source_is_pinned(self):
+        manifest = json.loads(
+            (ROOT / "docs/ui/official-reference-sources.json").read_text()
+        )
+        source = manifest["sources"]["textContext"]
+        self.assertEqual(manifest["tag"], REFERENCE.TAG)
+        self.assertEqual(
+            REFERENCE.SOURCES["textContext"],
+            "sw/uiconfig/swriter/popupmenu/text.xml",
+        )
+        self.assertEqual(source["path"], REFERENCE.SOURCES["textContext"])
+        self.assertEqual(source["url"], REFERENCE.BASE + source["path"])
+        self.assertEqual(
+            source["sha256"],
+            "ea6b116b94271e1aab836f27ceb27dc78c409cf82998a14b5ddae0231ad6517b",
+        )
+
+    def test_text_context_generated_structure(self):
+        data = generated_data()
+        entries = data["textContext"]
+        self.assertEqual(data["tag"], REFERENCE.TAG)
+        self.assertEqual(len(entries), 45)
+        self.assertEqual(
+            ["|" if entry["separator"] else entry["uno"] for entry in entries],
+            [
+                ".uno:NoBreak", "|", ".uno:Cut", ".uno:Copy", ".uno:Paste",
+                ".uno:PasteSpecialMenu", "|", ".uno:UpdateCurIndex",
+                ".uno:EditCurIndex", ".uno:RemoveTableOf", "|",
+                ".uno:UpdateSelectedField", ".uno:ConvertSelectedField",
+                ".uno:FieldDialog", ".uno:ContentControlProperties",
+                ".uno:DeleteContentControl", ".uno:EditFootnote",
+                ".uno:IndexEntryDialog", ".uno:AuthoritiesEntryDialog", "|",
+                ".uno:FormatPaintbrush", ".uno:ResetAttributes",
+                ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
+                "|", ".uno:InsertAnnotation", ".uno:AcceptTrackedChange",
+                ".uno:RejectTrackedChange", ".uno:ReinstateTrackedChange",
+                ".uno:NextTrackedChange", ".uno:PreviousTrackedChange", "|",
+                ".uno:OpenHyperlinkOnCursor", ".uno:EditHyperlink",
+                ".uno:CopyHyperlinkLocation", ".uno:RemoveHyperlink",
+                ".uno:OpenLocalURL", ".uno:OpenSmartTagMenuOnCursor",
+                ".uno:ThesaurusFromContext", "|", ".uno:CurrentFootnoteDialog",
+                ".uno:EditCurrentRegion", "|", ".uno:PageDialog",
+            ],
+        )
+        by_uno = {entry["uno"]: entry for entry in entries if entry["uno"]}
+        self.assertEqual(
+            [child["uno"] for child in by_uno[".uno:PasteSpecialMenu"]["children"]],
+            [".uno:PasteUnformatted", ".uno:PasteSpecial"],
+        )
+        self.assertEqual(len(by_uno[".uno:CharacterMenu"]["children"]), 7)
+        self.assertEqual(len(by_uno[".uno:ParagraphMenu"]["children"]), 10)
+        self.assertEqual(len(by_uno[".uno:NumberingMenu"]["children"]), 15)
+
+    def test_inventory_contains_context_occurrences_and_registry_links(self):
+        with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        context = [row for row in rows if row["region"] == "textContext"]
+        self.assertEqual(len(rows), 902)
+        self.assertEqual(len(context), 79)
+        self.assertEqual(
+            {row["source"] for row in context},
+            {REFERENCE.SOURCES["textContext"]},
+        )
+        registry = {
+            row["uno"]: row["registry_id"]
+            for row in context
+            if row["registry_id"]
+        }
+        self.assertEqual(registry[".uno:EditCurIndex"],
+                         "writer.editTableOfContents")
+        self.assertEqual(registry[".uno:RemoveTableOf"],
+                         "writer.removeTableOfContents")
+        self.assertEqual(registry[".uno:ParagraphDialog"],
+                         "writer.paragraphDialog")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -324,7 +324,7 @@ menu,/.uno:FormatMenu/.uno:SpotlightMenu,2,menuitem,.uno:SpotlightCharStyles,Spo
 menu,/.uno:FormatMenu,6,menu,.uno:SpotlightMenu,Spotlight,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightMenu""}"
 menu,/.uno:FormatMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu,8,menuitem,.uno:FontDialog,Character...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FontDialog""}"
-menu,/.uno:FormatMenu,9,menuitem,.uno:ParagraphDialog,Paragraph...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParagraphDialog""}"
+menu,/.uno:FormatMenu,9,menuitem,.uno:ParagraphDialog,Paragraph...,True,writer.paragraphDialog,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParagraphDialog""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,0,menuitem,.uno:RemoveBullets,No List,True,writer.removeList,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,1,menuitem,.uno:DefaultBullet,Unordered List,True,writer.bullets,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultBullet"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,2,menuitem,.uno:DefaultNumbering,Ordered List,True,writer.numbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultNumbering"", ""style"": ""radio""}"
@@ -658,6 +658,85 @@ menu,/.uno:HelpMenu,13,menuseparator,,,True,,structural-reference,sw/uiconfig/sw
 menu,/.uno:HelpMenu,14,menuitem,.uno:ShowLicense,License Information,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowLicense""}"
 menu,/.uno:HelpMenu,15,menuitem,.uno:About,About %PRODUCTNAME,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:About""}"
 menu,,10,menu,.uno:HelpMenu,Help,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HelpMenu""}"
+textContext,,0,menuitem,.uno:NoBreak,No Break,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NoBreak""}"
+textContext,,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,2,menuitem,.uno:Cut,Cut,True,edit.cut,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Cut""}"
+textContext,,3,menuitem,.uno:Copy,Copy,True,edit.copy,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Copy""}"
+textContext,,4,menuitem,.uno:Paste,Paste,True,edit.paste,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Paste""}"
+textContext,/.uno:PasteSpecialMenu,0,menuitem,.uno:PasteUnformatted,Paste Unformatted Text,True,edit.pasteUnformatted,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PasteUnformatted""}"
+textContext,/.uno:PasteSpecialMenu,1,menuitem,.uno:PasteSpecial,Paste Special...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PasteSpecial""}"
+textContext,,5,menu,.uno:PasteSpecialMenu,Paste Special,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PasteSpecialMenu""}"
+textContext,,6,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,7,menuitem,.uno:UpdateCurIndex,Update Index,True,writer.updateTableOfContents,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:UpdateCurIndex""}"
+textContext,,8,menuitem,.uno:EditCurIndex,Edit index,True,writer.editTableOfContents,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EditCurIndex""}"
+textContext,,9,menuitem,.uno:RemoveTableOf,Delete Index,True,writer.removeTableOfContents,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RemoveTableOf""}"
+textContext,,10,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,11,menuitem,.uno:UpdateSelectedField,Update Selected Field,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:UpdateSelectedField""}"
+textContext,,12,menuitem,.uno:ConvertSelectedField,Convert Field To Text,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ConvertSelectedField""}"
+textContext,,13,menuitem,.uno:FieldDialog,Fields...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FieldDialog""}"
+textContext,,14,menuitem,.uno:ContentControlProperties,Content Control Properties,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ContentControlProperties""}"
+textContext,,15,menuitem,.uno:DeleteContentControl,Delete Content Control,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DeleteContentControl""}"
+textContext,,16,menuitem,.uno:EditFootnote,Footnote or Endnote...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EditFootnote""}"
+textContext,,17,menuitem,.uno:IndexEntryDialog,Edit Index Entry,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:IndexEntryDialog""}"
+textContext,,18,menuitem,.uno:AuthoritiesEntryDialog,Citation...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:AuthoritiesEntryDialog""}"
+textContext,,19,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,20,menuitem,.uno:FormatPaintbrush,Clone,True,writer.formatPaintbrush,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FormatPaintbrush""}"
+textContext,,21,menuitem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ResetAttributes""}"
+textContext,/.uno:CharacterMenu,0,menuitem,.uno:FontDialog,Character...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FontDialog""}"
+textContext,/.uno:CharacterMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:CharacterMenu,2,menuitem,.uno:DefaultCharStyle,No Character Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DefaultCharStyle"", ""style"": ""radio""}"
+textContext,/.uno:CharacterMenu,3,menuitem,.uno:EmphasisCharStyle,Emphasis,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EmphasisCharStyle"", ""style"": ""radio""}"
+textContext,/.uno:CharacterMenu,4,menuitem,.uno:StrongEmphasisCharStyle,Strong Emphasis,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:StrongEmphasisCharStyle"", ""style"": ""radio""}"
+textContext,/.uno:CharacterMenu,5,menuitem,.uno:QuoteCharStyle,Quotation,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:QuoteCharStyle"", ""style"": ""radio""}"
+textContext,/.uno:CharacterMenu,6,menuitem,.uno:SourceCharStyle,Source Text,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:SourceCharStyle"", ""style"": ""radio""}"
+textContext,,22,menu,.uno:CharacterMenu,Character,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:CharacterMenu""}"
+textContext,/.uno:ParagraphMenu,0,menuitem,.uno:ParagraphDialog,Paragraph...,True,writer.paragraphDialog,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ParagraphDialog""}"
+textContext,/.uno:ParagraphMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:ParagraphMenu,2,menuitem,.uno:TextBodyParaStyle,Body Text,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:TextBodyParaStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,3,menuitem,.uno:Heading1ParaStyle,Heading 1,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Heading1ParaStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,4,menuitem,.uno:Heading2ParaStyle,Heading 2,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Heading2ParaStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,5,menuitem,.uno:Heading3ParaStyle,Heading 3,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:Heading3ParaStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,6,menuitem,.uno:QuotationsParStyle,QuotationsParStyle,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:QuotationsParStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,7,menuitem,.uno:PreformattedParaStyle,Preformatted Text,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PreformattedParaStyle"", ""style"": ""radio""}"
+textContext,/.uno:ParagraphMenu,8,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:ParagraphMenu,9,menuitem,.uno:EditStyle,Edit,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EditStyle""}"
+textContext,,23,menu,.uno:ParagraphMenu,Paragraph,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ParagraphMenu""}"
+textContext,/.uno:NumberingMenu,0,menuitem,.uno:OutlineBullet,Bullets and Numbering...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:OutlineBullet""}"
+textContext,/.uno:NumberingMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:NumberingMenu,2,menuitem,.uno:RemoveBullets,No List,True,writer.removeList,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,3,menuitem,.uno:BulletListStyle,Bullet • List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:BulletListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,4,menuitem,.uno:NumberListStyle,Numbering 123 List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NumberListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,5,menuitem,.uno:AlphaListStyle,Numbering ABC List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:AlphaListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,6,menuitem,.uno:AlphaLowListStyle,Numbering abc List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:AlphaLowListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,7,menuitem,.uno:RomanListStyle,Numbering IVX List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RomanListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,8,menuitem,.uno:RomanLowListStyle,Numbering ivx List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RomanLowListStyle"", ""style"": ""radio""}"
+textContext,/.uno:NumberingMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:NumberingMenu,10,menuitem,.uno:IncrementLevel,Promote Outline Level,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:IncrementLevel""}"
+textContext,/.uno:NumberingMenu,11,menuitem,.uno:DecrementLevel,Demote Outline Level,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DecrementLevel""}"
+textContext,/.uno:NumberingMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,/.uno:NumberingMenu,13,menuitem,.uno:NumberingStart,Restart Numbering,True,writer.restartNumbering,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NumberingStart""}"
+textContext,/.uno:NumberingMenu,14,menuitem,.uno:ContinueNumbering,Add to List,True,writer.continueNumbering,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ContinueNumbering""}"
+textContext,,24,menu,.uno:NumberingMenu,List,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NumberingMenu""}"
+textContext,,25,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,26,menuitem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:InsertAnnotation""}"
+textContext,,27,menuitem,.uno:AcceptTrackedChange,Accept,True,writer.acceptTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:AcceptTrackedChange""}"
+textContext,,28,menuitem,.uno:RejectTrackedChange,Reject,True,writer.rejectTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RejectTrackedChange""}"
+textContext,,29,menuitem,.uno:ReinstateTrackedChange,Reject but Track,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ReinstateTrackedChange""}"
+textContext,,30,menuitem,.uno:NextTrackedChange,Next,True,writer.nextTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NextTrackedChange""}"
+textContext,,31,menuitem,.uno:PreviousTrackedChange,Previous,True,writer.previousTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PreviousTrackedChange""}"
+textContext,,32,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,33,menuitem,.uno:OpenHyperlinkOnCursor,Open Hyperlink,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:OpenHyperlinkOnCursor""}"
+textContext,,34,menuitem,.uno:EditHyperlink,Hyperlink,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EditHyperlink""}"
+textContext,,35,menuitem,.uno:CopyHyperlinkLocation,Copy Hyperlink Location,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:CopyHyperlinkLocation""}"
+textContext,,36,menuitem,.uno:RemoveHyperlink,Remove Hyperlink,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RemoveHyperlink""}"
+textContext,,37,menuitem,.uno:OpenLocalURL,Open Local Copy,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:OpenLocalURL""}"
+textContext,,38,menuitem,.uno:OpenSmartTagMenuOnCursor,Smart Tags,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:OpenSmartTagMenuOnCursor""}"
+textContext,,39,menuitem,.uno:ThesaurusFromContext,Synonyms,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ThesaurusFromContext""}"
+textContext,,40,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,41,menuitem,.uno:CurrentFootnoteDialog,Footnote/Endnote Settings...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:CurrentFootnoteDialog""}"
+textContext,,42,menuitem,.uno:EditCurrentRegion,Edit Section...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EditCurrentRegion""}"
+textContext,,43,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
+textContext,,44,menuitem,.uno:PageDialog,Page Style...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PageDialog""}"
 standard,,0,toolbaritem,.uno:OpenUrl,Load URL,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:OpenUrl"", ""visible"": ""false""}"
 standard,,1,toolbaritem,.uno:AddDirect,New,True,,application-new-writer,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:AddDirect""}"
 standard,,2,toolbaritem,.uno:NewDoc,Templates,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:NewDoc"", ""visible"": ""false""}"
@@ -785,7 +864,7 @@ format,,57,toolbaritem,.uno:ParaRightToLeft,Right-To-Left,True,,not-implemented,
 format,,58,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,59,toolbaritem,.uno:SelectAll,Select All,False,edit.selectAll,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SelectAll"", ""visible"": ""false""}"
 format,,60,toolbaritem,.uno:FontDialog,Character...,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontDialog"", ""visible"": ""false""}"
-format,,61,toolbaritem,.uno:ParagraphDialog,Paragraph...,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParagraphDialog"", ""visible"": ""false""}"
+format,,61,toolbaritem,.uno:ParagraphDialog,Paragraph...,False,writer.paragraphDialog,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParagraphDialog"", ""visible"": ""false""}"
 changes,,0,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:ShowTrackedChanges""}"
 changes,,1,toolbaritem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:TrackChanges""}"
 changes,,2,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/changes.xml,{}

@@ -2661,6 +2661,145 @@ private slots:
     capture("classic-navigator");
     window->setProperty("inspectorOpen", false);
   }
+  void classicOfficialTextContextMenu() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("mixed script formatting.odt");
+    const auto owned = temporary.path() + "/official text context.odt";
+    QVERIFY(QFile::copy(source, owned));
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *list = window->findChild<QQuickItem *>("classicMenuEntries");
+    auto *header = window->findChild<QQuickItem *>("classicMenuHeader");
+    QVERIFY(document && chrome && popup && list && header);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(popup, "close");
+      if (session->ready())
+        session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->textContextValid());
+    QTRY_VERIFY(!session->textSelectionValid());
+    QGuiApplication::clipboard()->setText(
+        QStringLiteral("Official context clipboard text"));
+    QTRY_VERIFY(commands->get("edit.paste")->enabled);
+    QTRY_VERIFY(commands->get("edit.pasteUnformatted")->enabled);
+    QTRY_VERIFY(commands->get("writer.insertComment")->enabled &&
+                session->commentInsertionAvailable());
+    QTRY_VERIFY(!commands->get("edit.cut")->enabled &&
+                !commands->get("edit.copy")->enabled);
+    QTest::keyClick(window, Qt::Key_Menu);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(!header->isVisible());
+    QVERIFY(popup->property("x").toReal() >= 12 &&
+            popup->property("y").toReal() >= 12);
+    QVERIFY(popup->property("x").toReal() +
+                popup->property("width").toReal() <=
+            window->width() - 12);
+    QVERIFY(popup->property("y").toReal() +
+                popup->property("height").toReal() <=
+            window->height() - 12);
+
+    const auto sequence = [&] {
+      QStringList result;
+      for (const auto &value :
+           scriptVariant(chrome->property("currentItems")).toList()) {
+        const auto entry = value.toMap();
+        result.append(entry.value("separator").toBool()
+                          ? "|" : entry.value("uno").toString());
+      }
+      return result;
+    };
+    QCOMPARE(sequence(),
+             QStringList({".uno:Paste", ".uno:PasteSpecialMenu", "|",
+                          ".uno:FormatPaintbrush", ".uno:ResetAttributes",
+                          ".uno:CharacterMenu", ".uno:ParagraphMenu",
+                          ".uno:NumberingMenu", "|", ".uno:InsertAnnotation",
+                          "|", ".uno:PageDialog"}));
+    QCOMPARE(list->property("count").toInt(), 12);
+    QVERIFY(!findItem("classic-menu-entry-edit.cut") ||
+            !findItem("classic-menu-entry-edit.cut")->isVisible());
+    QVERIFY(!findItem("classic-menu-entry-edit.copy") ||
+            !findItem("classic-menu-entry-edit.copy")->isVisible());
+    QVERIFY(!findItem("classic-menu-entry-writer.updateTableOfContents") ||
+            !findItem("classic-menu-entry-writer.updateTableOfContents")
+                 ->isVisible());
+    auto *paste = findItem("classic-menu-entry-edit.paste");
+    auto *pasteSpecial = findItem("classic-menu-entry-.uno:PasteSpecialMenu");
+    auto *comment = findItem("classic-menu-entry-writer.insertComment");
+    auto *pageStyle = findItem("classic-menu-entry-.uno:PageDialog");
+    QVERIFY(paste && paste->isVisible() && paste->isEnabled());
+    QVERIFY(pasteSpecial && pasteSpecial->isVisible() &&
+            pasteSpecial->isEnabled());
+    QVERIFY(comment && comment->isVisible() && comment->isEnabled());
+    auto *commentAccessible = QAccessible::queryAccessibleInterface(comment);
+    QVERIFY(commentAccessible && !commentAccessible->state().disabled);
+    QCOMPARE(commentAccessible->text(QAccessible::Name),
+             QString("Insert Comment"));
+    QVERIFY(pageStyle && pageStyle->isVisible() && !pageStyle->isEnabled());
+    auto *pageAccessible = QAccessible::queryAccessibleInterface(pageStyle);
+    QVERIFY(pageAccessible && pageAccessible->state().disabled);
+    QCOMPARE(pageAccessible->text(QAccessible::Name),
+             QString("Page Style... — not implemented"));
+    capture("classic-text-context-empty-light");
+
+    pressRenderedButton(pasteSpecial);
+    QTRY_VERIFY(popup->property("visible").toBool() && header->isVisible());
+    QCOMPARE(sequence(),
+             QStringList({".uno:PasteUnformatted", ".uno:PasteSpecial"}));
+    auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted");
+    auto *generic = findItem("classic-menu-entry-.uno:PasteSpecial");
+    QVERIFY(plain && plain->isVisible() && plain->isEnabled());
+    QVERIFY(generic && generic->isVisible() && !generic->isEnabled());
+    capture("classic-text-context-paste-special");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    for (char ch : QByteArray("Selected context text"))
+      QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("edit.cut")->enabled &&
+                commands->get("edit.copy")->enabled);
+    QTest::keyClick(window, Qt::Key_Menu);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    const auto selectedSequence = sequence();
+    QCOMPARE(selectedSequence.value(0), QString(".uno:Cut"));
+    QCOMPARE(selectedSequence.value(1), QString(".uno:Copy"));
+    QCOMPARE(selectedSequence.value(2), QString(".uno:Paste"));
+    capture("classic-text-context-selection");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    configure(1, 2, true, false, "en");
+    window->resize(390, 760);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Menu);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(popup->property("x").toReal() >= 12 &&
+            popup->property("x").toReal() +
+                popup->property("width").toReal() <=
+                window->width() - 12);
+    QVERIFY(popup->property("y").toReal() >= 12 &&
+            popup->property("y").toReal() +
+                popup->property("height").toReal() <=
+                window->height() - 12);
+    capture("classic-text-context-phone-dark");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(document->hasActiveFocus());
+  }
   void classicStandardIconStates() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
@@ -7747,7 +7886,7 @@ private slots:
     auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
         capture("table-of-contents-edit-failure-" + mode);
-      if (auto *menu = window->findChild<QObject *>("documentContextMenu"))
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
         QMetaObject::invokeMethod(menu, "close");
       if (auto *dialog = window->findChild<QObject *>(
               "tableOfContentsEditDialog"))
@@ -7799,7 +7938,7 @@ private slots:
     };
     openContextMenu();
     QQuickItem *entry = nullptr;
-    QTRY_VERIFY((entry = findItem("menu-writer.editTableOfContents")) &&
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-writer.editTableOfContents")) &&
                 entry->isVisible() && entry->isEnabled());
     auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(entryAccessible && !entryAccessible->state().disabled);
@@ -7877,10 +8016,11 @@ private slots:
       QTRY_VERIFY(!action->enabled &&
                   !session->tableOfContentsEditAvailable());
       QTest::keyClick(window, Qt::Key_Menu);
-      QTRY_VERIFY((entry = findItem("menu-writer.editTableOfContents")) &&
-                  entry->isVisible() && !entry->isEnabled());
-      entryAccessible = QAccessible::queryAccessibleInterface(entry);
-      QVERIFY(entryAccessible && entryAccessible->state().disabled);
+      QTRY_VERIFY(window->findChild<QObject *>("classicReferenceMenu")
+                      ->property("visible").toBool());
+      QTRY_VERIFY(!(entry = findItem(
+                        "classic-menu-entry-writer.editTableOfContents")) ||
+                  !entry->isVisible());
       QTest::keyClick(window, Qt::Key_Return);
       QTest::keyClick(window, Qt::Key_Space);
       QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
@@ -7913,7 +8053,7 @@ private slots:
     auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
         capture("table-of-contents-removal-failure-" + mode);
-      if (auto *menu = window->findChild<QObject *>("documentContextMenu"))
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
         QMetaObject::invokeMethod(menu, "close");
       session->close(true);
       configure(0, 0, false, false, "en");
@@ -7970,7 +8110,7 @@ private slots:
     };
     openContextMenu();
     QQuickItem *entry = nullptr;
-    QTRY_VERIFY((entry = findItem("menu-writer.removeTableOfContents")) &&
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-writer.removeTableOfContents")) &&
                 entry->isVisible() && entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
@@ -8018,10 +8158,11 @@ private slots:
       QTRY_VERIFY(!action->enabled &&
                   !session->tableOfContentsRemovalAvailable());
       QTest::keyClick(window, Qt::Key_Menu);
-      QTRY_VERIFY((entry = findItem("menu-writer.removeTableOfContents")) &&
-                  entry->isVisible() && !entry->isEnabled());
-      accessible = QAccessible::queryAccessibleInterface(entry);
-      QVERIFY(accessible && accessible->state().disabled);
+      QTRY_VERIFY(window->findChild<QObject *>("classicReferenceMenu")
+                      ->property("visible").toBool());
+      QTRY_VERIFY(!(entry = findItem(
+                        "classic-menu-entry-writer.removeTableOfContents")) ||
+                  !entry->isVisible());
       QTest::keyClick(window, Qt::Key_Return);
       QTest::keyClick(window, Qt::Key_Space);
       QVERIFY(!session->dirty());

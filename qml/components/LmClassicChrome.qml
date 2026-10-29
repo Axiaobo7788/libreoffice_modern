@@ -14,6 +14,8 @@ Rectangle {
     property var ancestors: []
     property string menuTitle: ""
     property Item menuAnchor
+    property point menuPosition: Qt.point(0, 0)
+    property bool documentContextMenu: false
     property bool returnToDocument: false
     property var afterMenuClose: null
     property Item tableQuickAnchor
@@ -96,6 +98,15 @@ Rectangle {
     readonly property int fontFamilySelectorWidth: 214
     readonly property int fontSizeSelectorWidth: 89
     readonly property int toolbarOverflowMenuMaximumHeight: 288
+    // Same-version Writer's empty-text context menu keeps these stable rows.
+    // Context-only entries from text.xml are added only when an existing
+    // Registry action says that the command is currently usable. This mirrors
+    // VCL's runtime visibility filtering without guessing native context.
+    readonly property var textContextCommonCommands: [
+        ".uno:Paste", ".uno:FormatPaintbrush", ".uno:ResetAttributes",
+        ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
+        ".uno:InsertAnnotation", ".uno:PageDialog"
+    ]
     implicitHeight: (3 + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
@@ -442,9 +453,57 @@ Rectangle {
         // inherit a large empty panel from their parent menu.
         return LmTheme.controlHeight + rows + LmTheme.spacing + 16
     }
+    function textContextMenuHeight(items) {
+        let rows = 0
+        for (const item of items)
+            rows += item.separator ? 8 : LmTheme.rowHeight
+        // The root context menu has no application title row. Nested official
+        // submenus retain the shared Back/title header.
+        return rows + 16
+    }
     function resolveEntries(items) {
         const result = []
         for (const item of items) result.push(resolveEntry(item))
+        return result
+    }
+    function textContextEntryVisible(entry) {
+        if (entry.separator) return true
+        if (textContextCommonCommands.indexOf(entry.uno) >= 0) return true
+        if (entry.registryId) {
+            const command = commandRegistry.get(entry.registryId)
+            return !!command && command.enabled
+        }
+        if (entry.children) {
+            for (const child of entry.children)
+                if (textContextEntryVisible(resolveEntry(child))) return true
+        }
+        return false
+    }
+    function textContextEntries(items) {
+        const result = []
+        for (const source of items) {
+            let item = resolveEntry(source)
+            if (!textContextEntryVisible(item)) continue
+            // The 25.8.3.2 Writer runtime specializes this otherwise shared
+            // command label in the text popup. Copy the presentation entry so
+            // the pinned generated metadata and global Registry label remain
+            // unchanged.
+            if (item.uno === ".uno:InsertAnnotation") {
+                const contextual = {}
+                for (const key in item) contextual[key] = item[key]
+                // This is the observed LibreOffice runtime label, not a
+                // Modern-owned string. Do not invent a parallel translation;
+                // localized Classic labels require official LO provenance.
+                contextual.contextLabel = "Insert Comment"
+                item = contextual
+            }
+            if (item.separator && (result.length === 0
+                                   || result[result.length - 1].separator))
+                continue
+            result.push(item)
+        }
+        if (result.length > 0 && result[result.length - 1].separator)
+            result.pop()
         return result
     }
     function resetMenuViewport(focusMenu) {
@@ -459,6 +518,19 @@ Rectangle {
                 recentDocuments.refreshAvailability()
         returnToDocument = false
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
+        referenceMenu.open()
+    }
+    function openTextContextMenu(anchor, position) {
+        if (!anchor || !Official.data.textContext) return
+        const mapped = anchor.mapToItem(referenceMenu.parent,
+                                        position.x, position.y)
+        returnToDocument = documentSession.ready
+        currentItems = textContextEntries(Official.data.textContext)
+        menuTitle = qsTr("Text context menu")
+        ancestors = []
+        menuAnchor = anchor
+        menuPosition = mapped
+        documentContextMenu = true
         referenceMenu.open()
     }
     function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
@@ -1035,16 +1107,22 @@ Rectangle {
         // split-button popups share the same compact ToolBox presentation.
         readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
-        width: Math.min(toolbarPresentation ? 280 : 370,
+        width: Math.min(toolbarPresentation ? 280
+                                            : root.documentContextMenu ? 280 : 370,
                         parent.width - 24)
         height: Math.min(toolbarPresentation
                          ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
                                     root.toolbarOverflowMenuMaximumHeight)
                          : root.currentMenuIsRecent
                          ? root.recentDocumentMenuHeight(root.currentItems)
+                         : root.documentContextMenu && root.ancestors.length === 0
+                         ? root.textContextMenuHeight(root.currentItems)
                          : root.classicMenuHeight(root.currentItems),
                          parent.height - 24)
-        x: Math.max(12, Math.min(parent.width - width - 12,
+        x: root.documentContextMenu
+           ? Math.max(12, Math.min(parent.width - width - 12,
+                                   root.menuPosition.x))
+           : Math.max(12, Math.min(parent.width - width - 12,
                                  root.menuAnchor
                                  ? root.menuAnchor.mapToItem(
                                        parent,
@@ -1052,7 +1130,10 @@ Rectangle {
                                            ? root.menuAnchor.width - width : 0,
                                        0).x
                                  : 12))
-        y: Math.max(12, Math.min(parent.height - height - 12,
+        y: root.documentContextMenu
+           ? Math.max(12, Math.min(parent.height - height - 12,
+                                   root.menuPosition.y))
+           : Math.max(12, Math.min(parent.height - height - 12,
                                  toolbarPresentation && root.menuAnchor
                                  ? root.menuAnchor.mapToItem(
                                        parent, 0, root.menuAnchor.height).y
@@ -1070,13 +1151,17 @@ Rectangle {
             if (root.returnToDocument) root.formattingCompleted()
             else if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
             root.returnToDocument = false
+            root.documentContextMenu = false
             if (action) Qt.callLater(action)
         }
         contentItem: ColumnLayout {
-            spacing: referenceMenu.toolbarPresentation ? 0 : LmTheme.spacing
+            spacing: referenceMenu.toolbarPresentation || root.documentContextMenu
+                     ? 0 : LmTheme.spacing
             RowLayout {
                 objectName: "classicMenuHeader"
                 visible: !referenceMenu.toolbarPresentation
+                         && (!root.documentContextMenu
+                             || root.ancestors.length > 0)
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
@@ -1097,7 +1182,8 @@ Rectangle {
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
                     readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                    readonly property string displayLabel: command
+                    readonly property string displayLabel: root.documentContextMenu
+                        && modelData.contextLabel ? modelData.contextLabel : command
                         ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
@@ -1118,6 +1204,9 @@ Rectangle {
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activate(modelData)
+                    Keys.onReturnPressed: if (enabled) root.activate(modelData)
+                    Keys.onEnterPressed: if (enabled) root.activate(modelData)
+                    Keys.onSpacePressed: if (enabled) root.activate(modelData)
                     hoverEnabled: true
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""

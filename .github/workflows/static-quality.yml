@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 scripts/agent/test-handoff.py
           python3 scripts/ui/test-classic-icons.py
+          python3 scripts/ui/test-classic-reference.py
           python3 scripts/ui/test-compare-classic-captures.py
           python3 scripts/agent/test-validation-plan.py
           python3 -m py_compile scripts/agent/run-core-smoke.py

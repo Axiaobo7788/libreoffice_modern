@@ -915,22 +915,21 @@ private slots:
     clickItem(menuItem);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
                              5000);
-    auto *context = window->findChild<QObject *>("documentContextMenu");
+    view->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("edit.copy")->enabled, 5000);
+    const auto contextDispatches = invoked.size();
+    QTest::keyClick(window, Qt::Key_Menu);
+    auto *context = window->findChild<QObject *>("classicReferenceMenu");
     QVERIFY(context);
-    QMetaObject::invokeMethod(context, "open");
-    QTest::qWait(80);
-    before = commands->get("writer.bold")->checked;
+    QTRY_VERIFY(context->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("edit.copy")->enabled, 5000);
     QQuickItem *contextItem = nullptr;
-    for (int i = 0; i < context->property("count").toInt(); ++i) {
-      QQuickItem *item = nullptr;
-      QVERIFY(QMetaObject::invokeMethod(
-          context, "itemAt", Q_RETURN_ARG(QQuickItem *, item), Q_ARG(int, i)));
-      if (item && item->objectName() == "menu-writer.bold")
-        contextItem = item;
-    }
+    QTRY_VERIFY((contextItem = visualItem("classic-menu-entry-edit.copy")) &&
+                contextItem->isVisible() && contextItem->isEnabled());
     clickItem(contextItem);
-    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
-                             5000);
+    QTRY_VERIFY_WITH_TIMEOUT(invoked.size() > contextDispatches, 5000);
+    QCOMPARE(invoked.last().first().toString(), QString("edit.copy"));
     QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_VERIFY(palette->property("visible").toBool());
     before = commands->get("writer.bold")->checked;

@@ -10,6 +10,7 @@ BASE = f'https://raw.githubusercontent.com/LibreOffice/core/{TAG}/'
 SOURCES = {
  'menu':'sw/uiconfig/swriter/menubar/menubar.xml',
  'anchor':'sw/uiconfig/swriter/popupmenu/anchor.xml',
+ 'textContext':'sw/uiconfig/swriter/popupmenu/text.xml',
  'standard':'sw/uiconfig/swriter/toolbar/standardbar.xml',
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
  'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
@@ -38,6 +39,8 @@ CONNECTED['.uno:InsertSymbol']='writer.insertSpecialCharacter'
 CONNECTED['.uno:CharmapControl']='writer.insertSpecialCharacter'
 CONNECTED['.uno:InsertMultiIndex']='writer.insertTableOfContents'
 CONNECTED['.uno:UpdateCurIndex']='writer.updateTableOfContents'
+CONNECTED['.uno:EditCurIndex']='writer.editTableOfContents'
+CONNECTED['.uno:RemoveTableOf']='writer.removeTableOfContents'
 CONNECTED['.uno:InsertObjectStarMath']='writer.insertFormulaObject'
 CONNECTED['.uno:InsertDoc']='writer.insertDocument'
 CONNECTED['.uno:ChangePicture']='writer.replaceImage'
@@ -49,6 +52,7 @@ CONNECTED['.uno:ContinueNumbering']='writer.continueNumbering'
 CONNECTED['.uno:PasteUnformatted']='edit.pasteUnformatted'
 CONNECTED['.uno:StyleUpdateByExample']='writer.updateParagraphStyle'
 CONNECTED['.uno:StyleNewByExample']='writer.createParagraphStyle'
+CONNECTED['.uno:ParagraphDialog']='writer.paragraphDialog'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
 CONNECTED['.uno:SaveACopy']='file.saveCopy'
@@ -177,12 +181,14 @@ def main():
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
- for region in ('menu','standard','format','changes','status'): data[region]=entries(roots[region],region)
+ for region in ('menu','textContext','standard','format','changes','status'):
+  data[region]=entries(roots[region],region)
  # AnchorMenu is populated by its official popup resource at runtime rather
  # than nested in menubar.xml. Keep those occurrences in the source ledger
  # without duplicating them in the generated top-level menu model.
  entries(roots['anchor'], 'menu', '/.uno:FormatMenu/.uno:AnchorMenu', 'anchor')
  assert len(data['menu'])==11
+ assert len(data['textContext'])==45
  # Sidebar/notebookbar/accelerators remain source references, not fake commands.
  data['sidebarPanels']=[n.get('{'+NS['oor']+'}name') for n in roots['sidebar'].iter('node') if n.find("prop[@oor:name='ImplementationURL']",NS) is not None]
  (ROOT/'qml/ClassicReference.js').write_text('// Derived layout: LibreOffice MPL-2.0 / incorporated Apache-2.0. See docs/ui/classic-reference.md.\n.pragma library\nvar data = '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')

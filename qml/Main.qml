@@ -1378,6 +1378,7 @@ LmApplicationWindow {
             }
         }
         LmClassicChrome {
+            id: classicChrome
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
@@ -1458,18 +1459,15 @@ LmApplicationWindow {
                             id: document; objectName: "documentView"; anchors.fill: parent
                             session: documentSession; commands: commandRegistry
                             documentTopMargin: root.layoutMode === 0 ? 0 : 16
-                            onContextMenuRequested: function(position) { contextMenu.popup(position.x, position.y) }
+                            onContextMenuRequested: function(position) {
+                                classicChrome.openTextContextMenu(document,
+                                                                  position)
+                            }
                             ScrollBar {
                                 anchors.right: parent.right; height: parent.height; orientation: Qt.Vertical
                                 size: Math.min(1, document.height / Math.max(1, document.contentHeight))
                                 position: document.scrollY / Math.max(1, document.contentHeight)
                                 onPositionChanged: if (pressed) document.scrollY = position * document.contentHeight
-                            }
-                            LmMenu {
-                                id: contextMenu
-                                objectName: "documentContextMenu"
-                                commandIds: ["edit.copy", "edit.cut", "edit.paste", "edit.selectAll", "writer.updateTableOfContents", "writer.editTableOfContents", "writer.removeTableOfContents", "writer.bold", "writer.italic", "writer.underline", "edit.undo", "edit.redo", "file.save", "writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.heading1"]
-                                onClosed: document.forceActiveFocus()
                             }
                         }
                         Text {
