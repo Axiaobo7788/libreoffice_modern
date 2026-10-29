@@ -11,7 +11,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
 | Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
-| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 74 px ViewLayout owner-draw slot and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style and ViewLayout are omitted on tablet/phone so zoom remains usable. Insert/Overwrite, Selection Mode, digital signature and remaining slots are incomplete |
+| Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 32 px Selection Mode and 74 px ViewLayout owner-draw slots, and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, four native Selection Modes, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Page Style, Selection Mode and ViewLayout are omitted on tablet/phone so zoom remains usable. Insert/Overwrite, digital signature and remaining slots are incomplete |
 | Context | Official Writer `text.xml` hierarchy/order/separators drive the production text popup; live Registry availability hides unsupported context-only rows and normalizes separator runs; desktop/phone bounds and nested headers follow the same shared Classic menu | Paste/Paste Special, Clone Formatting, Clear Direct Formatting, Character/Paragraph/List submenus, Insert Comment and Page Style identity are present in the ordinary text context; selection adds real Cut/Copy, current TOC adds real Edit/Remove, and actual Copy dispatch is verified. Unsupported field/hyperlink/redline/footnote/section variants remain hidden or disabled until their native context is authoritative; complete contextual toolbars remain PARTIAL |
 | Responsiveness | Localized content-driven menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | 1024/800 keep full menus when labels fit and 390 collapses; adaptation preserves hierarchy, while cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
 
@@ -20,6 +20,23 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Official Writer Selection Mode status control（2026-10-30）
+
+source `ea3a958f` fills the pinned Writer 25.8.3.2 status-bar order 7 / width 32 slot. The
+official controller, menu UI and Writer SDI define four modes—Standard, Extending, Adding and
+Block—and an `unsigned short` SelectionMode argument. Production uses the matching Colibre
+light/dark icons and one typed API from both the status popup and the pre-existing Edit submenu;
+the current checked mode comes only from the native UInt16 callback.
+
+The bounded transaction requires current epoch/ticket, exact native target state, a well-formed
+receipt with `wasModified=false`, and unchanged Undo/Redo. It covers all four transitions,
+readonly documents, stale/late/duplicate results, timeout, helper disconnect/restart, reopen and
+an adjacent ViewLayout change without dirty/history pollution. DPR1/DPR2 rendered workflows each
+pass **3/3**, create five inspected PNGs and report `qmlWarnings=[]`; mouse, Space, Edit-menu
+dispatch, focus restoration, Accessible radio/check state, runtime zh_CN and narrow hiding are
+covered. Shared Core Smoke is **11/11 PASS**. Insert/Overwrite and digital-signature slots remain
+incomplete; this slice does not make the whole status bar or Classic baseline complete.
 
 ### Standard toolbar New document split controller（2026-10-30）
 

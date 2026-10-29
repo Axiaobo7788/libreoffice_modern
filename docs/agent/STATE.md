@@ -25,9 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Official Writer Selection Mode
+
+最新验证应用 source：`ea3a9585db45d8eb5663da898532cea43275c18a`。固定 Writer 25.8.3.2 `statusbar.xml`、`selctrl.cxx`、
+`selectionmenu.ui` 与 `swriter.sdi` 共同固定了 status order 7 / width 32，以及 Standard、
+Extending、Adding、Block 四种模式和 `SelectionMode:unsigned short` 参数。production 现在在原
+Classic 状态栏槽位显示同版本 Colibre light/dark 图标，并从状态 popup 和既有 Edit > Selection
+Mode 菜单发送同一 typed API；不从 QML checked 状态或可见文字猜测当前模式。
+
+成功确认需要 current epoch/ticket、authoritative `.uno:SelectionMode` UInt16 callback、合法 receipt
+shape、`wasModified=false` 和不变的 Undo/Redo。Core 25.8 对该 view-only action 的 receipt
+`success=false`，所以 receipt success 不被冒充为 authority。0→1→2→3→0、readonly、stale/late/
+duplicate、timeout、helper SIGKILL/restart、document reopen，以及改变 ViewLayout 后模式状态仍保持，
+均已覆盖；dirty/history 不变。DPR1/DPR2 production QML 各 **3/3 PASS**、各 5 captures、
+`qmlWarnings=[]`，覆盖真实状态 popup、Edit 菜单、mouse/keyboard/focus/Accessible、zh_CN runtime
+retranslation、readonly 与窄屏隐藏。Shared Core Smoke **11/11 PASS**，协议尾部往返/越界拒绝
+**4/4 PASS**，domain contract **3/3 PASS**，icon/provenance **4/4 PASS**，privacy/i18n guard PASS。
+
+ignored evidence 位于 `.local/selection-mode-feature-2026-10-30/`。首次 QML run 使用 Return 激活通用
+Button、以及 control 可见但 RowLayout 尚未结算 width 的两条失败均保留；后继改用 Qt 标准 Space
+路径和异步等待精确 32 px，并未放宽产品几何。所有 GUI 使用 test-owned offscreen bus/XDG/HOME/
+profile，未启动/观察 Fcitx 或宿主 bus；native Fcitx **NOT RUN / HUMAN-GATED**。
+最新验证记录：`.local/selection-mode-feature-ea3a958/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Selection Mode bounded v1 已退出；Insert/Overwrite、数字签名与完整 Classic 状态栏仍未完成。下一
+READY 必须重新从正式可见 Classic 面按 GUI-first inventory 选择，不扫描隐藏 UNO/LOK 能力。
+
 ## 最新产品 checkpoint — Official New document split menu
 
-最新验证应用 source：`d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e`。固定 Writer 25.8.3.2
+上一验证应用 source：`d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e`。固定 Writer 25.8.3.2
 `framework/source/uielement/newmenucontroller.cxx` 与 `Office/Common.xcu` 的 `Menus/New`
 现进入官方 reference generator：15 个结构项保留原顺序、三个分隔组与来源 hash。production
 Standard toolbar `.uno:AddDirect` 保留原主按钮，新的 split arrow 显示完整官方结构；只有
@@ -44,7 +71,7 @@ Text Document 创建后 epoch / blank identity / dirty=false / document focus �
 
 ignored evidence 位于 `.local/classic-new-menu-d177d2d/`。首次定向运行遗漏
 `LM_LO_RUNTIME` 而在 document ready 前失败，以及修复高度前隐藏尾项的 PNG，均保留为负证据。
-最新验证记录：`.local/classic-new-menu-d177d2d/verification.json`。
+上一验证记录：`.local/classic-new-menu-d177d2d/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 New split controller 有界 v1 已退出；完整 clipboard-format popup 仍因缺少可靠的 dynamic Core format
