@@ -3429,3 +3429,16 @@ Design Lab **196 PASS / 1 FAIL**，唯一失败仍是既有 Qt Quick Save As pos
 且 `qmlWarnings=[]`。native Fcitx **NOT RUN / HUMAN-GATED**。evidence detector 的 DPR2 ruler-band
 假阳性由 source `a90ac1f` 修正并以真实四图和 deterministic unit test 复核；完整 Classic 与
 Human/Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
+
+### Formatting toolbar Line Spacing popup（2026-10-29）
+
+Writer 25.8.3.2 的 `ParaLineSpacingPopup` 将 Formatting toolbar `.uno:LineSpacing` 定义为
+`DROPDOWNONLY`，官方 `ParaLineSpacingControl` 可见预设为 1 / 1.15 / 1.5 / 2。source
+`95c621e` 在不改原 toolbar order/reference identity 的前提下连接该 popup：1、1.5、2 复用
+已验证 typed Registry/native state，1.15 保留位置但 disabled。未实现或猜测 arbitrary/custom
+spacing 和 above/below editor。
+
+exact-source private offscreen 结构、split/overflow 及完整 Line Spacing 工作流在 DPR1 / DPR2
+均为 **6/6 PASS**、各 123 captures、`qmlWarnings=[]`；native Registry workflow **3/3 PASS**，Shared Core Smoke
+**11/11 PASS**。实际 PNG 确认 popup 锚定于官方 toolbar slot，checked 与 disabled row 可区分。
+完整 custom line-spacing dialog 与 Classic/Human 视觉验收继续 **PARTIAL / REVIEW_PENDING**。

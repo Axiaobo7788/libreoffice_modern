@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-28**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-29**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `65b2bd9c71d4a59d79f49d518a4d4d0b5fa33c6c` |
+| origin/main | `79e30aefd10b7a01c0368d11c58398b417be9252` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Insert Table quick grid
+## 最新产品 checkpoint — Classic Line Spacing toolbar popup
 
-最新验证应用 source：`ae52ab208e51034fc4f5fd9a757ca639f6753977`。固定
+最新验证应用 source：`95c621e3457602241376e5940bacd36c3d0b1182`。固定 LibreOffice
+`libreoffice-25.8.3.2` 的 `ParaLineSpacingPopup` 把 Formatting toolbar `.uno:LineSpacing`
+注册为 `DROPDOWNONLY`，`ParaLineSpacingControl` 和官方 UI 则给出 1 / 1.15 / 1.5 / 2
+四个预设。production toolbar 现在从原官方位置打开这四行 popup；1、1.5、2 仅复用
+已验证的 typed Registry/native state，1.15 保留官方可见身份但 disabled。未猜测
+任意/custom line-spacing 参数，也未改变命令顺序、原官方 reference 数据或文档语义。
+
+exact-source private offscreen UI 在 DPR1 / DPR2 均为 **6/6 PASS**、各 123 captures、
+`qmlWarnings=[]`；鼠标 primary、独立箭头 Return/Escape/焦点恢复、readonly、Undo/Redo、
+dirty、保存重开和多皮肤/密度均通过。native Registry line-spacing workflow **3/3 PASS**，
+Shared Core Smoke **11/11 PASS**。代表 PNG SHA256
+`90e6e7789971d908803705b4eed30ee1380c6f0030eb2d5afe29161822d2df33`（DPR1）/
+`c3a4d44671da1e5e8af9670a2dab88ea8cf71e0d62f5475abd86d3923e496252`（DPR2）。首次调用遗漏
+`LM_LO_RUNTIME` 导致两个文档函数在 ready 前失败，该负证据保留，不计入产品 PASS。
+最新验证记录：`.local/classic-line-spacing-toolbar/checkpoint-95c621e/verification.json`
+（SHA256 `af2a3cf39cc42103068ef6fe38c0f2efea6c20346e5bd8279e2b3f75770f3d2e`）。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本批已连续闭合 Standard split controllers、Insert Table quick grid 与 Formatting Line Spacing
+popup；固定 Reviewer 复核在不能安全操作 Human 正在使用的 Chrome 时保持
+**REVIEW_PENDING**。下一个 machine-actionable READY 是对官方状态栏已可见结构缺口
+`.uno:InsertMode` 和真实 Insert-key 行为做 bounded official/native contract preflight；只针对这个
+用户可见反馈，不扫描相邻 UNO/LOK。Character Highlighting、Chart、Text Box、Print
+等已有 PARKED 证据的入口不重复调查。
+
+## 上一产品 checkpoint — Classic Insert Table quick grid
+
+上一验证应用 source：`ae52ab2`。固定
 LibreOffice `libreoffice-25.8.3.2` 的 `svx/source/tbxctrls/layctrl.cxx` 明确给出
 `TableToolBoxControl` 的 **10 列 × 15 行、15 logical px cell**、鼠标选择、方向键边界、
 Enter 插入与 More Options 完整对话框契约。production Standard toolbar 现在让 Insert Table
@@ -39,13 +66,12 @@ exact source DPR1/DPR2 相关/相邻验证各 **12/12 PASS**、各 126 captures�
 document focus、Accessible 与 en/zh_CN runtime retranslation 均通过。Shared Core Smoke
 **11/11 PASS**。本 Feature checkpoint 按 validation budget 未重复 full CTest；native Fcitx
 **NOT RUN / HUMAN-GATED**，既有 Qt Quick Save As post-Ready picker 继续与本 Feature 无关。
-最新验证记录：`.local/classic-table-quick-grid/checkpoint-ae52ab2/verification.json`（SHA256
+上一验证记录：`.local/classic-table-quick-grid/checkpoint-ae52ab2/verification.json`（SHA256
 `e65c40628d31bbb7908d96a26f8bcd9a6c65c956b3d1e7a62b84a53e7c0bf952`）。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-Standard toolbar 的官方结构已有 Open/Save/Paste 与 Insert Table 有界 split controller；下一步按
-GUI-first 重新核对可见高频差距。New 文档类型受 Writer-only 产品边界约束，Undo/Redo history
-dropdown 与完整 Paste format catalogue 在没有 authoritative list/state contract 前继续
+该 checkpoint 已证明 Standard toolbar 的官方结构拥有 Open/Save/Paste 与 Insert Table
+有界 split controller。New 文档类型受 Writer-only 产品边界约束，Undo/Redo history dropdown
+与完整 Paste format catalogue 在没有 authoritative list/state contract 前继续
 **PARTIAL / PARKED**；不得因相邻 UNO/LOK 容易探测而把隐藏能力提升为 READY。
 
 ## 上一产品 checkpoint — Standard toolbar verified split controllers
