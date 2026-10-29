@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-29**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-30**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `08c126da9356ec3d15d9d6f0676ba513f3816737` |
+| origin/main | `3e72272a1c1f1cdf0cfec6be541ac71ed07a7d1b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,7 +25,32 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Standard Undo/Redo native history menus
+## 最新产品 checkpoint — Official New document split menu
+
+最新验证应用 source：`d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e`。固定 Writer 25.8.3.2
+`framework/source/uielement/newmenucontroller.cxx` 与 `Office/Common.xcu` 的 `Menus/New`
+现进入官方 reference generator：15 个结构项保留原顺序、三个分隔组与来源 hash。production
+Standard toolbar `.uno:AddDirect` 保留原主按钮，新的 split arrow 显示完整官方结构；只有
+Text Document 通过已验证 typed `DocumentSession::createWriter()` 可用，Spreadsheet、Presentation、
+HTML、Master Document、Templates 等保持可见 disabled，没有伪造 Calc/Impress/template 能力。
+
+实图发现 split popup 错用 288 px toolbar-overflow 上限、导致 Business Cards / Master Document /
+Templates 在 1440×900 下被隐藏；已将真正 overflow 与 split popup 的高度策略分开，现在官方
+12 个文本行和 3 个分隔项无需滚动即可见。exact-source DPR1 / DPR2 实际 QML 各 **4/4
+PASS**、各 7 captures、`qmlWarnings=[]`；鼠标打开、Escape/focus、Accessible disabled 状态、
+Text Document 创建后 epoch / blank identity / dirty=false / document focus 均已验证。Shared Core Smoke
+**11/11 PASS**。所有运行使用 test-owned bus/XDG/HOME/profile，没有 Fcitx 服务或宿主 bus
+观察；native Fcitx **NOT RUN / HUMAN-GATED**。
+
+ignored evidence 位于 `.local/classic-new-menu-d177d2d/`。首次定向运行遗漏
+`LM_LO_RUNTIME` 而在 document ready 前失败，以及修复高度前隐藏尾项的 PNG，均保留为负证据。
+最新验证记录：`.local/classic-new-menu-d177d2d/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+New split controller 有界 v1 已退出；完整 clipboard-format popup 仍因缺少可靠的 dynamic Core format
+identity 不可伪造。下一 READY 必须重新从正式可见 Classic 面选择，不扫描隐藏 UNO/LOK 能力。
+
+## 上一产品 checkpoint — Standard Undo/Redo native history menus
 
 最新验证应用 source：`81c01fa0c3da27dbb9230827dff5cf89205f28e7`。Writer 25.8.3.2 的
 `getCommandValues(.uno:Undo/.uno:Redo)`、`UndoCount` / `RedoCount` 与官方 `SfxUInt16Item`
