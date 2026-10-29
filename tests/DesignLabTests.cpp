@@ -2945,15 +2945,18 @@ private slots:
     });
 
     QQuickItem *open = nullptr;
+    QQuickItem *create = nullptr;
     QQuickItem *save = nullptr;
     QQuickItem *paste = nullptr;
-    QTRY_VERIFY((open = findItem("classic-dropdown-.uno:OpenFromWriter")) &&
+    QTRY_VERIFY((create = findItem("classic-dropdown-.uno:AddDirect")) &&
+                (open = findItem("classic-dropdown-.uno:OpenFromWriter")) &&
                 (save = findItem("classic-dropdown-.uno:Save")) &&
                 (paste = findItem("classic-dropdown-.uno:Paste")) &&
+                create->isVisible() && create->isEnabled() &&
                 open->isVisible() && open->isEnabled() &&
                 save->isVisible() && !save->isEnabled() &&
                 paste->isVisible() && !paste->isEnabled());
-    for (auto *button : {open, save, paste}) {
+    for (auto *button : {create, open, save, paste}) {
       QVERIFY(button->width() >= 10);
       QVERIFY(button->height() > 0);
       QCOMPARE(button->height(), open->height());
@@ -2961,6 +2964,39 @@ private slots:
       QVERIFY(accessible);
       QVERIFY(accessible->text(QAccessible::Name).endsWith(" options"));
     }
+    create->forceActiveFocus();
+    QTRY_VERIFY(create->hasActiveFocus());
+    pressRenderedButton(create);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(popup->property("toolbarPresentation").toBool());
+    const auto newItems = scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(newItems.size(), 15);
+    QCOMPARE(newItems[0].toMap().value("uno").toString(),
+             QString("private:factory/swriter"));
+    QVERIFY(newItems[0].toMap().value("newWriterDocument").toBool());
+    QCOMPARE(newItems[1].toMap().value("uno").toString(),
+             QString("private:factory/scalc"));
+    QVERIFY(newItems[6].toMap().value("separator").toBool());
+    QCOMPARE(newItems[14].toMap().value("uno").toString(),
+             QString(".uno:NewDoc"));
+    auto *writer = findItem("classic-menu-entry-private:factory/swriter");
+    auto *spreadsheet = findItem("classic-menu-entry-private:factory/scalc");
+    QVERIFY(writer && writer->isVisible() && writer->isEnabled());
+    QVERIFY(spreadsheet && spreadsheet->isVisible() &&
+            !spreadsheet->isEnabled());
+    QCOMPARE(QAccessible::queryAccessibleInterface(writer)->text(
+                 QAccessible::Name), QString("Text Document"));
+    QVERIFY(QAccessible::queryAccessibleInterface(spreadsheet)->text(
+                QAccessible::Name).contains("not implemented"));
+    auto *templates = findItem("classic-menu-entry-.uno:NewDoc");
+    QVERIFY(templates && templates->isVisible() && !templates->isEnabled());
+    QVERIFY(QAccessible::queryAccessibleInterface(templates)->text(
+                QAccessible::Name).contains("not implemented"));
+    capture("classic-new-split-menu");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(create->hasActiveFocus());
+
     open->forceActiveFocus();
     QTRY_VERIFY(open->hasActiveFocus());
     pressRenderedButton(open);
@@ -3085,6 +3121,33 @@ private slots:
     QVERIFY(!session->dirty() && !session->readOnly());
     QTRY_VERIFY(document->hasActiveFocus());
     capture("classic-new-writer-untitled");
+
+    // The official Standard toolbar split menu must route its supported
+    // Writer row through the same typed application-owned New workflow. Other
+    // LibreOffice module rows remain visible reference entries, not fake
+    // capabilities.
+    epoch = session->documentEpoch();
+    auto *newDropDown = findItem("classic-dropdown-.uno:AddDirect");
+    QVERIFY(newDropDown && newDropDown->isVisible() &&
+            newDropDown->isEnabled());
+    newDropDown->forceActiveFocus();
+    QTRY_VERIFY(newDropDown->hasActiveFocus());
+    pressRenderedButton(newDropDown);
+    auto *newMenu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(newMenu);
+    QTRY_VERIFY(newMenu->property("visible").toBool());
+    auto *writerEntry = findItem("classic-menu-entry-private:factory/swriter");
+    QVERIFY(writerEntry && writerEntry->isVisible() &&
+            writerEntry->isEnabled());
+    pressRenderedButton(writerEntry);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->documentEpoch() != epoch,
+                             20000);
+    QCOMPARE(session->documentUrl(), QUrl());
+    QCOMPARE(session->title(), QString("Untitled 1"));
+    QVERIFY(!session->dirty() && !session->readOnly());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-new-split-writer-untitled");
 
     QGuiApplication::clipboard()->setText(QStringLiteral("Unsaved new 中文"));
     QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);

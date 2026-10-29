@@ -335,6 +335,8 @@ Rectangle {
         return entry ? resolveEntry(entry) : null
     }
     function toolbarDropDownEntries(entry) {
+        if (entry.uno === ".uno:AddDirect")
+            return visibleToolbarItems(Official.data.newMenu || [])
         if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
             const undo = entry.uno === ".uno:Undo"
             const history = undo ? documentSession.undoHistory
@@ -395,7 +397,8 @@ Rectangle {
         return result
     }
     function hasToolbarDropDown(entry) {
-        return entry.uno === ".uno:OpenFromWriter"
+        return entry.uno === ".uno:AddDirect"
+            || entry.uno === ".uno:OpenFromWriter"
             || entry.uno === ".uno:Undo"
             || entry.uno === ".uno:Redo"
             || entry.uno === ".uno:Save"
@@ -404,6 +407,7 @@ Rectangle {
             || entry.uno === ".uno:LineSpacing"
     }
     function toolbarDropDownAvailable(entry) {
+        if (entry.uno === ".uno:AddDirect") return true
         if (entry.uno === ".uno:OpenFromWriter") return true
         if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
             const command = commandRegistry.get(
@@ -562,8 +566,9 @@ Rectangle {
         documentContextMenu = true
         referenceMenu.open()
     }
-    function supported(entry) { return entry.historyCommandId !== undefined || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
+    function supported(entry) { return entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
     function available(entry) {
+        if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
             return commandRegistry.get(entry.historyCommandId).enabled
                 && entry.historyEpoch === documentSession.documentEpoch
@@ -595,6 +600,11 @@ Rectangle {
         }
         if (entry.clearRecentDocuments === true) {
             afterMenuClose = function() { root.clearRecentDocumentsRequested() }
+            referenceMenu.close()
+            return
+        }
+        if (entry.newWriterDocument === true) {
+            afterMenuClose = function() { root.newDocumentRequested() }
             referenceMenu.close()
             return
         }
@@ -1160,8 +1170,10 @@ Rectangle {
                                             : root.documentContextMenu ? 280 : 370,
                         parent.width - 24)
         height: Math.min(toolbarPresentation
-                         ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
-                                    root.toolbarOverflowMenuMaximumHeight)
+                         ? (toolbarOverflowPresentation
+                            ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
+                                       root.toolbarOverflowMenuMaximumHeight)
+                            : root.toolbarOverflowMenuHeight(root.currentItems))
                          : root.currentMenuIsRecent
                          ? root.recentDocumentMenuHeight(root.currentItems)
                          : root.documentContextMenu && root.ancestors.length === 0

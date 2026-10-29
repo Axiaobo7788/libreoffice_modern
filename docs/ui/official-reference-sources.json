@@ -36,6 +36,11 @@
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml",
       "sha256": "82952a34e48945d7aa11e17d1e40c1ec9cb555c4a31985fb5b647b578a1a4b67"
     },
+    "newMenu": {
+      "path": "officecfg/registry/data/org/openoffice/Office/Common.xcu",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Common.xcu",
+      "sha256": "6b72a03c4632b48710182b803be65f0eee189ecc4b79de7853afe14fd6a332b9"
+    },
     "generic": {
       "path": "officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu",
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu",

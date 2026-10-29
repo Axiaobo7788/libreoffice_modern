@@ -15,12 +15,13 @@ SOURCES = {
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
  'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
  'status':'sw/uiconfig/swriter/statusbar/statusbar.xml',
+ 'newMenu':'officecfg/registry/data/org/openoffice/Office/Common.xcu',
  'generic':'officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu',
  'writer':'officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu',
  'sidebar':'officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu',
  'notebook':'sw/uiconfig/swriter/ui/notebookbar.ui',
  'shortcuts':'officecfg/registry/data/org/openoffice/Office/Accelerators.xcu'}
-NS={'oor':'http://openoffice.org/2001/registry','menu':'http://openoffice.org/2001/menu', 'toolbar':'http://openoffice.org/2001/toolbar', 'xlink':'http://www.w3.org/1999/xlink'}
+NS={'oor':'http://openoffice.org/2001/registry','install':'http://openoffice.org/2004/installation','menu':'http://openoffice.org/2001/menu', 'toolbar':'http://openoffice.org/2001/toolbar', 'xlink':'http://www.w3.org/1999/xlink'}
 # Existing Registry identities: native actions or an explicit local LOK API.
 # SaveAs opens the Qt filename/format picker; it never posts .uno:SaveAs. StyleApply
 # is deliberately excluded: the toolbar selector has no Heading-1 arguments.
@@ -183,12 +184,55 @@ def main():
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
  for region in ('menu','textContext','standard','format','changes','status'):
   data[region]=entries(roots[region],region)
+ # .uno:AddDirect is populated by NewMenuController from the pinned dynamic
+ # New menu rather than by standardbar.xml. Preserve the official order and
+ # source identity here without turning private:factory URLs into commands.
+ new_menu = None
+ for node in roots['newMenu'].iter('node'):
+  if node.get('{'+NS['oor']+'}name') == 'New':
+   new_menu = node
+   break
+ assert new_menu is not None
+ data['newMenu'] = []
+ for order, node in enumerate(new_menu.findall('node')):
+  url = ''
+  title = ''
+  for prop in node.findall('prop'):
+   name = prop.get('{'+NS['oor']+'}name')
+   value = prop.find('value')
+   if value is None or not value.text:
+    continue
+   if name == 'URL':
+    url = value.text
+   elif name == 'Title':
+    title = value.text.replace('~', '')
+  if not url:
+   continue
+  separator = url == 'private:separator'
+  item = {'uno': url, 'label': '' if separator else title,
+          'separator': separator, 'visible': True, 'registryId': '',
+          'order': order,
+          'attributes': {'module': node.get('{'+NS['install']+'}module', '')}}
+  if url == 'private:factory/swriter':
+   item['newWriterDocument'] = True
+  data['newMenu'].append(item)
+  inventory.append({'region':'newMenu','parent':'','order':order,
+                    'kind':'separator' if separator else 'menuitem',
+                    'uno':'' if separator else url,
+                    'label':'' if separator else title,
+                    'default_visible':True,'registry_id':'',
+                    'implementation':'structural-reference' if separator else
+                      ('application-new-writer' if url == 'private:factory/swriter'
+                       else 'not-implemented'),
+                    'source':SOURCES['newMenu'],
+                    'attributes':json.dumps(item['attributes'],ensure_ascii=False,sort_keys=True)})
  # AnchorMenu is populated by its official popup resource at runtime rather
  # than nested in menubar.xml. Keep those occurrences in the source ledger
  # without duplicating them in the generated top-level menu model.
  entries(roots['anchor'], 'menu', '/.uno:FormatMenu/.uno:AnchorMenu', 'anchor')
  assert len(data['menu'])==11
  assert len(data['textContext'])==45
+ assert len(data['newMenu'])==15
  # Sidebar/notebookbar/accelerators remain source references, not fake commands.
  data['sidebarPanels']=[n.get('{'+NS['oor']+'}name') for n in roots['sidebar'].iter('node') if n.find("prop[@oor:name='ImplementationURL']",NS) is not None]
  (ROOT/'qml/ClassicReference.js').write_text('// Derived layout: LibreOffice MPL-2.0 / incorporated Apache-2.0. See docs/ui/classic-reference.md.\n.pragma library\nvar data = '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')

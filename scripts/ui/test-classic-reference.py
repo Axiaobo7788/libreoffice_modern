@@ -80,7 +80,7 @@ class ClassicReferenceTests(unittest.TestCase):
         with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         context = [row for row in rows if row["region"] == "textContext"]
-        self.assertEqual(len(rows), 902)
+        self.assertEqual(len(rows), 917)
         self.assertEqual(len(context), 79)
         self.assertEqual(
             {row["source"] for row in context},
@@ -97,6 +97,31 @@ class ClassicReferenceTests(unittest.TestCase):
                          "writer.removeTableOfContents")
         self.assertEqual(registry[".uno:ParagraphDialog"],
                          "writer.paragraphDialog")
+
+    def test_new_menu_uses_pinned_dynamic_source(self):
+        data = generated_data()
+        entries = data["newMenu"]
+        self.assertEqual(len(entries), 15)
+        self.assertEqual(
+            ["|" if entry["separator"] else entry["uno"]
+             for entry in entries],
+            [
+                "private:factory/swriter", "private:factory/scalc",
+                "private:factory/simpress?slot=6686",
+                "private:factory/sdraw", "private:factory/smath",
+                "private:factory/sdatabase?Interactive", "|",
+                "private:factory/swriter/web",
+                "private:factory/swriter?slot=21053", "|",
+                "private:factory/swriter?slot=21051",
+                "private:factory/swriter?slot=21052", "|",
+                "private:factory/swriter/GlobalDocument", ".uno:NewDoc",
+            ],
+        )
+        self.assertTrue(entries[0]["newWriterDocument"])
+        self.assertFalse(any(entry.get("newWriterDocument", False)
+                             for entry in entries[1:]))
+        source = data["sources"]["newMenu"]
+        self.assertEqual(source["path"], REFERENCE.SOURCES["newMenu"])
 
 
 if __name__ == "__main__":
