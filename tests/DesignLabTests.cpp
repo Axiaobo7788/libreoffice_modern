@@ -3037,6 +3037,64 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(document->hasActiveFocus());
   }
+  void classicDesktopMenubarRootChrome() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *chrome = findItem("classicChrome");
+    auto *format = findItem("classic-menu-4");
+    QVERIFY(popup && chrome && format);
+    auto cleanup = qScopeGuard([&] {
+      if (popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    pressRenderedButton(format);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *header = findItem("classicMenuHeader");
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(header && list);
+    QVERIFY(!header->isVisible());
+    QVERIFY(popup->property("menuHeaderVisible").isValid());
+    QVERIFY(!popup->property("menuHeaderVisible").toBool());
+    QTRY_VERIFY(list->height() > 0 && list->property("contentHeight").toReal() > 0);
+    QVERIFY2(list->property("contentHeight").toReal() <= list->height() + 1.0,
+             "The official Format root must fit without title-chrome scrolling");
+    const auto items = scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(items.size(), 33);
+    QCOMPARE(items.constLast().toMap().value("uno").toString(),
+             QString(".uno:GroupMenu"));
+    capture("classic-format-menubar-root");
+
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(header->isVisible());
+    QVERIFY(popup->property("menuHeaderVisible").toBool());
+    capture("classic-format-menubar-nested");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(format->hasActiveFocus());
+
+    window->resize(390, 760);
+    auto *collapsed = findItem("classicCollapsedMenu");
+    QTRY_VERIFY(collapsed && collapsed->isVisible());
+    pressRenderedButton(collapsed);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTRY_VERIFY(header->isVisible());
+    QVERIFY(popup->property("menuHeaderVisible").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Writer menus"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(collapsed->hasActiveFocus());
+  }
   void classicStandardIconStates() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);

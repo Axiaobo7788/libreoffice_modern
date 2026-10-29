@@ -40,6 +40,9 @@ Rectangle {
         && menuAnchor.objectName.indexOf("classic-dropdown-") === 0
     readonly property bool currentMenuUsesToolbarPresentation:
         currentMenuIsToolbarOverflow || currentMenuIsToolbarDropDown
+    readonly property bool currentMenuIsDesktopMenubarRoot: ancestors.length === 0
+        && menuAnchor
+        && /^classic-menu-[0-9]+$/.test(menuAnchor.objectName)
     //: LibreOffice-originated top-level labels; temporary compatibility
     //: translations pending authoritative upstream-localized metadata.
     property var menuNames: [
@@ -495,14 +498,16 @@ Rectangle {
         // button or explanatory footer. Padding is the only vertical chrome.
         return rows + 16
     }
-    function classicMenuHeight(items) {
+    function classicMenuHeight(items, includeHeader) {
         let rows = 0
         for (const item of items)
             rows += item.separator ? 8 : LmTheme.rowHeight
-        // Header, one layout gap and popup padding. Long menus remain capped
-        // by the available window height and scroll; compact submenus do not
-        // inherit a large empty panel from their parent menu.
-        return LmTheme.controlHeight + rows + LmTheme.spacing + 16
+        // Official desktop menubar roots are ordinary menus, not titled
+        // application panels.  Nested pages retain the bounded Back/title
+        // navigation until real cascading submenus replace that presentation.
+        // Long menus remain capped by the available window height and scroll.
+        return (includeHeader ? LmTheme.controlHeight + LmTheme.spacing : 0)
+            + rows + 16
     }
     function textContextMenuHeight(items) {
         let rows = 0
@@ -1206,6 +1211,9 @@ Rectangle {
         // split-button popups share the same compact ToolBox presentation.
         readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
+        readonly property bool menuHeaderVisible: !toolbarPresentation
+            && (!root.documentContextMenu || root.ancestors.length > 0)
+            && !root.currentMenuIsDesktopMenubarRoot
         width: Math.min(toolbarPresentation ? 280
                                             : root.documentContextMenu ? 280 : 370,
                         parent.width - 24)
@@ -1218,7 +1226,8 @@ Rectangle {
                          ? root.recentDocumentMenuHeight(root.currentItems)
                          : root.documentContextMenu && root.ancestors.length === 0
                          ? root.textContextMenuHeight(root.currentItems)
-                         : root.classicMenuHeight(root.currentItems),
+                         : root.classicMenuHeight(root.currentItems,
+                                                  menuHeaderVisible),
                          parent.height - 24)
         x: root.documentContextMenu
            ? Math.max(12, Math.min(parent.width - width - 12,
@@ -1256,13 +1265,10 @@ Rectangle {
             if (action) Qt.callLater(action)
         }
         contentItem: ColumnLayout {
-            spacing: referenceMenu.toolbarPresentation || root.documentContextMenu
-                     ? 0 : LmTheme.spacing
+            spacing: referenceMenu.menuHeaderVisible ? LmTheme.spacing : 0
             RowLayout {
                 objectName: "classicMenuHeader"
-                visible: !referenceMenu.toolbarPresentation
-                         && (!root.documentContextMenu
-                             || root.ancestors.length > 0)
+                visible: referenceMenu.menuHeaderVisible
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
