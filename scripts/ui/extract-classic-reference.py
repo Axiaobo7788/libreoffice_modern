@@ -9,8 +9,10 @@ TAG = 'libreoffice-25.8.3.2'
 BASE = f'https://raw.githubusercontent.com/LibreOffice/core/{TAG}/'
 SOURCES = {
  'menu':'sw/uiconfig/swriter/menubar/menubar.xml',
+ 'anchor':'sw/uiconfig/swriter/popupmenu/anchor.xml',
  'standard':'sw/uiconfig/swriter/toolbar/standardbar.xml',
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
+ 'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
  'status':'sw/uiconfig/swriter/statusbar/statusbar.xml',
  'generic':'officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu',
  'writer':'officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu',
@@ -71,6 +73,74 @@ CONNECTED.update({
 CONNECTED['vnd.sun.star.findbar:FocusToFindbar']='edit.find'
 CONNECTED['.uno:SearchDialog']='edit.findReplace'
 CONNECTED['.uno:GotoPage']='edit.gotoPage'
+
+# Commands connected by LmClassicChrome's presentation adapter rather than by
+# the generated reference model itself. The inventory still records the real
+# Registry identity without changing the pinned layout data.
+INVENTORY_REGISTRY_OVERRIDES = {
+ '.uno:InsertCaptionDialog': 'writer.insertTableCaption',
+ '.uno:InsertIndexesEntry': 'writer.insertIndexEntry',
+ '.uno:SpellOnline': 'writer.spellOnline',
+ '.uno:SpellingAndGrammarDialog': 'writer.spellingGrammar',
+ '.uno:ThesaurusDialog': 'writer.thesaurus',
+ '.uno:SetAnchorToPara': 'writer.imageAnchorParagraph',
+ '.uno:SetAnchorAtChar': 'writer.imageAnchorCharacter',
+ '.uno:SetAnchorToChar': 'writer.imageAnchorAsCharacter',
+}
+
+ANCHOR_INVENTORY_LABELS = {
+ '.uno:SetAnchorToPara': 'To Paragraph',
+ '.uno:SetAnchorAtChar': 'To Character',
+ '.uno:SetAnchorToChar': 'As Character',
+ '.uno:SetAnchorToFrame': 'To Frame',
+}
+
+# Presentation-layer ownership that is intentionally separate from the command
+# registry. Keys are occurrence-specific because a command may be a native
+# viewport control in one surface while remaining unsupported in another.
+IMPLEMENTATION_OVERRIDES = {
+ ('menu', '/.uno:FormatMenu', '.uno:AnchorMenu'): 'connected-action-submenu',
+ ('menu', '/.uno:ViewMenu', '.uno:Sidebar'): 'qt-sidebar-visibility-toggle',
+ ('menu', '/.uno:ViewMenu', '.uno:ViewSidebarStyles'): 'qt-styles-sidebar-deck',
+ ('menu', '/.uno:ViewMenu', '.uno:Navigator'): 'qt-navigator-page-bookmarks',
+ ('menu', '/.uno:ViewMenu', '.uno:StatusBarVisible'): 'qt-view-visibility-toggle',
+ ('menu', '/.uno:ViewMenu/.uno:RulerMenu', '.uno:Ruler'): 'qt-view-visibility-toggle',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:ZoomPageWidth'): 'viewport-zoom',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom50Percent'): 'viewport-zoom',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom75Percent'): 'viewport-zoom',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom100Percent'): 'viewport-zoom',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom150Percent'): 'viewport-zoom',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom200Percent'): 'viewport-zoom',
+ ('standard', '', '.uno:TrackChangesBar'): 'application-track-changes-toolbar',
+ ('status', '', '.uno:ModifiedStatus'): 'native-dirty-save-control',
+ ('status', '', '.uno:PageStyleName'): 'native-state-display',
+ ('status', '', '.uno:LanguageStatus'): 'connected',
+ ('status', '', '.uno:ZoomSlider'): 'viewport-zoom',
+}
+
+def implementation_for(region, parent, command, registry_id, popup, separator):
+ override = IMPLEMENTATION_OVERRIDES.get((region, parent, command))
+ if override:
+  return override
+ if registry_id:
+  return 'connected'
+ if command in ('.uno:Open', '.uno:OpenFromWriter'):
+  return 'application-open'
+ if command == '.uno:AddDirect':
+  return 'application-new-writer'
+ if command == '.uno:CloseDoc':
+  return 'application-close-document'
+ if command == '.uno:Quit':
+  return 'application-quit'
+ if command == '.uno:RecentFileList':
+  return 'application-recent-documents'
+ if command == '.uno:ModifiedStatus':
+  return 'session-status'
+ if command == '.uno:Zoom' and region == 'status':
+  return 'viewport-zoom'
+ if popup is not None or separator:
+  return 'structural-reference'
+ return 'not-implemented'
 def main():
  p=argparse.ArgumentParser(); p.add_argument('--cache',type=Path,required=True); p.add_argument('--fetch',action='store_true'); args=p.parse_args()
  roots={}; provenance={}
@@ -89,8 +159,9 @@ def main():
      val=prop.find('value')
      if val is not None and val.text: labels[cmd]=val.text.replace('~','')
  inventory=[]
- def entries(node,region,parent=''):
+ def entries(node,region,parent='',source_key=None):
   result=[]
+  source_key = source_key or region
   for order,el in enumerate(list(node)):
    kind=el.tag.rsplit('}',1)[-1]; attrs={k.rsplit('}',1)[-1]:v for k,v in el.attrib.items()}
    cmd=attrs.get('id',attrs.get('href','')); sep='separator' in kind
@@ -98,12 +169,19 @@ def main():
    label=labels.get(cmd,cmd.removeprefix('.uno:')) if not sep else ''
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
    popup=el.find('menu:menupopup',NS)
-   if popup is not None: item['children']=entries(popup,region,parent+'/'+cmd)
-   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':label,'default_visible':item['visible'],'registry_id':item['registryId'],'implementation':'connected' if item['registryId'] else 'application-open' if cmd in ('.uno:Open','.uno:OpenFromWriter') else 'application-new-writer' if cmd == '.uno:AddDirect' else 'application-close-document' if cmd == '.uno:CloseDoc' else 'application-quit' if cmd == '.uno:Quit' else 'application-recent-documents' if cmd == '.uno:RecentFileList' else 'session-status' if cmd == '.uno:ModifiedStatus' else 'viewport-zoom' if cmd == '.uno:Zoom' else 'structural-reference' if popup is not None or sep else 'not-implemented','source':SOURCES[region],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
+   if popup is not None:
+    item['children']=entries(popup,region,parent+'/'+cmd,source_key)
+   inventory_registry_id = INVENTORY_REGISTRY_OVERRIDES.get(cmd, item['registryId'])
+   inventory_label = ANCHOR_INVENTORY_LABELS.get(cmd, label) if source_key == 'anchor' else label
+   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':inventory_label,'default_visible':item['visible'],'registry_id':inventory_registry_id,'implementation':implementation_for(region,parent,cmd,inventory_registry_id,popup,sep),'source':SOURCES[source_key],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
- for region in ('menu','standard','format','status'): data[region]=entries(roots[region],region)
+ for region in ('menu','standard','format','changes','status'): data[region]=entries(roots[region],region)
+ # AnchorMenu is populated by its official popup resource at runtime rather
+ # than nested in menubar.xml. Keep those occurrences in the source ledger
+ # without duplicating them in the generated top-level menu model.
+ entries(roots['anchor'], 'menu', '/.uno:FormatMenu/.uno:AnchorMenu', 'anchor')
  assert len(data['menu'])==11
  # Sidebar/notebookbar/accelerators remain source references, not fake commands.
  data['sidebarPanels']=[n.get('{'+NS['oor']+'}name') for n in roots['sidebar'].iter('node') if n.find("prop[@oor:name='ImplementationURL']",NS) is not None]

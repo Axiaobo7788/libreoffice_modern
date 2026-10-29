@@ -62,3 +62,21 @@ var formatting = {
   ".uno:ParaLeftToRight": "paralefttoright",
   ".uno:ParaRightToLeft": "pararighttoleft"
 };
+var changes = {
+  ".uno:ShowTrackedChanges": "showtrackedchanges",
+  ".uno:TrackChanges": "trackchanges",
+  ".uno:PreviousTrackedChange": "previoustrackedchange",
+  ".uno:NextTrackedChange": "nexttrackedchange",
+  ".uno:AcceptTrackedChange": "accepttrackedchange",
+  ".uno:RejectTrackedChange": "rejecttrackedchange",
+  ".uno:AcceptAllTrackedChanges": "acceptalltrackedchanges",
+  ".uno:RejectAllTrackedChanges": "rejectalltrackedchanges",
+  ".uno:AcceptTrackedChangeToNext": "accepttrackedchangetonext",
+  ".uno:RejectTrackedChangeToNext": "rejecttrackedchangetonext",
+  ".uno:AcceptTrackedChanges": "accepttrackedchanges",
+  ".uno:InsertAnnotation": "insertannotation",
+  ".uno:CommentChangeTracking": "commentchangetracking",
+  ".uno:ProtectTraceChangeMode": "protecttracechangemode",
+  ".uno:CompareDocuments": "comparedocuments",
+  ".uno:MergeDocuments": "mergedocuments"
+};

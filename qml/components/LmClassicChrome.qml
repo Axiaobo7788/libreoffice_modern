@@ -23,12 +23,17 @@ Rectangle {
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
     property bool rulerVisible: true
+    // Official SvxTbxCtlDraw toggles private:resource/toolbar/changes. Keep the
+    // same shell-level visibility state; individual actions retain their own
+    // native Registry availability and document guards.
+    property bool trackChangesToolbarVisible: false
     property bool viewportZoomAvailable: false
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
-            || menuAnchor.objectName === "classicFormatOverflow")
+            || menuAnchor.objectName === "classicFormatOverflow"
+            || menuAnchor.objectName === "classicTrackChangesOverflow")
     readonly property bool currentMenuIsToolbarDropDown: menuAnchor
         && menuAnchor.objectName.indexOf("classic-dropdown-") === 0
     readonly property bool currentMenuUsesToolbarPresentation:
@@ -91,7 +96,7 @@ Rectangle {
     readonly property int fontFamilySelectorWidth: 214
     readonly property int fontSizeSelectorWidth: 89
     readonly property int toolbarOverflowMenuMaximumHeight: 288
-    implicitHeight: 3 * bandHeight
+    implicitHeight: (3 + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
         const result = []
@@ -103,6 +108,13 @@ Rectangle {
         // Work on the display list only; retain the original reference entries.
         if (result.length > 0 && result[result.length - 1].separator) result.pop()
         return result
+    }
+    function toolbarBands() {
+        // Keep the Standard/Formatting delegates stable while toggling the
+        // optional row. Replacing the array shape would reset the Repeater,
+        // destroy the activating button and discard keyboard focus.
+        return [Official.data.standard, Official.data.format,
+                Official.data.changes]
     }
     function resolveEntry(entry) {
         if (entry.uno === ".uno:LineSpacing")
@@ -449,7 +461,7 @@ Rectangle {
         currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" }
+    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
     function available(entry) {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
@@ -511,6 +523,17 @@ Rectangle {
             afterMenuClose = function() {
                 if (statusBar) root.statusBarVisibilityRequested()
                 else root.rulerVisibilityRequested()
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.uno === ".uno:TrackChangesBar") {
+            if (!referenceMenu.visible) {
+                trackChangesToolbarVisible = !trackChangesToolbarVisible
+                return
+            }
+            afterMenuClose = function() {
+                root.trackChangesToolbarVisible = !root.trackChangesToolbarVisible
             }
             referenceMenu.close()
             return
@@ -793,17 +816,24 @@ Rectangle {
             }
         }
         Repeater {
-            model: [Official.data.standard, Official.data.format]
+            model: root.toolbarBands()
             delegate: Item {
                 id: toolbarBand
                 required property var modelData
                 required property int index
-                width: root.width; height: root.bandHeight; clip: true
+                readonly property bool rowVisible: index < 2
+                    || root.trackChangesToolbarVisible
+                visible: rowVisible
+                width: root.width
+                height: rowVisible ? root.bandHeight : 0
+                clip: true
                 readonly property bool overflowed: toolbarRow.width > width
                 Flickable {
                     id: bar
                     property var modelData: toolbarBand.modelData
-                    objectName: toolbarBand.index === 0 ? "classicStandardToolbar" : "classicFormatToolbar"
+                    objectName: toolbarBand.index === 0 ? "classicStandardToolbar"
+                        : toolbarBand.index === 1 ? "classicFormatToolbar"
+                        : "classicTrackChangesToolbar"
                     width: toolbarBand.width - (toolbarBand.overflowed ? overflowButton.width : 0)
                     height: parent.height; clip: true
                     contentWidth: toolbarRow.width; contentHeight: height
@@ -898,17 +928,25 @@ Rectangle {
                                             flatWhenIdle: true
                                             // Mouse formatting keeps the document typing target;
                                             // toolbar keyboard traversal still uses Tab focus.
-                                            focusPolicy: parent.parent.clipped ? Qt.NoFocus : Qt.TabFocus
+                                            // A resize can clip the currently focused ToolBox
+                                            // item. Keep that one focus owner stable until focus
+                                            // moves; only then remove it from Tab traversal.
+                                            focusPolicy: parent.parent.clipped && !activeFocus
+                                                ? Qt.NoFocus : Qt.TabFocus
                                             text: entry.label
-                                            icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
+                                            icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.changes[entry.uno]) + ".svg")
                                             icon.width: 16; icon.height: 16
                                             font.pixelSize: 13
-                                            enabled: toolRoot.dropDownOnly
+                                            enabled: entry.uno === ".uno:TrackChangesBar" ? true
+                                                : toolRoot.dropDownOnly
                                                 ? root.toolbarDropDownAvailable(entry)
                                                 : command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
-                                            checked: command ? command.checked : false
+                                            checked: entry.uno === ".uno:TrackChangesBar"
+                                                ? root.trackChangesToolbarVisible
+                                                : command ? command.checked : false
                                             Accessible.ignored: parent.parent.clipped
-                                            Accessible.checkable: command ? command.checkable : false
+                                            Accessible.checkable: entry.uno === ".uno:TrackChangesBar"
+                                                || (command ? command.checkable : false)
                                             Accessible.checked: checked
                                             Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
                                             // Official ContextLabel/TooltipLabel disambiguate
@@ -941,7 +979,8 @@ Rectangle {
                                             text: "▾"
                                             font.pixelSize: 8
                                             enabled: visible && root.toolbarDropDownAvailable(entry)
-                                            focusPolicy: parent.parent.clipped ? Qt.NoFocus : Qt.TabFocus
+                                            focusPolicy: parent.parent.clipped && !activeFocus
+                                                ? Qt.NoFocus : Qt.TabFocus
                                             Accessible.ignored: parent.parent.clipped || !visible
                                             Accessible.name: qsTr("%1 options").arg(toolRoot.displayLabel)
                                             Accessible.description: qsTr("Show the official toolbar options for %1").arg(toolRoot.displayLabel)
@@ -959,7 +998,9 @@ Rectangle {
                 }
                 LmButton {
                     id: overflowButton
-                    objectName: toolbarBand.index === 0 ? "classicStandardOverflow" : "classicFormatOverflow"
+                    objectName: toolbarBand.index === 0 ? "classicStandardOverflow"
+                        : toolbarBand.index === 1 ? "classicFormatOverflow"
+                        : "classicTrackChangesOverflow"
                     z: 2
                     anchors.right: parent.right; anchors.top: parent.top
                     width: LmTheme.controlHeight; height: LmTheme.controlHeight
@@ -1061,13 +1102,15 @@ Rectangle {
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
+                        : modelData.uno === ".uno:TrackChangesBar" ? root.trackChangesToolbarVisible
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
                         : modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
                         : command ? command.checked : false
                     Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
-                        : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler" ? true
+                        : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
+                          || modelData.uno === ".uno:TrackChangesBar" ? true
                         : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"

@@ -30,7 +30,8 @@ class IconTests(unittest.TestCase):
         mapping_text = (ROOT / 'qml/ClassicIcons.js').read_text()
         for region, variable, visible_count, inventory_count, name in (
                 ('standard', 'standard', 32, 33, 'classic-icon-sources.json'),
-                ('format', 'formatting', 25, 25, 'classic-format-icon-sources.json')):
+                ('format', 'formatting', 25, 25, 'classic-format-icon-sources.json'),
+                ('changes', 'changes', 16, 16, 'classic-changes-icon-sources.json')):
             manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
             self.assertEqual(manifest['tag'], icons.TAG)
             self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
@@ -142,7 +143,7 @@ class IconTests(unittest.TestCase):
             (runtime / 'program/versionrc').write_text('buildid=' + icons.BUILD + '\n')
             (runtime / 'share/config').mkdir(parents=True)
             layout = json.loads(source.read_text().split('var data = ', 1)[1].strip().removesuffix(';'))
-            names = {e['uno'].split(':')[1].lower() for region in ('standard', 'format')
+            names = {e['uno'].split(':')[1].lower() for region in ('standard', 'format', 'changes')
                      for e in layout[region] if e['visible'] and not e.get('separator') and e['uno'] not in icons.FIELDS}
             for theme in ('colibre_svg', 'colibre_dark_svg'):
                 with zipfile.ZipFile(runtime / f'share/config/images_{theme}.zip', 'w') as z:

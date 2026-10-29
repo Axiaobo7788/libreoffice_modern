@@ -6,6 +6,11 @@
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/menubar/menubar.xml",
       "sha256": "0a79d4eac34d5cfadbc3dd1b3a615385082388120d91d83ad25d8045311e7724"
     },
+    "anchor": {
+      "path": "sw/uiconfig/swriter/popupmenu/anchor.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/popupmenu/anchor.xml",
+      "sha256": "824c947d0684a3afde596c3f3d9dd84a23a0719ef0b0fc5b86255601a3ef3bb3"
+    },
     "standard": {
       "path": "sw/uiconfig/swriter/toolbar/standardbar.xml",
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml",
@@ -15,6 +20,11 @@
       "path": "sw/uiconfig/swriter/toolbar/textobjectbar.xml",
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml",
       "sha256": "136918dd12be208604613584ab129a40d0b30e28adbe00cf0ea2ea90e332959d"
+    },
+    "changes": {
+      "path": "sw/uiconfig/swriter/toolbar/changes.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/changes.xml",
+      "sha256": "f8f5f373dd77069e74e02471122dd9a862bfeab0eba9f3884a27983940a9e8f2"
     },
     "status": {
       "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",

@@ -98,6 +98,8 @@ class DesignLabTests : public QObject {
              toolbarSequence("classicStandardToolbar"))},
         {"formatToolbarEntries", QJsonArray::fromStringList(
              toolbarSequence("classicFormatToolbar"))},
+        {"changesToolbarEntries", QJsonArray::fromStringList(
+             toolbarSequence("classicTrackChangesToolbar"))},
         {"documentKind",
          session->ready() ? "controlled-live-writer" : "ui-fixture"},
         {"qtVersion", qVersion()},
@@ -366,10 +368,16 @@ class DesignLabTests : public QObject {
         QCOMPARE(renderedCommandEnabled, command ? command->enabled
                    : previousCommand == ".uno:LineSpacing"
                      ? lineSpacingAvailable
+                   : previousCommand == ".uno:TrackChangesBar"
+                     ? true
                    : composite || previousCommand == ".uno:AddDirect"
                      || previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
-                 command ? command->checked : false);
+                 command ? command->checked
+                 : previousCommand == ".uno:TrackChangesBar"
+                   ? findItem("classicChrome")
+                         ->property("trackChangesToolbarVisible").toBool()
+                   : false);
       }
       previousSeparator = entry.value("separator").toBool();
     }
@@ -475,6 +483,10 @@ class DesignLabTests : public QObject {
       QVERIFY(field->property("editText").toString().isEmpty());
       QVERIFY(!field->findChild<QQuickItem *>("buttonIcon"));
     }
+  }
+  void checkChangesIcons() {
+    checkToolbarIcons("classicTrackChangesToolbar",
+                      "classic-changes-icon-sources.json", 16);
   }
   void click(const QString &name) {
     auto *item = findItem(name);
@@ -9053,6 +9065,144 @@ private slots:
         false, false, session->documentEpoch()));
     QTRY_VERIFY(!session->formatPaintbrushActive());
   }
+  void classicTrackChangesToolbarStructure() {
+    configure(0, 0, false, false, "en");
+    window->resize(3000, 900);
+    window->setProperty("designMode", true);
+    window->setProperty("designScenario", 8);
+    auto *chrome = findItem("classicChrome");
+    auto *standard = findItem("classicStandardToolbar");
+    auto *toggle = findItem("classic-reference-.uno:TrackChangesBar");
+    QVERIFY(chrome && standard && toggle);
+    const auto closedHeight = chrome->height();
+    const auto bandHeight = chrome->property("bandHeight").toReal();
+    QVERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
+    auto *changes = findItem("classicTrackChangesToolbar");
+    QVERIFY(changes && !changes->isVisible() && changes->height() == 0);
+    revealStandardToolbarButton(toggle, standard);
+    QTRY_VERIFY(toggle->isVisible() && toggle->isEnabled());
+    QVERIFY(!toggle->property("checked").toBool());
+    auto *accessible = QAccessible::queryAccessibleInterface(toggle);
+    QVERIFY(accessible && accessible->state().checkable &&
+            !accessible->state().checked &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Track Changes Functions"));
+
+    // The production ToolBox button toggles the official fourth toolbar row.
+    pressRenderedButton(toggle);
+    QTRY_VERIFY(chrome->property("trackChangesToolbarVisible").toBool());
+    QTRY_VERIFY(changes->isVisible() && changes->height() == bandHeight);
+    QCOMPARE(chrome->height(), closedHeight + bandHeight);
+    QVERIFY(toggle->property("checked").toBool());
+    accessible = QAccessible::queryAccessibleInterface(toggle);
+    QVERIFY(accessible && accessible->state().checked);
+    QCOMPARE(toolbarSequence("classicTrackChangesToolbar"),
+             QStringList({".uno:ShowTrackedChanges", ".uno:TrackChanges", "|",
+                          ".uno:PreviousTrackedChange", ".uno:NextTrackedChange",
+                          ".uno:AcceptTrackedChange", ".uno:RejectTrackedChange",
+                          ".uno:AcceptAllTrackedChanges", ".uno:RejectAllTrackedChanges",
+                          ".uno:AcceptTrackedChangeToNext",
+                          ".uno:RejectTrackedChangeToNext",
+                          ".uno:AcceptTrackedChanges", "|",
+                          ".uno:InsertAnnotation", ".uno:CommentChangeTracking", "|",
+                          ".uno:ProtectTraceChangeMode", ".uno:CompareDocuments",
+                          ".uno:MergeDocuments"}));
+    checkToolbarGroups("classicTrackChangesToolbar",
+                       {".uno:TrackChanges", ".uno:AcceptTrackedChanges",
+                        ".uno:CommentChangeTracking"});
+    checkChangesIcons();
+    for (const auto &uno : {".uno:TrackChanges", ".uno:AcceptTrackedChanges",
+                            ".uno:CommentChangeTracking",
+                            ".uno:ProtectTraceChangeMode", ".uno:CompareDocuments",
+                            ".uno:MergeDocuments"}) {
+      auto *button = findItem(QString("classic-reference-") + uno);
+      QVERIFY(button && !button->isEnabled());
+      auto *iface = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(iface && iface->state().disabled);
+      QVERIFY(iface->text(QAccessible::Name).contains("not implemented"));
+    }
+    window->resize(1440, 900);
+    capture("classic-track-changes-toolbar-open");
+    configure(0, 1, true, false, "en");
+    checkChangesIcons();
+    capture("classic-track-changes-toolbar-dark-standard");
+
+    // Return mirrors VCL ToolBox keyboard activation and closes the row.
+    configure(0, 0, false, false, "en");
+    window->resize(3000, 900);
+    revealStandardToolbarButton(toggle, standard);
+    toggle->forceActiveFocus();
+    QTRY_VERIFY(toggle->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
+    QTRY_VERIFY(!changes->isVisible() && changes->height() == 0);
+    QCOMPARE(chrome->height(), closedHeight);
+
+    // At phone width the same official toggle remains reachable from the
+    // Standard ToolBox overflow; opening the fourth row must not depend on a
+    // hidden delegate or a test-only property.
+    chrome->forceActiveFocus();
+    QTRY_VERIFY(chrome->hasActiveFocus());
+    window->resize(390, 760);
+    QQuickItem *standardOverflow = nullptr;
+    QTRY_VERIFY((standardOverflow = findItem("classicStandardOverflow")) &&
+                standardOverflow->isVisible());
+    pressRenderedButton(standardOverflow);
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(popup && popup->property("visible").toBool());
+    QVERIFY(popup->property("toolbarPresentation").toBool());
+    const auto overflowItems =
+        scriptVariant(chrome->property("currentItems")).toList();
+    int toggleIndex = -1;
+    for (int i = 0; i < overflowItems.size(); ++i)
+      if (overflowItems[i].toMap().value("uno").toString() ==
+          ".uno:TrackChangesBar") {
+        toggleIndex = i;
+        break;
+      }
+    QVERIFY(toggleIndex >= 0);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", toggleIndex);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                entry->objectName() ==
+                    "classic-menu-entry-.uno:TrackChangesBar");
+    QVERIFY(entry->isEnabled() && !entry->property("checked").toBool());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && entryAccessible->state().checkable &&
+            !entryAccessible->state().checked);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(chrome->property("trackChangesToolbarVisible").toBool());
+    changes = findItem("classicTrackChangesToolbar");
+    QQuickItem *changesOverflow = nullptr;
+    QTRY_VERIFY(changes &&
+                (changesOverflow = findItem("classicTrackChangesOverflow")) &&
+                changesOverflow->isVisible());
+    pressRenderedButton(changesOverflow);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(popup->property("toolbarPresentation").toBool());
+    capture("classic-track-changes-toolbar-phone-overflow");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+
+    // Keep subsequent production workflows independent of this shell state.
+    chrome->forceActiveFocus();
+    QTRY_VERIFY(chrome->hasActiveFocus());
+    window->resize(3000, 900);
+    toggle = findItem("classic-reference-.uno:TrackChangesBar");
+    standard = findItem("classicStandardToolbar");
+    QVERIFY(toggle && standard);
+    revealStandardToolbarButton(toggle, standard);
+    QTRY_VERIFY(toggle->isVisible() && toggle->isEnabled());
+    pressRenderedButton(toggle);
+    QTRY_VERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+  }
   void classicTrackedChangesVisibilityWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);
@@ -9126,6 +9276,42 @@ private slots:
     QTRY_VERIFY(action->stateObserved && action->enabled &&
                 session->trackedChangesVisibilityAvailable());
 
+    // Expose the official changes.xml ToolBox through the real Standard
+    // toolbar toggle, then dispatch the already-verified typed action from
+    // that product surface rather than from a test helper.
+    auto *chromeShell = findItem("classicChrome");
+    auto *standardToolbar = findItem("classicStandardToolbar");
+    auto *trackToolbarToggle =
+        findItem("classic-reference-.uno:TrackChangesBar");
+    QVERIFY(chromeShell && standardToolbar && trackToolbarToggle);
+    QQuickItem *standardOverflow = nullptr;
+    QTRY_VERIFY((standardOverflow = findItem("classicStandardOverflow")) &&
+                standardOverflow->isVisible());
+    pressRenderedButton(standardOverflow);
+    auto *toolbarPopup =
+        window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(toolbarPopup && toolbarPopup->property("visible").toBool());
+    auto *toolbarList = findItem("classicMenuEntries");
+    QVERIFY(toolbarList);
+    const auto toolbarItems =
+        scriptVariant(chromeShell->property("currentItems")).toList();
+    int toolbarToggleIndex = -1;
+    for (int i = 0; i < toolbarItems.size(); ++i)
+      if (toolbarItems[i].toMap().value("uno").toString() ==
+          ".uno:TrackChangesBar") {
+        toolbarToggleIndex = i;
+        break;
+      }
+    QVERIFY(toolbarToggleIndex >= 0);
+    toolbarList->setProperty("currentIndex", toolbarToggleIndex);
+    toolbarList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!toolbarPopup->property("visible").toBool());
+    QTRY_VERIFY(chromeShell->property("trackChangesToolbarVisible").toBool());
+    auto *visibilityButton = findItem("tool-writer.showTrackedChanges");
+    QVERIFY(visibilityButton && visibilityButton->isVisible() &&
+            visibilityButton->isEnabled());
+
     QQuickItem *entry = nullptr;
     auto openVisibilityEntry = [&] {
       pressRenderedButton(findItem("classic-menu-1"));
@@ -9172,10 +9358,8 @@ private slots:
     };
 
     const bool initial = session->trackedChangesVisible();
-    openVisibilityEntry();
-    QVERIFY(entry->isEnabled());
-    QCOMPARE(entry->property("checked").toBool(), initial);
-    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QCOMPARE(visibilityButton->property("checked").toBool(), initial);
+    auto *accessible = QAccessible::queryAccessibleInterface(visibilityButton);
     QVERIFY(accessible && !accessible->state().disabled &&
             accessible->state().checkable);
     QCOMPARE(accessible->state().checked, initial);
@@ -9183,12 +9367,13 @@ private slots:
              QString("Show Track Changes"));
     const auto triggerCount = triggered.size();
     const auto finishCount = finished.size();
-    findItem("classicMenuEntries")->forceActiveFocus();
+    visibilityButton->forceActiveFocus();
+    QTRY_VERIFY(visibilityButton->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finishCount + 1, 12000);
     QVERIFY(finished.last()[3].toString().isEmpty());
     QTRY_COMPARE(session->trackedChangesVisible(), !initial);
-    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(visibilityButton->hasActiveFocus());
     QCOMPARE(triggered.size(), triggerCount + 1);
     QCOMPARE(triggered.last()[0].toString(),
              QString("writer.showTrackedChanges"));
@@ -9227,6 +9412,17 @@ private slots:
     QVERIFY(finished.last()[3].toString().isEmpty() && !session->dirty());
     QCOMPARE(bytes(readonly), readonlyBytes);
     capture("classic-tracked-changes-visibility-readonly");
+    chromeShell->forceActiveFocus();
+    window->resize(3000, 900);
+    trackToolbarToggle =
+        findItem("classic-reference-.uno:TrackChangesBar");
+    standardToolbar = findItem("classicStandardToolbar");
+    QVERIFY(trackToolbarToggle && standardToolbar);
+    revealStandardToolbarButton(trackToolbarToggle, standardToolbar);
+    QTRY_VERIFY(trackToolbarToggle->isVisible() &&
+                trackToolbarToggle->isEnabled());
+    pressRenderedButton(trackToolbarToggle);
+    QTRY_VERIFY(!chromeShell->property("trackChangesToolbarVisible").toBool());
     QCOMPARE(bytes(source), sourceBytes);
     QCOMPARE(bytes(target), trackedBytes);
   }
