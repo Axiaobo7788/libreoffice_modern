@@ -105,6 +105,16 @@ Rectangle {
         return result
     }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:LineSpacing")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: entry.registryId, order: entry.order,
+                    attributes: entry.attributes,
+                    // Writer 25.8.3.2 registers this toolbar item as a
+                    // DROPDOWNONLY ParaLineSpacingControl. Expose only the
+                    // preset rows whose existing typed Registry contracts are
+                    // already authoritative; 1.15 remains visible/disabled.
+                    children: lineSpacingToolbarEntries()}
         if (entry.uno === ".uno:RecentFileList")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -328,13 +338,27 @@ Rectangle {
             const plain = officialToolbarMenuEntry(".uno:PasteUnformatted")
             return plain ? [plain] : []
         }
+        if (entry.uno === ".uno:LineSpacing")
+            return entry.children || lineSpacingToolbarEntries()
         return []
+    }
+    function lineSpacingToolbarEntries() {
+        const spacing = findOfficialEntry(root.menus, ".uno:FormatSpacingMenu")
+        if (!spacing || !spacing.children) return []
+        const result = []
+        for (const uno of [".uno:SpacePara1", ".uno:SpacePara115",
+                           ".uno:SpacePara15", ".uno:SpacePara2"]) {
+            const entry = findOfficialEntry(spacing.children, uno)
+            if (entry) result.push(entry)
+        }
+        return result
     }
     function hasToolbarDropDown(entry) {
         return entry.uno === ".uno:OpenFromWriter"
             || entry.uno === ".uno:Save"
             || entry.uno === ".uno:Paste"
             || entry.uno === ".uno:InsertTable"
+            || entry.uno === ".uno:LineSpacing"
     }
     function toolbarDropDownAvailable(entry) {
         if (entry.uno === ".uno:OpenFromWriter") return true
@@ -847,6 +871,7 @@ Rectangle {
                                         readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                         readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
                                         readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
+                                        readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
                                         readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                             ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                                         readonly property string displayLabel: contextualLabel ? translatedCommandLabel : entry.label
@@ -878,7 +903,9 @@ Rectangle {
                                             icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno]) + ".svg")
                                             icon.width: 16; icon.height: 16
                                             font.pixelSize: 13
-                                            enabled: command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
+                                            enabled: toolRoot.dropDownOnly
+                                                ? root.toolbarDropDownAvailable(entry)
+                                                : command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
                                             checked: command ? command.checked : false
                                             Accessible.ignored: parent.parent.clipped
                                             Accessible.checkable: command ? command.checkable : false
@@ -896,7 +923,9 @@ Rectangle {
                                             // Official ToolBox::KeyInput activates the focused item on Return.
                                             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                                             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                                            onClicked: entry.children && !referenceMenu.visible
+                                            onClicked: toolRoot.dropDownOnly
+                                                ? root.openToolbarDropDown(entry, dropDown)
+                                                : entry.children && !referenceMenu.visible
                                                 ? root.openMenu(entry.children, entry.label, this)
                                                 : root.activate(entry)
                                         }

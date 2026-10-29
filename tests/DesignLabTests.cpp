@@ -358,7 +358,14 @@ class DesignLabTests : public QObject {
             item->property("commandEnabled").isValid()
                 ? item->property("commandEnabled").toBool()
                 : item->isEnabled();
+        const bool lineSpacingAvailable =
+            previousCommand == ".uno:LineSpacing" &&
+            (commands->get("writer.lineSpacing1")->enabled ||
+             commands->get("writer.lineSpacing15")->enabled ||
+             commands->get("writer.lineSpacing2")->enabled);
         QCOMPARE(renderedCommandEnabled, command ? command->enabled
+                   : previousCommand == ".uno:LineSpacing"
+                     ? lineSpacingAvailable
                    : composite || previousCommand == ".uno:AddDirect"
                      || previousCommand == ".uno:OpenFromWriter");
         QCOMPARE(item->property("checked").toBool(),
@@ -13464,7 +13471,31 @@ private slots:
                   findItem("classic-menu-entry-writer.lineSpacing2") &&
                   findItem("classic-menu-entry-.uno:SpacePara115"));
     };
-    showSpacing();
+    const auto showToolbarSpacing = [&] {
+      auto *bar = findItem("classicFormatToolbar");
+      auto *button = findItem("classic-reference-.uno:LineSpacing");
+      auto *dropDown = findItem("classic-dropdown-.uno:LineSpacing");
+      QVERIFY(bar && button && dropDown);
+      revealFormatEntries(button, dropDown, bar);
+      QVERIFY(button->isEnabled() && dropDown->isEnabled());
+      auto *buttonAccessible = QAccessible::queryAccessibleInterface(button);
+      auto *dropDownAccessible = QAccessible::queryAccessibleInterface(dropDown);
+      QVERIFY(buttonAccessible && dropDownAccessible);
+      QCOMPARE(buttonAccessible->text(QAccessible::Name),
+               QString("Line Spacing"));
+      QCOMPARE(dropDownAccessible->text(QAccessible::Name),
+               QString("Line Spacing options"));
+      click(button->objectName());
+      QTRY_VERIFY(menu->property("visible").toBool());
+      entries = findItem("classicMenuEntries");
+      QVERIFY(entries);
+      QTRY_COMPARE(entries->property("count").toInt(), 4);
+      QTRY_VERIFY(findItem("classic-menu-entry-writer.lineSpacing1") &&
+                  findItem("classic-menu-entry-writer.lineSpacing15") &&
+                  findItem("classic-menu-entry-writer.lineSpacing2") &&
+                  findItem("classic-menu-entry-.uno:SpacePara115"));
+    };
+    showToolbarSpacing();
     auto *one = findItem("classic-menu-entry-writer.lineSpacing1");
     auto *oneHalf = findItem("classic-menu-entry-writer.lineSpacing15");
     auto *two = findItem("classic-menu-entry-writer.lineSpacing2");
@@ -13491,6 +13522,16 @@ private slots:
     QTRY_VERIFY(commands->get("writer.lineSpacing1")->checked);
     QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_VERIFY(commands->get("writer.lineSpacing15")->checked);
+    auto *toolbarDropDown = findItem("classic-dropdown-.uno:LineSpacing");
+    QVERIFY(toolbarDropDown && toolbarDropDown->isEnabled());
+    toolbarDropDown->forceActiveFocus();
+    QTRY_VERIFY(toolbarDropDown->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QTRY_COMPARE(findItem("classicMenuEntries")->property("count").toInt(), 4);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(toolbarDropDown->hasActiveFocus());
     showSpacing();
     // ListView keyboard selection is the actual menu navigation path.
     entries->setProperty("currentIndex", 0);
@@ -13574,6 +13615,12 @@ private slots:
     session->open(QUrl::fromLocalFile(fixtureDir.filePath("readonly formatting.odt")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QVERIFY(session->readOnly());
+    auto *readonlyButton = findItem("classic-reference-.uno:LineSpacing");
+    auto *readonlyDropDown = findItem("classic-dropdown-.uno:LineSpacing");
+    QVERIFY(readonlyButton && readonlyDropDown);
+    QTRY_VERIFY(!readonlyButton->isEnabled() && !readonlyDropDown->isEnabled());
+    QVERIFY(QAccessible::queryAccessibleInterface(readonlyButton)->state().disabled);
+    QVERIFY(QAccessible::queryAccessibleInterface(readonlyDropDown)->state().disabled);
     showSpacing();
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"}) {
       auto *entry = findItem(QString("classic-menu-entry-") + id);
