@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `354bf2421968b3b784398cef1ff37399cd124737` |
+| origin/main | `32415a7fc0272c2611ffce4fb6c5dafb932a341c` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -27,20 +27,24 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 ## 最新产品 checkpoint — Paragraph direction controls
 
-最新验证应用 source：`7566879b9626af326cf0fbebb8bf860f484d65b2`。固定 Writer
+最新验证应用 source：`32415a7fc0272c2611ffce4fb6c5dafb932a341c`；产品实现提交为
+`7566879b9626af326cf0fbebb8bf860f484d65b2`。固定 Writer
 25.8.3.2 的 `textobjectbar.xml`、`svx.sdi`、Writer text shell 与公开 LOK
 `ParaDirectionPayload` 共同固定了 Formatting toolbar 的 Left-To-Right / Right-To-Left
 默认可见槽位、无参数动作、快捷键和精确 JSON state。production 现在从原 official slots
 连接真实 Registry/Colibre identity，并仅在 writable collapsed current paragraph 使用 native
 state；不从最后点击、可见文字或几何猜测 checked。
 
-Writer Formatting **158/158 PASS**；DPR1 / DPR2 production QML 各 **3/3 PASS**，各 5 张
-capture，真实画布、mouse/keyboard/focus/Accessible、readonly 与 mixed-selection disabled
+Writer Formatting **158/158 PASS**；重新 configure 后 binary/report identity 精确为
+`32415a7`，串行 DPR1 / DPR2 production QML 各 **3/3 PASS**、各 5 张 capture，真实画布、
+mouse/keyboard/focus/Accessible、readonly 与 mixed-selection disabled
 均验证。ODF oracle 确认 RTL `writing-mode=rl-tb` + `text-align=end`、LTR
 `writing-mode=lr-tb` + `text-align=start`，正文不变；Undo/Redo、dirty、save/reopen 与 helper
 restart 保持。排除且仅排除 Human-gated native Fcitx 的 registered strong gate 首轮暴露三个
 stale test assumption；对应 shortcut count、split delegate 与 overflow identity 均已在同一 source
-定向修正并 PASS。其余 registered suite PASS；唯一产品无关失败仍是既有 Qt Quick Save As
+定向修正并 PASS；完整 exact-source registered gate **NOT RUN**，未把旧 source identity 或定向
+PASS 冒充 clean strong gate。首次 exact-source DPR1/2 并行 run 都在打开受控 ODT 时 timeout，
+隔离清理完整；改用绝对 manifest-bound 路径的串行 run 后 PASS，早期失败继续保留。唯一产品无关失败仍是既有 Qt Quick Save As
 post-Ready `selectedFile` 回落到 `profile.odt`，继续 **PARKED / HUMAN**。native Fcitx
 **NOT RUN / HUMAN-GATED**。
 
