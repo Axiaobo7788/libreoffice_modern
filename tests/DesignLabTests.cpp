@@ -3045,8 +3045,9 @@ private slots:
     window->setProperty("developmentToolsVisible", false);
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
     auto *chrome = findItem("classicChrome");
-    auto *format = findItem("classic-menu-4");
-    QVERIFY(popup && chrome && format);
+    QQuickItem *format = nullptr;
+    QVERIFY(popup && chrome);
+    QTRY_VERIFY((format = findItem("classic-menu-4")) && format->isVisible());
     auto cleanup = qScopeGuard([&] {
       if (popup->property("visible").toBool())
         QMetaObject::invokeMethod(popup, "close");
