@@ -48,6 +48,8 @@ ignored evidence 位于 `.local/context-menu-runs/` 与
 readonly TOC context 误判、ListView `QObject::findChild` 误用及 stale source identity 均作为负证据保留；
 后继 PASS 不覆盖它们。所有 GUI 执行使用 test-owned bus/XDG/HOME/profile，offscreen 或 private KWin，
 不启动/观察宿主 Fcitx 或活动窗口；native Fcitx **NOT RUN / HUMAN-GATED**。
+最新验证记录：`.local/context-menu-runs/checkpoint-7177bd7/verification.json`
+（SHA256 `de0687801637d3fe7c70cd3e218243a50fb25d8c10154e920877252d7157e0e4`）。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 official text context bounded v1 已退出；完整 field/hyperlink/redline/footnote/section context、contextual
@@ -57,7 +59,7 @@ toolbar 与完整 Classic 视觉验收仍 PARTIAL。下一 READY 必须从当前
 
 ## 最新产品 checkpoint — Official Track Changes Functions toolbar
 
-最新验证应用 source：`1ebb1a07274b095aeb9507b9d396f42c97b6feeb`。固定 LibreOffice
+上一验证应用 source：`1ebb1a07274b095aeb9507b9d396f42c97b6feeb`。固定 LibreOffice
 `libreoffice-25.8.3.2` 的 `sw/uiconfig/swriter/toolbar/changes.xml` 定义 16 个命令与三个分组；
 `SvxTbxCtlDraw` 则证明 Standard toolbar 的 `.uno:TrackChangesBar` 是
 `private:resource/toolbar/changes` 的 shell visibility controller。production Classic 现在从该原入口
@@ -87,7 +89,7 @@ scope cleanup。最终 test source `0a8265a214bfb705b96b76ad82f925adfe80ad1c` �
 `5d9aa3e4d2329ba45a7e389496a0a19060839ce799fabdd587514dee7498f69c`，DPR2 toolbar
 `8a41b7e55793c9b6e045d9e688b5edeb5ef73c2e43c313bce14a54bce590aaed`，live Writer
 `0d20fdd5ff1b3934189704dbc08c86390a74a74ed5933a40808d14cac522b3e2`。
-最新验证记录：`.local/track-changes-toolbar/checkpoint-1ebb1a0/verification.json`
+上一验证记录：`.local/track-changes-toolbar/checkpoint-1ebb1a0/verification.json`
 （SHA256 `0bdc69c6051884a5e599c3f16a24b85aa6d0b9e35e9fe3c8b278338d1d266568`）。
 
 相邻可见 Formatting `.uno:SetOutline` 预检已精确 **PARKED**：既有编号列表中 UInt16 1/4/8
