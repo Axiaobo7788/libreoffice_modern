@@ -3623,3 +3623,19 @@ PASS。唯一失败继续是既有 Qt Quick Save As post-Ready `selectedFile` �
 `profile.odt`，与本 Feature 无关并保持 **PARKED / HUMAN**。native Fcitx **NOT RUN /
 HUMAN-GATED**。完整状态栏、跨重启 view-state persistence、Classic 像素一致性与 Human/
 固定 Reviewer 验收仍为 **PARTIAL / REVIEW_PENDING**。
+
+## Paragraph direction controls — 2026-10-30
+
+source `7566879b9626af326cf0fbebb8bf860f484d65b2` 已把官方 Formatting toolbar 的
+Left-To-Right / Right-To-Left 两个默认可见槽位连接到真实 Registry、精确
+`ParaDirectionPayload` native state 和无参数 Writer 动作。DPR1 / DPR2 production QML
+各 **3/3 PASS**，真实画布显示 RTL/LTR 段落几何，checked、readonly、mixed-selection
+disabled、mouse/keyboard/focus/Accessible 均由同一生产表面验证；Writer Formatting 为
+**158/158 PASS**，ODF oracle 分别确认 `rl-tb + end` 与 `lr-tb + start`，正文不变。
+
+本切片没有把最后点击状态、font catalogue 或 fixture 当作当前段落方向。非空文本 selection
+期间固定 public LOK 不发 authoritative mixed-state transition，故 production 明确禁用两项并
+显示 indeterminate；selected-range direction 继续 **PARKED**，`RESUME WHEN` 为可验证的
+25.8-compatible authoritative state exposure。完整 bidi / complex-script、完整 Formatting toolbar
+和 Classic 视觉验收仍为 **PARTIAL / REVIEW_PENDING**；既有 Qt Quick Save As picker 失败与
+Human-gated native Fcitx 均未被本结果改写。

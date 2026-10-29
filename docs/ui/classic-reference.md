@@ -246,3 +246,21 @@ The runtime also registers the official UITest service; the pinned
 and [XUIObject](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/offapi/com/sun/star/ui/test/XUIObject.idl)
 provide an application-specific control alternative to investigate. Actual service calls,
 image capture and the six official button states remain NOT RUN; registration is not GUI acceptance.
+
+## Official paragraph direction controls — bounded v1（2026-10-30）
+
+Writer 25.8.3.2 的 `sw/uiconfig/swriter/toolbar/textobjectbar.xml` 将
+`.uno:ParaLeftToRight` 与 `.uno:ParaRightToLeft` 作为默认可见 Formatting toolbar
+条目；固定 `svx.sdi` 将两者定义为无参数 boolean toggle，Writer text shell 将动作应用于
+当前段落。公开 LOK 的 `ParaDirectionPayload` 进一步固定为包含 `commandName`、boolean
+`disabled` 与字符串 `state` 的 JSON，而不是普通 `name=value` 或 QML 自行推断的 checked 状态。
+官方英文标签为 `Left-To-Right` / `Right-To-Left`，快捷键为 `Ctrl+Shift+A` /
+`Ctrl+Shift+D`；简体中文标签 `从左向右` / `从右向左` 来自同一
+`libreoffice-25.8.3.2` translations tag。
+
+产品 source `7566879b9626af326cf0fbebb8bf860f484d65b2` 在原两个 official slots 接入
+Registry 与精确 JSON state parsing，并用现有 Colibre identity 呈现。当前有界范围是
+**collapsed current paragraph**：LTR/RTL、对齐副作用、Undo/Redo、dirty、save/reopen、
+readonly、helper restart 与 ODF `writing-mode` 均有真实证据。非空文本 selection 下，固定
+public LOK 没有发布 authoritative mixed-selection direction transition，因此两项都 fail closed
+为 disabled + indeterminate；不得从 selection endpoints、最后点击状态或可见几何猜测方向。

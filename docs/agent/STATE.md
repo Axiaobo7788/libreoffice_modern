@@ -25,9 +25,38 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Paragraph direction controls
+
+最新验证应用 source：`7566879b9626af326cf0fbebb8bf860f484d65b2`。固定 Writer
+25.8.3.2 的 `textobjectbar.xml`、`svx.sdi`、Writer text shell 与公开 LOK
+`ParaDirectionPayload` 共同固定了 Formatting toolbar 的 Left-To-Right / Right-To-Left
+默认可见槽位、无参数动作、快捷键和精确 JSON state。production 现在从原 official slots
+连接真实 Registry/Colibre identity，并仅在 writable collapsed current paragraph 使用 native
+state；不从最后点击、可见文字或几何猜测 checked。
+
+Writer Formatting **158/158 PASS**；DPR1 / DPR2 production QML 各 **3/3 PASS**，各 5 张
+capture，真实画布、mouse/keyboard/focus/Accessible、readonly 与 mixed-selection disabled
+均验证。ODF oracle 确认 RTL `writing-mode=rl-tb` + `text-align=end`、LTR
+`writing-mode=lr-tb` + `text-align=start`，正文不变；Undo/Redo、dirty、save/reopen 与 helper
+restart 保持。排除且仅排除 Human-gated native Fcitx 的 registered strong gate 首轮暴露三个
+stale test assumption；对应 shortcut count、split delegate 与 overflow identity 均已在同一 source
+定向修正并 PASS。其余 registered suite PASS；唯一产品无关失败仍是既有 Qt Quick Save As
+post-Ready `selectedFile` 回落到 `profile.odt`，继续 **PARKED / HUMAN**。native Fcitx
+**NOT RUN / HUMAN-GATED**。
+
+非空 selection 的固定 public LOK 不发布 authoritative mixed-direction transition；production 因此
+fail closed 为两项 disabled + indeterminate。selected-range direction 为 **PARKED**：
+`RESUME WHEN` 为 public 25.8-compatible authoritative state，或 Human 授权的最小版本固定
+Core/LOK state exposure。完整 bidi/complex contexts 与 Formatting/Classic 仍 **PARTIAL**。
+最新验证记录：`.local/paragraph-direction-v1/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Paragraph direction collapsed-current-paragraph v1 已退出；下一 READY 必须重新从正式可见
+Classic 产品面按 GUI-first 排序，不从隐藏 UNO/LOK 能力生成队列。
+
 ## 最新产品 checkpoint — selected-image Size status
 
-最新验证应用 source：`34871506a3fca55cb502d899728ad462d81396bb` 。固定 Writer 25.8.3.2
+上一验证应用 source：`34871506a3fca55cb502d899728ad462d81396bb` 。固定 Writer 25.8.3.2
 `statusbar.xml` 的 order 9，以及 `SvxPosSizeStatusBarControl` / Writer shell 源码，共同固定了
 选中图片的尺寸文本、当前 Writer field unit 和官方 `sc_size` Colibre 图标。production
 现在只在 current epoch/generation 的非旋转、有效 native graphic selection 上，将 LOK 回调的
@@ -44,7 +73,7 @@ target **3/3 PASS**，Shared Core Smoke **11/11 PASS**，privacy/i18n/static rec
 **34/35 suites PASS**；唯一失败仍是既有 Qt Quick Save As post-Ready `selectedFile`
 回落到 `profile.odt`，继续 **PARKED / HUMAN**，不归因本切片。Design Lab 本身为
 **201/202 PASS**，本次 `classicEmbeddedImageWorkflow` 通过。
-最新验证记录：`.local/object-size-status-3487150/verification.json`。
+上一验证记录：`.local/object-size-status-3487150/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 Size 只读 bounded v1 已退出；Position、Insert/Overwrite、数字签名、其他状态槽和完整
