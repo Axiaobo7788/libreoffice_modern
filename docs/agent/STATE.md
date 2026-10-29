@@ -57,6 +57,8 @@ scope cleanup。最终 test source `0a8265a214bfb705b96b76ad82f925adfe80ad1c` �
 `5d9aa3e4d2329ba45a7e389496a0a19060839ce799fabdd587514dee7498f69c`，DPR2 toolbar
 `8a41b7e55793c9b6e045d9e688b5edeb5ef73c2e43c313bce14a54bce590aaed`，live Writer
 `0d20fdd5ff1b3934189704dbc08c86390a74a74ed5933a40808d14cac522b3e2`。
+最新验证记录：`.local/track-changes-toolbar/checkpoint-1ebb1a0/verification.json`
+（SHA256 `0bdc69c6051884a5e599c3f16a24b85aa6d0b9e35e9fe3c8b278338d1d266568`）。
 
 相邻可见 Formatting `.uno:SetOutline` 预检已精确 **PARKED**：既有编号列表中 UInt16 1/4/8
 确实产生不同 ODF template、history、Undo/Redo 与 save/reopen，但固定 public LOK 不提供
@@ -71,7 +73,7 @@ Classic 可见面重新排序下一项 0→70 READY，不以 disabled toolbar �
 
 ## 上一产品 checkpoint — Classic Line Spacing toolbar popup
 
-最新验证应用 source：`95c621e3457602241376e5940bacd36c3d0b1182`。固定 LibreOffice
+上一验证应用 source：`95c621e3457602241376e5940bacd36c3d0b1182`。固定 LibreOffice
 `libreoffice-25.8.3.2` 的 `ParaLineSpacingPopup` 把 Formatting toolbar `.uno:LineSpacing`
 注册为 `DROPDOWNONLY`，`ParaLineSpacingControl` 和官方 UI 则给出 1 / 1.15 / 1.5 / 2
 四个预设。production toolbar 现在从原官方位置打开这四行 popup；1、1.5、2 仅复用
@@ -85,7 +87,7 @@ Shared Core Smoke **11/11 PASS**。代表 PNG SHA256
 `90e6e7789971d908803705b4eed30ee1380c6f0030eb2d5afe29161822d2df33`（DPR1）/
 `c3a4d44671da1e5e8af9670a2dab88ea8cf71e0d62f5475abd86d3923e496252`（DPR2）。首次调用遗漏
 `LM_LO_RUNTIME` 导致两个文档函数在 ready 前失败，该负证据保留，不计入产品 PASS。
-最新验证记录：`.local/classic-line-spacing-toolbar/checkpoint-95c621e/verification.json`
+上一验证记录：`.local/classic-line-spacing-toolbar/checkpoint-95c621e/verification.json`
 （SHA256 `af2a3cf39cc42103068ef6fe38c0f2efea6c20346e5bd8279e2b3f75770f3d2e`）。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
