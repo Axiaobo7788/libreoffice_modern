@@ -369,6 +369,8 @@ signals:
                                bool inserted, QString error);
   void bookmarkCatalogue(quint64 epoch, quint64 generation,
                          QStringList names, QString error);
+  void undoRedoHistory(quint64 epoch, quint64 generation,
+                       QStringList undo, QStringList redo, QString error);
   void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
                                 quint64 generation, QString confirmation,
                                 int physicalPage, QRectF caret, QString error);

@@ -19,6 +19,7 @@
 #include <QSysInfo>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 #include <filesystem>
 #ifdef Q_OS_UNIX
 #include <signal.h>
@@ -41,6 +42,140 @@ private slots:
                              30000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
     QCOMPARE(session->lifecycle(), lm::DocumentSession::DocumentOpen);
+  }
+  void undoRedoHistoryWorkflow() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/undo-redo-history-workflow-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy selections(&owned, &lm::DocumentSession::selectionReady);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy specialCharacters(
+        &owned, &lm::DocumentSession::specialCharacterFinished);
+    const auto resultObserved = [&](const QString &name, int from) {
+      for (int index = from; index < results.size(); ++index) {
+        const auto object = QJsonDocument::fromJson(
+            results.at(index).at(0).toByteArray()).object();
+        if (object.value(QStringLiteral("commandName")).toString() == name)
+          return true;
+      }
+      return false;
+    };
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/undo-redo-history-source.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.undoRedoHistoryGeneration() > 0, 10000);
+    QVERIFY2(owned.undoRedoHistoryKnown(),
+             qPrintable(owned.undoRedoHistoryError()));
+    QVERIFY(owned.undoHistory().isEmpty() && owned.redoHistory().isEmpty());
+    const auto epoch = owned.documentEpoch();
+    const auto initialHistoryGeneration = owned.undoRedoHistoryGeneration();
+
+    auto selectionFrom = selections.size();
+    owned.command(QStringLiteral(".uno:SelectAll"));
+    owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), selectionFrom + 1, 10000);
+    const auto originalDocumentText =
+        selections.last().at(0).toString().trimmed();
+    QVERIFY(!originalDocumentText.isEmpty());
+
+    const auto navigationFrom = results.size();
+    owned.command(QStringLiteral(".uno:GoToEndOfDoc"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        resultObserved(QStringLiteral(".uno:GoToEndOfDoc"), navigationFrom),
+        10000);
+    QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(),
+                              QStringLiteral("Beta 字体测试。"), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(owned.cursorPosition(),
+                              owned.surroundingText().size(), 10000);
+    owned.paste(QStringLiteral(" Alpha Beta"));
+    QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(),
+                              QStringLiteral("Beta 字体测试。 Alpha Beta"),
+                              10000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.undoRedoHistoryGeneration() > initialHistoryGeneration, 10000);
+    QVERIFY2(owned.undoRedoHistoryKnown(),
+             qPrintable(owned.undoRedoHistoryError()));
+    QVERIFY2(owned.undoHistory().size() >= 1,
+             qPrintable(QStringLiteral("Undo entries: %1; error: %2")
+                            .arg(owned.undoHistory().size())
+                            .arg(owned.undoRedoHistoryError())));
+    owned.command(QStringLiteral(".uno:SelectAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.textSelectionValid() && owned.specialCharacterAvailable(),
+        10000);
+    QVERIFY(owned.insertSpecialCharacter(
+        QStringLiteral("Ω"), {}, epoch, owned.textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(specialCharacters.size(), 1, 10000);
+    QVERIFY2(specialCharacters.last().at(4).toBool(),
+             qPrintable(specialCharacters.last().at(5).toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(), QStringLiteral("Ω"),
+                              10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.undoHistory().size() >= 2, 10000);
+    QVERIFY(owned.dirty());
+    auto generation = owned.undoRedoHistoryGeneration();
+    const auto undoLabels = owned.undoHistory();
+    QVERIFY(std::all_of(undoLabels.cbegin(), undoLabels.cend(),
+                        [](const QString &label) { return !label.isEmpty(); }));
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get("edit.undo")->enabled, 10000);
+    generation = owned.undoRedoHistoryGeneration();
+
+    auto from = results.size();
+    QVERIFY2(owned.applyUndoRedoHistory(
+                 QStringLiteral("edit.undo"), 2, epoch, generation),
+             qPrintable(owned.error()));
+    QTRY_VERIFY_WITH_TIMEOUT(resultObserved(QStringLiteral(".uno:Undo"), from),
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.undoRedoHistoryGeneration() > generation &&
+            owned.redoHistory().size() >= 2,
+        10000);
+    selectionFrom = selections.size();
+    owned.command(QStringLiteral(".uno:SelectAll"));
+    owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), selectionFrom + 1, 10000);
+    QCOMPARE(selections.last().at(0).toString().trimmed(),
+             originalDocumentText);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(), 10000);
+
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get("edit.redo")->enabled, 10000);
+    generation = owned.undoRedoHistoryGeneration();
+    from = results.size();
+    QVERIFY2(owned.applyUndoRedoHistory(
+                 QStringLiteral("edit.redo"), 2, epoch, generation),
+             qPrintable(owned.error()));
+    QTRY_VERIFY_WITH_TIMEOUT(resultObserved(QStringLiteral(".uno:Redo"), from),
+                             10000);
+    selectionFrom = selections.size();
+    owned.command(QStringLiteral(".uno:SelectAll"));
+    owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), selectionFrom + 1, 10000);
+    QCOMPARE(selections.last().at(0).toString().trimmed(),
+             QStringLiteral("Ω"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty(), 10000);
+
+    const auto target = work.path() + "/undo-redo-history-saved.odt";
+    owned.saveAs(QUrl::fromLocalFile(target), QStringLiteral("odt"), epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last().at(0).toBool());
+    QVERIFY(QFileInfo(target).size() > 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.dirty(), 10000);
+
+    owned.open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 30000);
+    selectionFrom = selections.size();
+    owned.command(QStringLiteral(".uno:SelectAll"));
+    owned.requestSelection();
+    QTRY_COMPARE_WITH_TIMEOUT(selections.size(), selectionFrom + 1, 10000);
+    QCOMPARE(selections.last().at(0).toString().trimmed(),
+             QStringLiteral("Ω"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.undoRedoHistoryKnown(), 10000);
+    QVERIFY(owned.undoHistory().isEmpty() && owned.redoHistory().isEmpty());
   }
   void newWriterDocumentLifecycle() {
     auto config = lm::RuntimeConfig::discover();

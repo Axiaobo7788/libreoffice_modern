@@ -181,6 +181,7 @@ enum class Message : quint16 {
   ImageResizeResult,
   SetViewLayout,
   ViewLayoutResult,
+  UndoRedoHistory,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

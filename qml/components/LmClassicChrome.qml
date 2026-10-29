@@ -335,6 +335,24 @@ Rectangle {
         return entry ? resolveEntry(entry) : null
     }
     function toolbarDropDownEntries(entry) {
+        if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
+            const undo = entry.uno === ".uno:Undo"
+            const history = undo ? documentSession.undoHistory
+                                 : documentSession.redoHistory
+            const commandId = undo ? "edit.undo" : "edit.redo"
+            const result = []
+            for (let index = 0; index < history.length; ++index) {
+                result.push({uno: "", label: history[index], separator: false,
+                             visible: true, registryId: "",
+                             menuId: commandId + "-history-" + index,
+                             historyCommandId: commandId,
+                             historySteps: index + 1,
+                             historyEpoch: documentSession.documentEpoch,
+                             historyGeneration:
+                                 documentSession.undoRedoHistoryGeneration})
+            }
+            return result
+        }
         if (entry.uno === ".uno:OpenFromWriter")
             return recentDocumentEntries()
         if (entry.uno === ".uno:Save") {
@@ -378,6 +396,8 @@ Rectangle {
     }
     function hasToolbarDropDown(entry) {
         return entry.uno === ".uno:OpenFromWriter"
+            || entry.uno === ".uno:Undo"
+            || entry.uno === ".uno:Redo"
             || entry.uno === ".uno:Save"
             || entry.uno === ".uno:Paste"
             || entry.uno === ".uno:InsertTable"
@@ -385,6 +405,15 @@ Rectangle {
     }
     function toolbarDropDownAvailable(entry) {
         if (entry.uno === ".uno:OpenFromWriter") return true
+        if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
+            const command = commandRegistry.get(
+                entry.uno === ".uno:Undo" ? "edit.undo" : "edit.redo")
+            const history = entry.uno === ".uno:Undo"
+                ? documentSession.undoHistory : documentSession.redoHistory
+            return command && command.enabled
+                && documentSession.undoRedoHistoryKnown
+                && history.length > 0
+        }
         if (entry.uno === ".uno:InsertTable") {
             const command = commandRegistry.get("writer.insertTable")
             return command && command.enabled
@@ -533,8 +562,13 @@ Rectangle {
         documentContextMenu = true
         referenceMenu.open()
     }
-    function supported(entry) { return entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
+    function supported(entry) { return entry.historyCommandId !== undefined || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
     function available(entry) {
+        if (entry.historyCommandId !== undefined)
+            return commandRegistry.get(entry.historyCommandId).enabled
+                && entry.historyEpoch === documentSession.documentEpoch
+                && entry.historyGeneration === documentSession.undoRedoHistoryGeneration
+                && documentSession.undoRedoHistoryKnown
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
@@ -561,6 +595,21 @@ Rectangle {
         }
         if (entry.clearRecentDocuments === true) {
             afterMenuClose = function() { root.clearRecentDocumentsRequested() }
+            referenceMenu.close()
+            return
+        }
+        if (entry.historyCommandId !== undefined) {
+            const commandId = entry.historyCommandId
+            const steps = entry.historySteps
+            const epoch = entry.historyEpoch
+            const generation = entry.historyGeneration
+            returnToDocument = documentSession.ready
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch
+                        && documentSession.undoRedoHistoryGeneration === generation)
+                    documentSession.applyUndoRedoHistory(
+                        commandId, steps, epoch, generation)
+            }
             referenceMenu.close()
             return
         }

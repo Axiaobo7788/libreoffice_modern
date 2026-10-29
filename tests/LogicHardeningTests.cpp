@@ -42,6 +42,71 @@ class LogicHardeningTests : public QObject {
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
   }
 private slots:
+  void undoRedoHistoryCatalogueGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/undo-redo-history-profile";
+    lm::DocumentSession owned(config);
+    owned.m_ready = true;
+    owned.m_epoch = 17;
+
+    emit owned.m_engine->undoRedoHistory(
+        17, 4,
+        {QStringLiteral("Typing: Gamma"), QStringLiteral("Typing: Beta")},
+        {QStringLiteral("Redo first")}, {});
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(4));
+    QVERIFY(owned.undoRedoHistoryKnown());
+    QCOMPARE(owned.undoHistory().size(), 2);
+    QCOMPARE(owned.redoHistory().size(), 1);
+
+    emit owned.m_engine->undoRedoHistory(
+        16, 5, {QStringLiteral("Wrong document")}, {}, {});
+    emit owned.m_engine->undoRedoHistory(
+        17, 3, {QStringLiteral("Late generation")}, {}, {});
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(4));
+    QCOMPARE(owned.undoHistory().first(), QStringLiteral("Typing: Gamma"));
+
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.undo"), 1, 16, 4));
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.undo"), 1, 17, 3));
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.undo"), 3, 17, 4));
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.repeat"), 1, 17, 4));
+    owned.m_readOnly = true;
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.undo"), 1, 17, 4));
+
+    owned.m_readOnly = false;
+    emit owned.m_engine->undoRedoHistory(
+        17, 5, {QStringLiteral("Line\nBreak")}, {}, {});
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(5));
+    QVERIFY(!owned.undoRedoHistoryKnown());
+    QVERIFY(owned.undoHistory().isEmpty());
+    QVERIFY(owned.undoRedoHistoryError().contains("Malformed"));
+
+    emit owned.m_engine->undoRedoHistory(
+        17, 6, {}, {}, QStringLiteral("Native history unavailable"));
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(6));
+    QVERIFY(!owned.undoRedoHistoryKnown());
+    QCOMPARE(owned.undoRedoHistoryError(),
+             QStringLiteral("Native history unavailable"));
+
+    emit owned.m_engine->undoRedoHistory(
+        17, 7, {QStringLiteral("Typing: Delta")}, {}, {});
+    QVERIFY(owned.undoRedoHistoryKnown());
+    emit owned.m_engine->failed(17, QStringLiteral("Helper disconnected"));
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(0));
+    QVERIFY(!owned.undoRedoHistoryKnown());
+    QVERIFY(owned.undoHistory().isEmpty() && owned.redoHistory().isEmpty());
+    QVERIFY(owned.undoRedoHistoryError().isEmpty());
+    QCOMPARE(owned.m_undoRedoHistoryError,
+             QStringLiteral("Helper disconnected"));
+    QCOMPARE(owned.error(), QStringLiteral("Helper disconnected"));
+    QVERIFY(!owned.applyUndoRedoHistory(
+        QStringLiteral("edit.undo"), 1, 17, 7));
+  }
+
   void sectionRemovalReceiptSchemaRejectsCoercion() {
     QVariantMap payload{
         {"intent", QVariant::fromValue<quint64>(42)},

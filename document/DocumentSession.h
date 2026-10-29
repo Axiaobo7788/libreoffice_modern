@@ -232,6 +232,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
   Q_PROPERTY(QString styleCatalogueError READ styleCatalogueError NOTIFY changed)
   Q_PROPERTY(quint64 paragraphStyleCatalogueGeneration READ paragraphStyleCatalogueGeneration NOTIFY changed)
+  Q_PROPERTY(bool undoRedoHistoryKnown READ undoRedoHistoryKnown NOTIFY changed)
+  Q_PROPERTY(QStringList undoHistory READ undoHistory NOTIFY changed)
+  Q_PROPERTY(QStringList redoHistory READ redoHistory NOTIFY changed)
+  Q_PROPERTY(quint64 undoRedoHistoryGeneration READ undoRedoHistoryGeneration NOTIFY changed)
+  Q_PROPERTY(QString undoRedoHistoryError READ undoRedoHistoryError NOTIFY changed)
   Q_PROPERTY(bool paragraphStyleCreationAvailable READ paragraphStyleCreationAvailable NOTIFY changed)
   Q_PROPERTY(bool paragraphStyleCreationPending READ paragraphStyleCreationPending NOTIFY changed)
   Q_PROPERTY(QString paragraphStyleCreationError READ paragraphStyleCreationError NOTIFY changed)
@@ -571,6 +576,22 @@ public:
   QString fontSizeStepError() const { return m_fontSizeStepError; }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
   QString styleCatalogueError() const { return m_ready ? m_styleCatalogueError : QString(); }
+  bool undoRedoHistoryKnown() const {
+    return m_ready && m_undoRedoHistoryGeneration &&
+        m_undoRedoHistoryError.isEmpty();
+  }
+  QStringList undoHistory() const {
+    return undoRedoHistoryKnown() ? m_undoHistory : QStringList();
+  }
+  QStringList redoHistory() const {
+    return undoRedoHistoryKnown() ? m_redoHistory : QStringList();
+  }
+  quint64 undoRedoHistoryGeneration() const {
+    return m_ready ? m_undoRedoHistoryGeneration : 0;
+  }
+  QString undoRedoHistoryError() const {
+    return m_ready ? m_undoRedoHistoryError : QString();
+  }
   bool dirty() const { return m_dirty; }
   bool dirtyStateUnknown() const { return m_dirty && !m_confirmedDirty; }
   QString dirtyStateReason() const { return m_dirtyReason; }
@@ -763,6 +784,9 @@ public:
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool setViewLayoutMode(const QString &mode,
                                      quint64 expectedEpoch);
+  Q_INVOKABLE bool applyUndoRedoHistory(const QString &commandId, int steps,
+                                        quint64 expectedEpoch,
+                                        quint64 expectedGeneration);
   Q_INVOKABLE bool setSpellcheckEnabled(bool enabled,
                                         quint64 expectedEpoch);
   Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
@@ -1993,6 +2017,9 @@ private:
   QStringList m_paragraphStyles;
   QString m_styleCatalogueError;
   quint64 m_paragraphStyleCatalogueGeneration = 0;
+  QStringList m_undoHistory, m_redoHistory;
+  quint64 m_undoRedoHistoryGeneration = 0;
+  QString m_undoRedoHistoryError;
   QSize m_size;
   HorizontalRulerState m_horizontalRuler;
   QRectF m_caret;

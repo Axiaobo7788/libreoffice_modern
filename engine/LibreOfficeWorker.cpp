@@ -8,6 +8,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/history/UndoRedoHistory.h"
 #include "writer/indexes/IndexEntryWorkerState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
 #include "HyperlinkActions.h"
@@ -879,7 +880,17 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       search->m_nativeLanguageStatus = isBoundedLanguageStatus(value)
           ? value : QString();
     }
+    if (state.startsWith(QByteArrayLiteral(".uno:Undo=")) ||
+        state.startsWith(QByteArrayLiteral(".uno:Redo=")))
+      search->scheduleUndoRedoHistoryRefresh();
   }
+  // Undo/Redo availability often remains enabled while later commands add
+  // more entries. Refresh on the native completion boundary as well, or the
+  // visible history menu would retain only the first edit until availability
+  // changes again. The scheduler coalesces callback bursts and returns to VCL
+  // before querying command values.
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT)
+    search->scheduleUndoRedoHistoryRefresh();
   if (search->m_searchTicket) {
     const QByteArray bytes(payload ? payload : "");
     if (type == LOK_CALLBACK_SEARCH_NOT_FOUND) {
@@ -3807,6 +3818,7 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
               fontFamilies, fontError, paragraphStyles, styleError,
               m_dictionaryAvailable);
   free(version);
+  refreshUndoRedoHistory();
   refreshBookmarkCatalogue();
   refreshCommentCatalogue();
   refreshRedlineCatalogue();
@@ -3991,6 +4003,8 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
 }
 void LibreOfficeWorker::close() {
   m_initialRulerStatePending = false;
+  m_undoRedoHistoryRefreshPending = false;
+  m_undoRedoHistoryGeneration = 0;
   // The bounded TOC adapter owns an asynchronous native dialog. Close it
   // before releasing the document so a stale dialog cannot survive an epoch.
   cancelTableOfContentsDialog();
@@ -4441,6 +4455,33 @@ int LibreOfficeWorker::historyCount(bool redo) const {
   const int count = QByteArray(raw ? raw : "").trimmed().toInt(&valid);
   free(raw);
   return valid ? count : -1;
+}
+void LibreOfficeWorker::scheduleUndoRedoHistoryRefresh() {
+  if (m_undoRedoHistoryRefreshPending || !m_document)
+    return;
+  m_undoRedoHistoryRefreshPending = true;
+  const auto epoch = m_epoch;
+  enqueue([this, epoch] {
+    m_undoRedoHistoryRefreshPending = false;
+    if (m_document && m_epoch == epoch)
+      refreshUndoRedoHistory();
+  });
+}
+void LibreOfficeWorker::refreshUndoRedoHistory() {
+  if (!m_document)
+    return;
+  auto values = [this](const char *command) {
+    char *raw = m_document->pClass->getCommandValues(m_document.get(), command);
+    const QByteArray result(raw ? raw : "");
+    free(raw);
+    return result;
+  };
+  const int undoCount = historyCount(false);
+  const int redoCount = historyCount(true);
+  const auto history = parseUndoRedoHistory(
+      values(".uno:Undo"), values(".uno:Redo"), undoCount, redoCount);
+  emit undoRedoHistory(m_epoch, ++m_undoRedoHistoryGeneration,
+                       history.undo, history.redo, history.error);
 }
 QByteArray LibreOfficeWorker::paragraphSnapshot() const {
   if (!m_document || m_contextNeedsParagraph ||
@@ -11108,6 +11149,8 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
     // native cursor. Confirm actual key execution, without an edit intent,
     // so the initiating view can reveal its existing cursor exactly once.
     if (navigationTicket) emit navigationKeyHandled(m_epoch, navigationTicket);
+    if (intent)
+      scheduleUndoRedoHistoryRefresh();
   }
 }
 void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
@@ -11170,6 +11213,8 @@ void LibreOfficeWorker::composition(int type, const QString &text) {
       d && LIBREOFFICEKIT_DOCUMENT_HAS(d, postWindowExtTextInputEvent))
     d->pClass->postWindowExtTextInputEvent(d, 0, type,
                                            text.toUtf8().constData());
+  if (type == LOK_EXT_TEXTINPUT_END)
+    scheduleUndoRedoHistoryRefresh();
 }
 void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
                               quint64 intent) {
@@ -11187,6 +11232,8 @@ void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK paste result" << accepted;
   emit pasteResult(m_epoch, intent, accepted, error);
+  if (accepted)
+    scheduleUndoRedoHistoryRefresh();
 }
 void LibreOfficeWorker::selection() {
   if (auto *d = m_document.get()) {

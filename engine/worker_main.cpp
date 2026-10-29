@@ -409,6 +409,13 @@ int main(int argc, char **argv) {
                {{"generation", QVariant::fromValue(generation)},
                 {"names", names}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::undoRedoHistory, &app,
+        [&](quint64 e, quint64 generation, const QStringList &undo,
+            const QStringList &redo, const QString &error) {
+          send(lm::Message::UndoRedoHistory, e,
+               {{"generation", QVariant::fromValue(generation)},
+                {"undo", undo}, {"redo", redo}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkNavigationResult,
         &app, [&](quint64 e, quint64 ticket, const QString &name,
                   quint64 generation, const QString &confirmation,

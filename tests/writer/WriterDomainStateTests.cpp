@@ -6,6 +6,7 @@
 #include "engine/SectionActions.h"
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
 #include "engine/writer/view/ViewLayoutState.h"
@@ -23,6 +24,66 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void undoRedoHistoryContract() {
+    using namespace lm;
+    const QByteArray undo = R"({"actions":[
+      {"index":"0","comment":"Typing: Gamma","viewId":"0","dateTime":"2026-10-29T12:00:00"},
+      {"index":"1","comment":"Typing: Beta","viewId":"0","dateTime":"2026-10-29T11:59:00"},
+      {"index":"2","comment":"Typing: Alpha","viewId":"0","dateTime":"2026-10-29T11:58:00"}
+    ]})";
+    // Redo JSON is emitted in storage order; the official index is the
+    // action order exposed by the Writer popup.
+    const QByteArray redo = R"({"actions":[
+      {"index":"1","comment":"Redo second","viewId":"0","dateTime":""},
+      {"index":"0","comment":"Redo first","viewId":"0","dateTime":""}
+    ]})";
+    const auto parsed = parseUndoRedoHistory(undo, redo, 3, 2);
+    QVERIFY2(parsed.error.isEmpty(), qPrintable(parsed.error));
+    QCOMPARE(parsed.undo, QStringList({QStringLiteral("Typing: Gamma"),
+                                       QStringLiteral("Typing: Beta"),
+                                       QStringLiteral("Typing: Alpha")}));
+    QCOMPARE(parsed.redo, QStringList({QStringLiteral("Redo first"),
+                                       QStringLiteral("Redo second")}));
+
+    const auto empty = parseUndoRedoHistory(
+        QByteArrayLiteral("{\"actions\":\"\"}"),
+        QByteArrayLiteral("{\"actions\":\"\"}"), 0, 0);
+    QVERIFY(empty.error.isEmpty());
+    QVERIFY(empty.undo.isEmpty() && empty.redo.isEmpty());
+
+    auto rejected = [&](const QByteArray &badUndo, int count) {
+      const auto result = parseUndoRedoHistory(
+          badUndo, QByteArrayLiteral("{\"actions\":\"\"}"), count, 0);
+      QVERIFY(!result.error.isEmpty());
+      QVERIFY(result.undo.isEmpty() && result.redo.isEmpty());
+    };
+    rejected(QByteArrayLiteral("not-json"), 0);
+    rejected(QByteArrayLiteral(
+                 "{\"actions\":[{\"index\":0,\"comment\":\"One\"},"
+                 "{\"index\":0,\"comment\":\"Duplicate\"}]}"),
+             2);
+    rejected(QByteArrayLiteral(
+                 "{\"actions\":[{\"index\":1,\"comment\":\"Gap\"}]}"),
+             1);
+    rejected(QByteArrayLiteral(
+                 "{\"actions\":[{\"index\":0,\"comment\":\"Line\\nBreak\"}]}"),
+             1);
+    rejected(QByteArrayLiteral(
+                 "{\"actions\":[{\"index\":0,\"comment\":\"One\"}]}"),
+             2);
+    rejected(QByteArray(MaximumUndoRedoHistoryBytes + 1, 'x'), 0);
+
+    QCOMPARE(undoRedoStepArguments(QStringLiteral("edit.undo"), 2),
+             QByteArrayLiteral(
+                 "{\"Undo\":{\"type\":\"unsigned short\",\"value\":2}}"));
+    QCOMPARE(undoRedoStepArguments(QStringLiteral("edit.redo"), 3),
+             QByteArrayLiteral(
+                 "{\"Redo\":{\"type\":\"unsigned short\",\"value\":3}}"));
+    QVERIFY(undoRedoStepArguments(QStringLiteral("edit.repeat"), 1).isEmpty());
+    QVERIFY(undoRedoStepArguments(QStringLiteral("edit.undo"), 0).isEmpty());
+    QVERIFY(undoRedoStepArguments(QStringLiteral("edit.undo"), 65536).isEmpty());
+  }
+
   void viewLayoutContract() {
     using namespace lm;
 

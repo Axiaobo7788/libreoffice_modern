@@ -362,6 +362,8 @@ signals:
                                bool inserted, QString error);
   void bookmarkCatalogue(quint64 epoch, quint64 generation,
                          QStringList names, QString error);
+  void undoRedoHistory(quint64 epoch, quint64 generation,
+                       QStringList undo, QStringList redo, QString error);
   void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
                                 quint64 generation, QString confirmation,
                                 int physicalPage, QRectF caret, QString error);
@@ -1040,6 +1042,8 @@ private:
   };
   static void onCallback(int type, const char *payload, void *context);
   int historyCount(bool redo = false) const;
+  void scheduleUndoRedoHistoryRefresh();
+  void refreshUndoRedoHistory();
   QByteArray paragraphSnapshot() const;
   void finishInlineInsertion();
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
@@ -1058,6 +1062,8 @@ private:
   bool m_stopping = false;
   bool m_executingOperation = false;
   bool m_contextRefreshPending = false;
+  bool m_undoRedoHistoryRefreshPending = false;
+  quint64 m_undoRedoHistoryGeneration = 0;
   bool m_composing = false;
   bool m_nonTextContext = false;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;

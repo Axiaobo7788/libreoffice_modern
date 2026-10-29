@@ -187,6 +187,127 @@ private slots:
     QVERIFY(!dialog()->property("visible").toBool());
     QCOMPARE(protection.count(), 0);
   }
+  void classicUndoRedoHistoryMenu() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("mixed script formatting.odt");
+    const auto historyFile = work.path() + "/Classic history menu.odt";
+    QVERIFY(QFile::copy(fixture, historyFile));
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(popup);
+    auto cleanup = qScopeGuard([&] {
+      if (popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      session->open(QUrl::fromLocalFile(file));
+    });
+
+    session->open(QUrl::fromLocalFile(historyFile));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->undoRedoHistoryKnown(), 10000);
+    QVERIFY(session->undoHistory().isEmpty() &&
+            session->redoHistory().isEmpty());
+
+    session->command(QStringLiteral(".uno:SelectAll"));
+    QString originalText;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !(originalText = selectedText().trimmed()).isEmpty(), 5000);
+    session->command(QStringLiteral(".uno:GoToEndOfDoc"));
+    QTRY_COMPARE_WITH_TIMEOUT(session->cursorPosition(),
+                              session->surroundingText().size(), 10000);
+    session->paste(QStringLiteral(" History menu"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->undoHistory().size() >= 1, 10000);
+    session->command(QStringLiteral(".uno:SelectAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->textSelectionValid() &&
+                                 session->specialCharacterAvailable(),
+                             10000);
+    QSignalSpy specialCharacters(
+        session.get(), &lm::DocumentSession::specialCharacterFinished);
+    QVERIFY(session->insertSpecialCharacter(
+        QStringLiteral("Ω"), {}, session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(specialCharacters.size(), 1, 10000);
+    QVERIFY2(specialCharacters.last().at(4).toBool(),
+             qPrintable(specialCharacters.last().at(5).toString()));
+    QTRY_VERIFY_WITH_TIMEOUT(session->undoHistory().size() >= 2, 10000);
+
+    auto *undoDropDown = findItem("classic-dropdown-.uno:Undo");
+    QVERIFY(undoDropDown);
+    QTRY_VERIFY(undoDropDown->isVisible() && undoDropDown->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(undoDropDown);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QVERIFY(accessible->text(QAccessible::Name).contains("Undo"));
+    click(undoDropDown->objectName());
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *menu = findItem("classicMenuEntries");
+    QVERIFY(menu);
+    menu->setProperty("currentIndex", 1);
+    menu->forceActiveFocus();
+    QTRY_VERIFY(menu->hasActiveFocus());
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = menu->property("currentItem").value<QQuickItem *>()) &&
+                entry->objectName() ==
+                    "classic-menu-entry-edit.undo-history-1" &&
+                entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             session->undoHistory().at(1));
+    if (const auto evidence = qEnvironmentVariable("LM_DESIGN_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      QVERIFY(window->grabWindow().save(evidence +
+                                        "/classic-undo-history.png"));
+    }
+    const auto undoGeneration = session->undoRedoHistoryGeneration();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->undoRedoHistoryGeneration() > undoGeneration &&
+            session->redoHistory().size() >= 2,
+        10000);
+    session->command(QStringLiteral(".uno:SelectAll"));
+    QTRY_COMPARE_WITH_TIMEOUT(selectedText().trimmed(), originalText, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->dirty(), 10000);
+    auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(view);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    auto *redoDropDown = findItem("classic-dropdown-.uno:Redo");
+    QVERIFY(redoDropDown);
+    QTRY_VERIFY(redoDropDown->isVisible() && redoDropDown->isEnabled());
+    click(redoDropDown->objectName());
+    QTRY_VERIFY(popup->property("visible").toBool());
+    entry = nullptr;
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-edit.redo-history-1")) &&
+                entry->isVisible() && entry->isEnabled());
+    if (const auto evidence = qEnvironmentVariable("LM_DESIGN_EVIDENCE");
+        !evidence.isEmpty())
+      QVERIFY(window->grabWindow().save(evidence +
+                                        "/classic-redo-history.png"));
+    click(entry->objectName());
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    session->command(QStringLiteral(".uno:SelectAll"));
+    QTRY_COMPARE_WITH_TIMEOUT(selectedText().trimmed(), QStringLiteral("Ω"),
+                              10000);
+    QTRY_VERIFY(session->dirty());
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath("readonly mixed script.odt");
+    session->close(true);
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 15000);
+    QTRY_VERIFY(!undoDropDown->isEnabled() && !redoDropDown->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(undoDropDown);
+    QVERIFY(accessible && accessible->state().disabled);
+
+    session->open(QUrl::fromLocalFile(file));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 15000);
+    cleanup.dismiss();
+  }
   void cancelAndSaveConfirmation() {
     session->paste("UiProtectedSaveMarker ");
     QVERIFY(session->dirty());

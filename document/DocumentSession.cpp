@@ -15,6 +15,7 @@
 #include "engine/ListActions.h"
 #include "engine/LanguageSelection.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/history/UndoRedoHistory.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
 #include <QCryptographicHash>
@@ -1459,6 +1460,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 copyPending() || m_copyOutputStateUnknown;
             m_error = error;
             m_ready = false;
+            m_undoHistory.clear();
+            m_redoHistory.clear();
+            m_undoRedoHistoryGeneration = 0;
+            m_undoRedoHistoryError = error;
             const auto viewLayoutTicket = m_viewLayoutState->ticket;
             const auto viewLayoutTarget = m_viewLayoutState->target;
             m_viewLayoutState->failDisconnected(error);
@@ -2613,6 +2618,39 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             // a safe rejection releases the fence, while an old-generation
             // success or any ambiguous error quarantines the helper. If no
             // result follows, the existing deadline provides the same fence.
+            emit changed();
+          });
+  connect(m_engine, &LibreOfficeEngine::undoRedoHistory, this,
+          [this](quint64 epoch, quint64 generation,
+                 const QStringList &undo, const QStringList &redo,
+                 const QString &error) {
+            if (epoch != m_epoch || !m_ready || !generation ||
+                generation <= m_undoRedoHistoryGeneration)
+              return;
+            bool labelsValid = undo.size() <= MaximumUndoRedoHistoryEntries &&
+                redo.size() <= MaximumUndoRedoHistoryEntries;
+            if (labelsValid && error.isEmpty()) {
+              for (const auto &label : undo + redo) {
+                const bool hasControl = std::any_of(
+                    label.cbegin(), label.cend(), [](QChar character) {
+                      const auto code = character.unicode();
+                      return code < 0x20 || code == 0x7f;
+                    });
+                if (label.isEmpty() || label.toUtf8().size() > 4096 ||
+                    hasControl) {
+                  labelsValid = false;
+                  break;
+                }
+              }
+            }
+            const bool valid = error.size() <= 4096 &&
+                (error.isEmpty() ? labelsValid
+                                 : undo.isEmpty() && redo.isEmpty());
+            m_undoHistory = valid && error.isEmpty() ? undo : QStringList();
+            m_redoHistory = valid && error.isEmpty() ? redo : QStringList();
+            m_undoRedoHistoryGeneration = generation;
+            m_undoRedoHistoryError = valid
+                ? error : tr("Malformed Undo/Redo history");
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::bookmarkDeletionResult, this,
@@ -5817,6 +5855,10 @@ void DocumentSession::resetDocument() {
   m_paragraphStyles.clear();
   m_styleCatalogueError.clear();
   m_paragraphStyleCatalogueGeneration = 0;
+  m_undoHistory.clear();
+  m_redoHistory.clear();
+  m_undoRedoHistoryGeneration = 0;
+  m_undoRedoHistoryError.clear();
   m_visible.clear();
   m_flight.clear();
   m_flightTicket = 0;
@@ -11013,6 +11055,32 @@ bool DocumentSession::setViewLayoutMode(const QString &mode,
   QMetaObject::invokeMethod(m_engine, [this, mode, epoch, ticket] {
     m_engine->setViewLayout(mode, epoch, ticket);
   });
+  return true;
+}
+bool DocumentSession::applyUndoRedoHistory(
+    const QString &commandId, int steps, quint64 expectedEpoch,
+    quint64 expectedGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!m_ready || m_readOnly || expectedEpoch != m_epoch ||
+      !undoRedoHistoryKnown() ||
+      expectedGeneration != m_undoRedoHistoryGeneration)
+    return reject(tr("Undo/Redo history changed; open the list again"));
+  const auto arguments = undoRedoStepArguments(commandId, steps);
+  if (arguments.isEmpty())
+    return reject(tr("Undo/Redo history command is unavailable"));
+  const auto &history = commandId == QStringLiteral("edit.undo")
+      ? m_undoHistory : m_redoHistory;
+  if (steps > history.size())
+    return reject(tr("Undo/Redo history step is unavailable"));
+  m_error.clear();
+  command(commandId == QStringLiteral("edit.undo")
+              ? QStringLiteral(".uno:Undo")
+              : QStringLiteral(".uno:Redo"),
+          arguments);
   return true;
 }
 bool DocumentSession::setSpellcheckEnabled(bool enabled,

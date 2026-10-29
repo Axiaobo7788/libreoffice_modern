@@ -2250,6 +2250,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                            p.value("names").toStringList(),
                            p.value("error").toString());
     break;
+  case Message::UndoRedoHistory:
+    emit undoRedoHistory(epoch, p.value("generation").toULongLong(),
+                         p.value("undo").toStringList(),
+                         p.value("redo").toStringList(),
+                         p.value("error").toString());
+    break;
   case Message::BookmarkNavigationResult:
     emit bookmarkNavigationResult(
         epoch, p.value("ticket").toULongLong(), p.value("name").toString(),
