@@ -3190,6 +3190,25 @@ private slots:
         "0,0,1,1,0,{invalid}", QByteArray(65537,'x')})QVERIFY(lm::writerGraphicId(bad).isEmpty());
     QVERIFY(lm::writerGraphicId(QByteArray(valid).replace("\"8\":[", "\"9\":[")).isEmpty());
     QVERIFY(!lm::isImageWrapCommand(".uno:WrapThroughTransparency"));
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/graphic-size-status-profile";
+    lm::DocumentSession owned(config);
+    owned.m_ready = true;
+    owned.m_graphicSelectionKnown = true;
+    owned.m_graphicSelectionActive = true;
+    owned.m_writerGraphicId = selection.id;
+    owned.m_graphicGeneration = 7;
+    owned.m_graphicBounds = selection.bounds;
+    owned.m_graphicRotation = 0;
+    QVERIFY(owned.graphicSelectionSizeAvailable());
+    owned.m_readOnly = true;
+    QVERIFY(owned.graphicSelectionSizeAvailable());
+    owned.m_graphicRotation = 9000;
+    QVERIFY(!owned.graphicSelectionSizeAvailable());
+    owned.m_graphicRotation = 0;
+    owned.invalidateGraphicContext();
+    QVERIFY(!owned.graphicSelectionSizeAvailable());
   }
   void noOpUndoRedoCut() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));

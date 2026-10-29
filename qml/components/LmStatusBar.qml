@@ -22,6 +22,9 @@ Rectangle {
     property int selectionMode: -1
     property bool selectionModeEnabled: false
     property bool selectionModePending: false
+    property bool objectSizeAvailable: false
+    property rect objectBoundsTwips: Qt.rect(0, 0, 0, 0)
+    property string measurementUnit: ""
     property bool compact: false
     property bool narrow: false
     property real zoom: 1
@@ -36,6 +39,15 @@ Rectangle {
     signal saveRequested()
     signal viewLayoutRequested(string mode)
     signal selectionModeRequested(int mode)
+    readonly property bool objectSizeUnitAvailable:
+        measurementUnit === "cm" || measurementUnit === "\""
+    readonly property string objectSizeUnitLabel:
+        measurementUnit === "cm" ? qsTr("cm") : qsTr("in")
+    function formatObjectMetric(twips) {
+        const value = measurementUnit === "cm"
+            ? twips * 2.54 / 1440.0 : twips / 1440.0
+        return Number(value).toLocaleString(Qt.locale(), "f", 2)
+    }
     function selectionModeStem(mode) {
         return mode === 0 ? "standard" : mode === 1 ? "extending"
              : mode === 2 ? "adding" : mode === 3 ? "block" : "standard"
@@ -228,6 +240,62 @@ Rectangle {
                 enabled: selectionModeControl.enabled
                 acceptedButtons: Qt.LeftButton
                 onTapped: selectionModePopup.open()
+            }
+        }
+        Control {
+            id: objectSizeStatus
+            objectName: "statusObjectSize"
+            visible: !root.narrow && !root.compact &&
+                     root.objectSizeAvailable && root.objectSizeUnitAvailable
+            focusPolicy: Qt.NoFocus
+            Layout.preferredWidth: Math.min(
+                160, Math.max(96, objectSizeRow.implicitWidth + 10))
+            Layout.minimumWidth: 96
+            Layout.maximumWidth: 160
+            Layout.fillHeight: true
+            Accessible.role: Accessible.StaticText
+            Accessible.name: qsTr("Object size: %1 by %2 %3")
+                .arg(root.formatObjectMetric(root.objectBoundsTwips.width))
+                .arg(root.formatObjectMetric(root.objectBoundsTwips.height))
+                .arg(root.objectSizeUnitLabel)
+            // Writer 25.8.3.2's .uno:Size status controller uses the official
+            // Colibre sc_size image. Embedding the pinned 257-byte PNG keeps
+            // this read-only status slice package-local without inventing a
+            // replacement icon. Light SHA256:
+            // bf5df84001042c0b2ebf7f1201f9ddcb17b4a90581f904c83ff3de784b8ca8af
+            // Dark SHA256:
+            // 5e288b0df02c869143bb0af01467dc8f1f47f858db38946ef4180544f883e99c
+            readonly property string lightSizeIcon:
+                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAALBAMAAACEzBAKAAAAA3NCSVQICAjb4U/gAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAACRQTFRFAAAAQEBAMzMzLi4uOzs5Ojo4Ozs3Ojo4HovNHovNOjo4+vr6pZSlBAAAAAl0Uk5TAAgKC4KDlMPaJjd61QAAADpJREFUCFtjYGDgYGCAEJwgBojgnAkCyCJQNZ0zG7NWrVoVxMAwgW03EOwCMrgwGCwQRufMZqDaVcsBnykdkrJ8hyMAAAAASUVORK5CYII="
+            readonly property string darkSizeIcon:
+                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAALBAMAAACEzBAKAAAAA3NCSVQICAjb4U/gAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAACFQTFRFAAAA////////////+fn5+fn5+vr6+vr6HovNHovN+vr6xfmr6QAAAAl0Uk5TAAgKC4KDlMPaJjd61QAAADlJREFUCFtjYGDgYGCAEJwMUIJzJgggi0DVdM5szFq1alUQA8MENpAIF5DBhcFggTA6ZzYD1a5aDgAumg8i0KsgIAAAAABJRU5ErkJggg=="
+            background: Item {}
+            contentItem: Row {
+                id: objectSizeRow
+                spacing: 5
+                Image {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 11
+                    source: LmTheme.effectiveDark
+                        ? objectSizeStatus.darkSizeIcon
+                        : objectSizeStatus.lightSizeIcon
+                    sourceSize.width: Math.ceil(
+                        width * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(
+                        height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectFit
+                }
+                Text {
+                    objectName: "statusObjectSizeText"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.formatObjectMetric(
+                              root.objectBoundsTwips.width) + " x " +
+                          root.formatObjectMetric(
+                              root.objectBoundsTwips.height)
+                    color: LmTheme.text
+                    font.pixelSize: LmTheme.smallSize
+                }
             }
         }
         Text {

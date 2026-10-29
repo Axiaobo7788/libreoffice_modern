@@ -10837,6 +10837,40 @@ private slots:
     QTRY_VERIFY(accept->hasActiveFocus());QTest::keyClick(window,Qt::Key_Return);
     const auto insertedReceipt=[&] {for(int i=from;i<results.size();++i){const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r["commandName"]==QString(".uno:InsertGraphic") && r["success"]==true)return true;}return false;};
     QTRY_VERIFY_WITH_TIMEOUT(insertedReceipt(),10000);QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->graphicSelectionSizeAvailable(),10000);
+    auto *sizeStatus=findItem("statusObjectSize");QVERIFY(sizeStatus);
+    QTRY_VERIFY(sizeStatus->isVisible());
+    auto *sizeText=findItem("statusObjectSizeText");QVERIFY(sizeText);
+    const auto selectedBounds=session->graphicSelectionBounds();
+    const auto selectedUnit=session->horizontalRulerUnit();
+    QVERIFY(selectedUnit==QStringLiteral("cm") ||
+            selectedUnit==QStringLiteral("\""));
+    const auto metric=[&](qreal twips) {
+      const auto value=selectedUnit==QStringLiteral("cm")
+          ? twips*2.54/1440.0 : twips/1440.0;
+      return QLocale().toString(value,'f',2);
+    };
+    const auto expectedSizeText=metric(selectedBounds.width())+
+        QStringLiteral(" x ")+metric(selectedBounds.height());
+    QTRY_COMPARE(sizeText->property("text").toString(),expectedSizeText);
+    const auto sizeAccessible=QAccessible::queryAccessibleInterface(sizeStatus);
+    QVERIFY(sizeAccessible);
+    QVERIFY(sizeAccessible->text(QAccessible::Name).startsWith("Object size: "));
+    QVERIFY(sizeAccessible->text(QAccessible::Name).endsWith(" in") ||
+            sizeAccessible->text(QAccessible::Name).endsWith(" cm"));
+    QVERIFY(sizeStatus->width()>=96 && sizeStatus->width()<=160);
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_VERIFY(sizeAccessible->text(QAccessible::Name)
+                    .startsWith(QString::fromUtf8("对象尺寸：")));
+    QVERIFY(sizeAccessible->text(QAccessible::Name)
+                .endsWith(selectedUnit==QStringLiteral("cm")
+                              ? QString::fromUtf8("厘米")
+                              : QString::fromUtf8("英寸")));
+    QTRY_COMPARE(sizeText->property("text").toString(),expectedSizeText);
+    capture("classic-image-size-status-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_VERIFY(sizeAccessible->text(QAccessible::Name)
+                    .startsWith(QStringLiteral("Object size: ")));
     QTRY_VERIFY(!action->enabled && !tool->isEnabled());QVERIFY(!commands->trigger("writer.insertImage"));QCOMPARE(saved.size(),0);
     QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);capture("classic-image-inserted");QTRY_VERIFY(document->hasActiveFocus());
     const auto inserted=temporary.path()+"/image UI inserted.odt",undo=temporary.path()+"/image UI undo.odt",redo=temporary.path()+"/image UI redo.odt",reopened=temporary.path()+"/image UI reopened.odt";
@@ -10850,6 +10884,8 @@ private slots:
     n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     // Continue ordinary typing after the image workflow, using actual keys.
     document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());QTest::keyClick(window,Qt::Key_Escape);QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    QTRY_VERIFY(!session->graphicSelectionSizeAvailable());
+    QTRY_VERIFY(!sizeStatus->isVisible());
     QTRY_VERIFY(session->imageInsertionAvailable());QGuiApplication::clipboard()->setText(" Continue 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());const auto continued=temporary.path()+"/image UI continued.odt";
     n=saved.size();session->save(QUrl::fromLocalFile(continued));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());

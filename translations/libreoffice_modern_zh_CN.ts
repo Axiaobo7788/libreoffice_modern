@@ -2305,6 +2305,16 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmStatusBar</name>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="45"/>
+        <source>cm</source>
+        <translation>厘米</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="45"/>
+        <source>in</source>
+        <translation>英寸</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="75"/>
         <source>Multiple Languages</source>
         <translation>多种语言</translation>
@@ -2373,6 +2383,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/components/LmStatusBar.qml" line="183"/>
         <source>Choose how Writer extends a text selection</source>
         <translation>选择 Writer 如何扩展文本选择</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="257"/>
+        <source>Object size: %1 by %2 %3</source>
+        <translation>对象尺寸：%1 × %2 %3</translation>
     </message>
     <message>
         <location filename="../qml/components/LmStatusBar.qml" line="251"/>

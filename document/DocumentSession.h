@@ -122,6 +122,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString graphicSelectionId READ graphicSelectionId NOTIFY changed)
   Q_PROPERTY(quint64 graphicSelectionGeneration READ graphicSelectionGeneration NOTIFY changed)
   Q_PROPERTY(QRectF graphicSelectionBounds READ graphicSelectionBounds NOTIFY changed)
+  Q_PROPERTY(bool graphicSelectionSizeAvailable READ graphicSelectionSizeAvailable NOTIFY changed)
   Q_PROPERTY(QVariantList graphicSelectionHandles READ graphicSelectionHandles NOTIFY changed)
   Q_PROPERTY(bool imageResizeAvailable READ imageResizeAvailable NOTIFY changed)
   Q_PROPERTY(bool imageResizePending READ imageResizePending NOTIFY changed)
@@ -537,6 +538,11 @@ public:
   QString graphicSelectionId() const { return m_writerGraphicId; }
   quint64 graphicSelectionGeneration() const { return m_graphicGeneration; }
   QRectF graphicSelectionBounds() const { return m_graphicBounds; }
+  bool graphicSelectionSizeAvailable() const {
+    return m_ready && m_graphicSelectionKnown && m_graphicSelectionActive &&
+        !m_writerGraphicId.isEmpty() && m_graphicGeneration != 0 &&
+        m_graphicBounds.isValid() && m_graphicRotation == 0;
+  }
   QVariantList graphicSelectionHandles() const { return m_graphicHandles; }
   bool imageResizeAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&

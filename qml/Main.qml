@@ -1526,6 +1526,9 @@ LmApplicationWindow {
             selectionMode: documentSession.selectionMode
             selectionModeEnabled: documentSession.selectionModeAvailable
             selectionModePending: documentSession.selectionModePending
+            objectSizeAvailable: documentSession.graphicSelectionSizeAvailable
+            objectBoundsTwips: documentSession.graphicSelectionBounds
+            measurementUnit: documentSession.horizontalRulerUnit
             onLanguageRequested: function(scope, language) {
                 documentSession.setLanguage(scope, language,
                     documentSession.documentEpoch,
