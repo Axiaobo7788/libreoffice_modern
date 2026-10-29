@@ -1,0 +1,129 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "region": "writer-statusbar-view-layout",
+  "logicalIconSize": 16,
+  "officialStructure": {
+    "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",
+    "sha256": "82952a34e48945d7aa11e17d1e40c1ec9cb555c4a31985fb5b647b578a1a4b67",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml"
+  },
+  "officialBehavior": {
+    "path": "sw/source/uibase/utlui/viewlayoutctrl.cxx",
+    "sha256": "86de77721a612c57856667d4f989c16f5bfab363fbe38b84effa97989bef1d62",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/utlui/viewlayoutctrl.cxx"
+  },
+  "typedContract": {
+    "path": "sw/sdi/swriter.sdi",
+    "sha256": "cb79aba1f611db2485557d8c57df89a93ebd3b6fcb16f08799cee69792f9bbcf",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi"
+  },
+  "packs": {
+    "light": {
+      "file": "images_colibre.zip",
+      "sha256": "b17ac9a12f04b2c5c633b7c048068fcc2961f4dcbd2287957dff0c5884fb32af"
+    },
+    "dark": {
+      "file": "images_colibre_dark.zip",
+      "sha256": "cc22ef68456fd05a0b4dd5f189830440e8a6ba0d10239147851c814b5a0909de"
+    }
+  },
+  "icons": [
+    {
+      "state": "single",
+      "mode": "light",
+      "requested": "sw/res/emptypage.png",
+      "sha256": "9a0a69579576c539938ad782c6811eb5cd87438748931c2d7ae980e044e5f37b",
+      "asset": "qml/assets/classic/colibre/light/view-layout-emptypage.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/emptypage.png"
+    },
+    {
+      "state": "single-active",
+      "mode": "light",
+      "requested": "sw/res/emptypage_a.png",
+      "sha256": "e01bb74cb027681b9b4e3693cb82f3bdb254a0f1cb105d91ceebd11bd7b06396",
+      "asset": "qml/assets/classic/colibre/light/view-layout-emptypage_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/emptypage_a.png"
+    },
+    {
+      "state": "automatic",
+      "mode": "light",
+      "requested": "sw/res/twopages.png",
+      "sha256": "c2b5ff9d97aef9c696f6e8e53d589175c7d6e415914812fe7c659cf736bf5c6d",
+      "asset": "qml/assets/classic/colibre/light/view-layout-twopages.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/twopages.png"
+    },
+    {
+      "state": "automatic-active",
+      "mode": "light",
+      "requested": "sw/res/twopages_a.png",
+      "sha256": "fb4ff3c52f38301094eefffd889ce272f48881a26f6dd6fb4586944e845775b3",
+      "asset": "qml/assets/classic/colibre/light/view-layout-twopages_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/twopages_a.png"
+    },
+    {
+      "state": "book",
+      "mode": "light",
+      "requested": "sw/res/doublepage.png",
+      "sha256": "344fbb97b502f5a3bab531dbad2e4557fcd7b02458844d69f69e1539cafc9a1d",
+      "asset": "qml/assets/classic/colibre/light/view-layout-doublepage.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/doublepage.png"
+    },
+    {
+      "state": "book-active",
+      "mode": "light",
+      "requested": "sw/res/doublepage_a.png",
+      "sha256": "9fdc01489f55048aa9cc1bf0a315e20a71086f51df09af64c05903d6a52b7f9d",
+      "asset": "qml/assets/classic/colibre/light/view-layout-doublepage_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sw/res/doublepage_a.png"
+    },
+    {
+      "state": "single",
+      "mode": "dark",
+      "requested": "sw/res/emptypage.png",
+      "sha256": "1d64054c9a9dc8fc2a4fd147f1d1a0f0371841044d3f327380e44f225cda64d7",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-emptypage.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/emptypage.png"
+    },
+    {
+      "state": "single-active",
+      "mode": "dark",
+      "requested": "sw/res/emptypage_a.png",
+      "sha256": "6b5f9b33c6d44fc50ebbfbe0683a2bcec54c8ef8727e8485824c7f1dde1c6312",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-emptypage_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/emptypage_a.png"
+    },
+    {
+      "state": "automatic",
+      "mode": "dark",
+      "requested": "sw/res/twopages.png",
+      "sha256": "bcd99800a64d4c8894e3608356aa359b071d0c3d383218f59867747394456b9b",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-twopages.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/twopages.png"
+    },
+    {
+      "state": "automatic-active",
+      "mode": "dark",
+      "requested": "sw/res/twopages_a.png",
+      "sha256": "a9ffdd8e18b8ab14f828572784bf921dd8518cc293a99b6fada94a550e1736ca",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-twopages_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/twopages_a.png"
+    },
+    {
+      "state": "book",
+      "mode": "dark",
+      "requested": "sw/res/doublepage.png",
+      "sha256": "323929bc257df1b7919f76351e402e3d93e66fae88a6267888fac7c004e29e56",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-doublepage.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/doublepage.png"
+    },
+    {
+      "state": "book-active",
+      "mode": "dark",
+      "requested": "sw/res/doublepage_a.png",
+      "sha256": "e64d2d738a5923cd7ee59269524338066a89412e1c1c490315050d2202fc602d",
+      "asset": "qml/assets/classic/colibre/dark/view-layout-doublepage_a.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sw/res/doublepage_a.png"
+    }
+  ]
+}

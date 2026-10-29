@@ -400,6 +400,7 @@ QString DocumentSession::localizedSectionRemovalError(
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
+  m_viewLayoutState = new ViewLayoutSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
@@ -1359,6 +1360,19 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit formattingMarksFinished(epoch, ticket, target,
                                  m_formattingMarksError);
   });
+  connect(m_viewLayoutState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_viewLayoutState->ticket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_viewLayoutState->ticket;
+    const auto mode = m_viewLayoutState->target;
+    const auto problem = tr(
+        "Page view layout update timed out; reopen before retrying");
+    m_viewLayoutState->finish({}, problem, true);
+    m_error = problem;
+    emit changed();
+    emit viewLayoutFinished(epoch, ticket, mode, false, problem);
+  });
   m_spellcheckDeadline = new QTimer(this);
   m_spellcheckDeadline->setSingleShot(true);
   connect(m_spellcheckDeadline, &QTimer::timeout, this, [this] {
@@ -1431,6 +1445,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_openMs = ms;
             m_readyMs = m_openClock.nsecsElapsed() / 1e6;
             m_version = version;
+            // The pinned Writer 25.8 SwViewOption default is Automatic.
+            // Subsequent user changes are confirmed by the typed transaction.
+            m_viewLayoutState->establishDefault();
             emit changed();
             emit invalidated();
           });
@@ -1442,6 +1459,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 copyPending() || m_copyOutputStateUnknown;
             m_error = error;
             m_ready = false;
+            const auto viewLayoutTicket = m_viewLayoutState->ticket;
+            const auto viewLayoutTarget = m_viewLayoutState->target;
+            m_viewLayoutState->failDisconnected(error);
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
@@ -2076,6 +2096,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (formattingMarksTicket)
               emit formattingMarksFinished(epoch, formattingMarksTicket,
                                            formattingMarksTarget, error);
+            if (viewLayoutTicket)
+              emit viewLayoutFinished(epoch, viewLayoutTicket,
+                                      viewLayoutTarget, false, error);
             if (spellcheckTicket)
               emit spellcheckFinished(epoch, spellcheckTicket,
                                       spellcheckTarget, error);
@@ -4812,6 +4835,65 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit formattingMarksFinished(epoch, ticket, visible, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::viewLayoutResult, this,
+          [this](quint64 epoch, quint64 ticket, const QString &mode,
+                 const QSize &documentSize, const QString &error) {
+            if (epoch != m_epoch ||
+                !m_viewLayoutState->matches(ticket, mode))
+              return;
+            const auto localize = [this](const QString &message) {
+              if (message.isEmpty())
+                return QString();
+              if (message == QStringLiteral(
+                      "The document changed before the page view layout was applied"))
+                return tr("The document changed before the page view layout was applied");
+              if (message == QStringLiteral(
+                      "Page view layout requires the current Writer view"))
+                return tr("Page view layout requires the current Writer view");
+              if (message == QStringLiteral(
+                      "Page view layout requires observable document history"))
+                return tr("Page view layout requires observable document history");
+              if (message == QStringLiteral(
+                      "Page view layout mode is unavailable"))
+                return tr("Page view layout mode is unavailable");
+              if (message == QStringLiteral(
+                      "LibreOffice returned a malformed page view layout receipt"))
+                return tr("LibreOffice returned a malformed page view layout receipt");
+              if (message == QStringLiteral(
+                      "Page view layout changed history or lost its native confirmation"))
+                return tr("Page view layout changed history or lost its native confirmation");
+              if (message == QStringLiteral(
+                      "LibreOffice did not expose the requested page view geometry"))
+                return tr("LibreOffice did not expose the requested page view geometry");
+              if (message == QStringLiteral(
+                      "Page view layout update timed out; reopen before retrying"))
+                return tr("Page view layout update timed out; reopen before retrying");
+              return message;
+            };
+            const bool validSize = documentSize.width() > 0 &&
+                documentSize.height() > 0 &&
+                documentSize.width() <= 1000000000 &&
+                documentSize.height() <= 1000000000;
+            const bool valid = error.size() <= 4096 &&
+                ((!error.isEmpty() && documentSize.isEmpty()) ||
+                 (error.isEmpty() && validSize && m_ready));
+            const auto problem = valid ? localize(error)
+                : tr("Malformed page view layout result");
+            const bool quarantine = !valid ||
+                error.contains("timed out", Qt::CaseInsensitive) ||
+                error.contains("malformed", Qt::CaseInsensitive) ||
+                error.contains("lost its native confirmation",
+                               Qt::CaseInsensitive);
+            m_viewLayoutState->finish(mode, problem, quarantine);
+            if (problem.isEmpty()) {
+              m_size = documentSize;
+              invalidate();
+            }
+            m_error = problem;
+            emit changed();
+            emit viewLayoutFinished(epoch, ticket, mode,
+                                    problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::spellOnlineResult, this,
           [this](quint64 epoch, quint64 ticket, bool enabled,
                  const QString &error) {
@@ -5779,6 +5861,7 @@ void DocumentSession::resetDocument() {
   m_pendingNoteIntent = m_pendingNoteContextGeneration = 0;
   m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
+  m_viewLayoutState->resetAll();
   m_sectionState->resetAll();
   m_hyperlinkState->resetAll();
   m_referenceState->resetAll();
@@ -10901,6 +10984,34 @@ bool DocumentSession::setFormattingMarksVisible(bool visible,
   m_formattingMarksDeadline->start(15000);
   QMetaObject::invokeMethod(m_engine, [this, visible, epoch, ticket] {
     m_engine->setFormattingMarks(visible, epoch, ticket);
+  });
+  return true;
+}
+bool DocumentSession::setViewLayoutMode(const QString &mode,
+                                        quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_viewLayoutState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !viewLayoutAvailable())
+    return reject(tr("Page view layout requires the current Writer view"));
+  if (mode != QStringLiteral("single") &&
+      mode != QStringLiteral("automatic") &&
+      mode != QStringLiteral("book"))
+    return reject(tr("Page view layout mode is unavailable"));
+  if (mode == m_viewLayoutState->mode) {
+    m_viewLayoutState->error.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = m_viewLayoutState->begin(mode);
+  emit changed();
+  m_viewLayoutState->deadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, mode, epoch, ticket] {
+    m_engine->setViewLayout(mode, epoch, ticket);
   });
   return true;
 }

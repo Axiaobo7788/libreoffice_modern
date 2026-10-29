@@ -2330,6 +2330,22 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>设置当前选区的语言</translation>
     </message>
     <message>
+        <source>Page view layout</source>
+        <translation>页面视图布局</translation>
+    </message>
+    <message>
+        <source>Single-page view</source>
+        <translation>单页视图</translation>
+    </message>
+    <message>
+        <source>Multiple-page view</source>
+        <translation>多页视图</translation>
+    </message>
+    <message>
+        <source>Book view</source>
+        <translation>书本视图</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="150"/>
         <source>Fit</source>
         <translation>适合</translation>
@@ -5716,6 +5732,42 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="6798"/>
         <source>Use the typed caption API; raw native dialog access is unavailable</source>
         <translation>请使用类型化题注 API；无法直接访问原生对话框</translation>
+    </message>
+    <message>
+        <source>Page view layout update timed out; reopen before retrying</source>
+        <translation>页面视图布局更新超时；请重新打开文档后重试</translation>
+    </message>
+    <message>
+        <source>The document changed before the page view layout was applied</source>
+        <translation>应用页面视图布局前文档已发生变化</translation>
+    </message>
+    <message>
+        <source>Page view layout requires the current Writer view</source>
+        <translation>页面视图布局需要当前 Writer 视图</translation>
+    </message>
+    <message>
+        <source>Page view layout requires observable document history</source>
+        <translation>页面视图布局需要可观察的文档历史</translation>
+    </message>
+    <message>
+        <source>Page view layout mode is unavailable</source>
+        <translation>页面视图布局模式不可用</translation>
+    </message>
+    <message>
+        <source>LibreOffice returned a malformed page view layout receipt</source>
+        <translation>LibreOffice 返回了格式无效的页面视图布局回执</translation>
+    </message>
+    <message>
+        <source>Page view layout changed history or lost its native confirmation</source>
+        <translation>页面视图布局更改了历史记录或丢失了原生确认</translation>
+    </message>
+    <message>
+        <source>LibreOffice did not expose the requested page view geometry</source>
+        <translation>LibreOffice 未提供所请求页面视图的几何信息</translation>
+    </message>
+    <message>
+        <source>Malformed page view layout result</source>
+        <translation>页面视图布局结果格式无效</translation>
     </message>
 </context>
 <context>

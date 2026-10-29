@@ -404,6 +404,114 @@ private slots:
     QCOMPARE(lm::physicalPageForCaret(raw,2,caret),2);
     QCOMPARE(lm::physicalPageForCaret(raw,2,QRectF(0,0,0,4)),0);
   }
+  void writerViewLayoutWorkflow() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->viewLayoutKnown(), 10000);
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("automatic"));
+    QVERIFY(session->viewLayoutAvailable());
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto automaticSize = session->documentSize();
+    QVERIFY(automaticSize.width() > 0 && automaticSize.height() > 0);
+    session->m_findTicket = 99;
+    QVERIFY(!session->viewLayoutAvailable());
+    QVERIFY(!session->setViewLayoutMode(QStringLiteral("book"), epoch));
+    session->m_findTicket = 0;
+    QVERIFY(session->viewLayoutAvailable());
+
+    QVERIFY(!session->setViewLayoutMode(QStringLiteral("book"), epoch - 1));
+    QVERIFY(session->viewLayoutError().contains(QStringLiteral("current")));
+    QVERIFY(!session->setViewLayoutMode(QStringLiteral("multiple"), epoch));
+    QVERIFY(session->viewLayoutError().contains(QStringLiteral("unavailable")));
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::viewLayoutFinished);
+#ifdef Q_OS_UNIX
+    // Hold the owned helper so stale and foreign receipts are proven unable
+    // to release the pending transaction before Core responds.
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+#endif
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("book"), epoch));
+    QVERIFY(session->viewLayoutPending());
+    const auto ticket = session->m_viewLayoutState->ticket;
+    QVERIFY(ticket > 0);
+    emit session->m_engine->viewLayoutResult(
+        epoch - 1, ticket, QStringLiteral("book"), QSize(25048, 80904), {});
+    emit session->m_engine->viewLayoutResult(
+        epoch, ticket + 1, QStringLiteral("book"), QSize(25048, 80904), {});
+    emit session->m_engine->viewLayoutResult(
+        epoch, ticket, QStringLiteral("single"), QSize(12808, 129276), {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->viewLayoutPending());
+#ifdef Q_OS_UNIX
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY(finished.last().at(3).toBool());
+    QVERIFY(finished.last().at(4).toString().isEmpty());
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("book"));
+    QVERIFY(session->documentSize().width() > automaticSize.width());
+    QVERIFY(session->documentSize().height() < automaticSize.height());
+    QVERIFY(!session->dirty() && session->viewLayoutAvailable());
+
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("single"), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 15000);
+    QVERIFY(finished.last().at(3).toBool());
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("single"));
+    QCOMPARE(session->documentSize(), automaticSize);
+    QVERIFY(!session->dirty());
+
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("automatic"), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 15000);
+    QVERIFY(finished.last().at(3).toBool());
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("automatic"));
+    QCOMPARE(session->documentSize(), automaticSize);
+    QVERIFY(!session->dirty());
+
+    const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath("readonly formatting.odt");
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(session->viewLayoutAvailable());
+    QSignalSpy readonlyFinished(session.get(),
+                                &lm::DocumentSession::viewLayoutFinished);
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("book"),
+                                       session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(readonlyFinished.size(), 1, 15000);
+    QVERIFY(readonlyFinished.last().at(3).toBool());
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("book"));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    // Killing a stopped owned helper while a request is in flight must fail
+    // closed, clear pending state and permit a clean reopen.
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    const auto recoveryUrl = session->documentUrl();
+    const auto recoveryEpoch = session->documentEpoch();
+    const auto recoveryPid = session->engineProcessId();
+    QVERIFY(recoveryPid > 0 && ::kill(recoveryPid, SIGSTOP) == 0);
+    QSignalSpy disconnected(session.get(),
+                            &lm::DocumentSession::viewLayoutFinished);
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("book"),
+                                       recoveryEpoch));
+    QVERIFY(::kill(recoveryPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(disconnected.size(), 1, 10000);
+    QVERIFY(!disconnected.last().at(3).toBool());
+    QVERIFY(!disconnected.last().at(4).toString().isEmpty());
+    QVERIFY(!session->viewLayoutPending() && !session->viewLayoutKnown());
+    QVERIFY(!session->dirty());
+    session->open(recoveryUrl, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->viewLayoutKnown() && session->viewLayoutAvailable());
+    QCOMPARE(session->viewLayoutMode(), QStringLiteral("automatic"));
+    QVERIFY(!session->dirty());
+#endif
+  }
   void physicalPageMalformedReceipt() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));barrier();QTRY_VERIFY(session->pageNavigationAvailable());
 #ifdef Q_OS_UNIX

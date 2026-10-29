@@ -8,6 +8,7 @@
 #include "writer/references/ReferenceSessionState.h"
 #include "writer/proofreading/ThesaurusSessionState.h"
 #include "writer/ruler/HorizontalRulerState.h"
+#include "writer/view/ViewLayoutSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -204,6 +205,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool formattingMarksAvailable READ formattingMarksAvailable NOTIFY changed)
   Q_PROPERTY(bool formattingMarksPending READ formattingMarksPending NOTIFY changed)
   Q_PROPERTY(QString formattingMarksError READ formattingMarksError NOTIFY changed)
+  Q_PROPERTY(bool viewLayoutKnown READ viewLayoutKnown NOTIFY changed)
+  Q_PROPERTY(QString viewLayoutMode READ viewLayoutMode NOTIFY changed)
+  Q_PROPERTY(bool viewLayoutAvailable READ viewLayoutAvailable NOTIFY changed)
+  Q_PROPERTY(bool viewLayoutPending READ viewLayoutPending NOTIFY changed)
+  Q_PROPERTY(QString viewLayoutError READ viewLayoutError NOTIFY changed)
   Q_PROPERTY(bool spellcheckDictionaryAvailable READ spellcheckDictionaryAvailable NOTIFY changed)
   Q_PROPERTY(bool spellcheckKnown READ spellcheckKnown NOTIFY changed)
   Q_PROPERTY(bool spellcheckEnabled READ spellcheckEnabled NOTIFY changed)
@@ -755,6 +761,8 @@ public:
                                             quint64 expectedEpoch);
   Q_INVOKABLE bool setFormattingMarksVisible(bool visible,
                                              quint64 expectedEpoch);
+  Q_INVOKABLE bool setViewLayoutMode(const QString &mode,
+                                     quint64 expectedEpoch);
   Q_INVOKABLE bool setSpellcheckEnabled(bool enabled,
                                         quint64 expectedEpoch);
   Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
@@ -1024,6 +1032,22 @@ public:
         !redlineNavigationPending() && !exclusiveDocumentOperationPending();
   }
   QString formattingMarksError() const { return m_formattingMarksError; }
+  bool viewLayoutKnown() const {
+    return m_ready && m_viewLayoutState->known;
+  }
+  QString viewLayoutMode() const {
+    return viewLayoutKnown() ? m_viewLayoutState->mode : QString();
+  }
+  bool viewLayoutPending() const { return m_viewLayoutState->ticket != 0; }
+  bool viewLayoutAvailable() const {
+    return m_ready && !m_recoveryRequired && m_viewLayoutState->known &&
+        !m_viewLayoutState->blocked && !viewLayoutPending() &&
+        !savePending() && !exportPending() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending();
+  }
+  QString viewLayoutError() const { return m_viewLayoutState->error; }
   bool spellcheckDictionaryAvailable() const {
     return m_ready && m_spellcheckDictionaryAvailable;
   }
@@ -1416,6 +1440,8 @@ signals:
                                         bool visible, QString error);
   void formattingMarksFinished(quint64 epoch, quint64 ticket, bool visible,
                                QString error);
+  void viewLayoutFinished(quint64 epoch, quint64 ticket, QString mode,
+                          bool applied, QString error);
   void spellcheckFinished(quint64 epoch, quint64 ticket, bool enabled,
                           QString error);
   void formatPaintbrushStateFinished(quint64 epoch, quint64 ticket,
@@ -1630,6 +1656,7 @@ private:
   QTimer *m_commentNavigationDeadline = nullptr;
   QString m_selectedCommentId;
   BookmarkSessionState *m_bookmarkState = nullptr;
+  ViewLayoutSessionState *m_viewLayoutState = nullptr;
   quint64 m_pendingCommentDeletionIntent = 0;
   quint64 m_pendingCommentDeletionGeneration = 0;
   QString m_pendingCommentDeletionId;

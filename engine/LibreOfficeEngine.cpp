@@ -1631,6 +1631,20 @@ void LibreOfficeEngine::setFormattingMarks(bool visible, quint64 epoch,
   send(Message::SetFormattingMarks,
        {{"visible", visible}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setViewLayout(const QString &mode, quint64 epoch,
+                                      quint64 ticket) {
+  if (epoch != m_epoch || !ticket ||
+      (mode != QStringLiteral("single") &&
+       mode != QStringLiteral("automatic") &&
+       mode != QStringLiteral("book"))) {
+    emit viewLayoutResult(
+        epoch, ticket, mode, {},
+        "The document changed before the page view layout was applied");
+    return;
+  }
+  send(Message::SetViewLayout,
+       {{"mode", mode}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::setSpellOnline(bool enabled, quint64 epoch,
                                        quint64 ticket) {
   if (epoch != m_epoch) {
@@ -2470,6 +2484,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit formattingMarksResult(epoch, p.value("ticket").toULongLong(),
                                p.value("visible").toBool(),
                                p.value("error").toString());
+    break;
+  case Message::ViewLayoutResult:
+    emit viewLayoutResult(epoch, p.value("ticket").toULongLong(),
+                          p.value("mode").toString(),
+                          p.value("documentSize").toSize(),
+                          p.value("error").toString());
     break;
   case Message::SpellOnlineResult:
     emit spellOnlineResult(epoch, p.value("ticket").toULongLong(),

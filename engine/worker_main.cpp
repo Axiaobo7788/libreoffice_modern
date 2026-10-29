@@ -713,6 +713,14 @@ int main(int argc, char **argv) {
                 {"visible", visible}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::viewLayoutResult, &app,
+        [&](quint64 e, quint64 ticket, const QString &mode,
+            const QSize &documentSize, const QString &error) {
+          send(lm::Message::ViewLayoutResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"mode", mode},
+                {"documentSize", documentSize}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::spellOnlineResult, &app,
         [&](quint64 e, quint64 ticket, bool enabled, const QString &error) {
           send(lm::Message::SpellOnlineResult, e,
@@ -1334,6 +1342,11 @@ int main(int argc, char **argv) {
               case Message::SetFormattingMarks:
                 worker->setFormattingMarks(
                     data.value("visible").toBool(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetViewLayout:
+                worker->setViewLayout(
+                    data.value("mode").toString(), e,
                     data.value("ticket").toULongLong());
                 break;
               case Message::SetSpellOnline:

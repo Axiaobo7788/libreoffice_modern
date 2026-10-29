@@ -14,6 +14,10 @@ Rectangle {
     property bool modified: false
     property bool modifiedStateUnknown: false
     property bool saveEnabled: false
+    property bool viewLayoutKnown: false
+    property string viewLayoutMode: ""
+    property bool viewLayoutEnabled: false
+    property bool viewLayoutPending: false
     property bool compact: false
     property bool narrow: false
     property real zoom: 1
@@ -26,6 +30,7 @@ Rectangle {
     signal fitRequested()
     signal languageRequested(string scope, string language)
     signal saveRequested()
+    signal viewLayoutRequested(string mode)
     function clearModifiedFeedback() {
         if (!modified)
             modifiedFeedbackActive = false
@@ -147,6 +152,90 @@ Rectangle {
             Accessible.name: text
         }
         Item { visible: root.status.length === 0; Layout.fillWidth: true }
+        Item {
+            objectName: "statusViewLayout"
+            visible: !root.narrow && !root.compact
+            Layout.preferredWidth: 74
+            Layout.minimumWidth: 74
+            Layout.maximumWidth: 74
+            Layout.fillHeight: true
+            Accessible.name: qsTr("Page view layout")
+            Row {
+                anchors.centerIn: parent
+                spacing: 0
+                Repeater {
+                    model: [
+                        { mode: "single", stem: "emptypage", width: 18,
+                          imageWidth: 12, label: qsTr("Single-page view") },
+                        { mode: "automatic", stem: "twopages", width: 31,
+                          imageWidth: 25, label: qsTr("Multiple-page view") },
+                        { mode: "book", stem: "doublepage", width: 25,
+                          imageWidth: 24, label: qsTr("Book view") }
+                    ]
+                    delegate: Control {
+                        id: layoutChoice
+                        required property var modelData
+                        readonly property bool selected:
+                            root.viewLayoutKnown &&
+                            root.viewLayoutMode === modelData.mode
+                        objectName: "statusViewLayout-" + modelData.mode
+                        width: modelData.width
+                        height: root.statusControlHeight
+                        enabled: root.viewLayoutEnabled &&
+                                 !root.viewLayoutPending
+                        focusPolicy: Qt.StrongFocus
+                        activeFocusOnTab: enabled
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: selected
+                        ToolTip.visible: layoutHover.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: modelData.label
+                        background: Rectangle {
+                            color: "transparent"
+                            border.color: layoutChoice.activeFocus
+                                ? LmTheme.accent : "transparent"
+                            border.width: layoutChoice.activeFocus
+                                ? LmTheme.focusWidth : 0
+                        }
+                        contentItem: Item {
+                            Image {
+                                objectName: layoutChoice.objectName + "Icon"
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: layoutChoice.modelData.imageWidth
+                                height: 16
+                                source: Qt.resolvedUrl(
+                                    "../assets/classic/colibre/" +
+                                    (LmTheme.effectiveDark ? "dark/" : "light/") +
+                                    "view-layout-" + layoutChoice.modelData.stem +
+                                    (layoutChoice.selected ? "_a.png" : ".png"))
+                                sourceSize.width: Math.ceil(
+                                    width * Screen.devicePixelRatio)
+                                sourceSize.height: Math.ceil(
+                                    height * Screen.devicePixelRatio)
+                                fillMode: Image.PreserveAspectFit
+                            }
+                        }
+                        Keys.onPressed: function(event) {
+                            if (event.key === Qt.Key_Space ||
+                                event.key === Qt.Key_Return ||
+                                event.key === Qt.Key_Enter) {
+                                root.viewLayoutRequested(modelData.mode)
+                                event.accepted = true
+                            }
+                        }
+                        HoverHandler { id: layoutHover; enabled: layoutChoice.enabled }
+                        TapHandler {
+                            enabled: layoutChoice.enabled
+                            acceptedButtons: Qt.LeftButton
+                            onTapped: root.viewLayoutRequested(
+                                layoutChoice.modelData.mode)
+                        }
+                    }
+                }
+            }
+        }
         LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); flatWhenIdle: true; visible: root.narrow; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
         LmButton { objectName: "statusZoomOut"; text: "−"; flatWhenIdle: true; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }
         Slider {

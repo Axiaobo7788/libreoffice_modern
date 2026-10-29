@@ -8,8 +8,10 @@
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
+#include "engine/writer/view/ViewLayoutState.h"
 #include "document/writer/proofreading/ThesaurusSessionState.h"
 #include "document/writer/ruler/HorizontalRulerState.h"
+#include "document/writer/view/ViewLayoutSessionState.h"
 
 #include <QJsonArray>
 #include <QCryptographicHash>
@@ -21,6 +23,106 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void viewLayoutContract() {
+    using namespace lm;
+
+    QVERIFY(validViewLayoutMode(QStringLiteral("single")));
+    QVERIFY(validViewLayoutMode(QStringLiteral("automatic")));
+    QVERIFY(validViewLayoutMode(QStringLiteral("book")));
+    QVERIFY(!validViewLayoutMode(QStringLiteral("multiple")));
+    QVERIFY(viewLayoutArguments(QStringLiteral("multiple")).isEmpty());
+
+    const auto arguments = [](const QString &mode) {
+      return QJsonDocument::fromJson(viewLayoutArguments(mode)).object()
+          .value(QStringLiteral("ViewLayout"))
+          .toObject()
+          .value(QStringLiteral("value"))
+          .toObject();
+    };
+    const auto single = arguments(QStringLiteral("single"));
+    QCOMPARE(single.value(QStringLiteral("Columns")).toObject()
+                 .value(QStringLiteral("type")), QJsonValue("long"));
+    QCOMPARE(single.value(QStringLiteral("Columns")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(1));
+    QCOMPARE(single.value(QStringLiteral("BookMode")).toObject()
+                 .value(QStringLiteral("type")), QJsonValue("boolean"));
+    QCOMPARE(single.value(QStringLiteral("BookMode")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(false));
+    const auto automatic = arguments(QStringLiteral("automatic"));
+    QCOMPARE(automatic.value(QStringLiteral("Columns")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(0));
+    QCOMPARE(automatic.value(QStringLiteral("BookMode")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(false));
+    const auto book = arguments(QStringLiteral("book"));
+    QCOMPARE(book.value(QStringLiteral("Columns")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(2));
+    QCOMPARE(book.value(QStringLiteral("BookMode")).toObject()
+                 .value(QStringLiteral("value")), QJsonValue(true));
+
+    const auto onePage = viewLayoutPageRectangles("120,0,100,200", 1);
+    QCOMPARE(onePage.size(), 1);
+    for (const auto &mode : {QStringLiteral("single"),
+                             QStringLiteral("automatic"),
+                             QStringLiteral("book")})
+      QVERIFY(viewLayoutGeometryMatches(mode, onePage));
+
+    const auto oneColumn = viewLayoutPageRectangles(
+        "0,0,100,200;0,220,100,200;0,440,100,200", 3);
+    QCOMPARE(oneColumn.size(), 3);
+    QVERIFY(viewLayoutGeometryMatches(QStringLiteral("single"), oneColumn));
+    QVERIFY(viewLayoutGeometryMatches(QStringLiteral("automatic"), oneColumn));
+    QVERIFY(!viewLayoutGeometryMatches(QStringLiteral("book"), oneColumn));
+
+    const auto facingPages = viewLayoutPageRectangles(
+        "120,0,100,200;0,220,100,200;120,220,100,200;"
+        "0,440,100,200;120,440,100,200", 5);
+    QCOMPARE(facingPages.size(), 5);
+    QVERIFY(viewLayoutGeometryMatches(QStringLiteral("book"), facingPages));
+    QVERIFY(!viewLayoutGeometryMatches(QStringLiteral("single"), facingPages));
+    QVERIFY(!viewLayoutGeometryMatches(QStringLiteral("automatic"), facingPages));
+
+    QVERIFY(viewLayoutPageRectangles("0,0,100,200", 2).isEmpty());
+    QVERIFY(viewLayoutPageRectangles("0,0,0,200", 1).isEmpty());
+    QVERIFY(viewLayoutPageRectangles("0,0,100,200", 0).isEmpty());
+    QVERIFY(viewLayoutPageRectangles(QByteArray(1024 * 1024 + 1, 'x'), 1)
+                .isEmpty());
+    QVERIFY(!viewLayoutGeometryMatches(QStringLiteral("book"), {}));
+
+    ViewLayoutWorkerState worker(this);
+    worker.begin(7, QStringLiteral("book"), 3, 2);
+    worker.receiptObserved = true;
+    worker.receiptModified = false;
+    worker.deadline->start(10000);
+    QCOMPARE(worker.ticket, quint64(7));
+    QCOMPARE(worker.undoBefore, 3);
+    QCOMPARE(worker.redoBefore, 2);
+    worker.reset();
+    QCOMPARE(worker.ticket, quint64(0));
+    QVERIFY(worker.target.isEmpty());
+    QVERIFY(!worker.receiptObserved && !worker.receiptModified);
+    QCOMPARE(worker.undoBefore, -1);
+    QCOMPARE(worker.redoBefore, -1);
+    QVERIFY(!worker.deadline->isActive());
+
+    ViewLayoutSessionState session(this);
+    session.establishDefault();
+    QVERIFY(session.known);
+    QCOMPARE(session.mode, QStringLiteral("automatic"));
+    const auto ticket = session.begin(QStringLiteral("book"));
+    QVERIFY(session.matches(ticket, QStringLiteral("book")));
+    QVERIFY(!session.matches(ticket + 1, QStringLiteral("book")));
+    QVERIFY(!session.matches(ticket, QStringLiteral("single")));
+    session.finish(QStringLiteral("book"), {}, false);
+    QVERIFY(session.known && !session.blocked);
+    QCOMPARE(session.mode, QStringLiteral("book"));
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.known && session.blocked);
+    QVERIFY(session.mode.isEmpty());
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+    session.resetAll();
+    QVERIFY(!session.known && !session.blocked && session.error.isEmpty());
+  }
+
   void horizontalRulerStateContract() {
     using namespace lm;
     HorizontalRulerState state;

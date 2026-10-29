@@ -134,6 +134,7 @@ public:
                      quint64 epoch, quint64 intent);
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
+  void setViewLayout(const QString &mode, quint64 epoch, quint64 ticket);
   void setSpellOnline(bool enabled, quint64 epoch, quint64 ticket);
   void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
                            quint64 ticket);
@@ -465,6 +466,8 @@ signals:
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,
                              QString error);
+  void viewLayoutResult(quint64 epoch, quint64 ticket, QString mode,
+                        QSize documentSize, QString error);
   void spellOnlineResult(quint64 epoch, quint64 ticket, bool enabled,
                          QString error);
   void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,

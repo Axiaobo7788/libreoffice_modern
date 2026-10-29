@@ -2076,11 +2076,61 @@ private slots:
     auto *statusBar = window->findChild<QQuickItem *>("statusBar");
     auto *modified = window->findChild<QQuickItem *>("statusBarModifiedStatus");
     auto *modifiedIcon = window->findChild<QQuickItem *>("statusBarModifiedIcon");
+    auto *viewLayout = findItem("statusViewLayout");
+    auto *singleView = findItem("statusViewLayout-single");
+    auto *automaticView = findItem("statusViewLayout-automatic");
+    auto *bookView = findItem("statusViewLayout-book");
+    auto *document = window->findChild<QQuickItem *>("documentView");
     QVERIFY(page && page->isVisible() && detail && detail->isVisible() &&
             pageStyle && pageStyle->isVisible() && statusBar && modified &&
-            modifiedIcon);
+            modifiedIcon && document);
+    QVERIFY2(viewLayout, "status view-layout slot is missing");
+    QVERIFY2(singleView, "single-page status control is missing");
+    QVERIFY2(automaticView, "automatic status control is missing");
+    QVERIFY2(bookView, "book status control is missing");
     QVERIFY(modified->isVisible() && modified->isEnabled());
     QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
+    QVERIFY(viewLayout->isVisible());
+    QCOMPARE(qRound(viewLayout->width()), 74);
+    QCOMPARE(qRound(singleView->width()), 18);
+    QCOMPARE(qRound(automaticView->width()), 31);
+    QCOMPARE(qRound(bookView->width()), 25);
+    QTRY_VERIFY(session->viewLayoutKnown() &&
+                session->viewLayoutAvailable());
+    QCOMPARE(session->viewLayoutMode(), QString("automatic"));
+    auto *singleAccessible = QAccessible::queryAccessibleInterface(singleView);
+    auto *automaticAccessible =
+        QAccessible::queryAccessibleInterface(automaticView);
+    auto *bookAccessible = QAccessible::queryAccessibleInterface(bookView);
+    QVERIFY(singleAccessible && automaticAccessible && bookAccessible);
+    QCOMPARE(singleAccessible->text(QAccessible::Name),
+             QString("Single-page view"));
+    QCOMPARE(automaticAccessible->text(QAccessible::Name),
+             QString("Multiple-page view"));
+    QCOMPARE(bookAccessible->text(QAccessible::Name), QString("Book view"));
+    QVERIFY(!singleAccessible->state().checked);
+    QVERIFY(automaticAccessible->state().checked);
+    QVERIFY(!bookAccessible->state().checked);
+
+    pressRenderedButton(bookView);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("book"),
+                              15000);
+    QTRY_VERIFY(bookAccessible->state().checked);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-status-view-layout-book");
+    singleView->forceActiveFocus();
+    QTRY_VERIFY(singleView->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("single"),
+                              15000);
+    QTRY_VERIFY(singleAccessible->state().checked);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    pressRenderedButton(automaticView);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("automatic"),
+                              15000);
+    QTRY_VERIFY(automaticAccessible->state().checked);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(document->hasActiveFocus());
     QCOMPARE(statusBar->property("modifiedIconState").toString(),
              QString("no"));
     QVERIFY(modifiedIcon->property("source").toUrl().path().endsWith(
@@ -2138,8 +2188,6 @@ private slots:
     QTRY_COMPARE(modifiedAccessible->text(QAccessible::Name),
                  QString("Document not modified"));
 
-    auto *document = window->findChild<QQuickItem *>("documentView");
-    QVERIFY(document);
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
     QTRY_VERIFY_WITH_TIMEOUT(
@@ -2193,10 +2241,18 @@ private slots:
     QCOMPARE(statusBar->property("modifiedIconState").toString(),
              QString("no"));
     QVERIFY(!commands->get("file.save")->enabled);
+    QTRY_VERIFY(session->viewLayoutAvailable());
+    // The translated Repeater model legitimately recreates its delegates.
+    // Reacquire the visual item after the en/zh_CN/en round trip rather than
+    // retaining a stale QQuickItem pointer across that QML lifecycle.
+    bookView = findItem("statusViewLayout-book");
+    QVERIFY(bookView);
+    QVERIFY(bookView->isEnabled());
     capture("classic-status-bar-page-style-readonly");
 
     window->resize(800, 800);
     QTRY_VERIFY(!pageStyle->isVisible());
+    QTRY_VERIFY(!viewLayout->isVisible());
     auto *zoomValue = findItem("statusZoomValue");
     QVERIFY(zoomValue && zoomValue->isVisible());
     const auto tabletBounds = zoomValue->mapRectToItem(

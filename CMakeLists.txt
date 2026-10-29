@@ -13,8 +13,8 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network 
 set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
- engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
- document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/indexes/IndexEntrySessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/writer/proofreading/ThesaurusSessionState.cpp document/ModernDocumentView.cpp
+ engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/writer/view/ViewLayoutState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp
+ document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/indexes/IndexEntrySessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/writer/proofreading/ThesaurusSessionState.cpp document/writer/view/ViewLayoutSessionState.cpp document/ModernDocumentView.cpp
  document/writer/ruler/HorizontalRulerState.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp
@@ -33,7 +33,9 @@ foreach(qml IN LISTS LM_QML)
 endforeach()
 set_source_files_properties(qml/components/LmTheme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(libreoffice-modern URI LibreOfficeModern VERSION 1.0 QML_FILES ${LM_QML})
-file(GLOB LM_CLASSIC_ICONS CONFIGURE_DEPENDS qml/assets/classic/colibre/light/*.svg qml/assets/classic/colibre/dark/*.svg)
+file(GLOB LM_CLASSIC_ICONS CONFIGURE_DEPENDS
+ qml/assets/classic/colibre/light/*.svg qml/assets/classic/colibre/dark/*.svg
+ qml/assets/classic/colibre/light/*.png qml/assets/classic/colibre/dark/*.png)
 qt_add_resources(libreoffice-modern classic_icons PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES ${LM_CLASSIC_ICONS})
 include(CTest)
 if(BUILD_TESTING)
@@ -296,7 +298,7 @@ qt_add_translations(
 
 qt_add_resources(libreoffice-modern component_directory PREFIX "/qt/qml/LibreOfficeModern" BASE qml FILES qml/components/qmldir)
 
-qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
+qt_add_executable(lm-lok-worker engine/worker_main.cpp engine/LibreOfficeWorker.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/writer/view/ViewLayoutState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp)
 target_include_directories(lm-lok-worker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LOK_INCLUDE_DIR})
 target_compile_definitions(lm-lok-worker PRIVATE LOK_USE_UNSTABLE_API)
 target_link_libraries(lm-lok-worker PRIVATE Qt6::Gui Qt6::Network ${CMAKE_DL_LIBS})

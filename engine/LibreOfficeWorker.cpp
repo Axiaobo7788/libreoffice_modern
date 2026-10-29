@@ -3,6 +3,7 @@
 #include "BookmarkActions.h"
 #include "SectionActions.h"
 #include "writer/bookmarks/BookmarkWorkerState.h"
+#include "writer/view/ViewLayoutState.h"
 #include "writer/sections/SectionWorkerState.h"
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
@@ -469,6 +470,7 @@ LibreOfficeWorker::LibreOfficeWorker(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {
   m_bookmarkState = new BookmarkWorkerState(this);
+  m_viewLayoutState = new ViewLayoutWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
@@ -490,6 +492,10 @@ LibreOfficeWorker::LibreOfficeWorker(
     cancelThesaurusDialog();
     finishThesaurusDialog(
         "Thesaurus timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  connect(m_viewLayoutState->deadline, &QTimer::timeout, this, [this] {
+    finishViewLayout(
+        "Page view layout update timed out; reopen before retrying");
   });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
@@ -3250,6 +3256,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     const auto command = result.value("commandName").toString();
+    if (c->engine->m_viewLayoutState->ticket &&
+        command == QStringLiteral(".uno:ViewLayout")) {
+      const auto success = result.value("success");
+      const auto modified = result.value("wasModified");
+      if (!success.isBool() || !modified.isBool()) {
+        c->engine->finishViewLayout(
+            "LibreOffice returned a malformed page view layout receipt");
+      } else {
+        // Core 25.8 reports success=false for this view-only dispatch even
+        // when geometry changes. Receipt shape, wasModified=false, native
+        // geometry and unchanged history form the bounded confirmation.
+        c->engine->m_viewLayoutState->receiptObserved = true;
+        c->engine->m_viewLayoutState->receiptModified = modified.toBool();
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             ticket = c->engine->m_viewLayoutState->ticket] {
+              worker->enqueue([worker, epoch, ticket] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_viewLayoutState->ticket == ticket)
+                  worker->finishViewLayout();
+              });
+            });
+      }
+    }
     // Core can publish the COMMENT notification before an Undo/Redo has made
     // its final getPostIts() snapshot observable. The command receipt is the
     // authoritative trailing boundary; retain a second refresh when an early
@@ -4314,6 +4345,7 @@ void LibreOfficeWorker::close() {
   m_formattingMarksKnown = false;
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
+  m_viewLayoutState->reset();
   m_spellOnlineDeadline->stop();
   m_spellOnlineTicket = 0;
   m_spellOnlineKnown = false;
@@ -5024,7 +5056,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_formulaObjectIntent || m_referenceState->intent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
-      m_spellOnlineTicket ||
+      m_viewLayoutState->ticket || m_spellOnlineTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
@@ -8061,6 +8093,71 @@ void LibreOfficeWorker::finishFormattingMarks(const QString &failure) {
   m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   emit formattingMarksResult(epoch, ticket, target, error);
+}
+void LibreOfficeWorker::setViewLayout(const QString &mode, quint64 epoch,
+                                      quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit viewLayoutResult(epoch, ticket, mode, {}, error);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !ticket ||
+      !validViewLayoutMode(mode) || m_viewLayoutState->ticket ||
+      bookmarkNavigationConflictPending() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getPartPageRectangles)) {
+    reject("Page view layout requires the current Writer view");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Page view layout requires observable document history");
+    return;
+  }
+  const auto arguments = viewLayoutArguments(mode);
+  if (arguments.isEmpty()) {
+    reject("Page view layout mode is unavailable");
+    return;
+  }
+  m_viewLayoutState->begin(ticket, mode, undoBefore, redoBefore);
+  m_viewLayoutState->deadline->start(10000);
+  document->pClass->postUnoCommand(document, ".uno:ViewLayout",
+                                   arguments.constData(), true);
+}
+void LibreOfficeWorker::finishViewLayout(const QString &failure) {
+  if (!m_viewLayoutState->ticket)
+    return;
+  auto *document = m_document.get();
+  const auto epoch = m_epoch;
+  const auto ticket = m_viewLayoutState->ticket;
+  const auto mode = m_viewLayoutState->target;
+  QSize documentSize;
+  QString error = failure;
+  if (error.isEmpty()) {
+    if (!document || !m_viewLayoutState->receiptObserved ||
+        m_viewLayoutState->receiptModified ||
+        historyCount(false) != m_viewLayoutState->undoBefore ||
+        historyCount(true) != m_viewLayoutState->redoBefore) {
+      error =
+          "Page view layout changed history or lost its native confirmation";
+    } else {
+      const int count = document->pClass->getParts(document);
+      char *raw = document->pClass->getPartPageRectangles(document);
+      const auto pages = viewLayoutPageRectangles(
+          QByteArray(raw ? raw : ""), count);
+      free(raw);
+      long width = 0, height = 0;
+      document->pClass->getDocumentSize(document, &width, &height);
+      if (width <= 0 || height <= 0 || width > 1000000000L ||
+          height > 1000000000L ||
+          !viewLayoutGeometryMatches(mode, pages)) {
+        error = "LibreOffice did not expose the requested page view geometry";
+      } else {
+        documentSize = QSize(int(width), int(height));
+      }
+    }
+  }
+  m_viewLayoutState->reset();
+  emit viewLayoutResult(epoch, ticket, mode, documentSize, error);
 }
 void LibreOfficeWorker::setSpellOnline(bool enabled, quint64 epoch,
                                        quint64 ticket) {

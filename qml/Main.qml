@@ -1518,6 +1518,10 @@ LmApplicationWindow {
             languageStatus: documentSession.ready ? documentSession.languageStatus : ""
             languageEnabled: documentSession.languageSelectionAvailable
             languagePending: documentSession.languageSelectionPending
+            viewLayoutKnown: documentSession.viewLayoutKnown
+            viewLayoutMode: documentSession.viewLayoutMode
+            viewLayoutEnabled: documentSession.viewLayoutAvailable
+            viewLayoutPending: documentSession.viewLayoutPending
             onLanguageRequested: function(scope, language) {
                 documentSession.setLanguage(scope, language,
                     documentSession.documentEpoch,
@@ -1528,6 +1532,13 @@ LmApplicationWindow {
             onSaveRequested: {
                 commandRegistry.trigger("file.save")
                 if (documentSession.ready && !root.designMode && !root.scaleMode)
+                    document.forceActiveFocus()
+            }
+            onViewLayoutRequested: function(mode) {
+                documentSession.setViewLayoutMode(
+                    mode, documentSession.documentEpoch)
+                if (documentSession.ready && !root.designMode &&
+                        !root.scaleMode)
                     document.forceActiveFocus()
             }
             onZoomRequested: function(value) { document.zoom = value }
