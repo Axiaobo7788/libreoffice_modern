@@ -10975,6 +10975,12 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTest::keyClick(window, Qt::Key_Space);
     QVERIFY(!currentPicker());
+    // A disabled menu entry deliberately keeps the Classic popup open. Close
+    // it through the real keyboard path so the next workflow does not spend
+    // its first toolbar click merely dismissing this test's popup.
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!entry || !entry->isVisible());
+    QTRY_VERIFY(insertMenu->hasActiveFocus());
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(readonly), readonlyBytes);
     capture("classic-document-insertion-readonly");
