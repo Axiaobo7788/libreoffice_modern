@@ -1351,8 +1351,10 @@ New HIGH CTest17/17 (795.76s), ImageWrap10, Foundation18 and Writer13 pass. Fres
 software DPR1/2 each55/408PNG/zeroQMLwarnings; four real UI rows cover mouse/Return/Space/palette,
 actual image canvas, history/save/reopen, focus/Accessible and390 MD3 Touch Dark HC readonly.
 Six native API modes plus immediate-save-before-ack independently validate ODT wrap, anchor,
-geometry, original body/links and PNG bytes/pixels. Void false remains an unconfirmed visible warning
-with unsaved protection, not evidence of failure or unchanged state.
+geometry, original body/links and PNG bytes/pixels. Source `5dcf271` closes the later-observed false-negative
+feedback: the helper now treats exact native Undo history `+1` as the bounded mutation result and unchanged
+history plus the same graphic identity as a confirmed no-op. Writer's `SfxVoidItem success=false` no longer
+creates a visible warning by itself; malformed, timed-out or ambiguous results still retain unsaved protection.
 [Six representative actual UI images](https://github.com/Axiaobo7788/libreoffice_modern/blob/ui-previews/648290acb6a70def9abbbc40ca3c189b6f119644/manifest.json).
 
 Original wrong offscreen delegate click and disabled Strikethrough palette selection failures survive;
@@ -3517,7 +3519,8 @@ Redo/重开保留，正文、anchor、embedded PNG bytes/pixels 不变。targete
 
 早期错点图片本体导致移动的 run `20261023-113225-d494a56e39` 继续保留，后续 PASS 不抹除
 这份发现性负证据。本 v1 不等于 crop、rotation、aspect-lock、keyboard resize、multi-selection、
-linked/protected image 或完整 image management；图片 Wrap false-negative warning 仍为 P2 / DEFERRED。
+linked/protected image 或完整 image management；图片 Wrap false-negative warning 已由 source `5dcf271`
+以 native history result、exact DPR1/DPR2 production QML 与独立 ODF/history workflow 闭合。
 
 ### Production menu visible / accessible identity（2026-10-27）
 

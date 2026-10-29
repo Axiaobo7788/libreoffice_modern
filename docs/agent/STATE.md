@@ -17,13 +17,41 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `32415a7fc0272c2611ffce4fb6c5dafb932a341c` |
+| origin/main | `fcc789ea9bdb4dc805df077720864e6aaf8649ec` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 `origin/main` 是活动引用，恢复时必须 fetch 后读取，不能把本文件中的旧 SHA 当远端事实。
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
+
+## 最新产品 checkpoint — Image Wrap native completion
+
+最新验证应用 source：`5dcf271c7ed21e59ec33ef70b171b612590c0ead`。首次 Human-like
+black-box journey 已经证明 Wrap Before 实际修改文档，但 Writer 的 `SfxVoidItem`
+receipt `success=false` 会让 production UI 误报“completion was not confirmed”。现在 helper 在发送
+六种无参图片环绕命令前记录 native Undo/Redo history 和 graphic identity，并通过 typed
+`ImageWrapResult` 返回当前 epoch/intent：Undo count `+1` 且 Redo 为零才确认真实修改；history
+不变且 graphic identity 不变则确认已是目标模式的 no-op。malformed、timeout、stale/
+late/duplicate、helper disconnect 或其它模糊结果仍 fail closed，不静默清除未保存保护。
+
+exact-source `image-wrap` **2/2 PASS**（真实 runtime 流程 90.17 s）；DPR1 / DPR2
+production QML 各 **6/6 PASS**、各 20 张 capture、`qmlWarnings=[]`，确认 applied/no-op 均不再出现
+假警告；Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的完整
+registered gate 为 **34/35 suites PASS**（34 绿，1933.49 s）；Design Lab **202/203 PASS**，
+唯一失败是未改动且已登记的 Qt Quick Save As post-Ready `selectedFile -> profile.odt`。
+后续 private-KWin 黑盒 production journey `20261030-055845-aba7ff980e` 又从可见 Image
+入口、系统文件对话框、Format 滚动菜单、Wrap Before、Anchor to Paragraph 一直走到 Save；
+10 张实际 production PNG 无假警告，独立 ODF oracle 为 `style:wrap="left"` 且含一个 embedded PNG。
+首次漏传 `LM_LO_RUNTIME` 导致文档 ready 前失败的负证据与中断后 exact owned
+KWin PID 清理均保留。
+native Fcitx **NOT RUN / HUMAN-GATED**；所有实际 QML 执行都使用 test-owned bus/XDG/
+HOME/profile，未观察或修改宿主 Fcitx。ignored evidence 位于
+`.local/image-wrap-confirmation-fix/exact-5dcf271/`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Image Wrap feedback P2 已退出，不把全部 Image 或 Classic 扩大为 DONE。推送/exact-head CI 后必须从
+当前正式可见 Classic 产品面重新 inventory，不从隐藏 UNO/LOK 能力生成队列。
 
 ## 最新产品 checkpoint — Paragraph direction controls
 
@@ -893,7 +921,8 @@ exact-head `5bb1e5a` hosted Static quality run `39905803618` **SUCCESS**。该�
 不是 crop/rotation/aspect-lock/multi-selection/protected/linked image 或完整 image management。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** UX-05
-的 resize + layout/save/reopen 用户旅程现已 `OBSERVED`；Wrap false-negative warning 仍是独立 P2 / DEFERRED。
+的 resize + layout/save/reopen 用户旅程现已 `OBSERVED`；当时发现的 Wrap false-negative warning
+后来已由顶部 source `5dcf271` checkpoint 闭合，本段仅保留原始观察语境。
 UX-04 又在 private production run `20261023-132907-99a1af65a5` 中从可见 Table 菜单完成
 Insert Rows Below → Save → Undo → Redo → Save → Close/Open；九张 PNG 与独立 ODF oracle 确认
 `2 → 3 → 2 → 3` 行和重开 3 行，故升级为 `OBSERVED`。截图同时再次证明 horizontal ruler 只有结构高度而无
@@ -916,8 +945,9 @@ Accessible 和 readonly 三种 QML 场景实际 **6/6 PASS**。私有 production
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 当前
 Product Batch 的黑盒八项旅程已经形成下面的入口/反馈 inventory。最高价值独立 READY 是先完成本轮
-table 结构编辑缺口的 black-box 观察，再按结果选择可见 GUI 修复；图片 Wrap 的 false-negative warning
-为 P2 / DEFERRED，不能以清除保护性 warning 的方式掩盖 Core receipt 不可靠。
+table 结构编辑缺口的 black-box 观察，再按结果选择可见 GUI 修复；当时的图片 Wrap
+false-negative warning 后来已由 source `5dcf271` 以 native history result 闭合，仍保留
+“不能仅清除保护性 warning 来掩盖 Core receipt 不可靠”这一证据边界。
 
 ## 上一产品 checkpoint — Horizontal ruler native-state slice
 
@@ -952,9 +982,10 @@ KWin/Wayland socket、EIS input 和 private Spectacle。manifest 明确没有 Fc
 - UX-03 `OBSERVED`：Liberation Sans、16 pt、Bold、Center 均从可见 toolbar 完成；
 - UX-04 `OBSERVED`：从可见 Table > Insert > Insert Rows Below 完成插行，并通过 Save/Undo/Redo/
   Close/Open 与 ODF 行数 oracle 验证结构持久化；
-- UX-05 `OBSERVED / P2`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、选图八手柄拖拽缩放、
+- UX-05 `OBSERVED / P2 CLOSED`：受控 PNG 插入、Wrap Before、Anchor to Paragraph、选图八手柄拖拽缩放、
   Save/Undo/Redo/Close/Open 均从可见生产界面完成；ODF 独立确认 geometry/history/body/anchor/
-  embedded PNG。Wrap 已应用后仍显示“不确认完成”的保守 warning，继续作为 P2 / DEFERRED；
+  embedded PNG。原始 journey 观察到的“不确认完成”假警告已由 source `5dcf271`
+  以 native history result 和 exact-source production evidence 闭合；
 - UX-06 `OBSERVED`：官方 Find and Replace 入口、Replace All、可见反馈、保存及 ODT oracle 完成；
 - UX-07 `OBSERVED`：通过生产 Save/Open 对话框保存和重开，完成 oracle 不再误用 focus；
 - UX-08 `OBSERVED`：通过生产 PDF export/save 对话框导出，独立检查一页和目标正文。
