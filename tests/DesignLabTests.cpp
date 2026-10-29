@@ -9078,11 +9078,14 @@ private slots:
       chrome->setProperty("trackChangesToolbarVisible", false);
       window->resize(1440, 900);
     });
-    const auto closedHeight = chrome->height();
     const auto bandHeight = chrome->property("bandHeight").toReal();
     QVERIFY(!chrome->property("trackChangesToolbarVisible").toBool());
     auto *changes = findItem("classicTrackChangesToolbar");
     QVERIFY(changes && !changes->isVisible() && changes->height() == 0);
+    // configure() changes density synchronously, while ColumnLayout applies
+    // the new three-band implicit height on its next polish pass.
+    QTRY_VERIFY(qFuzzyCompare(chrome->height(), 3 * bandHeight));
+    const auto closedHeight = chrome->height();
     revealStandardToolbarButton(toggle, standard);
     QTRY_VERIFY(toggle->isVisible() && toggle->isEnabled());
     QVERIFY(!toggle->property("checked").toBool());
