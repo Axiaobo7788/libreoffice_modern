@@ -577,6 +577,118 @@ private slots:
     QVERIFY(!session->dirty());
 #endif
   }
+  void writerSelectionModeWorkflow() {
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeKnown(), 10000);
+    QCOMPARE(session->selectionMode(), 0);
+    QVERIFY(session->selectionModeAvailable());
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto undoBefore = session->undoHistory();
+    const auto redoBefore = session->redoHistory();
+
+    QVERIFY(!session->setSelectionMode(3, epoch - 1));
+    QVERIFY(session->selectionModeError().contains(QStringLiteral("current")));
+    QVERIFY(!session->setSelectionMode(-1, epoch));
+    QVERIFY(session->selectionModeError().contains(QStringLiteral("unavailable")));
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::selectionModeFinished);
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+#endif
+    QVERIFY(session->setSelectionMode(3, epoch));
+    QVERIFY(session->selectionModePending());
+    const auto ticket = session->m_selectionModeState->ticket;
+    emit session->m_engine->selectionModeResult(epoch - 1, ticket, 3, {});
+    emit session->m_engine->selectionModeResult(epoch, ticket + 1, 3, {});
+    emit session->m_engine->selectionModeResult(epoch, ticket, 2, {});
+    QTest::qWait(30);
+    QVERIFY(finished.isEmpty() && session->selectionModePending());
+#ifdef Q_OS_UNIX
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resume.dismiss();
+#endif
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
+    QVERIFY(finished.last().at(3).toBool());
+    QVERIFY(finished.last().at(4).toString().isEmpty());
+    QCOMPARE(session->selectionMode(), 3);
+    QVERIFY(!session->dirty());
+    QCOMPARE(session->undoHistory(), undoBefore);
+    QCOMPARE(session->redoHistory(), redoBefore);
+
+    QSignalSpy viewLayoutFinished(session.get(),
+                                  &lm::DocumentSession::viewLayoutFinished);
+    QVERIFY(session->setViewLayoutMode(QStringLiteral("book"), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(viewLayoutFinished.size(), 1, 15000);
+    QVERIFY(viewLayoutFinished.last().at(3).toBool());
+    QTRY_VERIFY(session->selectionModeKnown() &&
+                session->selectionModeAvailable());
+    QCOMPARE(session->selectionMode(), 3);
+    QVERIFY(!session->dirty());
+    QCOMPARE(session->undoHistory(), undoBefore);
+    QCOMPARE(session->redoHistory(), redoBefore);
+
+    for (const int mode : {1, 2, 0}) {
+      const int expectedFinished = finished.size() + 1;
+      QVERIFY(session->setSelectionMode(mode, epoch));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), expectedFinished, 15000);
+      QVERIFY(finished.last().at(3).toBool());
+      QCOMPARE(session->selectionMode(), mode);
+      QVERIFY(!session->dirty());
+      QCOMPARE(session->undoHistory(), undoBefore);
+      QCOMPARE(session->redoHistory(), redoBefore);
+    }
+
+    const auto reopenUrl = session->documentUrl();
+    session->open(reopenUrl, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeKnown(), 10000);
+    QCOMPARE(session->selectionMode(), 0);
+    QVERIFY(!session->dirty());
+
+    const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath("readonly formatting.odt");
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(session->selectionModeAvailable());
+    QSignalSpy readonlyFinished(session.get(),
+                                &lm::DocumentSession::selectionModeFinished);
+    QVERIFY(session->setSelectionMode(2, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(readonlyFinished.size(), 1, 15000);
+    QVERIFY(readonlyFinished.last().at(3).toBool());
+    QCOMPARE(session->selectionMode(), 2);
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    open(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    QTRY_VERIFY(session->selectionModeAvailable());
+    const auto recoveryUrl = session->documentUrl();
+    const auto recoveryEpoch = session->documentEpoch();
+    const auto recoveryPid = session->engineProcessId();
+    QVERIFY(recoveryPid > 0 && ::kill(recoveryPid, SIGSTOP) == 0);
+    QSignalSpy disconnected(session.get(),
+                            &lm::DocumentSession::selectionModeFinished);
+    QVERIFY(session->setSelectionMode(3, recoveryEpoch));
+    QVERIFY(::kill(recoveryPid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(disconnected.size(), 1, 10000);
+    QVERIFY(!disconnected.last().at(3).toBool());
+    QVERIFY(!disconnected.last().at(4).toString().isEmpty());
+    QVERIFY(!session->selectionModePending() &&
+            !session->selectionModeKnown());
+    QVERIFY(!session->dirty());
+    session->open(recoveryUrl, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeKnown(), 10000);
+    QCOMPARE(session->selectionMode(), 0);
+    QVERIFY(session->selectionModeAvailable());
+    QVERIFY(!session->dirty());
+#endif
+  }
   void physicalPageMalformedReceipt() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));barrier();QTRY_VERIFY(session->pageNavigationAvailable());
 #ifdef Q_OS_UNIX

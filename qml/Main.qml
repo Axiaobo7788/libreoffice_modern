@@ -1522,6 +1522,10 @@ LmApplicationWindow {
             viewLayoutMode: documentSession.viewLayoutMode
             viewLayoutEnabled: documentSession.viewLayoutAvailable
             viewLayoutPending: documentSession.viewLayoutPending
+            selectionModeKnown: documentSession.selectionModeKnown
+            selectionMode: documentSession.selectionMode
+            selectionModeEnabled: documentSession.selectionModeAvailable
+            selectionModePending: documentSession.selectionModePending
             onLanguageRequested: function(scope, language) {
                 documentSession.setLanguage(scope, language,
                     documentSession.documentEpoch,
@@ -1536,6 +1540,13 @@ LmApplicationWindow {
             }
             onViewLayoutRequested: function(mode) {
                 documentSession.setViewLayoutMode(
+                    mode, documentSession.documentEpoch)
+                if (documentSession.ready && !root.designMode &&
+                        !root.scaleMode)
+                    document.forceActiveFocus()
+            }
+            onSelectionModeRequested: function(mode) {
+                documentSession.setSelectionMode(
                     mode, documentSession.documentEpoch)
                 if (documentSession.ready && !root.designMode &&
                         !root.scaleMode)

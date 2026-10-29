@@ -2265,6 +2265,187 @@ private slots:
     QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
     capture("classic-status-bar-page-style-phone");
   }
+  void classicSelectionModeWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("classicStatusBarVisible", true);
+    const auto source = temporary.path() + "/Selection mode owned.odt";
+    const auto readonly = temporary.path() + "/Selection mode readonly.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
+    QVERIFY(QFile::copy(source, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>(
+              "statusSelectionModePopup"))
+        QMetaObject::invokeMethod(popup, "close");
+      if (auto *popup = window->findChild<QObject *>(
+              "classicReferenceMenu"))
+        QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeKnown() &&
+                                 session->selectionModeAvailable(),
+                             10000);
+    QCOMPARE(session->selectionMode(), 0);
+    auto *document = findItem("documentView");
+    auto *control = findItem("statusSelectionMode");
+    auto *icon = findItem("statusSelectionModeIcon");
+    auto *popup = window->findChild<QObject *>("statusSelectionModePopup");
+    auto *classicPopup =
+        window->findChild<QObject *>("classicReferenceMenu");
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(document && control && icon && popup && classicPopup && chrome);
+    QVERIFY(control->isVisible() && control->isEnabled());
+    QTRY_COMPARE(qRound(control->width()), 32);
+    QVERIFY(icon->property("source").toUrl().path().endsWith(
+        "/light/selection-mode-standard-selection.png"));
+    auto *controlAccessible = QAccessible::queryAccessibleInterface(control);
+    QVERIFY(controlAccessible);
+    QCOMPARE(controlAccessible->role(), QAccessible::Button);
+    QCOMPARE(controlAccessible->text(QAccessible::Name),
+             QString("Standard selection"));
+
+    pressRenderedButton(control);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *standard = findItem("statusSelectionModeStandard");
+    auto *extending = findItem("statusSelectionModeExtending");
+    auto *adding = findItem("statusSelectionModeAdding");
+    auto *block = findItem("statusSelectionModeBlock");
+    QVERIFY(standard && extending && adding && block);
+    for (auto *choice : {standard, extending, adding, block}) {
+      QVERIFY(choice->isVisible() && choice->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(choice);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->role(), QAccessible::RadioButton);
+      QVERIFY(accessible->state().checkable);
+    }
+    QVERIFY(QAccessible::queryAccessibleInterface(standard)->state().checked);
+    QVERIFY(!QAccessible::queryAccessibleInterface(block)->state().checked);
+    capture("classic-selection-mode-status-popup");
+
+    pressRenderedButton(block);
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 3, 15000);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(icon->property("source").toUrl().path().endsWith(
+        "/light/selection-mode-block-selection.png"));
+    QTRY_COMPARE(controlAccessible->text(QAccessible::Name),
+                 QString("Block selection"));
+
+    control->forceActiveFocus();
+    QTRY_VERIFY(control->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    standard = findItem("statusSelectionModeStandard");
+    QVERIFY(standard && standard->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 0, 15000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    const auto selectCurrentEntry = [&](const QString &uno,
+                                        QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value("uno").toString() == uno)
+          index = i;
+      QVERIFY2(index >= 0, qPrintable("missing Classic menu entry " + uno));
+      list->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(
+          list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
+      QTRY_VERIFY((entry = list->property("currentItem")
+                               .value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + uno &&
+                  entry->isVisible());
+    };
+    pressRenderedButton(findItem("classic-menu-1"));
+    QTRY_VERIFY(classicPopup->property("visible").toBool());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Edit"));
+    QQuickItem *selectionMenu = nullptr;
+    selectCurrentEntry(QStringLiteral(".uno:SelectionModeMenu"),
+                       selectionMenu);
+    QVERIFY(selectionMenu->isEnabled());
+    pressRenderedButton(selectionMenu);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Selection Mode"));
+    QQuickItem *blockEntry = nullptr;
+    selectCurrentEntry(QStringLiteral(".uno:SelectionModeBlock"),
+                       blockEntry);
+    auto *blockAccessible = QAccessible::queryAccessibleInterface(blockEntry);
+    QVERIFY(blockAccessible);
+    QCOMPARE(blockAccessible->text(QAccessible::Name), QString("Block Area"));
+    QVERIFY(blockAccessible->state().checkable);
+    QVERIFY(!blockAccessible->state().checked);
+    capture("classic-selection-mode-edit-menu");
+    pressRenderedButton(blockEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 3, 15000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeKnown() &&
+                                 session->selectionModeAvailable(),
+                             10000);
+    QCOMPARE(session->selectionMode(), 0);
+    control = findItem("statusSelectionMode");
+    QVERIFY(control && control->isVisible() && control->isEnabled());
+    pressRenderedButton(control);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    adding = findItem("statusSelectionModeAdding");
+    QVERIFY(adding && adding->isEnabled());
+    pressRenderedButton(adding);
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 2, 15000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    capture("classic-selection-mode-readonly");
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    control = findItem("statusSelectionMode");
+    QVERIFY(control);
+    controlAccessible = QAccessible::queryAccessibleInterface(control);
+    QVERIFY(controlAccessible);
+    QTRY_COMPARE(controlAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("追加选择"));
+    pressRenderedButton(control);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    standard = findItem("statusSelectionModeStandard");
+    adding = findItem("statusSelectionModeAdding");
+    QVERIFY(standard && adding);
+    QTRY_COMPARE(standard->property("text").toString(),
+                 QString::fromUtf8("标准选择"));
+    QTRY_COMPARE(adding->property("text").toString(),
+                 QString::fromUtf8("追加选择"));
+    QVERIFY(QAccessible::queryAccessibleInterface(adding)->state().checked);
+    capture("classic-selection-mode-zh-cn");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(controlAccessible->text(QAccessible::Name),
+                 QString("Adding selection"));
+
+    window->resize(800, 800);
+    QTRY_VERIFY(!control->isVisible());
+    capture("classic-selection-mode-tablet");
+  }
   void classicLanguageStatusWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

@@ -728,6 +728,13 @@ int main(int argc, char **argv) {
                 {"documentSize", documentSize}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::selectionModeResult, &app,
+        [&](quint64 e, quint64 ticket, int mode, const QString &error) {
+          send(lm::Message::SelectionModeResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"mode", mode},
+                {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::spellOnlineResult, &app,
         [&](quint64 e, quint64 ticket, bool enabled, const QString &error) {
           send(lm::Message::SpellOnlineResult, e,
@@ -1354,6 +1361,11 @@ int main(int argc, char **argv) {
               case Message::SetViewLayout:
                 worker->setViewLayout(
                     data.value("mode").toString(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetSelectionMode:
+                worker->setSelectionMode(
+                    data.value("mode").toInt(), e,
                     data.value("ticket").toULongLong());
                 break;
               case Message::SetSpellOnline:

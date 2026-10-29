@@ -10,9 +10,11 @@
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
 #include "engine/writer/view/ViewLayoutState.h"
+#include "engine/writer/view/SelectionModeState.h"
 #include "document/writer/proofreading/ThesaurusSessionState.h"
 #include "document/writer/ruler/HorizontalRulerState.h"
 #include "document/writer/view/ViewLayoutSessionState.h"
+#include "document/writer/view/SelectionModeSessionState.h"
 
 #include <QJsonArray>
 #include <QCryptographicHash>
@@ -179,6 +181,63 @@ private slots:
     session.failDisconnected(QStringLiteral("helper disconnected"));
     QVERIFY(!session.known && session.blocked);
     QVERIFY(session.mode.isEmpty());
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+    session.resetAll();
+    QVERIFY(!session.known && !session.blocked && session.error.isEmpty());
+  }
+
+  void selectionModeContract() {
+    using namespace lm;
+
+    for (int mode = 0; mode <= 3; ++mode) {
+      QVERIFY(validSelectionMode(mode));
+      const auto object = QJsonDocument::fromJson(
+          selectionModeArguments(mode)).object();
+      const auto value = object.value(QStringLiteral("SelectionMode"))
+                             .toObject();
+      QCOMPARE(value.value(QStringLiteral("type")),
+               QJsonValue(QStringLiteral("unsigned short")));
+      QCOMPARE(value.value(QStringLiteral("value")), QJsonValue(mode));
+    }
+    QVERIFY(!validSelectionMode(-1));
+    QVERIFY(!validSelectionMode(4));
+    QVERIFY(selectionModeArguments(-1).isEmpty());
+    QVERIFY(selectionModeArguments(4).isEmpty());
+
+    SelectionModeWorkerState worker(this);
+    worker.observe(0);
+    QVERIFY(worker.known);
+    QCOMPARE(worker.mode, 0);
+    worker.begin(9, 3, 4, 2);
+    worker.observe(2);
+    QVERIFY(!worker.targetObserved);
+    worker.observe(3);
+    QVERIFY(worker.targetObserved);
+    worker.receiptObserved = true;
+    worker.deadline->start(10000);
+    worker.clearTransaction();
+    QVERIFY(worker.known);
+    QCOMPARE(worker.mode, 3);
+    QCOMPARE(worker.ticket, quint64(0));
+    QVERIFY(!worker.deadline->isActive());
+    worker.observe(9);
+    QVERIFY(!worker.known);
+    worker.resetAll();
+    QCOMPARE(worker.mode, -1);
+
+    SelectionModeSessionState session(this);
+    session.observe(0);
+    QVERIFY(session.known);
+    const auto ticket = session.begin(2);
+    QVERIFY(session.matches(ticket, 2));
+    QVERIFY(!session.matches(ticket + 1, 2));
+    QVERIFY(!session.matches(ticket, 3));
+    session.observe(2);
+    session.finish(2, {}, false);
+    QCOMPARE(session.mode, 2);
+    QVERIFY(session.known && !session.blocked);
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.known && session.blocked);
     QCOMPARE(session.error, QStringLiteral("helper disconnected"));
     session.resetAll();
     QVERIFY(!session.known && !session.blocked && session.error.isEmpty());

@@ -4,6 +4,7 @@
 #include "SectionActions.h"
 #include "writer/bookmarks/BookmarkWorkerState.h"
 #include "writer/view/ViewLayoutState.h"
+#include "writer/view/SelectionModeState.h"
 #include "writer/sections/SectionWorkerState.h"
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
@@ -472,6 +473,7 @@ LibreOfficeWorker::LibreOfficeWorker(
     : m_config(std::move(c)), m_latest(std::move(latest)) {
   m_bookmarkState = new BookmarkWorkerState(this);
   m_viewLayoutState = new ViewLayoutWorkerState(this);
+  m_selectionModeState = new SelectionModeWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
@@ -497,6 +499,10 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_viewLayoutState->deadline, &QTimer::timeout, this, [this] {
     finishViewLayout(
         "Page view layout update timed out; reopen before retrying");
+  });
+  connect(m_selectionModeState->deadline, &QTimer::timeout, this, [this] {
+    finishSelectionMode(
+        "Selection mode update timed out; reopen before retrying");
   });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
@@ -883,6 +889,33 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     if (state.startsWith(QByteArrayLiteral(".uno:Undo=")) ||
         state.startsWith(QByteArrayLiteral(".uno:Redo=")))
       search->scheduleUndoRedoHistoryRefresh();
+    static const QByteArray selectionPrefix(".uno:SelectionMode=");
+    if (state.startsWith(selectionPrefix)) {
+      bool ok = false;
+      const int mode = state.mid(selectionPrefix.size()).toInt(&ok);
+      if (!ok || !validSelectionMode(mode)) {
+        search->m_selectionModeState->observe(-1);
+        if (search->m_selectionModeState->ticket)
+          search->finishSelectionMode(
+              "LibreOffice returned a malformed selection mode state");
+      } else {
+        search->m_selectionModeState->observe(mode);
+        if (search->m_selectionModeState->ticket &&
+            search->m_selectionModeState->targetObserved &&
+            search->m_selectionModeState->receiptObserved) {
+          QMetaObject::invokeMethod(
+              search,
+              [worker = search, epoch = c->epoch,
+               ticket = search->m_selectionModeState->ticket] {
+                worker->enqueue([worker, epoch, ticket] {
+                  if (worker->m_epoch == epoch &&
+                      worker->m_selectionModeState->ticket == ticket)
+                    worker->finishSelectionMode();
+                });
+              });
+        }
+      }
+    }
   }
   // Undo/Redo availability often remains enabled while later commands add
   // more entries. Refresh on the native completion boundary as well, or the
@@ -3292,6 +3325,33 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             });
       }
     }
+    if (c->engine->m_selectionModeState->ticket &&
+        command == QStringLiteral(".uno:SelectionMode")) {
+      const auto success = result.value("success");
+      const auto modified = result.value("wasModified");
+      if (!success.isBool() || !modified.isBool()) {
+        c->engine->finishSelectionMode(
+            "LibreOffice returned a malformed selection mode receipt");
+      } else {
+        // Core 25.8 reports success=false for this view-only action. The
+        // exact native SelectionMode state transition is authoritative;
+        // receipt shape and wasModified=false fence the command boundary.
+        c->engine->m_selectionModeState->receiptObserved = true;
+        c->engine->m_selectionModeState->receiptModified = modified.toBool();
+        if (c->engine->m_selectionModeState->targetObserved) {
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               ticket = c->engine->m_selectionModeState->ticket] {
+                worker->enqueue([worker, epoch, ticket] {
+                  if (worker->m_epoch == epoch &&
+                      worker->m_selectionModeState->ticket == ticket)
+                    worker->finishSelectionMode();
+                });
+              });
+        }
+      }
+    }
     // Core can publish the COMMENT notification before an Undo/Redo has made
     // its final getPostIts() snapshot observable. The command receipt is the
     // authoritative trailing boundary; retain a second refresh when an early
@@ -4360,6 +4420,7 @@ void LibreOfficeWorker::close() {
   m_formattingMarksVisible = m_formattingMarksTarget = false;
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   m_viewLayoutState->reset();
+  m_selectionModeState->resetAll();
   m_spellOnlineDeadline->stop();
   m_spellOnlineTicket = 0;
   m_spellOnlineKnown = false;
@@ -5097,7 +5158,8 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_formulaObjectIntent || m_referenceState->intent || m_commentIntent ||
       m_commentDeletionIntent || m_redlineDecisionIntent ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
-      m_viewLayoutState->ticket || m_spellOnlineTicket ||
+      m_viewLayoutState->ticket || m_selectionModeState->ticket ||
+      m_spellOnlineTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
@@ -8199,6 +8261,55 @@ void LibreOfficeWorker::finishViewLayout(const QString &failure) {
   }
   m_viewLayoutState->reset();
   emit viewLayoutResult(epoch, ticket, mode, documentSize, error);
+}
+void LibreOfficeWorker::setSelectionMode(int mode, quint64 epoch,
+                                         quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit selectionModeResult(epoch, ticket, mode, error);
+  };
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !ticket ||
+      !validSelectionMode(mode) || !m_selectionModeState->known ||
+      m_selectionModeState->ticket || bookmarkNavigationConflictPending()) {
+    reject("Selection mode requires the current Writer view state");
+    return;
+  }
+  if (mode == m_selectionModeState->mode) {
+    emit selectionModeResult(epoch, ticket, mode, {});
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  const auto arguments = selectionModeArguments(mode);
+  if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
+    reject("Selection mode requires observable document history");
+    return;
+  }
+  m_selectionModeState->begin(ticket, mode, undoBefore, redoBefore);
+  m_selectionModeState->deadline->start(10000);
+  document->pClass->postUnoCommand(document, ".uno:SelectionMode",
+                                   arguments.constData(), true);
+}
+void LibreOfficeWorker::finishSelectionMode(const QString &failure) {
+  if (!m_selectionModeState->ticket)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_selectionModeState->ticket;
+  const int mode = m_selectionModeState->target;
+  QString error = failure;
+  if (error.isEmpty() &&
+      (!m_document || !m_selectionModeState->known ||
+       m_selectionModeState->mode != mode ||
+       !m_selectionModeState->targetObserved ||
+       !m_selectionModeState->receiptObserved ||
+       m_selectionModeState->receiptModified ||
+       historyCount(false) != m_selectionModeState->undoBefore ||
+       historyCount(true) != m_selectionModeState->redoBefore)) {
+    error =
+        "Selection mode changed history or lost its native confirmation";
+  }
+  m_selectionModeState->clearTransaction();
+  emit selectionModeResult(epoch, ticket, mode, error);
 }
 void LibreOfficeWorker::setSpellOnline(bool enabled, quint64 epoch,
                                        quint64 ticket) {

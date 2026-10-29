@@ -147,6 +147,14 @@ Rectangle {
         if (entry.uno === ".uno:SetLanguageSelectionMenu") return languageScopeEntry(entry, "Current")
         if (entry.uno === ".uno:SetLanguageParagraphMenu") return languageScopeEntry(entry, "Paragraph")
         if (entry.uno === ".uno:SetLanguageAllTextMenu") return languageScopeEntry(entry, "Default")
+        if (entry.uno === ".uno:SelectionModeDefault" ||
+                entry.uno === ".uno:SelectionModeBlock")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    selectionMode: entry.uno === ".uno:SelectionModeDefault"
+                                   ? 0 : 3}
         // Keep the generated LibreOffice reference immutable. These display
         // mappings connect the verified typed slices at their official positions.
         if (entry.uno === ".uno:ConvertTextToTable")
@@ -566,7 +574,7 @@ Rectangle {
         documentContextMenu = true
         referenceMenu.open()
     }
-    function supported(entry) { return entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
+    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
     function available(entry) {
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
@@ -577,6 +585,8 @@ Rectangle {
         if (entry.recentPlaceholder === true) return false
         if (entry.recentDocument === true) return entry.available === true
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
+        if (entry.selectionMode !== undefined)
+            return documentSession.selectionModeAvailable
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
@@ -619,6 +629,17 @@ Rectangle {
                         && documentSession.undoRedoHistoryGeneration === generation)
                     documentSession.applyUndoRedoHistory(
                         commandId, steps, epoch, generation)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.selectionMode !== undefined) {
+            const mode = entry.selectionMode
+            const epoch = documentSession.documentEpoch
+            returnToDocument = documentSession.ready
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch)
+                    documentSession.setSelectionMode(mode, epoch)
             }
             referenceMenu.close()
             return
@@ -1254,6 +1275,9 @@ Rectangle {
                         ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
                         : modelData.languageName !== undefined && modelData.languageScope === "Current"
                         ? documentSession.languageStatus === (modelData.languageName === "English (USA)" ? "English (USA);en-US" : modelData.languageName === "French (France)" ? "French (France);fr-FR" : "Chinese (simplified);zh-CN")
+                        : modelData.selectionMode !== undefined
+                        ? documentSession.selectionModeKnown &&
+                          documentSession.selectionMode === modelData.selectionMode
                         : command ? command.checked : false
                     Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
@@ -1261,6 +1285,7 @@ Rectangle {
                         : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
+                        : modelData.selectionMode !== undefined ? true
                         : command ? command.checkable : false
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))

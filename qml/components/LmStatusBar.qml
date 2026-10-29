@@ -18,6 +18,10 @@ Rectangle {
     property string viewLayoutMode: ""
     property bool viewLayoutEnabled: false
     property bool viewLayoutPending: false
+    property bool selectionModeKnown: false
+    property int selectionMode: -1
+    property bool selectionModeEnabled: false
+    property bool selectionModePending: false
     property bool compact: false
     property bool narrow: false
     property real zoom: 1
@@ -31,6 +35,26 @@ Rectangle {
     signal languageRequested(string scope, string language)
     signal saveRequested()
     signal viewLayoutRequested(string mode)
+    signal selectionModeRequested(int mode)
+    function selectionModeStem(mode) {
+        return mode === 0 ? "standard" : mode === 1 ? "extending"
+             : mode === 2 ? "adding" : mode === 3 ? "block" : "standard"
+    }
+    function selectionModeLabel(mode) {
+        return mode === 0
+            ? qsTranslate("LibreOfficeClassicMenus", "Standard selection")
+            : mode === 1
+            ? qsTranslate("LibreOfficeClassicMenus", "Extending selection")
+            : mode === 2
+            ? qsTranslate("LibreOfficeClassicMenus", "Adding selection")
+            : mode === 3
+            ? qsTranslate("LibreOfficeClassicMenus", "Block selection")
+            : qsTranslate("LibreOfficeClassicMenus", "Selection mode")
+    }
+    function chooseSelectionMode(mode) {
+        selectionModePopup.close()
+        selectionModeRequested(mode)
+    }
     function clearModifiedFeedback() {
         if (!modified)
             modifiedFeedbackActive = false
@@ -140,6 +164,71 @@ Rectangle {
             Accessible.description: qsTr("Set the language for the current selection")
             Layout.preferredHeight: root.statusControlHeight
             onClicked: languagePopup.open()
+        }
+        Control {
+            id: selectionModeControl
+            objectName: "statusSelectionMode"
+            visible: !root.narrow && !root.compact && root.selectionModeKnown
+            enabled: root.selectionModeEnabled && !root.selectionModePending
+            focusPolicy: Qt.StrongFocus
+            activeFocusOnTab: enabled
+            Layout.preferredWidth: 32
+            Layout.minimumWidth: 32
+            Layout.maximumWidth: 32
+            Layout.fillHeight: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.selectionModePending
+                ? qsTr("Changing selection mode")
+                : root.selectionModeLabel(root.selectionMode)
+            Accessible.description: qsTr("Choose how Writer extends a text selection")
+            ToolTip.visible: selectionModeHover.hovered
+            ToolTip.delay: 500
+            ToolTip.text: Accessible.name
+            Keys.onPressed: function(event) {
+                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return ||
+                        event.key === Qt.Key_Enter) {
+                    selectionModePopup.open()
+                    event.accepted = true
+                }
+            }
+            background: Rectangle {
+                color: selectionModeTap.pressed ? LmTheme.selected
+                    : selectionModeHover.hovered ? LmTheme.elevated
+                    : "transparent"
+                border.color: selectionModeControl.activeFocus
+                    ? LmTheme.accent : "transparent"
+                border.width: selectionModeControl.activeFocus
+                    ? LmTheme.focusWidth : 0
+            }
+            contentItem: Item {
+                Image {
+                    objectName: "statusSelectionModeIcon"
+                    anchors.centerIn: parent
+                    width: 16
+                    height: 16
+                    source: Qt.resolvedUrl(
+                        "../assets/classic/colibre/" +
+                        (LmTheme.effectiveDark ? "dark/" : "light/") +
+                        "selection-mode-" +
+                        root.selectionModeStem(root.selectionMode) +
+                        "-selection.png")
+                    sourceSize.width: Math.ceil(
+                        width * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(
+                        height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectFit
+                }
+            }
+            HoverHandler {
+                id: selectionModeHover
+                enabled: selectionModeControl.enabled
+            }
+            TapHandler {
+                id: selectionModeTap
+                enabled: selectionModeControl.enabled
+                acceptedButtons: Qt.LeftButton
+                onTapped: selectionModePopup.open()
+            }
         }
         Text {
             objectName: "statusBarState"
@@ -266,6 +355,73 @@ Rectangle {
             LmButton { id: english; objectName: "statusLanguage-English-USA"; width: parent.width; text: "English (USA)"; checked: root.languageStatus === "English (USA);en-US"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
             LmButton { objectName: "statusLanguage-French-France"; width: parent.width; text: "French (France)"; checked: root.languageStatus === "French (France);fr-FR"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
             LmButton { objectName: "statusLanguage-Chinese-simplified"; width: parent.width; text: "Chinese (simplified)"; checked: root.languageStatus === "Chinese (simplified);zh-CN"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
+        }
+    }
+    Popup {
+        id: selectionModePopup
+        objectName: "statusSelectionModePopup"
+        parent: Overlay.overlay
+        width: 232
+        height: selectionModeChoices.implicitHeight + 16
+        padding: 8
+        x: Math.max(12, Math.min(parent.width - width - 12,
+                                 selectionModeControl.mapToItem(
+                                     parent, selectionModeControl.width - width,
+                                     0).x))
+        y: Math.max(12, Math.min(parent.height - height - 12,
+                                 selectionModeControl.mapToItem(
+                                     parent, 0, -height).y))
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: LmTheme.surface
+            radius: LmTheme.radius
+            border.color: LmTheme.border
+        }
+        onOpened: standardSelection.forceActiveFocus()
+        contentItem: Column {
+            id: selectionModeChoices
+            spacing: 0
+            LmButton {
+                id: standardSelection
+                objectName: "statusSelectionModeStandard"
+                width: parent.width
+                flatWhenIdle: true
+                text: root.selectionModeLabel(0)
+                checked: root.selectionMode === 0
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: checked
+                onClicked: root.chooseSelectionMode(0)
+            }
+            LmButton {
+                objectName: "statusSelectionModeExtending"
+                width: parent.width
+                flatWhenIdle: true
+                text: root.selectionModeLabel(1)
+                checked: root.selectionMode === 1
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: checked
+                onClicked: root.chooseSelectionMode(1)
+            }
+            LmButton {
+                objectName: "statusSelectionModeAdding"
+                width: parent.width
+                flatWhenIdle: true
+                text: root.selectionModeLabel(2)
+                checked: root.selectionMode === 2
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: checked
+                onClicked: root.chooseSelectionMode(2)
+            }
+            LmButton {
+                objectName: "statusSelectionModeBlock"
+                width: parent.width
+                flatWhenIdle: true
+                text: root.selectionModeLabel(3)
+                checked: root.selectionMode === 3
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: checked
+                onClicked: root.chooseSelectionMode(3)
+            }
         }
     }
 }

@@ -1645,6 +1645,17 @@ void LibreOfficeEngine::setViewLayout(const QString &mode, quint64 epoch,
   send(Message::SetViewLayout,
        {{"mode", mode}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setSelectionMode(int mode, quint64 epoch,
+                                         quint64 ticket) {
+  if (epoch != m_epoch || !ticket || mode < 0 || mode > 3) {
+    emit selectionModeResult(
+        epoch, ticket, mode,
+        "The document changed before the selection mode was applied");
+    return;
+  }
+  send(Message::SetSelectionMode,
+       {{"mode", mode}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::setSpellOnline(bool enabled, quint64 epoch,
                                        quint64 ticket) {
   if (epoch != m_epoch) {
@@ -2496,6 +2507,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                           p.value("mode").toString(),
                           p.value("documentSize").toSize(),
                           p.value("error").toString());
+    break;
+  case Message::SelectionModeResult:
+    emit selectionModeResult(epoch, p.value("ticket").toULongLong(),
+                             p.value("mode").toInt(),
+                             p.value("error").toString());
     break;
   case Message::SpellOnlineResult:
     emit spellOnlineResult(epoch, p.value("ticket").toULongLong(),

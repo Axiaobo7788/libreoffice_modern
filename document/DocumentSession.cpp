@@ -402,6 +402,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
   m_viewLayoutState = new ViewLayoutSessionState(this);
+  m_selectionModeState = new SelectionModeSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
@@ -1374,6 +1375,19 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit viewLayoutFinished(epoch, ticket, mode, false, problem);
   });
+  connect(m_selectionModeState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_selectionModeState->ticket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_selectionModeState->ticket;
+    const int mode = m_selectionModeState->target;
+    const auto problem = tr(
+        "Selection mode update timed out; reopen before retrying");
+    m_selectionModeState->finish(-1, problem, true);
+    m_error = problem;
+    emit changed();
+    emit selectionModeFinished(epoch, ticket, mode, false, problem);
+  });
   m_spellcheckDeadline = new QTimer(this);
   m_spellcheckDeadline->setSingleShot(true);
   connect(m_spellcheckDeadline, &QTimer::timeout, this, [this] {
@@ -1467,6 +1481,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto viewLayoutTicket = m_viewLayoutState->ticket;
             const auto viewLayoutTarget = m_viewLayoutState->target;
             m_viewLayoutState->failDisconnected(error);
+            const auto selectionModeTicket = m_selectionModeState->ticket;
+            const int selectionModeTarget = m_selectionModeState->target;
+            m_selectionModeState->failDisconnected(error);
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
@@ -2104,6 +2121,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (viewLayoutTicket)
               emit viewLayoutFinished(epoch, viewLayoutTicket,
                                       viewLayoutTarget, false, error);
+            if (selectionModeTicket)
+              emit selectionModeFinished(epoch, selectionModeTicket,
+                                         selectionModeTarget, false, error);
             if (spellcheckTicket)
               emit spellcheckFinished(epoch, spellcheckTicket,
                                       spellcheckTarget, error);
@@ -4932,6 +4952,56 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit viewLayoutFinished(epoch, ticket, mode,
                                     problem.isEmpty(), problem);
           });
+  connect(m_engine, &LibreOfficeEngine::selectionModeResult, this,
+          [this](quint64 epoch, quint64 ticket, int mode,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                !m_selectionModeState->matches(ticket, mode))
+              return;
+            const auto localize = [this](const QString &message) {
+              if (message.isEmpty())
+                return QString();
+              if (message == QStringLiteral(
+                      "The document changed before the selection mode was applied"))
+                return tr("The document changed before the selection mode was applied");
+              if (message == QStringLiteral(
+                      "Selection mode requires the current Writer view state"))
+                return tr("Selection mode requires the current Writer view state");
+              if (message == QStringLiteral(
+                      "Selection mode requires observable document history"))
+                return tr("Selection mode requires observable document history");
+              if (message == QStringLiteral(
+                      "LibreOffice returned a malformed selection mode state"))
+                return tr("LibreOffice returned a malformed selection mode state");
+              if (message == QStringLiteral(
+                      "LibreOffice returned a malformed selection mode receipt"))
+                return tr("LibreOffice returned a malformed selection mode receipt");
+              if (message == QStringLiteral(
+                      "Selection mode changed history or lost its native confirmation"))
+                return tr("Selection mode changed history or lost its native confirmation");
+              if (message == QStringLiteral(
+                      "Selection mode update timed out; reopen before retrying"))
+                return tr("Selection mode update timed out; reopen before retrying");
+              return message;
+            };
+            const bool valid = error.size() <= 4096 &&
+                ((!error.isEmpty() && mode >= 0 && mode <= 3) ||
+                 (error.isEmpty() && m_ready && mode >= 0 && mode <= 3 &&
+                  m_selectionModeState->known &&
+                  m_selectionModeState->mode == mode));
+            const auto problem = valid ? localize(error)
+                : tr("Malformed selection mode result");
+            const bool quarantine = !valid ||
+                error.contains("timed out", Qt::CaseInsensitive) ||
+                error.contains("malformed", Qt::CaseInsensitive) ||
+                error.contains("lost its native confirmation",
+                               Qt::CaseInsensitive);
+            m_selectionModeState->finish(mode, problem, quarantine);
+            m_error = problem;
+            emit changed();
+            emit selectionModeFinished(epoch, ticket, mode,
+                                       problem.isEmpty(), problem);
+          });
   connect(m_engine, &LibreOfficeEngine::spellOnlineResult, this,
           [this](quint64 epoch, quint64 ticket, bool enabled,
                  const QString &error) {
@@ -5904,6 +5974,7 @@ void DocumentSession::resetDocument() {
   m_pendingNoteCommand.clear();
   m_bookmarkState->resetAll();
   m_viewLayoutState->resetAll();
+  m_selectionModeState->resetAll();
   m_sectionState->resetAll();
   m_hyperlinkState->resetAll();
   m_referenceState->resetAll();
@@ -11057,6 +11128,31 @@ bool DocumentSession::setViewLayoutMode(const QString &mode,
   });
   return true;
 }
+bool DocumentSession::setSelectionMode(int mode, quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_selectionModeState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !selectionModeAvailable())
+    return reject(tr("Selection mode requires the current Writer view state"));
+  if (mode < 0 || mode > 3)
+    return reject(tr("Selection mode is unavailable"));
+  if (mode == m_selectionModeState->mode) {
+    m_selectionModeState->error.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = m_selectionModeState->begin(mode);
+  emit changed();
+  m_selectionModeState->deadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, mode, epoch, ticket] {
+    m_engine->setSelectionMode(mode, epoch, ticket);
+  });
+  return true;
+}
 bool DocumentSession::applyUndoRedoHistory(
     const QString &commandId, int steps, quint64 expectedEpoch,
     quint64 expectedGeneration) {
@@ -12109,6 +12205,12 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
         m_languageStatus = next;
         emit changed();
       }
+    }
+    if (i > 0 && uno == ".uno:SelectionMode") {
+      bool ok = false;
+      const int mode = payload.mid(i + 1).toInt(&ok);
+      m_selectionModeState->observe(ok ? mode : -1);
+      emit changed();
     }
     if (i > 0 && uno == ".uno:InsertPagebreak") { m_pageBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }
     if (i > 0 && uno == ".uno:InsertColumnBreak") { m_columnBreakEnabled = payload.mid(i + 1) == "enabled"; emit changed(); }

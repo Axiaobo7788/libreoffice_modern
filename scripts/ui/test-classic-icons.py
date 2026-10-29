@@ -152,6 +152,26 @@ class IconTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                              entry['sha256'])
 
+        selection_manifest = json.loads((
+            ROOT / 'docs/ui/classic-selection-mode-icon-sources.json').read_text())
+        self.assertEqual(selection_manifest['tag'], icons.TAG)
+        self.assertEqual(selection_manifest['runtimeBuild'], icons.BUILD)
+        self.assertEqual(selection_manifest['region'],
+                         'writer-statusbar-selection-mode')
+        self.assertEqual(selection_manifest['logicalIconSize'], 16)
+        self.assertEqual(len(selection_manifest['icons']), 8)
+        self.assertEqual(
+            {(entry['state'], entry['mode'])
+             for entry in selection_manifest['icons']},
+            {(state, mode) for state, _name in icons.SELECTION_MODE_ICONS
+             for mode in ('light', 'dark')})
+        for entry in selection_manifest['icons']:
+            path = (ROOT / entry['asset']).resolve()
+            self.assertTrue(path.is_relative_to(ROOT))
+            self.assertEqual(path.parent.name, entry['mode'])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             entry['sha256'])
+
     def test_missing_pack_member_writes_nothing(self):
         # A valid build identity is insufficient if even the last icon is absent.
         with tempfile.TemporaryDirectory() as tmp:

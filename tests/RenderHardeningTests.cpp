@@ -81,16 +81,16 @@ private slots:
     QSignalSpy received(&channel, &lm::EngineChannel::received);
     QSignalSpy errors(&channel, &lm::EngineChannel::protocolError);
     const QVariantMap payload{{"epoch", qulonglong(7)},
-                              {"intent", qulonglong(11)},
-                              {"target", QStringLiteral("LM_Reference")},
-                              {"inserted", true}};
-    QVERIFY(channel.send(lm::Message::ReferenceInsertionResult, payload));
+                              {"ticket", qulonglong(11)},
+                              {"mode", 3},
+                              {"error", QString()}};
+    QVERIFY(channel.send(lm::Message::SelectionModeResult, payload));
     QVERIFY(wire.seek(0));
     QVERIFY(QMetaObject::invokeMethod(&wire, "readyRead", Qt::DirectConnection));
     QCOMPARE(errors.size(), 0);
     QCOMPARE(received.size(), 1);
     QCOMPARE(received.first()[0].value<lm::Message>(),
-             lm::Message::ReferenceInsertionResult);
+             lm::Message::SelectionModeResult);
     QCOMPARE(received.first()[1].toMap(), payload);
   }
   void messageAfterProtocolRangeIsRejected() {

@@ -181,6 +181,8 @@ enum class Message : quint16 {
   ImageResizeResult,
   SetViewLayout,
   ViewLayoutResult,
+  SetSelectionMode,
+  SelectionModeResult,
   UndoRedoHistory,
   ProtocolMessageCount
 };

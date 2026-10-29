@@ -9,6 +9,7 @@
 #include "writer/proofreading/ThesaurusSessionState.h"
 #include "writer/ruler/HorizontalRulerState.h"
 #include "writer/view/ViewLayoutSessionState.h"
+#include "writer/view/SelectionModeSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -210,6 +211,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool viewLayoutAvailable READ viewLayoutAvailable NOTIFY changed)
   Q_PROPERTY(bool viewLayoutPending READ viewLayoutPending NOTIFY changed)
   Q_PROPERTY(QString viewLayoutError READ viewLayoutError NOTIFY changed)
+  Q_PROPERTY(bool selectionModeKnown READ selectionModeKnown NOTIFY changed)
+  Q_PROPERTY(int selectionMode READ selectionMode NOTIFY changed)
+  Q_PROPERTY(bool selectionModeAvailable READ selectionModeAvailable NOTIFY changed)
+  Q_PROPERTY(bool selectionModePending READ selectionModePending NOTIFY changed)
+  Q_PROPERTY(QString selectionModeError READ selectionModeError NOTIFY changed)
   Q_PROPERTY(bool spellcheckDictionaryAvailable READ spellcheckDictionaryAvailable NOTIFY changed)
   Q_PROPERTY(bool spellcheckKnown READ spellcheckKnown NOTIFY changed)
   Q_PROPERTY(bool spellcheckEnabled READ spellcheckEnabled NOTIFY changed)
@@ -784,6 +790,7 @@ public:
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool setViewLayoutMode(const QString &mode,
                                      quint64 expectedEpoch);
+  Q_INVOKABLE bool setSelectionMode(int mode, quint64 expectedEpoch);
   Q_INVOKABLE bool applyUndoRedoHistory(const QString &commandId, int steps,
                                         quint64 expectedEpoch,
                                         quint64 expectedGeneration);
@@ -1072,6 +1079,27 @@ public:
         !redlineNavigationPending() && !exclusiveDocumentOperationPending();
   }
   QString viewLayoutError() const { return m_viewLayoutState->error; }
+  bool selectionModeKnown() const {
+    return m_ready && m_selectionModeState->known;
+  }
+  int selectionMode() const {
+    return selectionModeKnown() ? m_selectionModeState->mode : -1;
+  }
+  bool selectionModePending() const {
+    return m_selectionModeState->ticket != 0;
+  }
+  bool selectionModeAvailable() const {
+    return m_ready && !m_recoveryRequired &&
+        m_selectionModeState->known && !m_selectionModeState->blocked &&
+        !selectionModePending() && !savePending() && !exportPending() &&
+        !pageNavigationPending() && !findPending() &&
+        !literalReplacePending() && !tableSelectionPending() &&
+        !commentNavigationPending() && !redlineNavigationPending() &&
+        !exclusiveDocumentOperationPending();
+  }
+  QString selectionModeError() const {
+    return m_selectionModeState->error;
+  }
   bool spellcheckDictionaryAvailable() const {
     return m_ready && m_spellcheckDictionaryAvailable;
   }
@@ -1139,7 +1167,8 @@ public:
         imageAnchorPending() || imageReplacementPending() ||
         imageResizePending() ||
         copyPending() ||
-        formatPaintbrushPending() || fontSizeStepPending();
+        formatPaintbrushPending() || fontSizeStepPending() ||
+        selectionModePending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -1466,6 +1495,8 @@ signals:
                                QString error);
   void viewLayoutFinished(quint64 epoch, quint64 ticket, QString mode,
                           bool applied, QString error);
+  void selectionModeFinished(quint64 epoch, quint64 ticket, int mode,
+                             bool applied, QString error);
   void spellcheckFinished(quint64 epoch, quint64 ticket, bool enabled,
                           QString error);
   void formatPaintbrushStateFinished(quint64 epoch, quint64 ticket,
@@ -1681,6 +1712,7 @@ private:
   QString m_selectedCommentId;
   BookmarkSessionState *m_bookmarkState = nullptr;
   ViewLayoutSessionState *m_viewLayoutState = nullptr;
+  SelectionModeSessionState *m_selectionModeState = nullptr;
   quint64 m_pendingCommentDeletionIntent = 0;
   quint64 m_pendingCommentDeletionGeneration = 0;
   QString m_pendingCommentDeletionId;

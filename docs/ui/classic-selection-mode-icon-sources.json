@@ -1,0 +1,102 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "region": "writer-statusbar-selection-mode",
+  "logicalIconSize": 16,
+  "officialStructure": {
+    "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",
+    "sha256": "82952a34e48945d7aa11e17d1e40c1ec9cb555c4a31985fb5b647b578a1a4b67",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml"
+  },
+  "officialBehavior": {
+    "path": "svx/source/stbctrls/selctrl.cxx",
+    "sha256": "fdff9fbcac8f569a8c6b16e009e858f71281a92d0001e1a94d8aadfacb5d33ec",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/stbctrls/selctrl.cxx"
+  },
+  "officialMenu": {
+    "path": "svx/uiconfig/ui/selectionmenu.ui",
+    "sha256": "43ba47d31272b8343f38408930a58e338ec0ca948bb129d24e95e3a386df7584",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/selectionmenu.ui"
+  },
+  "typedContract": {
+    "path": "sw/sdi/swriter.sdi",
+    "sha256": "cb79aba1f611db2485557d8c57df89a93ebd3b6fcb16f08799cee69792f9bbcf",
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi"
+  },
+  "packs": {
+    "light": {
+      "file": "images_colibre.zip",
+      "sha256": "b17ac9a12f04b2c5c633b7c048068fcc2961f4dcbd2287957dff0c5884fb32af"
+    },
+    "dark": {
+      "file": "images_colibre_dark.zip",
+      "sha256": "cc22ef68456fd05a0b4dd5f189830440e8a6ba0d10239147851c814b5a0909de"
+    }
+  },
+  "icons": [
+    {
+      "state": "standard",
+      "mode": "light",
+      "requested": "svx/res/standard-selection.png",
+      "sha256": "3ed1b714f9a86680a530470d8ee7de1a7de07e6d5d9555f656618b5afeb12ac7",
+      "asset": "qml/assets/classic/colibre/light/selection-mode-standard-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/svx/res/standard-selection.png"
+    },
+    {
+      "state": "extending",
+      "mode": "light",
+      "requested": "svx/res/extending-selection.png",
+      "sha256": "24144252ed0b0aeaf175cdc2eeae5996f5ab60cbe80c52c0e99ba5996d548991",
+      "asset": "qml/assets/classic/colibre/light/selection-mode-extending-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/svx/res/extending-selection.png"
+    },
+    {
+      "state": "adding",
+      "mode": "light",
+      "requested": "svx/res/adding-selection.png",
+      "sha256": "4081cd45cd18de3632c5e832b46fd3287f1200244f159f0bc5ddfdfc806ba96f",
+      "asset": "qml/assets/classic/colibre/light/selection-mode-adding-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/svx/res/adding-selection.png"
+    },
+    {
+      "state": "block",
+      "mode": "light",
+      "requested": "svx/res/block-selection.png",
+      "sha256": "0119bf617c8abb50bf4dee2cea7273c159af5670dcb00bbacbcd9bdc09e1220f",
+      "asset": "qml/assets/classic/colibre/light/selection-mode-block-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/svx/res/block-selection.png"
+    },
+    {
+      "state": "standard",
+      "mode": "dark",
+      "requested": "svx/res/standard-selection.png",
+      "sha256": "76c4bfefc9afddca0b1de6c0979b4390a9499a4a1806aa9063a5e831c5924d31",
+      "asset": "qml/assets/classic/colibre/dark/selection-mode-standard-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/svx/res/standard-selection.png"
+    },
+    {
+      "state": "extending",
+      "mode": "dark",
+      "requested": "svx/res/extending-selection.png",
+      "sha256": "07dafdcf05b61d7f3344731104bbffa6036fee92463c8a42765345dfb74927fc",
+      "asset": "qml/assets/classic/colibre/dark/selection-mode-extending-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/svx/res/extending-selection.png"
+    },
+    {
+      "state": "adding",
+      "mode": "dark",
+      "requested": "svx/res/adding-selection.png",
+      "sha256": "37e01fe4f54a90083d889519518332951b04f64105c92ecd62cb57b2e72991f2",
+      "asset": "qml/assets/classic/colibre/dark/selection-mode-adding-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/svx/res/adding-selection.png"
+    },
+    {
+      "state": "block",
+      "mode": "dark",
+      "requested": "svx/res/block-selection.png",
+      "sha256": "9b8d7f4224a5a20b40e752188ec20c4ef7950bbc24de828f27b885141711f315",
+      "asset": "qml/assets/classic/colibre/dark/selection-mode-block-selection.png",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/svx/res/block-selection.png"
+    }
+  ]
+}
