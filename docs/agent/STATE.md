@@ -25,9 +25,39 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Image Wrap native completion
+## 最新产品 checkpoint — Classic desktop menubar root chrome
 
-最新验证应用 source：`5dcf271c7ed21e59ec33ef70b171b612590c0ead`。首次 Human-like
+最新验证应用 source：`7e5b501b796506f776e06952219e665309136ea3`；其中产品实现提交为
+`22ea590e888ae7b4167fbce70d8615bc15b59676`，后继提交只同步 responsive test。同版本 Writer Dev runtime
+`f48bd21eb74b0791477f054da186b072e103d642` 的 private-KWin 实图确认：desktop
+Format 根菜单没有应用自造的标题／关闭行，33 个根结构到 Group Shapes 直接容纳，
+Text 由侧向 cascade 展开。production 现在只对 desktop menubar 根 popup 移除该
+title chrome，把高度还给官方条目；toolbar popup、text context root、nested page 与
+390 px collapsed `Menus` 继续保留原有边界。菜单顺序、Registry、enabled/checked 和
+Writer 文档语义没有改变。
+
+exact-source DPR1 / DPR2 目标用例均 **PASS**，根菜单无滚动，窄屏标题非回归也已覆盖；
+Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的完整
+registered gate 在产品实现 source 首次运行时同时保留了本次新测试的 responsive delegate
+竞态和既有 Save As picker。test-sync 等待 Repeater 结算后，exact `7e5b501` 的完整 registered
+gate 为 **34/35 suites PASS**，唯一失败是既有 Save As；排除且仅排除该项的 DPR1 / DPR2 qualified
+Design Lab 均 **203/203 PASS**、各 872 captures、`qmlWarnings=[]`。原始 Qt runtime warnings
+与首次失败保留，没有用 qualified PASS 覆盖。native Fcitx **NOT RUN / HUMAN-GATED**。
+
+真实 cascade 子菜单尚未实现；nested page 仍是有界 Back/title 表现，因此完整菜单
+fidelity、Classic 视觉验收与 Writer 整体继续 **PARTIAL / REVIEW_PENDING**。已按固定
+Reviewer cadence 尝试复用 Human 指定对话，但本次 CUA 返回 `Browser is not available:
+chrome`；未新建替代对话，也未把定向截图自评冒充独立审查。ignored evidence 位于
+`.local/classic-menubar-root/exact-7e5b501/`。最新验证记录：
+`.local/classic-menubar-root/exact-7e5b501/verification.json`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为完整
+menu Feature 或 Classic DONE。
+
+## 上一产品 checkpoint — Image Wrap native completion
+
+上一验证应用 source：`5dcf271c7ed21e59ec33ef70b171b612590c0ead`。首次 Human-like
 black-box journey 已经证明 Wrap Before 实际修改文档，但 Writer 的 `SfxVoidItem`
 receipt `success=false` 会让 production UI 误报“completion was not confirmed”。现在 helper 在发送
 六种无参图片环绕命令前记录 native Undo/Redo history 和 graphic identity，并通过 typed
@@ -47,7 +77,7 @@ registered gate 为 **34/35 suites PASS**（34 绿，1933.49 s）；Design Lab *
 KWin PID 清理均保留。
 native Fcitx **NOT RUN / HUMAN-GATED**；所有实际 QML 执行都使用 test-owned bus/XDG/
 HOME/profile，未观察或修改宿主 Fcitx。ignored evidence 位于
-`.local/image-wrap-confirmation-fix/exact-5dcf271/`。最新验证记录：
+`.local/image-wrap-confirmation-fix/exact-5dcf271/`。上一验证记录：
 `.local/image-wrap-confirmation-fix/exact-5dcf271/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**

@@ -38,6 +38,13 @@ current selection value.
 
 The top menu order is File, Edit, View, Insert, Format, Styles, Table, Form, Tools, Window, Help. Narrow screens provide that same hierarchy from a single Menus entry. Source `d746579` replaces the former fixed 1050 logical-pixel cutoff with the actual localized menu-label allocation: current font advance, Classic control padding, minimum target width and row spacing decide whether the labels fit. This retains all eleven labels in the same-machine reference-equivalent 1024 logical-pixel allocation and in the tested 800-pixel English/Chinese cases, while 390 still collapses without clipping. Toolbars keep command order and expose clipped non-separator commands through a fixed-end, anchor-aligned popup sized to its actual rows; they do not show a product horizontal scrollbar or the larger reference-menu title/footer chrome. Skin and density can change without changing the layout data. Normal Classic Writer no longer displays application branding, prototype document tabs or lab navigation above the document; those development controls remain available only in the explicit `--design-lab` shell and are not claimed as official Writer elements.
 
+A same-version private-KWin observation of the Writer Dev build
+`f48bd21eb74b0791477f054da186b072e103d642` additionally fixes the desktop root-menu boundary: the
+Format root has no title/close row, its entries through Group Shapes fit at 1280×900, and Text opens
+as a side cascade. Source `22ea590` removes only the invented title row from desktop menubar roots;
+the 390-pixel collapsed `Menus` panel retains its title controls. The current nested Qt presentation
+still uses a Back/title page, so this evidence does not establish cascading-submenu parity.
+
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
 Page Width to the real Qt document viewport. The status bar exposes the same
 viewport through the official 130 logical-pixel ZoomSlider position with

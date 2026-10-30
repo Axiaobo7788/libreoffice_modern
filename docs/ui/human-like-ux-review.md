@@ -81,8 +81,11 @@ Reviewer 以连续普通用户旅程而非单个测试函数操作生产 Writer�
 
 当前没有观察到 P0/P1。source `49b78d0` 的后继 private production journey 已实际看到 horizontal ruler
 inch ticks，并完成首末页导航、关闭与重开，因此先前“只有空白 ruler 区”的观察已由真实 GUI 修复证据闭合。
-按普通用户影响排序的开放问题是：vertical ruler 与 horizontal interactive markers 仍缺失；Format > Image
-的 Wrap/Anchor 需要在很长的菜单内滚动。图片 Wrap 的假警告与 1280 px toolbar overflow 已由后继
+按普通用户影响排序的开放问题是：horizontal interactive markers 仍缺失；官方默认
+`VerticalRuler=false`，因此 vertical ruler 不再作为默认表面缺失。source `22ea590` 又移除
+desktop menubar 根 popup 的自造标题行，Format 的 33 项根结构在 1280×900 不再需要
+滚动，因而 Wrap/Anchor 可直接发现；但 nested 菜单仍是 Back/title page，真实侧向
+cascade 视觉／交互保持 PARTIAL。图片 Wrap 的假警告与 1280 px toolbar overflow 已由后继
 exact-source production evidence 闭合，不再列为开放发现。
 这些发现是后续 GUI-first 调度输入，不因后台已有命令或单测而自动视为完成。
 
