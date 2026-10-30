@@ -2559,6 +2559,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>LibreOffice Modern Writer</translation>
     </message>
     <message>
+        <location filename="../qml/Main.qml" line="1466"/>
+        <source>Exit Full Screen</source>
+        <translation>退出全屏</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="14"/>
         <source>%1 — LibreOffice Modern Writer</source>
         <translation>%1 — LibreOffice Modern Writer</translation>

@@ -172,6 +172,30 @@ class IconTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                              entry['sha256'])
 
+        shell_manifest = json.loads((
+            ROOT / 'docs/ui/classic-shell-icon-sources.json').read_text())
+        self.assertEqual(shell_manifest['tag'], icons.TAG)
+        self.assertEqual(shell_manifest['runtimeBuild'], icons.BUILD)
+        self.assertEqual(shell_manifest['region'], 'writer-classic-shell')
+        self.assertEqual(shell_manifest['logicalIconSize'], 16)
+        self.assertEqual(
+            {(entry['uno'], entry['mode'])
+             for entry in shell_manifest['icons']},
+            {(uno, mode) for uno, _title, _requested in icons.SHELL_ICONS
+             for mode in ('light', 'dark')})
+        shell_mapping = json.loads(re.search(
+            r'var shell = (\{.*?\});', mapping_text, re.S)[1])
+        self.assertEqual(set(shell_mapping),
+                         {uno for uno, _title, _requested in icons.SHELL_ICONS})
+        for entry in shell_manifest['icons']:
+            path = (ROOT / entry['asset']).resolve()
+            self.assertTrue(path.is_relative_to(ROOT))
+            self.assertEqual(path.parent.name, entry['mode'])
+            self.assertEqual(path.name,
+                             shell_mapping[entry['uno']] + '.svg')
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             entry['sha256'])
+
     def test_missing_pack_member_writes_nothing(self):
         # A valid build identity is insufficient if even the last icon is absent.
         with tempfile.TemporaryDirectory() as tmp:

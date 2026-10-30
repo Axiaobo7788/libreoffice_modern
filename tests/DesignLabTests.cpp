@@ -3676,6 +3676,119 @@ private slots:
     }
     configure(0, 0, false, false, "en");
   }
+  void classicFullScreenShellWorkflow() {
+    if (QGuiApplication::platformName() == QStringLiteral("offscreen"))
+      QSKIP("Covered by the registered private-Wayland design-lab-fullscreen gate");
+    configure(0, 0, false, false, "en");
+    window->showNormal();
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("inspectorOpen", true);
+    QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+
+    auto *chrome = findItem("classicChrome");
+    auto *status = findItem("statusBar");
+    auto *ruler = findItem("classicHorizontalRuler");
+    auto *sidebar = findItem("classicSidebar");
+    auto *rail = findItem("classicSidebarRail");
+    auto *fullScreenBar = findItem("classicFullScreenToolbar");
+    QVERIFY(chrome && status && ruler && sidebar && rail && fullScreenBar);
+    auto cleanup = qScopeGuard([&] {
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        if (menu->property("visible").toBool())
+          QMetaObject::invokeMethod(menu, "close");
+      window->showNormal();
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    QVERIFY(chrome->isVisible() && status->isVisible()
+            && ruler->isVisible() && sidebar->isVisible()
+            && rail->isVisible());
+    QVERIFY(!fullScreenBar->isVisible());
+
+    auto *viewMenu = findItem("classic-menu-2");
+    QVERIFY(viewMenu && viewMenu->isVisible() && viewMenu->isEnabled());
+    auto *viewAccessible = QAccessible::queryAccessibleInterface(viewMenu);
+    QVERIFY(viewAccessible && viewAccessible->actionInterface());
+    viewAccessible->actionInterface()->doAction(
+        QAccessibleActionInterface::pressAction());
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(popup);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("View"));
+    // Writer 25.8.3.2 menubar.xml places Full Screen at View order 31.
+    // Positioning the virtualized ListView at the authoritative source order
+    // avoids relying on which delegates happened to be instantiated above it.
+    constexpr int fullScreenIndex = 31;
+    QVERIFY(list->property("count").toInt() > fullScreenIndex);
+    list->setProperty("currentIndex", fullScreenIndex);
+    QVERIFY(QMetaObject::invokeMethod(
+        list, "positionViewAtIndex", Q_ARG(int, fullScreenIndex),
+        Q_ARG(int, 0)));
+    list->forceActiveFocus();
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>())
+                && entry->objectName() ==
+                       "classic-menu-entry-.uno:FullScreen"
+                && entry->isVisible() && entry->isEnabled());
+    auto *shortcut = findItem("classic-menu-shortcut-.uno:FullScreen");
+    QVERIFY(shortcut);
+    QCOMPARE(shortcut->property("text").toString(),
+             QString("Ctrl+Shift+J"));
+    QVERIFY(shortcut->isVisible());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && !entryAccessible->state().disabled);
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             QString("Full Screen"));
+
+    // The long View menu virtualizes this low row.  Preserve its rendered
+    // window and scene point before the click; pressRenderedButton() grabs an
+    // extra frame, which can recycle the delegate before mouse delivery.
+    auto *entryWindow = entry->window();
+    QVERIFY(entryWindow);
+    const auto entryCenter = entry->mapToScene(
+        QPointF(entry->width() / 2, entry->height() / 2)).toPoint();
+    QTest::mouseClick(entryWindow, Qt::LeftButton, {}, entryCenter);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    QVERIFY(window->property("classicFullScreen").toBool());
+    QTRY_VERIFY(fullScreenBar->isVisible());
+    QVERIFY(!chrome->isVisible() && !status->isVisible()
+            && !ruler->isVisible() && !sidebar->isVisible()
+            && !rail->isVisible());
+    auto *exit = findItem("classicFullScreenExit");
+    QVERIFY(exit && exit->isVisible() && exit->isEnabled());
+    auto *exitAccessible = QAccessible::queryAccessibleInterface(exit);
+    QVERIFY(exitAccessible && !exitAccessible->state().disabled);
+    QCOMPARE(exitAccessible->text(QAccessible::Name),
+             QString("Exit Full Screen"));
+    capture("classic-full-screen-shell");
+
+    pressRenderedButton(exit);
+    QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+    QVERIFY(!window->property("classicFullScreen").toBool());
+    QTRY_VERIFY(chrome->isVisible() && status->isVisible()
+                && ruler->isVisible() && sidebar->isVisible()
+                && rail->isVisible());
+    QVERIFY(!fullScreenBar->isVisible());
+
+    // The official accelerator must be a complete round trip too, not just
+    // decorative menu text.
+    QTest::keyClick(window, Qt::Key_J,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    QTest::keyClick(window, Qt::Key_J,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+  }
   void classicToolbarSplitControllers() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

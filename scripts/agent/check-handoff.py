@@ -1111,7 +1111,8 @@ def check_assets(root, errors):
     counts = {}
     for filename, expected in (('classic-icon-sources.json', 66),
                                ('classic-format-icon-sources.json', 50),
-                               ('classic-changes-icon-sources.json', 32)):
+                               ('classic-changes-icon-sources.json', 32),
+                               ('classic-shell-icon-sources.json', 2)):
         icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']
         counts[filename] = len(icons)
         if len(icons) != expected or len({(e['uno'], e['mode']) for e in icons}) != expected:

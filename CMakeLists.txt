@@ -111,6 +111,13 @@ if(BUILD_TESTING)
 # advancing. Product request deadlines stay intact; this watchdog covers only
 # the aggregate registered process and keeps equivalent concurrency headroom.
 set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documents ENVIRONMENT "LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+ add_test(NAME design-lab-fullscreen COMMAND ${LM_GUI_ONLY_LAUNCHER}
+   --timeout 45 -- $<TARGET_FILE:design-lab-tests>
+   classicFullScreenShellWorkflow
+   -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab-fullscreen.txt,txt")
+ set_tests_properties(design-lab-fullscreen PROPERTIES TIMEOUT 75
+   FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab-fullscreen;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  target_link_libraries(validation-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2 Qt6::DBus)
  target_compile_definitions(validation-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  add_test(NAME validation-fixtures COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-fixtures.py" "${LM_TEST_ROOT}/fixtures")
@@ -264,7 +271,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  # LibreOffice profile. Wayland suites additionally own a compositor; Fcitx is
  # exclusive to the native IME suite. Offscreen rendering is not isolation.
  # The lock controls test-vs-test scheduling only; it is not host isolation.
- set(LM_GUI_ONLY_TESTS architecture-runtime foundation-safety image-wrap
+ set(LM_GUI_ONLY_TESTS design-lab-fullscreen architecture-runtime foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
      table-cell-vertical-alignment table-convert table-text-to-table-preflight table-text-to-table
      foundation-accessibility compiled-app-smoke)

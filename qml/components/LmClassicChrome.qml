@@ -40,6 +40,7 @@ Rectangle {
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
     property bool rulerVisible: true
+    property bool fullScreenAvailable: true
     // Official SvxTbxCtlDraw toggles private:resource/toolbar/changes. Keep the
     // same shell-level visibility state; individual actions retain their own
     // native Registry availability and document guards.
@@ -241,6 +242,7 @@ Rectangle {
     signal navigatorRequested()
     signal statusBarVisibilityRequested()
     signal rulerVisibilityRequested()
+    signal fullScreenRequested()
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
     signal formattingCompleted()
@@ -447,6 +449,14 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     viewportZoomMode: "page-width"}
+        if (entry.uno === ".uno:FullScreen")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    // Writer 25.8.3.2 Accelerators.xcu maps
+                    // J_SHIFT_MOD1 to .uno:FullScreen on Linux/Windows.
+                    shortcut: "Ctrl+Shift+J"}
         if (entry.uno === ".uno:AnchorMenu")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -914,7 +924,7 @@ Rectangle {
         documentContextMenu = true
         referenceMenu.open()
     }
-    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" }
+    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
@@ -930,6 +940,7 @@ Rectangle {
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
+        if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
         if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width")
             return viewportZoomAvailable
         return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
@@ -1046,6 +1057,15 @@ Rectangle {
             afterMenuClose = function() {
                 root.trackChangesToolbarVisible = !root.trackChangesToolbarVisible
             }
+            referenceMenu.close()
+            return
+        }
+        if (entry.uno === ".uno:FullScreen") {
+            if (!referenceMenu.visible) {
+                fullScreenRequested()
+                return
+            }
+            afterMenuClose = function() { root.fullScreenRequested() }
             referenceMenu.close()
             return
         }
@@ -1763,7 +1783,8 @@ Rectangle {
                         visible: !modelData.separator
                         entryIdentity: rootMenuEntry.entryIdentity
                         displayLabel: rootMenuEntry.displayLabel
-                        shortcut: command ? command.shortcut : ""
+                        shortcut: command ? command.shortcut
+                                          : modelData.shortcut || ""
                         hasChildren: !!modelData.children
                         checkable: rootMenuEntry.menuCheckable
                         checked: rootMenuEntry.checked
@@ -2051,7 +2072,8 @@ Rectangle {
                         visible: !modelData.separator
                         entryIdentity: cascadeMenuEntry.entryIdentity
                         displayLabel: cascadeMenuEntry.displayLabel
-                        shortcut: command ? command.shortcut : ""
+                        shortcut: command ? command.shortcut
+                                          : modelData.shortcut || ""
                         hasChildren: !!modelData.children
                         checkable: cascadeMenuEntry.menuCheckable
                         checked: cascadeMenuEntry.checked
@@ -2313,7 +2335,8 @@ Rectangle {
                         visible: !modelData.separator
                         entryIdentity: nestedMenuEntry.entryIdentity
                         displayLabel: nestedMenuEntry.displayLabel
-                        shortcut: command ? command.shortcut : ""
+                        shortcut: command ? command.shortcut
+                                          : modelData.shortcut || ""
                         hasChildren: !!modelData.children
                         checkable: nestedMenuEntry.menuCheckable
                         checked: nestedMenuEntry.checked

@@ -80,3 +80,6 @@ var changes = {
   ".uno:CompareDocuments": "comparedocuments",
   ".uno:MergeDocuments": "mergedocuments"
 };
+var shell = {
+  ".uno:FullScreen": "fullscreen"
+};

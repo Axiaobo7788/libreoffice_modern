@@ -201,7 +201,8 @@ class PlannerTests(unittest.TestCase):
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
         self.assertEqual(set(registered), {
-            'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
+            'design-lab', 'design-lab-fullscreen', 'validation-fixtures',
+            'ui-evidence-publisher',
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
             'gui-isolation-launcher-safety', 'offscreen-isolation-safety',
@@ -217,6 +218,8 @@ class PlannerTests(unittest.TestCase):
             'compiled-design-lab-smoke',
         })
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')
+        self.assertEqual(registered['design-lab-fullscreen'],
+                         'design-lab-tests')
         self.assertEqual(registered['spelling-safety'], 'spelling-tests')
         self.assertEqual(registered['spelling-native'], 'spelling-tests')
         self.assertEqual(registered['spelling-ui-native'], 'design-lab-tests')

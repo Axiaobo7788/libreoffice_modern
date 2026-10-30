@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import Lm.Native
 import "components"
 import "ClassicColorPalette.js" as Palette
+import "ClassicIcons.js" as Icons
 LmApplicationWindow {
     id: root
     objectName: "validationShell"
@@ -21,6 +22,8 @@ LmApplicationWindow {
     property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
     property bool classicStatusBarVisible: true
     property bool classicHorizontalRulerVisible: true
+    readonly property bool classicFullScreen: visibility === Window.FullScreen
+    property int visibilityBeforeFullScreen: Window.Windowed
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
     readonly property bool phone: width < 600
@@ -138,6 +141,24 @@ LmApplicationWindow {
         ? qsTr("Copy saved. Unsaved edits remain in the editable document.")
         : copyNoticeState === 1 ? qsTr("Copy saved.") : ""
     property double copyNoticeEpoch: -1
+    function toggleClassicFullScreen() {
+        if (root.classicFullScreen) {
+            if (root.visibilityBeforeFullScreen === Window.Maximized)
+                root.showMaximized()
+            else
+                root.showNormal()
+            if (documentSession.ready)
+                Qt.callLater(function() { document.forceActiveFocus() })
+            return
+        }
+        root.visibilityBeforeFullScreen = root.visibility === Window.Maximized
+            ? Window.Maximized : Window.Windowed
+        // Writer hides the current UI before entering its FullScreen work
+        // window. Dismiss the find strip rather than leaving chrome over the
+        // document; its query remains owned by the existing model.
+        findBar.visible = false
+        root.showFullScreen()
+    }
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
     }
@@ -1355,6 +1376,40 @@ LmApplicationWindow {
     Shortcut { sequence: "Ctrl+N"; enabled: !root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.paragraphIndentOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.paragraphIndentOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
+        sequence: "Ctrl+Shift+J"
+        context: Qt.WindowShortcut
+        enabled: root.classicFullScreen
+                 || (root.layoutMode === 0 && !root.designMode
+                     && !root.scaleMode && !root.saveAsOpen
+                     && !root.portableExportOpen
+                     && !root.documentInsertionOpen
+                     && !root.imageInsertionOpen
+                     && !root.tableInsertionOpen
+                     && !root.splitTableCellOpen
+                     && !root.tablePropertiesOpen
+                     && !root.tableConversionOpen
+                     && !root.bookmarkInsertionOpen
+                     && !root.sectionInsertionOpen
+                     && !root.hyperlinkInsertionOpen
+                     && !root.referenceInsertionOpen
+                     && !root.commentInsertionOpen
+                     && !root.goToPageOpen
+                     && !root.literalReplaceOpen
+                     && !root.specialCharacterOpen
+                     && !root.tableOfContentsOpen
+                     && !root.indexEntryOpen
+                     && !root.tableCaptionOpen
+                     && !root.wordCountOpen
+                     && !root.spellingOpen
+                     && !root.thesaurusOpen
+                     && !root.documentPropertiesOpen
+                     && !root.paragraphIndentOpen
+                     && !root.paragraphStyleCreationOpen
+                     && !root.paragraphStyleDeletionOpen
+                     && !foreignFormat.visible && !unsaved.visible)
+        onActivated: root.toggleClassicFullScreen()
+    }
+    Shortcut {
         sequence: "Ctrl+Shift+S"; context: Qt.WindowShortcut
         enabled: {
             const action = commandRegistry.get("file.saveAs")
@@ -1366,7 +1421,7 @@ LmApplicationWindow {
         anchors.fill: parent; spacing: 0
         Rectangle {
             objectName: "developmentHeader"
-            visible: root.developmentToolsVisible
+            visible: root.developmentToolsVisible && !root.classicFullScreen
             Layout.fillWidth: true; implicitHeight: LmTheme.controlHeight + 2 * LmTheme.spacing; color: LmTheme.surface
             RowLayout {
                 anchors.fill: parent; anchors.margins: LmTheme.spacing; spacing: LmTheme.spacing
@@ -1384,6 +1439,7 @@ LmApplicationWindow {
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
+                     && !root.classicFullScreen
             recentDocuments: recentDocumentsModel
             sidebarAvailable: root.desktopSidebarAvailable
             sidebarVisible: root.inspectorOpen && sidebarAvailable
@@ -1391,6 +1447,8 @@ LmApplicationWindow {
             statusBarVisible: root.classicStatusBarVisible
             rulerToggleAvailable: root.classicDesktopSurface
             rulerVisible: root.classicHorizontalRulerVisible
+            fullScreenAvailable: root.layoutMode === 0
+                                 && !root.designMode && !root.scaleMode
             viewportZoomAvailable: documentSession.ready
             viewportZoom: document.zoom
             onNewDocumentRequested: root.requestNewDocument()
@@ -1413,14 +1471,45 @@ LmApplicationWindow {
             }
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
             onRulerVisibilityRequested: root.classicHorizontalRulerVisible = !root.classicHorizontalRulerVisible
+            onFullScreenRequested: root.toggleClassicFullScreen()
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportPageWidthRequested: document.zoomToPageWidth()
             onFormattingCompleted: document.forceActiveFocus()
         }
-        LmDocumentTabs { objectName: "developmentDocumentTabs"; visible: root.developmentToolsVisible; Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
+        Rectangle {
+            objectName: "classicFullScreenToolbar"
+            visible: root.classicFullScreen && root.layoutMode === 0
+                     && !root.designMode && !root.scaleMode
+            Layout.fillWidth: true
+            implicitHeight: visible ? LmTheme.controlHeight + 4 : 0
+            color: LmTheme.surface
+            border.color: LmTheme.border
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 2
+                anchors.rightMargin: 2
+                Item { Layout.fillWidth: true }
+                LmButton {
+                    objectName: "classicFullScreenExit"
+                    flatWhenIdle: true
+                    text: ""
+                    icon.source: Qt.resolvedUrl("assets/classic/colibre/"
+                        + (LmTheme.effectiveDark ? "dark/" : "light/")
+                        + (Icons.shell[".uno:FullScreen"] || "fullscreen")
+                        + ".svg")
+                    icon.width: 16
+                    icon.height: 16
+                    Accessible.name: qsTr("Exit Full Screen")
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Exit Full Screen") + " (Ctrl+Shift+J)"
+                    onClicked: root.toggleClassicFullScreen()
+                }
+            }
+        }
+        LmDocumentTabs { objectName: "developmentDocumentTabs"; visible: root.developmentToolsVisible && !root.classicFullScreen; Layout.fillWidth: true; modified: !!documentSession.dirty; title: (root.designMode ? qsTr("Design Lab · UI fixture") : documentSession.title || qsTr("Open an ODT or DOCX")) + (modified ? " •" : ""); onCloseRequested: if (!root.designMode) documentSession.close() }
         RowLayout {
             objectName: "developmentNavigation"
-            visible: root.developmentToolsVisible
+            visible: root.developmentToolsVisible && !root.classicFullScreen
             Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
             LmButton { text: root.phone ? qsTr("Doc") : qsTr("Document"); checked: !root.scaleMode && !root.designMode; onClicked: { root.scaleMode = false; root.designMode = false } }
             LmButton { objectName: "designLabEntry"; text: qsTr("Design Lab"); checked: root.designMode; onClicked: { root.scaleMode = false; root.designMode = true } }
@@ -1433,8 +1522,11 @@ LmApplicationWindow {
         Loader { Layout.fillWidth: true; active: root.layoutMode === 1; visible: active && !root.designMode && !root.scaleMode; sourceComponent: LmCommandBar { narrow: root.phone; tablet: root.tablet; onMoreRequested: commandMenu.popup() } }
         LmNotification {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
-            visible: documentSession.error !== ""
-                     || (documentSession.ready && (root.copyNotice !== "" || root.exportNotice !== ""))
+            visible: !root.classicFullScreen
+                     && (documentSession.error !== ""
+                         || (documentSession.ready
+                             && (root.copyNotice !== ""
+                                 || root.exportNotice !== "")))
             text: documentSession.error || root.copyNotice || root.exportNotice
             severity: documentSession.error ? documentSession.errorSeverity : "success"
         }
@@ -1450,6 +1542,7 @@ LmApplicationWindow {
                         Layout.fillWidth: true
                         visible: root.classicDesktopSurface
                                  && root.classicHorizontalRulerVisible
+                                 && !root.classicFullScreen
                         documentView: document
                         session: documentSession
                     }
@@ -1480,12 +1573,12 @@ LmApplicationWindow {
                     }
                 }
             }
-            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && root.desktopSidebarAvailable; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
+            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
             LmClassicSidebarRail {
                 id: sidebarRail
                 Layout.preferredWidth: 60
                 Layout.fillHeight: true
-                visible: root.classicDesktopSurface
+                visible: root.classicDesktopSurface && !root.classicFullScreen
                 currentDeck: desktopSidebar.deck
                 expanded: root.inspectorOpen
                 onDeckRequested: function(deck) {
@@ -1507,7 +1600,7 @@ LmApplicationWindow {
         }
         LmStatusBar {
             objectName: "statusBar"
-            visible: root.classicStatusBarVisible
+            visible: root.classicStatusBarVisible && !root.classicFullScreen
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("Foundation validation")
             documentAvailable: documentSession.ready
