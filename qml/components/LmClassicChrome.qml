@@ -73,6 +73,97 @@ Rectangle {
         qsTranslate("LibreOfficeClassicMenus", "Window"),
         qsTranslate("LibreOfficeClassicMenus", "Help")
     ]
+    component ClassicMenuRow: RowLayout {
+        id: menuRow
+        required property string entryIdentity
+        required property string displayLabel
+        required property string shortcut
+        required property bool hasChildren
+        required property bool checkable
+        required property bool checked
+        required property bool radioIndicator
+        required property bool rowEnabled
+
+        spacing: 0
+        Accessible.ignored: true
+
+        Item {
+            objectName: "classic-menu-indicator-column-"
+                + menuRow.entryIdentity
+            Layout.minimumWidth: 30
+            Layout.preferredWidth: 30
+            Layout.maximumWidth: 30
+            Layout.fillHeight: true
+
+            Rectangle {
+                objectName: "classic-menu-indicator-"
+                    + menuRow.entryIdentity
+                anchors.centerIn: parent
+                width: 13
+                height: 13
+                radius: menuRow.radioIndicator ? width / 2 : 1
+                visible: menuRow.checkable
+                color: "transparent"
+                border.width: 1
+                border.color: menuRow.rowEnabled
+                    ? LmTheme.muted : LmTheme.border
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 5
+                    height: 5
+                    radius: width / 2
+                    visible: menuRow.checked && menuRow.radioIndicator
+                    color: LmTheme.text
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: menuRow.checked && !menuRow.radioIndicator
+                    text: "✓"
+                    color: LmTheme.text
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+            }
+        }
+        Text {
+            objectName: "classic-menu-label-" + menuRow.entryIdentity
+            Layout.fillWidth: true
+            text: menuRow.displayLabel
+            elide: Text.ElideRight
+            color: menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: LmTheme.bodySize
+        }
+        Text {
+            objectName: "classic-menu-shortcut-" + menuRow.entryIdentity
+            Layout.leftMargin: 18
+            Layout.rightMargin: 8
+            visible: !menuRow.hasChildren && menuRow.shortcut.length > 0
+            text: menuRow.shortcut
+            color: LmTheme.muted
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: LmTheme.bodySize
+        }
+        Item {
+            objectName: "classic-menu-arrow-column-" + menuRow.entryIdentity
+            Layout.minimumWidth: 18
+            Layout.preferredWidth: 18
+            Layout.maximumWidth: 18
+            Layout.fillHeight: true
+
+            Text {
+                objectName: "classic-menu-arrow-"
+                    + menuRow.entryIdentity
+                anchors.centerIn: parent
+                visible: menuRow.hasChildren
+                text: "›"
+                color: menuRow.rowEnabled
+                    ? LmTheme.text : LmTheme.muted
+                font.pixelSize: LmTheme.bodySize
+            }
+        }
+    }
     FontMetrics {
         id: classicMenuFontMetrics
         font.pixelSize: LmTheme.bodySize
@@ -1466,8 +1557,13 @@ Rectangle {
         readonly property bool menuHeaderVisible: !toolbarPresentation
             && (!root.documentContextMenu || root.ancestors.length > 0)
             && !root.currentMenuIsDesktopMenubarRoot
+        // The official long labels plus their shortcut column do not fit in
+        // the old 280 px document-context width once the state/arrow columns
+        // are represented faithfully. Keep toolbar overflow compact, while
+        // giving the production text context menu the same readable scale as
+        // Writer's roughly 315 px Classic menu reference.
         width: Math.min(toolbarPresentation ? 280
-                                            : root.documentContextMenu ? 280 : 370,
+                                            : root.documentContextMenu ? 310 : 370,
                         parent.width - 24)
         height: Math.min(toolbarPresentation
                          ? (toolbarOverflowPresentation
@@ -1583,9 +1679,14 @@ Rectangle {
                 }
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
+                    id: rootMenuEntry
                     required property var modelData
-                    objectName: "classic-menu-entry-" + (modelData.menuId || modelData.registryId || modelData.uno)
+                    readonly property string entryIdentity: modelData.menuId
+                        || modelData.registryId || modelData.uno
+                    objectName: "classic-menu-entry-" + entryIdentity
                     width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
+                    leftPadding: 0
+                    rightPadding: 0
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
                     readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
@@ -1604,7 +1705,7 @@ Rectangle {
                         ? documentSession.selectionModeKnown &&
                           documentSession.selectionMode === modelData.selectionMode
                         : command ? command.checked : false
-                    Accessible.checkable: modelData.uno === ".uno:Sidebar" ? true
+                    readonly property bool menuCheckable: modelData.uno === ".uno:Sidebar" ? true
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
                           || modelData.uno === ".uno:TrackChangesBar" ? true
                         : modelData.viewportZoomValue !== undefined ? true
@@ -1612,6 +1713,12 @@ Rectangle {
                         ? modelData.languageScope === "Current"
                         : modelData.selectionMode !== undefined ? true
                         : command ? command.checkable : false
+                    readonly property bool radioIndicator:
+                        modelData.viewportZoomValue !== undefined
+                        || (modelData.languageName !== undefined
+                            && modelData.languageScope === "Current")
+                        || modelData.selectionMode !== undefined
+                    Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activateFrom(modelData, this, false)
@@ -1637,8 +1744,33 @@ Rectangle {
                     Accessible.name: modelData.separator ? ""
                         : root.supported(modelData) || modelData.children
                         ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
-                    contentItem: Text { text: (parent.checked ? "✓ " : "") + parent.displayLabel + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
-                    background: Rectangle { color: parent.hovered || parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
+                    contentItem: ClassicMenuRow {
+                        visible: !modelData.separator
+                        entryIdentity: rootMenuEntry.entryIdentity
+                        displayLabel: rootMenuEntry.displayLabel
+                        shortcut: command ? command.shortcut : ""
+                        hasChildren: !!modelData.children
+                        checkable: rootMenuEntry.menuCheckable
+                        checked: rootMenuEntry.checked
+                        radioIndicator: rootMenuEntry.radioIndicator
+                        rowEnabled: rootMenuEntry.enabled
+                    }
+                    background: Rectangle {
+                        objectName: "classic-menu-background-"
+                            + rootMenuEntry.entryIdentity
+                        color: parent.hovered || parent.highlighted
+                            ? LmTheme.selected : "transparent"
+                        border.color: parent.activeFocus
+                            ? LmTheme.accent : "transparent"
+                        border.width: LmTheme.focusWidth
+                        Rectangle {
+                            visible: modelData.separator
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: 1
+                            color: LmTheme.border
+                        }
+                    }
                 }
             }
             Text {
@@ -1803,12 +1935,15 @@ Rectangle {
                     }
                 }
                 delegate: ItemDelegate {
+                    id: cascadeMenuEntry
                     required property var modelData
-                    objectName: "classic-menu-entry-"
-                        + (modelData.menuId || modelData.registryId
-                           || modelData.uno)
+                    readonly property string entryIdentity: modelData.menuId
+                        || modelData.registryId || modelData.uno
+                    objectName: "classic-menu-entry-" + entryIdentity
                     width: cascadeList.width
                     height: modelData.separator ? 8 : LmTheme.rowHeight
+                    leftPadding: 0
+                    rightPadding: 0
                     readonly property QtObject command: modelData.registryId
                         ? commandRegistry.get(modelData.registryId) : null
                     readonly property string translatedCommandLabel:
@@ -1841,7 +1976,8 @@ Rectangle {
                           && documentSession.selectionMode
                              === modelData.selectionMode
                         : command ? command.checked : false
-                    Accessible.checkable: modelData.uno === ".uno:Sidebar"
+                    readonly property bool menuCheckable:
+                        modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
                         || modelData.uno === ".uno:TrackChangesBar"
@@ -1850,6 +1986,12 @@ Rectangle {
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
                         || (command ? command.checkable : false)
+                    readonly property bool radioIndicator:
+                        modelData.viewportZoomValue !== undefined
+                        || (modelData.languageName !== undefined
+                            && modelData.languageScope === "Current")
+                        || modelData.selectionMode !== undefined
+                    Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
                         && (!!modelData.children
@@ -1882,18 +2024,21 @@ Rectangle {
                         : root.supported(modelData) || modelData.children
                         ? displayLabel
                         : qsTr("%1 — not implemented").arg(displayLabel)
-                    contentItem: Text {
-                        text: (parent.checked ? "✓ " : "")
-                            + parent.displayLabel
-                            + (modelData.children ? "  ›"
-                               : command ? "  " + command.shortcut : "")
-                        elide: Text.ElideRight
-                        color: parent.enabled ? LmTheme.text : LmTheme.muted
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: LmTheme.bodySize
+                    contentItem: ClassicMenuRow {
+                        visible: !modelData.separator
+                        entryIdentity: cascadeMenuEntry.entryIdentity
+                        displayLabel: cascadeMenuEntry.displayLabel
+                        shortcut: command ? command.shortcut : ""
+                        hasChildren: !!modelData.children
+                        checkable: cascadeMenuEntry.menuCheckable
+                        checked: cascadeMenuEntry.checked
+                        radioIndicator: cascadeMenuEntry.radioIndicator
+                        rowEnabled: cascadeMenuEntry.enabled
                     }
                     background: Rectangle {
-                        color: parent.hovered || parent.highlighted || parent.checked
+                        objectName: "classic-menu-background-"
+                            + cascadeMenuEntry.entryIdentity
+                        color: parent.hovered || parent.highlighted
                             ? LmTheme.selected : "transparent"
                         border.color: parent.activeFocus
                             ? LmTheme.accent : "transparent"
@@ -2053,12 +2198,15 @@ Rectangle {
                     }
                 }
                 delegate: ItemDelegate {
+                    id: nestedMenuEntry
                     required property var modelData
-                    objectName: "classic-nested-menu-entry-"
-                        + (modelData.menuId || modelData.registryId
-                           || modelData.uno)
+                    readonly property string entryIdentity: modelData.menuId
+                        || modelData.registryId || modelData.uno
+                    objectName: "classic-nested-menu-entry-" + entryIdentity
                     width: nestedCascadeList.width
                     height: modelData.separator ? 8 : LmTheme.rowHeight
+                    leftPadding: 0
+                    rightPadding: 0
                     readonly property QtObject command: modelData.registryId
                         ? commandRegistry.get(modelData.registryId) : null
                     readonly property string translatedCommandLabel:
@@ -2091,7 +2239,8 @@ Rectangle {
                           && documentSession.selectionMode
                              === modelData.selectionMode
                         : command ? command.checked : false
-                    Accessible.checkable: modelData.uno === ".uno:Sidebar"
+                    readonly property bool menuCheckable:
+                        modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
                         || modelData.uno === ".uno:TrackChangesBar"
@@ -2100,6 +2249,12 @@ Rectangle {
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
                         || (command ? command.checkable : false)
+                    readonly property bool radioIndicator:
+                        modelData.viewportZoomValue !== undefined
+                        || (modelData.languageName !== undefined
+                            && modelData.languageScope === "Current")
+                        || modelData.selectionMode !== undefined
+                    Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
                         && (!!modelData.children
@@ -2126,19 +2281,21 @@ Rectangle {
                         : root.supported(modelData) || modelData.children
                         ? displayLabel
                         : qsTr("%1 — not implemented").arg(displayLabel)
-                    contentItem: Text {
-                        text: (parent.checked ? "✓ " : "")
-                            + parent.displayLabel
-                            + (modelData.children ? "  ›"
-                               : command ? "  " + command.shortcut : "")
-                        elide: Text.ElideRight
-                        color: parent.enabled ? LmTheme.text : LmTheme.muted
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: LmTheme.bodySize
+                    contentItem: ClassicMenuRow {
+                        visible: !modelData.separator
+                        entryIdentity: nestedMenuEntry.entryIdentity
+                        displayLabel: nestedMenuEntry.displayLabel
+                        shortcut: command ? command.shortcut : ""
+                        hasChildren: !!modelData.children
+                        checkable: nestedMenuEntry.menuCheckable
+                        checked: nestedMenuEntry.checked
+                        radioIndicator: nestedMenuEntry.radioIndicator
+                        rowEnabled: nestedMenuEntry.enabled
                     }
                     background: Rectangle {
+                        objectName: "classic-nested-menu-background-"
+                            + nestedMenuEntry.entryIdentity
                         color: parent.hovered || parent.highlighted
-                            || parent.checked
                             ? LmTheme.selected : "transparent"
                         border.color: parent.activeFocus
                             ? LmTheme.accent : "transparent"

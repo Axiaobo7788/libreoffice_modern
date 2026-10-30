@@ -3225,6 +3225,43 @@ private slots:
     QCOMPARE(items.size(), 33);
     QCOMPARE(items.constLast().toMap().value("uno").toString(),
              QString(".uno:GroupMenu"));
+
+    // Writer 25.8.3.2 reserves a leading state column and lays out the
+    // command label, shortcut and submenu arrow independently.  Do not
+    // regress to one concatenated, elided text string: that makes shortcuts
+    // ragged and moves labels whenever a checked state changes.
+    auto *clearFormatting =
+        findItem("classic-menu-entry-writer.clearDirectFormatting");
+    auto *clearLabel =
+        findItem("classic-menu-label-writer.clearDirectFormatting");
+    auto *clearShortcut =
+        findItem("classic-menu-shortcut-writer.clearDirectFormatting");
+    auto *clearIndicatorColumn = findItem(
+        "classic-menu-indicator-column-writer.clearDirectFormatting");
+    auto *clearArrowColumn = findItem(
+        "classic-menu-arrow-column-writer.clearDirectFormatting");
+    auto *textArrow = findItem("classic-menu-arrow-.uno:FormatTextMenu");
+    QVERIFY(clearFormatting && clearLabel && clearShortcut
+            && clearIndicatorColumn && clearArrowColumn && textArrow);
+    QCOMPARE(clearLabel->property("text").toString(),
+             QString("Clear Direct Formatting"));
+    QCOMPARE(clearShortcut->property("text").toString(), QString("Ctrl+M"));
+    QVERIFY(clearShortcut->isVisible());
+    QVERIFY(textArrow->isVisible());
+    QCOMPARE(clearIndicatorColumn->width(), 30.0);
+    QCOMPARE(clearArrowColumn->width(), 18.0);
+    QVERIFY(clearLabel->mapToScene(QPointF()).x()
+            >= clearIndicatorColumn->mapToScene(
+                   QPointF(clearIndicatorColumn->width(), 0)).x() - 1.0);
+    QVERIFY(clearShortcut->mapToScene(QPointF()).x()
+            >= clearLabel->mapToScene(QPointF(clearLabel->width(), 0)).x()
+               - 1.0);
+    QVERIFY(clearArrowColumn->mapToScene(QPointF()).x()
+            >= clearShortcut->mapToScene(
+                   QPointF(clearShortcut->width(), 0)).x() - 1.0);
+    auto *paintbrushIndicator =
+        findItem("classic-menu-indicator-writer.formatPaintbrush");
+    QVERIFY(paintbrushIndicator && paintbrushIndicator->isVisible());
     capture("classic-format-menubar-root");
 
     // Writer's MenuBar::SelectItem enables auto-popup: once one desktop root
@@ -3352,6 +3389,17 @@ private slots:
     QTest::keyClick(window, Qt::Key_Left);
     QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("View"));
     QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(), viewMenu);
+    auto *statusBarEntry =
+        findItem("classic-menu-entry-.uno:StatusBarVisible");
+    auto *statusBarIndicator =
+        findItem("classic-menu-indicator-.uno:StatusBarVisible");
+    auto *statusBarBackground =
+        findItem("classic-menu-background-.uno:StatusBarVisible");
+    QVERIFY(statusBarEntry && statusBarIndicator && statusBarBackground);
+    QVERIFY(statusBarEntry->property("checked").toBool());
+    QVERIFY(statusBarIndicator->isVisible());
+    QCOMPARE(statusBarBackground->property("color").value<QColor>().alpha(),
+             0);
     QTest::keyClick(window, Qt::Key_Right);
     QTRY_COMPARE(chrome->property("menuTitle").toString(),
                  QString("Insert"));
@@ -3437,6 +3485,17 @@ private slots:
     QVERIFY(!textItems.isEmpty());
     QCOMPARE(textItems.constFirst().toMap().value("uno").toString(),
              QString(".uno:Bold"));
+    auto *boldLabel = findItem("classic-menu-label-writer.bold");
+    auto *boldShortcut = findItem("classic-menu-shortcut-writer.bold");
+    auto *boldIndicator = findItem("classic-menu-indicator-writer.bold");
+    QVERIFY(boldLabel && boldShortcut && boldIndicator);
+    QCOMPARE(boldLabel->property("text").toString(), QString("Bold"));
+    QCOMPARE(boldShortcut->property("text").toString(), QString("Ctrl+B"));
+    QVERIFY(boldShortcut->isVisible());
+    QVERIFY(boldIndicator->isVisible());
+    QVERIFY(boldShortcut->mapToScene(QPointF()).x()
+            >= boldLabel->mapToScene(QPointF(boldLabel->width(), 0)).x()
+               - 1.0);
     capture("classic-format-menubar-nested");
 
     QTest::mouseMove(window, insertMenu->mapToScene(
