@@ -3789,9 +3789,11 @@ private slots:
 
     // The official accelerator must be a complete round trip too, not just
     // decorative menu text.
+    QVERIFY(!window->grabWindow().isNull());
     QTest::keyClick(window, Qt::Key_J,
                     Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    QVERIFY(!window->grabWindow().isNull());
     QTest::keyClick(window, Qt::Key_J,
                     Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_COMPARE(window->visibility(), QWindow::Windowed);
