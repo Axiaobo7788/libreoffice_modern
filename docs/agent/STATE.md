@@ -25,9 +25,30 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic chrome 分段与菜单列结构
+## 最新产品 checkpoint — Classic menu active-path feedback
 
-最新验证应用 source：`e95e22ec4bc7f4ef9fd683974123703345e1e694`，其直接前置
+最新验证应用 source：`23f2562b5a84b3e1e441565e688097063130684f`。同机 Writer 25.8.3.2
+Format > Text 运行截图证明，鼠标打开侧级联后父路径使用实心蓝色 active row，未进入的 child 首项不被
+自动选中；当前 Qt 先前只显示绿色 focus outline，且自动把 child `Bold` 同时描边。production 现在在
+root、cascade、nested cascade 统一显示状态/标签/快捷键/箭头的 active foreground/background，父路径在
+child 打开期间持续可见；鼠标 hover 不预选 child，click/keyboard 打开仍保留 current-row focus feedback。
+命令、Registry、dispatch、menu delay、focus restore 和文档语义均未改。
+
+官方同机蓝 `#3584e4` 及 Qt system highlight `#308cc6` 配白字均低于 4.5:1；最终 Classic token 使用
+接近参考的 `#2f78ca`，在 14 px 标签上达到 4.5:1，高对比模式继续使用既有 accent/onAccent 合同。
+exact-source DPR1 / DPR2 `classicDesktopMenubarRootChrome` 均 **3/3 PASS**、各 5 captures，app
+`qmlcachegen`/build、Shared Core Smoke **11/11 PASS**、privacy/i18n 与 official-reference 4/4 PASS。最新验证记录：
+`.local/classic-menu-active/checkpoint-23f2562/verification.json`。所有 GUI 运行使用 test-owned offscreen
+bus/XDG/HOME/profile，未启动/观察 Fcitx 或捕获宿主活动窗口。首次漏传 `LM_LO_RUNTIME` 的 ready 失败和
+system palette 对比度失败均保留为 negative evidence。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本 Task 不扩大为完整菜单/Human visual DONE；固定 Reviewer 仍因不能控制 Human 正在使用的浏览器保持
+**REVIEW_PENDING**。下一 READY 必须重新从正式可见 Classic 表面盘点，避免继续低价值菜单微调。
+
+## 上一产品 checkpoint — Classic chrome 分段与菜单列结构
+
+上一验证应用 source：`e95e22ec4bc7f4ef9fd683974123703345e1e694`，其直接前置
 `faf08804c8dfa7f9e1d06cf11c447c49005f089a` 完成状态栏分段。固定 Writer 25.8.3.2 的
 `statusbar.xml` 与同机实际界面共同固定了 Modified、Page、Word Count、Page Style、Language、
 Selection Mode、Object Size、状态文本和 View Layout 之间的竖向 segment；production 现在保留各槽
@@ -46,7 +67,7 @@ Standard/Formatting overflow；production app `qmlcachegen`/build **PASS**。exa
 Shared Core Smoke **11/11 PASS**。
 privacy/i18n、handoff 82/82、official reference 4/4、validation planner 14/14 及 diff check 均 PASS。
 证据位于 `.local/classic-status-segments/`、`.local/classic-menu-columns/` 和
-`.local/classic-chrome-exact-e95e22e/`；最新验证记录：
+`.local/classic-chrome-exact-e95e22e/`；上一验证记录：
 `.local/classic-chrome-exact-e95e22e/verification.json`。全部 GUI 运行使用 test-owned offscreen
 bus/XDG/HOME/profile，未启动或观察 Fcitx；宿主活动窗口未捕获。早期 status native 用例两次在 ready
 前 timeout、以及 context 菜单标签截断的中间截图继续作为 negative evidence 保留。

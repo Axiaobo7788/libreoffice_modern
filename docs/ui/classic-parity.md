@@ -3721,3 +3721,20 @@ privacy/i18n、handoff、official-reference 与 validation-planner 回归均通�
 
 本项只完成有界 chrome fidelity；完整菜单宽度/主题状态、完整 status bar 和 Human/固定 Reviewer
 主观验收仍为 **PARTIAL / REVIEW_PENDING**。
+
+## Classic menu active-path feedback — 2026-10-30
+
+同机 Writer 25.8.3.2 的 Format > Text 截图显示，side cascade 打开后父项保持实心蓝色，鼠标尚未进入
+child 时首项不自动高亮。source `23f2562` 用同一 active-row 语义覆盖 root/cascade/nested：hover、
+keyboard current 与打开 child 的父 anchor 都有明确路径反馈，mouse-open child 不再因 Qt 默认 current
+状态误亮；状态图标、label、shortcut、arrow 同步切换 foreground。click/keyboard open、递归 Left/Escape、
+focus restore、Registry/dispatch 和文档状态合同不变。
+
+同机官方蓝 `#3584e4`、Qt system highlight `#308cc6` 配白字都不足 4.5:1；production 使用接近官方但
+略深的 `#2f78ca`，测试直接验证 14 px active label 对比度不低于 4.5:1。exact-source DPR1/DPR2
+`classicDesktopMenubarRootChrome` 各 **3/3 PASS**、各 5 captures；app build、privacy/i18n 与 official
+reference 4/4、Shared Core Smoke **11/11 PASS**。证据：
+`.local/classic-menu-active/checkpoint-23f2562/verification.json`。
+
+该结果只闭合可见路径反馈；跨 toolkit 主观颜色验收、完整菜单状态和整体 Classic 仍为
+**PARTIAL / REVIEW_PENDING**。
