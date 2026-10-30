@@ -27,7 +27,8 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 ## 最新产品 checkpoint — 官方 Insert Table 对话框结构
 
-最新验证应用/测试 source：`e724c538cc1a3f8025f57a3553ce25accc6557eb`。private-KWin
+最新验证应用 source：`e724c538cc1a3f8025f57a3553ce25accc6557eb`；最新精确测试 source：
+`e724c538cc1a3f8025f57a3553ce25accc6557eb`。private-KWin
 holistic production journey `20261030-165059-73e660bc53` 从启动连续完成 New、英文输入、选区、
 字体/字号、Bold、Undo/Redo、Center、Edit/Insert/Table 菜单、2×2 表格输入、Save 与 Close；未观察到
 P0/P1。该 source-blind 观察确认旧 Insert Table 对话框只有 Rows/Columns 和一段开发说明，是相对
@@ -44,6 +45,7 @@ dirty、save/reopen、readonly、stale epoch 与 ODF oracle；15 captures，`qml
 位于 `.local/classic-insert-table-official-dialog/exact-e724c53/` 与 `core-smoke-e724c53/`。所有运行使用
 test-owned bus/XDG/HOME/profile；offscreen targeted 不启动 compositor/Fcitx，smoke 使用 private KWin 且
 不启动/观察 Fcitx。native Fcitx **NOT RUN / HUMAN-GATED**，host zero-interference 继续 **NOT VERIFIED**。
+最新验证记录：`.local/classic-insert-table-official-dialog/checkpoint-e724c53/verification.json`。
 
 同一 black-box journey 的 Close 后 Open 因 external KDE dialog 的私有 AT-SPI button identity 未能可靠匹配
 而停止；历史 Open PASS 不冒充本轮 PASS。该 driver 边界与产品 Open 能力分开记录。完整 Name/options、
@@ -55,7 +57,7 @@ Styles、完整 Classic dialog fidelity 和 Human/固定 Reviewer 验收继续 *
 
 ## 上一产品 checkpoint — Active document title / Classic Full Screen
 
-最新验证应用 source：`3fee4760e498070fdfbd0d9fe3886f9d69e41555`；最新精确测试 source：
+该 checkpoint 验证应用 source：`3fee4760e498070fdfbd0d9fe3886f9d69e41555`；对应精确测试 source：
 `89f94349f0281792d4ca132b1aa62160f953fea6`。正式窗口标题已显示当前文档名，关闭后恢复应用身份；
 View order 31 `Full Screen` 现在使用 Qt 真实窗口模式，显示官方 `Ctrl+Shift+J`，隐藏
 Classic/development chrome，并以固定 `fullscreenbar.xml` 的 Colibre 图标提供鼠标/键盘/焦点/
@@ -68,7 +70,7 @@ translation build PASS。测试拥有 private bus/XDG/HOME/profile/KWin socket�
 未捕获或控制宿主活动窗口。offscreen 不支持真实 `QWindow::FullScreen`，不被冒充为 PASS；
 初始虚拟列表定位、DPR2 响应式恢复及捷径键帧同步失败均保留于
 `.local/classic-fullscreen/`。固定 Reviewer 在 Human 工作期间仍 **REVIEW_PENDING**。
-最新验证记录：`.local/classic-fullscreen/checkpoint-3fee476/verification.json`。
+上一验证记录：`.local/classic-fullscreen/checkpoint-3fee476/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 下一 READY 重新按 GUI-first 盘点正式 Classic 表面；不把有界全屏 shell 扩大为完整 View 或 Classic DONE。
