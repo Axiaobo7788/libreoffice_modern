@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `fcc789ea9bdb4dc805df077720864e6aaf8649ec` |
+| origin/main | `435be4ec4ea1eff6afb076516ef547c81b0e24e6` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,31 +25,30 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic desktop menubar root chrome
+## 最新产品 checkpoint — Classic desktop cascading submenu
 
-最新验证应用 source：`7e5b501b796506f776e06952219e665309136ea3`；其中产品实现提交为
-`22ea590e888ae7b4167fbce70d8615bc15b59676`，后继提交只同步 responsive test。同版本 Writer Dev runtime
-`f48bd21eb74b0791477f054da186b072e103d642` 的 private-KWin 实图确认：desktop
-Format 根菜单没有应用自造的标题／关闭行，33 个根结构到 Group Shapes 直接容纳，
-Text 由侧向 cascade 展开。production 现在只对 desktop menubar 根 popup 移除该
-title chrome，把高度还给官方条目；toolbar popup、text context root、nested page 与
-390 px collapsed `Menus` 继续保留原有边界。菜单顺序、Registry、enabled/checked 和
-Writer 文档语义没有改变。
+最新验证应用 source：`c77661860410597fbca2528cbb6106785c9df37e`；后继 test-sync
+`daebce3` 仅等待 responsive toolbar delegate 到达目标宽度，未改应用。同版本 Writer Dev
+runtime `f48bd21eb74b0791477f054da186b072e103d642` 之前已确认：desktop Format 根菜单无标题／
+关闭行，Text 以侧向 cascade 展开。production 现在保持根 popup 可见，在其右侧打开第一层
+submenu；mouse、Return/Right、Left/Escape、outside dismiss、原 parent 焦点恢复、真实 Bold 分发与
+document focus 已覆盖。toolbar popup、text-context root 与 390 px collapsed `Menus` 保持原边界；
+更深层级仍使用子 popup 内的有界 Back/title。菜单顺序、Registry、enabled/checked 和 Writer 文档
+语义未改。
 
-exact-source DPR1 / DPR2 目标用例均 **PASS**，根菜单无滚动，窄屏标题非回归也已覆盖；
-Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的完整
-registered gate 在产品实现 source 首次运行时同时保留了本次新测试的 responsive delegate
-竞态和既有 Save As picker。test-sync 等待 Repeater 结算后，exact `7e5b501` 的完整 registered
-gate 为 **34/35 suites PASS**，唯一失败是既有 Save As；排除且仅排除该项的 DPR1 / DPR2 qualified
-Design Lab 均 **203/203 PASS**、各 872 captures、`qmlWarnings=[]`。原始 Qt runtime warnings
-与首次失败保留，没有用 qualified PASS 覆盖。native Fcitx **NOT RUN / HUMAN-GATED**。
+exact-source DPR1 / DPR2 `classicDesktopMenubarRootChrome` 均 **3/3 PASS**，实图显示父层保持、
+子层无多余标题行、无裁剪；exact Shared Core Smoke **11/11 PASS**，clean build **PASS**。
+working-tree qualified DPR1 为 **203/203 PASS** / 872 captures；DPR2 为 **202/203**，唯一失败是异步
+table-selection 状态同步，严格最终断言修正后定向 **PASS**，未把定向结果冒充 203/203 重跑。
+三个相邻菜单函数同进程首次暴露 390→1440→1280 延迟布局假设；`daebce3` 同步目标几何后
+原完整同序断言 **5/5 PASS**。所有失败与 PASS 均保留；native Fcitx **NOT RUN / HUMAN-GATED**，
+host zero-interference **NOT VERIFIED**。
 
-真实 cascade 子菜单尚未实现；nested page 仍是有界 Back/title 表现，因此完整菜单
-fidelity、Classic 视觉验收与 Writer 整体继续 **PARTIAL / REVIEW_PENDING**。已按固定
-Reviewer cadence 尝试复用 Human 指定对话，但本次 CUA 返回 `Browser is not available:
-chrome`；未新建替代对话，也未把定向截图自评冒充独立审查。ignored evidence 位于
-`.local/classic-menubar-root/exact-7e5b501/`。最新验证记录：
-`.local/classic-menubar-root/exact-7e5b501/verification.json`。
+代表实图与日志在 `.local/classic-menu-cascade/`；DPR1 root / nested SHA256 分别为
+`1275d4d50ce69519d8a537945bd3e73b8e9d892f1f8c28ff1e1c27ed98c97826` 和
+`e1898b32cd17ad882cf49f21ceeeb47fed627de56fca9593c6befa30e61d33d0`。主观 Classic 视觉二审仍
+**REVIEW_PENDING**；完整多层 cascade、hover 开启、菜单切换和 Classic/Writer 整体继续
+**PARTIAL**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为完整

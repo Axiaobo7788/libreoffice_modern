@@ -42,8 +42,10 @@ A same-version private-KWin observation of the Writer Dev build
 `f48bd21eb74b0791477f054da186b072e103d642` additionally fixes the desktop root-menu boundary: the
 Format root has no title/close row, its entries through Group Shapes fit at 1280×900, and Text opens
 as a side cascade. Source `22ea590` removes only the invented title row from desktop menubar roots;
-the 390-pixel collapsed `Menus` panel retains its title controls. The current nested Qt presentation
-still uses a Back/title page, so this evidence does not establish cascading-submenu parity.
+source `c776618` adds the first-level desktop side cascade while preserving the root popup. The
+390-pixel collapsed `Menus` panel retains its title controls, and deeper nesting still uses a bounded
+Back/title page inside the child popup. This establishes the first-level structure only, not complete
+multi-level hover/switching or cross-toolkit visual parity.
 
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
 Page Width to the real Qt document viewport. The status bar exposes the same

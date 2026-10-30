@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and return that space to the official rows | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled; nested pages still use bounded Back/title navigation rather than true side cascades |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and first-level side cascades while deeper nesting retains bounded Back/title child pages | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; remaining reference entries disabled; complete multi-level hover/switching behavior remains PARTIAL |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
@@ -21,23 +21,27 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
-### Desktop menubar root chrome bounded increment（2026-10-30）
+### Desktop menubar root chrome and first-level cascade（2026-10-30）
 
 Same-version Writer Dev build `f48bd21eb74b0791477f054da186b072e103d642` was observed in a
 test-owned private KWin session. Its Format root has no application title/close row, keeps the root
 through Group Shapes visible at 1280×900, and opens Text as a side cascade. Source `22ea590` removes
 only the invented title chrome from production desktop menubar roots and gives the reclaimed height
-to the official rows. It leaves toolbar popups, text-context roots, narrow `Menus` presentation and
-all command/Registry state unchanged. Nested entries retain the existing Back/title page until real
-cascading menus have their own bounded implementation and validation.
+to the official rows. Source `c776618` then keeps that root popup visible and opens its first-level
+submenu beside it, with mouse/keyboard activation, bounded placement, parent-focus restoration,
+outside dismissal and real command dispatch. Toolbar popups, text-context roots, narrow `Menus`
+presentation and all command/Registry state remain unchanged. Deeper nesting retains a bounded
+Back/title page inside the child popup.
 
 Test source `7e5b501` closes a responsive Repeater race exposed by the first full run without
 weakening the product assertions. DPR1/DPR2 targeted production checks pass; Shared Core Smoke is
 **11/11 PASS**. The first product-source registered gate retained the new-test race plus the
 pre-existing Save As picker; the exact test-sync gate is **34/35** excluding native Fcitx, with only
 that Save As picker remaining. Qualified DPR1 and DPR2 Design Lab runs are each **203/203 PASS**, produce 872 captures and report
-`qmlWarnings=[]`; the earlier failure and raw runtime warnings remain preserved. This slice does not
-claim true cascading submenus, complete menu labels/commands, cross-toolkit pixel parity or Classic
+`qmlWarnings=[]`; the earlier failure and raw runtime warnings remain preserved. Exact `c776618`
+DPR1/DPR2 cascade checks and Shared Core Smoke pass; a subsequent test-only sync waits for responsive
+toolbar geometry before checking overflow contents. This slice does not claim complete multi-level
+cascades, hover switching, complete menu labels/commands, cross-toolkit pixel parity or Classic
 visual acceptance.
 
 ### Official selected-image Size status control（2026-10-30）
