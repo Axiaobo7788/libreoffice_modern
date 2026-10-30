@@ -136,6 +136,23 @@ ZIP/XML 检查为 1 table / 4 cells，正文包含受控输入；AT-SPI dump 的
 或 Tab 猜测制造通过；早期定位失败和后续 driver failure 全部保留。截图还显示 English application 与
 中文 system picker 混合语言，先作为 P2 candidate，待同机官方 Writer/private-session 对照确定 ownership。
 
+### Full-screen checkpoint 后的 holistic journey（2026-10-30）
+
+source-blind private run `20261030-165059-73e660bc53` 再次从生产启动页连续使用可见 GUI：New、英文输入、
+选区、font family、font size、Bold、Undo/Redo、Center、Edit/Insert/Table 菜单、Insert Table 对话框、
+2×2 表格三格输入、Save 和 Close 均完成。它使用 run-owned bus/XDG/HOME/profile/KWin/EIS/Spectacle，
+未启动或观察 Fcitx，也未捕获宿主活动窗口。实际保存的受控 ODT 留在 ignored evidence。
+
+本轮未观察到 P0/P1，但封存了一个明确 P2：旧 Insert Table 对话框只显示 Rows/Columns 和一段“尚未实现”
+说明，缺少官方 General/Options 层级。Developer 阶段依据 Writer 25.8.3.2 `inserttable.ui` 与
+`instable.cxx`，由 source `e724c53` 补齐 Name 和四个 Options 的真实可见结构；没有 typed contract 的字段
+保持 disabled，Styles 按官方 LOK 分支隐藏。后继 exact production-QML evidence 覆盖英文、中文、暗色、
+高对比、390/800/1280/1440 宽度，未见裁剪；真实插表、保存重开与 ODF oracle 仍通过。
+
+Close 后的 Open 仍为本轮 **NOT RUN**：KDE Open dialog 显示了受控文件与可见“打开”按钮，但 private
+AT-SPI 没有暴露可可靠匹配的 button identity，driver 在发送猜测坐标或 Tab 之前停止。因此它是
+external-dialog automation boundary，不被改写成产品 Open P1，也不引用历史 Open PASS 冒充本轮结果。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |

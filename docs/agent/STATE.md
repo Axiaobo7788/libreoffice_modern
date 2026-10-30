@@ -25,7 +25,35 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Active document title / Classic Full Screen
+## 最新产品 checkpoint — 官方 Insert Table 对话框结构
+
+最新验证应用/测试 source：`e724c538cc1a3f8025f57a3553ce25accc6557eb`。private-KWin
+holistic production journey `20261030-165059-73e660bc53` 从启动连续完成 New、英文输入、选区、
+字体/字号、Bold、Undo/Redo、Center、Edit/Insert/Table 菜单、2×2 表格输入、Save 与 Close；未观察到
+P0/P1。该 source-blind 观察确认旧 Insert Table 对话框只有 Rows/Columns 和一段开发说明，是相对
+Writer 25.8.3.2 的可见 P2 结构缺口。后继 source `e724c53` 按同版本 `inserttable.ui` 显示
+General / Options、Name、Heading、Repeat heading rows、Heading rows 与 Don't split table over pages；
+仅已有 typed contract 的 Rows/Columns/Insert 可用，其余字段明确 disabled，未猜测 UNO 参数。
+同版本 `instable.cxx` 在 LOK active 时隐藏 Styles，因此本界面不伪造 Styles group。
+
+exact-source `classicTableInsertionWorkflow` **3/3 PASS**，覆盖真实 Table menu / Command Palette、
+mouse/keyboard/focus/Accessible、en/zh_CN runtime retranslation、256-cell 上限、actual insert、Undo/Redo、
+dirty、save/reopen、readonly、stale epoch 与 ODF oracle；15 captures，`qmlWarnings=[]`。首次 candidate run
+暴露 disabled Heading 的 Accessible name 为空，最终 source 显式绑定后通过，失败证据保留在
+`.local/classic-insert-table-official-dialog-working/`。Shared Core Smoke **11/11 PASS**，exact evidence
+位于 `.local/classic-insert-table-official-dialog/exact-e724c53/` 与 `core-smoke-e724c53/`。所有运行使用
+test-owned bus/XDG/HOME/profile；offscreen targeted 不启动 compositor/Fcitx，smoke 使用 private KWin 且
+不启动/观察 Fcitx。native Fcitx **NOT RUN / HUMAN-GATED**，host zero-interference 继续 **NOT VERIFIED**。
+
+同一 black-box journey 的 Close 后 Open 因 external KDE dialog 的私有 AT-SPI button identity 未能可靠匹配
+而停止；历史 Open PASS 不冒充本轮 PASS。该 driver 边界与产品 Open 能力分开记录。完整 Name/options、
+Styles、完整 Classic dialog fidelity 和 Human/固定 Reviewer 验收继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本 Task 只闭合已观察到的普通表格对话框结构与 fail-closed 状态；下一 READY 继续按正式可见 Classic
+产品面重新排序，不从隐藏 UNO/LOK 能力生成队列。
+
+## 上一产品 checkpoint — Active document title / Classic Full Screen
 
 最新验证应用 source：`3fee4760e498070fdfbd0d9fe3886f9d69e41555`；最新精确测试 source：
 `89f94349f0281792d4ca132b1aa62160f953fea6`。正式窗口标题已显示当前文档名，关闭后恢复应用身份；

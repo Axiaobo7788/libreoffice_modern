@@ -269,6 +269,27 @@ tooltip still combines the official short label with an application-owned suffix
 LibreOffice command-label localization provenance is not yet integrated; this is **PARTIAL**, not a
 reason to invent a parallel translation catalogue.
 
+### Insert Table official dialog structure（2026-10-30）
+
+private-KWin holistic production journey `20261030-165059-73e660bc53` independently observed that the
+old More Options / Table menu dialog exposed only Rows and Columns plus an implementation note. The
+official Writer 25.8.3.2 `sw/uiconfig/swriter/ui/inserttable.ui` instead groups Name/Columns/Rows under
+General and Heading/Repeat heading rows/Heading rows/Don't split table over pages under Options.
+`sw/source/ui/table/instable.cxx` explicitly hides Styles when LibreOfficeKit is active.
+
+Source `e724c538cc1a3f8025f57a3553ce25accc6557eb` now reproduces that bounded LOK structure. Rows,
+Columns and Insert keep the existing real typed workflow; Name and the four Options are visible but
+disabled because no safe parameter/state contract is verified. Styles remains absent according to the
+official LOK branch. English and official-source zh_CN labels retranslate in the already-open dialog,
+and disabled controls expose explicit Accessible names/descriptions rather than pretending to work.
+
+Exact-source `classicTableInsertionWorkflow` is **3/3 PASS** across mouse/keyboard/focus/A11y,
+en/zh_CN, six skin/density/width combinations, actual insertion, limits, Undo/Redo, dirty,
+save/reopen, readonly, stale epoch and ODF oracle; 15 captures report `qmlWarnings=[]`. Shared Core
+Smoke is **11/11 PASS**. The first candidate run found an empty Accessible name on disabled Heading;
+the later PASS does not erase that negative evidence. Full Name/options functionality and full VCL
+dialog fidelity remain **PARTIAL / DEFERRED**, not fixtures counted as Writer capability.
+
 ### Horizontal ruler authoritative tab markers（2026-10-27）
 
 source `54d398aea379c3487db47aecc4fe3fe421469726` closes the observable gap where the
