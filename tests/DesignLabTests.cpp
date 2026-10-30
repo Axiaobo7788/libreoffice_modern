@@ -3085,6 +3085,41 @@ private slots:
              QString(".uno:GroupMenu"));
     capture("classic-format-menubar-root");
 
+    // Writer's MenuBar::SelectItem enables auto-popup: once one desktop root
+    // is open, pointer rollover and root-level Left/Right replace that root
+    // without closing the menu stack.
+    auto *insertMenu = findItem("classic-menu-3");
+    auto *viewMenu = findItem("classic-menu-2");
+    QVERIFY(insertMenu && viewMenu);
+    QTest::mouseMove(window, insertMenu->mapToScene(
+                                 QPointF(insertMenu->width() / 2,
+                                         insertMenu->height() / 2))
+                                 .toPoint());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Insert"));
+    QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(),
+             insertMenu);
+    QVERIFY(popup->property("visible").toBool());
+    capture("classic-insert-menubar-rollover");
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("View"));
+    QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(), viewMenu);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Insert"));
+    QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(),
+             insertMenu);
+    QTest::mouseMove(window, format->mapToScene(
+                                 QPointF(format->width() / 2,
+                                         format->height() / 2))
+                                 .toPoint());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Format"));
+    QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(), format);
+
     auto *text = findItem("classic-menu-entry-.uno:FormatTextMenu");
     auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     QVERIFY(text && cascade);
@@ -3112,6 +3147,27 @@ private slots:
     QCOMPARE(textItems.constFirst().toMap().value("uno").toString(),
              QString(".uno:Bold"));
     capture("classic-format-menubar-nested");
+
+    QTest::mouseMove(window, insertMenu->mapToScene(
+                                 QPointF(insertMenu->width() / 2,
+                                         insertMenu->height() / 2))
+                                 .toPoint());
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QVERIFY(popup->property("visible").toBool());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Insert"));
+    QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(),
+             insertMenu);
+    QTest::mouseMove(window, format->mapToScene(
+                                 QPointF(format->width() / 2,
+                                         format->height() / 2))
+                                 .toPoint());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QString("Format"));
+    text = findItem("classic-menu-entry-.uno:FormatTextMenu");
+    QVERIFY(text);
+    pressRenderedButton(text);
+    QTRY_VERIFY(cascade->property("visible").toBool());
 
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!cascade->property("visible").toBool());

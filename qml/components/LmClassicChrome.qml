@@ -608,6 +608,44 @@ Rectangle {
             cascadeMenu.close()
         }
     }
+    function switchDesktopMenu(index, focusMenu) {
+        if (root.narrow || !referenceMenu.visible
+                || !currentMenuIsDesktopMenubarRoot
+                || index < 0 || index >= root.menus.length)
+            return false
+        const anchor = desktopMenuRepeater.itemAt(index)
+        if (!anchor || root.menuAnchor === anchor)
+            return false
+        // MenuBar::SelectItem in Writer 25.8 enables auto-popup and replaces
+        // the highlighted root. Close the old child first so its deferred
+        // focus restoration cannot overwrite the new root selection.
+        if (cascadeMenu.visible) {
+            root.cascadeAnchor = null
+            root.closeDesktopCascade()
+        }
+        currentItems = resolveEntries(root.menus[index].children)
+        rootMenuItems = currentItems
+        menuTitle = root.menuNames[index]
+        rootMenuTitle = menuTitle
+        ancestors = []
+        cascadeAncestors = []
+        menuAnchor = anchor
+        cascadeAnchor = null
+        resetMenuViewport(focusMenu)
+        return true
+    }
+    function switchDesktopMenuByOffset(offset, focusMenu) {
+        if (!currentMenuIsDesktopMenubarRoot || !root.menuAnchor)
+            return false
+        const match = /^classic-menu-([0-9]+)$/.exec(
+            root.menuAnchor.objectName)
+        if (!match)
+            return false
+        const current = Number(match[1])
+        const target = (current + offset + root.menus.length)
+            % root.menus.length
+        return switchDesktopMenu(target, focusMenu)
+    }
     function openMenu(items, title, anchor) {
         for (const item of items)
             if (item.uno === ".uno:RecentFileList" && recentDocuments)
@@ -1039,6 +1077,7 @@ Rectangle {
                 onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
             }
             Repeater {
+                id: desktopMenuRepeater
                 model: root.narrow ? 0 : root.menus
                 delegate: LmButton {
                     required property var modelData
@@ -1048,6 +1087,8 @@ Rectangle {
                     text: root.menuNames[index]; height: LmTheme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: root.openMenu(modelData.children, text, this)
+                    onHoveredChanged: if (hovered)
+                        root.switchDesktopMenu(index, true)
                 }
             }
         }
@@ -1386,12 +1427,18 @@ Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true; model: referenceMenu.displayItems; reuseItems: true
                 Keys.onEscapePressed: referenceMenu.close()
+                Keys.onLeftPressed: event => {
+                    if (root.switchDesktopMenuByOffset(-1, true))
+                        event.accepted = true
+                }
                 Keys.onReturnPressed: if (currentItem && currentItem.enabled)
                     root.activateFrom(currentItem.modelData, currentItem, false)
                 Keys.onRightPressed: event => {
                     if (currentItem && currentItem.enabled
                             && currentItem.modelData.children) {
                         root.activateFrom(currentItem.modelData, currentItem, false)
+                        event.accepted = true
+                    } else if (root.switchDesktopMenuByOffset(1, true)) {
                         event.accepted = true
                     }
                 }
