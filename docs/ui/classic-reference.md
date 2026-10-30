@@ -44,8 +44,11 @@ Format root has no title/close row, its entries through Group Shapes fit at 1280
 as a side cascade. Source `22ea590` removes only the invented title row from desktop menubar roots;
 source `c776618` adds the first-level desktop side cascade while preserving the root popup. The
 390-pixel collapsed `Menus` panel retains its title controls, and deeper nesting still uses a bounded
-Back/title page inside the child popup. This establishes the first-level structure only, not complete
-multi-level hover/switching or cross-toolkit visual parity.
+Back/title page inside the child popup. Source `3803294` then follows the same-version
+`MenuBar::SelectItem` auto-popup contract: an already-open desktop root switches on adjacent-label
+hover and root-level Left/Right, closing an old first-level child before replacing the root. This
+establishes root switching and the first-level structure only, not submenu hover-open, complete
+deeper multi-level behavior or cross-toolkit visual parity.
 
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
 Page Width to the real Qt document viewport. The status bar exposes the same
