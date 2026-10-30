@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `591fc96c3ceac7319b07919d84ed809cd7bc7c43` |
+| origin/main | `ba90df13a4959f2454eb4fc6adbb3af3cdf2bf9a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,31 +25,34 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic desktop submenu hover
+## 最新产品 checkpoint — Classic recursive desktop side cascade
 
-最新验证应用 source：`8326fa2cec875d77d94d12cecf1ec2a10cbb4966`。固定 release tag
+最新验证应用 source：`1d30a4c347d98cfc0e3a175899aa38ae12fba7a4`。固定 release tag
 `libreoffice-25.8.3.2` 的 `MouseSettings` 把 menu delay 初始化为 **150 ms**；
-`MenuFloatingWindow` 在指针 highlight 后用该 delay 打开、替换或关闭 active submenu。production
-现在只在已开启的 desktop menubar 根弹窗内遵循相同边界：悬停 enabled submenu 行不会同步打开，
-150 ms 后在右侧打开/替换第一层 cascade；悬停普通 enabled 行则延迟关闭旧 child，同时保留根菜单。
-即时 click/keyboard 会取消待执行 timer，避免延迟回调抢走 child focus。toolbar popup、text-context
-root、390 px collapsed `Menus`、菜单顺序、Registry、enabled/checked 和 Writer 文档语义均未改。
+`MenuFloatingWindow` 递归使用该 delay 打开、替换或关闭 active submenu。production 现在把
+`Insert > Media > Scan` 等真实三层 XML 路径显示为 root + first child + second child 三个同时
+可见的侧向 popup，不再用应用自造的 Back/title page 取代第二层结构。两层 pointer hover 均遵循
+150 ms；即时 click/keyboard 会取消待执行 timer；Left/Escape 只退回一层并恢复精确 anchor focus；
+最深 popup 外点击关闭完整菜单栈。普通 root 行仍在同一 delay 后关闭两层 child 而保留 root。
+toolbar popup、text-context root、390 px collapsed `Menus`、菜单顺序、Registry、enabled/checked 和 Writer
+文档语义均未改。第三个 child 以后的更深路径仍保留 bounded Back/title fallback。
 
-exact-source DPR1 相邻菜单矩阵 **7/7 PASS**、111 captures；DPR2 targeted **3/3 PASS**、4 captures；
-两份 report 均 `qmlWarnings=[]`。Shared Core Smoke **11/11 PASS**，clean build **PASS**。首轮相邻矩阵
-因前一个 context case 后 Paragraph native enabled state 尚未异步到达而 **6/7 FAIL**；测试同步改为等待
-同一权威 native state 后一次通过，未降低产品断言或 retry-until-green。所有运行使用 test-owned
-bus/XDG/HOME/profile；Shared Core Smoke 另拥有 private KWin socket，均未启动或观察 Fcitx。native
-Fcitx **NOT RUN / HUMAN-GATED**，host zero-interference **NOT VERIFIED**。
+exact-source DPR1 相邻菜单矩阵 **7/7 PASS**、112 captures；DPR2 targeted **3/3 PASS**、5 captures；
+两份 report 均 `qmlWarnings=[]`。Shared Core Smoke **11/11 PASS**，clean build **PASS**。工作树 self-review
+曾发现 nested `NoAutoClose` 错误落在表格快速插入 popup；在 exact-source 验证前已移回 cascade popup，
+并增加外部点击关闭三层栈的交互回归。早期错位实现及其首次 PASS 保留在 ignored 证据，
+不被后续 PASS 覆盖。所有运行使用 test-owned bus/XDG/HOME/profile；Shared Core Smoke 另拥有
+private KWin socket，均未启动或观察 Fcitx。native Fcitx **NOT RUN / HUMAN-GATED**，host
+zero-interference **NOT VERIFIED**。
 
-代表 evidence 位于 `.local/classic-menu-hover/`；DPR1 / DPR2 hover-cascade PNG SHA256 分别为
-`f30d1b08e9dcec848e45e56b4250166ab259c480864909165c90713d5d971306` 和
-`40c7abbd98e7fa92d767ed916bb7651668da30a1815ff29d9cbac67fe59bc135`。主观 Classic 视觉二审仍
-**REVIEW_PENDING**；完整更深层 multi-level cascade、完整菜单命令和 Classic/Writer 整体继续 **PARTIAL**。
-最新验证记录：`.local/classic-menu-hover/checkpoint-8326fa2/verification.json`。
+代表 evidence 位于 `.local/classic-deep-cascade/`；DPR1 / DPR2 deep-cascade PNG SHA256 分别为
+`82e4c4882fb85d6c3965d038699246071fa6437dcdd44e3773ee144d5ce250a2` 和
+`fcaed7bcf365aca518649da35348c99011dacd2ecac847751c75161bad6d19d5`。主观 Classic 视觉二审仍
+**REVIEW_PENDING**；任意深度递归、完整菜单命令和 Classic/Writer 整体继续 **PARTIAL**。
+最新验证记录：`.local/classic-deep-cascade/checkpoint-1d30a4c/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为完整
+下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为任意深度
 menu Feature 或 Classic DONE。
 
 ## 上一产品 checkpoint — Classic desktop menu root switching

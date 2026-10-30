@@ -15,7 +15,7 @@ flowchart TD
     Safe["DONE: 有界 tiles / cache 收敛 / 保存保护子集"]
     Structure["DONE: 官方 XML / Standard 32 + Formatting 25 图标 / 分隔符"]
     Evidence["DONE: 可重复截图工具 / v2 基线 / 同机官方 normal-state preflight"]
-    Ui["IN PROGRESS: Classic 视觉与交互复刻 / Sidebar basic + viewport Zoom + Compact 32px bands + official selector allocation + content-driven menubar + page-top/ruler + Selection Mode + selected-image Size status + New/Undo/Redo/other split controllers + Track Changes toolbar + official text context menu bounded v1 DONE / full Classic PARTIAL"]
+    Ui["IN PROGRESS: Classic 视觉与交互复刻 / Sidebar basic + viewport Zoom + Compact 32px bands + official selector allocation + content-driven menubar + two-level side submenu cascade + page-top/ruler + Selection Mode + selected-image Size status + New/Undo/Redo/other split controllers + Track Changes toolbar + official text context menu bounded v1 DONE / full Classic PARTIAL"]
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号/字体颜色 + uniform 字号增减有界工作流"]
     Formatting["IN PROGRESS: Common formatting + current-paragraph LTR/RTL + list continuity + paragraph style select/update/new/delete/sidebar + official View Styles entry bounded v1 DONE / selected-range bidi and advanced PARTIAL"]

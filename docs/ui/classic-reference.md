@@ -43,15 +43,18 @@ A same-version private-KWin observation of the Writer Dev build
 Format root has no title/close row, its entries through Group Shapes fit at 1280×900, and Text opens
 as a side cascade. Source `22ea590` removes only the invented title row from desktop menubar roots;
 source `c776618` adds the first-level desktop side cascade while preserving the root popup. The
-390-pixel collapsed `Menus` panel retains its title controls, and deeper nesting still uses a bounded
-Back/title page inside the child popup. Source `3803294` then follows the same-version
+390-pixel collapsed `Menus` panel retains its title controls. Source `3803294` then follows the same-version
 `MenuBar::SelectItem` auto-popup contract: an already-open desktop root switches on adjacent-label
 hover and root-level Left/Right, closing an old first-level child before replacing the root. This
 establishes root switching and the first-level structure. Source `8326fa2` additionally follows the
 release-tag `MouseSettings::mnMenuDelay=150` and `MenuFloatingWindow` highlight timer: hover over a
 desktop root submenu opens or replaces its side child after 150 ms, while hover over an ordinary
 enabled row closes the old child after the same delay. Click/keyboard activation cancels the pending
-timer. This does not establish complete deeper multi-level behavior or cross-toolkit visual parity.
+timer. Source `1d30a4c` applies the same recursive contract to one additional side child: the real
+`Insert > Media > Scan` path keeps all three popup levels visible, restores the precise parent anchor
+on Left/Escape and closes the whole stack on an outside press. A third child and beyond still use the
+bounded Back/title fallback; this does not establish arbitrary-depth behavior or cross-toolkit visual
+parity.
 
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
 Page Width to the real Qt document viewport. The status bar exposes the same
