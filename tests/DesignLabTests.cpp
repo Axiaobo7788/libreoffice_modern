@@ -3101,6 +3101,109 @@ private slots:
              insertMenu);
     QVERIFY(popup->property("visible").toBool());
     capture("classic-insert-menubar-rollover");
+
+    // Official Writer menus cascade recursively.  Insert > Media > Scan is
+    // an actual three-level path in the 25.8.3.2 menubar source, so the
+    // second child must remain a side popup rather than replacing Media with
+    // an application-specific Back/title page.
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    auto *nestedCascade =
+        window->findChild<QObject *>("classicNestedCascadeMenu");
+    auto *media = findItem("classic-menu-entry-.uno:GraphicMenu");
+    QVERIFY(cascade && nestedCascade && media && media->isEnabled());
+    QTest::mouseMove(window, media->mapToScene(
+                                 QPointF(media->width() / 2,
+                                         media->height() / 2))
+                                 .toPoint());
+    QTest::qWait(75);
+    QVERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(cascade->property("visible").toBool(), 500);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Media"));
+    auto *scan = findItem("classic-menu-entry-.uno:Scan");
+    QVERIFY(scan && scan->isVisible() && scan->isEnabled());
+    QTest::mouseMove(window, scan->mapToScene(
+                                QPointF(scan->width() / 2,
+                                        scan->height() / 2))
+                                .toPoint());
+    QTest::qWait(75);
+    QVERIFY(!nestedCascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(nestedCascade->property("visible").toBool(),
+                             500);
+    QCOMPARE(chrome->property("nestedCascadeTitle").toString(),
+             QString("Scan"));
+    QVERIFY(popup->property("visible").toBool());
+    QVERIFY(cascade->property("visible").toBool());
+    auto *nestedList = findItem("classicNestedMenuEntries");
+    auto *selectSource =
+        findItem("classic-nested-menu-entry-.uno:TwainSelect");
+    auto *requestScan =
+        findItem("classic-nested-menu-entry-.uno:TwainTransfer");
+    QVERIFY(nestedList && selectSource && requestScan);
+    QVERIFY(selectSource->isVisible() && requestScan->isVisible());
+    QVERIFY(!selectSource->isEnabled() && !requestScan->isEnabled());
+    QVERIFY(nestedCascade->property("x").toReal()
+            >= cascade->property("x").toReal()
+               + cascade->property("width").toReal() - 4.0);
+    QVERIFY(nestedCascade->property("x").toReal()
+                + nestedCascade->property("width").toReal()
+            <= window->width() - 12.0);
+    QVERIFY(nestedCascade->property("y").toReal() >= 12.0);
+    QVERIFY(nestedCascade->property("y").toReal()
+                + nestedCascade->property("height").toReal()
+            <= window->height() - 12.0);
+    capture("classic-insert-menubar-deep-cascade");
+
+    // Hovering an ordinary root row closes both child levels after the same
+    // menu delay, while leaving the Insert root open.
+    auto *insertImage = findItem("classic-menu-entry-writer.insertImage");
+    QVERIFY(insertImage && insertImage->isEnabled());
+    QTest::mouseMove(window, insertImage->mapToScene(
+                                       QPointF(insertImage->width() / 2,
+                                               insertImage->height() / 2))
+                                       .toPoint());
+    QTest::qWait(75);
+    QVERIFY(cascade->property("visible").toBool());
+    QVERIFY(nestedCascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!nestedCascade->property("visible").toBool(),
+                             500);
+    QTRY_VERIFY_WITH_TIMEOUT(!cascade->property("visible").toBool(), 500);
+    QVERIFY(popup->property("visible").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Insert"));
+
+    // Immediate click activation must cancel both hover timers.  Left closes
+    // only the deepest child and returns focus to the exact Scan anchor.
+    media = findItem("classic-menu-entry-.uno:GraphicMenu");
+    QVERIFY(media);
+    pressRenderedButton(media);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    scan = findItem("classic-menu-entry-.uno:Scan");
+    QVERIFY(scan);
+    pressRenderedButton(scan);
+    QTRY_VERIFY(nestedCascade->property("visible").toBool());
+    nestedList = findItem("classicNestedMenuEntries");
+    QVERIFY(nestedList);
+    QTRY_VERIFY(nestedList->hasActiveFocus());
+    QTest::qWait(200);
+    QVERIFY(nestedList->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(!nestedCascade->property("visible").toBool());
+    QVERIFY(cascade->property("visible").toBool());
+    QVERIFY(popup->property("visible").toBool());
+    QQuickItem *restoredScan = nullptr;
+    QTRY_VERIFY((restoredScan = findItem("classic-menu-entry-.uno:Scan"))
+                && restoredScan->hasActiveFocus());
+    pressRenderedButton(restoredScan);
+    QTRY_VERIFY(nestedCascade->property("visible").toBool());
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(window->width() - 24, window->height() - 48));
+    QTRY_VERIFY(!nestedCascade->property("visible").toBool());
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(insertMenu->hasActiveFocus());
+
+    pressRenderedButton(insertMenu);
+    QTRY_VERIFY(popup->property("visible").toBool());
+
     list = findItem("classicMenuEntries");
     QVERIFY(list);
     list->forceActiveFocus();
@@ -3121,7 +3224,6 @@ private slots:
     QCOMPARE(chrome->property("menuAnchor").value<QQuickItem *>(), format);
 
     auto *text = findItem("classic-menu-entry-.uno:FormatTextMenu");
-    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     QVERIFY(text && cascade);
     auto *textAccessible = QAccessible::queryAccessibleInterface(text);
     QVERIFY(textAccessible && !textAccessible->state().disabled);

@@ -23,6 +23,12 @@ Rectangle {
     property Item cascadeAnchor
     property var pendingDesktopHoverEntry: null
     property Item pendingDesktopHoverAnchor
+    property var nestedCascadeItems: []
+    property string nestedCascadeTitle: ""
+    property var nestedCascadeAncestors: []
+    property Item nestedCascadeAnchor
+    property var pendingNestedHoverEntry: null
+    property Item pendingNestedHoverAnchor
     property point menuPosition: Qt.point(0, 0)
     property bool documentContextMenu: false
     property bool returnToDocument: false
@@ -91,6 +97,28 @@ Rectangle {
                 root.openDesktopCascade(entry, anchor, false)
             else if (cascadeMenu.visible)
                 root.closeDesktopCascade(false)
+        }
+    }
+    Timer {
+        id: nestedSubmenuHoverTimer
+        objectName: "classicNestedSubmenuHoverTimer"
+        // The same Writer menu-delay contract applies recursively to a child
+        // row that owns another submenu.
+        interval: 150
+        repeat: false
+        onTriggered: {
+            const entry = root.pendingNestedHoverEntry
+            const anchor = root.pendingNestedHoverAnchor
+            root.pendingNestedHoverEntry = null
+            root.pendingNestedHoverAnchor = null
+            if (!entry || !anchor || !anchor.hovered || !anchor.enabled
+                    || !root.currentMenuIsDesktopMenubarRoot
+                    || !cascadeMenu.visible)
+                return
+            if (entry.children)
+                root.openNestedCascade(entry, anchor, false)
+            else if (nestedCascadeMenu.visible)
+                root.closeNestedCascade(true, false)
         }
     }
     function fullMenuWidth() {
@@ -605,6 +633,12 @@ Rectangle {
         if (focusMenu && cascadeMenu.visible)
             cascadeList.forceActiveFocus()
     }
+    function resetNestedCascadeViewport(focusMenu) {
+        nestedCascadeList.currentIndex = 0
+        nestedCascadeList.positionViewAtBeginning()
+        if (focusMenu && nestedCascadeMenu.visible)
+            nestedCascadeList.forceActiveFocus()
+    }
     function scheduleDesktopSubmenuHover(entry, anchor) {
         if (!entry || !anchor || !anchor.enabled
                 || !currentMenuIsDesktopMenubarRoot
@@ -621,12 +655,70 @@ Rectangle {
         pendingDesktopHoverEntry = null
         pendingDesktopHoverAnchor = null
     }
+    function scheduleNestedSubmenuHover(entry, anchor) {
+        if (!entry || !anchor || !anchor.enabled
+                || !currentMenuIsDesktopMenubarRoot
+                || !cascadeMenu.visible)
+            return
+        pendingNestedHoverEntry = entry
+        pendingNestedHoverAnchor = anchor
+        nestedSubmenuHoverTimer.restart()
+    }
+    function cancelNestedSubmenuHover(anchor) {
+        if (pendingNestedHoverAnchor !== anchor)
+            return
+        nestedSubmenuHoverTimer.stop()
+        pendingNestedHoverEntry = null
+        pendingNestedHoverAnchor = null
+    }
+    function openNestedCascade(entry, anchor, focusMenu) {
+        if (!entry || !entry.children || !anchor
+                || !currentMenuIsDesktopMenubarRoot
+                || !cascadeMenu.visible)
+            return false
+        const focusNested = focusMenu === undefined ? true : focusMenu
+        nestedCascadeAnchor = anchor
+        nestedCascadeItems = resolveEntries(entry.children)
+        nestedCascadeTitle = entry.label
+        nestedCascadeAncestors = []
+        if (!nestedCascadeMenu.visible) {
+            nestedCascadeMenu.focusOnOpen = focusNested
+            nestedCascadeMenu.open()
+        } else {
+            resetNestedCascadeViewport(focusNested)
+        }
+        return true
+    }
+    function closeNestedCascade(keepParent, restoreAnchor) {
+        if (!nestedCascadeMenu.visible)
+            return
+        nestedCascadeMenu.keepParentOnClose = keepParent === undefined
+            ? true : keepParent
+        nestedCascadeMenu.restoreAnchorOnClose = restoreAnchor === undefined
+            ? true : restoreAnchor
+        nestedCascadeMenu.close()
+    }
+    function activateNestedFrom(entry, sourceItem) {
+        cancelNestedSubmenuHover(sourceItem)
+        if (entry.children) {
+            nestedCascadeAncestors = nestedCascadeAncestors.concat(
+                [{items: nestedCascadeItems, title: nestedCascadeTitle}])
+            nestedCascadeItems = resolveEntries(entry.children)
+            nestedCascadeTitle = entry.label
+            resetNestedCascadeViewport(true)
+            return
+        }
+        activateFrom(entry, sourceItem, true)
+    }
     function openDesktopCascade(entry, anchor, focusMenu) {
         if (!entry || !entry.children || !anchor
                 || !currentMenuIsDesktopMenubarRoot
                 || !referenceMenu.visible)
             return false
         const focusCascade = focusMenu === undefined ? true : focusMenu
+        cancelNestedSubmenuHover(pendingNestedHoverAnchor)
+        if (nestedCascadeMenu.visible)
+            closeNestedCascade(true, false)
         cascadeAnchor = anchor
         if (!cascadeMenu.visible) {
             rootMenuItems = currentItems
@@ -646,6 +738,9 @@ Rectangle {
     }
     function closeDesktopCascade(restoreAnchor) {
         if (cascadeMenu.visible) {
+            cancelNestedSubmenuHover(pendingNestedHoverAnchor)
+            if (nestedCascadeMenu.visible)
+                closeNestedCascade(true, false)
             cascadeMenu.keepParentOnClose = true
             cascadeMenu.restoreAnchorOnClose = restoreAnchor === undefined
                 ? true : restoreAnchor
@@ -754,14 +849,10 @@ Rectangle {
     function activateFrom(entry, sourceItem, cascadeEntry) {
         if (entry.children) {
             root.cancelDesktopSubmenuHover(sourceItem)
+            root.cancelNestedSubmenuHover(sourceItem)
             if (!cascadeEntry && openDesktopCascade(entry, sourceItem))
                 return
-            if (cascadeEntry && cascadeMenu.visible) {
-                cascadeAncestors = cascadeAncestors.concat(
-                    [{items: currentItems, title: menuTitle}])
-                currentItems = resolveEntries(entry.children)
-                menuTitle = entry.label
-                resetCascadeViewport(true)
+            if (cascadeEntry && openNestedCascade(entry, sourceItem)) {
                 return
             }
             ancestors = ancestors.concat([{items:currentItems,title:menuTitle}])
@@ -1592,7 +1683,8 @@ Rectangle {
              ? root.cascadeAnchor.mapToItem(parent, 0, 0).y - 8
              : referenceMenu.y))
         padding: 8
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        closePolicy: nestedCascadeMenu.visible ? Popup.NoAutoClose
+                                               : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: LmTheme.surface
             radius: LmTheme.radius
@@ -1604,6 +1696,9 @@ Rectangle {
             root.resetCascadeViewport(focusOnOpen)
         }
         onAboutToHide: {
+            root.cancelNestedSubmenuHover(root.pendingNestedHoverAnchor)
+            if (nestedCascadeMenu.visible)
+                root.closeNestedCascade(true, false)
             // Restore the parent's active model before visible becomes false.
             // Otherwise referenceMenu.displayItems would briefly select the
             // child array and destroy the root delegate that owns focus.
@@ -1761,6 +1856,12 @@ Rectangle {
                             || (command ? command.enabled
                                         : root.available(modelData)))
                     onClicked: root.activateFrom(modelData, this, true)
+                    onHoveredChanged: {
+                        if (hovered)
+                            root.scheduleNestedSubmenuHover(modelData, this)
+                        else
+                            root.cancelNestedSubmenuHover(this)
+                    }
                     Keys.onReturnPressed: if (enabled)
                         root.activateFrom(modelData, this, true)
                     Keys.onEnterPressed: if (enabled)
@@ -1793,6 +1894,251 @@ Rectangle {
                     }
                     background: Rectangle {
                         color: parent.hovered || parent.highlighted || parent.checked
+                            ? LmTheme.selected : "transparent"
+                        border.color: parent.activeFocus
+                            ? LmTheme.accent : "transparent"
+                        border.width: LmTheme.focusWidth
+                        Rectangle {
+                            visible: modelData.separator
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: 1
+                            color: LmTheme.border
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Popup {
+        id: nestedCascadeMenu
+        objectName: "classicNestedCascadeMenu"
+        parent: Overlay.overlay
+        z: cascadeMenu.z + 1
+        focus: true
+        property bool keepParentOnClose: false
+        property bool restoreAnchorOnClose: true
+        property bool focusOnOpen: true
+        readonly property bool menuHeaderVisible:
+            root.nestedCascadeAncestors.length > 0
+        readonly property real rightSideX: cascadeMenu.x
+            + cascadeMenu.width - 2
+        readonly property real rightCapacity: parent.width - 12 - rightSideX
+        // Prefer the official side-cascade direction. At a constrained
+        // desktop edge, reduce only this deepest popup before reversing it
+        // over an ancestor menu.
+        width: rightCapacity >= 220
+            ? Math.min(370, rightCapacity)
+            : Math.min(370, parent.width - 24)
+        height: Math.min(root.classicMenuHeight(root.nestedCascadeItems,
+                                                menuHeaderVisible),
+                         parent.height - 24)
+        x: rightCapacity >= 220
+            ? rightSideX
+            : Math.max(12, cascadeMenu.x - width + 2)
+        y: Math.max(12, Math.min(parent.height - height - 12,
+             root.nestedCascadeAnchor
+             ? root.nestedCascadeAnchor.mapToItem(parent, 0, 0).y - 8
+             : cascadeMenu.y))
+        padding: 8
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: LmTheme.surface
+            radius: LmTheme.radius
+            border.color: LmTheme.border
+        }
+        onOpened: {
+            keepParentOnClose = false
+            restoreAnchorOnClose = true
+            root.resetNestedCascadeViewport(focusOnOpen)
+        }
+        onClosed: {
+            const anchor = root.nestedCascadeAnchor
+            const keepParent = keepParentOnClose
+            const restoreAnchor = restoreAnchorOnClose
+            keepParentOnClose = false
+            restoreAnchorOnClose = true
+            focusOnOpen = true
+            root.nestedCascadeAnchor = null
+            root.nestedCascadeAncestors = []
+            if (cascadeMenu.visible && !keepParent) {
+                cascadeMenu.keepParentOnClose = false
+                cascadeMenu.close()
+                return
+            }
+            if (cascadeMenu.visible && anchor && restoreAnchor)
+                anchor.forceActiveFocus()
+        }
+        contentItem: ColumnLayout {
+            spacing: nestedCascadeMenu.menuHeaderVisible
+                ? LmTheme.spacing : 0
+            RowLayout {
+                objectName: "classicNestedCascadeMenuHeader"
+                visible: nestedCascadeMenu.menuHeaderVisible
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                Layout.maximumHeight: Layout.preferredHeight
+                LmButton {
+                    text: "‹"
+                    Accessible.name: qsTr("Back")
+                    visible: root.nestedCascadeAncestors.length > 0
+                    onClicked: {
+                        const previous = root.nestedCascadeAncestors[
+                            root.nestedCascadeAncestors.length - 1]
+                        root.nestedCascadeAncestors =
+                            root.nestedCascadeAncestors.slice(0, -1)
+                        root.nestedCascadeItems = previous.items
+                        root.nestedCascadeTitle = previous.title
+                        root.resetNestedCascadeViewport(true)
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.nestedCascadeTitle
+                    font.bold: true
+                    color: LmTheme.text
+                    elide: Text.ElideRight
+                }
+                LmButton {
+                    text: "×"
+                    Accessible.name: qsTr("Close submenu")
+                    onClicked: root.closeNestedCascade(true, true)
+                }
+            }
+            ListView {
+                id: nestedCascadeList
+                objectName: "classicNestedMenuEntries"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: root.nestedCascadeItems
+                reuseItems: true
+                ScrollBar.vertical: ScrollBar {}
+                Keys.onEscapePressed: event => {
+                    if (root.nestedCascadeAncestors.length > 0) {
+                        const previous = root.nestedCascadeAncestors[
+                            root.nestedCascadeAncestors.length - 1]
+                        root.nestedCascadeAncestors =
+                            root.nestedCascadeAncestors.slice(0, -1)
+                        root.nestedCascadeItems = previous.items
+                        root.nestedCascadeTitle = previous.title
+                        root.resetNestedCascadeViewport(true)
+                    } else {
+                        root.closeNestedCascade(true, true)
+                    }
+                    event.accepted = true
+                }
+                Keys.onLeftPressed: event => {
+                    if (root.nestedCascadeAncestors.length > 0) {
+                        const previous = root.nestedCascadeAncestors[
+                            root.nestedCascadeAncestors.length - 1]
+                        root.nestedCascadeAncestors =
+                            root.nestedCascadeAncestors.slice(0, -1)
+                        root.nestedCascadeItems = previous.items
+                        root.nestedCascadeTitle = previous.title
+                        root.resetNestedCascadeViewport(true)
+                    } else {
+                        root.closeNestedCascade(true, true)
+                    }
+                    event.accepted = true
+                }
+                Keys.onReturnPressed: if (currentItem && currentItem.enabled)
+                    root.activateNestedFrom(currentItem.modelData, currentItem)
+                Keys.onRightPressed: event => {
+                    if (currentItem && currentItem.enabled
+                            && currentItem.modelData.children) {
+                        root.activateNestedFrom(currentItem.modelData,
+                                                currentItem)
+                        event.accepted = true
+                    }
+                }
+                delegate: ItemDelegate {
+                    required property var modelData
+                    objectName: "classic-nested-menu-entry-"
+                        + (modelData.menuId || modelData.registryId
+                           || modelData.uno)
+                    width: nestedCascadeList.width
+                    height: modelData.separator ? 8 : LmTheme.rowHeight
+                    readonly property QtObject command: modelData.registryId
+                        ? commandRegistry.get(modelData.registryId) : null
+                    readonly property string translatedCommandLabel:
+                        command && uiLanguage.locale.length > 0
+                        ? qsTranslate("CommandLabels", command.label)
+                        : command ? command.label : ""
+                    readonly property string displayLabel: command
+                        ? translatedCommandLabel : modelData.label
+                    checked: modelData.uno === ".uno:Sidebar"
+                        ? root.sidebarVisible
+                        : modelData.uno === ".uno:StatusBarVisible"
+                        ? root.statusBarVisible
+                        : modelData.uno === ".uno:Ruler"
+                        ? root.rulerVisible
+                        : modelData.uno === ".uno:TrackChangesBar"
+                        ? root.trackChangesToolbarVisible
+                        : modelData.viewportZoomValue !== undefined
+                        ? Math.abs(root.viewportZoom
+                                   - modelData.viewportZoomValue) < 0.001
+                        : modelData.languageName !== undefined
+                          && modelData.languageScope === "Current"
+                        ? documentSession.languageStatus ===
+                          (modelData.languageName === "English (USA)"
+                           ? "English (USA);en-US"
+                           : modelData.languageName === "French (France)"
+                           ? "French (France);fr-FR"
+                           : "Chinese (simplified);zh-CN")
+                        : modelData.selectionMode !== undefined
+                        ? documentSession.selectionModeKnown
+                          && documentSession.selectionMode
+                             === modelData.selectionMode
+                        : command ? command.checked : false
+                    Accessible.checkable: modelData.uno === ".uno:Sidebar"
+                        || modelData.uno === ".uno:StatusBarVisible"
+                        || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:TrackChangesBar"
+                        || modelData.viewportZoomValue !== undefined
+                        || (modelData.languageName !== undefined
+                            && modelData.languageScope === "Current")
+                        || modelData.selectionMode !== undefined
+                        || (command ? command.checkable : false)
+                    Accessible.checked: checked
+                    enabled: !modelData.separator
+                        && (!!modelData.children
+                            || (command ? command.enabled
+                                        : root.available(modelData)))
+                    onClicked: root.activateNestedFrom(modelData, this)
+                    Keys.onReturnPressed: if (enabled)
+                        root.activateNestedFrom(modelData, this)
+                    Keys.onEnterPressed: if (enabled)
+                        root.activateNestedFrom(modelData, this)
+                    Keys.onSpacePressed: if (enabled)
+                        root.activateNestedFrom(modelData, this)
+                    Keys.onRightPressed: event => {
+                        if (enabled && modelData.children) {
+                            root.activateNestedFrom(modelData, this)
+                            event.accepted = true
+                        }
+                    }
+                    hoverEnabled: true
+                    ToolTip.visible: hovered && !!modelData.toolTip
+                    ToolTip.text: modelData.toolTip || ""
+                    Accessible.ignored: modelData.separator
+                    Accessible.name: modelData.separator ? ""
+                        : root.supported(modelData) || modelData.children
+                        ? displayLabel
+                        : qsTr("%1 — not implemented").arg(displayLabel)
+                    contentItem: Text {
+                        text: (parent.checked ? "✓ " : "")
+                            + parent.displayLabel
+                            + (modelData.children ? "  ›"
+                               : command ? "  " + command.shortcut : "")
+                        elide: Text.ElideRight
+                        color: parent.enabled ? LmTheme.text : LmTheme.muted
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: LmTheme.bodySize
+                    }
+                    background: Rectangle {
+                        color: parent.hovered || parent.highlighted
+                            || parent.checked
                             ? LmTheme.selected : "transparent"
                         border.color: parent.activeFocus
                             ? LmTheme.accent : "transparent"
