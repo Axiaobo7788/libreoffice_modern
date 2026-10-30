@@ -40,13 +40,14 @@ translation build PASS。测试拥有 private bus/XDG/HOME/profile/KWin socket�
 未捕获或控制宿主活动窗口。offscreen 不支持真实 `QWindow::FullScreen`，不被冒充为 PASS；
 初始虚拟列表定位、DPR2 响应式恢复及捷径键帧同步失败均保留于
 `.local/classic-fullscreen/`。固定 Reviewer 在 Human 工作期间仍 **REVIEW_PENDING**。
+最新验证记录：`.local/classic-fullscreen/checkpoint-3fee476/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 下一 READY 重新按 GUI-first 盘点正式 Classic 表面；不把有界全屏 shell 扩大为完整 View 或 Classic DONE。
 
 ## 上一产品 checkpoint — Classic menu active-path feedback
 
-最新验证应用 source：`23f2562b5a84b3e1e441565e688097063130684f`。同机 Writer 25.8.3.2
+上一验证应用 source：`23f2562b5a84b3e1e441565e688097063130684f`。同机 Writer 25.8.3.2
 Format > Text 运行截图证明，鼠标打开侧级联后父路径使用实心蓝色 active row，未进入的 child 首项不被
 自动选中；当前 Qt 先前只显示绿色 focus outline，且自动把 child `Bold` 同时描边。production 现在在
 root、cascade、nested cascade 统一显示状态/标签/快捷键/箭头的 active foreground/background，父路径在
@@ -56,7 +57,7 @@ child 打开期间持续可见；鼠标 hover 不预选 child，click/keyboard �
 官方同机蓝 `#3584e4` 及 Qt system highlight `#308cc6` 配白字均低于 4.5:1；最终 Classic token 使用
 接近参考的 `#2f78ca`，在 14 px 标签上达到 4.5:1，高对比模式继续使用既有 accent/onAccent 合同。
 exact-source DPR1 / DPR2 `classicDesktopMenubarRootChrome` 均 **3/3 PASS**、各 5 captures，app
-`qmlcachegen`/build、Shared Core Smoke **11/11 PASS**、privacy/i18n 与 official-reference 4/4 PASS。最新验证记录：
+`qmlcachegen`/build、Shared Core Smoke **11/11 PASS**、privacy/i18n 与 official-reference 4/4 PASS。上一验证记录：
 `.local/classic-menu-active/checkpoint-23f2562/verification.json`。所有 GUI 运行使用 test-owned offscreen
 bus/XDG/HOME/profile，未启动/观察 Fcitx 或捕获宿主活动窗口。首次漏传 `LM_LO_RUNTIME` 的 ready 失败和
 system palette 对比度失败均保留为 negative evidence。
