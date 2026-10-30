@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `ba90df13a4959f2454eb4fc6adbb3af3cdf2bf9a` |
+| origin/main | `070e403d52f2ea906c5cba302a1697e0e71fbd41` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,41 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
+## 最新产品 checkpoint — Classic chrome 分段与菜单列结构
+
+最新验证应用 source：`e95e22ec4bc7f4ef9fd683974123703345e1e694`，其直接前置
+`faf08804c8dfa7f9e1d06cf11c447c49005f089a` 完成状态栏分段。固定 Writer 25.8.3.2 的
+`statusbar.xml` 与同机实际界面共同固定了 Modified、Page、Word Count、Page Style、Language、
+Selection Mode、Object Size、状态文本和 View Layout 之间的竖向 segment；production 现在保留各槽
+真实 native 文本/状态，同时以 1 px 分隔、受限宽度、clip/elide 保证长文本不会互相覆盖。
+
+同机 Writer 的 Format / Text 菜单证明 Classic 行不是把 checked、label、shortcut 和 submenu arrow
+拼成一个字符串，而是固定的状态列、标签列、右对齐快捷键列与尾部箭头列。`e95e22e` 在三个 desktop
+cascade 层复用同一个呈现组件；checkbox/radio 只显示在官方状态槽，checked 不再让整行永久高亮，
+外层 delegate 继续独占 Accessible 语义。命令顺序、Registry、enabled/checked authority、dispatch 和
+文档语义均未改。相邻 text-context 检查曾发现 280 px 下 `Clear Direct Formatting` 被截断；最终 source
+用 310 px production context 宽度闭合该回归，toolbar overflow 仍保持原 280 px 合同。
+
+重新 configure 后 exact-source DPR1 / DPR2 各为 **6/6 PASS**、各 12 张 capture、
+`qmlWarnings=[]`，共同覆盖状态栏 standalone、Format root/cascade、text context 及
+Standard/Formatting overflow；production app `qmlcachegen`/build **PASS**。exact `e95e22e`
+Shared Core Smoke **11/11 PASS**。
+privacy/i18n、handoff 82/82、official reference 4/4、validation planner 14/14 及 diff check 均 PASS。
+证据位于 `.local/classic-status-segments/`、`.local/classic-menu-columns/` 和
+`.local/classic-chrome-exact-e95e22e/`；最新验证记录：
+`.local/classic-chrome-exact-e95e22e/verification.json`。全部 GUI 运行使用 test-owned offscreen
+bus/XDG/HOME/profile，未启动或观察 Fcitx；宿主活动窗口未捕获。早期 status native 用例两次在 ready
+前 timeout、以及 context 菜单标签截断的中间截图继续作为 negative evidence 保留。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本批次闭合的是有界 chrome 结构，不扩大为完整 status bar、任意菜单或 Classic DONE。固定 Reviewer
+复核因不能在 Human 工作期间控制其浏览器窗口而保持 **REVIEW_PENDING**；下一 READY 重新按正式可见
+Classic 表面盘点，优先核对菜单 hover/current/focus 反馈与官方蓝色 active-row 语义是否仍为最高价值，
+不得从隐藏 UNO/LOK 能力生成队列。
+
 ## 最新产品 checkpoint — Classic recursive desktop side cascade
 
-最新验证应用 source：`1d30a4c347d98cfc0e3a175899aa38ae12fba7a4`。固定 release tag
+上一验证应用 source：`1d30a4c347d98cfc0e3a175899aa38ae12fba7a4`。固定 release tag
 `libreoffice-25.8.3.2` 的 `MouseSettings` 把 menu delay 初始化为 **150 ms**；
 `MenuFloatingWindow` 递归使用该 delay 打开、替换或关闭 active submenu。production 现在把
 `Insert > Media > Scan` 等真实三层 XML 路径显示为 root + first child + second child 三个同时
@@ -49,7 +81,7 @@ zero-interference **NOT VERIFIED**。
 `82e4c4882fb85d6c3965d038699246071fa6437dcdd44e3773ee144d5ce250a2` 和
 `fcaed7bcf365aca518649da35348c99011dacd2ecac847751c75161bad6d19d5`。主观 Classic 视觉二审仍
 **REVIEW_PENDING**；任意深度递归、完整菜单命令和 Classic/Writer 整体继续 **PARTIAL**。
-最新验证记录：`.local/classic-deep-cascade/checkpoint-1d30a4c/verification.json`。
+上一验证记录：`.local/classic-deep-cascade/checkpoint-1d30a4c/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为任意深度

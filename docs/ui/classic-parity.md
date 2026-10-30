@@ -3698,3 +3698,26 @@ disabled、mouse/keyboard/focus/Accessible 均由同一生产表面验证；Writ
 25.8-compatible authoritative state exposure。完整 bidi / complex-script、完整 Formatting toolbar
 和 Classic 视觉验收仍为 **PARTIAL / REVIEW_PENDING**；既有 Qt Quick Save As picker 失败与
 Human-gated native Fcitx 均未被本结果改写。
+
+## Classic chrome segmentation and menu columns — 2026-10-30
+
+Writer 25.8.3.2 的 `statusbar.xml` 与同机实际 Format / Text 菜单共同固定了两个此前缺失的结构：
+状态栏主要 owner-draw 槽之间有稳定竖分隔；菜单行把状态、标签、快捷键和子菜单箭头放在独立列中。
+source `faf0880` 为 Modified、Page、Word Count、Page Style、Language、Selection Mode、Object Size、
+状态文本和 View Layout 建立 segment；source `e95e22e` 让 root、cascade、nested cascade 复用相同四列
+呈现。checkbox/radio 不改变 Registry authority；checked 行不再永久使用 hover 背景；内部呈现行从
+Accessibility tree 忽略，语义仍由生产 ItemDelegate 暴露。
+
+同一 working tree 的邻近像素检查发现 280 px text context 会截断 `Clear Direct Formatting`；最终
+production context 使用 310 px，完整标签与 `Ctrl+M` 同时可见，而 Standard / Formatting overflow
+继续保持原 280 px。命令顺序、真实点击分发、键盘逐层导航、focus restore 与文档 dirty/history 契约
+均未改变。
+
+重新 configure 后最终 `e95e22e` 的 DPR1 / DPR2 各 **6/6 PASS**、各 12 captures、
+`qmlWarnings=[]`，共同覆盖菜单与状态栏；Shared Core Smoke **11/11 PASS**；app `qmlcachegen`/build、
+privacy/i18n、handoff、official-reference 与 validation-planner 回归均通过。ignored evidence：
+`.local/classic-status-segments/`、`.local/classic-menu-columns/`、`.local/classic-chrome-exact-e95e22e/`。所有 GUI
+均在 test-owned offscreen bus/XDG/HOME/profile 内运行，未启动/观察 Fcitx 或捕获宿主活动窗口。
+
+本项只完成有界 chrome fidelity；完整菜单宽度/主题状态、完整 status bar 和 Human/固定 Reviewer
+主观验收仍为 **PARTIAL / REVIEW_PENDING**。
