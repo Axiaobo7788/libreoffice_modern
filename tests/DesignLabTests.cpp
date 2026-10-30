@@ -3431,6 +3431,25 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(cascade->property("visible").toBool(), 500);
     QCOMPARE(chrome->property("cascadeAnchor").value<QQuickItem *>(), text);
     QCOMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+    auto *textBackground =
+        findItem("classic-menu-background-.uno:FormatTextMenu");
+    auto *textLabel = findItem("classic-menu-label-.uno:FormatTextMenu");
+    auto *spacingLabel =
+        findItem("classic-menu-label-.uno:FormatSpacingMenu");
+    auto *boldEntry = findItem("classic-menu-entry-writer.bold");
+    auto *boldBackground =
+        findItem("classic-menu-background-writer.bold");
+    QVERIFY(textBackground && textLabel && spacingLabel && boldEntry
+            && boldBackground);
+    QVERIFY(text->property("menuVisualActive").toBool());
+    const auto activeBackground =
+        textBackground->property("color").value<QColor>();
+    const auto activeText = textLabel->property("color").value<QColor>();
+    QCOMPARE(activeBackground.alpha(), 255);
+    QVERIFY(ratio(activeText, activeBackground) >= 4.5);
+    QVERIFY(!boldEntry->property("menuVisualActive").toBool());
+    QCOMPARE(boldBackground->property("color").value<QColor>().alpha(), 0);
+    QVERIFY(activeText != spacingLabel->property("color").value<QColor>());
     capture("classic-format-menubar-hover-cascade");
 
     auto *spacing = findItem("classic-menu-entry-.uno:FormatSpacingMenu");

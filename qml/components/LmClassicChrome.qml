@@ -83,6 +83,7 @@ Rectangle {
         required property bool checked
         required property bool radioIndicator
         required property bool rowEnabled
+        required property bool rowActive
 
         spacing: 0
         Accessible.ignored: true
@@ -105,8 +106,9 @@ Rectangle {
                 visible: menuRow.checkable
                 color: "transparent"
                 border.width: 1
-                border.color: menuRow.rowEnabled
-                    ? LmTheme.muted : LmTheme.border
+                border.color: menuRow.rowActive
+                    ? LmTheme.classicMenuHighlightedText
+                    : menuRow.rowEnabled ? LmTheme.muted : LmTheme.border
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -114,13 +116,15 @@ Rectangle {
                     height: 5
                     radius: width / 2
                     visible: menuRow.checked && menuRow.radioIndicator
-                    color: LmTheme.text
+                    color: menuRow.rowActive
+                        ? LmTheme.classicMenuHighlightedText : LmTheme.text
                 }
                 Text {
                     anchors.centerIn: parent
                     visible: menuRow.checked && !menuRow.radioIndicator
                     text: "✓"
-                    color: LmTheme.text
+                    color: menuRow.rowActive
+                        ? LmTheme.classicMenuHighlightedText : LmTheme.text
                     font.pixelSize: 11
                     font.bold: true
                 }
@@ -131,7 +135,9 @@ Rectangle {
             Layout.fillWidth: true
             text: menuRow.displayLabel
             elide: Text.ElideRight
-            color: menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
+            color: menuRow.rowActive
+                ? LmTheme.classicMenuHighlightedText
+                : menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: LmTheme.bodySize
         }
@@ -141,7 +147,8 @@ Rectangle {
             Layout.rightMargin: 8
             visible: !menuRow.hasChildren && menuRow.shortcut.length > 0
             text: menuRow.shortcut
-            color: LmTheme.muted
+            color: menuRow.rowActive
+                ? LmTheme.classicMenuHighlightedText : LmTheme.muted
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: LmTheme.bodySize
         }
@@ -158,8 +165,9 @@ Rectangle {
                 anchors.centerIn: parent
                 visible: menuRow.hasChildren
                 text: "›"
-                color: menuRow.rowEnabled
-                    ? LmTheme.text : LmTheme.muted
+                color: menuRow.rowActive
+                    ? LmTheme.classicMenuHighlightedText
+                    : menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
                 font.pixelSize: LmTheme.bodySize
             }
         }
@@ -772,8 +780,8 @@ Rectangle {
         nestedCascadeItems = resolveEntries(entry.children)
         nestedCascadeTitle = entry.label
         nestedCascadeAncestors = []
+        nestedCascadeMenu.focusOnOpen = focusNested
         if (!nestedCascadeMenu.visible) {
-            nestedCascadeMenu.focusOnOpen = focusNested
             nestedCascadeMenu.open()
         } else {
             resetNestedCascadeViewport(focusNested)
@@ -811,10 +819,10 @@ Rectangle {
         if (nestedCascadeMenu.visible)
             closeNestedCascade(true, false)
         cascadeAnchor = anchor
+        cascadeMenu.focusOnOpen = focusCascade
         if (!cascadeMenu.visible) {
             rootMenuItems = currentItems
             rootMenuTitle = menuTitle
-            cascadeMenu.focusOnOpen = focusCascade
             // Make the parent switch to rootMenuItems before currentItems
             // becomes the child model.  Otherwise the root delegate is
             // briefly destroyed and the focus-restoration anchor is lost.
@@ -1718,6 +1726,13 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                    readonly property bool menuVisualActive: enabled
+                        && !modelData.separator
+                        && (hovered
+                            || (referenceMenu.activeFocus
+                                && (highlighted || activeFocus))
+                            || (cascadeMenu.visible
+                                && root.cascadeAnchor === rootMenuEntry))
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
@@ -1754,15 +1769,15 @@ Rectangle {
                         checked: rootMenuEntry.checked
                         radioIndicator: rootMenuEntry.radioIndicator
                         rowEnabled: rootMenuEntry.enabled
+                        rowActive: rootMenuEntry.menuVisualActive
                     }
                     background: Rectangle {
                         objectName: "classic-menu-background-"
                             + rootMenuEntry.entryIdentity
-                        color: parent.hovered || parent.highlighted
-                            ? LmTheme.selected : "transparent"
-                        border.color: parent.activeFocus
-                            ? LmTheme.accent : "transparent"
-                        border.width: LmTheme.focusWidth
+                        color: rootMenuEntry.menuVisualActive
+                            ? LmTheme.classicMenuHighlight : "transparent"
+                        border.color: "transparent"
+                        border.width: 0
                         Rectangle {
                             visible: modelData.separator
                             anchors.centerIn: parent
@@ -1991,6 +2006,14 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                    readonly property bool menuVisualActive: enabled
+                        && !modelData.separator
+                        && (hovered
+                            || (cascadeMenu.focusOnOpen
+                                && (highlighted || activeFocus))
+                            || (nestedCascadeMenu.visible
+                                && root.nestedCascadeAnchor
+                                   === cascadeMenuEntry))
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
@@ -2034,15 +2057,15 @@ Rectangle {
                         checked: cascadeMenuEntry.checked
                         radioIndicator: cascadeMenuEntry.radioIndicator
                         rowEnabled: cascadeMenuEntry.enabled
+                        rowActive: cascadeMenuEntry.menuVisualActive
                     }
                     background: Rectangle {
                         objectName: "classic-menu-background-"
                             + cascadeMenuEntry.entryIdentity
-                        color: parent.hovered || parent.highlighted
-                            ? LmTheme.selected : "transparent"
-                        border.color: parent.activeFocus
-                            ? LmTheme.accent : "transparent"
-                        border.width: LmTheme.focusWidth
+                        color: cascadeMenuEntry.menuVisualActive
+                            ? LmTheme.classicMenuHighlight : "transparent"
+                        border.color: "transparent"
+                        border.width: 0
                         Rectangle {
                             visible: modelData.separator
                             anchors.centerIn: parent
@@ -2254,6 +2277,11 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                    readonly property bool menuVisualActive: enabled
+                        && !modelData.separator
+                        && (hovered
+                            || (nestedCascadeMenu.focusOnOpen
+                                && (highlighted || activeFocus)))
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
@@ -2291,15 +2319,15 @@ Rectangle {
                         checked: nestedMenuEntry.checked
                         radioIndicator: nestedMenuEntry.radioIndicator
                         rowEnabled: nestedMenuEntry.enabled
+                        rowActive: nestedMenuEntry.menuVisualActive
                     }
                     background: Rectangle {
                         objectName: "classic-nested-menu-background-"
                             + nestedMenuEntry.entryIdentity
-                        color: parent.hovered || parent.highlighted
-                            ? LmTheme.selected : "transparent"
-                        border.color: parent.activeFocus
-                            ? LmTheme.accent : "transparent"
-                        border.width: LmTheme.focusWidth
+                        color: nestedMenuEntry.menuVisualActive
+                            ? LmTheme.classicMenuHighlight : "transparent"
+                        border.color: "transparent"
+                        border.width: 0
                         Rectangle {
                             visible: modelData.separator
                             anchors.centerIn: parent

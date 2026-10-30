@@ -31,6 +31,11 @@ QtObject {
     readonly property color border: highContrast ? text : effectiveDark ? "#6a7689" : "#7c899c"
     readonly property color accent: highContrast ? (effectiveDark ? "#ffff00" : "#000099") : skin === 0 ? (effectiveDark ? "#8dcbb0" : "#246c50") : (effectiveDark ? "#bbc3ff" : "#505da4")
     readonly property color selected: highContrast ? (effectiveDark ? "#242400" : "#e6e6ff") : effectiveDark ? "#3c4d61" : skin === 0 ? "#dcefe5" : "#dfe3ff"
+    // Writer's same-machine Classic reference uses a solid blue active-menu
+    // row.  Keep it distinct from the skin-owned subtle `selected` fill and
+    // slightly deepen the reference blue so 14 px white labels retain 4.5:1.
+    readonly property color classicMenuHighlight: highContrast ? accent : "#2f78ca"
+    readonly property color classicMenuHighlightedText: highContrast ? onAccent : "#ffffff"
     readonly property color error: highContrast ? text : effectiveDark ? "#ffb4ab" : "#a32c28"
     readonly property color warning: highContrast ? text : effectiveDark ? "#ffd994" : "#775000"
     readonly property color success: highContrast ? text : effectiveDark ? "#8dcbb0" : "#246c50"
