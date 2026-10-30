@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `070e403d52f2ea906c5cba302a1697e0e71fbd41` |
+| origin/main | `2c16c8d41cf7d41db33d067b750ab740639a34a2` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,7 +25,26 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic menu active-path feedback
+## 最新产品 checkpoint — Active document title / Classic Full Screen
+
+最新验证应用 source：`3fee4760e498070fdfbd0d9fe3886f9d69e41555`；最新精确测试 source：
+`89f94349f0281792d4ca132b1aa62160f953fea6`。正式窗口标题已显示当前文档名，关闭后恢复应用身份；
+View order 31 `Full Screen` 现在使用 Qt 真实窗口模式，显示官方 `Ctrl+Shift+J`，隐藏
+Classic/development chrome，并以固定 `fullscreenbar.xml` 的 Colibre 图标提供鼠标/键盘/焦点/
+Accessible 退出。退出恢复先前窗口模式，保留 Sidebar/ruler/status 偏好；窄宽响应式界面继续
+按既有规则折叠桌面区域。
+
+DPR1 注册 private-Wayland gate 和串行 DPR2 gate 均 **3/3 PASS**，各1张实际 PNG，
+`qmlWarnings=[]`；应用 source `3fee476` Shared Core Smoke **11/11 PASS**，app/QML cache/
+translation build PASS。测试拥有 private bus/XDG/HOME/profile/KWin socket，未启动/观察 Fcitx，
+未捕获或控制宿主活动窗口。offscreen 不支持真实 `QWindow::FullScreen`，不被冒充为 PASS；
+初始虚拟列表定位、DPR2 响应式恢复及捷径键帧同步失败均保留于
+`.local/classic-fullscreen/`。固定 Reviewer 在 Human 工作期间仍 **REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一 READY 重新按 GUI-first 盘点正式 Classic 表面；不把有界全屏 shell 扩大为完整 View 或 Classic DONE。
+
+## 上一产品 checkpoint — Classic menu active-path feedback
 
 最新验证应用 source：`23f2562b5a84b3e1e441565e688097063130684f`。同机 Writer 25.8.3.2
 Format > Text 运行截图证明，鼠标打开侧级联后父路径使用实心蓝色 active row，未进入的 child 首项不被
