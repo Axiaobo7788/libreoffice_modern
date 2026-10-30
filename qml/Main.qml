@@ -10,7 +10,9 @@ LmApplicationWindow {
     objectName: "validationShell"
     width: 1280; height: 820; minimumWidth: 360; minimumHeight: 500
     visible: true
-    title: qsTr("LibreOffice Modern Writer")
+    title: documentSession.title.length > 0
+        ? qsTr("%1 — LibreOffice Modern Writer").arg(documentSession.title)
+        : qsTr("LibreOffice Modern Writer")
     property bool scaleMode: false
     property bool designMode: false
     // Prototype navigation is an explicit lab shell.  Normal Classic Writer

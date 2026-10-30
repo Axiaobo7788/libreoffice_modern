@@ -1655,6 +1655,10 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
                              30000);
     QVERIFY2(session->ready(), qPrintable(session->error()));
+    const auto documentWindowTitle =
+        QFileInfo(source).fileName() +
+        QString::fromUtf8(" — LibreOffice Modern Writer");
+    QTRY_COMPARE(window->title(), documentWindowTitle);
     auto *document = findItem("documentView");
     QVERIFY(document);
     document->forceActiveFocus();
@@ -1667,6 +1671,7 @@ private slots:
     const auto redoEnabled = commands->get("edit.redo")->enabled;
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
+    QTRY_COMPARE(window->title(), documentWindowTitle);
     QCOMPARE(session->surroundingText(), documentText);
     QCOMPARE(session->documentEpoch(), documentEpoch);
     QCOMPARE(session->textContextGeneration(), textContextGeneration);
@@ -1689,6 +1694,8 @@ private slots:
              QString::fromUtf8(
                  "目录更新需要当前可写的目录光标；请重新选择此操作"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    session->close(true);
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
   }
   void classicViewportZoomWorkflow() {
     configure(0, 1, false, false, "en");
