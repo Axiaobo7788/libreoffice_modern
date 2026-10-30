@@ -48,7 +48,8 @@ host zero-interference **NOT VERIFIED**。
 `1275d4d50ce69519d8a537945bd3e73b8e9d892f1f8c28ff1e1c27ed98c97826` 和
 `e1898b32cd17ad882cf49f21ceeeb47fed627de56fca9593c6befa30e61d33d0`。主观 Classic 视觉二审仍
 **REVIEW_PENDING**；完整多层 cascade、hover 开启、菜单切换和 Classic/Writer 整体继续
-**PARTIAL**。
+**PARTIAL**。最新验证记录：
+`.local/classic-menu-cascade/checkpoint-c776618/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 下一 READY 必须重新从正式可见 Classic 表面按 GUI-first 盘点；本切片不扩大为完整
