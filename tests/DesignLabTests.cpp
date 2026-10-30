@@ -3882,6 +3882,12 @@ private slots:
                                QPointF(button->width() / 2,
                                        button->height() / 2))
                            .x() < window->width());
+      // The preceding responsive test finishes at phone width and queues its
+      // cleanup resize. Wait for this delegate to reach the requested desktop
+      // geometry before snapshotting which commands are clipped.
+      QTRY_COMPARE(qRound(bar->parentItem()->width()), window->width());
+      QTRY_COMPARE(qRound(bar->width()),
+                   window->width() - qRound(button->width()));
       QVERIFY(bar->property("contentWidth").toReal() > bar->width());
       QVERIFY(!findItem(toolbarName == "classicStandardToolbar"
                             ? "classicStandardScrollbar"
@@ -3927,6 +3933,10 @@ private slots:
                           .y()
                        - 1.0,
                "Toolbar overflow must open below its toolbar anchor");
+      QTRY_COMPARE(scriptVariant(button->property("overflowMenuItems"))
+                       .toList()
+                       .size(),
+                   expected.size());
       QStringList actual;
       for (const auto &value :
            scriptVariant(button->property("overflowMenuItems")).toList()) {
@@ -3934,7 +3944,11 @@ private slots:
         QVERIFY(!entry.value("separator").toBool());
         actual.append(entry.value("uno").toString());
       }
-      QCOMPARE(actual, expected);
+      QVERIFY2(actual == expected,
+               qPrintable(QStringLiteral("Overflow entries differ for %1: "
+                                         "actual=[%2], expected=[%3]")
+                              .arg(buttonName, actual.join(", "),
+                                   expected.join(", "))));
       auto *menuList = findItem("classicMenuEntries");
       QVERIFY(menuList);
       const auto contentHeight = menuList->property("contentHeight").toReal();
