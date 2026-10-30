@@ -1715,8 +1715,9 @@ private slots:
     auto *document =
         window->findChild<lm::ModernDocumentView *>("documentView");
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascadePopup = window->findChild<QObject *>("classicCascadeMenu");
     auto *chrome = findItem("classicChrome");
-    QVERIFY(document && popup && chrome);
+    QVERIFY(document && popup && cascadePopup && chrome);
     document->setZoom(1.0);
     document->forceActiveFocus();
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
@@ -1752,7 +1753,7 @@ private slots:
     openZoomMenu();
     auto *menuFooter = findItem("classicMenuFooter");
     QVERIFY(menuFooter && !menuFooter->isVisible());
-    QVERIFY2(popup->property("height").toReal() < 430.0,
+    QVERIFY2(cascadePopup->property("height").toReal() < 430.0,
              "The Zoom submenu must size to its official command rows");
     auto *page = findItem("classic-menu-entry-.uno:ZoomPage");
     auto *pageWidth = findItem("classic-menu-entry-.uno:ZoomPageWidth");
@@ -3043,14 +3044,25 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("mixed script formatting.odt");
+    const auto owned = temporary.path() + "/classic cascade.odt";
+    QVERIFY(QFile::copy(source, owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
     auto *chrome = findItem("classicChrome");
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
     QQuickItem *format = nullptr;
-    QVERIFY(popup && chrome);
+    QVERIFY(popup && chrome && document);
     QTRY_VERIFY((format = findItem("classic-menu-4")) && format->isVisible());
     auto cleanup = qScopeGuard([&] {
       if (popup->property("visible").toBool())
         QMetaObject::invokeMethod(popup, "close");
+      if (session->ready())
+        session->close(true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
       window->resize(1280, 800);
@@ -3073,13 +3085,88 @@ private slots:
              QString(".uno:GroupMenu"));
     capture("classic-format-menubar-root");
 
+    auto *text = findItem("classic-menu-entry-.uno:FormatTextMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(text && cascade);
+    auto *textAccessible = QAccessible::queryAccessibleInterface(text);
+    QVERIFY(textAccessible && !textAccessible->state().disabled);
+    QCOMPARE(textAccessible->text(QAccessible::Name), QString("Text"));
+    pressRenderedButton(text);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    auto *cascadeHeader = findItem("classicCascadeMenuHeader");
+    QVERIFY(cascadeHeader);
+    QVERIFY(!header->isVisible());
+    QVERIFY(!cascadeHeader->isVisible());
+    QVERIFY(!popup->property("menuHeaderVisible").toBool());
+    QVERIFY(cascade->property("x").toReal()
+            >= popup->property("x").toReal()
+               + popup->property("width").toReal() - 4.0);
+    QVERIFY(cascade->property("x").toReal()
+                + cascade->property("width").toReal()
+            <= window->width() - 12.0);
+    auto *cascadeList = findItem("classicMenuEntries");
+    QVERIFY(cascadeList && cascadeList != list);
+    QTRY_VERIFY(cascadeList->hasActiveFocus());
+    const auto textItems = scriptVariant(chrome->property("currentItems")).toList();
+    QVERIFY(!textItems.isEmpty());
+    QCOMPARE(textItems.constFirst().toMap().value("uno").toString(),
+             QString(".uno:Bold"));
+    capture("classic-format-menubar-nested");
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QVERIFY(popup->property("visible").toBool());
+    QQuickItem *restoredText = nullptr;
+    QTRY_VERIFY((restoredText = findItem("classic-menu-entry-.uno:FormatTextMenu"))
+                && restoredText->hasActiveFocus());
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
     list->setProperty("currentIndex", 0);
     list->forceActiveFocus();
     QTRY_VERIFY(list->hasActiveFocus());
-    QTest::keyClick(window, Qt::Key_Return);
-    QTRY_VERIFY(header->isVisible());
-    QVERIFY(popup->property("menuHeaderVisible").toBool());
-    capture("classic-format-menubar-nested");
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    cascadeList = findItem("classicMenuEntries");
+    QVERIFY(cascadeList && cascadeList != list);
+    QTRY_VERIFY(cascadeList->hasActiveFocus());
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(window->width() - 24, window->height() - 48));
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(format->hasActiveFocus());
+
+    pressRenderedButton(format);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    QQuickItem *bold = nullptr;
+    QTRY_VERIFY((bold = findItem("classic-menu-entry-writer.bold"))
+                && bold->isEnabled());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    pressRenderedButton(bold);
+    QTRY_COMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched.constFirst().constFirst().toString(),
+             QString("writer.bold"));
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty());
+
+    pressRenderedButton(format);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QVERIFY(popup->property("visible").toBool());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
     QTRY_VERIFY(format->hasActiveFocus());
@@ -4640,8 +4727,12 @@ private slots:
     } else if(activation==2) {
       entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
     } else {
-      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);
-      QTRY_VERIFY(!menu->property("visible").toBool());QTRY_VERIFY(findItem("classic-menu-6")->hasActiveFocus());
+      auto *menu=window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade=window->findChild<QObject *>("classicCascadeMenu");
+      QVERIFY(menu && cascade);QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!cascade->property("visible").toBool() && menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!menu->property("visible").toBool());
+      QTRY_VERIFY(findItem("classic-menu-6")->hasActiveFocus());
       QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
       QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
       QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
@@ -5033,8 +5124,12 @@ private slots:
     }
     else if(activation==2) {entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
     else {
-      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);
-      QTRY_VERIFY(!menu->property("visible").toBool());QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
+      auto *menu=window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade=window->findChild<QObject *>("classicCascadeMenu");
+      QVERIFY(menu && cascade);QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!cascade->property("visible").toBool() && menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
       auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
       QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
       QTRY_VERIFY(findItem("palette-writer.tableSelectTable") && findItem("palette-writer.tableSelectTable")->isVisible() && findItem("palette-writer.tableSelectTable")->isEnabled());
@@ -5112,7 +5207,11 @@ private slots:
       QTest::keyClick(window,Qt::Key_Return);
     } else {entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
     QTRY_COMPARE_WITH_TIMEOUT(selected.size(),n+1,10000);QVERIFY(selected.last()[2].toBool());
-    QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty() && !action->enabled);
+    // The typed selection result and the command-state callback are separate
+    // native events.  Keep the strict final state without requiring both to
+    // arrive in the same event-loop turn.
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(!session->dirty() && !action->enabled);
     capture("classic-partial-table-select-applied-"+QString::fromLatin1(QTest::currentDataTag()));
     if(activation==0) {
       const auto readonly=prefix+" readonly.odt";QProcess readonlyCopy;
@@ -5187,8 +5286,12 @@ private slots:
     } else if(activation==2) {
       entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
     } else {
-      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);
-      QTRY_VERIFY(!menu->property("visible").toBool());QTRY_VERIFY(findItem("classic-menu-6")->hasActiveFocus());
+      auto *menu=window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade=window->findChild<QObject *>("classicCascadeMenu");
+      QVERIFY(menu && cascade);QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!cascade->property("visible").toBool() && menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!menu->property("visible").toBool());
+      QTRY_VERIFY(findItem("classic-menu-6")->hasActiveFocus());
       QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
       QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
       QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
@@ -6021,6 +6124,8 @@ private slots:
                   entry->isVisible());
       QCOMPARE(entry->objectName(),
                QString("classic-menu-entry-writer.insertIndexEntry"));
+      list = findItem("classicMenuEntries");
+      QVERIFY(list);
       for (int i = 0; i < list->property("count").toInt(); ++i) {
         list->setProperty("currentIndex", i);
         QCoreApplication::processEvents();
@@ -9009,6 +9114,8 @@ private slots:
     QVERIFY(action->uno == ".uno:SpellOnline" &&
             action->shortcut == "Shift+F7" && action->checkable &&
             !action->requiresValue);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
     openTools();
     auto *entry = spellEntry();
     QVERIFY(entry);
@@ -9037,8 +9144,6 @@ private slots:
     const bool initial = session->spellcheckEnabled();
     QCOMPARE(entry->property("checked").toBool(), initial);
     QCOMPARE(accessible->state().checked, initial);
-    document->forceActiveFocus();
-    QTRY_VERIFY(document->hasActiveFocus());
     const auto mouseFinished = finished.size();
     const auto mouseTriggered = triggered.size();
     capture("classic-automatic-spellcheck-menu");
@@ -10263,7 +10368,7 @@ private slots:
     QProcess oracle;QStringList args{QStringLiteral(LM_TEST_SCRIPTS "/verify_line_break.py")};args.append(snapshots);oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),args);QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
     const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",snapshots.first(),readonly});QVERIFY(copy.waitForFinished(10000)&&copy.exitCode()==0);const auto roBytes=bytes(readonly);
     session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready()&&session->readOnly(),20000);QVERIFY(!action->enabled&&!session->lineBreakAvailable());openLineBreakMenu(entry);accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible&&accessible->state().disabled);capture("classic-linebreak-readonly-"+mode);
-    n=results.size();const auto oldTriggers=triggered.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QTest::keyClick(window,Qt::Key_Escape);document->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return,Qt::ShiftModifier);QCOMPARE(results.size(),n);QCOMPARE(triggered.size(),oldTriggers+1);QCOMPARE(triggered.last()[0].toString(),action->id);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);
+    n=results.size();const auto oldTriggers=triggered.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);QTest::keyClick(window,Qt::Key_Escape);document->forceActiveFocus();auto *readonlyMenu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(readonlyMenu);QTRY_VERIFY(!readonlyMenu->property("visible").toBool());QTest::keyClick(window,Qt::Key_Return,Qt::ShiftModifier);QCOMPARE(results.size(),n);QCOMPARE(triggered.size(),oldTriggers+1);QCOMPARE(triggered.last()[0].toString(),action->id);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);
     if(activation==1){session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY(action->enabled);openLineBreakMenu(entry);auto *chrome=findItem("classicChrome");QVERIFY(chrome);const auto old=triggered.size();QVariantMap item{{"registryId",action->id},{"uno",action->uno}};QVERIFY(QMetaObject::invokeMethod(chrome,"activate",Q_ARG(QVariant,QVariant(item))));session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QCOMPARE(triggered.size(),old);QVERIFY(!session->dirty());}
     QCOMPARE(bytes(source),original);
   }
@@ -10640,7 +10745,14 @@ private slots:
     else if(activation==1){auto *list=findItem("classicMenuEntries");QVERIFY(list);list->setProperty("currentIndex",0);list->forceActiveFocus();for(int i=0;i<3;++i)QTest::keyClick(window,Qt::Key_Down);QCOMPARE(list->property("currentItem").value<QQuickItem *>()->objectName(),"classic-menu-entry-"+id);QTest::keyClick(window,Qt::Key_Return);}
     else if(activation==2){entry->forceActiveFocus();QTRY_VERIFY(entry->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
     else {
-      QTest::keyClick(window,Qt::Key_Escape);auto *menu=window->findChild<QObject *>("classicReferenceMenu");QVERIFY(menu);QTRY_VERIFY(!menu->property("visible").toBool());
+      auto *menu=window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade=window->findChild<QObject *>("classicCascadeMenu");
+      QVERIFY(menu && cascade);
+      QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                  menu->property("visible").toBool());
+      QTest::keyClick(window,Qt::Key_Escape);
+      QTRY_VERIFY(!menu->property("visible").toBool());
       QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);auto *search=findItem("paletteSearch");QVERIFY(search);QTRY_VERIFY(search->hasActiveFocus());
       QGuiApplication::clipboard()->setText(action->label);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
       QTRY_VERIFY(findItem("palette-"+id) && findItem("palette-"+id)->isVisible() && findItem("palette-"+id)->isEnabled());
@@ -14211,8 +14323,9 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
     auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     QQuickItem *entries = nullptr;
-    QVERIFY(document && menu);
+    QVERIFY(document && menu && cascade);
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
@@ -14233,11 +14346,24 @@ private slots:
       QVERIFY(entries);
       QTRY_VERIFY(findItem("classic-menu-entry-.uno:FormatSpacingMenu"));
       click("classic-menu-entry-.uno:FormatSpacingMenu");
+      entries = findItem("classicMenuEntries");
+      QVERIFY(entries);
       QTRY_COMPARE(entries->property("count").toInt(), 10);
       QTRY_VERIFY(findItem("classic-menu-entry-writer.lineSpacing1") &&
                   findItem("classic-menu-entry-writer.lineSpacing15") &&
                   findItem("classic-menu-entry-writer.lineSpacing2") &&
                   findItem("classic-menu-entry-.uno:SpacePara115"));
+    };
+    const auto closeSpacingMenu = [&] {
+      if (cascade->property("visible").toBool()) {
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                    menu->property("visible").toBool());
+      }
+      if (menu->property("visible").toBool()) {
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+      }
     };
     const auto showToolbarSpacing = [&] {
       auto *bar = findItem("classicFormatToolbar");
@@ -14335,8 +14461,7 @@ private slots:
     QVERIFY(findItem("classic-menu-entry-writer.lineSpacing2")->property("checked").toBool());
     QVERIFY(QAccessible::queryAccessibleInterface(findItem("classic-menu-entry-writer.lineSpacing2"))->state().checked);
     capture("classic-spacing-reopened-checked");
-    QTest::keyClick(window, Qt::Key_Escape);
-    QTRY_VERIFY(!menu->property("visible").toBool());
+    closeSpacingMenu();
     QTRY_VERIFY(findItem("classic-menu-4")->hasActiveFocus());
     // Exercise the same real checked/disabled delegates across the existing
     // experimental skins and densities, without changing Classic identities.
@@ -14353,8 +14478,7 @@ private slots:
           QVERIFY(menu->property("x").toReal() + menu->property("width").toReal() <= window->width());
           QVERIFY(menu->property("y").toReal() + menu->property("height").toReal() <= window->height());
           capture(QString("classic-spacing-skin-%1-density-%2-dark-%3").arg(skin).arg(density).arg(dark));
-          QTest::keyClick(window, Qt::Key_Escape);
-          QTRY_VERIFY(!menu->property("visible").toBool());
+          closeSpacingMenu();
         }
     for (int width : {800, 390}) {
       configure(0, 2, false, false, "zh");
@@ -14367,8 +14491,7 @@ private slots:
       QVERIFY(menu->property("x").toReal() + menu->property("width").toReal() <= window->width());
       QVERIFY(menu->property("y").toReal() + menu->property("height").toReal() <= window->height());
       capture(QString("classic-spacing-narrow-%1").arg(width));
-      QTest::keyClick(window, Qt::Key_Escape);
-      QTRY_VERIFY(!menu->property("visible").toBool());
+      closeSpacingMenu();
       auto *formatMenu = findItem("classic-menu-4");
       if (formatMenu && formatMenu->isVisible()) {
         QTRY_VERIFY(formatMenu->hasActiveFocus());
@@ -14397,7 +14520,7 @@ private slots:
     }
     QVERIFY(!session->dirty());
     capture("classic-spacing-readonly");
-    QTest::keyClick(window, Qt::Key_Escape);
+    closeSpacingMenu();
   }
   void classicParagraphSpacingWorkflow() {
     configure(0, 0, false, false, "en");
@@ -15032,6 +15155,8 @@ private slots:
       QVERIFY(list);
       list->forceActiveFocus();
       QTest::keyClick(window, Qt::Key_Return);
+      list = findItem("classicMenuEntries");
+      QVERIFY(list);
       QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 2, 1000);
       list->setProperty("currentIndex", 0);
       QPointer<QQuickItem> typedEntry;
@@ -15353,6 +15478,8 @@ private slots:
       QVERIFY(list);
       list->forceActiveFocus();
       QTest::keyClick(window, Qt::Key_Return);
+      list = findItem("classicMenuEntries");
+      QVERIFY(list);
       QTRY_COMPARE_WITH_TIMEOUT(list->property("count").toInt(), 2, 1000);
       list->setProperty("currentIndex", 0);
       QPointer<QQuickItem> textToTableEntry;
@@ -16340,6 +16467,20 @@ private slots:
       list = findItem("classicMenuEntries");
       QTRY_VERIFY(list && list->isVisible());
     };
+    const auto closeRecentMenu = [&] {
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+      QVERIFY(popup && cascade);
+      if (cascade->property("visible").toBool()) {
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                    popup->property("visible").toBool());
+      }
+      if (popup->property("visible").toBool()) {
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+      }
+    };
     const auto menuIndex = [&] (const QString &menuId) {
       const auto items = scriptVariant(
           findItem("classicChrome")->property("currentItems")).toList();
@@ -16351,7 +16492,7 @@ private slots:
 
     openRecentMenu();
     auto *recentPopup =
-        window->findChild<QObject *>("classicReferenceMenu");
+        window->findChild<QObject *>("classicCascadeMenu");
     QVERIFY(recentPopup);
     QVERIFY2(recentPopup->property("height").toReal() < 240.0,
              "Recent Documents must size to its entries, not the generic menu height");
@@ -16362,7 +16503,7 @@ private slots:
                  ->text(QAccessible::Name),
              QString("1. Recent Second.odt"));
     capture("classic-recent-documents-menu");
-    QTest::keyClick(window, Qt::Key_Escape);
+    closeRecentMenu();
 
     auto *document = findItem("documentView");
     QVERIFY(document);
@@ -16411,7 +16552,7 @@ private slots:
     QVERIFY(missingAccessible && missingAccessible->state().disabled);
     QCOMPARE(missingAccessible->text(QAccessible::Name),
              QString("2. Recent Second.odt"));
-    QTest::keyClick(window, Qt::Key_Escape);
+    closeRecentMenu();
 
     const auto readonly = fixture.dir().filePath(
         QStringLiteral("readonly language selection.odt"));
@@ -16439,10 +16580,10 @@ private slots:
     auto *emptyAccessible = QAccessible::queryAccessibleInterface(empty);
     QVERIFY(emptyAccessible && emptyAccessible->state().disabled);
     QCOMPARE(emptyAccessible->text(QAccessible::Name), QString("No Documents"));
-    QVERIFY2(window->findChild<QObject *>("classicReferenceMenu")
+    QVERIFY2(window->findChild<QObject *>("classicCascadeMenu")
                      ->property("height").toReal() < 150.0,
              "The empty Recent Documents submenu must remain content-sized");
-    QTest::keyClick(window, Qt::Key_Escape);
+    closeRecentMenu();
   }
   void cleanupTestCase() {
     if (!window) {

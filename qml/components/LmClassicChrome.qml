@@ -11,9 +11,16 @@ Rectangle {
     property var menus: Official.data.menu
     required property var recentDocuments
     property var currentItems: []
+    // Desktop menubar roots remain visible while their first-level submenu
+    // uses a side cascade.  currentItems continues to describe the active
+    // menu so existing command/state consumers do not need a parallel model.
+    property var rootMenuItems: []
+    property string rootMenuTitle: ""
     property var ancestors: []
+    property var cascadeAncestors: []
     property string menuTitle: ""
     property Item menuAnchor
+    property Item cascadeAnchor
     property point menuPosition: Qt.point(0, 0)
     property bool documentContextMenu: false
     property bool returnToDocument: false
@@ -568,12 +575,48 @@ Rectangle {
         if (focusMenu && referenceMenu.visible)
             menuList.forceActiveFocus()
     }
+    function resetCascadeViewport(focusMenu) {
+        cascadeList.currentIndex = 0
+        cascadeList.positionViewAtBeginning()
+        if (focusMenu && cascadeMenu.visible)
+            cascadeList.forceActiveFocus()
+    }
+    function openDesktopCascade(entry, anchor) {
+        if (!entry || !entry.children || !anchor
+                || !currentMenuIsDesktopMenubarRoot
+                || !referenceMenu.visible)
+            return false
+        if (!cascadeMenu.visible) {
+            rootMenuItems = currentItems
+            rootMenuTitle = menuTitle
+            cascadeAnchor = anchor
+            // Make the parent switch to rootMenuItems before currentItems
+            // becomes the child model.  Otherwise the root delegate is
+            // briefly destroyed and the focus-restoration anchor is lost.
+            cascadeMenu.open()
+        }
+        currentItems = resolveEntries(entry.children)
+        menuTitle = entry.label
+        cascadeAncestors = []
+        if (cascadeMenu.visible)
+            resetCascadeViewport(true)
+        return true
+    }
+    function closeDesktopCascade() {
+        if (cascadeMenu.visible) {
+            cascadeMenu.keepParentOnClose = true
+            cascadeMenu.close()
+        }
+    }
     function openMenu(items, title, anchor) {
         for (const item of items)
             if (item.uno === ".uno:RecentFileList" && recentDocuments)
                 recentDocuments.refreshAvailability()
         returnToDocument = false
-        currentItems = resolveEntries(items); menuTitle = title; ancestors = []; menuAnchor = anchor
+        closeDesktopCascade()
+        currentItems = resolveEntries(items); rootMenuItems = currentItems
+        menuTitle = title; rootMenuTitle = title; ancestors = []
+        cascadeAncestors = []; menuAnchor = anchor; cascadeAnchor = null
         referenceMenu.open()
     }
     function openTextContextMenu(anchor, position) {
@@ -582,9 +625,13 @@ Rectangle {
                                         position.x, position.y)
         returnToDocument = documentSession.ready
         currentItems = textContextEntries(Official.data.textContext)
+        rootMenuItems = currentItems
         menuTitle = qsTr("Text context menu")
+        rootMenuTitle = menuTitle
         ancestors = []
+        cascadeAncestors = []
         menuAnchor = anchor
+        cascadeAnchor = null
         menuPosition = mapped
         documentContextMenu = true
         referenceMenu.open()
@@ -614,8 +661,30 @@ Rectangle {
         const marks = {".uno:AddDirect":"+", ".uno:OpenFromWriter":"↗", ".uno:ExportDirectToPDF":"PDF", ".uno:Print":"▣", ".uno:PrintPreview":"▤", ".uno:FormatPaintbrush":"▰", ".uno:InsertTable":"▦", ".uno:InsertGraphic":"▧", ".uno:HyperlinkDialog":"↗", ".uno:ControlCodes":"¶"}
         return marks[entry.uno] || entry.label.replace(/[^A-Za-z]/g, "").slice(0,2)
     }
+    // Keep the one-argument activation contract used by existing toolbar,
+    // test and accessibility callers.  Delegate-specific cascade context is
+    // an internal presentation detail.
     function activate(entry) {
-        if (entry.children) { ancestors = ancestors.concat([{items:currentItems,title:menuTitle}]); currentItems = resolveEntries(entry.children); menuTitle = entry.label; resetMenuViewport(true); return }
+        activateFrom(entry, null, false)
+    }
+    function activateFrom(entry, sourceItem, cascadeEntry) {
+        if (entry.children) {
+            if (!cascadeEntry && openDesktopCascade(entry, sourceItem))
+                return
+            if (cascadeEntry && cascadeMenu.visible) {
+                cascadeAncestors = cascadeAncestors.concat(
+                    [{items: currentItems, title: menuTitle}])
+                currentItems = resolveEntries(entry.children)
+                menuTitle = entry.label
+                resetCascadeViewport(true)
+                return
+            }
+            ancestors = ancestors.concat([{items:currentItems,title:menuTitle}])
+            currentItems = resolveEntries(entry.children)
+            menuTitle = entry.label
+            resetMenuViewport(true)
+            return
+        }
         if (entry.recentDocument === true) {
             if (!entry.available) return
             const target = entry.recentUrl
@@ -1211,6 +1280,9 @@ Rectangle {
         // split-button popups share the same compact ToolBox presentation.
         readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
+        property bool restoreAnchorOnClose: true
+        readonly property var displayItems: cascadeMenu.visible
+            ? root.rootMenuItems : root.currentItems
         readonly property bool menuHeaderVisible: !toolbarPresentation
             && (!root.documentContextMenu || root.ancestors.length > 0)
             && !root.currentMenuIsDesktopMenubarRoot
@@ -1222,11 +1294,11 @@ Rectangle {
                             ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
                                        root.toolbarOverflowMenuMaximumHeight)
                             : root.toolbarOverflowMenuHeight(root.currentItems))
-                         : root.currentMenuIsRecent
-                         ? root.recentDocumentMenuHeight(root.currentItems)
+                         : root.currentMenuIsRecent && !cascadeMenu.visible
+                         ? root.recentDocumentMenuHeight(displayItems)
                          : root.documentContextMenu && root.ancestors.length === 0
-                         ? root.textContextMenuHeight(root.currentItems)
-                         : root.classicMenuHeight(root.currentItems,
+                         ? root.textContextMenuHeight(displayItems)
+                         : root.classicMenuHeight(displayItems,
                                                   menuHeaderVisible),
                          parent.height - 24)
         x: root.documentContextMenu
@@ -1250,16 +1322,47 @@ Rectangle {
                                  : root.mapToItem(
                                        parent, 0,
                                        LmTheme.controlHeight + 8).y))
-        padding: 8; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 8
+        // While the side cascade is open it owns pointer-outside dismissal;
+        // otherwise the parent would treat a click inside the child popup as
+        // outside and close before the command can activate.
+        closePolicy: cascadeMenu.visible ? Popup.NoAutoClose
+                                         : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
-        onOpened: root.resetMenuViewport(true)
+        onOpened: {
+            restoreAnchorOnClose = true
+            root.resetMenuViewport(true)
+        }
+        onActiveFocusChanged: {
+            if (visible && !activeFocus && !cascadeMenu.visible) {
+                Qt.callLater(() => {
+                    if (referenceMenu.visible && !referenceMenu.activeFocus
+                            && !cascadeMenu.visible) {
+                        referenceMenu.restoreAnchorOnClose = false
+                        referenceMenu.close()
+                    }
+                })
+            }
+        }
         onClosed: {
+            if (cascadeMenu.visible) {
+                // The parent owns command dispatch.  Restore its root model
+                // synchronously before a deferred command can open another
+                // document or the user can reopen the same menubar root.
+                root.currentItems = root.rootMenuItems
+                root.menuTitle = root.rootMenuTitle
+                root.cascadeAncestors = []
+                cascadeMenu.keepParentOnClose = true
+                cascadeMenu.close()
+            }
             // Closing restores menu focus. Dispatch only afterwards so a new
             // modal picker keeps its own keyboard focus and Escape handling.
             const action = root.afterMenuClose
             root.afterMenuClose = null
             if (root.returnToDocument) root.formattingCompleted()
-            else if (root.menuAnchor) root.menuAnchor.forceActiveFocus()
+            else if (restoreAnchorOnClose && root.menuAnchor)
+                root.menuAnchor.forceActiveFocus()
+            restoreAnchorOnClose = true
             root.returnToDocument = false
             root.documentContextMenu = false
             if (action) Qt.callLater(action)
@@ -1277,10 +1380,21 @@ Rectangle {
                 LmButton { text: "×"; Accessible.name: qsTr("Close menu"); onClicked: referenceMenu.close() }
             }
             ListView {
-                id: menuList; objectName: "classicMenuEntries"; Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true; model: root.currentItems; reuseItems: true
+                id: menuList
+                objectName: cascadeMenu.visible
+                    ? "classicMenuRootEntries" : "classicMenuEntries"
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; model: referenceMenu.displayItems; reuseItems: true
                 Keys.onEscapePressed: referenceMenu.close()
-                Keys.onReturnPressed: if (currentItem && currentItem.enabled) root.activate(currentItem.modelData)
+                Keys.onReturnPressed: if (currentItem && currentItem.enabled)
+                    root.activateFrom(currentItem.modelData, currentItem, false)
+                Keys.onRightPressed: event => {
+                    if (currentItem && currentItem.enabled
+                            && currentItem.modelData.children) {
+                        root.activateFrom(currentItem.modelData, currentItem, false)
+                        event.accepted = true
+                    }
+                }
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     required property var modelData
@@ -1314,10 +1428,16 @@ Rectangle {
                         : command ? command.checkable : false
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
-                    onClicked: root.activate(modelData)
-                    Keys.onReturnPressed: if (enabled) root.activate(modelData)
-                    Keys.onEnterPressed: if (enabled) root.activate(modelData)
-                    Keys.onSpacePressed: if (enabled) root.activate(modelData)
+                    onClicked: root.activateFrom(modelData, this, false)
+                    Keys.onReturnPressed: if (enabled) root.activateFrom(modelData, this, false)
+                    Keys.onEnterPressed: if (enabled) root.activateFrom(modelData, this, false)
+                    Keys.onSpacePressed: if (enabled) root.activateFrom(modelData, this, false)
+                    Keys.onRightPressed: event => {
+                        if (enabled && modelData.children) {
+                            root.activateFrom(modelData, this, false)
+                            event.accepted = true
+                        }
+                    }
                     hoverEnabled: true
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
@@ -1342,6 +1462,243 @@ Rectangle {
                 color: LmTheme.muted
                 font.pixelSize: LmTheme.smallSize
                 wrapMode: Text.WordWrap
+            }
+        }
+    }
+    Popup {
+        id: cascadeMenu
+        objectName: "classicCascadeMenu"
+        parent: Overlay.overlay
+        z: referenceMenu.z + 1
+        focus: true
+        // Escape/Left are parent-navigation gestures.  An automatic outside
+        // dismissal, in contrast, must close the complete menu stack.
+        property bool keepParentOnClose: false
+        readonly property bool menuHeaderVisible: root.cascadeAncestors.length > 0
+        width: Math.min(370, parent.width - 24)
+        height: Math.min(root.classicMenuHeight(root.currentItems,
+                                                menuHeaderVisible),
+                         parent.height - 24)
+        readonly property real rightSideX: referenceMenu.x
+            + referenceMenu.width - 2
+        x: rightSideX + width <= parent.width - 12
+            ? rightSideX
+            : Math.max(12, referenceMenu.x - width + 2)
+        y: Math.max(12, Math.min(parent.height - height - 12,
+             root.cascadeAnchor
+             ? root.cascadeAnchor.mapToItem(parent, 0, 0).y - 8
+             : referenceMenu.y))
+        padding: 8
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: LmTheme.surface
+            radius: LmTheme.radius
+            border.color: LmTheme.border
+        }
+        onOpened: {
+            keepParentOnClose = false
+            root.resetCascadeViewport(true)
+        }
+        onAboutToHide: {
+            // Restore the parent's active model before visible becomes false.
+            // Otherwise referenceMenu.displayItems would briefly select the
+            // child array and destroy the root delegate that owns focus.
+            root.currentItems = root.rootMenuItems
+            root.menuTitle = root.rootMenuTitle
+            root.cascadeAncestors = []
+        }
+        onClosed: {
+            const anchor = root.cascadeAnchor
+            const keepParent = keepParentOnClose
+            keepParentOnClose = false
+            root.cascadeAnchor = null
+            if (referenceMenu.visible && !keepParent) {
+                referenceMenu.close()
+                return
+            }
+            // onClosed runs after Popup's own focus restoration. Restore the
+            // exact menubar entry synchronously so a subsequent document
+            // focus request is not stolen by a delayed callback.
+            if (referenceMenu.visible && anchor)
+                anchor.forceActiveFocus()
+        }
+        contentItem: ColumnLayout {
+            spacing: cascadeMenu.menuHeaderVisible ? LmTheme.spacing : 0
+            RowLayout {
+                objectName: "classicCascadeMenuHeader"
+                visible: cascadeMenu.menuHeaderVisible
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                Layout.maximumHeight: Layout.preferredHeight
+                LmButton {
+                    text: "‹"
+                    Accessible.name: qsTr("Back")
+                    visible: root.cascadeAncestors.length > 0
+                    onClicked: {
+                        const previous = root.cascadeAncestors[
+                            root.cascadeAncestors.length - 1]
+                        root.cascadeAncestors = root.cascadeAncestors.slice(0, -1)
+                        root.currentItems = previous.items
+                        root.menuTitle = previous.title
+                        root.resetCascadeViewport(true)
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.menuTitle
+                    font.bold: true
+                    color: LmTheme.text
+                    elide: Text.ElideRight
+                }
+                LmButton {
+                    text: "×"
+                    Accessible.name: qsTr("Close submenu")
+                    onClicked: root.closeDesktopCascade()
+                }
+            }
+            ListView {
+                id: cascadeList
+                objectName: "classicMenuEntries"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: root.currentItems
+                reuseItems: true
+                ScrollBar.vertical: ScrollBar {}
+                Keys.onEscapePressed: event => {
+                    if (root.cascadeAncestors.length > 0) {
+                        const previous = root.cascadeAncestors[
+                            root.cascadeAncestors.length - 1]
+                        root.cascadeAncestors = root.cascadeAncestors.slice(0, -1)
+                        root.currentItems = previous.items
+                        root.menuTitle = previous.title
+                        root.resetCascadeViewport(true)
+                    } else {
+                        root.closeDesktopCascade()
+                    }
+                    event.accepted = true
+                }
+                Keys.onLeftPressed: event => {
+                    if (root.cascadeAncestors.length > 0) {
+                        const previous = root.cascadeAncestors[
+                            root.cascadeAncestors.length - 1]
+                        root.cascadeAncestors = root.cascadeAncestors.slice(0, -1)
+                        root.currentItems = previous.items
+                        root.menuTitle = previous.title
+                        root.resetCascadeViewport(true)
+                    } else {
+                        root.closeDesktopCascade()
+                    }
+                    event.accepted = true
+                }
+                Keys.onReturnPressed: if (currentItem && currentItem.enabled)
+                    root.activateFrom(currentItem.modelData, currentItem, true)
+                Keys.onRightPressed: event => {
+                    if (currentItem && currentItem.enabled
+                            && currentItem.modelData.children) {
+                        root.activateFrom(currentItem.modelData, currentItem, true)
+                        event.accepted = true
+                    }
+                }
+                delegate: ItemDelegate {
+                    required property var modelData
+                    objectName: "classic-menu-entry-"
+                        + (modelData.menuId || modelData.registryId
+                           || modelData.uno)
+                    width: cascadeList.width
+                    height: modelData.separator ? 8 : LmTheme.rowHeight
+                    readonly property QtObject command: modelData.registryId
+                        ? commandRegistry.get(modelData.registryId) : null
+                    readonly property string translatedCommandLabel:
+                        command && uiLanguage.locale.length > 0
+                        ? qsTranslate("CommandLabels", command.label)
+                        : command ? command.label : ""
+                    readonly property string displayLabel: command
+                        ? translatedCommandLabel : modelData.label
+                    checked: modelData.uno === ".uno:Sidebar"
+                        ? root.sidebarVisible
+                        : modelData.uno === ".uno:StatusBarVisible"
+                        ? root.statusBarVisible
+                        : modelData.uno === ".uno:Ruler"
+                        ? root.rulerVisible
+                        : modelData.uno === ".uno:TrackChangesBar"
+                        ? root.trackChangesToolbarVisible
+                        : modelData.viewportZoomValue !== undefined
+                        ? Math.abs(root.viewportZoom
+                                   - modelData.viewportZoomValue) < 0.001
+                        : modelData.languageName !== undefined
+                          && modelData.languageScope === "Current"
+                        ? documentSession.languageStatus ===
+                          (modelData.languageName === "English (USA)"
+                           ? "English (USA);en-US"
+                           : modelData.languageName === "French (France)"
+                           ? "French (France);fr-FR"
+                           : "Chinese (simplified);zh-CN")
+                        : modelData.selectionMode !== undefined
+                        ? documentSession.selectionModeKnown
+                          && documentSession.selectionMode
+                             === modelData.selectionMode
+                        : command ? command.checked : false
+                    Accessible.checkable: modelData.uno === ".uno:Sidebar"
+                        || modelData.uno === ".uno:StatusBarVisible"
+                        || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:TrackChangesBar"
+                        || modelData.viewportZoomValue !== undefined
+                        || (modelData.languageName !== undefined
+                            && modelData.languageScope === "Current")
+                        || modelData.selectionMode !== undefined
+                        || (command ? command.checkable : false)
+                    Accessible.checked: checked
+                    enabled: !modelData.separator
+                        && (!!modelData.children
+                            || (command ? command.enabled
+                                        : root.available(modelData)))
+                    onClicked: root.activateFrom(modelData, this, true)
+                    Keys.onReturnPressed: if (enabled)
+                        root.activateFrom(modelData, this, true)
+                    Keys.onEnterPressed: if (enabled)
+                        root.activateFrom(modelData, this, true)
+                    Keys.onSpacePressed: if (enabled)
+                        root.activateFrom(modelData, this, true)
+                    Keys.onRightPressed: event => {
+                        if (enabled && modelData.children) {
+                            root.activateFrom(modelData, this, true)
+                            event.accepted = true
+                        }
+                    }
+                    hoverEnabled: true
+                    ToolTip.visible: hovered && !!modelData.toolTip
+                    ToolTip.text: modelData.toolTip || ""
+                    Accessible.ignored: modelData.separator
+                    Accessible.name: modelData.separator ? ""
+                        : root.supported(modelData) || modelData.children
+                        ? displayLabel
+                        : qsTr("%1 — not implemented").arg(displayLabel)
+                    contentItem: Text {
+                        text: (parent.checked ? "✓ " : "")
+                            + parent.displayLabel
+                            + (modelData.children ? "  ›"
+                               : command ? "  " + command.shortcut : "")
+                        elide: Text.ElideRight
+                        color: parent.enabled ? LmTheme.text : LmTheme.muted
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: LmTheme.bodySize
+                    }
+                    background: Rectangle {
+                        color: parent.highlighted || parent.checked
+                            ? LmTheme.selected : "transparent"
+                        border.color: parent.activeFocus
+                            ? LmTheme.accent : "transparent"
+                        border.width: LmTheme.focusWidth
+                        Rectangle {
+                            visible: modelData.separator
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: 1
+                            color: LmTheme.border
+                        }
+                    }
+                }
             }
         }
     }
