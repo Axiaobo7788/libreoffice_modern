@@ -3775,9 +3775,16 @@ private slots:
     pressRenderedButton(exit);
     QTRY_COMPARE(window->visibility(), QWindow::Windowed);
     QVERIFY(!window->property("classicFullScreen").toBool());
-    QTRY_VERIFY(chrome->isVisible() && status->isVisible()
-                && ruler->isVisible() && sidebar->isVisible()
-                && rail->isVisible());
+    QTRY_VERIFY(chrome->isVisible() && status->isVisible());
+    QVERIFY(window->property("inspectorOpen").toBool());
+    QVERIFY(window->property("classicStatusBarVisible").toBool());
+    QVERIFY(window->property("classicHorizontalRulerVisible").toBool());
+    if (window->property("classicDesktopSurface").toBool())
+      QTRY_VERIFY(ruler->isVisible() && sidebar->isVisible()
+                  && rail->isVisible());
+    else
+      QTRY_VERIFY(!ruler->isVisible() && !sidebar->isVisible()
+                  && !rail->isVisible());
     QVERIFY(!fullScreenBar->isVisible());
 
     // The official accelerator must be a complete round trip too, not just
