@@ -3,6 +3,18 @@ import QtQuick.Controls
 import QtQuick.Layouts
 Rectangle {
     id: root
+    component StatusDivider: Rectangle {
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: 1
+        Layout.maximumWidth: 1
+        Layout.fillHeight: true
+        Layout.topMargin: 4
+        Layout.bottomMargin: 4
+        Layout.leftMargin: 3
+        Layout.rightMargin: 3
+        color: LmTheme.border
+        Accessible.ignored: true
+    }
     property string status: ""
     property string pageDetail: ""
     property string detail: ""
@@ -95,7 +107,8 @@ Rectangle {
     color: LmTheme.surface
     Accessible.name: qsTr("Document status")
     RowLayout {
-        anchors.fill: parent; anchors.leftMargin: LmTheme.pageMargin; anchors.rightMargin: LmTheme.pageMargin; spacing: LmTheme.spacing
+        anchors.fill: parent
+        spacing: 0
         Control {
             id: modifiedStatus
             objectName: "statusBarModifiedStatus"
@@ -148,22 +161,67 @@ Rectangle {
                     root.saveRequested()
             }
         }
-        Text { objectName: "statusBarPageDetail"; text: root.pageDetail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow && text.length > 0; Accessible.name: text }
-        Text { objectName: "statusBarDetail"; text: root.detail; color: LmTheme.muted; font.pixelSize: LmTheme.smallSize; visible: !root.narrow; Accessible.name: text }
+        StatusDivider {
+            objectName: "statusDividerModified"
+            visible: modifiedStatus.visible
+        }
         Text {
+            id: pageDetailStatus
+            objectName: "statusBarPageDetail"
+            text: root.pageDetail
+            color: LmTheme.muted
+            font.pixelSize: LmTheme.smallSize
+            visible: !root.narrow && text.length > 0
+            elide: Text.ElideRight
+            clip: true
+            Layout.minimumWidth: 54
+            Layout.preferredWidth: Math.min(160, Math.max(54, implicitWidth))
+            Layout.maximumWidth: 160
+            Accessible.name: text
+        }
+        StatusDivider {
+            objectName: "statusDividerPageDetail"
+            visible: pageDetailStatus.visible
+        }
+        Text {
+            id: detailStatus
+            objectName: "statusBarDetail"
+            text: root.detail
+            color: LmTheme.muted
+            font.pixelSize: LmTheme.smallSize
+            visible: !root.narrow
+            elide: Text.ElideRight
+            clip: true
+            Layout.minimumWidth: 60
+            Layout.preferredWidth: Math.min(260, Math.max(60, implicitWidth))
+            Layout.maximumWidth: 260
+            Accessible.name: text
+        }
+        StatusDivider {
+            objectName: "statusDividerDetail"
+            visible: detailStatus.visible
+        }
+        Text {
+            id: pageStyleStatus
             objectName: "statusBarPageStyle"
             text: root.pageStyleName
             color: LmTheme.muted
             font.pixelSize: LmTheme.smallSize
             visible: !root.narrow && !root.compact && text.length > 0
             elide: Text.ElideRight
+            clip: true
             Layout.minimumWidth: 79
             Layout.preferredWidth: Math.min(160, Math.max(79, implicitWidth))
             Layout.maximumWidth: 160
             Accessible.name: qsTr("Page Style: %1").arg(text)
             Accessible.description: qsTr("Current Writer page style")
         }
+        StatusDivider {
+            objectName: "statusDividerPageStyle"
+            visible: pageStyleStatus.visible
+        }
         LmButton {
+            id: languageStatusControl
             objectName: "statusBarLanguage"
             visible: !root.narrow && root.languageStatus.length > 0
             enabled: root.languageEnabled && !root.languagePending
@@ -176,6 +234,10 @@ Rectangle {
             Accessible.description: qsTr("Set the language for the current selection")
             Layout.preferredHeight: root.statusControlHeight
             onClicked: languagePopup.open()
+        }
+        StatusDivider {
+            objectName: "statusDividerLanguage"
+            visible: languageStatusControl.visible
         }
         Control {
             id: selectionModeControl
@@ -242,6 +304,10 @@ Rectangle {
                 onTapped: selectionModePopup.open()
             }
         }
+        StatusDivider {
+            objectName: "statusDividerSelectionMode"
+            visible: selectionModeControl.visible
+        }
         Control {
             id: objectSizeStatus
             objectName: "statusObjectSize"
@@ -298,18 +364,29 @@ Rectangle {
                 }
             }
         }
+        StatusDivider {
+            objectName: "statusDividerObjectSize"
+            visible: objectSizeStatus.visible
+        }
         Text {
+            id: stateStatus
             objectName: "statusBarState"
             text: root.status
             color: LmTheme.muted
             font.pixelSize: LmTheme.smallSize
             elide: Text.ElideRight
+            clip: true
             visible: text.length > 0
             Layout.fillWidth: true
             Accessible.name: text
         }
+        StatusDivider {
+            objectName: "statusDividerState"
+            visible: stateStatus.visible
+        }
         Item { visible: root.status.length === 0; Layout.fillWidth: true }
         Item {
+            id: statusViewLayout
             objectName: "statusViewLayout"
             visible: !root.narrow && !root.compact
             Layout.preferredWidth: 74
@@ -392,6 +469,10 @@ Rectangle {
                     }
                 }
             }
+        }
+        StatusDivider {
+            objectName: "statusDividerViewLayout"
+            visible: statusViewLayout.visible
         }
         LmButton { objectName: "statusZoomPageWidth"; text: qsTr("Fit"); flatWhenIdle: true; visible: root.narrow; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Fit page width"); onClicked: root.fitRequested() }
         LmButton { objectName: "statusZoomOut"; text: "−"; flatWhenIdle: true; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom out"); onClicked: root.zoomRequested(root.zoom - 0.1) }

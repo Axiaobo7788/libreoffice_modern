@@ -2046,6 +2046,111 @@ private slots:
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
   }
+  void classicStatusBarSegmentLayout() {
+    configure(0, 1, false, false, "en");
+    QQmlComponent component(engine.get());
+    component.setData(
+        "import QtQuick\n"
+        "import QtQuick.Controls\n"
+        "import \"components\"\n"
+        "ApplicationWindow {\n"
+        "    width: 1280\n"
+        "    height: 80\n"
+        "    visible: true\n"
+        "    color: \"#eef0f5\"\n"
+        "    LmStatusBar {\n"
+        "        objectName: \"segmentedStatusBar\"\n"
+        "        anchors.left: parent.left\n"
+        "        anchors.right: parent.right\n"
+        "        anchors.bottom: parent.bottom\n"
+        "        documentAvailable: true\n"
+        "        saveEnabled: true\n"
+        "        pageDetail: \"Page 1 of 8\"\n"
+        "        detail: \"2,480 words, 10,696 characters\"\n"
+        "        pageStyleName: \"Default Page Style\"\n"
+        "        languageStatus: \"English (USA);en-US\"\n"
+        "        languageEnabled: true\n"
+        "        selectionModeKnown: true\n"
+        "        selectionMode: 0\n"
+        "        selectionModeEnabled: true\n"
+        "        objectSizeAvailable: true\n"
+        "        objectBoundsTwips: Qt.rect(0, 0, 1440, 720)\n"
+        "        measurementUnit: \"cm\"\n"
+        "        viewLayoutKnown: true\n"
+        "        viewLayoutMode: \"automatic\"\n"
+        "        viewLayoutEnabled: true\n"
+        "        zoom: 1.0\n"
+        "    }\n"
+        "}\n",
+        QUrl::fromLocalFile(
+                  QStringLiteral(LM_QML_DIR "/StatusBarSegmentHarness.qml")));
+    std::unique_ptr<QObject> rootObject(component.create());
+    QVERIFY2(rootObject, qPrintable(component.errorString()));
+    auto *surface = qobject_cast<QQuickWindow *>(rootObject.get());
+    QVERIFY(surface);
+    QTRY_VERIFY(surface->isVisible());
+    QTRY_VERIFY(!surface->grabWindow().isNull());
+
+    const auto item = [&](const char *objectName) {
+      return surface->findChild<QQuickItem *>(
+          QString::fromLatin1(objectName));
+    };
+    auto *statusBar = item("segmentedStatusBar");
+    auto *modified = item("statusBarModifiedStatus");
+    auto *page = item("statusBarPageDetail");
+    auto *detail = item("statusBarDetail");
+    auto *pageStyle = item("statusBarPageStyle");
+    auto *language = item("statusBarLanguage");
+    auto *selection = item("statusSelectionMode");
+    auto *objectSize = item("statusObjectSize");
+    auto *viewLayout = item("statusViewLayout");
+    QVERIFY(statusBar && modified && page && detail && pageStyle && language &&
+            selection && objectSize && viewLayout);
+    QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
+
+    const QList<QPair<QQuickItem *, QQuickItem *>> segmentedItems{
+        {modified, item("statusDividerModified")},
+        {page, item("statusDividerPageDetail")},
+        {detail, item("statusDividerDetail")},
+        {pageStyle, item("statusDividerPageStyle")},
+        {language, item("statusDividerLanguage")},
+        {selection, item("statusDividerSelectionMode")},
+        {objectSize, item("statusDividerObjectSize")},
+        {viewLayout, item("statusDividerViewLayout")}};
+    const auto sceneBounds = [&](QQuickItem *target) {
+      return target->mapRectToItem(surface->contentItem(),
+                                   target->boundingRect());
+    };
+    for (const auto &[content, divider] : segmentedItems) {
+      QVERIFY(content && divider);
+      QTRY_VERIFY(content->isVisible());
+      QTRY_VERIFY(divider->isVisible());
+      QCOMPARE(qRound(divider->width()), 1);
+      QVERIFY(divider->height() >= 20.0);
+      const auto contentBounds = sceneBounds(content);
+      const auto dividerBounds = sceneBounds(divider);
+      QVERIFY(contentBounds.right() <= dividerBounds.left() + 0.5);
+    }
+    QVERIFY(page->property("clip").toBool());
+    QVERIFY(detail->property("clip").toBool());
+    QVERIFY(pageStyle->property("clip").toBool());
+    QCOMPARE(page->property("text").toString(), QString("Page 1 of 8"));
+    QCOMPARE(detail->property("text").toString(),
+             QString("2,480 words, 10,696 characters"));
+    QCOMPARE(pageStyle->property("text").toString(),
+             QString("Default Page Style"));
+    auto *pageAccessible = QAccessible::queryAccessibleInterface(page);
+    auto *detailAccessible = QAccessible::queryAccessibleInterface(detail);
+    auto *languageAccessible =
+        QAccessible::queryAccessibleInterface(language);
+    QVERIFY(pageAccessible && detailAccessible && languageAccessible);
+    QCOMPARE(pageAccessible->text(QAccessible::Name), QString("Page 1 of 8"));
+    QCOMPARE(detailAccessible->text(QAccessible::Name),
+             QString("2,480 words, 10,696 characters"));
+    QCOMPARE(languageAccessible->text(QAccessible::Name),
+             QString("Language: English (USA)"));
+    capture("classic-status-bar-segmented-1280", false, surface);
+  }
   void classicStatusBarUsesNativeDocumentState() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);
@@ -2082,9 +2187,19 @@ private slots:
     auto *automaticView = findItem("statusViewLayout-automatic");
     auto *bookView = findItem("statusViewLayout-book");
     auto *document = window->findChild<QQuickItem *>("documentView");
+    auto *modifiedDivider = findItem("statusDividerModified");
+    auto *pageDivider = findItem("statusDividerPageDetail");
+    auto *detailDivider = findItem("statusDividerDetail");
+    auto *pageStyleDivider = findItem("statusDividerPageStyle");
+    auto *languageDivider = findItem("statusDividerLanguage");
+    auto *selectionDivider = findItem("statusDividerSelectionMode");
+    auto *viewLayoutDivider = findItem("statusDividerViewLayout");
     QVERIFY(page && page->isVisible() && detail && detail->isVisible() &&
             pageStyle && pageStyle->isVisible() && statusBar && modified &&
             modifiedIcon && document);
+    QVERIFY(modifiedDivider && pageDivider && detailDivider &&
+            pageStyleDivider && languageDivider && selectionDivider &&
+            viewLayoutDivider);
     QVERIFY2(viewLayout, "status view-layout slot is missing");
     QVERIFY2(singleView, "single-page status control is missing");
     QVERIFY2(automaticView, "automatic status control is missing");
@@ -2092,6 +2207,12 @@ private slots:
     QVERIFY(modified->isVisible() && modified->isEnabled());
     QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
     QVERIFY(viewLayout->isVisible());
+    for (auto *divider : {modifiedDivider, pageDivider, detailDivider,
+                          pageStyleDivider, viewLayoutDivider}) {
+      QTRY_VERIFY(divider->isVisible());
+      QCOMPARE(qRound(divider->width()), 1);
+      QVERIFY(divider->height() >= 20.0);
+    }
     QCOMPARE(qRound(viewLayout->width()), 74);
     QCOMPARE(qRound(singleView->width()), 18);
     QCOMPARE(qRound(automaticView->width()), 31);
@@ -2196,6 +2317,27 @@ private slots:
     QTRY_COMPARE(detail->property("text").toString(),
                  session->wordCountStatus());
     QVERIFY(!session->dirty());
+    window->resize(1280, 800);
+    QTRY_COMPARE(window->width(), 1280);
+    const auto sceneBounds = [&](QQuickItem *item) {
+      return item->mapRectToItem(window->contentItem(), item->boundingRect());
+    };
+    const auto pageBounds = sceneBounds(page);
+    const auto pageDividerBounds = sceneBounds(pageDivider);
+    const auto detailBounds = sceneBounds(detail);
+    const auto detailDividerBounds = sceneBounds(detailDivider);
+    const auto pageStyleBounds = sceneBounds(pageStyle);
+    const auto pageStyleDividerBounds = sceneBounds(pageStyleDivider);
+    QVERIFY(pageBounds.right() <= pageDividerBounds.left() + 0.5);
+    QVERIFY(pageDividerBounds.right() <= detailBounds.left() + 7.0);
+    QVERIFY(detailBounds.right() <= detailDividerBounds.left() + 0.5);
+    QVERIFY(detailDividerBounds.right() <= pageStyleBounds.left() + 7.0);
+    QVERIFY(pageStyleBounds.right() <= pageStyleDividerBounds.left() + 0.5);
+    QVERIFY(page->property("clip").toBool());
+    QVERIFY(detail->property("clip").toBool());
+    QVERIFY(pageStyle->property("clip").toBool());
+    capture("classic-status-bar-segmented-1280");
+    window->resize(1440, 900);
     capture("classic-status-bar-native-state");
 
     QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
@@ -11243,6 +11385,9 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->graphicSelectionSizeAvailable(),10000);
     auto *sizeStatus=findItem("statusObjectSize");QVERIFY(sizeStatus);
     QTRY_VERIFY(sizeStatus->isVisible());
+    auto *sizeDivider=findItem("statusDividerObjectSize");QVERIFY(sizeDivider);
+    QTRY_VERIFY(sizeDivider->isVisible());
+    QCOMPARE(qRound(sizeDivider->width()),1);
     auto *sizeText=findItem("statusObjectSizeText");QVERIFY(sizeText);
     const auto selectedBounds=session->graphicSelectionBounds();
     const auto selectedUnit=session->horizontalRulerUnit();
