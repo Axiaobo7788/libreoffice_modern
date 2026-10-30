@@ -2649,42 +2649,164 @@ LmApplicationWindow {
                      && (root.activeFocusItem === tableColumns.contentItem || root.activeFocusItem === tableRows.contentItem)
             onActivated: tableAccept.click()
         }
-        // Writer25.8.3.2 inserttable.ui: Columns then Rows, both default2,
-        // Insert/Cancel. Local bounded basic slice, not full native dialog parity.
+        // Writer 25.8.3.2 inserttable.ui keeps General before Options. The
+        // matching instable.cxx hides Styles while LibreOfficeKit is active.
+        // Only Rows/Columns have a verified typed contract here; the remaining
+        // official fields stay visible but fail closed as unavailable.
         ColumnLayout {
             width: parent.width; spacing: LmTheme.spacing
-            GridLayout {
-                Layout.fillWidth: true; columns: tableDialog.width >= 450 ? 4 : 2
-                columnSpacing: LmTheme.spacing; rowSpacing: LmTheme.spacing
-                Text { text: qsTr("Columns:"); color: LmTheme.text }
-                SpinBox {
-                    id: tableColumns; objectName: "tableInsertionColumns"
-                    from: 1; to: 32; value: 2; editable: true; live: true
-                    Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
-                    palette.text: LmTheme.text; palette.buttonText: LmTheme.text
-                    palette.base: LmTheme.surface; palette.button: LmTheme.elevated
-                    palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
-                    palette.mid: LmTheme.border
-                    Accessible.name: qsTr("Columns")
-                    Accessible.description: qsTr("1 to 32 columns")
+            GroupBox {
+                id: tableGeneralGroup
+                objectName: "tableInsertionGeneralGroup"
+                Layout.fillWidth: true
+                //: Official Writer 25.8.3.2 inserttable.ui label1.
+                title: qsTranslate("LibreOfficeInsertTableDialog", "General")
+                Accessible.name: title
+                background: Rectangle {
+                    color: "transparent"
+                    border.color: LmTheme.border
+                    radius: LmTheme.radius
                 }
-                Text { text: qsTr("Rows:"); color: LmTheme.text }
-                SpinBox {
-                    id: tableRows; objectName: "tableInsertionRows"
-                    from: 1; to: 32; value: 2; editable: true; live: true
-                    Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
-                    palette.text: LmTheme.text; palette.buttonText: LmTheme.text
-                    palette.base: LmTheme.surface; palette.button: LmTheme.elevated
-                    palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
-                    palette.mid: LmTheme.border
-                    Accessible.name: qsTr("Rows")
-                    Accessible.description: qsTr("1 to 32 rows")
+                label: Label {
+                    objectName: "tableInsertionGeneralTitle"
+                    text: tableGeneralGroup.title
+                    color: LmTheme.text
+                    font.bold: true
+                    leftPadding: LmTheme.spacing
+                    rightPadding: LmTheme.spacing
+                    background: Rectangle { color: LmTheme.surface }
+                }
+                contentItem: GridLayout {
+                    columns: tableDialog.width >= 450 ? 4 : 2
+                    columnSpacing: LmTheme.spacing
+                    rowSpacing: LmTheme.spacing
+                    Text {
+                        objectName: "tableInsertionNameLabel"
+                        //: Official Writer 25.8.3.2 inserttable.ui label3, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Name:")
+                        color: LmTheme.text
+                    }
+                    TextField {
+                        objectName: "tableInsertionName"
+                        enabled: false
+                        Layout.columnSpan: tableDialog.width >= 450 ? 3 : 1
+                        Layout.fillWidth: true
+                        implicitHeight: LmTheme.controlHeight
+                        text: ""
+                        placeholderText: qsTr("Not available")
+                        Accessible.name: qsTranslate("LibreOfficeInsertTableDialog", "Name")
+                        Accessible.description: qsTr("Table naming is not available in this version")
+                    }
+                    Text {
+                        objectName: "tableInsertionColumnsLabel"
+                        //: Official Writer 25.8.3.2 inserttable.ui column label, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Columns:")
+                        color: LmTheme.text
+                    }
+                    SpinBox {
+                        id: tableColumns; objectName: "tableInsertionColumns"
+                        from: 1; to: 32; value: 2; editable: true; live: true
+                        Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
+                        palette.text: LmTheme.text; palette.buttonText: LmTheme.text
+                        palette.base: LmTheme.surface; palette.button: LmTheme.elevated
+                        palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
+                        palette.mid: LmTheme.border
+                        Accessible.name: qsTranslate("LibreOfficeInsertTableDialog", "Columns")
+                        Accessible.description: qsTr("1 to 32 columns")
+                    }
+                    Text {
+                        objectName: "tableInsertionRowsLabel"
+                        //: Official Writer 25.8.3.2 inserttable.ui row label, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Rows:")
+                        color: LmTheme.text
+                    }
+                    SpinBox {
+                        id: tableRows; objectName: "tableInsertionRows"
+                        from: 1; to: 32; value: 2; editable: true; live: true
+                        Layout.preferredWidth: 110; implicitHeight: LmTheme.controlHeight
+                        palette.text: LmTheme.text; palette.buttonText: LmTheme.text
+                        palette.base: LmTheme.surface; palette.button: LmTheme.elevated
+                        palette.highlight: LmTheme.accent; palette.highlightedText: LmTheme.onAccent
+                        palette.mid: LmTheme.border
+                        Accessible.name: qsTranslate("LibreOfficeInsertTableDialog", "Rows")
+                        Accessible.description: qsTr("1 to 32 rows")
+                    }
+                }
+            }
+            GroupBox {
+                id: tableOptionsGroup
+                objectName: "tableInsertionOptionsGroup"
+                Layout.fillWidth: true
+                //: Official Writer 25.8.3.2 inserttable.ui label2.
+                title: qsTranslate("LibreOfficeInsertTableDialog", "Options")
+                Accessible.name: title
+                background: Rectangle {
+                    color: "transparent"
+                    border.color: LmTheme.border
+                    radius: LmTheme.radius
+                }
+                label: Label {
+                    objectName: "tableInsertionOptionsTitle"
+                    text: tableOptionsGroup.title
+                    color: LmTheme.text
+                    font.bold: true
+                    leftPadding: LmTheme.spacing
+                    rightPadding: LmTheme.spacing
+                    background: Rectangle { color: LmTheme.surface }
+                }
+                contentItem: ColumnLayout {
+                    spacing: Math.max(2, LmTheme.spacing / 2)
+                    CheckBox {
+                        objectName: "tableInsertionHeading"
+                        //: Official Writer 25.8.3.2 inserttable.ui headercb, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Heading")
+                        enabled: false
+                        Accessible.name: text
+                        Accessible.description: qsTr("This table option is not available in this version")
+                    }
+                    CheckBox {
+                        objectName: "tableInsertionRepeatHeading"
+                        //: Official Writer 25.8.3.2 inserttable.ui repeatcb, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Repeat heading rows on new pages")
+                        enabled: false
+                        leftPadding: LmTheme.pageMargin
+                        Accessible.name: text
+                        Accessible.description: qsTr("This table option is not available in this version")
+                    }
+                    RowLayout {
+                        Layout.leftMargin: LmTheme.pageMargin * 2
+                        Text {
+                            objectName: "tableInsertionHeadingRowsLabel"
+                            //: Official Writer 25.8.3.2 inserttable.ui repeatheaderafter, without the toolkit mnemonic marker.
+                            text: qsTranslate("LibreOfficeInsertTableDialog", "Heading rows:")
+                            color: LmTheme.muted
+                        }
+                        SpinBox {
+                            objectName: "tableInsertionHeadingRows"
+                            from: 1; to: Math.max(1, tableRows.value - 1); value: 1
+                            enabled: false
+                            Layout.preferredWidth: 110
+                            implicitHeight: LmTheme.controlHeight
+                            Accessible.name: qsTranslate("LibreOfficeInsertTableDialog", "Heading rows")
+                            Accessible.description: qsTr("This table option is not available in this version")
+                        }
+                    }
+                    CheckBox {
+                        objectName: "tableInsertionDontSplit"
+                        //: Official Writer 25.8.3.2 inserttable.ui dontsplitcb, without the toolkit mnemonic marker.
+                        text: qsTranslate("LibreOfficeInsertTableDialog", "Don’t split table over pages")
+                        enabled: false
+                        Accessible.name: text
+                        Accessible.description: qsTr("This table option is not available in this version")
+                    }
                 }
             }
             Text {
-                Layout.fillWidth: true; wrapMode: Text.WordWrap
+                objectName: "tableInsertionLimit"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: tableDialog.dimensionsValid ? LmTheme.muted : LmTheme.error
-                text: qsTr("Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.")
+                text: qsTr("This version supports basic tables of up to 256 cells.")
             }
             Flow {
                 Layout.fillWidth: true; spacing: LmTheme.spacing

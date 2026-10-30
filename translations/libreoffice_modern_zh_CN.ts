@@ -2552,6 +2552,83 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LibreOfficeInsertTableDialog</name>
+    <message>
+        <location filename="../qml/Main.qml" line="2663"/>
+        <source>General</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui label1.</extracomment>
+        <translation>常规</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2686"/>
+        <source>Name:</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui label3, without the toolkit mnemonic marker.</extracomment>
+        <translation>名称：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2697"/>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2703"/>
+        <source>Columns:</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui column label, without the toolkit mnemonic marker.</extracomment>
+        <translation>列数：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2714"/>
+        <source>Columns</source>
+        <translation>列数</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2720"/>
+        <source>Rows:</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui row label, without the toolkit mnemonic marker.</extracomment>
+        <translation>行数：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2731"/>
+        <source>Rows</source>
+        <translation>行数</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2741"/>
+        <source>Options</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui label2.</extracomment>
+        <translation>选项</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2762"/>
+        <source>Heading</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui headercb, without the toolkit mnemonic marker.</extracomment>
+        <translation>表头</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2769"/>
+        <source>Repeat heading rows on new pages</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui repeatcb, without the toolkit mnemonic marker.</extracomment>
+        <translation>在新页面重复标题行</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2779"/>
+        <source>Heading rows:</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui repeatheaderafter, without the toolkit mnemonic marker.</extracomment>
+        <translation>表头行数：</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2788"/>
+        <source>Heading rows</source>
+        <translation>表头行数</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2795"/>
+        <source>Don’t split table over pages</source>
+        <extracomment>Official Writer 25.8.3.2 inserttable.ui dontsplitcb, without the toolkit mnemonic marker.</extracomment>
+        <translation>表格不要跨页</translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
         <location filename="../qml/Main.qml" line="13"/>
@@ -3216,6 +3293,24 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>插入表格</translation>
     </message>
     <message>
+        <location filename="../qml/Main.qml" line="2696"/>
+        <source>Not available</source>
+        <translation>不可用</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2698"/>
+        <source>Table naming is not available in this version</source>
+        <translation>当前版本不支持表格命名</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="2764"/>
+        <location filename="../qml/Main.qml" line="2772"/>
+        <location filename="../qml/Main.qml" line="2789"/>
+        <location filename="../qml/Main.qml" line="2797"/>
+        <source>This table option is not available in this version</source>
+        <translation>当前版本不支持此表格选项</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="2561"/>
         <source>Columns:</source>
         <translation>列数：</translation>
@@ -3246,9 +3341,9 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>1 到 32 行</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="2589"/>
-        <source>Basic table: at most 256 cells. Name, styles and header settings are not yet implemented.</source>
-        <translation>基本表格：最多 256 个单元格。名称、样式和表头设置尚未实现。</translation>
+        <location filename="../qml/Main.qml" line="2806"/>
+        <source>This version supports basic tables of up to 256 cells.</source>
+        <translation>当前版本支持最多 256 个单元格的基本表格。</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="2612"/>
