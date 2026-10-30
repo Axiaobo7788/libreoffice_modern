@@ -21,6 +21,8 @@ Rectangle {
     property string menuTitle: ""
     property Item menuAnchor
     property Item cascadeAnchor
+    property var pendingDesktopHoverEntry: null
+    property Item pendingDesktopHoverAnchor
     property point menuPosition: Qt.point(0, 0)
     property bool documentContextMenu: false
     property bool returnToDocument: false
@@ -68,6 +70,28 @@ Rectangle {
     FontMetrics {
         id: classicMenuFontMetrics
         font.pixelSize: LmTheme.bodySize
+    }
+    Timer {
+        id: desktopSubmenuHoverTimer
+        objectName: "classicDesktopSubmenuHoverTimer"
+        // Writer 25.8.3.2 initializes MouseSettings::mnMenuDelay to 150 ms;
+        // MenuFloatingWindow uses that value before replacing a submenu.
+        interval: 150
+        repeat: false
+        onTriggered: {
+            const entry = root.pendingDesktopHoverEntry
+            const anchor = root.pendingDesktopHoverAnchor
+            root.pendingDesktopHoverEntry = null
+            root.pendingDesktopHoverAnchor = null
+            if (!entry || !anchor || !anchor.hovered || !anchor.enabled
+                    || !root.currentMenuIsDesktopMenubarRoot
+                    || !referenceMenu.visible)
+                return
+            if (entry.children)
+                root.openDesktopCascade(entry, anchor, false)
+            else if (cascadeMenu.visible)
+                root.closeDesktopCascade(false)
+        }
     }
     function fullMenuWidth() {
         let result = Math.max(0, menuNames.length - 1) * 2 // Row spacing.
@@ -581,15 +605,33 @@ Rectangle {
         if (focusMenu && cascadeMenu.visible)
             cascadeList.forceActiveFocus()
     }
-    function openDesktopCascade(entry, anchor) {
+    function scheduleDesktopSubmenuHover(entry, anchor) {
+        if (!entry || !anchor || !anchor.enabled
+                || !currentMenuIsDesktopMenubarRoot
+                || !referenceMenu.visible)
+            return
+        pendingDesktopHoverEntry = entry
+        pendingDesktopHoverAnchor = anchor
+        desktopSubmenuHoverTimer.restart()
+    }
+    function cancelDesktopSubmenuHover(anchor) {
+        if (pendingDesktopHoverAnchor !== anchor)
+            return
+        desktopSubmenuHoverTimer.stop()
+        pendingDesktopHoverEntry = null
+        pendingDesktopHoverAnchor = null
+    }
+    function openDesktopCascade(entry, anchor, focusMenu) {
         if (!entry || !entry.children || !anchor
                 || !currentMenuIsDesktopMenubarRoot
                 || !referenceMenu.visible)
             return false
+        const focusCascade = focusMenu === undefined ? true : focusMenu
+        cascadeAnchor = anchor
         if (!cascadeMenu.visible) {
             rootMenuItems = currentItems
             rootMenuTitle = menuTitle
-            cascadeAnchor = anchor
+            cascadeMenu.focusOnOpen = focusCascade
             // Make the parent switch to rootMenuItems before currentItems
             // becomes the child model.  Otherwise the root delegate is
             // briefly destroyed and the focus-restoration anchor is lost.
@@ -599,12 +641,14 @@ Rectangle {
         menuTitle = entry.label
         cascadeAncestors = []
         if (cascadeMenu.visible)
-            resetCascadeViewport(true)
+            resetCascadeViewport(focusCascade)
         return true
     }
-    function closeDesktopCascade() {
+    function closeDesktopCascade(restoreAnchor) {
         if (cascadeMenu.visible) {
             cascadeMenu.keepParentOnClose = true
+            cascadeMenu.restoreAnchorOnClose = restoreAnchor === undefined
+                ? true : restoreAnchor
             cascadeMenu.close()
         }
     }
@@ -613,6 +657,7 @@ Rectangle {
                 || !currentMenuIsDesktopMenubarRoot
                 || index < 0 || index >= root.menus.length)
             return false
+        cancelDesktopSubmenuHover(pendingDesktopHoverAnchor)
         const anchor = desktopMenuRepeater.itemAt(index)
         if (!anchor || root.menuAnchor === anchor)
             return false
@@ -647,6 +692,7 @@ Rectangle {
         return switchDesktopMenu(target, focusMenu)
     }
     function openMenu(items, title, anchor) {
+        cancelDesktopSubmenuHover(pendingDesktopHoverAnchor)
         for (const item of items)
             if (item.uno === ".uno:RecentFileList" && recentDocuments)
                 recentDocuments.refreshAvailability()
@@ -707,6 +753,7 @@ Rectangle {
     }
     function activateFrom(entry, sourceItem, cascadeEntry) {
         if (entry.children) {
+            root.cancelDesktopSubmenuHover(sourceItem)
             if (!cascadeEntry && openDesktopCascade(entry, sourceItem))
                 return
             if (cascadeEntry && cascadeMenu.visible) {
@@ -939,6 +986,7 @@ Rectangle {
         }
         onOpened: tableQuickGrid.forceActiveFocus()
         onClosed: {
+            root.cancelDesktopSubmenuHover(root.pendingDesktopHoverAnchor)
             const action = afterClose
             afterClose = null
             if (restoreDocumentFocus) root.formattingCompleted()
@@ -1476,6 +1524,12 @@ Rectangle {
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onClicked: root.activateFrom(modelData, this, false)
+                    onHoveredChanged: {
+                        if (hovered)
+                            root.scheduleDesktopSubmenuHover(modelData, this)
+                        else
+                            root.cancelDesktopSubmenuHover(this)
+                    }
                     Keys.onReturnPressed: if (enabled) root.activateFrom(modelData, this, false)
                     Keys.onEnterPressed: if (enabled) root.activateFrom(modelData, this, false)
                     Keys.onSpacePressed: if (enabled) root.activateFrom(modelData, this, false)
@@ -1493,7 +1547,7 @@ Rectangle {
                         : root.supported(modelData) || modelData.children
                         ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
                     contentItem: Text { text: (parent.checked ? "✓ " : "") + parent.displayLabel + (modelData.children ? "  ›" : command ? "  " + command.shortcut : ""); elide: Text.ElideRight; color: parent.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; font.pixelSize: LmTheme.bodySize }
-                    background: Rectangle { color: parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
+                    background: Rectangle { color: parent.hovered || parent.highlighted || parent.checked ? LmTheme.selected : "transparent"; border.color: parent.activeFocus ? LmTheme.accent : "transparent"; border.width: LmTheme.focusWidth; Rectangle { visible: modelData.separator; anchors.centerIn: parent; width: parent.width; height: 1; color: LmTheme.border } }
                 }
             }
             Text {
@@ -1521,6 +1575,8 @@ Rectangle {
         // Escape/Left are parent-navigation gestures.  An automatic outside
         // dismissal, in contrast, must close the complete menu stack.
         property bool keepParentOnClose: false
+        property bool restoreAnchorOnClose: true
+        property bool focusOnOpen: true
         readonly property bool menuHeaderVisible: root.cascadeAncestors.length > 0
         width: Math.min(370, parent.width - 24)
         height: Math.min(root.classicMenuHeight(root.currentItems,
@@ -1544,7 +1600,8 @@ Rectangle {
         }
         onOpened: {
             keepParentOnClose = false
-            root.resetCascadeViewport(true)
+            restoreAnchorOnClose = true
+            root.resetCascadeViewport(focusOnOpen)
         }
         onAboutToHide: {
             // Restore the parent's active model before visible becomes false.
@@ -1557,7 +1614,10 @@ Rectangle {
         onClosed: {
             const anchor = root.cascadeAnchor
             const keepParent = keepParentOnClose
+            const restoreAnchor = restoreAnchorOnClose
             keepParentOnClose = false
+            restoreAnchorOnClose = true
+            focusOnOpen = true
             root.cascadeAnchor = null
             if (referenceMenu.visible && !keepParent) {
                 referenceMenu.close()
@@ -1566,7 +1626,7 @@ Rectangle {
             // onClosed runs after Popup's own focus restoration. Restore the
             // exact menubar entry synchronously so a subsequent document
             // focus request is not stolen by a delayed callback.
-            if (referenceMenu.visible && anchor)
+            if (referenceMenu.visible && anchor && restoreAnchor)
                 anchor.forceActiveFocus()
         }
         contentItem: ColumnLayout {
@@ -1732,7 +1792,7 @@ Rectangle {
                         font.pixelSize: LmTheme.bodySize
                     }
                     background: Rectangle {
-                        color: parent.highlighted || parent.checked
+                        color: parent.hovered || parent.highlighted || parent.checked
                             ? LmTheme.selected : "transparent"
                         border.color: parent.activeFocus
                             ? LmTheme.accent : "transparent"

@@ -3126,6 +3126,51 @@ private slots:
     auto *textAccessible = QAccessible::queryAccessibleInterface(text);
     QVERIFY(textAccessible && !textAccessible->state().disabled);
     QCOMPARE(textAccessible->text(QAccessible::Name), QString("Text"));
+
+    // Writer's MenuFloatingWindow starts its 150 ms menu-delay timer on
+    // pointer highlight. The child must not open synchronously, then must
+    // replace an existing child or close over an ordinary selectable row.
+    QTest::mouseMove(window, text->mapToScene(
+                                 QPointF(text->width() / 2,
+                                         text->height() / 2))
+                                 .toPoint());
+    QTest::qWait(75);
+    QVERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(cascade->property("visible").toBool(), 500);
+    QCOMPARE(chrome->property("cascadeAnchor").value<QQuickItem *>(), text);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+    capture("classic-format-menubar-hover-cascade");
+
+    auto *spacing = findItem("classic-menu-entry-.uno:FormatSpacingMenu");
+    QVERIFY(spacing && spacing->isEnabled());
+    QTest::mouseMove(window, spacing->mapToScene(
+                                 QPointF(spacing->width() / 2,
+                                         spacing->height() / 2))
+                                 .toPoint());
+    QTest::qWait(75);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+    QTRY_COMPARE_WITH_TIMEOUT(chrome->property("menuTitle").toString(),
+                              QString("Spacing"), 500);
+    QVERIFY(cascade->property("visible").toBool());
+    QCOMPARE(chrome->property("cascadeAnchor").value<QQuickItem *>(), spacing);
+
+    QQuickItem *paragraph = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (paragraph = findItem("classic-menu-entry-writer.paragraphDialog"))
+            && paragraph->isEnabled(),
+        5000);
+    QTest::mouseMove(window, paragraph->mapToScene(
+                                   QPointF(paragraph->width() / 2,
+                                           paragraph->height() / 2))
+                                   .toPoint());
+    QTest::qWait(75);
+    QVERIFY(cascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!cascade->property("visible").toBool(), 500);
+    QVERIFY(popup->property("visible").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Format"));
+
+    text = findItem("classic-menu-entry-.uno:FormatTextMenu");
+    QVERIFY(text);
     pressRenderedButton(text);
     QTRY_VERIFY(cascade->property("visible").toBool());
     auto *cascadeHeader = findItem("classicCascadeMenuHeader");
@@ -3142,6 +3187,8 @@ private slots:
     auto *cascadeList = findItem("classicMenuEntries");
     QVERIFY(cascadeList && cascadeList != list);
     QTRY_VERIFY(cascadeList->hasActiveFocus());
+    QTest::qWait(200);
+    QVERIFY(cascadeList->hasActiveFocus());
     const auto textItems = scriptVariant(chrome->property("currentItems")).toList();
     QVERIFY(!textItems.isEmpty());
     QCOMPARE(textItems.constFirst().toMap().value("uno").toString(),
