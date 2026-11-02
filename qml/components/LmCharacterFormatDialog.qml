@@ -75,6 +75,16 @@ LmDialog {
         return overline.currentIndex > 0 || strikeout.currentIndex > 0 ||
                 underline.currentIndex > 0
     }
+    function focusCurrentPage() {
+        Qt.callLater(function() {
+            if (!dialog.visible || dialog.waiting ||
+                    dialog.preparationTicket <= 0) return
+            if (pageTabs.currentIndex === 0)
+                fontName.forceActiveFocus(Qt.TabFocusReason)
+            else if (pageTabs.currentIndex === 1)
+                caseEffect.forceActiveFocus(Qt.TabFocusReason)
+        })
+    }
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
@@ -209,18 +219,10 @@ LmDialog {
                         text: modelData
                         enabled: index < 2 && !dialog.waiting
                         Accessible.name: text
+                        onClicked: dialog.focusCurrentPage()
                     }
                 }
-                onCurrentIndexChanged: {
-                    if (!dialog.visible || dialog.waiting ||
-                            dialog.preparationTicket <= 0) return
-                    Qt.callLater(function() {
-                        if (pageTabs.currentIndex === 0)
-                            fontName.forceActiveFocus(Qt.TabFocusReason)
-                        else if (pageTabs.currentIndex === 1)
-                            caseEffect.forceActiveFocus(Qt.TabFocusReason)
-                    })
-                }
+                onCurrentIndexChanged: dialog.focusCurrentPage()
             }
         }
         StackLayout {
