@@ -54,6 +54,7 @@ CONNECTED['.uno:PasteUnformatted']='edit.pasteUnformatted'
 CONNECTED['.uno:StyleUpdateByExample']='writer.updateParagraphStyle'
 CONNECTED['.uno:StyleNewByExample']='writer.createParagraphStyle'
 CONNECTED['.uno:ParagraphDialog']='writer.paragraphDialog'
+CONNECTED['.uno:FontDialog']='writer.characterDialog'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
 CONNECTED['.uno:SaveACopy']='file.saveCopy'
@@ -106,6 +107,7 @@ ANCHOR_INVENTORY_LABELS = {
 IMPLEMENTATION_OVERRIDES = {
  ('menu', '/.uno:FormatMenu', '.uno:AnchorMenu'): 'connected-action-submenu',
  ('menu', '/.uno:ViewMenu', '.uno:Sidebar'): 'qt-sidebar-visibility-toggle',
+ ('menu', '/.uno:ViewMenu', '.uno:FullScreen'): 'qt-window-fullscreen',
  ('menu', '/.uno:ViewMenu', '.uno:ViewSidebarStyles'): 'qt-styles-sidebar-deck',
  ('menu', '/.uno:ViewMenu', '.uno:Navigator'): 'qt-navigator-page-bookmarks',
  ('menu', '/.uno:ViewMenu', '.uno:StatusBarVisible'): 'qt-view-visibility-toggle',

@@ -30,6 +30,8 @@ bool documentPropertiesResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsUpdateResultPayloadValid(const QVariantMap &payload);
+bool characterFormatResultPayloadValid(const QVariantMap &payload);
+bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload);
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
 public:
@@ -229,6 +231,14 @@ public:
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 intent);
+  void requestCharacterFormat(const QString &expectedText, int cursor,
+                              int anchor, quint64 contextGeneration,
+                              quint64 epoch, quint64 ticket);
+  void updateCharacterFormat(const QVariantMap &expected,
+                             const QVariantMap &target,
+                             const QString &expectedText, int cursor,
+                             int anchor, quint64 contextGeneration,
+                             quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -361,6 +371,14 @@ signals:
                               bool success, bool mutationObserved,
                               QString error);
   void paragraphIndentsUpdateResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+      QString error);
+  void characterFormatResult(quint64 epoch, quint64 ticket,
+                             quint64 contextGeneration, QVariantMap data,
+                             bool success, bool mutationObserved,
+                             QString error);
+  void characterFormatUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);

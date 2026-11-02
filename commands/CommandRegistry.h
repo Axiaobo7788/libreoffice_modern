@@ -70,6 +70,7 @@ signals:
   void thesaurusRequested();
   void documentPropertiesRequested();
   void paragraphDialogRequested();
+  void characterDialogRequested();
   void createParagraphStyleRequested();
   void insertBookmarkRequested();
   void insertSectionRequested();

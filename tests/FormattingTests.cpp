@@ -10,6 +10,7 @@
 #include "engine/RedlineCatalogue.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
+#include "engine/writer/formatting/CharacterFormatState.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QClipboard>
@@ -11647,6 +11648,200 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
     QTRY_VERIFY(session->paragraphIndentsAvailable());
+    QVERIFY(action->enabled && !session->dirty() &&
+            !session->recoveryRequired());
+#endif
+  }
+  void characterFormatDialogWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("writer.characterDialog");
+    QVERIFY(action && action->uno == ".uno:FontDialog" &&
+            !action->checkable && !action->requiresValue);
+    key(1028 | 0x2000); // Ctrl+Home.
+    key(1027);          // Enter the first paragraph with a collapsed caret.
+    QTRY_VERIFY(session->characterFormatAvailable() && action->enabled);
+    QSignalSpy requested(commands.get(),
+                         &lm::CommandRegistry::characterDialogRequested);
+    QVERIFY(commands->trigger("writer.characterDialog"));
+    QCOMPARE(requested.size(), 1);
+
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::characterFormatPrepared);
+    QSignalSpy updated(session.get(),
+                       &lm::DocumentSession::characterFormatUpdated);
+    QVariantMap preparedData;
+    quint64 preparationTicket = 0;
+    const auto prepare = [&]() {
+      const auto count = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->characterFormatAvailable(), 10000);
+      QVERIFY(session->requestCharacterFormat(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 20000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      preparedData = prepared.last()[3].toMap();
+      preparationTicket = prepared.last()[2].toULongLong();
+      QVERIFY(preparationTicket &&
+              lm::characterFormatDataValid(preparedData));
+    };
+    prepare();
+    const auto initial = preparedData;
+    const auto names = initial.value("fontNames").toStringList();
+    const auto styles = initial.value("fontStyles").toStringList();
+    const auto sizes = initial.value("fontSizes").toStringList();
+    const int targetName = names.indexOf("Liberation Mono");
+    const int targetStyle = styles.indexOf("Bold");
+    const int targetSize = sizes.indexOf("14 pt");
+    QVERIFY2(targetName >= 0 && targetStyle >= 0 && targetSize >= 0,
+             "The pinned runtime omitted the validated Character Font entries");
+
+    QVERIFY(!session->updateCharacterFormat(
+        targetName, targetStyle, targetSize, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket + 1));
+    QVERIFY(!session->dirty());
+    key(1027); // Invalidate the prepared native text generation.
+    QVERIFY(!session->updateCharacterFormat(
+        targetName, targetStyle, targetSize, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket));
+    QVERIFY(!session->dirty());
+    prepare();
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto ticket = preparationTicket;
+    const auto updateCount = updated.size();
+    QVERIFY(session->updateCharacterFormat(
+        targetName, targetStyle, targetSize, epoch, generation, ticket));
+    QVERIFY(session->characterFormatPending() && session->dirty() &&
+            !session->characterFormatAvailable());
+    QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QCOMPARE(blockedSave.size(), 1);
+    QVERIFY(!blockedSave.last()[0].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[2].toULongLong(), ticket);
+    const auto applied = updated.last()[3].toMap();
+    QCOMPARE(applied.value("fontName").toString(),
+             QStringLiteral("Liberation Mono"));
+    QCOMPARE(applied.value("fontStyle").toString(), QStringLiteral("Bold"));
+    QCOMPARE(applied.value("fontSize").toString(), QStringLiteral("14 pt"));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QVERIFY(lm::characterFormatValuesEqual(preparedData, initial));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(preparedData.value("fontName").toString(),
+             QStringLiteral("Liberation Mono"));
+    QCOMPARE(preparedData.value("fontStyle").toString(),
+             QStringLiteral("Bold"));
+    QCOMPARE(preparedData.value("fontSize").toString(),
+             QStringLiteral("14 pt"));
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_character_format.py"),
+                  owned});
+    QVERIFY2(oracle.waitForFinished(10000),
+             qPrintable(oracle.errorString()));
+    QVERIFY2(oracle.exitCode() == 0,
+             qPrintable(QString::fromUtf8(oracle.readAllStandardError())));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QCOMPARE(preparedData.value("fontName").toString(),
+             QStringLiteral("Liberation Mono"));
+    QCOMPARE(preparedData.value("fontStyle").toString(),
+             QStringLiteral("Bold"));
+    QCOMPARE(preparedData.value("fontSize").toString(),
+             QStringLiteral("14 pt"));
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    const auto readonly = work.path() + "/character format readonly 中文.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->characterFormatAvailable() && !action->enabled);
+    QVERIFY(!session->requestCharacterFormat(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QFile original(owned);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const auto originalBytes = original.readAll();
+    original.close();
+    const auto crashNames = preparedData.value("fontNames").toStringList();
+    const auto crashStyles = preparedData.value("fontStyles").toStringList();
+    const auto crashSizes = preparedData.value("fontSizes").toStringList();
+    const int crashName = crashNames.indexOf("Liberation Serif");
+    const int crashStyle = crashStyles.indexOf("Regular");
+    const int crashSize = crashSizes.indexOf("12 pt");
+    QVERIFY(crashName >= 0 && crashStyle >= 0 && crashSize >= 0);
+    const auto crashTicket = preparationTicket;
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    const auto crashCount = updated.size();
+    QVERIFY(session->updateCharacterFormat(
+        crashName, crashStyle, crashSize, session->documentEpoch(),
+        session->textContextGeneration(), crashTicket));
+    QVERIFY(session->characterFormatPending() && session->dirty());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), crashCount + 1, 10000);
+    QVERIFY(!updated.last()[4].toBool());
+    QVERIFY(updated.last()[5].toString().contains("disconnected"));
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            !session->ready() && !session->characterFormatPending());
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    // SIGKILL leaves Core's lock file. The old identity must remain
+    // non-editable until that lock is resolved outside the application.
+    QTRY_COMPARE(states.value(".uno:EditDoc"), QString("false"));
+    QTRY_VERIFY(session->readOnly());
+    QVERIFY(!session->characterFormatAvailable() && !action->enabled);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QFile unchanged(owned);
+    QVERIFY(unchanged.open(QIODevice::ReadOnly));
+    QCOMPARE(unchanged.readAll(), originalBytes);
+    unchanged.close();
+
+    const auto recovered = work.path() +
+        "/fresh character format recovery \u4e2d\u6587.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY(session->characterFormatAvailable());
     QVERIFY(action->enabled && !session->dirty() &&
             !session->recoveryRequired());
 #endif

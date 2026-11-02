@@ -9,6 +9,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/formatting/CharacterFormatState.h"
 #include "writer/history/UndoRedoHistory.h"
 #include "writer/indexes/IndexEntryWorkerState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
@@ -485,11 +486,17 @@ LibreOfficeWorker::LibreOfficeWorker(
         "Index entry insertion timed out; unsaved state remains protected");
   });
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
+  m_characterFormatState = new CharacterFormatWorkerState(this);
   m_thesaurusState = new ThesaurusWorkerState(this);
   connect(m_paragraphIndentState->deadline, &QTimer::timeout, this, [this] {
     cancelParagraphIndentDialog();
     finishParagraphIndents(
         "Paragraph indents timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  connect(m_characterFormatState->deadline, &QTimer::timeout, this, [this] {
+    cancelCharacterFormatDialog();
+    finishCharacterFormat(
+        "Character format timed out; reopen before retrying. Unsaved state remains protected");
   });
   connect(m_thesaurusState->deadline, &QTimer::timeout, this, [this] {
     cancelThesaurusDialog();
@@ -1481,6 +1488,116 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                object.value("action").toString().isEmpty() &&
                !state->windowId) {
       queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_characterFormatState->ticket ||
+       c->engine->m_characterFormatState->intent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    auto *state = worker->m_characterFormatState;
+    const auto epoch = c->epoch;
+    const auto ticket = state->ticket;
+    const auto intent = state->intent;
+    const auto queueFailure = [worker, state, epoch, ticket, intent](
+                                  const QString &error) {
+      if (state->finishQueued)
+        return;
+      state->finishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, state, epoch, ticket, intent,
+                                         error] {
+        worker->enqueue([worker, state, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch || state->ticket != ticket ||
+              state->intent != intent)
+            return;
+          worker->cancelCharacterFormatDialog();
+          worker->finishCharacterFormat(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "CharacterPropertiesDialog" &&
+        !state->windowId) {
+      state->windowId = object.value("id").toVariant().toULongLong();
+      QString contractError;
+      const auto data = characterFormatDialogData(object, &contractError);
+      if (!contractError.isEmpty() || !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        queueFailure(contractError.isEmpty()
+                         ? QStringLiteral(
+                               "Character native dialog control is unavailable")
+                         : contractError);
+      } else if (state->phase == CharacterFormatWorkerState::Phase::Mutate &&
+                 (!characterFormatCataloguesEqual(data, state->expected) ||
+                  !characterFormatValuesEqual(data, state->expected))) {
+        queueFailure(
+            "The native Character values changed before the dialog opened");
+      } else {
+        state->data = data;
+        if (state->phase == CharacterFormatWorkerState::Phase::Mutate) {
+          state->actions = characterFormatDialogActions(state->expected,
+                                                        state->target);
+          if (state->actions.isEmpty()) {
+            queueFailure(
+                "Character format has no valid native dialog actions");
+          } else {
+            const auto windowId = state->windowId;
+            QTimer::singleShot(
+                300, worker, [worker, state, epoch, ticket, intent, windowId] {
+              if (worker->m_epoch == epoch && state->ticket == ticket &&
+                  state->intent == intent && state->windowId == windowId)
+                worker->sendNextCharacterFormatAction();
+            });
+          }
+        } else {
+          state->responseSent = true;
+          const auto windowId = state->windowId;
+          QTimer::singleShot(
+              300, worker, [worker, state, epoch, ticket, intent, windowId] {
+            if (worker->m_epoch != epoch || state->ticket != ticket ||
+                state->intent != intent || state->windowId != windowId ||
+                !worker->m_document)
+              return;
+            const QByteArray cancel =
+                R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+            worker->m_document->pClass->sendDialogEvent(
+                worker->m_document.get(), windowId, cancel.constData());
+          });
+        }
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   state->windowId) {
+      state->dialogClosed = true;
+      if (!state->responseSent || state->data.isEmpty()) {
+        queueFailure(
+            "LibreOffice closed Character before completing its native dialog transaction");
+      } else if (!state->finishQueued) {
+        state->finishQueued = true;
+        const auto phase = state->phase;
+        QTimer::singleShot(250, worker,
+                           [worker, state, epoch, ticket, intent, phase] {
+          worker->enqueue([worker, state, epoch, ticket, intent, phase] {
+            if (worker->m_epoch != epoch || state->ticket != ticket ||
+                state->intent != intent)
+              return;
+            if (phase == CharacterFormatWorkerState::Phase::Mutate) {
+              state->phase = CharacterFormatWorkerState::Phase::Readback;
+              worker->beginCharacterFormatDialog();
+            } else {
+              worker->finishCharacterFormat();
+            }
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !state->windowId) {
+      queueFailure(
+          "LibreOffice opened an unexpected dialog for Character format");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG &&
@@ -4227,6 +4344,8 @@ void LibreOfficeWorker::close() {
           m_documentPropertiesFinishQueued = false;
   cancelParagraphIndentDialog();
   m_paragraphIndentState->reset();
+  cancelCharacterFormatDialog();
+  m_characterFormatState->reset();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
   m_tableContextGeneration = 0;
   m_composing = false;
@@ -5200,6 +5319,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
+      m_characterFormatState->ticket || m_characterFormatState->intent ||
       m_thesaurusState->ticket || m_thesaurusState->intent;
 }
 
@@ -10649,6 +10769,242 @@ void LibreOfficeWorker::finishParagraphIndents(const QString &failure) {
       emit editUnchanged(epoch, intent,
                          "LibreOffice left Paragraph indents unchanged");
     emit paragraphIndentsUpdateResult(
+        epoch, intent, generation, updated ? data : QVariantMap(), updated,
+        unchanged, mutationStarted && !unchanged, error);
+  }
+  refreshTextContext();
+}
+QString LibreOfficeWorker::characterFormatContextError(
+    const QString &expectedText, int cursor, int anchor, quint64 epoch) const {
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !m_imageViewWritable || m_composing ||
+      m_nonTextContext || m_contextNeedsParagraph ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition))
+    return "Character format requires the current writable native text context";
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object().value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Character format requires a verified writable document";
+  raw = document->pClass->getA11yFocusedParagraph(document);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = document->pClass->getSelectionType(document);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      anchor == cursor && ((start == -1 && end == -1) ||
+                           (start == cursor && end == cursor));
+  const bool selected = selection == LOK_SELTYPE_TEXT && startOk && endOk &&
+      start == anchor && end == cursor && anchor != cursor;
+  if (!context.contains("content") ||
+      context.value("content").toString() != expectedText ||
+      document->pClass->getA11yCaretPosition(document) != cursor ||
+      (!collapsed && !selected))
+    return "The native text selection changed before Character format";
+  return {};
+}
+
+void LibreOfficeWorker::requestCharacterFormat(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit characterFormatResult(epoch, ticket, contextGeneration, {}, false,
+                               false, error);
+  };
+  auto *state = m_characterFormatState;
+  if (!ticket || !contextGeneration || state->ticket || state->intent ||
+      bookmarkNavigationConflictPending() || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Character format is unavailable for this document context");
+    return;
+  }
+  if (const auto error = characterFormatContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Character format could not establish native history state");
+    return;
+  }
+  state->ticket = ticket;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore =
+      m_document->pClass->getSelectionType(m_document.get());
+  state->phase = CharacterFormatWorkerState::Phase::Prepare;
+  state->deadline->start(25000);
+  beginCharacterFormatDialog();
+}
+
+void LibreOfficeWorker::updateCharacterFormat(
+    const QVariantMap &expected, const QVariantMap &target,
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent,
+                       "Character format rejected before mutation");
+    emit characterFormatUpdateResult(epoch, intent, contextGeneration, {},
+                                     false, true, false, error);
+  };
+  auto *state = m_characterFormatState;
+  if (!intent || !contextGeneration || state->ticket || state->intent ||
+      !characterFormatDataValid(expected) ||
+      !characterFormatDataValid(target) ||
+      !characterFormatCataloguesEqual(expected, target) ||
+      characterFormatValuesEqual(expected, target) ||
+      characterFormatDialogActions(expected, target).isEmpty() ||
+      bookmarkNavigationConflictPending()) {
+    reject("Character format requires current prepared values");
+    return;
+  }
+  if (const auto error = characterFormatContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Character format could not establish native mutation state");
+    return;
+  }
+  state->intent = intent;
+  state->contextGeneration = contextGeneration;
+  state->expected = expected;
+  state->target = target;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore =
+      m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore =
+      m_document->pClass->getSelectionType(m_document.get());
+  state->phase = CharacterFormatWorkerState::Phase::Mutate;
+  state->deadline->start(30000);
+  beginCharacterFormatDialog();
+}
+
+void LibreOfficeWorker::beginCharacterFormatDialog() {
+  auto *state = m_characterFormatState;
+  if ((!state->ticket && !state->intent) || !m_document)
+    return;
+  state->windowId = 0;
+  state->data.clear();
+  state->actions.clear();
+  state->actionIndex = 0;
+  state->responseSent = state->dialogClosed = state->finishQueued = false;
+  m_document->pClass->postUnoCommand(m_document.get(), ".uno:FontDialog",
+                                     nullptr, true);
+}
+
+void LibreOfficeWorker::cancelCharacterFormatDialog() {
+  auto *state = m_characterFormatState;
+  if (!state->windowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+                                      cancel.constData());
+}
+
+void LibreOfficeWorker::sendNextCharacterFormatAction() {
+  auto *state = m_characterFormatState;
+  if (!state->intent || state->phase != CharacterFormatWorkerState::Phase::Mutate ||
+      !state->windowId || !m_document || state->responseSent ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = state->intent;
+  const auto windowId = state->windowId;
+  if (state->actionIndex < state->actions.size()) {
+    const auto action = state->actions.at(state->actionIndex++);
+    m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+                                        action.constData());
+    QTimer::singleShot(250, this, [this, state, epoch, intent, windowId] {
+      if (m_epoch == epoch && state->intent == intent &&
+          state->windowId == windowId)
+        sendNextCharacterFormatAction();
+    });
+    return;
+  }
+  state->mutationStarted = true;
+  state->responseSent = true;
+  const QByteArray accept =
+      R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+                                      accept.constData());
+}
+
+void LibreOfficeWorker::finishCharacterFormat(const QString &failure) {
+  auto *state = m_characterFormatState;
+  if (!state->ticket && !state->intent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = state->ticket;
+  const auto intent = state->intent;
+  const auto generation = state->contextGeneration;
+  const auto data = state->data;
+  const auto target = state->target;
+  const bool mutationStarted = state->mutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged = m_document && state->undoBefore >= 0 &&
+      state->redoBefore >= 0 && undoAfter == state->undoBefore &&
+      redoAfter == state->redoBefore;
+  const bool dialogComplete = m_document && state->responseSent &&
+      state->dialogClosed && characterFormatDataValid(data);
+  const bool readComplete = ticket && failure.isEmpty() && dialogComplete &&
+      state->phase == CharacterFormatWorkerState::Phase::Prepare &&
+      historyUnchanged;
+  const bool updated = intent && failure.isEmpty() && dialogComplete &&
+      state->phase == CharacterFormatWorkerState::Phase::Readback &&
+      characterFormatValuesEqual(data, target) &&
+      undoAfter == state->undoBefore + 1 && redoAfter == 0;
+  const bool unchanged = intent && failure.isEmpty() && dialogComplete &&
+      state->phase == CharacterFormatWorkerState::Phase::Readback &&
+      characterFormatValuesEqual(data, state->expected) && historyUnchanged &&
+      paragraphSnapshot() == state->paragraphBefore &&
+      m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+          state->cursorBefore &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          state->selectionBefore;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error = "Character format context disappeared; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error = "LibreOffice did not confirm Character format values";
+  else if (intent && !updated && !unchanged && error.isEmpty())
+    error = "LibreOffice did not confirm Character format changes; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left Character format unchanged";
+  state->reset();
+  if (ticket) {
+    emit characterFormatResult(epoch, ticket, generation,
+                               readComplete ? data : QVariantMap(),
+                               readComplete, !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left Character format unchanged");
+    emit characterFormatUpdateResult(
         epoch, intent, generation, updated ? data : QVariantMap(), updated,
         unchanged, mutationStarted && !unchanged, error);
   }

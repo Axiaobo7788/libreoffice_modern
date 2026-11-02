@@ -3,6 +3,7 @@
 #include "writer/bookmarks/BookmarkSessionState.h"
 #include "writer/sections/SectionSessionState.h"
 #include "writer/formatting/ParagraphIndentSessionState.h"
+#include "writer/formatting/CharacterFormatSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
@@ -89,6 +90,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool paragraphIndentsAvailable READ paragraphIndentsAvailable NOTIFY changed)
   Q_PROPERTY(bool paragraphIndentsPending READ paragraphIndentsPending NOTIFY changed)
   Q_PROPERTY(QString paragraphIndentsError READ paragraphIndentsError NOTIFY changed)
+  Q_PROPERTY(bool characterFormatAvailable READ characterFormatAvailable NOTIFY changed)
+  Q_PROPERTY(bool characterFormatPending READ characterFormatPending NOTIFY changed)
+  Q_PROPERTY(QString characterFormatError READ characterFormatError NOTIFY changed)
   Q_PROPERTY(bool imageAnchorPending READ imageAnchorPending NOTIFY changed)
   Q_PROPERTY(QString imageAnchorError READ imageAnchorError NOTIFY changed)
   Q_PROPERTY(bool imageReplacementAvailable READ imageReplacementAvailable NOTIFY changed)
@@ -1168,6 +1172,7 @@ public:
         spellingDialogPending() || thesaurusPending() ||
         documentPropertiesPending() ||
         paragraphIndentsPending() ||
+        characterFormatPending() ||
         imageAnchorPending() || imageReplacementPending() ||
         imageResizePending() ||
         copyPending() ||
@@ -1305,6 +1310,19 @@ public:
   }
   QString paragraphIndentsError() const {
     return m_paragraphIndentState->error;
+  }
+  Q_INVOKABLE bool requestCharacterFormat(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
+  Q_INVOKABLE bool updateCharacterFormat(
+      int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
+      quint64 expectedPreparationTicket);
+  bool characterFormatAvailable() const;
+  bool characterFormatPending() const {
+    return m_characterFormatState->ticket || m_characterFormatState->intent;
+  }
+  QString characterFormatError() const {
+    return m_characterFormatState->error;
   }
   Q_INVOKABLE bool selectTableSelection(const QString &uno, quint64 expectedEpoch);
   bool selectTable(quint64 expectedEpoch) {
@@ -1452,6 +1470,12 @@ signals:
   void paragraphIndentsUpdated(quint64 epoch, quint64 contextGeneration,
                                quint64 preparationTicket, QVariantMap data,
                                bool updated, QString error);
+  void characterFormatPrepared(quint64 epoch, quint64 contextGeneration,
+                               quint64 ticket, QVariantMap data,
+                               bool success, QString error);
+  void characterFormatUpdated(quint64 epoch, quint64 contextGeneration,
+                              quint64 preparationTicket, QVariantMap data,
+                              bool updated, QString error);
   void tableSelectionFinished(quint64 epoch, quint64 ticket, bool selected,
                               QString error);
   void bookmarkInsertionFinished(quint64 epoch, QString name, bool inserted,
@@ -2019,6 +2043,7 @@ private:
   bool m_documentPropertiesBlocked = false;
   QTimer *m_documentPropertiesDeadline = nullptr;
   ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
+  CharacterFormatSessionState *m_characterFormatState = nullptr;
   ThesaurusSessionState *m_thesaurusState = nullptr;
   QString m_dirtyReason;
   bool m_engineInitialized = false;

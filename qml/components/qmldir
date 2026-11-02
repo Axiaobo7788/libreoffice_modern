@@ -28,6 +28,7 @@ LmFindBar 1.0 LmFindBar.qml
 LmReplaceDialog 1.0 LmReplaceDialog.qml
 LmBookmarkDialog 1.0 LmBookmarkDialog.qml
 LmParagraphIndentDialog 1.0 LmParagraphIndentDialog.qml
+LmCharacterFormatDialog 1.0 LmCharacterFormatDialog.qml
 LmThesaurusDialog 1.0 LmThesaurusDialog.qml
 LmReferenceDialog 1.0 LmReferenceDialog.qml
 LmHyperlinkDialog 1.0 LmHyperlinkDialog.qml

@@ -323,7 +323,7 @@ menu,/.uno:FormatMenu/.uno:SpotlightMenu,1,menuitem,.uno:SpotlightParaStyles,Spo
 menu,/.uno:FormatMenu/.uno:SpotlightMenu,2,menuitem,.uno:SpotlightCharStyles,Spotlight Character Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightCharStyles""}"
 menu,/.uno:FormatMenu,6,menu,.uno:SpotlightMenu,Spotlight,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SpotlightMenu""}"
 menu,/.uno:FormatMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu,8,menuitem,.uno:FontDialog,Character...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FontDialog""}"
+menu,/.uno:FormatMenu,8,menuitem,.uno:FontDialog,Character...,True,writer.characterDialog,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FontDialog""}"
 menu,/.uno:FormatMenu,9,menuitem,.uno:ParagraphDialog,Paragraph...,True,writer.paragraphDialog,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ParagraphDialog""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,0,menuitem,.uno:RemoveBullets,No List,True,writer.removeList,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RemoveBullets"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,1,menuitem,.uno:DefaultBullet,Unordered List,True,writer.bullets,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultBullet"", ""style"": ""radio""}"
@@ -682,7 +682,7 @@ textContext,,18,menuitem,.uno:AuthoritiesEntryDialog,Citation...,True,,not-imple
 textContext,,19,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
 textContext,,20,menuitem,.uno:FormatPaintbrush,Clone,True,writer.formatPaintbrush,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FormatPaintbrush""}"
 textContext,,21,menuitem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ResetAttributes""}"
-textContext,/.uno:CharacterMenu,0,menuitem,.uno:FontDialog,Character...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FontDialog""}"
+textContext,/.uno:CharacterMenu,0,menuitem,.uno:FontDialog,Character...,True,writer.characterDialog,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:FontDialog""}"
 textContext,/.uno:CharacterMenu,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
 textContext,/.uno:CharacterMenu,2,menuitem,.uno:DefaultCharStyle,No Character Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DefaultCharStyle"", ""style"": ""radio""}"
 textContext,/.uno:CharacterMenu,3,menuitem,.uno:EmphasisCharStyle,Emphasis,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:EmphasisCharStyle"", ""style"": ""radio""}"
@@ -863,7 +863,7 @@ format,,56,toolbaritem,.uno:ParaLeftToRight,Left-To-Right,True,,not-implemented,
 format,,57,toolbaritem,.uno:ParaRightToLeft,Right-To-Left,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParaRightToLeft""}"
 format,,58,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,59,toolbaritem,.uno:SelectAll,Select All,False,edit.selectAll,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SelectAll"", ""visible"": ""false""}"
-format,,60,toolbaritem,.uno:FontDialog,Character...,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontDialog"", ""visible"": ""false""}"
+format,,60,toolbaritem,.uno:FontDialog,Character...,False,writer.characterDialog,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontDialog"", ""visible"": ""false""}"
 format,,61,toolbaritem,.uno:ParagraphDialog,Paragraph...,False,writer.paragraphDialog,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParagraphDialog"", ""visible"": ""false""}"
 changes,,0,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:ShowTrackedChanges""}"
 changes,,1,toolbaritem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:TrackChanges""}"

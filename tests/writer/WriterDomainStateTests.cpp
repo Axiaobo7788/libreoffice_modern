@@ -1,11 +1,13 @@
 #include "document/writer/bookmarks/BookmarkSessionState.h"
 #include "document/writer/sections/SectionSessionState.h"
 #include "document/writer/formatting/ParagraphIndentSessionState.h"
+#include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "engine/BookmarkActions.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
@@ -763,6 +765,126 @@ private slots:
     workerState.reset();
     QVERIFY(!workerState.ticket && !workerState.intent);
     QVERIFY(workerState.data.isEmpty() && workerState.target.isEmpty());
+    QVERIFY(!workerState.mutationStarted &&
+            !workerState.deadline->isActive());
+  }
+
+  void characterFormatContractAndStateOwnership() {
+    using namespace lm;
+    const auto edit = [](const QString &id, const QString &text) {
+      return QJsonObject{{"id", id}, {"type", "edit"},
+                         {"enabled", true}, {"text", text}};
+    };
+    const auto combo = [](const QString &id, const QString &text,
+                          const QJsonArray &entries, int selected) {
+      return QJsonObject{{"id", id}, {"type", "combobox"},
+                         {"enabled", true}, {"text", text},
+                         {"entries", entries},
+                         {"selectedEntries",
+                          QJsonArray{QString::number(selected)}}};
+    };
+    const QJsonObject dialog{
+        {"id", 19}, {"dialogid", "CharacterPropertiesDialog"},
+        {"jsontype", "dialog"}, {"type", "dialog"},
+        {"responses", QJsonArray{
+             QJsonObject{{"id", "ok"}, {"response", 1}},
+             QJsonObject{{"id", "cancel"}, {"response", 0}}}},
+        {"children", QJsonArray{
+             edit("edWestFontName", "Liberation Serif"),
+             QJsonObject{{"id", "trWestFontName"},
+                         {"type", "treelistbox"}, {"enabled", true},
+                         {"entries", QJsonArray{
+                              QJsonObject{{"row", 0}, {"text", "Liberation Mono"}},
+                              QJsonObject{{"row", 1}, {"text", "Liberation Serif"}}}}},
+             combo("cbWestStyle", "Regular",
+                   QJsonArray{"Regular", "Bold"}, 0),
+             combo("cbWestSize", "12 pt",
+                   QJsonArray{"10 pt", "12 pt", "14 pt"}, 1)}}};
+    QString error;
+    const auto values = characterFormatDialogData(dialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(characterFormatDataValid(values));
+    QCOMPARE(values.value("fontName").toString(),
+             QStringLiteral("Liberation Serif"));
+    QCOMPARE(values.value("fontNameIndex").toInt(), 1);
+    QCOMPARE(values.value("fontStyleIndex").toInt(), 0);
+    QCOMPARE(values.value("fontSizeIndex").toInt(), 1);
+
+    auto target = values;
+    target.insert("fontName", "Liberation Mono");
+    target.insert("fontNameIndex", 0);
+    target.insert("fontStyle", "Bold");
+    target.insert("fontStyleIndex", 1);
+    target.insert("fontSize", "14 pt");
+    target.insert("fontSizeIndex", 2);
+    QVERIFY(characterFormatDataValid(target));
+    QVERIFY(characterFormatCataloguesEqual(values, target));
+    QVERIFY(!characterFormatValuesEqual(values, target));
+    const auto actions = characterFormatDialogActions(values, target);
+    QCOMPARE(actions.size(), 3);
+    QCOMPARE(QJsonDocument::fromJson(actions.at(0)).object().value("id"),
+             QJsonValue("trWestFontName"));
+    QCOMPARE(QJsonDocument::fromJson(actions.at(1)).object().value("data"),
+             QJsonValue("1;Bold"));
+    QCOMPARE(QJsonDocument::fromJson(actions.at(2)).object().value("data"),
+             QJsonValue("2;14 pt"));
+
+    auto foreign = dialog;
+    foreign.insert("dialogid", "ForeignDialog");
+    QVERIFY(characterFormatDialogData(foreign, &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+    auto invalid = target;
+    invalid.insert("fontNameIndex", 9);
+    QVERIFY(!characterFormatDataValid(invalid));
+    QVERIFY(characterFormatDialogActions(values, invalid).isEmpty());
+
+    const QVariantMap preparedPayload{
+        {"ticket", QVariant::fromValue(quint64(9))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", values},
+        {"success", true}, {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(characterFormatResultPayloadValid(preparedPayload));
+    auto malformedPrepared = preparedPayload;
+    malformedPrepared.insert("mutationObserved", 0);
+    QVERIFY(!characterFormatResultPayloadValid(malformedPrepared));
+    const QVariantMap updatedPayload{
+        {"intent", QVariant::fromValue(quint64(10))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", target},
+        {"updated", true}, {"unchanged", false},
+        {"mutationStarted", true}, {"error", QString()}};
+    QVERIFY(characterFormatUpdateResultPayloadValid(updatedPayload));
+    auto contradictoryUpdate = updatedPayload;
+    contradictoryUpdate.insert("unchanged", true);
+    QVERIFY(!characterFormatUpdateResultPayloadValid(contradictoryUpdate));
+
+    CharacterFormatSessionState sessionState(this);
+    sessionState.nextTicket = sessionState.ticket = 5;
+    sessionState.contextGeneration = 4;
+    sessionState.preparedTicket = 5;
+    sessionState.preparedData = values;
+    sessionState.intent = 11;
+    sessionState.targetData = target;
+    sessionState.blocked = true;
+    sessionState.deadline->start(10000);
+    sessionState.reset();
+    QCOMPARE(sessionState.nextTicket, quint64(5));
+    QVERIFY(!sessionState.deadline->isActive());
+    QVERIFY(!sessionState.ticket && !sessionState.intent);
+    QVERIFY(sessionState.preparedData.isEmpty() &&
+            sessionState.targetData.isEmpty());
+    QVERIFY(!sessionState.blocked && sessionState.error.isEmpty());
+
+    CharacterFormatWorkerState workerState(this);
+    workerState.ticket = 8;
+    workerState.intent = 12;
+    workerState.data = values;
+    workerState.target = target;
+    workerState.phase = CharacterFormatWorkerState::Phase::Readback;
+    workerState.mutationStarted = true;
+    workerState.deadline->start(10000);
+    workerState.reset();
+    QVERIFY(!workerState.ticket && !workerState.intent);
+    QVERIFY(workerState.data.isEmpty() && workerState.target.isEmpty());
+    QVERIFY(workerState.phase == CharacterFormatWorkerState::Phase::None);
     QVERIFY(!workerState.mutationStarted &&
             !workerState.deadline->isActive());
   }

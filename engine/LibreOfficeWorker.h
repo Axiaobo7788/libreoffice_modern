@@ -23,6 +23,7 @@ class SectionWorkerState;
 class HyperlinkWorkerState;
 class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
+class CharacterFormatWorkerState;
 class ThesaurusWorkerState;
 class IndexEntryWorkerState;
 class ViewLayoutWorkerState;
@@ -224,6 +225,14 @@ public:
                               const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 intent);
+  void requestCharacterFormat(const QString &expectedText, int cursor,
+                              int anchor, quint64 contextGeneration,
+                              quint64 epoch, quint64 ticket);
+  void updateCharacterFormat(const QVariantMap &expected,
+                             const QVariantMap &target,
+                             const QString &expectedText, int cursor,
+                             int anchor, quint64 contextGeneration,
+                             quint64 epoch, quint64 intent);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -355,6 +364,14 @@ signals:
                               bool success, bool mutationObserved,
                               QString error);
   void paragraphIndentsUpdateResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+      QString error);
+  void characterFormatResult(quint64 epoch, quint64 ticket,
+                             quint64 contextGeneration, QVariantMap data,
+                             bool success, bool mutationObserved,
+                             QString error);
+  void characterFormatUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
@@ -762,6 +779,14 @@ private:
                                       int cursor, int anchor,
                                       quint64 epoch) const;
   ParagraphIndentWorkerState *m_paragraphIndentState = nullptr;
+  void beginCharacterFormatDialog();
+  void cancelCharacterFormatDialog();
+  void sendNextCharacterFormatAction();
+  void finishCharacterFormat(const QString &error = {});
+  QString characterFormatContextError(const QString &expectedText,
+                                      int cursor, int anchor,
+                                      quint64 epoch) const;
+  CharacterFormatWorkerState *m_characterFormatState = nullptr;
   void finishSpecialCharacter(const QString &error = {});
   QString specialCharacterContextError(const QString &expected, int cursor,
                                        int anchor, quint64 epoch) const;

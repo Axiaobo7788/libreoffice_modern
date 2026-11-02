@@ -16941,6 +16941,161 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }
+  void classicCharacterFormatDialogWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI character format source.odt";
+    const auto readonly =
+        temporary.path() + "/UI character format readonly.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    QSignalSpy prepared(
+        session.get(), &lm::DocumentSession::characterFormatPrepared),
+        updated(session.get(), &lm::DocumentSession::characterFormatUpdated),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("character-format-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog =
+              window->findChild<QObject *>("characterFormatDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, i), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-4"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.characterDialog"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->characterFormatAvailable(), 10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.characterDialog");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:FontDialog" && action->arguments.isEmpty() &&
+            !action->checkable && !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Character..."));
+    const auto mouseTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.characterDialog"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("characterFormatDialog");
+    auto *fontName = findItem("characterFormatFontName");
+    auto *fontStyle = findItem("characterFormatFontStyle");
+    auto *fontSize = findItem("characterFormatFontSize");
+    auto *apply = findItem("characterFormatApply");
+    auto *cancel = findItem("characterFormatCancel");
+    QVERIFY(dialog && fontName && fontStyle && fontSize && apply && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(fontName->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(fontName);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Font family"));
+    QVERIFY(accessible->text(QAccessible::Description).contains("Writer"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(fontStyle->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(fontName->hasActiveFocus());
+    capture("classic-character-format-dialog");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(updated.size(), 0);
+
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    const auto values = prepared.last()[3].toMap();
+    const int targetSize = values.value("fontSizes").toStringList()
+                               .indexOf("14 pt");
+    QVERIFY(targetSize >= 0 &&
+            targetSize != values.value("fontSizeIndex").toInt());
+    fontSize->setProperty("currentIndex", targetSize);
+    QVERIFY(apply->isEnabled());
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("字符"));
+    accessible = QAccessible::queryAccessibleInterface(fontName);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("字体系列"));
+    capture("classic-character-format-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(), QString("Character"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!session->characterFormatAvailable() && !action->enabled);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Character..."));
+    QCOMPARE(prepared.size(), 2);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    capture("classic-character-format-readonly");
+  }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

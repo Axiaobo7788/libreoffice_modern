@@ -97,6 +97,14 @@ class ClassicReferenceTests(unittest.TestCase):
                          "writer.removeTableOfContents")
         self.assertEqual(registry[".uno:ParagraphDialog"],
                          "writer.paragraphDialog")
+        self.assertEqual(registry[".uno:FontDialog"],
+                         "writer.characterDialog")
+        fullscreen = next(row for row in rows
+                          if row["region"] == "menu" and
+                          row["parent"] == "/.uno:ViewMenu" and
+                          row["uno"] == ".uno:FullScreen")
+        self.assertEqual(fullscreen["implementation"],
+                         "qt-window-fullscreen")
 
     def test_new_menu_uses_pinned_dynamic_source(self):
         data = generated_data()

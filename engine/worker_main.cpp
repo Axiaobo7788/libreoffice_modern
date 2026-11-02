@@ -398,6 +398,29 @@ int main(int argc, char **argv) {
                 {"unchanged", unchanged},
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::characterFormatResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::CharacterFormatResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::characterFormatUpdateResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool updated, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::CharacterFormatUpdateResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"updated", updated},
+                {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
           send(lm::Message::TableSelectionResult, e,
@@ -1143,6 +1166,21 @@ int main(int argc, char **argv) {
                 break;
               case Message::UpdateParagraphIndents:
                 worker->updateParagraphIndents(
+                    data.value("expected").toMap(), data.value("target").toMap(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::RequestCharacterFormat:
+                worker->requestCharacterFormat(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::UpdateCharacterFormat:
+                worker->updateCharacterFormat(
                     data.value("expected").toMap(), data.value("target").toMap(),
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("anchor").toInt(),

@@ -15,6 +15,7 @@
 #include "engine/ListActions.h"
 #include "engine/LanguageSelection.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
@@ -405,6 +406,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_selectionModeState = new SelectionModeSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_characterFormatState = new CharacterFormatSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
   m_indexEntryState->deadline = new QTimer(this);
   m_indexEntryState->deadline->setSingleShot(true);
@@ -1249,6 +1251,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit paragraphIndentsUpdated(epoch, generation, ticket, {}, false,
                                  m_paragraphIndentState->error);
   });
+  connect(m_characterFormatState->deadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    auto *state = m_characterFormatState;
+    if (state->ticket) {
+      const auto generation = state->contextGeneration;
+      const auto ticket = state->ticket;
+      state->ticket = state->contextGeneration = 0;
+      state->blocked = true;
+      state->error = m_error =
+          tr("Character format timed out; reopen before retrying");
+      emit changed();
+      emit characterFormatPrepared(epoch, generation, ticket, {}, false,
+                                   state->error);
+      return;
+    }
+    if (!state->intent)
+      return;
+    const auto generation = state->contextGeneration;
+    const auto ticket = state->preparationTicket;
+    state->blocked = true;
+    state->error = m_error = tr(
+        "Character format timed out; unsaved state remains protected. Reopen before retrying");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    state->intent = state->preparationTicket = 0;
+    state->targetData.clear();
+    emit changed();
+    emit characterFormatUpdated(epoch, generation, ticket, {}, false,
+                                state->error);
+  });
   m_commentNavigationDeadline = new QTimer(this);
   m_commentNavigationDeadline->setSingleShot(true);
   connect(m_commentNavigationDeadline, &QTimer::timeout, this, [this] {
@@ -2054,6 +2088,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_paragraphIndentState->blocked = true;
             m_paragraphIndentState->error = tr(
                 "Paragraph indents helper disconnected; reopen before retrying");
+            const auto characterFormatTicket =
+                m_characterFormatState->ticket;
+            const auto characterFormatIntent =
+                m_characterFormatState->intent;
+            const auto characterFormatGeneration =
+                m_characterFormatState->contextGeneration;
+            const auto characterFormatPreparationTicket =
+                m_characterFormatState->preparationTicket;
+            m_characterFormatState->reset();
+            m_characterFormatState->blocked = true;
+            m_characterFormatState->error = tr(
+                "Character format helper disconnected; reopen before retrying");
             cancelRendering();
             m_flight.clear();
             m_flightTicket = 0;
@@ -2266,6 +2312,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, paragraphIndentGeneration,
                   paragraphIndentPreparationTicket, {}, false,
                   m_paragraphIndentState->error);
+            if (characterFormatTicket)
+              emit characterFormatPrepared(
+                  epoch, characterFormatGeneration, characterFormatTicket,
+                  {}, false, m_characterFormatState->error);
+            if (characterFormatIntent)
+              emit characterFormatUpdated(
+                  epoch, characterFormatGeneration,
+                  characterFormatPreparationTicket, {}, false,
+                  m_characterFormatState->error);
             if (specialCharacterIntent)
               emit specialCharacterFinished(
                   epoch, specialCharacterGeneration, specialCharacterSymbols,
@@ -4204,6 +4259,117 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             state->preparedData.clear();
             emit changed();
             emit paragraphIndentsUpdated(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, accepted ? QString() : state->error);
+          });
+  connect(m_engine, &LibreOfficeEngine::characterFormatResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            auto *state = m_characterFormatState;
+            if (epoch != m_epoch || !ticket || ticket != state->ticket ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            state->ticket = state->contextGeneration = 0;
+            const bool current = generation == m_textContextGeneration;
+            const bool accepted = success && current && !mutationObserved &&
+                characterFormatDataValid(data);
+            QString problem = error;
+            if (success && !current)
+              problem = tr(
+                  "The document context changed before Character format completed");
+            else if (!success && problem.isEmpty())
+              problem = mutationObserved
+                  ? tr("Character format changed native history while reading; unsaved state remains protected")
+                  : tr("Character format could not be read safely; reopen before retrying");
+            if (accepted) {
+              state->preparedTicket = ticket;
+              state->preparedContextGeneration = generation;
+              state->preparedData = data;
+              state->error.clear();
+              m_error.clear();
+            } else {
+              state->preparedTicket = state->preparedContextGeneration = 0;
+              state->preparedData.clear();
+              state->error = m_error = problem;
+              state->blocked = !success || mutationObserved;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit characterFormatPrepared(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::characterFormatUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &data, bool updated, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+            auto *state = m_characterFormatState;
+            if (epoch != m_epoch || !intent || intent != state->intent ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            const auto ticket = state->preparationTicket;
+            const auto target = state->targetData;
+            const bool wasDirty = state->wasDirty;
+            const bool wasConfirmedDirty = state->wasConfirmedDirty;
+            const bool wasValidatedHistory = state->validatedHistoryBoundary;
+            const auto previousDirtyReason = state->dirtyReason;
+            const bool current = generation == m_textContextGeneration;
+            const bool exact = characterFormatValuesEqual(data, target);
+            const bool accepted = updated && current && exact && error.isEmpty();
+            const bool safeUnchanged = unchanged && !mutationStarted && current;
+            QString problem = error;
+            if (updated && (!current || !exact))
+              problem = tr(
+                  "The document context changed before Character format was confirmed");
+            if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = m_dirty = true;
+              m_validatedHistoryBoundary = true;
+              m_dirtyReason =
+                  "Native Character dialog read-back confirms unsaved formatting";
+              state->error.clear();
+              m_error.clear();
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = wasConfirmedDirty;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirtyReason = previousDirtyReason;
+              state->error = m_error = problem;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              state->blocked = true;
+              state->error = m_error = problem.isEmpty()
+                  ? tr("Character format could not be confirmed; unsaved state remains protected")
+                  : problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            state->intent = state->contextGeneration =
+                state->preparationTicket = 0;
+            state->targetData.clear();
+            state->wasDirty = state->wasConfirmedDirty =
+                state->validatedHistoryBoundary = false;
+            state->dirtyReason.clear();
+            state->preparedTicket = state->preparedContextGeneration = 0;
+            state->preparedData.clear();
+            emit changed();
+            emit characterFormatUpdated(
                 epoch, generation, ticket, accepted ? data : QVariantMap(),
                 accepted, accepted ? QString() : state->error);
           });
@@ -6267,6 +6433,7 @@ void DocumentSession::resetDocument() {
   m_documentPropertiesBlocked = false;
   m_documentPropertiesError.clear();
   m_paragraphIndentState->reset();
+  m_characterFormatState->reset();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_pendingImageResizeIntent = m_pendingImageResizeGraphicGeneration = 0;
   m_pendingImageResizeGraphicId.clear();
@@ -6833,6 +7000,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (paragraphIndentsPending()) {
     m_paragraphIndentState->error = m_error = tr(
         "Wait for Paragraph indents to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (characterFormatPending()) {
+    m_characterFormatState->error = m_error = tr(
+        "Wait for Character format to finish before another document action");
     emit changed();
     return;
   }
@@ -8987,6 +9160,152 @@ bool DocumentSession::paragraphIndentsAvailable() const {
       !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
       m_graphicSelectionKnown && !m_graphicSelectionActive &&
       textContextValid() && m_contextNoSelection;
+}
+bool DocumentSession::characterFormatAvailable() const {
+  return textMutationContextAvailable() && !m_characterFormatState->blocked &&
+      !characterFormatPending();
+}
+bool DocumentSession::requestCharacterFormat(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_characterFormatState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !characterFormatAvailable())
+    return reject(tr(
+        "Character format requires the current writable Writer text context"));
+  auto *state = m_characterFormatState;
+  auto ticket = ++state->nextTicket;
+  if (!ticket)
+    ticket = ++state->nextTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  state->preparedTicket = state->preparedContextGeneration = 0;
+  state->preparedData.clear();
+  state->ticket = ticket;
+  state->contextGeneration = generation;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != state->ticket || !m_ready) {
+    if (epoch == m_epoch && ticket == state->ticket) {
+      state->ticket = state->contextGeneration = 0;
+      state->error = m_error = tr(
+          "The document context changed before Character format was sent");
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(30000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine, [this, text, cursor, anchor, generation, epoch, ticket] {
+        m_engine->requestCharacterFormat(text, cursor, anchor, generation,
+                                         epoch, ticket);
+      });
+  return true;
+}
+bool DocumentSession::updateCharacterFormat(
+    int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+    quint64 expectedEpoch, quint64 expectedContextGeneration,
+    quint64 expectedPreparationTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_characterFormatState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  auto *state = m_characterFormatState;
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != state->preparedTicket ||
+      expectedContextGeneration != state->preparedContextGeneration ||
+      !characterFormatDataValid(state->preparedData) ||
+      !characterFormatAvailable())
+    return reject(tr(
+        "Character format requires the current prepared writable text context"));
+  QVariantMap target = state->preparedData;
+  const auto setField = [&](const char *listKey, const char *valueKey,
+                            const char *indexKey, int index) {
+    const auto values = target.value(QString::fromLatin1(listKey)).toStringList();
+    if (index < -1 || index >= values.size())
+      return false;
+    target.insert(QString::fromLatin1(indexKey), index);
+    target.insert(QString::fromLatin1(valueKey),
+                  index < 0 ? QString() : values.at(index));
+    return true;
+  };
+  if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
+      !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
+      !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex) ||
+      !characterFormatDataValid(target))
+    return reject(tr("Character format selections are outside the native catalogue"));
+  if (characterFormatValuesEqual(state->preparedData, target))
+    return reject(tr("Character format values are unchanged"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto expected = state->preparedData;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  state->preparationTicket = expectedPreparationTicket;
+  state->contextGeneration = generation;
+  state->targetData = target;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->validatedHistoryBoundary = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != state->intent || !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == state->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_confirmedDirty = state->wasConfirmedDirty;
+      m_dirty = state->wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary = state->validatedHistoryBoundary;
+      m_dirtyReason = state->dirtyReason;
+      state->intent = state->contextGeneration =
+          state->preparationTicket = 0;
+      state->targetData.clear();
+      state->wasDirty = state->wasConfirmedDirty =
+          state->validatedHistoryBoundary = false;
+      state->dirtyReason.clear();
+      state->preparedTicket = state->preparedContextGeneration = 0;
+      state->preparedData.clear();
+      state->error = m_error = tr(
+          "The document context changed before Character format was sent");
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(35000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, expected, target, text, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->updateCharacterFormat(expected, target, text, cursor,
+                                        anchor, generation, epoch, intent);
+      });
+  return true;
 }
 bool DocumentSession::requestParagraphIndents(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
@@ -11677,6 +11996,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     reject(problem);
     return;
   }
+  if (characterFormatPending()) {
+    const auto problem = tr(
+        "Wait for Character format to finish before %1 export").arg(label);
+    m_characterFormatState->error = problem;
+    reject(problem);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before %1 export")
                .arg(label));
@@ -11825,6 +12151,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (characterFormatPending()) {
+    m_characterFormatState->error = m_error = tr(
+        "Wait for Character format to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_error = tr("Wait for bookmark deletion to finish before saving");
     emit changed();
@@ -11948,6 +12281,13 @@ void DocumentSession::save(const QUrl &url) {
   if (paragraphIndentsPending()) {
     m_paragraphIndentState->error = m_error = tr(
         "Wait for Paragraph indents to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (characterFormatPending()) {
+    m_characterFormatState->error = m_error = tr(
+        "Wait for Character format to finish before saving");
     emit changed();
     emit saved(false);
     return;
