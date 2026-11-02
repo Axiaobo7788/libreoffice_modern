@@ -2908,8 +2908,19 @@ section 与四个 checkbox 均取自 LibreOffice runtime；Qt 只翻译 Modern-o
 domain/native/QML 各 **3/3 PASS**，六张 PNG 无裁剪且 `qmlWarnings=[]`，Shared Core Smoke **11/11**；
 独立 ODF oracle 确认 `fo:keep-together`、`fo:keep-with-next`、`fo:orphans` 与 `fo:widows`。
 
+source `02fe8c9` 继续在同一 Text Flow 页读取 `LabelHyphenation` 与 `checkAuto`，显示官方 Hyphenation /
+Automatically，并把 automatic hyphenation 纳入相同 guarded native transaction。固定 runtime QCore preflight
+先证明 false→true 产生一次 Undo、Undo 回 clean、Redo 恢复 modified；exact product workflow 又覆盖 stale
+ticket/context、dirty、save/reopen、readonly、helper SIGKILL/restart。独立 ODF oracle 严格确认受控段落自动样式
+的 `style:text-properties` 含 `fo:hyphenate="true"`（不是 paragraph-properties）。DPR1/DPR2 实际 QML
+workflow 各 **3/3 PASS**、各六张 PNG、零 runtime QML warning；桌面与 800×800 未见裁剪或越界。
+
+Paragraph Tabs 的 standalone probe 能用 `ED_TABPOS` 新增 1.00in tab stop，但产品 guarded transaction 在
+多轮 New/OK、单项限制和稳定 delay 后仍 readback 1.50in default。该切片因此 **PARKED**，不会发布焦点/
+时序启发式；`RESUME WHEN` 是稳定 native JSDIALOG action/readback contract 或有界 atomic transaction。
+
 文本 selection/mixed state、高级行距第二值、Alignment 的 last-line/expand/grid/vertical/word-spacing 控件、
-Text Flow hyphenation/breaks、其余 7 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续
+Text Flow advanced hyphenation/breaks、其余 7 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续
 **PARTIAL / REVIEW_PENDING**。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）

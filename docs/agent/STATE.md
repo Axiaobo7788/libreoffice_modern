@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-11-02**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-11-03**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -25,36 +25,47 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Paragraph Text Flow Split Options bounded v1
+## 最新产品 checkpoint — Paragraph Text Flow Automatic Hyphenation bounded v1
 
-最新验证应用 source：`f97fa56f04c9f1e053a989f869cf0a3bcf05945e`；最新精确测试 source 同一提交。原官方
-Format > Paragraph… 入口仍走 typed `writer.paragraphDialog`；固定 Writer 25.8.3.2 native
-`ParagraphPropertiesDialog` 提供 Text Flow 页的 `checkSplitPara`、`checkKeepPara`、`checkOrphan`、
-`checkWidow` 及 `labelOptions` 的官方 label、checked 与 enabled 语义。Qt 第三页现在真实显示
-Allow to split paragraph、Keep with next paragraph 以及开头/结尾不拆分四项；官方 native label 保留
-LibreOffice provenance，Modern-owned Accessible 说明通过 Qt translation pipeline 支持 en/zh_CN。
+最新验证应用 source：`02fe8c9927385fa0a6523a396b92d0f5e4ffb244`；最新精确测试 source 同一提交。
+最新验证记录：`.local/paragraph-hyphenation-feature/checkpoint-02fe8c9/verification.json`。
+原官方 Format > Paragraph… 入口继续走 typed `writer.paragraphDialog`；固定 Writer 25.8.3.2 native
+`ParagraphPropertiesDialog` 现在除既有 Split Options 外，还从 `LabelHyphenation` / `checkAuto`
+读取官方 Hyphenation / Automatically label、checked 与 enabled 状态。Qt Text Flow 页真实显示并可修改
+Automatic Hyphenation；官方文字保留 LibreOffice provenance，Modern-owned Accessible 说明继续由 Qt
+translation pipeline 支持 en/zh_CN。高级最短词长、行首/行尾、连续行数与跨页/栏等 native 子项未被猜测。
 
-实测负证据证明：关闭 paragraph splitting 会禁用 orphan/widow 子控件。最终 action replay 因此在
-开启父项时先开启，关闭父项时最后关闭；Qt 同步禁用子控件，native readback 允许它们保留
-checked 但 enabled=false，没有把禁用误报为控件缺失。Session 继续绑定 document epoch、
-text-context generation、preparation ticket、readonly、history/dirty/save 与 helper lifecycle，raw UNO 仍 fail closed。
+固定 runtime 的独立 QCore preflight 先证明 `checkAuto=false → true` 形成单一 Undo、Undo 回到 clean、Redo
+恢复 modified；保存包在受控段落自动样式的 `style:text-properties` 写出 `fo:hyphenate="true"`。产品沿用
+既有 document epoch、text-context generation、preparation ticket、native readback、readonly、history/dirty/
+save fence 与 helper lifecycle；generic raw Paragraph/formatting dispatch 继续 fail closed。
 
-exact-source Writer domain targeted **3/3 PASS**、native paragraph workflow **3/3 PASS**、production QML
-在 DPR1/DPR2 各 **3/3 PASS**、各六张 PNG 且 `qmlWarnings=[]`；Shared Core Smoke **11/11 PASS**。真实应用、Undo/Redo、
-dirty、save/reopen、readonly、stale ticket/context 和 helper SIGKILL/restart 均已覆盖；独立 ODF oracle 确认
-`fo:keep-together`、`fo:keep-with-next`、`fo:orphans`、`fo:widows`。首次 workflow 因错误 action 顺序
-在 disabled `checkOrphan` readback 失败，该负证据保留。完整注册 CTest、完整 DPR1/DPR2、native Fcitx、
-Human 视觉验收与外部 Reviewer 本 checkpoint 均 **NOT RUN / REVIEW_PENDING / HUMAN-GATED**。
-所有 QGui 均在 test-owned bus/XDG/HOME/profile 中运行，未启动或发现 Fcitx；host zero-interference 仍
-**NOT VERIFIED**。最新验证记录：`.local/paragraph-text-flow-exact-f97fa56/verification.json`。
+exact-source domain targeted **3/3 PASS**；真实 paragraph workflow PASS，覆盖错误 ticket、stale context、
+apply/readback、Undo/Redo、dirty、save/reopen、readonly 与 helper SIGKILL/restart，独立 ODF oracle PASS；
+相邻 readonly/Registry formatting workflow PASS。production QML 在 DPR1/DPR2 各 **3/3 PASS**，每轮六张
+PNG、零 runtime QML warning；直接图像审查未见裁剪、错位或 800×800 越界。Shared Core Smoke 子集
+**5/5 PASS**（fixture、完整 foundation-safety、logic-hardening、writer-domain-state、compiled Design Lab smoke），
+source privacy 与 production build/QML cache PASS。
+
+负证据继续保留：首次 ODF oracle 错从 `style:paragraph-properties` 读取 hyphenation 而失败；首次 QML
+workflow 的 checkbox id 与 property 同名导致 `not an lvalue`、控件缺失并在失败清理时 allocator abort；
+两者修正后才获得上述 PASS。证据位于 `.local/paragraph-hyphenation-preflight/auto-20261102-233719/`、
+`.local/isolated-gui/20261102-234531-f21515631e`、`.local/isolated-gui/20261102-235314-e70623de37`、
+`.local/isolated-gui/20261102-234622-19163b6571`、`.local/isolated-gui/20261102-235334-66159b97e4`、
+`.local/isolated-gui/20261103-000219-8372d020ef` 及 `.local/design-lab/hyphenation-*`。
+完整注册 CTest、完整 Design Lab DPR1/DPR2、native Fcitx 与 Human cross-toolkit acceptance 均 **NOT RUN /
+HUMAN-GATED**；所有本轮 QGui 都在 test-owned bus/XDG/HOME/profile 中运行，未启动/发现 Fcitx，host
+zero-interference 仍 **NOT VERIFIED**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Paragraph
-对话框的 Indents & Spacing、四种 common Alignment 与 Text Flow Split Options 已形成 bounded machine v1，
-但 hyphenation/breaks、Alignment advanced controls、高级行距、text selection/mixed state 及其余七页仍
-PARTIAL/disabled。三个相关 Feature 形成 Product Batch checkpoint，固定 Reviewer 依 cadence 为
-**REVIEW_PENDING**；Human 正在使用的浏览器不是自动化目标。下一 GUI-first READY 候选是可见 disabled 的
-Paragraph Tabs 页 bounded native contract preflight，先证明当前 tab-stop identity/state/action 与有界验证路径，
-不从邻近 UNO/LOK inventory 扩展队列。
+对话框的 Indents & Spacing、四种 common Alignment、Text Flow Automatic Hyphenation 与 Split Options 已形成
+bounded machine v1；Breaks、高级 hyphenation、Alignment advanced controls、高级行距、text selection/mixed
+state 及其余七页仍 PARTIAL/disabled。Paragraph Tabs bounded 试验为 **PARKED**：standalone probe 能新增
+1.00in tab stop，但产品 guarded transaction 在多次稳定 action/delay 组合后仍 readback 1.50in default，不能
+发布依赖焦点/时序的实现；`RESUME WHEN` 是获得稳定 native JSDIALOG action/readback contract 或有界 atomic
+domain transaction。固定 Reviewer 依 Product Batch cadence 为 **REVIEW_PENDING**。下一 GUI-first READY 是
+当前已可见 Text Flow 页的 Breaks bounded preflight，先验证 `checkInsert`、break type/position 的 native state、
+history 与 ODF contract；不从邻近 UNO/LOK inventory 扩展队列。
 
 ## 上一产品 checkpoint — Character Asian Layout dialog bounded v1
 
