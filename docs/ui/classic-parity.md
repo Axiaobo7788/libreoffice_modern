@@ -10,7 +10,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
 | Rulers | Horizontal Classic structure consumes public native ruler geometry, authoritative canvas geometry and current native tab records; inch ticks and read-only tab markers are visible in production screenshots | Read-only horizontal v1 and authoritative tab-marker slice are runtime/visual verified; View > Rulers > Rulers hides/restores it and reclaims canvas height. The left tab selector and interactive tabs/indents/margins remain pending because the public callback lacks their state/identity. Official default `VerticalRuler=false`; optional vertical UI requires its own visible command/state contract |
-| Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, and the official Character-before-Paragraph Properties grouping | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; other official rail entries remain incomplete/disabled |
+| Sidebar | Official 25.8.3.2 collapsed desktop rail/deck order, Colibre light/dark identities, one expanded titlebar/close action, the official Character-before-Paragraph Properties grouping, and the LOK-compatible settings menu structure | Properties exposes existing real font, emphasis, alignment and list controls; Styles exposes the real paragraph-family catalogue while the other five official family identities remain disabled; Navigator/Comments/Manage Changes retain their bounded live workflows; Sidebar Settings can select available decks or close the complete Sidebar, while unavailable decks stay disabled and the official LOK-hidden Dock/Undock/Customization items are not fabricated |
 | Status | Official bottom order, first mandatory 16 px Modified Status owner-draw slot, native Page Style order/width, official 32 px Selection Mode, selected-object Size and 74 px ViewLayout slots, and 130 logical-pixel ZoomSlider position; LanguageStatus and zoom end actions are flat while idle; Standard density is a 28 logical-pixel strip | The modified icon follows clean/dirty/unknown-feedback state and invokes the existing guarded `file.save` path by mouse or keyboard; page/word/Page Style/language, four native Selection Modes, selected non-rotated image size, Single/Automatic/Book page view and viewport zoom are live. View > Status Bar hides/restores the region and reclaims canvas height. Optional controls are omitted on compact/narrow layouts so zoom remains usable. Position, Insert/Overwrite, digital signature and remaining slots are incomplete |
 | Context | Official Writer `text.xml` hierarchy/order/separators drive the production text popup; live Registry availability hides unsupported context-only rows and normalizes separator runs; desktop/phone bounds and nested headers follow the same shared Classic menu | Paste/Paste Special, Clone Formatting, Clear Direct Formatting, Character/Paragraph/List submenus, Insert Comment and Page Style identity are present in the ordinary text context; selection adds real Cut/Copy, current TOC adds real Edit/Remove, and actual Copy dispatch is verified. Unsupported field/hyperlink/redline/footnote/section variants remain hidden or disabled until their native context is authoritative; complete contextual toolbars remain PARTIAL |
 | Responsiveness | Localized content-driven menu collapse, fixed-end content-sized toolbar overflow menus, optional drawer | 1024/800 keep full menus when labels fit and 390 collapses; adaptation preserves hierarchy, while cross-toolkit pixel identity and every narrow-window behavior are not yet identical |
@@ -535,6 +535,26 @@ Smoke **11/11 PASS**。缺少 runtime identity 的工作树打开超时、旧函
 Exit 点击邻接失败均保留；后者没有改变 Sidebar 进入 Full Screen 后正确隐藏的断言，但完整 Full Screen
 synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit pixel parity 与 Human/Reviewer
 验收继续 **PARTIAL / REVIEW_PENDING**。
+
+### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
+
+source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
+`sfx2/source/sidebar/TabBar.cxx` 的 `UpdateMenus()`、`SidebarController.cxx` 与
+`tabbarcontents.ui`，连接 rail 顶部原来 disabled 的 Sidebar Settings 入口。菜单保留动态 deck 列表、
+separator 和 Close Sidebar；production 已有真实 deck 的项目可选择并展开，不完整 deck 仍可见 disabled。
+同版本 LOK 分支隐藏 Dock/Undock 与 Customization，因此 Qt 没有凭空加入这两个 toolkit-specific 动作。
+Close Sidebar 复用上一 checkpoint 的完整 child-window visibility 语义，选择 deck 与关闭后都恢复文档焦点。
+
+首次 targeted PASS 因旧截图环境变量没有生成 PNG，不能作为视觉证据；改用当前 manifest 后实际 PNG
+暴露 popup 首次打开落在窗口左上角。两个 `x/y + open()` 尝试及一次 lazy Overlay parent 首开失败均
+保留为负证据。最终用 settings button 的 scene 坐标调用 `Menu.popup(point)`，DPR1 / DPR2 的首次 mouse
+与 keyboard 打开都稳定位于右侧 rail 左边，文字无裁剪。exact-source 相关矩阵各 **11/11 PASS**、各
+25 captures、`qmlWarnings=[]`，覆盖 available/disabled deck、LOK 隐藏项、Escape、focus、Accessible、
+`en/zh_CN` 运行时重译、Navigator 选择、Close Sidebar 与 canvas 宽度回收；Shared Core Smoke
+**11/11 PASS**。document epoch、dirty/history 和 native command state 不变。
+
+完整 deck 内容、Dock/Undock、Customization、跨 toolkit pixel parity 与 Human/固定 Reviewer 主观验收
+继续 **PARTIAL / REVIEW_PENDING**；这些未实现项没有被本有界菜单冒充完成。
 
 ### Official expanded Sidebar deck chrome bounded v1（2026-10-26）
 

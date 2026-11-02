@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `2c16c8d41cf7d41db33d067b750ab740639a34a2` |
+| origin/main | `657d3d469c6fcb78e3fcb3280ec9202fae6c881e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,33 +25,42 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — 官方 View > Sidebar child-window 语义
+## 最新产品 checkpoint — LibreOfficeKit-compatible Sidebar Settings menu
 
-最新验证应用 source：`cbfcd69483054797e2aba7d937c962dc013bbb02`；最新精确测试 source：
-`cbfcd69483054797e2aba7d937c962dc013bbb02`。Writer 25.8.3.2 的
-`sfx2/source/view/viewfrm.cxx` 由 `ChildWindowExecute` 切换完整 `SID_SIDEBAR` child window，
-`ChildWindowState` 的 checked 状态来自 `HasChildWindow()`；deck 打开/折叠是另一层状态。production
-因此把整个 Sidebar 的 `classicSidebarVisible` 与 deck 的 `inspectorOpen` 分离：默认 collapsed rail
-可见且 View 命令 checked；关闭会同时移除 rail/deck 并释放 canvas 宽度；恢复保留当前 deck 与展开状态。
-Styles/Navigator 直达入口会显式重新显示 Sidebar，不改变任何 Writer/UNO 文档语义。
+最新验证应用 source：`4848b691b58fdba97ea73a5581480ab06a7a1c03`；最新精确测试 source：
+`4848b691b58fdba97ea73a5581480ab06a7a1c03`。Writer 25.8.3.2
+`sfx2/source/sidebar/TabBar.cxx` 的 `UpdateMenus()` 以当前 deck 列表、separator、Dock/Undock、
+Close Sidebar、Customization 组成 settings menu；LOK 分支明确隐藏 Dock/Undock 和 Customization。
+production 因此只显示官方 deck 列表与 Close Sidebar：已具备真实 deck 的项目可选，不完整 deck 保持可见
+disabled；选择 deck 会显示/展开同一 Sidebar，Close Sidebar 复用已验证的完整 child-window visibility
+语义。它不修改官方 deck 顺序、Registry、文档 epoch、dirty 或 history，也不猜测 toolkit-specific docking。
 
-exact DPR1 / DPR2 相关矩阵各 **9/9 PASS**，覆盖 real View menu mouse/keyboard/check/A11y、
-collapsed/hidden/expanded canvas 几何、Styles、Navigator、View status/ruler 与真实 controlled document；
-各 21 张 PNG、`qmlWarnings=[]`。Shared Core Smoke **11/11 PASS**，构建、privacy 与 `diff --check`
-均 PASS。ignored checkpoint 为
-`.local/classic-sidebar-visibility-checkpoint-cbfcd69/verification.json`。两次未设置 manifest-bound runtime
-的工作树运行、一次旧函数名调用，以及 private-KWin Full Screen 进入后 Exit 合成点击未退出的邻接失败
-均保留为负证据；后者发生在 Sidebar 已正确隐藏之后，未被归因成该 Feature PASS。full registered CTest
-**NOT RUN**；既有 Save As qualification 不冒充本轮结果。所有 GUI 运行使用 test-owned bus/XDG/HOME/profile，
-private-KWin Smoke/邻接运行未启动或观察 Fcitx；host zero-interference 仍 **NOT VERIFIED**。
+exact DPR1 / DPR2 相关矩阵各 **11/11 PASS**、各 25 张 PNG、`qmlWarnings=[]`，覆盖第一次 mouse/keyboard
+打开与右侧 rail 左侧定位、可用/disabled deck、LOK 隐藏项、mouse/keyboard/Escape/focus、Accessible、
+`en/zh_CN` 运行时重译、Navigator 选择与 Close Sidebar 的 1280 px canvas 回收。Shared Core Smoke
+**11/11 PASS**；构建、translation、privacy/i18n guard 与 `diff --check` PASS。实际 PNG 已在 DPR1/DPR2
+人工检查，无裁剪或越界。首次真实 PNG 发现 popup 落在窗口左上角；两个 `x/y + open()` 尝试和一次 lazy
+Overlay parent 首开失败均作为负证据保留，最终使用 scene 坐标 `popup(point)` 同时闭合首次 mouse 与 keyboard。
+full registered CTest **NOT RUN**；host zero-interference 仍 **NOT VERIFIED**。全部 GUI 运行使用 test-owned
+bus/XDG/HOME/profile；offscreen run 不启动 compositor/Fcitx，Smoke 使用 private KWin 且不启动/观察 Fcitx。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一 GUI-first 候选是 rail 顶部当前可见但 disabled 的官方 Sidebar settings 入口：先核对 25.8.3.2
-popup 的真实项目和 docking/close 边界，只实现 Qt 架构能可靠承载的最小普通路径；若只剩 toolkit-specific
-docking 或 Human 产品取舍，则 PARKED 后重新盘点正式 Classic 可见产品面。完整 Sidebar、Classic 与
-Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
+rail 仍可见且 disabled 的 Quick Find 是下一项 GUI-first 候选：只有在官方 25.8.3.2 Sidebar 来源和既有 typed
+Find workflow 能形成 bounded production path 后才升级为 READY；否则记录 PARKED 并继续盘点正式 Classic
+可见面，不扫描隐藏 UNO/LOK 库存。Sidebar rail/visibility/settings 形成一个有意义的 Product Batch；固定
+Reviewer 因 Human 正在使用宿主桌面保持 **REVIEW_PENDING**，不阻塞下一独立 READY。完整 Sidebar、Classic
+与 Writer 仍 **PARTIAL**。
 
-最新验证记录：`.local/classic-sidebar-visibility-checkpoint-cbfcd69/verification.json`。
+最新验证记录：`.local/classic-sidebar-settings-checkpoint-4848b69/verification.json`。
+
+## 上一产品 checkpoint — 官方 View > Sidebar child-window 语义
+
+上一验证应用与精确测试 source：`cbfcd69483054797e2aba7d937c962dc013bbb02`。Writer 25.8.3.2 的
+`SfxViewFrame::ChildWindowExecute` 切换完整 Sidebar child window；production 已把完整 Sidebar visibility
+与 deck expanded state 分离。exact DPR1 / DPR2 相关矩阵各 **9/9 PASS**、各 21 张 PNG，Shared Core Smoke
+**11/11 PASS**。详细证据位于
+`.local/classic-sidebar-visibility-checkpoint-cbfcd69/verification.json`；private-KWin Full Screen Exit 合成
+点击的邻接失败继续保留为 **DEFERRED**，未被后继 settings menu 的 PASS 覆盖。
 
 ## 上一产品 checkpoint — Classic content-sized Sidebar rail
 
