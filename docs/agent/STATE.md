@@ -25,39 +25,40 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Character Position dialog bounded v1
+## 最新产品 checkpoint — Character Asian Layout dialog bounded v1
 
-最新验证应用 source：`53219da32b0b439c7d8406ce67d94b6e9632a220`；最新精确测试 source 同一提交。原官方
+最新验证应用 source：`3d6f7ddc5e3dbc41b3cb6680c80422e6cab995f2`；最新精确测试 source 同一提交。原官方
 Format > Character… / text-context Character > Character… 继续连接 `writer.characterDialog`；固定 Writer
 25.8.3.2 `CharacterPropertiesDialog` 的官方六页顺序为 Font、Font Effects、Position、Asian Layout、
-Highlighting、Borders。Qt 对话框现在真实实现前三页，后三页保持可见 disabled，未伪造完整 Writer 对话框。
+Highlighting、Borders。Qt 对话框现在真实实现前四页，Highlighting 与 Borders 保持可见 disabled，未伪造完整
+Writer 对话框。
 
-Position 页从 native dialog JSON 读取真实 Normal/Superscript/Subscript、0/90/270 degree、Pair kerning、
-Exclude from hyphenation 状态和官方标签，并在同一个 guarded native dialog transaction 内写入和读回。
-Scale width、Fit to line 与 Character spacing 也显示真实 native value/label，但由于当前 action contract 未在
-preflight 中成功验证而保持 disabled。自定义 Raise/lower by 与 Relative font size 同样未实现。typed API 复用
-既有 document epoch、text-context generation、preparation ticket、history/dirty/save/helper lifecycle 保护，
-不猜 generic UNO 参数，也不从 catalogue 制造当前 selection。
+Asian Layout 页从 native dialog JSON 读取 Double-lined、Start character、End character 的真实状态、官方标签
+和安全的前五个 enclosing-character identity；启用时可选择 `( / [ / < / {` 等官方条目，关闭时 bracket identity
+严格为 `-1`。Accept 在既有 guarded native dialog transaction 内写入并重新打开原生对话框读回；typed API 复用
+document epoch、text-context generation、preparation ticket、history/dirty/save/helper lifecycle 保护，不猜通用
+UNO 参数，也不从 catalogue 制造当前 selection。官方 `Other Characters…` 入口保持可见 disabled，直至有可靠的
+character picker contract。
 
 完整 `writer-formatting` **159/159 PASS**，覆盖 initial state、stale/late ticket/context、组合 Font + Effects +
-Position 更改、一次 Undo/Redo、dirty、save/reopen、readonly、save fence、helper SIGKILL、identity lock 与
-fresh-copy recovery；独立 ODF oracle 同时确认 font family/style/size、outline/strikeout、superscript、90° rotation、
-line-height scaling、pair kerning 和 no-hyphenation。Writer domain 完整套件 **15/15 PASS**；production Position UI
-在 DPR1 / DPR2 各 **3/3 PASS**、各五张 PNG、零 QML warning，覆盖 mouse/keyboard/focus/Accessible、readonly
-与 `en/zh_CN` runtime retranslation；Shared Core Smoke **11/11 PASS**。Feature gate 未运行完整注册 CTest，
-不得扩大为 exact-head full CTest PASS。native Fcitx **NOT RUN / HUMAN-GATED**；所有 GUI 运行使用 test-owned
-bus/XDG/HOME/profile，不启动/观察 Fcitx；host zero-interference 仍 **NOT VERIFIED**。
+Position + Asian Layout 更改、一次 Undo/Redo、dirty、save/reopen、readonly、save fence、helper SIGKILL、identity
+lock 与 fresh-copy recovery；独立 ODF oracle 额外确认 `style:text-combine="lines"` 及 `(` / `)` 起止字符。
+Writer domain 完整套件 **15/15 PASS**；exact production Asian Layout UI 在 DPR1 / DPR2 各 **3/3 PASS**、各七张
+PNG、零 QML warning，覆盖 mouse/keyboard/focus/Accessible、readonly 与 `en/zh_CN` runtime retranslation；
+Shared Core Smoke **11/11 PASS**。Feature gate 未运行完整注册 CTest，不得扩大为 exact-head full CTest PASS。
+native Fcitx **NOT RUN / HUMAN-GATED**；所有 GUI 运行使用 test-owned bus/XDG/HOME/profile，不启动/观察 Fcitx；
+host zero-interference 仍 **NOT VERIFIED**。
 
-首次错误 fixture path、未切 tab 的 unchanged native probe，以及多轮 radio focus/QML warning 失败均作为负证据
-保留；后续 PASS 不覆盖它们。最新验证记录：
-`.local/character-position-exact-53219da/verification.json`。
+首次 strict parser 错误地要求 disabled Double-lined 仍有 bracket selection，以及一次未 relink Design Lab 的 stale
+binary 失败，均作为负证据保留；后续 PASS 不覆盖它们。最新验证记录：
+`.local/character-asian-layout-exact-3d6f7dd/verification.json`。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Quick Find 已精确
-**PARKED**：官方 panel 需要分页、逐命中 snippet 和稳定 hit identity，当前 typed Find 只有 total/union geometry；
-**RESUME WHEN** 固定 public API 或最小版本锁定 LOK patch 提供该可见工作流的精确数据。Character Highlighting
-也因 pinned LOK mutation 不可靠而 **PARKED**，不能借 Character dialog 猜参数。下一 READY 必须重新按正式
-Classic 可见面与普通工作流排序；Asian Layout、Borders 或相邻 tab 不因容易实现而自动优先。固定 Reviewer
-保持 **REVIEW_PENDING**，不阻塞独立 READY。
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Character 四页
+Product Batch 已达到 bounded machine v1，但完整对话框仍未完成：Highlighting 因 pinned LOK mutation 不可靠而
+**PARKED**；Borders 的原生语义状态仅存在于 drawing-area 图像，当前无稳定可读 identity，保持 **PARKED**；
+`Other Characters…` 也保持 disabled。Quick Find 的分页、snippet 与稳定 hit identity blocker 不变。固定 Reviewer
+按 Product Batch cadence 为 **REVIEW_PENDING**；Human 正在使用的浏览器不是自动化目标。下一 READY 必须从
+正式可见 Classic 产品面重新按 GUI-first 排序，不横向扫描隐藏 UNO/LOK 能力。
 
 ## 上一产品 checkpoint — LibreOfficeKit-compatible Sidebar Settings menu
 
