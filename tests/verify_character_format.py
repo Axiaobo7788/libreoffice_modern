@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the saved ODF result of the bounded Character Font workflow."""
+"""Verify the saved ODF result of the bounded Character workflow."""
 
 import argparse
 import xml.etree.ElementTree as ET
@@ -40,11 +40,19 @@ def text_style_properties(path):
                     "{%s}font-style-name" % NS["style"], ""),
                 "size": properties.get("{%s}font-size" % NS["fo"], ""),
                 "weight": properties.get("{%s}font-weight" % NS["fo"], ""),
+                "outline": properties.get(
+                    "{%s}text-outline" % NS["style"], ""),
+                "line_through_style": properties.get(
+                    "{%s}text-line-through-style" % NS["style"], ""),
+                "line_through_type": properties.get(
+                    "{%s}text-line-through-type" % NS["style"], ""),
             }
             # The controlled fixture also contains a language-only automatic
             # span whose text starts with "Alpha". It is not a Character Font
             # result and must not be mistaken for a conflicting font run.
-            if any(entry[key] for key in ("family", "style", "size", "weight")):
+            if any(entry[key] for key in (
+                    "family", "style", "size", "weight", "outline",
+                    "line_through_style", "line_through_type")):
                 result.append(entry)
     return result
 
@@ -59,6 +67,9 @@ expected = {
     "style": "Bold",
     "size": "14pt",
     "weight": "bold",
+    "outline": "true",
+    "line_through_style": "solid",
+    "line_through_type": "single",
 }
 matches = [entry for entry in text_style_properties(args.document)
            if entry["text"] == expected["text"]]

@@ -38,16 +38,53 @@ LmDialog {
         fontName.model = values.fontNames
         fontStyle.model = values.fontStyles
         fontSize.model = values.fontSizes
+        caseEffect.model = values.caseEffects
+        relief.model = values.reliefs
+        overline.model = values.overlines
+        strikeout.model = values.strikeouts
+        underline.model = values.underlines
         fontSize.currentIndex = values.fontSizeIndex
         fontStyle.currentIndex = values.fontStyleIndex
         fontName.currentIndex = values.fontNameIndex
+        caseEffect.currentIndex = values.caseEffectIndex
+        relief.currentIndex = values.reliefIndex
+        overline.currentIndex = values.overlineIndex
+        strikeout.currentIndex = values.strikeoutIndex
+        underline.currentIndex = values.underlineIndex
+        outline.checked = values.outline
+        shadow.checked = values.shadow
+        hidden.checked = values.hidden
+        individualWords.checked = values.individualWords
+        pageTabs.currentIndex = 0
+    }
+    function valuesChanged() {
+        return fontName.currentIndex !== data.fontNameIndex ||
+                fontStyle.currentIndex !== data.fontStyleIndex ||
+                fontSize.currentIndex !== data.fontSizeIndex ||
+                caseEffect.currentIndex !== data.caseEffectIndex ||
+                relief.currentIndex !== data.reliefIndex ||
+                overline.currentIndex !== data.overlineIndex ||
+                strikeout.currentIndex !== data.strikeoutIndex ||
+                underline.currentIndex !== data.underlineIndex ||
+                outline.checked !== data.outline ||
+                shadow.checked !== data.shadow ||
+                hidden.checked !== data.hidden ||
+                individualWords.checked !== data.individualWords
+    }
+    function lineEffectsActive() {
+        return overline.currentIndex > 0 || strikeout.currentIndex > 0 ||
+                underline.currentIndex > 0
     }
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
-        waiting = session.updateCharacterFormat(
+        waiting = session.updateCharacterFormatWithEffects(
                     fontName.currentIndex, fontStyle.currentIndex,
-                    fontSize.currentIndex, requestEpoch,
+                    fontSize.currentIndex, caseEffect.currentIndex,
+                    relief.currentIndex, overline.currentIndex,
+                    strikeout.currentIndex, underline.currentIndex,
+                    outline.checked, shadow.checked, hidden.checked,
+                    individualWords.checked, requestEpoch,
                     requestContextGeneration, preparationTicket)
         if (!waiting) problem = session.characterFormatError
     }
@@ -57,6 +94,11 @@ LmDialog {
     onOpened: Qt.callLater(function() {
         fontSize.focus = false
         fontStyle.focus = false
+        caseEffect.focus = false
+        relief.focus = false
+        overline.focus = false
+        strikeout.focus = false
+        underline.focus = false
         fontName.focus = true
         fontName.forceActiveFocus(Qt.TabFocusReason)
     })
@@ -67,6 +109,12 @@ LmDialog {
         fontName.model = []
         fontStyle.model = []
         fontSize.model = []
+        caseEffect.model = []
+        relief.model = []
+        overline.model = []
+        strikeout.model = []
+        underline.model = []
+        pageTabs.currentIndex = 0
         problem = ""
         restoreFocusRequested()
     }
@@ -136,68 +184,188 @@ LmDialog {
     ColumnLayout {
         width: parent.width
         spacing: LmTheme.spacing
-        Text {
+        Flickable {
             Layout.fillWidth: true
-            text: qsTr("Set the Font page values reported by Writer. Effects, Position, Asian, Complex, Language, and Features remain unchanged.")
-            wrapMode: Text.WordWrap
-            color: LmTheme.muted
-            Accessible.name: text
+            Layout.preferredHeight: pageTabs.implicitHeight
+            contentWidth: Math.max(width, pageTabs.implicitWidth)
+            contentHeight: pageTabs.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.horizontal: ScrollBar {
+                policy: ScrollBar.AsNeeded
+            }
+            TabBar {
+                id: pageTabs
+                width: Math.max(parent.width, implicitWidth)
+                Repeater {
+                    model: dialog.data.tabLabels || []
+                    TabButton {
+                        required property int index
+                        required property string modelData
+                        objectName: index === 0 ? "characterFormatTabFont" :
+                                    index === 1 ? "characterFormatTabEffects" :
+                                                  "characterFormatTabUnavailable-" + index
+                        width: implicitWidth
+                        text: modelData
+                        enabled: index < 2 && !dialog.waiting
+                        Accessible.name: text
+                    }
+                }
+                onCurrentIndexChanged: {
+                    if (!dialog.visible || dialog.waiting ||
+                            dialog.preparationTicket <= 0) return
+                    Qt.callLater(function() {
+                        if (pageTabs.currentIndex === 0)
+                            fontName.forceActiveFocus(Qt.TabFocusReason)
+                        else if (pageTabs.currentIndex === 1)
+                            caseEffect.forceActiveFocus(Qt.TabFocusReason)
+                    })
+                }
+            }
         }
-        GridLayout {
+        StackLayout {
             Layout.fillWidth: true
-            columns: 2
-            columnSpacing: LmTheme.pageMargin
-            rowSpacing: LmTheme.spacing
-            Text {
-                Layout.row: 0
-                Layout.column: 0
-                text: qsTr("Font")
-                color: LmTheme.text
+            currentIndex: pageTabs.currentIndex
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: LmTheme.pageMargin
+                rowSpacing: LmTheme.spacing
+                Text { text: qsTr("Font"); color: LmTheme.text }
+                FormatComboBox {
+                    id: fontName
+                    objectName: "characterFormatFontName"
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    Accessible.name: qsTr("Font family")
+                    Accessible.description: qsTr("Font family reported by Writer")
+                    tabTarget: fontStyle
+                    backtabTarget: cancelButton
+                }
+                Text { text: qsTr("Style"); color: LmTheme.text }
+                FormatComboBox {
+                    id: fontStyle
+                    objectName: "characterFormatFontStyle"
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    Accessible.name: qsTr("Font style")
+                    Accessible.description: qsTr("Font style reported by Writer")
+                    tabTarget: fontSize
+                    backtabTarget: fontName
+                }
+                Text { text: qsTr("Size"); color: LmTheme.text }
+                FormatComboBox {
+                    id: fontSize
+                    objectName: "characterFormatFontSize"
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    Accessible.name: qsTr("Font size")
+                    Accessible.description: qsTr("Font size reported by Writer")
+                    tabTarget: applyButton
+                    backtabTarget: fontStyle
+                }
             }
-            Text {
-                Layout.row: 1
-                Layout.column: 0
-                text: qsTr("Style")
-                color: LmTheme.text
-            }
-            Text {
-                Layout.row: 2
-                Layout.column: 0
-                text: qsTr("Size")
-                color: LmTheme.text
-            }
-            FormatComboBox {
-                id: fontName
-                objectName: "characterFormatFontName"
-                Layout.row: 0
-                Layout.column: 1
-                enabled: !dialog.waiting && dialog.preparationTicket > 0
-                Accessible.name: qsTr("Font family")
-                Accessible.description: qsTr("Font family reported by Writer")
-                tabTarget: fontStyle
-                backtabTarget: cancelButton
-            }
-            FormatComboBox {
-                id: fontStyle
-                objectName: "characterFormatFontStyle"
-                Layout.row: 1
-                Layout.column: 1
-                enabled: !dialog.waiting && dialog.preparationTicket > 0
-                Accessible.name: qsTr("Font style")
-                Accessible.description: qsTr("Font style reported by Writer")
-                tabTarget: fontSize
-                backtabTarget: fontName
-            }
-            FormatComboBox {
-                id: fontSize
-                objectName: "characterFormatFontSize"
-                Layout.row: 2
-                Layout.column: 1
-                enabled: !dialog.waiting && dialog.preparationTicket > 0
-                Accessible.name: qsTr("Font size")
-                Accessible.description: qsTr("Font size reported by Writer")
-                tabTarget: applyButton
-                backtabTarget: fontStyle
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: LmTheme.pageMargin
+                    rowSpacing: LmTheme.spacing
+                    Text { text: dialog.data.effectLabels ? dialog.data.effectLabels[0] : ""; color: LmTheme.text }
+                    FormatComboBox {
+                        id: caseEffect
+                        objectName: "characterFormatCase"
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        Accessible.name: dialog.data.effectLabels ? dialog.data.effectLabels[0] : ""
+                        tabTarget: relief
+                        backtabTarget: cancelButton
+                    }
+                    Text { text: dialog.data.effectLabels ? dialog.data.effectLabels[1] : ""; color: LmTheme.text }
+                    FormatComboBox {
+                        id: relief
+                        objectName: "characterFormatRelief"
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        Accessible.name: dialog.data.effectLabels ? dialog.data.effectLabels[1] : ""
+                        tabTarget: outline
+                        backtabTarget: caseEffect
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    CheckBox {
+                        id: outline
+                        objectName: "characterFormatOutline"
+                        text: dialog.data.effectLabels ? dialog.data.effectLabels[2] : ""
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        KeyNavigation.tab: shadow
+                        KeyNavigation.backtab: relief
+                        Accessible.name: text
+                    }
+                    CheckBox {
+                        id: shadow
+                        objectName: "characterFormatShadow"
+                        text: dialog.data.effectLabels ? dialog.data.effectLabels[3] : ""
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        KeyNavigation.tab: hidden
+                        KeyNavigation.backtab: outline
+                        Accessible.name: text
+                    }
+                    CheckBox {
+                        id: hidden
+                        objectName: "characterFormatHidden"
+                        text: dialog.data.effectLabels ? dialog.data.effectLabels[4] : ""
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        KeyNavigation.tab: overline
+                        KeyNavigation.backtab: shadow
+                        Accessible.name: text
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: LmTheme.pageMargin
+                    rowSpacing: LmTheme.spacing
+                    Text { text: dialog.data.effectLabels ? dialog.data.effectLabels[5] : ""; color: LmTheme.text }
+                    FormatComboBox {
+                        id: overline
+                        objectName: "characterFormatOverline"
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        Accessible.name: dialog.data.effectLabels ? dialog.data.effectLabels[5] : ""
+                        tabTarget: strikeout
+                        backtabTarget: hidden
+                        onCurrentIndexChanged: if (!dialog.lineEffectsActive()) individualWords.checked = false
+                    }
+                    Text { text: dialog.data.effectLabels ? dialog.data.effectLabels[6] : ""; color: LmTheme.text }
+                    FormatComboBox {
+                        id: strikeout
+                        objectName: "characterFormatStrikeout"
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        Accessible.name: dialog.data.effectLabels ? dialog.data.effectLabels[6] : ""
+                        tabTarget: underline
+                        backtabTarget: overline
+                        onCurrentIndexChanged: if (!dialog.lineEffectsActive()) individualWords.checked = false
+                    }
+                    Text { text: dialog.data.effectLabels ? dialog.data.effectLabels[7] : ""; color: LmTheme.text }
+                    FormatComboBox {
+                        id: underline
+                        objectName: "characterFormatUnderline"
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        Accessible.name: dialog.data.effectLabels ? dialog.data.effectLabels[7] : ""
+                        tabTarget: individualWords.enabled ? individualWords : applyButton
+                        backtabTarget: strikeout
+                        onCurrentIndexChanged: if (!dialog.lineEffectsActive()) individualWords.checked = false
+                    }
+                }
+                CheckBox {
+                    id: individualWords
+                    objectName: "characterFormatIndividualWords"
+                    text: dialog.data.effectLabels ? dialog.data.effectLabels[8] : ""
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                             dialog.lineEffectsActive()
+                    KeyNavigation.tab: applyButton
+                    KeyNavigation.backtab: underline
+                    Accessible.name: text
+                }
             }
         }
         Text {
@@ -221,13 +389,12 @@ LmDialog {
                          dialog.requestContextGeneration ===
                              dialog.session.textContextGeneration &&
                          dialog.session.characterFormatAvailable &&
-                         (fontName.currentIndex !== dialog.data.fontNameIndex ||
-                          fontStyle.currentIndex !== dialog.data.fontStyleIndex ||
-                          fontSize.currentIndex !== dialog.data.fontSizeIndex)
+                         dialog.valuesChanged()
                 KeyNavigation.tab: cancelButton
-                KeyNavigation.backtab: fontSize
+                KeyNavigation.backtab: pageTabs.currentIndex === 0 ? fontSize :
+                                       (individualWords.enabled ? individualWords : underline)
                 Accessible.name: qsTr("Apply character format")
-                Accessible.description: qsTr("Apply these Font page values to the current text context")
+                Accessible.description: qsTr("Apply these character values to the current text context")
                 onClicked: dialog.submit()
             }
             LmButton {
@@ -235,7 +402,7 @@ LmDialog {
                 objectName: "characterFormatCancel"
                 text: qsTr("Cancel")
                 enabled: !dialog.waiting
-                KeyNavigation.tab: fontName
+                KeyNavigation.tab: pageTabs.currentIndex === 0 ? fontName : caseEffect
                 KeyNavigation.backtab: applyButton
                 Accessible.name: text
                 onClicked: dialog.close()

@@ -1317,6 +1317,12 @@ public:
       int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
       quint64 expectedPreparationTicket);
+  Q_INVOKABLE bool updateCharacterFormatWithEffects(
+      int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+      int caseEffectIndex, int reliefIndex, int overlineIndex,
+      int strikeoutIndex, int underlineIndex, bool outline, bool shadow,
+      bool hidden, bool individualWords, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
   bool characterFormatAvailable() const;
   bool characterFormatPending() const {
     return m_characterFormatState->ticket || m_characterFormatState->intent;

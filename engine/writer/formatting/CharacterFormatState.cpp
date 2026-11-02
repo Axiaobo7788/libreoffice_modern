@@ -62,6 +62,55 @@ int selectedIndex(const QJsonObject &control, const QStringList &entries) {
   return ok && index >= 0 && index < entries.size() ? index : -1;
 }
 
+int selectedIndexOrMixed(const QJsonObject &control, const QStringList &entries,
+                         bool *valid) {
+  const auto selected = control.value("selectedEntries").toArray();
+  if (selected.isEmpty()) {
+    *valid = true;
+    return -1;
+  }
+  const int index = selectedIndex(control, entries);
+  *valid = index >= 0;
+  return index;
+}
+
+QString displayLabel(QString text) {
+  text.remove(u'~');
+  return !text.isEmpty() && safeText(text) ? text : QString();
+}
+
+bool addListField(const QJsonObject &dialog, const char *controlId,
+                  const char *valueKey, const char *listKey,
+                  const char *indexKey, int maximum, QVariantMap *result) {
+  const auto control = findControl(dialog, QString::fromLatin1(controlId));
+  const auto entries =
+      stringEntries(control.value("entries").toArray(), maximum);
+  bool selectionValid = false;
+  const int index = selectedIndexOrMixed(control, entries, &selectionValid);
+  if (control.value("type") != "listbox" || control.value("enabled") != true ||
+      entries.isEmpty() || !selectionValid)
+    return false;
+  result->insert(QString::fromLatin1(valueKey),
+                 index < 0 ? QString() : entries.at(index));
+  result->insert(QString::fromLatin1(listKey), entries);
+  result->insert(QString::fromLatin1(indexKey), index);
+  return true;
+}
+
+bool addCheckField(const QJsonObject &dialog, const char *controlId,
+                   const char *valueKey, QVariantMap *result, QString *label) {
+  const auto control = findControl(dialog, QString::fromLatin1(controlId));
+  const auto checked = control.value("checked");
+  const auto nativeLabel =
+      displayLabel(control.value("aria").toObject().value("label").toString());
+  if (control.value("type") != "checkbox" || !checked.isBool() ||
+      nativeLabel.isEmpty())
+    return false;
+  result->insert(QString::fromLatin1(valueKey), checked.toBool());
+  *label = nativeLabel;
+  return true;
+}
+
 bool listValid(const QStringList &values, int maximum) {
   if (values.isEmpty() || values.size() > maximum)
     return false;
@@ -175,33 +224,117 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
                      {"fontSize", size},
                      {"fontSizes", sizes},
                      {"fontSizeIndex", sizeIndex}};
+
+  const auto tabs = findControl(dialog, "tabcontrol");
+  const auto tabValues = tabs.value("tabs").toArray();
+  static const QStringList expectedTabs{"font",       "fonteffects",
+                                        "position",   "asianlayout",
+                                        "background", "borders"};
+  QStringList tabLabels;
+  const int selectedTab = tabs.value("selected").toInt(-1);
+  if (selectedTab < 1 || selectedTab > expectedTabs.size() ||
+      tabValues.size() != expectedTabs.size())
+    return fail("LibreOffice returned an unsupported Character tab contract");
+  for (int index = 0; index < tabValues.size(); ++index) {
+    const auto tab = tabValues.at(index).toObject();
+    const auto label = displayLabel(tab.value("text").toString());
+    if (tab.value("id").toInt(-1) != index + 1 ||
+        tab.value("name").toString() != expectedTabs.at(index) ||
+        label.isEmpty())
+      return fail("LibreOffice returned an unsupported Character tab contract");
+    tabLabels.append(label);
+  }
+
+  if (!addListField(dialog, "effectslb", "caseEffect", "caseEffects",
+                    "caseEffectIndex", 32, &result) ||
+      !addListField(dialog, "relieflb", "relief", "reliefs", "reliefIndex", 32,
+                    &result) ||
+      !addListField(dialog, "overlinelb", "overline", "overlines",
+                    "overlineIndex", 64, &result) ||
+      !addListField(dialog, "strikeoutlb", "strikeout", "strikeouts",
+                    "strikeoutIndex", 32, &result) ||
+      !addListField(dialog, "underlinelb", "underline", "underlines",
+                    "underlineIndex", 64, &result))
+    return fail("LibreOffice omitted an enabled Character Font Effects list");
+
+  QString outlineLabel;
+  QString shadowLabel;
+  QString hiddenLabel;
+  QString individualWordsLabel;
+  if (!addCheckField(dialog, "outlinecb", "outline", &result, &outlineLabel) ||
+      !addCheckField(dialog, "shadowcb", "shadow", &result, &shadowLabel) ||
+      !addCheckField(dialog, "hiddencb", "hidden", &result, &hiddenLabel) ||
+      !addCheckField(dialog, "individualwordscb", "individualWords", &result,
+                     &individualWordsLabel))
+    return fail("LibreOffice omitted a Character Font Effects toggle");
+
+  const auto listLabel = [&](const char *id) {
+    return displayLabel(
+        findControl(dialog, QString::fromLatin1(id)).value("text").toString());
+  };
+  const QStringList effectLabels{listLabel("effectsft"),
+                                 listLabel("reliefft"),
+                                 outlineLabel,
+                                 shadowLabel,
+                                 hiddenLabel,
+                                 listLabel("label3"),
+                                 listLabel("label4"),
+                                 listLabel("label5"),
+                                 individualWordsLabel};
+  if (!listValid(tabLabels, 16) || !listValid(effectLabels, 16))
+    return fail("LibreOffice returned invalid Character labels");
+  result.insert("tabLabels", tabLabels);
+  result.insert("effectLabels", effectLabels);
   if (!characterFormatDataValid(result))
-    return fail("LibreOffice returned invalid Character Font values");
+    return fail("LibreOffice returned invalid Character values");
   if (error)
     error->clear();
   return result;
 }
 
 bool characterFormatDataValid(const QVariantMap &data) {
-  return data.size() == 9 &&
-      fieldValid(data, "fontName", "fontNames", "fontNameIndex", 4096) &&
-      fieldValid(data, "fontStyle", "fontStyles", "fontStyleIndex", 128) &&
-      fieldValid(data, "fontSize", "fontSizes", "fontSizeIndex", 256);
+  if (data.size() != 30 ||
+      !listValid(data.value("tabLabels").toStringList(), 16) ||
+      data.value("tabLabels").toStringList().size() != 6 ||
+      !listValid(data.value("effectLabels").toStringList(), 16) ||
+      data.value("effectLabels").toStringList().size() != 9)
+    return false;
+  for (const auto key : {"outline", "shadow", "hidden", "individualWords"})
+    if (data.value(QString::fromLatin1(key)).metaType() !=
+        QMetaType::fromType<bool>())
+      return false;
+  return fieldValid(data, "fontName", "fontNames", "fontNameIndex", 4096) &&
+         fieldValid(data, "fontStyle", "fontStyles", "fontStyleIndex", 128) &&
+         fieldValid(data, "fontSize", "fontSizes", "fontSizeIndex", 256) &&
+         fieldValid(data, "caseEffect", "caseEffects", "caseEffectIndex", 32) &&
+         fieldValid(data, "relief", "reliefs", "reliefIndex", 32) &&
+         fieldValid(data, "overline", "overlines", "overlineIndex", 64) &&
+         fieldValid(data, "strikeout", "strikeouts", "strikeoutIndex", 32) &&
+         fieldValid(data, "underline", "underlines", "underlineIndex", 64);
 }
 
 bool characterFormatCataloguesEqual(const QVariantMap &left,
                                     const QVariantMap &right) {
   return characterFormatDataValid(left) && characterFormatDataValid(right) &&
-      left.value("fontNames") == right.value("fontNames") &&
-      left.value("fontStyles") == right.value("fontStyles") &&
-      left.value("fontSizes") == right.value("fontSizes");
+         left.value("fontNames") == right.value("fontNames") &&
+         left.value("fontStyles") == right.value("fontStyles") &&
+         left.value("fontSizes") == right.value("fontSizes") &&
+         left.value("caseEffects") == right.value("caseEffects") &&
+         left.value("reliefs") == right.value("reliefs") &&
+         left.value("overlines") == right.value("overlines") &&
+         left.value("strikeouts") == right.value("strikeouts") &&
+         left.value("underlines") == right.value("underlines") &&
+         left.value("tabLabels") == right.value("tabLabels") &&
+         left.value("effectLabels") == right.value("effectLabels");
 }
 
 bool characterFormatValuesEqual(const QVariantMap &left,
                                 const QVariantMap &right) {
   if (!characterFormatDataValid(left) || !characterFormatDataValid(right))
     return false;
-  for (const auto key : {"fontName", "fontStyle", "fontSize"})
+  for (const auto key : {"fontName", "fontStyle", "fontSize", "caseEffect",
+                         "relief", "overline", "strikeout", "underline",
+                         "outline", "shadow", "hidden", "individualWords"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
       return false;
@@ -239,6 +372,49 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
                              .arg(index)
                              .arg(target.value("fontSize").toString())));
   }
+  const auto effectKeys = {"caseEffect", "relief",    "overline",
+                           "strikeout",  "underline", "outline",
+                           "shadow",     "hidden",    "individualWords"};
+  bool effectChanged = false;
+  for (const auto key : effectKeys)
+    effectChanged |= expected.value(QString::fromLatin1(key)) !=
+                     target.value(QString::fromLatin1(key));
+  if (!effectChanged)
+    return result;
+  result.append(action("tabcontrol", "tabcontrol", "selecttab", "1"));
+  const auto appendList = [&](const char *id, const char *valueKey,
+                              const char *indexKey) {
+    if (expected.value(QString::fromLatin1(valueKey)) ==
+        target.value(QString::fromLatin1(valueKey)))
+      return true;
+    const int index = target.value(QString::fromLatin1(indexKey)).toInt();
+    if (index < 0)
+      return false;
+    result.append(
+        action(QString::fromLatin1(id), "combobox", "selected",
+               QStringLiteral("%1;%2").arg(index).arg(
+                   target.value(QString::fromLatin1(valueKey)).toString())));
+    return true;
+  };
+  if (!appendList("effectslb", "caseEffect", "caseEffectIndex") ||
+      !appendList("relieflb", "relief", "reliefIndex") ||
+      !appendList("overlinelb", "overline", "overlineIndex") ||
+      !appendList("strikeoutlb", "strikeout", "strikeoutIndex") ||
+      !appendList("underlinelb", "underline", "underlineIndex"))
+    return {};
+  const auto appendCheck = [&](const char *id, const char *key) {
+    if (expected.value(QString::fromLatin1(key)) ==
+        target.value(QString::fromLatin1(key)))
+      return;
+    result.append(action(QString::fromLatin1(id), "checkbox", "change",
+                         target.value(QString::fromLatin1(key)).toBool()
+                             ? QStringLiteral("true")
+                             : QStringLiteral("false")));
+  };
+  appendCheck("outlinecb", "outline");
+  appendCheck("shadowcb", "shadow");
+  appendCheck("hiddencb", "hidden");
+  appendCheck("individualwordscb", "individualWords");
   return result;
 }
 

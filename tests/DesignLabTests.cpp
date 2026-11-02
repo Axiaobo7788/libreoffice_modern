@@ -17025,9 +17025,16 @@ private slots:
     auto *fontName = findItem("characterFormatFontName");
     auto *fontStyle = findItem("characterFormatFontStyle");
     auto *fontSize = findItem("characterFormatFontSize");
+    auto *fontTab = findItem("characterFormatTabFont");
+    auto *effectsTab = findItem("characterFormatTabEffects");
+    auto *caseEffect = findItem("characterFormatCase");
+    auto *strikeout = findItem("characterFormatStrikeout");
+    auto *outline = findItem("characterFormatOutline");
     auto *apply = findItem("characterFormatApply");
     auto *cancel = findItem("characterFormatCancel");
-    QVERIFY(dialog && fontName && fontStyle && fontSize && apply && cancel);
+    QVERIFY(dialog && fontName && fontStyle && fontSize && fontTab &&
+            effectsTab && caseEffect && strikeout && outline && apply &&
+            cancel);
     QTRY_VERIFY(dialog->property("visible").toBool());
     QTRY_VERIFY(fontName->hasActiveFocus());
     accessible = QAccessible::queryAccessibleInterface(fontName);
@@ -17040,6 +17047,14 @@ private slots:
     QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
     QTRY_VERIFY(fontName->hasActiveFocus());
     capture("classic-character-format-dialog");
+    pressRenderedButton(effectsTab);
+    QTRY_VERIFY(caseEffect->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(strikeout);
+    QVERIFY(accessible && !accessible->state().disabled &&
+            accessible->text(QAccessible::Name).contains("Strikethrough"));
+    capture("classic-character-font-effects-dialog");
+    pressRenderedButton(fontTab);
+    QTRY_VERIFY(fontName->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
@@ -17058,12 +17073,29 @@ private slots:
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
+    // Closing clears the native tab model, so Repeater delegates are new
+    // objects on every prepare. Never reuse pointers from the previous open.
+    fontTab = findItem("characterFormatTabFont");
+    effectsTab = findItem("characterFormatTabEffects");
+    QVERIFY(fontTab && effectsTab && fontTab->isVisible() &&
+            effectsTab->isVisible());
     const auto values = prepared.last()[3].toMap();
     const int targetSize = values.value("fontSizes").toStringList()
                                .indexOf("14 pt");
+    const int targetStrikeout =
+        values.value("strikeouts").toStringList().indexOf("Single");
     QVERIFY(targetSize >= 0 &&
-            targetSize != values.value("fontSizeIndex").toInt());
+            targetSize != values.value("fontSizeIndex").toInt() &&
+            targetStrikeout >= 0 &&
+            targetStrikeout != values.value("strikeoutIndex").toInt());
     fontSize->setProperty("currentIndex", targetSize);
+    pressRenderedButton(effectsTab);
+    QTRY_VERIFY(caseEffect->hasActiveFocus());
+    strikeout->setProperty("currentIndex", targetStrikeout);
+    if (!outline->property("checked").toBool())
+      pressRenderedButton(outline);
+    pressRenderedButton(fontTab);
+    QTRY_VERIFY(fontName->hasActiveFocus());
     QVERIFY(apply->isEnabled());
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(dialog->property("title").toString(),
@@ -17079,6 +17111,9 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
     QVERIFY2(updated.last()[4].toBool(),
              qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("strikeout").toString(),
+             QStringLiteral("Single"));
+    QVERIFY(updated.last()[3].toMap().value("outline").toBool());
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&

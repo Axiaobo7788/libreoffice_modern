@@ -9215,6 +9215,30 @@ bool DocumentSession::updateCharacterFormat(
     int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
     quint64 expectedPreparationTicket) {
+  const auto &prepared = m_characterFormatState->preparedData;
+  if (!characterFormatDataValid(prepared))
+    return updateCharacterFormatWithEffects(
+        fontNameIndex, fontStyleIndex, fontSizeIndex, -2, -2, -2, -2, -2, false,
+        false, false, false, expectedEpoch, expectedContextGeneration,
+        expectedPreparationTicket);
+  return updateCharacterFormatWithEffects(
+      fontNameIndex, fontStyleIndex, fontSizeIndex,
+      prepared.value("caseEffectIndex").toInt(),
+      prepared.value("reliefIndex").toInt(),
+      prepared.value("overlineIndex").toInt(),
+      prepared.value("strikeoutIndex").toInt(),
+      prepared.value("underlineIndex").toInt(),
+      prepared.value("outline").toBool(), prepared.value("shadow").toBool(),
+      prepared.value("hidden").toBool(),
+      prepared.value("individualWords").toBool(), expectedEpoch,
+      expectedContextGeneration, expectedPreparationTicket);
+}
+bool DocumentSession::updateCharacterFormatWithEffects(
+    int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+    int caseEffectIndex, int reliefIndex, int overlineIndex, int strikeoutIndex,
+    int underlineIndex, bool outline, bool shadow, bool hidden,
+    bool individualWords, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_characterFormatState->error = m_error = reason;
     emit changed();
@@ -9244,8 +9268,21 @@ bool DocumentSession::updateCharacterFormat(
   if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
       !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex) ||
+      !setField("caseEffects", "caseEffect", "caseEffectIndex",
+                caseEffectIndex) ||
+      !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||
+      !setField("overlines", "overline", "overlineIndex", overlineIndex) ||
+      !setField("strikeouts", "strikeout", "strikeoutIndex", strikeoutIndex) ||
+      !setField("underlines", "underline", "underlineIndex", underlineIndex) ||
       !characterFormatDataValid(target))
     return reject(tr("Character format selections are outside the native catalogue"));
+  target.insert("outline", outline);
+  target.insert("shadow", shadow);
+  target.insert("hidden", hidden);
+  target.insert("individualWords", individualWords);
+  if (!characterFormatDataValid(target))
+    return reject(
+        tr("Character format selections are outside the native catalogue"));
   if (characterFormatValuesEqual(state->preparedData, target))
     return reject(tr("Character format values are unchanged"));
 

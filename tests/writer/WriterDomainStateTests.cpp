@@ -783,23 +783,84 @@ private slots:
                          {"selectedEntries",
                           QJsonArray{QString::number(selected)}}};
     };
+    const auto list = [](const QString &id, const QJsonArray &entries,
+                         int selected) {
+      return QJsonObject{
+          {"id", id},
+          {"type", "listbox"},
+          {"enabled", true},
+          {"entries", entries},
+          {"selectedEntries", QJsonArray{QString::number(selected)}}};
+    };
+    const auto check = [](const QString &id, const QString &label, bool checked,
+                          bool enabled = true) {
+      return QJsonObject{{"id", id},
+                         {"type", "checkbox"},
+                         {"enabled", enabled},
+                         {"checked", checked},
+                         {"aria", QJsonObject{{"label", label}}}};
+    };
+    const auto label = [](const QString &id, const QString &text) {
+      return QJsonObject{
+          {"id", id}, {"type", "fixedtext"}, {"enabled", true}, {"text", text}};
+    };
     const QJsonObject dialog{
-        {"id", 19}, {"dialogid", "CharacterPropertiesDialog"},
-        {"jsontype", "dialog"}, {"type", "dialog"},
-        {"responses", QJsonArray{
-             QJsonObject{{"id", "ok"}, {"response", 1}},
-             QJsonObject{{"id", "cancel"}, {"response", 0}}}},
-        {"children", QJsonArray{
+        {"id", 19},
+        {"dialogid", "CharacterPropertiesDialog"},
+        {"jsontype", "dialog"},
+        {"type", "dialog"},
+        {"responses",
+         QJsonArray{QJsonObject{{"id", "ok"}, {"response", 1}},
+                    QJsonObject{{"id", "cancel"}, {"response", 0}}}},
+        {"children",
+         QJsonArray{
              edit("edWestFontName", "Liberation Serif"),
-             QJsonObject{{"id", "trWestFontName"},
-                         {"type", "treelistbox"}, {"enabled", true},
-                         {"entries", QJsonArray{
-                              QJsonObject{{"row", 0}, {"text", "Liberation Mono"}},
-                              QJsonObject{{"row", 1}, {"text", "Liberation Serif"}}}}},
-             combo("cbWestStyle", "Regular",
-                   QJsonArray{"Regular", "Bold"}, 0),
-             combo("cbWestSize", "12 pt",
-                   QJsonArray{"10 pt", "12 pt", "14 pt"}, 1)}}};
+             QJsonObject{
+                 {"id", "trWestFontName"},
+                 {"type", "treelistbox"},
+                 {"enabled", true},
+                 {"entries",
+                  QJsonArray{
+                      QJsonObject{{"row", 0}, {"text", "Liberation Mono"}},
+                      QJsonObject{{"row", 1}, {"text", "Liberation Serif"}}}}},
+             combo("cbWestStyle", "Regular", QJsonArray{"Regular", "Bold"}, 0),
+             combo("cbWestSize", "12 pt", QJsonArray{"10 pt", "12 pt", "14 pt"},
+                   1),
+             QJsonObject{
+                 {"id", "tabcontrol"},
+                 {"selected", 1},
+                 {"tabs",
+                  QJsonArray{QJsonObject{
+                                 {"id", 1}, {"name", "font"}, {"text", "Font"}},
+                             QJsonObject{{"id", 2},
+                                         {"name", "fonteffects"},
+                                         {"text", "Font Effects"}},
+                             QJsonObject{{"id", 3},
+                                         {"name", "position"},
+                                         {"text", "Position"}},
+                             QJsonObject{{"id", 4},
+                                         {"name", "asianlayout"},
+                                         {"text", "Asian Layout"}},
+                             QJsonObject{{"id", 5},
+                                         {"name", "background"},
+                                         {"text", "Highlighting"}},
+                             QJsonObject{{"id", 6},
+                                         {"name", "borders"},
+                                         {"text", "Borders"}}}}},
+             label("effectsft", "~Case:"),
+             list("effectslb", QJsonArray{"(Without)", "UPPERCASE"}, 0),
+             label("reliefft", "R~elief:"),
+             list("relieflb", QJsonArray{"(Without)", "Embossed"}, 0),
+             check("outlinecb", "Outline", false),
+             check("shadowcb", "Shadow", false),
+             check("hiddencb", "Hidden", false),
+             label("label3", "O~verlining:"),
+             list("overlinelb", QJsonArray{"(Without)", "Single"}, 0),
+             label("label4", "Stri~kethrough:"),
+             list("strikeoutlb", QJsonArray{"(Without)", "Single"}, 0),
+             label("label5", "~Underlining:"),
+             list("underlinelb", QJsonArray{"(Without)", "Single"}, 0),
+             check("individualwordscb", "Individual words", false, false)}}};
     QString error;
     const auto values = characterFormatDialogData(dialog, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -809,6 +870,22 @@ private slots:
     QCOMPARE(values.value("fontNameIndex").toInt(), 1);
     QCOMPARE(values.value("fontStyleIndex").toInt(), 0);
     QCOMPARE(values.value("fontSizeIndex").toInt(), 1);
+    QCOMPARE(values.value("strikeoutIndex").toInt(), 0);
+    QCOMPARE(values.value("tabLabels").toStringList().size(), 6);
+    QCOMPARE(values.value("effectLabels").toStringList().at(6),
+             QStringLiteral("Strikethrough:"));
+    auto effectsPageDialog = dialog;
+    auto effectsPageChildren = effectsPageDialog.value("children").toArray();
+    auto tabsOnEffects = effectsPageChildren.at(4).toObject();
+    tabsOnEffects.insert("selected", 2);
+    effectsPageChildren.replace(4, tabsOnEffects);
+    effectsPageDialog.insert("children", effectsPageChildren);
+    QVERIFY(characterFormatDataValid(
+        characterFormatDialogData(effectsPageDialog, &error)));
+    tabsOnEffects.insert("selected", 7);
+    effectsPageChildren.replace(4, tabsOnEffects);
+    effectsPageDialog.insert("children", effectsPageChildren);
+    QVERIFY(characterFormatDialogData(effectsPageDialog, &error).isEmpty());
 
     auto target = values;
     target.insert("fontName", "Liberation Mono");
@@ -828,6 +905,26 @@ private slots:
              QJsonValue("1;Bold"));
     QCOMPARE(QJsonDocument::fromJson(actions.at(2)).object().value("data"),
              QJsonValue("2;14 pt"));
+
+    auto effectsTarget = values;
+    effectsTarget.insert("caseEffect", "UPPERCASE");
+    effectsTarget.insert("caseEffectIndex", 1);
+    effectsTarget.insert("strikeout", "Single");
+    effectsTarget.insert("strikeoutIndex", 1);
+    effectsTarget.insert("outline", true);
+    QVERIFY(characterFormatDataValid(effectsTarget));
+    const auto effectActions =
+        characterFormatDialogActions(values, effectsTarget);
+    QCOMPARE(effectActions.size(), 4);
+    QCOMPARE(QJsonDocument::fromJson(effectActions.at(0)).object().value("id"),
+             QJsonValue("tabcontrol"));
+    QCOMPARE(QJsonDocument::fromJson(effectActions.at(1)).object().value("id"),
+             QJsonValue("effectslb"));
+    QCOMPARE(QJsonDocument::fromJson(effectActions.at(2)).object().value("id"),
+             QJsonValue("strikeoutlb"));
+    QCOMPARE(
+        QJsonDocument::fromJson(effectActions.at(3)).object().value("data"),
+        QJsonValue("true"));
 
     auto foreign = dialog;
     foreign.insert("dialogid", "ForeignDialog");

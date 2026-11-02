@@ -11689,11 +11689,14 @@ private slots:
     const auto names = initial.value("fontNames").toStringList();
     const auto styles = initial.value("fontStyles").toStringList();
     const auto sizes = initial.value("fontSizes").toStringList();
+    const auto strikeouts = initial.value("strikeouts").toStringList();
     const int targetName = names.indexOf("Liberation Mono");
     const int targetStyle = styles.indexOf("Bold");
     const int targetSize = sizes.indexOf("14 pt");
-    QVERIFY2(targetName >= 0 && targetStyle >= 0 && targetSize >= 0,
-             "The pinned runtime omitted the validated Character Font entries");
+    const int targetStrikeout = strikeouts.indexOf("Single");
+    QVERIFY2(targetName >= 0 && targetStyle >= 0 && targetSize >= 0 &&
+                 targetStrikeout >= 0,
+             "The pinned runtime omitted validated Character entries");
 
     QVERIFY(!session->updateCharacterFormat(
         targetName, targetStyle, targetSize, session->documentEpoch(),
@@ -11710,8 +11713,14 @@ private slots:
     const auto generation = session->textContextGeneration();
     const auto ticket = preparationTicket;
     const auto updateCount = updated.size();
-    QVERIFY(session->updateCharacterFormat(
-        targetName, targetStyle, targetSize, epoch, generation, ticket));
+    QVERIFY(session->updateCharacterFormatWithEffects(
+        targetName, targetStyle, targetSize,
+        initial.value("caseEffectIndex").toInt(),
+        initial.value("reliefIndex").toInt(),
+        initial.value("overlineIndex").toInt(), targetStrikeout,
+        initial.value("underlineIndex").toInt(), true,
+        initial.value("shadow").toBool(), initial.value("hidden").toBool(),
+        initial.value("individualWords").toBool(), epoch, generation, ticket));
     QVERIFY(session->characterFormatPending() && session->dirty() &&
             !session->characterFormatAvailable());
     QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
@@ -11727,6 +11736,8 @@ private slots:
              QStringLiteral("Liberation Mono"));
     QCOMPARE(applied.value("fontStyle").toString(), QStringLiteral("Bold"));
     QCOMPARE(applied.value("fontSize").toString(), QStringLiteral("14 pt"));
+    QCOMPARE(applied.value("strikeout").toString(), QStringLiteral("Single"));
+    QVERIFY(applied.value("outline").toBool());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11746,6 +11757,9 @@ private slots:
              QStringLiteral("Bold"));
     QCOMPARE(preparedData.value("fontSize").toString(),
              QStringLiteral("14 pt"));
+    QCOMPARE(preparedData.value("strikeout").toString(),
+             QStringLiteral("Single"));
+    QVERIFY(preparedData.value("outline").toBool());
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11770,6 +11784,9 @@ private slots:
              QStringLiteral("Bold"));
     QCOMPARE(preparedData.value("fontSize").toString(),
              QStringLiteral("14 pt"));
+    QCOMPARE(preparedData.value("strikeout").toString(),
+             QStringLiteral("Single"));
+    QVERIFY(preparedData.value("outline").toBool());
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/character format readonly 中文.odt";
