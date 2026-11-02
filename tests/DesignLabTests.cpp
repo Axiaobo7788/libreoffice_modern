@@ -16872,10 +16872,18 @@ private slots:
     auto *lineSpacing = findItem("paragraphLineSpacing");
     auto *tabsViewport = findItem("paragraphFormatTabsViewport");
     auto *indentsTab = findItem("paragraphFormatTabIndentsSpacing");
+    auto *alignmentTab = findItem("paragraphFormatTabAlignment");
+    auto *alignLeft = findItem("paragraphAlignmentLeft");
+    auto *alignRight = findItem("paragraphAlignmentRight");
+    auto *alignCenter = findItem("paragraphAlignmentCenter");
+    auto *alignJustified = findItem("paragraphAlignmentJustified");
+    auto *alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
     auto *apply = findItem("paragraphIndentApply");
     auto *cancel = findItem("paragraphIndentCancel");
     QVERIFY(dialog && before && after && first && above && below &&
-            lineSpacing && tabsViewport && indentsTab && apply && cancel);
+            lineSpacing && tabsViewport && indentsTab && alignmentTab &&
+            alignLeft && alignRight && alignCenter && alignJustified &&
+            alignmentOptions && apply && cancel);
     QTRY_VERIFY(dialog->property("visible").toBool());
     QCOMPARE(indentsTab->property("text").toString(),
              QString("Indents && Spacing"));
@@ -16885,17 +16893,17 @@ private slots:
     QCOMPARE(accessible->text(QAccessible::Name),
              QString("Indents & Spacing"));
     const QStringList unavailableTabs{
-        "Alignment", "Text Flow", "Asian Typography", "Outline & List",
+        "Text Flow", "Asian Typography", "Outline & List",
         "Tabs", "Drop Caps", "Borders", "Area", "Transparency"};
     QQuickItem *lastTab = nullptr;
-    for (int index = 1; index <= unavailableTabs.size(); ++index) {
+    for (int index = 2; index <= unavailableTabs.size() + 1; ++index) {
       auto *tab = findItem("paragraphFormatTabUnavailable-" +
                            QString::number(index));
       QVERIFY(tab && !tab->isEnabled());
       auto *tabAccessible = QAccessible::queryAccessibleInterface(tab);
       QVERIFY(tabAccessible && tabAccessible->state().disabled);
       QCOMPARE(tabAccessible->text(QAccessible::Name),
-               unavailableTabs.at(index - 1));
+               unavailableTabs.at(index - 2));
       lastTab = tab;
     }
     QVERIFY(lastTab);
@@ -16917,6 +16925,41 @@ private slots:
     QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
     QTRY_VERIFY(before->hasActiveFocus());
     capture("classic-paragraph-indents-dialog");
+    QVERIFY(alignmentTab->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(alignmentTab);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Alignment"));
+    pressRenderedButton(alignmentTab);
+    QTRY_VERIFY(alignLeft->isVisible() && alignRight->isVisible() &&
+                alignCenter->isVisible() && alignJustified->isVisible());
+    QCOMPARE(alignmentOptions->property("text").toString(), QString("Options"));
+    QVERIFY(alignLeft->property("checked").toBool());
+    QCOMPARE(alignLeft->property("text").toString(), QString("Left/Top"));
+    QCOMPARE(alignRight->property("text").toString(), QString("Right/Bottom"));
+    QCOMPARE(alignCenter->property("text").toString(), QString("Center"));
+    QCOMPARE(alignJustified->property("text").toString(),
+             QString("Justified"));
+    alignLeft->forceActiveFocus();
+    QTRY_VERIFY(alignLeft->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(alignRight->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(alignRight);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Right/Bottom"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Paragraph alignment option"));
+    capture("classic-paragraph-alignment-dialog");
+    window->resize(800, 800);
+    QTRY_VERIFY(dialog->property("width").toReal() <= 768.5);
+    const auto applyRight = apply->mapToItem(
+        window->contentItem(), QPointF(apply->width(), 0)).x();
+    const auto cancelRight = cancel->mapToItem(
+        window->contentItem(), QPointF(cancel->width(), 0)).x();
+    QVERIFY(applyRight <= window->width() + 0.5 &&
+            cancelRight <= window->width() + 0.5);
+    capture("classic-paragraph-alignment-tablet");
+    window->resize(1440, 900);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
@@ -16935,6 +16978,14 @@ private slots:
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
+    alignmentTab = findItem("paragraphFormatTabAlignment");
+    alignLeft = findItem("paragraphAlignmentLeft");
+    alignRight = findItem("paragraphAlignmentRight");
+    alignCenter = findItem("paragraphAlignmentCenter");
+    alignJustified = findItem("paragraphAlignmentJustified");
+    alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
+    QVERIFY(alignmentTab && alignLeft && alignRight && alignCenter &&
+            alignJustified && alignmentOptions);
     QTRY_VERIFY(before->hasActiveFocus());
     const int current = before->property("value").toInt();
     const int minimum = before->property("from").toInt();
@@ -16960,6 +17011,10 @@ private slots:
     const int lineTarget = lineSpacing->property("currentIndex").toInt() == 3
         ? 0 : 3;
     lineSpacing->setProperty("currentIndex", lineTarget);
+    pressRenderedButton(alignmentTab);
+    QTRY_VERIFY(alignCenter->isVisible());
+    pressRenderedButton(alignCenter);
+    QVERIFY(alignCenter->property("checked").toBool());
     QVERIFY(apply->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(above);
     QVERIFY(accessible && !accessible->state().disabled);
@@ -16979,6 +17034,12 @@ private slots:
     QVERIFY(accessible);
     QTRY_COMPARE(accessible->text(QAccessible::Name),
                  QString::fromUtf8("段落上方间距"));
+    QTRY_COMPARE(alignmentOptions->property("text").toString(),
+                 QString::fromUtf8("选项"));
+    accessible = QAccessible::queryAccessibleInterface(alignCenter);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("段落对齐选项"));
     capture("classic-paragraph-indents-spacing-zh");
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(dialog->property("title").toString(), QString("Paragraph"));

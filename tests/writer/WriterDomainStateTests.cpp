@@ -705,6 +705,18 @@ private slots:
              QJsonObject{{"id", "comboLB_LINEDIST"}, {"type", "listbox"},
                          {"enabled", true}, {"entries", lineSpacings},
                          {"selectedEntries", QJsonArray{"0"}}},
+             QJsonObject{{"id", "radioBTN_LEFTALIGN"},
+                         {"type", "radiobutton"}, {"text", "~Left/Top"},
+                         {"enabled", true}, {"checked", true}},
+             QJsonObject{{"id", "radioBTN_RIGHTALIGN"},
+                         {"type", "radiobutton"}, {"text", "Righ~t/Bottom"},
+                         {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "radioBTN_CENTERALIGN"},
+                         {"type", "radiobutton"}, {"text", "~Center"},
+                         {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "radioBTN_JUSTIFYALIGN"},
+                         {"type", "radiobutton"}, {"text", "~Justified"},
+                         {"enabled", true}, {"checked", false}},
              QJsonObject{{"id", "tabcontrol"}, {"type", "tabcontrol"},
                          {"selected", 1}, {"tabs", tabs}}}}};
     QString error;
@@ -719,6 +731,10 @@ private slots:
     QCOMPARE(values.value("belowParagraph").toDouble(), 0.0);
     QCOMPARE(values.value("lineSpacing").toString(), QString("Single"));
     QCOMPARE(values.value("lineSpacingIndex").toInt(), 0);
+    QCOMPARE(values.value("alignmentLabels").toStringList(),
+             QStringList({"~Left/Top", "Righ~t/Bottom", "~Center",
+                          "~Justified"}));
+    QCOMPARE(values.value("alignmentIndex").toInt(), 0);
     QCOMPARE(values.value("tabLabels").toStringList(), tabLabels);
 
     auto target = values;
@@ -740,6 +756,25 @@ private slots:
     QCOMPARE(lineAction.value("id"), QJsonValue("comboLB_LINEDIST"));
     QCOMPARE(lineAction.value("type"), QJsonValue("combobox"));
     QCOMPARE(lineAction.value("data"), QJsonValue("3;Double"));
+
+    auto alignmentTarget = values;
+    alignmentTarget.insert("alignmentIndex", 2);
+    const auto alignmentActions =
+        paragraphIndentDialogActions(values, alignmentTarget);
+    QCOMPARE(alignmentActions.size(), 2);
+    const auto tabAction =
+        QJsonDocument::fromJson(alignmentActions.at(0)).object();
+    QCOMPARE(tabAction.value("id"), QJsonValue("tabcontrol"));
+    QCOMPARE(tabAction.value("type"), QJsonValue("tabcontrol"));
+    QCOMPARE(tabAction.value("cmd"), QJsonValue("selecttab"));
+    QCOMPARE(tabAction.value("data"), QJsonValue("1"));
+    const auto alignmentAction =
+        QJsonDocument::fromJson(alignmentActions.at(1)).object();
+    QCOMPARE(alignmentAction.value("id"),
+             QJsonValue("radioBTN_CENTERALIGN"));
+    QCOMPARE(alignmentAction.value("type"), QJsonValue("radiobutton"));
+    QCOMPARE(alignmentAction.value("cmd"), QJsonValue("change"));
+    QCOMPARE(alignmentAction.value("data"), QJsonValue("true"));
 
     auto invalidDialog = dialog;
     invalidDialog.insert("dialogid", "ForeignDialog");

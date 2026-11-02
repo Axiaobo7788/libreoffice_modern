@@ -11511,6 +11511,7 @@ private slots:
     const double initialAbove = initial.value("aboveParagraph").toDouble();
     const double initialBelow = initial.value("belowParagraph").toDouble();
     const int initialLineSpacing = initial.value("lineSpacingIndex").toInt();
+    const int initialAlignment = initial.value("alignmentIndex").toInt();
     const double targetBefore = initialBefore + 0.5 <=
             initial.value("beforeMax").toDouble()
         ? initialBefore + 0.5 : initialBefore - 0.5;
@@ -11523,6 +11524,7 @@ private slots:
         ? initialBelow + 0.12 : qMax(initial.value("belowMin").toDouble(),
                                     initialBelow - 0.12);
     const int targetLineSpacing = initialLineSpacing == 3 ? 0 : 3;
+    const int targetAlignment = initialAlignment == 2 ? 0 : 2;
 
     session->command(".uno:LeftRightParaMargin",
                      R"({"LRSpace.TextLeftMargin":{"type":"long","value":1270}})");
@@ -11531,7 +11533,7 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, session->documentEpoch(),
+        targetLineSpacing, targetAlignment, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket + 1));
     QVERIFY(!session->dirty());
 
@@ -11539,7 +11541,7 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, session->documentEpoch(),
+        targetLineSpacing, targetAlignment, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket));
     QVERIFY(!session->dirty());
     prepare();
@@ -11551,7 +11553,7 @@ private slots:
     QVERIFY(session->updateParagraphIndentsAndSpacing(
         targetBefore, preparedData.value("afterText").toDouble(),
         preparedData.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, epoch, generation, ticket));
+        targetLineSpacing, targetAlignment, epoch, generation, ticket));
     QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
             !session->paragraphIndentsAvailable());
     QSignalSpy blockedParagraphSave(session.get(),
@@ -11572,6 +11574,7 @@ private slots:
     QVERIFY(qAbs(applied.value("belowParagraph").toDouble() - targetBelow) <
             0.006);
     QCOMPARE(applied.value("lineSpacingIndex").toInt(), targetLineSpacing);
+    QCOMPARE(applied.value("alignmentIndex").toInt(), targetAlignment);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11589,6 +11592,7 @@ private slots:
                  initialBelow) < 0.006);
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              initialLineSpacing);
+    QCOMPARE(preparedData.value("alignmentIndex").toInt(), initialAlignment);
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
@@ -11602,6 +11606,7 @@ private slots:
                  targetBelow) < 0.006);
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
+    QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11614,7 +11619,8 @@ private slots:
          owned, QString::number(targetBefore, 'f', 4),
          QString::number(targetAbove, 'f', 4),
          QString::number(targetBelow, 'f', 4),
-         QString::number(targetLineSpacing)});
+         QString::number(targetLineSpacing),
+         QString::number(targetAlignment)});
     QVERIFY2(odfOracle.waitForFinished(10000),
              qPrintable(odfOracle.errorString()));
     QVERIFY2(odfOracle.exitStatus() == QProcess::NormalExit &&
@@ -11632,6 +11638,7 @@ private slots:
                  targetBelow) < 0.006);
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
+    QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/paragraph indents readonly 中文.odt";

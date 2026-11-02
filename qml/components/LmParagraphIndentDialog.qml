@@ -15,6 +15,7 @@ LmDialog {
     property double preparationTicket: 0
     property bool waiting: false
     property var data: ({})
+    property int alignmentIndex: -1
     property string problem: ""
     title: qsTr("Paragraph")
     focus: true
@@ -52,6 +53,7 @@ LmDialog {
         belowParagraph.value = Math.round(values.belowParagraph * 100)
         lineSpacing.model = values.lineSpacings
         lineSpacing.currentIndex = values.lineSpacingIndex
+        alignmentIndex = values.alignmentIndex
         pageTabs.currentIndex = 0
     }
     function valuesChanged() {
@@ -60,7 +62,8 @@ LmDialog {
                 firstLine.value !== Math.round(data.firstLine * 100) ||
                 aboveParagraph.value !== Math.round(data.aboveParagraph * 100) ||
                 belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
-                lineSpacing.currentIndex !== data.lineSpacingIndex
+                lineSpacing.currentIndex !== data.lineSpacingIndex ||
+                alignmentIndex !== data.alignmentIndex
     }
     function submit() {
         if (!applyButton.enabled) return
@@ -72,6 +75,7 @@ LmDialog {
                     aboveParagraph.value / 100.0,
                     belowParagraph.value / 100.0,
                     lineSpacing.currentIndex,
+                    alignmentIndex,
                     requestEpoch, requestContextGeneration,
                     preparationTicket)
         if (!waiting) problem = session.paragraphIndentsError
@@ -84,6 +88,7 @@ LmDialog {
         waiting = false
         preparationTicket = 0
         data = ({})
+        alignmentIndex = -1
         lineSpacing.model = []
         pageTabs.currentIndex = 0
         problem = ""
@@ -184,13 +189,15 @@ LmDialog {
                         required property string modelData
                         objectName: index === 0 ?
                                         "paragraphFormatTabIndentsSpacing" :
+                                    index === 1 ?
+                                        "paragraphFormatTabAlignment" :
                                         "paragraphFormatTabUnavailable-" + index
                         width: implicitWidth
                         // AbstractButton treats '&' as a mnemonic marker.
                         // Preserve the native LibreOffice label for semantics
                         // while escaping it only for the rendered button text.
                         text: modelData.replace(/&/g, "&&")
-                        enabled: index === 0 && !dialog.waiting
+                        enabled: index <= 1 && !dialog.waiting
                         Accessible.name: modelData
                     }
                 }
@@ -198,6 +205,7 @@ LmDialog {
         }
         GridLayout {
             Layout.fillWidth: true
+            visible: pageTabs.currentIndex === 0
             columns: 2
             columnSpacing: LmTheme.pageMargin
             rowSpacing: LmTheme.spacing
@@ -305,6 +313,46 @@ LmDialog {
                 }
             }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: pageTabs.currentIndex === 1
+            spacing: LmTheme.spacing
+
+            Label {
+                objectName: "paragraphAlignmentOptionsLabel"
+                text: qsTr("Options")
+                font.bold: true
+            }
+            ButtonGroup { id: alignmentGroup }
+            Repeater {
+                id: alignmentRepeater
+                model: dialog.data.alignmentLabels || []
+                RadioButton {
+                    required property int index
+                    required property string modelData
+                    readonly property string renderedLabel:
+                        modelData.replace(/~/g, "").replace(/&/g, "&&")
+                    objectName: ["paragraphAlignmentLeft",
+                                 "paragraphAlignmentRight",
+                                 "paragraphAlignmentCenter",
+                                 "paragraphAlignmentJustified"][index]
+                    text: renderedLabel
+                    checked: dialog.alignmentIndex === index
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    focusPolicy: Qt.StrongFocus
+                    ButtonGroup.group: alignmentGroup
+                    Accessible.name: modelData.replace(/~/g, "").replace(/&/g, "")
+                    Accessible.description: qsTr("Paragraph alignment option")
+                    KeyNavigation.tab: index < 3
+                                       ? alignmentRepeater.itemAt(index + 1)
+                                       : applyButton
+                    KeyNavigation.backtab: index > 0
+                                           ? alignmentRepeater.itemAt(index - 1)
+                                           : cancelButton
+                    onClicked: dialog.alignmentIndex = index
+                }
+            }
+        }
         Text {
             Layout.fillWidth: true
             visible: dialog.problem !== ""
@@ -330,7 +378,7 @@ LmDialog {
                 KeyNavigation.tab: cancelButton
                 KeyNavigation.backtab: lineSpacing
                 Accessible.name: qsTr("Apply paragraph formatting")
-                Accessible.description: qsTr("Apply these paragraph indents and spacing values")
+                Accessible.description: qsTr("Apply these paragraph formatting values")
                 onClicked: dialog.submit()
             }
             LmButton {

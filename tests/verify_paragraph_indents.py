@@ -22,14 +22,16 @@ def inches(value: str) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) != 6:
+    if len(sys.argv) != 7:
         raise SystemExit(
-            "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW LINE_INDEX")
-    document, left_text, above_text, below_text, line_index_text = sys.argv[1:]
+            "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW LINE_INDEX ALIGNMENT_INDEX")
+    (document, left_text, above_text, below_text, line_index_text,
+     alignment_index_text) = sys.argv[1:]
     expected_left = float(left_text)
     expected_above = float(above_text)
     expected_below = float(below_text)
     line_index = int(line_index_text)
+    alignment_index = int(alignment_index_text)
     with zipfile.ZipFile(document) as archive:
         root = ET.fromstring(archive.read("content.xml"))
 
@@ -72,10 +74,16 @@ def main() -> None:
         raise AssertionError(
             f"saved line height is {actual_line_height!r}, "
             f"expected {expected_line_height!r}")
+    expected_alignment = ("start", "end", "center", "justify")[alignment_index]
+    actual_alignment = properties.get(f"{{{NS['fo']}}}text-align", "start")
+    if actual_alignment != expected_alignment:
+        raise AssertionError(
+            f"saved alignment is {actual_alignment!r}, "
+            f"expected {expected_alignment!r}")
     print(
         "PASS: saved Alpha paragraph has "
         f"left={actual_left}in top={actual_above}in bottom={actual_below}in "
-        f"line-height={actual_line_height}")
+        f"line-height={actual_line_height} alignment={actual_alignment}")
 
 
 if __name__ == "__main__":

@@ -150,6 +150,31 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   result.insert("lineSpacings", lineSpacings);
   result.insert("lineSpacingIndex", lineSpacingIndex);
 
+  static const QStringList alignmentIds{
+      "radioBTN_LEFTALIGN", "radioBTN_RIGHTALIGN",
+      "radioBTN_CENTERALIGN", "radioBTN_JUSTIFYALIGN"};
+  QStringList alignmentLabels;
+  int alignmentIndex = -1;
+  for (int index = 0; index < alignmentIds.size(); ++index) {
+    const auto control = findControl(dialog, alignmentIds.at(index));
+    const auto label = control.value("text").toString();
+    if (control.value("type") != "radiobutton" ||
+        control.value("enabled") != true || !safeText(label) ||
+        !control.value("checked").isBool())
+      return fail(QStringLiteral("LibreOffice omitted Paragraph alignment control %1")
+                      .arg(alignmentIds.at(index)));
+    alignmentLabels.append(label);
+    if (control.value("checked").toBool()) {
+      if (alignmentIndex >= 0)
+        return fail("LibreOffice returned multiple Paragraph alignments");
+      alignmentIndex = index;
+    }
+  }
+  if (alignmentIndex < 0)
+    return fail("LibreOffice did not return a current Paragraph alignment");
+  result.insert("alignmentLabels", alignmentLabels);
+  result.insert("alignmentIndex", alignmentIndex);
+
   const auto tabs = findControl(dialog, "tabcontrol");
   const auto tabValues = tabs.value("tabs").toArray();
   static const QStringList expectedTabs{
@@ -180,8 +205,9 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 20 || data.value("unit") != QStringLiteral("in") ||
+  if (data.size() != 22 || data.value("unit") != QStringLiteral("in") ||
       !listValid(data.value("lineSpacings").toStringList(), 8) ||
+      !listValid(data.value("alignmentLabels").toStringList(), 4) ||
       !listValid(data.value("tabLabels").toStringList(), 10))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
@@ -210,6 +236,10 @@ bool paragraphIndentDataValid(const QVariantMap &data) {
       lineSpacingIndex >= lineSpacings.size() ||
       data.value("lineSpacing").toString() != lineSpacings.at(lineSpacingIndex))
     return false;
+  bool alignmentOk = false;
+  const int alignmentIndex = data.value("alignmentIndex").toInt(&alignmentOk);
+  if (!alignmentOk || alignmentIndex < 0 || alignmentIndex >= 4)
+    return false;
   return true;
 }
 
@@ -219,8 +249,8 @@ bool paragraphIndentCataloguesEqual(const QVariantMap &left,
     return false;
   for (const auto key : {"beforeMin", "beforeMax", "afterMin", "afterMax",
                          "firstMin", "firstMax", "aboveMin", "aboveMax",
-                         "belowMin", "belowMax", "lineSpacings", "tabLabels",
-                         "unit"})
+                         "belowMin", "belowMax", "lineSpacings",
+                         "alignmentLabels", "tabLabels", "unit"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
       return false;
@@ -235,7 +265,8 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
                          "aboveParagraph", "belowParagraph"})
     if (qAbs(left.value(key).toDouble() - right.value(key).toDouble()) > 0.005)
       return false;
-  return left.value("lineSpacingIndex") == right.value("lineSpacingIndex");
+  return left.value("lineSpacingIndex") == right.value("lineSpacingIndex") &&
+      left.value("alignmentIndex") == right.value("alignmentIndex");
 }
 
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
@@ -267,6 +298,17 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                          QStringLiteral("%1;%2")
                              .arg(index)
                              .arg(target.value("lineSpacing").toString())));
+  }
+  if (expected.value("alignmentIndex") != target.value("alignmentIndex")) {
+    static const QStringList alignmentIds{
+        "radioBTN_LEFTALIGN", "radioBTN_RIGHTALIGN",
+        "radioBTN_CENTERALIGN", "radioBTN_JUSTIFYALIGN"};
+    const int index = target.value("alignmentIndex").toInt();
+    if (index < 0 || index >= alignmentIds.size())
+      return {};
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "1"));
+    result.append(action(alignmentIds.at(index), "radiobutton", "change",
+                         "true"));
   }
   return result;
 }
