@@ -192,6 +192,14 @@ logical pixels, compared with the scale-normalized reference `131.2`; page width
 status bar visible without clipping. This is a bounded allocation result, not cross-toolkit pixel
 parity or complete ruler/Sidebar fidelity.
 
+Source `344998e` supersedes only the fixed-width part of the historical rail implementation.
+Writer 25.8.3.2 `sfx2/source/sidebar/TabBar.cxx` derives the TabBar default width from the vertical
+toolbar preferred size, while `sfx2/uiconfig/ui/tabbarcontents.ui` gives the enclosing box a two-pixel
+border. The Qt rail now retains its existing density-specific button targets and allocates
+`buttonSize + 4`: 38 px Compact, 44 px Standard and 56 px Touch. This is a source-backed structural
+rule, not a claim that GTK/VCL and Qt raw pixels are interchangeable. The 260 px expanded deck,
+document zoom, command state and deck order remain unchanged.
+
 The comparison tool now fails closed unless sanitized provenance supplies an explicit positive
 `captureScale` for both images. Its manifest retains raw captured geometry and separately reports
 scale-normalized logical geometry, viewport, and page-center offset. Historical bundle hashes and

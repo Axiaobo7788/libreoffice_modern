@@ -471,6 +471,22 @@ Reviewer/Human 视觉验收仍 **PARTIAL / REVIEW_PENDING**。horizontal ruler �
 future capability 证据。下一 READY 按可见 toolbar overflow 差距排序，不以 rail、水平标尺或 callback
 局部 PASS 扩大成完整 Sidebar、Rulers 或 Classic 完成。
 
+### Content-sized collapsed Sidebar rail successor（2026-11-02）
+
+source `344998e3eb2d253e97937ec776d69617d832850d` 修正上述历史实现中没有官方根据的
+60 logical px 固定宽度。Writer 25.8.3.2 `TabBar.cxx` 使用垂直 toolbar preferred size，
+`tabbarcontents.ui` 又在内层箱子上定义 2 px border。Qt rail 因此保留已有 Compact / Standard /
+Touch 按钮尺寸，只把列宽收敛为 `buttonSize + 4`，即 38 / 44 / 56 logical px。该后继
+不依赖旧固定 60 px 几何，也没有因 toolkit 原始像素差异而放大按钮目标。
+
+exact DPR1 / DPR2 相关矩阵各 **6/6 PASS**：包含 collapsed/expanded、Styles/Comments/Properties、
+1024 desktop boundary、View > Sidebar mouse/keyboard/check/focus 和 View status/ruler 邻接路径。
+Shared Core Smoke **11/11 PASS**，app/QML cache build 与 privacy guard PASS。中间 44 px Compact 方案
+因缺少足够 logical-scale 证据被放弃；菜单虚拟化、过早 scene coordinate 和 responsive 状态失败
+保留在 ignored evidence。该 PASS 只闭合 rail allocation，完整 deck 功能、官方 `View > Sidebar`
+的全部 show/hide 语义、跨 toolkit pixel parity 及 Human/Reviewer 验收继续 **PARTIAL /
+REVIEW_PENDING**。
+
 ### Official View > Styles entry bounded v1（2026-10-26）
 
 source `9e555611e9b1d12a7c50158feaf8b0d622fdc0c9` 把官方 25.8.3.2

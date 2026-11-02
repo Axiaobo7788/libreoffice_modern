@@ -1,7 +1,7 @@
 # 当前产品仪表盘
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件只保存当前恢复所需的事实和指针；历史法证材料位于
-Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-10-30**。
+Git 历史、领域文档和 ignored `.local/`，不在这里重复展开。状态日期：**2026-11-02**。
 
 当前执行边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`；批量 `HOST GUI/FCITX TEST EXECUTION: FROZEN`；
 测试自有的 private KWin/Wayland `GUI VALIDATION: AUTHORIZED`；`HOST ZERO-INTERFERENCE: NOT VERIFIED`。
@@ -25,9 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — 官方 Insert Table 对话框结构
+## 最新产品 checkpoint — Classic content-sized Sidebar rail
 
-最新验证应用 source：`e724c538cc1a3f8025f57a3553ce25accc6557eb`；最新精确测试 source：
+最新验证应用 source：`344998e3eb2d253e97937ec776d69617d832850d`；最新精确测试 source：
+`344998e3eb2d253e97937ec776d69617d832850d`。Writer 25.8.3.2
+`sfx2/source/sidebar/TabBar.cxx` 从垂直 toolbar preferred size 得到 TabBar 默认宽度；
+`sfx2/uiconfig/ui/tabbarcontents.ui` 又在内层箱子两侧各保留 2 px border。production 因此不再
+硬编码 60 logical px，而是保留原有密度按钮目标并以 `buttonSize + 4` 分配 rail：Compact
+38、Standard 44、Touch 56 logical px。这一修正只回收无证据的水平空白；不改 Colibre 图标、
+deck 顺序、按钮尺寸、expanded panel 260 px、文档 zoom、Registry 或 Writer 语义。
+
+exact DPR1 / DPR2 相关矩阵各 **6/6 PASS**，同时覆盖 collapsed/expanded 几何、1024 px Classic
+desktop boundary、View > Sidebar mouse/keyboard/check/focus、View status/ruler 邻接工作流；实图无裁剪。
+Shared Core Smoke **11/11 PASS**，app/QML cache build、privacy 和 `diff --check` 均 PASS。ignored
+checkpoint 为 `.local/classic-sidebar-width/checkpoint-344998e/verification.json`。首次邻接运行保留了
+virtualized menu lookup、stale scene coordinate 命中 File 以及 800→1280 responsive state 过早读取的负证据；
+最终测试通过真实 View 按钮键盘激活、菜单数据 identity 定位与严格布局等待闭合，
+未删除或放宽产品断言。所有 GUI 运行由 harness 拥有 bus/XDG/HOME/profile；Smoke 额外拥有
+private KWin，均未启动/观察 Fcitx。host zero-interference 仍 **NOT VERIFIED**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一 GUI-first READY 先有界核实官方 `View > Sidebar` 在 collapsed rail 可见时的真实 show/hide
+语义，因为当前 Qt 入口只展开/折叠 deck 而 rail 始终可见。只有当 25.8.3.2 实际界面与源码
+同时支持该差异时才修正；若否则返回正式 Classic 可见产品面重新排序。完整 Sidebar/
+Classic 与 Human/固定 Reviewer 视觉验收仍为 **PARTIAL / REVIEW_PENDING**。
+
+最新验证记录：`.local/classic-sidebar-width/checkpoint-344998e/verification.json`。
+
+## 上一产品 checkpoint — 官方 Insert Table 对话框结构
+
+上一验证应用 source：`e724c538cc1a3f8025f57a3553ce25accc6557eb`；上一精确测试 source：
 `e724c538cc1a3f8025f57a3553ce25accc6557eb`。private-KWin
 holistic production journey `20261030-165059-73e660bc53` 从启动连续完成 New、英文输入、选区、
 字体/字号、Bold、Undo/Redo、Center、Edit/Insert/Table 菜单、2×2 表格输入、Save 与 Close；未观察到
@@ -45,7 +72,7 @@ dirty、save/reopen、readonly、stale epoch 与 ODF oracle；15 captures，`qml
 位于 `.local/classic-insert-table-official-dialog/exact-e724c53/` 与 `core-smoke-e724c53/`。所有运行使用
 test-owned bus/XDG/HOME/profile；offscreen targeted 不启动 compositor/Fcitx，smoke 使用 private KWin 且
 不启动/观察 Fcitx。native Fcitx **NOT RUN / HUMAN-GATED**，host zero-interference 继续 **NOT VERIFIED**。
-最新验证记录：`.local/classic-insert-table-official-dialog/checkpoint-e724c53/verification.json`。
+上一验证记录：`.local/classic-insert-table-official-dialog/checkpoint-e724c53/verification.json`。
 
 同一 black-box journey 的 Close 后 Open 因 external KDE dialog 的私有 AT-SPI button identity 未能可靠匹配
 而停止；历史 Open PASS 不冒充本轮 PASS。该 driver 边界与产品 Open 能力分开记录。完整 Name/options、
