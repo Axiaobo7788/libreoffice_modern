@@ -51,7 +51,7 @@ Paragraph 与 Zoom 已形成一个有意义的 Classic Product Batch；固定 Re
 
 ## 上一产品 checkpoint — Paragraph Text Flow Breaks bounded v1
 
-最新验证应用 source：`82be6adf141c60ca46ab110da71817e855bcb5ee`；最新精确测试 source 同一提交。最新验证记录：
+上一验证应用 source：`82be6adf141c60ca46ab110da71817e855bcb5ee`；上一精确测试 source 同一提交。上一验证记录：
 `.local/paragraph-breaks-feature/exact-82be6ad/verification.json`。原官方 Format > Paragraph… 入口继续走
 typed `writer.paragraphDialog`。固定 Writer 25.8.3.2 native `ParagraphPropertiesDialog` 的 Text Flow 页现在从
 `checkInsert`、`comboBreakType`、`comboBreakPosition` 读取真实 Insert、Page/Column、Before/After 状态、官方
