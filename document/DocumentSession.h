@@ -1307,7 +1307,8 @@ public:
   Q_INVOKABLE bool updateParagraphIndentsAndSpacing(
       double beforeText, double afterText, double firstLine,
       double aboveParagraph, double belowParagraph, int lineSpacingIndex,
-      int alignmentIndex,
+      int alignmentIndex, bool allowSplitParagraph,
+      bool keepWithNextParagraph, bool orphanControl, bool widowControl,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
       quint64 expectedPreparationTicket);
   bool paragraphIndentsAvailable() const;

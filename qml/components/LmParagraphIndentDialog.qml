@@ -16,6 +16,10 @@ LmDialog {
     property bool waiting: false
     property var data: ({})
     property int alignmentIndex: -1
+    property bool allowSplitParagraph: false
+    property bool keepWithNextParagraph: false
+    property bool orphanControl: false
+    property bool widowControl: false
     property string problem: ""
     title: qsTr("Paragraph")
     focus: true
@@ -54,6 +58,10 @@ LmDialog {
         lineSpacing.model = values.lineSpacings
         lineSpacing.currentIndex = values.lineSpacingIndex
         alignmentIndex = values.alignmentIndex
+        allowSplitParagraph = values.allowSplitParagraph
+        keepWithNextParagraph = values.keepWithNextParagraph
+        orphanControl = values.orphanControl
+        widowControl = values.widowControl
         pageTabs.currentIndex = 0
     }
     function valuesChanged() {
@@ -63,7 +71,11 @@ LmDialog {
                 aboveParagraph.value !== Math.round(data.aboveParagraph * 100) ||
                 belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
                 lineSpacing.currentIndex !== data.lineSpacingIndex ||
-                alignmentIndex !== data.alignmentIndex
+                alignmentIndex !== data.alignmentIndex ||
+                allowSplitParagraph !== data.allowSplitParagraph ||
+                keepWithNextParagraph !== data.keepWithNextParagraph ||
+                orphanControl !== data.orphanControl ||
+                widowControl !== data.widowControl
     }
     function submit() {
         if (!applyButton.enabled) return
@@ -76,6 +88,10 @@ LmDialog {
                     belowParagraph.value / 100.0,
                     lineSpacing.currentIndex,
                     alignmentIndex,
+                    allowSplitParagraph,
+                    keepWithNextParagraph,
+                    orphanControl,
+                    widowControl,
                     requestEpoch, requestContextGeneration,
                     preparationTicket)
         if (!waiting) problem = session.paragraphIndentsError
@@ -89,6 +105,10 @@ LmDialog {
         preparationTicket = 0
         data = ({})
         alignmentIndex = -1
+        allowSplitParagraph = false
+        keepWithNextParagraph = false
+        orphanControl = false
+        widowControl = false
         lineSpacing.model = []
         pageTabs.currentIndex = 0
         problem = ""
@@ -191,13 +211,15 @@ LmDialog {
                                         "paragraphFormatTabIndentsSpacing" :
                                     index === 1 ?
                                         "paragraphFormatTabAlignment" :
+                                    index === 2 ?
+                                        "paragraphFormatTabTextFlow" :
                                         "paragraphFormatTabUnavailable-" + index
                         width: implicitWidth
                         // AbstractButton treats '&' as a mnemonic marker.
                         // Preserve the native LibreOffice label for semantics
                         // while escaping it only for the rendered button text.
                         text: modelData.replace(/&/g, "&&")
-                        enabled: index <= 1 && !dialog.waiting
+                        enabled: index <= 2 && !dialog.waiting
                         Accessible.name: modelData
                     }
                 }
@@ -353,6 +375,82 @@ LmDialog {
                 }
             }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: pageTabs.currentIndex === 2
+            spacing: LmTheme.spacing
+
+            Label {
+                objectName: "paragraphTextFlowOptionsLabel"
+                text: (dialog.data.textFlowSectionLabel || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                font.bold: true
+                Accessible.name: (dialog.data.textFlowSectionLabel || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+            }
+            CheckBox {
+                id: textFlowAllowSplit
+                objectName: "paragraphTextFlowAllowSplit"
+                text: ((dialog.data.textFlowLabels || [])[0] || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.allowSplitParagraph
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: ((dialog.data.textFlowLabels || [])[0] || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: textFlowKeepNext
+                KeyNavigation.backtab: cancelButton
+                onClicked: dialog.allowSplitParagraph = checked
+            }
+            CheckBox {
+                id: textFlowKeepNext
+                objectName: "paragraphTextFlowKeepNext"
+                text: ((dialog.data.textFlowLabels || [])[1] || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.keepWithNextParagraph
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: ((dialog.data.textFlowLabels || [])[1] || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: textFlowOrphan
+                KeyNavigation.backtab: textFlowAllowSplit
+                onClicked: dialog.keepWithNextParagraph = checked
+            }
+            CheckBox {
+                id: textFlowOrphan
+                objectName: "paragraphTextFlowOrphan"
+                text: ((dialog.data.textFlowLabels || [])[2] || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.orphanControl
+                enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                         dialog.allowSplitParagraph
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: ((dialog.data.textFlowLabels || [])[2] || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: textFlowWidow
+                KeyNavigation.backtab: textFlowKeepNext
+                onClicked: dialog.orphanControl = checked
+            }
+            CheckBox {
+                id: textFlowWidow
+                objectName: "paragraphTextFlowWidow"
+                text: ((dialog.data.textFlowLabels || [])[3] || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.widowControl
+                enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                         dialog.allowSplitParagraph
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: ((dialog.data.textFlowLabels || [])[3] || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: applyButton
+                KeyNavigation.backtab: textFlowOrphan
+                onClicked: dialog.widowControl = checked
+            }
+        }
         Text {
             Layout.fillWidth: true
             visible: dialog.problem !== ""
@@ -376,7 +474,10 @@ LmDialog {
                              dialog.session.textContextGeneration &&
                          dialog.session.paragraphIndentsAvailable
                 KeyNavigation.tab: cancelButton
-                KeyNavigation.backtab: lineSpacing
+                KeyNavigation.backtab: pageTabs.currentIndex === 1
+                                       ? alignmentRepeater.itemAt(3)
+                                       : pageTabs.currentIndex === 2
+                                         ? textFlowWidow : lineSpacing
                 Accessible.name: qsTr("Apply paragraph formatting")
                 Accessible.description: qsTr("Apply these paragraph formatting values")
                 onClicked: dialog.submit()
@@ -386,7 +487,10 @@ LmDialog {
                 objectName: "paragraphIndentCancel"
                 text: qsTr("Cancel")
                 enabled: !dialog.waiting
-                KeyNavigation.tab: beforeText
+                KeyNavigation.tab: pageTabs.currentIndex === 1
+                                   ? alignmentRepeater.itemAt(0)
+                                   : pageTabs.currentIndex === 2
+                                     ? textFlowAllowSplit : beforeText
                 KeyNavigation.backtab: applyButton
                 Accessible.name: text
                 onClicked: dialog.close()

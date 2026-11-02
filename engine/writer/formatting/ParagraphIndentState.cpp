@@ -175,6 +175,32 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   result.insert("alignmentLabels", alignmentLabels);
   result.insert("alignmentIndex", alignmentIndex);
 
+  static const QStringList textFlowIds{
+      "checkSplitPara", "checkKeepPara", "checkOrphan", "checkWidow"};
+  static const QStringList textFlowKeys{
+      "allowSplitParagraph", "keepWithNextParagraph", "orphanControl",
+      "widowControl"};
+  QStringList textFlowLabels;
+  for (int index = 0; index < textFlowIds.size(); ++index) {
+    const auto control = findControl(dialog, textFlowIds.at(index));
+    const auto label = control.value("text").toString();
+    if (control.value("type") != "checkbox" ||
+        !control.value("enabled").isBool() || !safeText(label) ||
+        !control.value("checked").isBool())
+      return fail(QStringLiteral("LibreOffice omitted Paragraph Text Flow control %1")
+                      .arg(textFlowIds.at(index)));
+    textFlowLabels.append(label);
+    result.insert(textFlowKeys.at(index), control.value("checked").toBool());
+  }
+  const auto textFlowSection = findControl(dialog, "labelOptions");
+  const auto textFlowSectionLabel = textFlowSection.value("text").toString();
+  if (textFlowSection.value("type") != "fixedtext" ||
+      textFlowSection.value("enabled") != true ||
+      !safeText(textFlowSectionLabel))
+    return fail("LibreOffice omitted the Paragraph Text Flow section label");
+  result.insert("textFlowLabels", textFlowLabels);
+  result.insert("textFlowSectionLabel", textFlowSectionLabel);
+
   const auto tabs = findControl(dialog, "tabcontrol");
   const auto tabValues = tabs.value("tabs").toArray();
   static const QStringList expectedTabs{
@@ -205,9 +231,11 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 22 || data.value("unit") != QStringLiteral("in") ||
+  if (data.size() != 28 || data.value("unit") != QStringLiteral("in") ||
       !listValid(data.value("lineSpacings").toStringList(), 8) ||
       !listValid(data.value("alignmentLabels").toStringList(), 4) ||
+      !listValid(data.value("textFlowLabels").toStringList(), 4) ||
+      !safeText(data.value("textFlowSectionLabel").toString()) ||
       !listValid(data.value("tabLabels").toStringList(), 10))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
@@ -240,6 +268,10 @@ bool paragraphIndentDataValid(const QVariantMap &data) {
   const int alignmentIndex = data.value("alignmentIndex").toInt(&alignmentOk);
   if (!alignmentOk || alignmentIndex < 0 || alignmentIndex >= 4)
     return false;
+  for (const auto key : {"allowSplitParagraph", "keepWithNextParagraph",
+                         "orphanControl", "widowControl"})
+    if (data.value(QString::fromLatin1(key)).metaType().id() != QMetaType::Bool)
+      return false;
   return true;
 }
 
@@ -250,7 +282,8 @@ bool paragraphIndentCataloguesEqual(const QVariantMap &left,
   for (const auto key : {"beforeMin", "beforeMax", "afterMin", "afterMax",
                          "firstMin", "firstMax", "aboveMin", "aboveMax",
                          "belowMin", "belowMax", "lineSpacings",
-                         "alignmentLabels", "tabLabels", "unit"})
+                         "alignmentLabels", "textFlowLabels",
+                         "textFlowSectionLabel", "tabLabels", "unit"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
       return false;
@@ -266,7 +299,12 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
     if (qAbs(left.value(key).toDouble() - right.value(key).toDouble()) > 0.005)
       return false;
   return left.value("lineSpacingIndex") == right.value("lineSpacingIndex") &&
-      left.value("alignmentIndex") == right.value("alignmentIndex");
+      left.value("alignmentIndex") == right.value("alignmentIndex") &&
+      left.value("allowSplitParagraph") == right.value("allowSplitParagraph") &&
+      left.value("keepWithNextParagraph") ==
+          right.value("keepWithNextParagraph") &&
+      left.value("orphanControl") == right.value("orphanControl") &&
+      left.value("widowControl") == right.value("widowControl");
 }
 
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
@@ -309,6 +347,35 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
     result.append(action("tabcontrol", "tabcontrol", "selecttab", "1"));
     result.append(action(alignmentIds.at(index), "radiobutton", "change",
                          "true"));
+  }
+  const bool allowSplitChanged =
+      expected.value("allowSplitParagraph") !=
+      target.value("allowSplitParagraph");
+  const auto appendTextFlow = [&](const char *id, const char *key) {
+    if (expected.value(QString::fromLatin1(key)) ==
+        target.value(QString::fromLatin1(key)))
+      return;
+    result.append(action(QString::fromLatin1(id), "checkbox", "change",
+                         target.value(QString::fromLatin1(key)).toBool()
+                             ? "true" : "false"));
+  };
+  const bool textFlowChanged = allowSplitChanged ||
+      expected.value("keepWithNextParagraph") !=
+          target.value("keepWithNextParagraph") ||
+      expected.value("orphanControl") != target.value("orphanControl") ||
+      expected.value("widowControl") != target.value("widowControl");
+  if (textFlowChanged) {
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "2"));
+    // LibreOffice disables orphan/widow controls while paragraph splitting is
+    // off. Enable splitting before editing them, or disable it only after all
+    // dependent changes have been applied.
+    if (allowSplitChanged && target.value("allowSplitParagraph").toBool())
+      appendTextFlow("checkSplitPara", "allowSplitParagraph");
+    appendTextFlow("checkKeepPara", "keepWithNextParagraph");
+    appendTextFlow("checkOrphan", "orphanControl");
+    appendTextFlow("checkWidow", "widowControl");
+    if (allowSplitChanged && !target.value("allowSplitParagraph").toBool())
+      appendTextFlow("checkSplitPara", "allowSplitParagraph");
   }
   return result;
 }

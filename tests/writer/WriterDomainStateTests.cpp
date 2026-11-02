@@ -717,6 +717,20 @@ private slots:
              QJsonObject{{"id", "radioBTN_JUSTIFYALIGN"},
                          {"type", "radiobutton"}, {"text", "~Justified"},
                          {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "labelOptions"}, {"type", "fixedtext"},
+                         {"text", "Split Options"}, {"enabled", true}},
+             QJsonObject{{"id", "checkSplitPara"}, {"type", "checkbox"},
+                         {"text", "~Allow to split paragraph"},
+                         {"enabled", true}, {"checked", true}},
+             QJsonObject{{"id", "checkKeepPara"}, {"type", "checkbox"},
+                         {"text", "~Keep with next paragraph"},
+                         {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "checkOrphan"}, {"type", "checkbox"},
+                         {"text", "No split at ~beginning of paragraph"},
+                         {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "checkWidow"}, {"type", "checkbox"},
+                         {"text", "No split at ~end of paragraph"},
+                         {"enabled", true}, {"checked", false}},
              QJsonObject{{"id", "tabcontrol"}, {"type", "tabcontrol"},
                          {"selected", 1}, {"tabs", tabs}}}}};
     QString error;
@@ -735,6 +749,17 @@ private slots:
              QStringList({"~Left/Top", "Righ~t/Bottom", "~Center",
                           "~Justified"}));
     QCOMPARE(values.value("alignmentIndex").toInt(), 0);
+    QCOMPARE(values.value("textFlowSectionLabel").toString(),
+             QString("Split Options"));
+    QCOMPARE(values.value("textFlowLabels").toStringList(),
+             QStringList({"~Allow to split paragraph",
+                          "~Keep with next paragraph",
+                          "No split at ~beginning of paragraph",
+                          "No split at ~end of paragraph"}));
+    QVERIFY(values.value("allowSplitParagraph").toBool());
+    QVERIFY(!values.value("keepWithNextParagraph").toBool());
+    QVERIFY(!values.value("orphanControl").toBool());
+    QVERIFY(!values.value("widowControl").toBool());
     QCOMPARE(values.value("tabLabels").toStringList(), tabLabels);
 
     auto target = values;
@@ -775,6 +800,60 @@ private slots:
     QCOMPARE(alignmentAction.value("type"), QJsonValue("radiobutton"));
     QCOMPARE(alignmentAction.value("cmd"), QJsonValue("change"));
     QCOMPARE(alignmentAction.value("data"), QJsonValue("true"));
+
+    auto textFlowTarget = values;
+    textFlowTarget.insert("allowSplitParagraph", false);
+    textFlowTarget.insert("keepWithNextParagraph", true);
+    textFlowTarget.insert("orphanControl", true);
+    textFlowTarget.insert("widowControl", true);
+    const auto textFlowActions =
+        paragraphIndentDialogActions(values, textFlowTarget);
+    QCOMPARE(textFlowActions.size(), 5);
+    const auto textFlowTabAction =
+        QJsonDocument::fromJson(textFlowActions.at(0)).object();
+    QCOMPARE(textFlowTabAction.value("id"), QJsonValue("tabcontrol"));
+    QCOMPARE(textFlowTabAction.value("type"), QJsonValue("tabcontrol"));
+    QCOMPARE(textFlowTabAction.value("cmd"), QJsonValue("selecttab"));
+    QCOMPARE(textFlowTabAction.value("data"), QJsonValue("2"));
+    const QStringList textFlowIds{
+        "checkKeepPara", "checkOrphan", "checkWidow", "checkSplitPara"};
+    const QStringList textFlowValues{"true", "true", "true", "false"};
+    for (int index = 0; index < textFlowIds.size(); ++index) {
+      const auto textFlowAction =
+          QJsonDocument::fromJson(textFlowActions.at(index + 1)).object();
+      QCOMPARE(textFlowAction.value("id"),
+               QJsonValue(textFlowIds.at(index)));
+      QCOMPARE(textFlowAction.value("type"), QJsonValue("checkbox"));
+      QCOMPARE(textFlowAction.value("cmd"), QJsonValue("change"));
+      QCOMPARE(textFlowAction.value("data"),
+               QJsonValue(textFlowValues.at(index)));
+    }
+
+    auto disabledDependents = dialog;
+    // Native readback keeps the dependent checkboxes and their checked state,
+    // but marks them disabled after paragraph splitting is turned off.
+    const auto disableControl = [&](QJsonValue value,
+                                    const auto &self) -> QJsonValue {
+      if (value.isObject()) {
+        auto object = value.toObject();
+        if (object.value("id") == "checkOrphan" ||
+            object.value("id") == "checkWidow")
+          object.insert("enabled", false);
+        for (auto it = object.begin(); it != object.end(); ++it)
+          *it = self(*it, self);
+        return object;
+      }
+      if (value.isArray()) {
+        auto array = value.toArray();
+        for (int index = 0; index < array.size(); ++index)
+          array[index] = self(array.at(index), self);
+        return array;
+      }
+      return value;
+    };
+    disabledDependents = disableControl(disabledDependents, disableControl)
+                             .toObject();
+    QVERIFY(!paragraphIndentDialogData(disabledDependents, &error).isEmpty());
 
     auto invalidDialog = dialog;
     invalidDialog.insert("dialogid", "ForeignDialog");

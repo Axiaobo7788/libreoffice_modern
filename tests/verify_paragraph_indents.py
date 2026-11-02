@@ -22,16 +22,22 @@ def inches(value: str) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) != 7:
+    if len(sys.argv) != 11:
         raise SystemExit(
-            "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW LINE_INDEX ALIGNMENT_INDEX")
+            "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW "
+            "LINE_INDEX ALIGNMENT_INDEX ALLOW_SPLIT KEEP_NEXT ORPHAN WIDOW")
     (document, left_text, above_text, below_text, line_index_text,
-     alignment_index_text) = sys.argv[1:]
+     alignment_index_text, allow_split_text, keep_next_text, orphan_text,
+     widow_text) = sys.argv[1:]
     expected_left = float(left_text)
     expected_above = float(above_text)
     expected_below = float(below_text)
     line_index = int(line_index_text)
     alignment_index = int(alignment_index_text)
+    allow_split = allow_split_text == "1"
+    keep_next = keep_next_text == "1"
+    orphan = orphan_text == "1"
+    widow = widow_text == "1"
     with zipfile.ZipFile(document) as archive:
         root = ET.fromstring(archive.read("content.xml"))
 
@@ -80,10 +86,25 @@ def main() -> None:
         raise AssertionError(
             f"saved alignment is {actual_alignment!r}, "
             f"expected {expected_alignment!r}")
+    expected_flow = {
+        "keep-together": "auto" if allow_split else "always",
+        "keep-with-next": "always" if keep_next else "auto",
+        "orphans": "2" if orphan else "auto",
+        "widows": "2" if widow else "auto",
+    }
+    actual_flow = {
+        key: properties.get(f"{{{NS['fo']}}}{key}", "auto")
+        for key in expected_flow
+    }
+    if actual_flow != expected_flow:
+        raise AssertionError(
+            f"saved text-flow properties are {actual_flow!r}, "
+            f"expected {expected_flow!r}")
     print(
         "PASS: saved Alpha paragraph has "
         f"left={actual_left}in top={actual_above}in bottom={actual_below}in "
-        f"line-height={actual_line_height} alignment={actual_alignment}")
+        f"line-height={actual_line_height} alignment={actual_alignment} "
+        f"text-flow={actual_flow}")
 
 
 if __name__ == "__main__":

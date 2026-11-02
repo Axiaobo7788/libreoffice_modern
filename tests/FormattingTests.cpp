@@ -11512,6 +11512,12 @@ private slots:
     const double initialBelow = initial.value("belowParagraph").toDouble();
     const int initialLineSpacing = initial.value("lineSpacingIndex").toInt();
     const int initialAlignment = initial.value("alignmentIndex").toInt();
+    const bool initialAllowSplit =
+        initial.value("allowSplitParagraph").toBool();
+    const bool initialKeepNext =
+        initial.value("keepWithNextParagraph").toBool();
+    const bool initialOrphan = initial.value("orphanControl").toBool();
+    const bool initialWidow = initial.value("widowControl").toBool();
     const double targetBefore = initialBefore + 0.5 <=
             initial.value("beforeMax").toDouble()
         ? initialBefore + 0.5 : initialBefore - 0.5;
@@ -11525,6 +11531,10 @@ private slots:
                                     initialBelow - 0.12);
     const int targetLineSpacing = initialLineSpacing == 3 ? 0 : 3;
     const int targetAlignment = initialAlignment == 2 ? 0 : 2;
+    const bool targetAllowSplit = !initialAllowSplit;
+    const bool targetKeepNext = !initialKeepNext;
+    const bool targetOrphan = !initialOrphan;
+    const bool targetWidow = !initialWidow;
 
     session->command(".uno:LeftRightParaMargin",
                      R"({"LRSpace.TextLeftMargin":{"type":"long","value":1270}})");
@@ -11533,7 +11543,8 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, session->documentEpoch(),
+        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket + 1));
     QVERIFY(!session->dirty());
 
@@ -11541,7 +11552,8 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, session->documentEpoch(),
+        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket));
     QVERIFY(!session->dirty());
     prepare();
@@ -11553,7 +11565,8 @@ private slots:
     QVERIFY(session->updateParagraphIndentsAndSpacing(
         targetBefore, preparedData.value("afterText").toDouble(),
         preparedData.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, epoch, generation, ticket));
+        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetOrphan, targetWidow, epoch, generation, ticket));
     QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
             !session->paragraphIndentsAvailable());
     QSignalSpy blockedParagraphSave(session.get(),
@@ -11575,6 +11588,10 @@ private slots:
             0.006);
     QCOMPARE(applied.value("lineSpacingIndex").toInt(), targetLineSpacing);
     QCOMPARE(applied.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(applied.value("allowSplitParagraph").toBool(), targetAllowSplit);
+    QCOMPARE(applied.value("keepWithNextParagraph").toBool(), targetKeepNext);
+    QCOMPARE(applied.value("orphanControl").toBool(), targetOrphan);
+    QCOMPARE(applied.value("widowControl").toBool(), targetWidow);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11593,6 +11610,12 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              initialLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), initialAlignment);
+    QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
+             initialAllowSplit);
+    QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
+             initialKeepNext);
+    QCOMPARE(preparedData.value("orphanControl").toBool(), initialOrphan);
+    QCOMPARE(preparedData.value("widowControl").toBool(), initialWidow);
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
@@ -11607,6 +11630,12 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
+             targetAllowSplit);
+    QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
+             targetKeepNext);
+    QCOMPARE(preparedData.value("orphanControl").toBool(), targetOrphan);
+    QCOMPARE(preparedData.value("widowControl").toBool(), targetWidow);
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11620,7 +11649,9 @@ private slots:
          QString::number(targetAbove, 'f', 4),
          QString::number(targetBelow, 'f', 4),
          QString::number(targetLineSpacing),
-         QString::number(targetAlignment)});
+         QString::number(targetAlignment),
+         targetAllowSplit ? "1" : "0", targetKeepNext ? "1" : "0",
+         targetOrphan ? "1" : "0", targetWidow ? "1" : "0"});
     QVERIFY2(odfOracle.waitForFinished(10000),
              qPrintable(odfOracle.errorString()));
     QVERIFY2(odfOracle.exitStatus() == QProcess::NormalExit &&
@@ -11639,6 +11670,12 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
+             targetAllowSplit);
+    QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
+             targetKeepNext);
+    QCOMPARE(preparedData.value("orphanControl").toBool(), targetOrphan);
+    QCOMPARE(preparedData.value("widowControl").toBool(), targetWidow);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/paragraph indents readonly 中文.odt";

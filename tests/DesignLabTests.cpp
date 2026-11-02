@@ -16873,15 +16873,23 @@ private slots:
     auto *tabsViewport = findItem("paragraphFormatTabsViewport");
     auto *indentsTab = findItem("paragraphFormatTabIndentsSpacing");
     auto *alignmentTab = findItem("paragraphFormatTabAlignment");
+    auto *textFlowTab = findItem("paragraphFormatTabTextFlow");
     auto *alignLeft = findItem("paragraphAlignmentLeft");
     auto *alignRight = findItem("paragraphAlignmentRight");
     auto *alignCenter = findItem("paragraphAlignmentCenter");
     auto *alignJustified = findItem("paragraphAlignmentJustified");
     auto *alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
+    auto *textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
+    auto *allowSplit = findItem("paragraphTextFlowAllowSplit");
+    auto *keepNext = findItem("paragraphTextFlowKeepNext");
+    auto *orphan = findItem("paragraphTextFlowOrphan");
+    auto *widow = findItem("paragraphTextFlowWidow");
     auto *apply = findItem("paragraphIndentApply");
     auto *cancel = findItem("paragraphIndentCancel");
     QVERIFY(dialog && before && after && first && above && below &&
             lineSpacing && tabsViewport && indentsTab && alignmentTab &&
+            textFlowTab && textFlowOptions && allowSplit && keepNext &&
+            orphan && widow &&
             alignLeft && alignRight && alignCenter && alignJustified &&
             alignmentOptions && apply && cancel);
     QTRY_VERIFY(dialog->property("visible").toBool());
@@ -16892,18 +16900,22 @@ private slots:
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name),
              QString("Indents & Spacing"));
+    QVERIFY(textFlowTab->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(textFlowTab);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Text Flow"));
     const QStringList unavailableTabs{
-        "Text Flow", "Asian Typography", "Outline & List",
+        "Asian Typography", "Outline & List",
         "Tabs", "Drop Caps", "Borders", "Area", "Transparency"};
     QQuickItem *lastTab = nullptr;
-    for (int index = 2; index <= unavailableTabs.size() + 1; ++index) {
+    for (int index = 3; index <= unavailableTabs.size() + 2; ++index) {
       auto *tab = findItem("paragraphFormatTabUnavailable-" +
                            QString::number(index));
       QVERIFY(tab && !tab->isEnabled());
       auto *tabAccessible = QAccessible::queryAccessibleInterface(tab);
       QVERIFY(tabAccessible && tabAccessible->state().disabled);
       QCOMPARE(tabAccessible->text(QAccessible::Name),
-               unavailableTabs.at(index - 2));
+               unavailableTabs.at(index - 3));
       lastTab = tab;
     }
     QVERIFY(lastTab);
@@ -16950,6 +16962,37 @@ private slots:
     QCOMPARE(accessible->text(QAccessible::Description),
              QString("Paragraph alignment option"));
     capture("classic-paragraph-alignment-dialog");
+    pressRenderedButton(textFlowTab);
+    QTRY_VERIFY(allowSplit->isVisible() && keepNext->isVisible() &&
+                orphan->isVisible() && widow->isVisible());
+    QCOMPARE(textFlowOptions->property("text").toString(),
+             QString("Split Options"));
+    QCOMPARE(allowSplit->property("text").toString(),
+             QString("Allow to split paragraph"));
+    QCOMPARE(keepNext->property("text").toString(),
+             QString("Keep with next paragraph"));
+    QCOMPARE(orphan->property("text").toString(),
+             QString("No split at beginning of paragraph"));
+    QCOMPARE(widow->property("text").toString(),
+             QString("No split at end of paragraph"));
+    const bool initialAllowSplit = allowSplit->property("checked").toBool();
+    const bool initialKeepNext = keepNext->property("checked").toBool();
+    const bool initialOrphan = orphan->property("checked").toBool();
+    const bool initialWidow = widow->property("checked").toBool();
+    QVERIFY(initialAllowSplit && !initialKeepNext && !initialOrphan &&
+            !initialWidow);
+    allowSplit->forceActiveFocus();
+    QTRY_VERIFY(allowSplit->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(keepNext->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(keepNext);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Keep with next paragraph"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Paragraph text flow option"));
+    capture("classic-paragraph-text-flow-dialog");
     window->resize(800, 800);
     QTRY_VERIFY(dialog->property("width").toReal() <= 768.5);
     const auto applyRight = apply->mapToItem(
@@ -16958,7 +17001,7 @@ private slots:
         window->contentItem(), QPointF(cancel->width(), 0)).x();
     QVERIFY(applyRight <= window->width() + 0.5 &&
             cancelRight <= window->width() + 0.5);
-    capture("classic-paragraph-alignment-tablet");
+    capture("classic-paragraph-text-flow-tablet");
     window->resize(1440, 900);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool());
@@ -16979,13 +17022,20 @@ private slots:
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
     alignmentTab = findItem("paragraphFormatTabAlignment");
+    textFlowTab = findItem("paragraphFormatTabTextFlow");
     alignLeft = findItem("paragraphAlignmentLeft");
     alignRight = findItem("paragraphAlignmentRight");
     alignCenter = findItem("paragraphAlignmentCenter");
     alignJustified = findItem("paragraphAlignmentJustified");
     alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
+    textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
+    allowSplit = findItem("paragraphTextFlowAllowSplit");
+    keepNext = findItem("paragraphTextFlowKeepNext");
+    orphan = findItem("paragraphTextFlowOrphan");
+    widow = findItem("paragraphTextFlowWidow");
     QVERIFY(alignmentTab && alignLeft && alignRight && alignCenter &&
-            alignJustified && alignmentOptions);
+            alignJustified && alignmentOptions && textFlowTab &&
+            textFlowOptions && allowSplit && keepNext && orphan && widow);
     QTRY_VERIFY(before->hasActiveFocus());
     const int current = before->property("value").toInt();
     const int minimum = before->property("from").toInt();
@@ -17015,6 +17065,19 @@ private slots:
     QTRY_VERIFY(alignCenter->isVisible());
     pressRenderedButton(alignCenter);
     QVERIFY(alignCenter->property("checked").toBool());
+    pressRenderedButton(textFlowTab);
+    QTRY_VERIFY(allowSplit->isVisible());
+    pressRenderedButton(keepNext);
+    pressRenderedButton(orphan);
+    pressRenderedButton(widow);
+    pressRenderedButton(allowSplit);
+    QCOMPARE(allowSplit->property("checked").toBool(), !initialAllowSplit);
+    QCOMPARE(keepNext->property("checked").toBool(), !initialKeepNext);
+    QCOMPARE(orphan->property("checked").toBool(), !initialOrphan);
+    QCOMPARE(widow->property("checked").toBool(), !initialWidow);
+    QVERIFY(!orphan->isEnabled() && !widow->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(orphan);
+    QVERIFY(accessible && accessible->state().disabled);
     QVERIFY(apply->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(above);
     QVERIFY(accessible && !accessible->state().disabled);
@@ -17040,6 +17103,10 @@ private slots:
     QVERIFY(accessible);
     QTRY_COMPARE(accessible->text(QAccessible::Description),
                  QString::fromUtf8("段落对齐选项"));
+    accessible = QAccessible::queryAccessibleInterface(keepNext);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("段落文本流选项"));
     capture("classic-paragraph-indents-spacing-zh");
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(dialog->property("title").toString(), QString("Paragraph"));
