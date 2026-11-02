@@ -1444,67 +1444,67 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>字符</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="234"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="302"/>
         <source>Font</source>
         <translation>字体</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="239"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="307"/>
         <source>Font family</source>
         <translation>字体系列</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="240"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="308"/>
         <source>Font family reported by Writer</source>
         <translation>Writer 报告的字体系列</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="244"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="312"/>
         <source>Style</source>
         <translation>样式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="249"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="317"/>
         <source>Font style</source>
         <translation>字体样式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="250"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="318"/>
         <source>Font style reported by Writer</source>
         <translation>Writer 报告的字体样式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="254"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="322"/>
         <source>Size</source>
         <translation>大小</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="259"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="327"/>
         <source>Font size</source>
         <translation>字号</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="260"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="328"/>
         <source>Font size reported by Writer</source>
         <translation>Writer 报告的字号</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="386"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="722"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="396"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="731"/>
         <source>Apply character format</source>
         <translation>应用字符格式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="397"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="732"/>
         <source>Apply these character values to the current text context</source>
         <translation>将这些字符格式值应用到当前文本上下文</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="403"/>
+        <location filename="../qml/components/LmCharacterFormatDialog.qml" line="738"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -2290,77 +2290,113 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>段落</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="115"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="143"/>
         <source>%1 in</source>
         <translation>%1 英寸</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="129"/>
-        <source>Set the direct paragraph indents reported by Writer. Other Paragraph dialog settings remain unchanged.</source>
-        <translation>设置 Writer 报告的直接段落缩进。其他“段落”对话框设置保持不变。</translation>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="207"/>
+        <source>Indent</source>
+        <translation>缩进</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="139"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="210"/>
         <source>Before text</source>
         <translation>文本之前</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="145"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="216"/>
         <source>Before text indent</source>
         <translation>文本之前缩进</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="146"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="217"/>
         <source>Distance between the left page margin and the paragraph</source>
         <translation>左页边距与段落之间的距离</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="150"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="221"/>
         <source>After text</source>
         <translation>文本之后</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="156"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="227"/>
         <source>After text indent</source>
         <translation>文本之后缩进</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="157"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="228"/>
         <source>Distance between the right page margin and the paragraph</source>
         <translation>右页边距与段落之间的距离</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="161"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="232"/>
         <source>First line</source>
         <translation>首行</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="167"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="238"/>
         <source>First line indent</source>
         <translation>首行缩进</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="168"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="239"/>
         <source>Additional indent for the first line of the paragraph</source>
         <translation>段落首行的附加缩进</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="188"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="247"/>
+        <source>Spacing</source>
+        <translation>间距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="250"/>
+        <source>Above paragraph</source>
+        <translation>段落上方</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="256"/>
+        <source>Above paragraph spacing</source>
+        <translation>段落上方间距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="260"/>
+        <source>Below paragraph</source>
+        <translation>段落下方</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="266"/>
+        <source>Below paragraph spacing</source>
+        <translation>段落下方间距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="274"/>
+        <source>Line Spacing</source>
+        <translation>行距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="277"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="285"/>
+        <source>Line spacing</source>
+        <translation>行距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="323"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="196"/>
-        <source>Apply paragraph indents</source>
-        <translation>应用段落缩进</translation>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="332"/>
+        <source>Apply paragraph formatting</source>
+        <translation>应用段落格式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="197"/>
-        <source>Apply these direct indents to the current paragraph</source>
-        <translation>将这些直接缩进应用到当前段落</translation>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="333"/>
+        <source>Apply these paragraph indents and spacing values</source>
+        <translation>应用这些段落缩进和间距值</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="203"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="339"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -4392,7 +4428,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="266"/>
-        <location filename="../document/DocumentSession.cpp" line="10744"/>
+        <location filename="../document/DocumentSession.cpp" line="10820"/>
         <source>The document changed before the table of contents was edited</source>
         <translation>编辑目录前文档已发生变化</translation>
     </message>
@@ -4483,7 +4519,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="346"/>
-        <location filename="../document/DocumentSession.cpp" line="9654"/>
+        <location filename="../document/DocumentSession.cpp" line="9730"/>
         <source>The document changed before bookmark navigation</source>
         <translation>文档已更改，无法继续书签导航</translation>
     </message>
@@ -4501,7 +4537,7 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <location filename="../document/DocumentSession.cpp" line="309"/>
         <location filename="../document/DocumentSession.cpp" line="355"/>
-        <location filename="../document/DocumentSession.cpp" line="9633"/>
+        <location filename="../document/DocumentSession.cpp" line="9709"/>
         <source>The selected bookmark is no longer available</source>
         <translation>所选书签已不可用</translation>
     </message>
@@ -5076,7 +5112,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="5135"/>
-        <location filename="../document/DocumentSession.cpp" line="11531"/>
+        <location filename="../document/DocumentSession.cpp" line="11607"/>
         <source>Selection mode requires the current Writer view state</source>
         <translation>选择模式需要当前 Writer 视图状态</translation>
     </message>
@@ -5610,309 +5646,301 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="9197"/>
-        <location filename="../document/DocumentSession.cpp" line="9326"/>
+        <location filename="../document/DocumentSession.cpp" line="9379"/>
         <source>The document context changed before Character format was sent</source>
         <translation>发送字符格式操作前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9256"/>
+        <location filename="../document/DocumentSession.cpp" line="9293"/>
         <source>Character format requires the current prepared writable text context</source>
         <translation>字符格式需要当前已准备的可写文本上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9281"/>
-        <location filename="../document/DocumentSession.cpp" line="9287"/>
+        <location filename="../document/DocumentSession.cpp" line="9316"/>
+        <location filename="../document/DocumentSession.cpp" line="9324"/>
+        <location filename="../document/DocumentSession.cpp" line="9334"/>
+        <location filename="../document/DocumentSession.cpp" line="9340"/>
         <source>Character format selections are outside the native catalogue</source>
         <translation>字符格式选项不在原生目录范围内</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9289"/>
+        <location filename="../document/DocumentSession.cpp" line="9342"/>
         <source>Character format values are unchanged</source>
         <translation>字符格式值未发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9359"/>
+        <location filename="../document/DocumentSession.cpp" line="9412"/>
         <source>Paragraph indents requires the current writable Writer text context</source>
         <translation>段落缩进需要当前可写的 Writer 文本上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9379"/>
-        <location filename="../document/DocumentSession.cpp" line="9461"/>
+        <location filename="../document/DocumentSession.cpp" line="9432"/>
+        <location filename="../document/DocumentSession.cpp" line="9537"/>
         <source>The document context changed before Paragraph indents was sent</source>
         <translation>发送段落缩进请求前文档上下文已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9415"/>
+        <location filename="../document/DocumentSession.cpp" line="9482"/>
         <source>Paragraph indents requires the current prepared writable text context</source>
         <translation>段落缩进需要当前已准备的可写文本上下文</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9422"/>
-        <source>Paragraph indent values are outside the supported range</source>
-        <translation>段落缩进值超出支持范围</translation>
-    </message>
-    <message>
-        <location filename="../document/DocumentSession.cpp" line="9424"/>
-        <source>Paragraph indent values are unchanged</source>
-        <translation>段落缩进值未发生变化</translation>
-    </message>
-    <message>
-        <location filename="../document/DocumentSession.cpp" line="9542"/>
-        <location filename="../document/DocumentSession.cpp" line="9626"/>
+        <location filename="../document/DocumentSession.cpp" line="9618"/>
+        <location filename="../document/DocumentSession.cpp" line="9702"/>
         <source>Invalid bookmark identity</source>
         <translation>无效的书签标识</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="9630"/>
+        <location filename="../document/DocumentSession.cpp" line="9706"/>
         <source>Bookmark navigation requires the current bookmark list</source>
         <translation>书签导航需要当前书签列表</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10365"/>
+        <location filename="../document/DocumentSession.cpp" line="10441"/>
         <source>Index Entry insertion requires the current writable text selection</source>
         <translation>索引条目插入需要当前可写文本选区</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10410"/>
+        <location filename="../document/DocumentSession.cpp" line="10486"/>
         <source>The text selection changed before Index Entry insertion was sent</source>
         <translation>发送索引条目插入请求前文本选区已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10437"/>
-        <location filename="../document/DocumentSession.cpp" line="10504"/>
+        <location filename="../document/DocumentSession.cpp" line="10513"/>
+        <location filename="../document/DocumentSession.cpp" line="10580"/>
         <source>Enter one non-empty caption line of at most 256 characters</source>
         <translation>请输入一行非空题注，最多 256 个字符</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10443"/>
+        <location filename="../document/DocumentSession.cpp" line="10519"/>
         <source>Caption insertion requires the current writable table cell; choose the action again</source>
         <translation>题注插入需要当前可写的表格单元格；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10475"/>
+        <location filename="../document/DocumentSession.cpp" line="10551"/>
         <source>The table cell changed before caption insertion was sent</source>
         <translation>表格单元格在发送题注插入请求前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10563"/>
+        <location filename="../document/DocumentSession.cpp" line="10639"/>
         <source>Table-of-contents update requires the current writable index cursor; choose the action again</source>
         <translation>目录更新需要当前可写的目录光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10588"/>
+        <location filename="../document/DocumentSession.cpp" line="10664"/>
         <source>The document context changed before the table of contents was updated</source>
         <translation>文档上下文在更新目录前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10611"/>
+        <location filename="../document/DocumentSession.cpp" line="10687"/>
         <source>Update Fields requires the current writable document; choose the action again</source>
         <translation>更新字段需要当前可写文档；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10628"/>
+        <location filename="../document/DocumentSession.cpp" line="10704"/>
         <source>The document context changed before its fields were updated</source>
         <translation>文档上下文在字段更新前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10651"/>
+        <location filename="../document/DocumentSession.cpp" line="10727"/>
         <source>Table-of-contents removal requires the current writable index cursor; choose the action again</source>
         <translation>删除目录需要当前可写目录中的光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10676"/>
+        <location filename="../document/DocumentSession.cpp" line="10752"/>
         <source>The document context changed before the table of contents was removed</source>
         <translation>删除目录前文档上下文已更改</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10714"/>
+        <location filename="../document/DocumentSession.cpp" line="10790"/>
         <source>Enter a single non-empty table-of-contents title of at most 256 characters</source>
         <translation>请输入不超过 256 个字符的单行非空目录标题</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10719"/>
+        <location filename="../document/DocumentSession.cpp" line="10795"/>
         <source>Table-of-contents edit requires the current writable index cursor; choose the action again</source>
         <translation>目录编辑需要当前可写目录光标；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10856"/>
+        <location filename="../document/DocumentSession.cpp" line="10932"/>
         <source>Plain Text Content Control requires a current writable text selection outside a table; choose the action again</source>
         <translation>“纯文本内容控件”需要当前位于表格外的可写文本选区；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10886"/>
+        <location filename="../document/DocumentSession.cpp" line="10962"/>
         <source>Plain Text Content Control has no native acknowledgement; unsaved state remains protected</source>
         <translation>“纯文本内容控件”未收到原生确认；未保存状态仍受保护</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10941"/>
+        <location filename="../document/DocumentSession.cpp" line="11017"/>
         <source>Section insertion requires an available writable text cursor; choose the action again</source>
         <translation>区域插入需要可用的可写文本光标，请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11090"/>
+        <location filename="../document/DocumentSession.cpp" line="11166"/>
         <source>The document or hyperlink request changed before it was opened</source>
         <translation>文档或超链接请求在打开前已发生变化</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11101"/>
+        <location filename="../document/DocumentSession.cpp" line="11177"/>
         <source>The operating system did not accept this hyperlink target</source>
         <translation>操作系统未接受此超链接目标</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11533"/>
+        <location filename="../document/DocumentSession.cpp" line="11609"/>
         <source>Selection mode is unavailable</source>
         <translation>选择模式不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11560"/>
+        <location filename="../document/DocumentSession.cpp" line="11636"/>
         <source>Undo/Redo history changed; open the list again</source>
         <translation>撤销/重做历史记录已更改；请重新打开列表</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11563"/>
+        <location filename="../document/DocumentSession.cpp" line="11639"/>
         <source>Undo/Redo history command is unavailable</source>
         <translation>撤销/重做历史命令不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11567"/>
+        <location filename="../document/DocumentSession.cpp" line="11643"/>
         <source>Undo/Redo history step is unavailable</source>
         <translation>撤销/重做历史步骤不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11583"/>
+        <location filename="../document/DocumentSession.cpp" line="11659"/>
         <source>Automatic spellcheck requires a current native state and an isolated dictionary</source>
         <translation>自动拼写检查需要当前原生状态和隔离词典</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12019"/>
+        <location filename="../document/DocumentSession.cpp" line="12095"/>
         <source>Wait for Text to Table to finish before %1 export</source>
         <translation>请等待“文本转换为表格”完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12023"/>
+        <location filename="../document/DocumentSession.cpp" line="12099"/>
         <source>Wait for Sort to finish before %1 export</source>
         <translation>请等待排序完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12027"/>
+        <location filename="../document/DocumentSession.cpp" line="12103"/>
         <source>Wait for Document Properties to finish before %1 export</source>
         <translation>请等待文档属性操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12032"/>
+        <location filename="../document/DocumentSession.cpp" line="12108"/>
         <source>Wait for Paragraph indents to finish before %1 export</source>
         <translation>请等待段落缩进操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12039"/>
+        <location filename="../document/DocumentSession.cpp" line="12115"/>
         <source>Wait for Character format to finish before %1 export</source>
         <translation>请等待字符格式操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12046"/>
+        <location filename="../document/DocumentSession.cpp" line="12122"/>
         <source>Wait for bookmark deletion to finish before %1 export</source>
         <translation>请等待书签删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12051"/>
+        <location filename="../document/DocumentSession.cpp" line="12127"/>
         <source>Wait for bookmark navigation to finish before %1 export</source>
         <translation>请等待书签导航完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12056"/>
+        <location filename="../document/DocumentSession.cpp" line="12132"/>
         <source>Wait for table-of-contents insertion to finish before %1 export</source>
         <translation>请等待目录插入完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12061"/>
+        <location filename="../document/DocumentSession.cpp" line="12137"/>
         <source>Wait for table-of-contents update to finish before %1 export</source>
         <translation>请等待目录更新完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12066"/>
+        <location filename="../document/DocumentSession.cpp" line="12142"/>
         <source>Wait for field update to finish before %1 export</source>
         <translation>请等待字段更新完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12070"/>
+        <location filename="../document/DocumentSession.cpp" line="12146"/>
         <source>Wait for table-of-contents removal to finish before %1 export</source>
         <translation>请等待目录删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12075"/>
+        <location filename="../document/DocumentSession.cpp" line="12151"/>
         <source>Wait for table-of-contents edit to finish before %1 export</source>
         <translation>请等待目录编辑完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12080"/>
+        <location filename="../document/DocumentSession.cpp" line="12156"/>
         <source>Wait for section rename to finish before %1 export</source>
         <translation>请等待区域重命名完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12084"/>
+        <location filename="../document/DocumentSession.cpp" line="12160"/>
         <source>Wait for section removal to finish before %1 export</source>
         <translation>请等待区域删除完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12088"/>
+        <location filename="../document/DocumentSession.cpp" line="12164"/>
         <source>Wait for Formula Object insertion to finish before %1 export</source>
         <translation>请等待公式对象插入完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12093"/>
+        <location filename="../document/DocumentSession.cpp" line="12169"/>
         <source>Wait for review actions to finish before %1 export</source>
         <translation>请等待审阅操作完成后再导出 %1</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12097"/>
+        <location filename="../document/DocumentSession.cpp" line="12173"/>
         <source>The document changed or is unavailable; choose %1 export again</source>
         <translation>文档已更改或不可用；请重新选择 %1 导出</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12104"/>
+        <location filename="../document/DocumentSession.cpp" line="12180"/>
         <source>Choose a local %1 filename</source>
         <translation>请选择本地 %1 文件名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12114"/>
+        <location filename="../document/DocumentSession.cpp" line="12190"/>
         <source>%1 export cannot overwrite the editable document or an unverified file alias</source>
         <translation>%1 导出不能覆盖可编辑文档或未经验证的文件别名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12146"/>
+        <location filename="../document/DocumentSession.cpp" line="12222"/>
         <source>%1 export confirmation timed out; output file state is unknown</source>
         <translation>%1 导出确认超时；输出文件状态未知</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12163"/>
-        <location filename="../document/DocumentSession.cpp" line="12297"/>
+        <location filename="../document/DocumentSession.cpp" line="12239"/>
+        <location filename="../document/DocumentSession.cpp" line="12373"/>
         <source>Wait for image resizing to finish before saving</source>
         <translation>请等待图片缩放完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12194"/>
-        <location filename="../document/DocumentSession.cpp" line="12328"/>
+        <location filename="../document/DocumentSession.cpp" line="12270"/>
+        <location filename="../document/DocumentSession.cpp" line="12404"/>
         <source>Wait for Character format to finish before saving</source>
         <translation>请等待字符格式操作完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12235"/>
-        <location filename="../document/DocumentSession.cpp" line="12369"/>
+        <location filename="../document/DocumentSession.cpp" line="12311"/>
+        <location filename="../document/DocumentSession.cpp" line="12445"/>
         <source>Wait for field update to finish before saving</source>
         <translation>请等待字段更新完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12492"/>
+        <location filename="../document/DocumentSession.cpp" line="12568"/>
         <source>LibreOffice returned an unavailable hyperlink target</source>
         <translation>LibreOffice 返回了不可用的超链接目标</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12501"/>
+        <location filename="../document/DocumentSession.cpp" line="12577"/>
         <source>A newer hyperlink request replaced this request</source>
         <translation>此请求已被较新的超链接请求替换</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12769"/>
+        <location filename="../document/DocumentSession.cpp" line="12845"/>
         <source>LibreOffice did not confirm the font-size adjustment; unsaved state remains protected. Reopen before retrying</source>
         <translation>LibreOffice 未确认字号调整；未保存状态仍受保护。请重新打开文档后重试</translation>
     </message>
@@ -5922,98 +5950,113 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>区域插入超时；请重新打开文档后再试</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11612"/>
+        <location filename="../document/DocumentSession.cpp" line="9494"/>
+        <source>This advanced line spacing mode is not yet editable</source>
+        <translation>高级行距模式暂不可编辑</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="9498"/>
+        <source>Paragraph values are outside the supported range</source>
+        <translation>段落值超出支持范围</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="9500"/>
+        <source>Paragraph values are unchanged</source>
+        <translation>段落值未更改</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="11688"/>
         <source>Clone Formatting requires the current writable native state</source>
         <translation>格式刷需要当前可写的原生状态</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11857"/>
+        <location filename="../document/DocumentSession.cpp" line="11933"/>
         <source>Text from File requires the current writable text cursor.</source>
         <translation>“文件中的文本”需要当前可写的文本光标。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11865"/>
+        <location filename="../document/DocumentSession.cpp" line="11941"/>
         <source>Choose a local OpenDocument Text file within 32 MiB.</source>
         <translation>请选择大小不超过 32 MiB 的本地 OpenDocument 文本文件。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11868"/>
+        <location filename="../document/DocumentSession.cpp" line="11944"/>
         <source>The selected document cannot be read.</source>
         <translation>无法读取所选文档。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11871"/>
+        <location filename="../document/DocumentSession.cpp" line="11947"/>
         <source>The selected document changed while it was being read.</source>
         <translation>所选文档在读取期间已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11880"/>
+        <location filename="../document/DocumentSession.cpp" line="11956"/>
         <source>The document changed before insertion.</source>
         <translation>文档在插入前已发生变化。</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12169"/>
-        <location filename="../document/DocumentSession.cpp" line="12303"/>
+        <location filename="../document/DocumentSession.cpp" line="12245"/>
+        <location filename="../document/DocumentSession.cpp" line="12379"/>
         <source>Wait for Text to Table to finish before saving</source>
         <translation>请等待“文本转换为表格”完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12175"/>
-        <location filename="../document/DocumentSession.cpp" line="12309"/>
+        <location filename="../document/DocumentSession.cpp" line="12251"/>
+        <location filename="../document/DocumentSession.cpp" line="12385"/>
         <source>Wait for Sort to finish before saving</source>
         <translation>请等待排序完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12181"/>
-        <location filename="../document/DocumentSession.cpp" line="12315"/>
+        <location filename="../document/DocumentSession.cpp" line="12257"/>
+        <location filename="../document/DocumentSession.cpp" line="12391"/>
         <source>Wait for Document Properties to finish before saving</source>
         <translation>请等待文档属性操作完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12187"/>
-        <location filename="../document/DocumentSession.cpp" line="12321"/>
+        <location filename="../document/DocumentSession.cpp" line="12263"/>
+        <location filename="../document/DocumentSession.cpp" line="12397"/>
         <source>Wait for Paragraph indents to finish before saving</source>
         <translation>请等待段落缩进操作完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12201"/>
-        <location filename="../document/DocumentSession.cpp" line="12335"/>
+        <location filename="../document/DocumentSession.cpp" line="12277"/>
+        <location filename="../document/DocumentSession.cpp" line="12411"/>
         <source>Wait for bookmark deletion to finish before saving</source>
         <translation>请等待书签删除完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12207"/>
-        <location filename="../document/DocumentSession.cpp" line="12341"/>
+        <location filename="../document/DocumentSession.cpp" line="12283"/>
+        <location filename="../document/DocumentSession.cpp" line="12417"/>
         <source>Wait for bookmark navigation to finish before saving</source>
         <translation>请等待书签导航完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12229"/>
-        <location filename="../document/DocumentSession.cpp" line="12363"/>
+        <location filename="../document/DocumentSession.cpp" line="12305"/>
+        <location filename="../document/DocumentSession.cpp" line="12439"/>
         <source>Wait for table-of-contents update to finish before saving</source>
         <translation>请等待目录更新完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12241"/>
-        <location filename="../document/DocumentSession.cpp" line="12375"/>
+        <location filename="../document/DocumentSession.cpp" line="12317"/>
+        <location filename="../document/DocumentSession.cpp" line="12451"/>
         <source>Wait for table-of-contents removal to finish before saving</source>
         <translation>请等待目录删除完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12247"/>
-        <location filename="../document/DocumentSession.cpp" line="12381"/>
+        <location filename="../document/DocumentSession.cpp" line="12323"/>
+        <location filename="../document/DocumentSession.cpp" line="12457"/>
         <source>Wait for table-of-contents edit to finish before saving</source>
         <translation>请等待目录编辑完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12253"/>
-        <location filename="../document/DocumentSession.cpp" line="12387"/>
+        <location filename="../document/DocumentSession.cpp" line="12329"/>
+        <location filename="../document/DocumentSession.cpp" line="12463"/>
         <source>Wait for section rename to finish before saving</source>
         <translation>请等待区域重命名完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12259"/>
-        <location filename="../document/DocumentSession.cpp" line="12393"/>
+        <location filename="../document/DocumentSession.cpp" line="12335"/>
+        <location filename="../document/DocumentSession.cpp" line="12469"/>
         <source>Wait for section removal to finish before saving</source>
         <translation>请等待区域移除完成后再保存</translation>
     </message>
@@ -6086,27 +6129,27 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>重复操作需要可观察的原生重复目标；原始命令分发不可用</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11907"/>
+        <location filename="../document/DocumentSession.cpp" line="11983"/>
         <source>Wait for the current document action to finish before saving a copy</source>
         <translation>请等待当前文档操作完成后再保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11911"/>
+        <location filename="../document/DocumentSession.cpp" line="11987"/>
         <source>The document changed or is unavailable; choose Save a Copy again</source>
         <translation>文档已改变或不可用；请重新选择保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11920"/>
+        <location filename="../document/DocumentSession.cpp" line="11996"/>
         <source>Choose an absolute local ODT filename for Save a Copy</source>
         <translation>请选择绝对本地 ODT 文件名以保存副本</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11948"/>
+        <location filename="../document/DocumentSession.cpp" line="12024"/>
         <source>Save a Copy cannot overwrite the editable document or an unverified file alias</source>
         <translation>保存副本不能覆盖可编辑文档或未经验证的文件别名</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="11973"/>
+        <location filename="../document/DocumentSession.cpp" line="12049"/>
         <source>Save a Copy confirmation timed out; output file state is unknown</source>
         <translation>保存副本确认超时；输出文件状态未知</translation>
     </message>
@@ -6116,18 +6159,18 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>图片题注结果格式错误</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="12219"/>
-        <location filename="../document/DocumentSession.cpp" line="12353"/>
+        <location filename="../document/DocumentSession.cpp" line="12295"/>
+        <location filename="../document/DocumentSession.cpp" line="12429"/>
         <source>Wait for caption insertion to finish before saving</source>
         <translation>请等待题注插入完成后再保存</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10509"/>
+        <location filename="../document/DocumentSession.cpp" line="10585"/>
         <source>Caption insertion requires the current writable image selection; choose the action again</source>
         <translation>题注插入需要当前可写的图片选区；请重新选择此操作</translation>
     </message>
     <message>
-        <location filename="../document/DocumentSession.cpp" line="10537"/>
+        <location filename="../document/DocumentSession.cpp" line="10613"/>
         <source>The selected image changed before caption insertion was sent</source>
         <translation>发送题注插入请求前，所选图片已发生变化</translation>
     </message>
@@ -6154,7 +6197,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="5076"/>
-        <location filename="../document/DocumentSession.cpp" line="11504"/>
+        <location filename="../document/DocumentSession.cpp" line="11580"/>
         <source>Page view layout requires the current Writer view</source>
         <translation>页面视图布局需要当前 Writer 视图</translation>
     </message>
@@ -6165,7 +6208,7 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="5082"/>
-        <location filename="../document/DocumentSession.cpp" line="11508"/>
+        <location filename="../document/DocumentSession.cpp" line="11584"/>
         <source>Page view layout mode is unavailable</source>
         <translation>页面视图布局模式不可用</translation>
     </message>

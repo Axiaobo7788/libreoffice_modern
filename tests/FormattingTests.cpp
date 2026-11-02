@@ -6061,9 +6061,14 @@ private slots:
     QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
     QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
     const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
-    const auto source = fixtures.filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/column-break native source.odt";
+    QVERIFY(QFile::copy(fixtures.filePath("mixed script formatting.odt"),
+                        source));
     native.open(source, 77);
     QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
+    context.clear();
+    native.key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000); // Ctrl+End.
     QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(), 10000);
     const auto enabled = [&] {
       for (const auto &row : callbacks)
@@ -6319,8 +6324,14 @@ private slots:
     QSignalSpy opened(&native,&lm::LibreOfficeEngine::opened), callbacks(&native,&lm::LibreOfficeEngine::callback),
         context(&native,&lm::LibreOfficeEngine::textContext), unchanged(&native,&lm::LibreOfficeEngine::editUnchanged),
         saved(&native,&lm::LibreOfficeEngine::saved), shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
-    const auto source=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto source=work.path()+"/pagebreak native source.odt";
+    QVERIFY(QFile::copy(fixture,source));
     native.open(source,77); QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000); QTRY_VERIFY(!context.isEmpty());
+    // Do not rely on the fixture's saved caret when proving the native guard.
+    // Move to the controlled editable-body location used by the real workflow.
+    context.clear(); native.key(LOK_KEYEVENT_KEYINPUT,0,1029|0x2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!context.isEmpty(),10000);
     const auto enabled=[&] { for(const auto &c:callbacks) if(c[1].toInt()==LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray()==".uno:InsertPagebreak=enabled") return true; return false; };
     const auto pageBreakStates=[&] { QStringList result; for (const auto &c : callbacks) if (c[1].toInt() == LOK_CALLBACK_STATE_CHANGED && c[2].toByteArray().startsWith(".uno:InsertPagebreak=")) result.append(QString::fromUtf8(c[2].toByteArray())); return result.join(", "); };
     QTRY_VERIFY2(enabled(), qPrintable("Observed states: " + pageBreakStates()));
@@ -11497,24 +11508,38 @@ private slots:
     prepare();
     const auto initial = preparedData;
     const double initialBefore = initial.value("beforeText").toDouble();
+    const double initialAbove = initial.value("aboveParagraph").toDouble();
+    const double initialBelow = initial.value("belowParagraph").toDouble();
+    const int initialLineSpacing = initial.value("lineSpacingIndex").toInt();
     const double targetBefore = initialBefore + 0.5 <=
             initial.value("beforeMax").toDouble()
         ? initialBefore + 0.5 : initialBefore - 0.5;
+    const double targetAbove = initialAbove + 0.08 <=
+            initial.value("aboveMax").toDouble()
+        ? initialAbove + 0.08 : qMax(initial.value("aboveMin").toDouble(),
+                                    initialAbove - 0.08);
+    const double targetBelow = initialBelow + 0.12 <=
+            initial.value("belowMax").toDouble()
+        ? initialBelow + 0.12 : qMax(initial.value("belowMin").toDouble(),
+                                    initialBelow - 0.12);
+    const int targetLineSpacing = initialLineSpacing == 3 ? 0 : 3;
 
     session->command(".uno:LeftRightParaMargin",
                      R"({"LRSpace.TextLeftMargin":{"type":"long","value":1270}})");
     QVERIFY(session->paragraphIndentsError().contains("typed"));
     QVERIFY(!session->dirty());
-    QVERIFY(!session->updateParagraphIndents(
+    QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
-        initial.value("firstLine").toDouble(), session->documentEpoch(),
+        initial.value("firstLine").toDouble(), targetAbove, targetBelow,
+        targetLineSpacing, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket + 1));
     QVERIFY(!session->dirty());
 
     key(1027); // Move the real caret so the prepared generation becomes stale.
-    QVERIFY(!session->updateParagraphIndents(
+    QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
-        initial.value("firstLine").toDouble(), session->documentEpoch(),
+        initial.value("firstLine").toDouble(), targetAbove, targetBelow,
+        targetLineSpacing, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket));
     QVERIFY(!session->dirty());
     prepare();
@@ -11523,10 +11548,10 @@ private slots:
     const auto generation = session->textContextGeneration();
     const auto ticket = preparationTicket;
     const auto updateCount = updated.size();
-    QVERIFY(session->updateParagraphIndents(
+    QVERIFY(session->updateParagraphIndentsAndSpacing(
         targetBefore, preparedData.value("afterText").toDouble(),
-        preparedData.value("firstLine").toDouble(), epoch, generation,
-        ticket));
+        preparedData.value("firstLine").toDouble(), targetAbove, targetBelow,
+        targetLineSpacing, epoch, generation, ticket));
     QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
             !session->paragraphIndentsAvailable());
     QSignalSpy blockedParagraphSave(session.get(),
@@ -11542,6 +11567,11 @@ private slots:
     const auto applied = updated.last()[3].toMap();
     QVERIFY(qAbs(applied.value("beforeText").toDouble() - targetBefore) <
             0.006);
+    QVERIFY(qAbs(applied.value("aboveParagraph").toDouble() - targetAbove) <
+            0.006);
+    QVERIFY(qAbs(applied.value("belowParagraph").toDouble() - targetBelow) <
+            0.006);
+    QCOMPARE(applied.value("lineSpacingIndex").toInt(), targetLineSpacing);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11553,6 +11583,12 @@ private slots:
     prepare();
     QVERIFY(qAbs(preparedData.value("beforeText").toDouble() -
                  initialBefore) < 0.006);
+    QVERIFY(qAbs(preparedData.value("aboveParagraph").toDouble() -
+                 initialAbove) < 0.006);
+    QVERIFY(qAbs(preparedData.value("belowParagraph").toDouble() -
+                 initialBelow) < 0.006);
+    QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
+             initialLineSpacing);
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
@@ -11560,6 +11596,12 @@ private slots:
     prepare();
     QVERIFY(qAbs(preparedData.value("beforeText").toDouble() - targetBefore) <
             0.006);
+    QVERIFY(qAbs(preparedData.value("aboveParagraph").toDouble() -
+                 targetAbove) < 0.006);
+    QVERIFY(qAbs(preparedData.value("belowParagraph").toDouble() -
+                 targetBelow) < 0.006);
+    QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
+             targetLineSpacing);
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11569,7 +11611,10 @@ private slots:
     odfOracle.start(
         QStringLiteral(LM_PYTHON_EXECUTABLE),
         {QStringLiteral(LM_TEST_SCRIPTS "/verify_paragraph_indents.py"),
-         owned, QString::number(targetBefore, 'f', 4)});
+         owned, QString::number(targetBefore, 'f', 4),
+         QString::number(targetAbove, 'f', 4),
+         QString::number(targetBelow, 'f', 4),
+         QString::number(targetLineSpacing)});
     QVERIFY2(odfOracle.waitForFinished(10000),
              qPrintable(odfOracle.errorString()));
     QVERIFY2(odfOracle.exitStatus() == QProcess::NormalExit &&
@@ -11581,6 +11626,12 @@ private slots:
     prepare();
     QVERIFY(qAbs(preparedData.value("beforeText").toDouble() - targetBefore) <
             0.006);
+    QVERIFY(qAbs(preparedData.value("aboveParagraph").toDouble() -
+                 targetAbove) < 0.006);
+    QVERIFY(qAbs(preparedData.value("belowParagraph").toDouble() -
+                 targetBelow) < 0.006);
+    QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
+             targetLineSpacing);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/paragraph indents readonly 中文.odt";

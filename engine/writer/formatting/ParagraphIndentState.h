@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QVariantMap>
 
@@ -12,14 +13,19 @@ namespace lm {
 QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
                                       QString *error = nullptr);
 bool paragraphIndentDataValid(const QVariantMap &data);
+bool paragraphIndentCataloguesEqual(const QVariantMap &left,
+                                    const QVariantMap &right);
 bool paragraphIndentValuesEqual(const QVariantMap &left,
                                 const QVariantMap &right);
-QByteArray paragraphIndentArguments(const QVariantMap &data);
+QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
+                                                const QVariantMap &target);
 
 class ParagraphIndentWorkerState final : public QObject {
 public:
   explicit ParagraphIndentWorkerState(QObject *parent);
   void reset();
+
+  enum class Phase { None, Prepare, Mutate, Readback };
 
   quint64 ticket = 0;
   quint64 intent = 0;
@@ -28,16 +34,18 @@ public:
   QVariantMap data;
   QVariantMap expected;
   QVariantMap target;
+  QList<QByteArray> actions;
   QByteArray paragraphBefore;
+  int actionIndex = 0;
   int undoBefore = -1;
   int redoBefore = -1;
   int cursorBefore = -1;
   int selectionBefore = -1;
   bool mutationStarted = false;
-  bool readback = false;
   bool responseSent = false;
   bool dialogClosed = false;
   bool finishQueued = false;
+  Phase phase = Phase::None;
   QTimer *deadline = nullptr;
 };
 

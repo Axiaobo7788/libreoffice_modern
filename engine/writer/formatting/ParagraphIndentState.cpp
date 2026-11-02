@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QTimer>
 #include <QtMath>
 
@@ -31,6 +32,49 @@ bool finiteNumber(const QVariantMap &data, const char *key) {
   bool ok = false;
   const double value = data.value(QString::fromLatin1(key)).toDouble(&ok);
   return ok && qIsFinite(value);
+}
+
+bool safeText(const QString &text, int maximum = 256) {
+  if (text.isEmpty() || text.size() > maximum)
+    return false;
+  for (const auto character : text)
+    if (character.category() == QChar::Other_Control)
+      return false;
+  return true;
+}
+
+QStringList stringEntries(const QJsonArray &array, int maximum) {
+  if (array.isEmpty() || array.size() > maximum)
+    return {};
+  QStringList result;
+  QSet<QString> unique;
+  for (const auto &value : array) {
+    const auto text = value.toString();
+    if (!value.isString() || !safeText(text) || unique.contains(text))
+      return {};
+    unique.insert(text);
+    result.append(text);
+  }
+  return result;
+}
+
+bool listValid(const QStringList &values, int expectedSize) {
+  if (values.size() != expectedSize)
+    return false;
+  QSet<QString> unique;
+  for (const auto &value : values) {
+    if (!safeText(value) || unique.contains(value))
+      return false;
+    unique.insert(value);
+  }
+  return true;
+}
+
+QByteArray action(const QString &id, const QString &type,
+                  const QString &command, const QString &data) {
+  return QJsonDocument(QJsonObject{{"id", id}, {"type", type},
+                                   {"cmd", command}, {"data", data}})
+      .toJson(QJsonDocument::Compact);
 }
 } // namespace
 
@@ -67,6 +111,8 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
       {"spinED_LEFTINDENT", "beforeText", "beforeMin", "beforeMax"},
       {"spinED_RIGHTINDENT", "afterText", "afterMin", "afterMax"},
       {"spinED_FLINEINDENT", "firstLine", "firstMin", "firstMax"},
+      {"spinED_TOPDIST", "aboveParagraph", "aboveMin", "aboveMax"},
+      {"spinED_BOTTOMDIST", "belowParagraph", "belowMin", "belowMax"},
   };
   for (const auto &field : fields) {
     const auto control = findControl(dialog, QString::fromLatin1(field.id));
@@ -87,6 +133,44 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
     result.insert(QString::fromLatin1(field.minimum), minimum);
     result.insert(QString::fromLatin1(field.maximum), maximum);
   }
+
+  const auto lineSpacing = findControl(dialog, "comboLB_LINEDIST");
+  const auto lineSpacings = stringEntries(lineSpacing.value("entries").toArray(), 16);
+  const auto selected = lineSpacing.value("selectedEntries").toArray();
+  bool selectedOk = false;
+  const int lineSpacingIndex = selected.size() == 1 && selected.first().isString()
+      ? selected.first().toString().toInt(&selectedOk)
+      : -1;
+  if (lineSpacing.value("type") != "listbox" ||
+      lineSpacing.value("enabled") != true || lineSpacings.size() != 8 ||
+      !selectedOk || lineSpacingIndex < 0 ||
+      lineSpacingIndex >= lineSpacings.size())
+    return fail("LibreOffice returned an unsupported Paragraph line-spacing contract");
+  result.insert("lineSpacing", lineSpacings.at(lineSpacingIndex));
+  result.insert("lineSpacings", lineSpacings);
+  result.insert("lineSpacingIndex", lineSpacingIndex);
+
+  const auto tabs = findControl(dialog, "tabcontrol");
+  const auto tabValues = tabs.value("tabs").toArray();
+  static const QStringList expectedTabs{
+      "labelTP_PARA_STD", "labelTP_PARA_ALIGN", "textflow",
+      "labelTP_PARA_ASIAN", "labelTP_NUMPARA", "labelTP_TABULATOR",
+      "labelTP_DROPCAPS", "labelTP_BORDER", "area", "transparence"};
+  QStringList tabLabels;
+  if (tabs.value("selected").toInt(-1) < 1 ||
+      tabs.value("selected").toInt(-1) > expectedTabs.size() ||
+      tabValues.size() != expectedTabs.size())
+    return fail("LibreOffice returned an unsupported Paragraph tab contract");
+  for (int index = 0; index < tabValues.size(); ++index) {
+    const auto tab = tabValues.at(index).toObject();
+    const auto label = tab.value("text").toString();
+    if (tab.value("id").toInt(-1) != index + 1 ||
+        tab.value("name").toString() != expectedTabs.at(index) ||
+        !safeText(label))
+      return fail("LibreOffice returned an unsupported Paragraph tab contract");
+    tabLabels.append(label);
+  }
+  result.insert("tabLabels", tabLabels);
   result.insert("unit", QStringLiteral("in"));
   if (!paragraphIndentDataValid(result))
     return fail("LibreOffice returned invalid Paragraph indent values");
@@ -96,16 +180,22 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 10 || data.value("unit") != QStringLiteral("in"))
+  if (data.size() != 20 || data.value("unit") != QStringLiteral("in") ||
+      !listValid(data.value("lineSpacings").toStringList(), 8) ||
+      !listValid(data.value("tabLabels").toStringList(), 10))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
                          "beforeMin", "beforeMax", "afterMin", "afterMax",
-                         "firstMin", "firstMax"})
+                         "firstMin", "firstMax", "aboveParagraph",
+                         "aboveMin", "aboveMax", "belowParagraph",
+                         "belowMin", "belowMax"})
     if (!finiteNumber(data, key))
       return false;
-  for (const auto prefix : {"before", "after", "first"}) {
+  for (const auto prefix : {"before", "after", "first", "above", "below"}) {
     const QString stem = QString::fromLatin1(prefix);
-    const QString valueKey = stem == "first" ? "firstLine" : stem + "Text";
+    const QString valueKey = stem == "first" ? "firstLine" :
+        (stem == "above" || stem == "below" ? stem + "Paragraph" :
+                                                stem + "Text");
     const double value = data.value(valueKey).toDouble();
     const double minimum = data.value(stem + "Min").toDouble();
     const double maximum = data.value(stem + "Max").toDouble();
@@ -113,6 +203,27 @@ bool paragraphIndentDataValid(const QVariantMap &data) {
         value > maximum + 0.0001)
       return false;
   }
+  bool indexOk = false;
+  const int lineSpacingIndex = data.value("lineSpacingIndex").toInt(&indexOk);
+  const auto lineSpacings = data.value("lineSpacings").toStringList();
+  if (!indexOk || lineSpacingIndex < 0 ||
+      lineSpacingIndex >= lineSpacings.size() ||
+      data.value("lineSpacing").toString() != lineSpacings.at(lineSpacingIndex))
+    return false;
+  return true;
+}
+
+bool paragraphIndentCataloguesEqual(const QVariantMap &left,
+                                    const QVariantMap &right) {
+  if (!paragraphIndentDataValid(left) || !paragraphIndentDataValid(right))
+    return false;
+  for (const auto key : {"beforeMin", "beforeMax", "afterMin", "afterMax",
+                         "firstMin", "firstMax", "aboveMin", "aboveMax",
+                         "belowMin", "belowMax", "lineSpacings", "tabLabels",
+                         "unit"})
+    if (left.value(QString::fromLatin1(key)) !=
+        right.value(QString::fromLatin1(key)))
+      return false;
   return true;
 }
 
@@ -120,29 +231,44 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
                                 const QVariantMap &right) {
   if (!paragraphIndentDataValid(left) || !paragraphIndentDataValid(right))
     return false;
-  for (const auto key : {"beforeText", "afterText", "firstLine"})
+  for (const auto key : {"beforeText", "afterText", "firstLine",
+                         "aboveParagraph", "belowParagraph"})
     if (qAbs(left.value(key).toDouble() - right.value(key).toDouble()) > 0.005)
       return false;
-  return true;
+  return left.value("lineSpacingIndex") == right.value("lineSpacingIndex");
 }
 
-QByteArray paragraphIndentArguments(const QVariantMap &data) {
-  if (!paragraphIndentDataValid(data))
+QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
+                                                const QVariantMap &target) {
+  if (!paragraphIndentCataloguesEqual(expected, target) ||
+      paragraphIndentValuesEqual(expected, target))
     return {};
-  const auto hundredthMillimetres = [](double inches) {
-    return qRound(inches * 2540.0);
+  QList<QByteArray> result;
+  const auto appendField = [&](const char *id, const char *key) {
+    if (qAbs(expected.value(QString::fromLatin1(key)).toDouble() -
+             target.value(QString::fromLatin1(key)).toDouble()) <= 0.005)
+      return;
+    const auto value = QStringLiteral("%1\u2033").arg(
+        target.value(QString::fromLatin1(key)).toDouble(), 0, 'f', 2);
+    result.append(action(QString::fromLatin1(id), "spinfield", "change", value));
   };
-  return QJsonDocument(QJsonObject{
-      {"LRSpace.TextLeftMargin",
-       QJsonObject{{"type", "long"},
-                   {"value", hundredthMillimetres(data.value("beforeText").toDouble())}}},
-      {"LRSpace.RightMargin",
-       QJsonObject{{"type", "long"},
-                   {"value", hundredthMillimetres(data.value("afterText").toDouble())}}},
-      {"LRSpace.FirstLineIndent",
-       QJsonObject{{"type", "long"},
-                   {"value", hundredthMillimetres(data.value("firstLine").toDouble())}}}})
-      .toJson(QJsonDocument::Compact);
+  appendField("spinED_LEFTINDENT", "beforeText");
+  appendField("spinED_RIGHTINDENT", "afterText");
+  appendField("spinED_FLINEINDENT", "firstLine");
+  appendField("spinED_TOPDIST", "aboveParagraph");
+  appendField("spinED_BOTTOMDIST", "belowParagraph");
+  if (expected.value("lineSpacingIndex") != target.value("lineSpacingIndex")) {
+    const int index = target.value("lineSpacingIndex").toInt();
+    // The first four native choices are self-contained. The remaining choices
+    // require a second value control and stay visible but unavailable in v1.
+    if (index < 0 || index > 3)
+      return {};
+    result.append(action("comboLB_LINEDIST", "combobox", "selected",
+                         QStringLiteral("%1;%2")
+                             .arg(index)
+                             .arg(target.value("lineSpacing").toString())));
+  }
+  return result;
 }
 
 ParagraphIndentWorkerState::ParagraphIndentWorkerState(QObject *parent)
@@ -157,9 +283,12 @@ void ParagraphIndentWorkerState::reset() {
   data.clear();
   expected.clear();
   target.clear();
+  actions.clear();
   paragraphBefore.clear();
+  actionIndex = 0;
   undoBefore = redoBefore = cursorBefore = selectionBefore = -1;
-  mutationStarted = readback = responseSent = dialogClosed = finishQueued = false;
+  mutationStarted = responseSent = dialogClosed = finishQueued = false;
+  phase = Phase::None;
 }
 
 } // namespace lm

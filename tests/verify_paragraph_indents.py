@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the saved direct left indent on the controlled formatting fixture."""
+"""Verify saved direct indents and spacing on the controlled paragraph."""
 
 import math
 import sys
@@ -22,10 +22,14 @@ def inches(value: str) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: verify_paragraph_indents.py DOCUMENT EXPECTED_INCHES")
-    document, expected_text = sys.argv[1:]
-    expected = float(expected_text)
+    if len(sys.argv) != 6:
+        raise SystemExit(
+            "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW LINE_INDEX")
+    document, left_text, above_text, below_text, line_index_text = sys.argv[1:]
+    expected_left = float(left_text)
+    expected_above = float(above_text)
+    expected_below = float(below_text)
+    line_index = int(line_index_text)
     with zipfile.ZipFile(document) as archive:
         root = ET.fromstring(archive.read("content.xml"))
 
@@ -50,11 +54,28 @@ def main() -> None:
     properties = style.find("style:paragraph-properties", NS)
     if properties is None:
         raise AssertionError("direct paragraph properties are missing")
-    actual = inches(properties.get(f"{{{NS['fo']}}}margin-left", ""))
-    if not math.isclose(actual, expected, abs_tol=0.006):
+    actual_left = inches(properties.get(f"{{{NS['fo']}}}margin-left", ""))
+    actual_above = inches(properties.get(f"{{{NS['fo']}}}margin-top", ""))
+    actual_below = inches(properties.get(f"{{{NS['fo']}}}margin-bottom", ""))
+    if not math.isclose(actual_left, expected_left, abs_tol=0.006):
         raise AssertionError(
-            f"saved left indent is {actual}in, expected {expected}in")
-    print(f"PASS: saved Alpha paragraph left indent is {actual}in")
+            f"saved left indent is {actual_left}in, expected {expected_left}in")
+    if not math.isclose(actual_above, expected_above, abs_tol=0.006):
+        raise AssertionError(
+            f"saved top margin is {actual_above}in, expected {expected_above}in")
+    if not math.isclose(actual_below, expected_below, abs_tol=0.006):
+        raise AssertionError(
+            f"saved bottom margin is {actual_below}in, expected {expected_below}in")
+    expected_line_height = ("100%", "115%", "150%", "200%")[line_index]
+    actual_line_height = properties.get(f"{{{NS['fo']}}}line-height", "")
+    if actual_line_height != expected_line_height:
+        raise AssertionError(
+            f"saved line height is {actual_line_height!r}, "
+            f"expected {expected_line_height!r}")
+    print(
+        "PASS: saved Alpha paragraph has "
+        f"left={actual_left}in top={actual_above}in bottom={actual_below}in "
+        f"line-height={actual_line_height}")
 
 
 if __name__ == "__main__":

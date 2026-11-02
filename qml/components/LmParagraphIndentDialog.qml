@@ -17,7 +17,8 @@ LmDialog {
     property var data: ({})
     property string problem: ""
     title: qsTr("Paragraph")
-    width: Math.min(480, (parent ? parent.width : 512) - 32)
+    focus: true
+    width: Math.min(920, (parent ? parent.width : 952) - 32)
     standardButtons: Dialog.NoButton
     closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
 
@@ -43,23 +44,48 @@ LmDialog {
         firstLine.from = Math.round(values.firstMin * 100)
         firstLine.to = Math.round(values.firstMax * 100)
         firstLine.value = Math.round(values.firstLine * 100)
+        aboveParagraph.from = Math.round(values.aboveMin * 100)
+        aboveParagraph.to = Math.round(values.aboveMax * 100)
+        aboveParagraph.value = Math.round(values.aboveParagraph * 100)
+        belowParagraph.from = Math.round(values.belowMin * 100)
+        belowParagraph.to = Math.round(values.belowMax * 100)
+        belowParagraph.value = Math.round(values.belowParagraph * 100)
+        lineSpacing.model = values.lineSpacings
+        lineSpacing.currentIndex = values.lineSpacingIndex
+        pageTabs.currentIndex = 0
+    }
+    function valuesChanged() {
+        return beforeText.value !== Math.round(data.beforeText * 100) ||
+                afterText.value !== Math.round(data.afterText * 100) ||
+                firstLine.value !== Math.round(data.firstLine * 100) ||
+                aboveParagraph.value !== Math.round(data.aboveParagraph * 100) ||
+                belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
+                lineSpacing.currentIndex !== data.lineSpacingIndex
     }
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
-        waiting = session.updateParagraphIndents(
+        waiting = session.updateParagraphIndentsAndSpacing(
                     beforeText.value / 100.0,
                     afterText.value / 100.0,
                     firstLine.value / 100.0,
+                    aboveParagraph.value / 100.0,
+                    belowParagraph.value / 100.0,
+                    lineSpacing.currentIndex,
                     requestEpoch, requestContextGeneration,
                     preparationTicket)
         if (!waiting) problem = session.paragraphIndentsError
     }
-    onOpened: beforeText.forceActiveFocus()
+    onOpened: Qt.callLater(function() {
+        beforeText.focus = true
+        beforeText.forceActiveFocus(Qt.TabFocusReason)
+    })
     onClosed: {
         waiting = false
         preparationTicket = 0
         data = ({})
+        lineSpacing.model = []
+        pageTabs.currentIndex = 0
         problem = ""
         restoreFocusRequested()
     }
@@ -106,68 +132,177 @@ LmDialog {
         onActivated: dialog.submit()
     }
 
-    component IndentSpinBox: SpinBox {
+    component ParagraphSpinBox: SpinBox {
+        required property Item tabTarget
+        required property Item backtabTarget
         editable: true
-        stepSize: 5
+        stepSize: 2
         focusPolicy: Qt.StrongFocus
         Accessible.role: Accessible.SpinBox
         textFromValue: function(current) {
             return qsTr("%1 in").arg((current / 100.0).toFixed(2))
         }
         valueFromText: function(text) {
-            const parsed = Number.fromLocaleString(Qt.locale(),
-                                                    text.replace(/[^0-9+\-.,]/g, ""))
+            const parsed = Number.fromLocaleString(
+                             Qt.locale(), text.replace(/[^0-9+\-.,]/g, ""))
             return isNaN(parsed) ? value : Math.round(parsed * 100)
+        }
+        Keys.priority: Keys.BeforeItem
+        Keys.onTabPressed: function(event) {
+            if (event.modifiers & Qt.ShiftModifier)
+                backtabTarget.forceActiveFocus(Qt.BacktabFocusReason)
+            else
+                tabTarget.forceActiveFocus(Qt.TabFocusReason)
+            event.accepted = true
+        }
+        Keys.onBacktabPressed: function(event) {
+            backtabTarget.forceActiveFocus(Qt.BacktabFocusReason)
+            event.accepted = true
         }
     }
 
     ColumnLayout {
         width: parent.width
         spacing: LmTheme.spacing
-        Text {
+        Flickable {
+            id: tabsViewport
+            objectName: "paragraphFormatTabsViewport"
             Layout.fillWidth: true
-            text: qsTr("Set the direct paragraph indents reported by Writer. Other Paragraph dialog settings remain unchanged.")
-            wrapMode: Text.WordWrap
-            color: LmTheme.muted
-            Accessible.name: text
+            Layout.preferredHeight: pageTabs.implicitHeight
+            contentWidth: Math.max(width, pageTabs.implicitWidth)
+            contentHeight: pageTabs.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+            TabBar {
+                id: pageTabs
+                width: Math.max(parent.width, implicitWidth)
+                Repeater {
+                    model: dialog.data.tabLabels || []
+                    TabButton {
+                        required property int index
+                        required property string modelData
+                        objectName: index === 0 ?
+                                        "paragraphFormatTabIndentsSpacing" :
+                                        "paragraphFormatTabUnavailable-" + index
+                        width: implicitWidth
+                        // AbstractButton treats '&' as a mnemonic marker.
+                        // Preserve the native LibreOffice label for semantics
+                        // while escaping it only for the rendered button text.
+                        text: modelData.replace(/&/g, "&&")
+                        enabled: index === 0 && !dialog.waiting
+                        Accessible.name: modelData
+                    }
+                }
+            }
         }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
             columnSpacing: LmTheme.pageMargin
             rowSpacing: LmTheme.spacing
+
+            Label {
+                Layout.columnSpan: 2
+                text: qsTr("Indent")
+                font.bold: true
+            }
             Text { text: qsTr("Before text"); color: LmTheme.text }
-            IndentSpinBox {
+            ParagraphSpinBox {
                 id: beforeText
                 objectName: "paragraphIndentBeforeText"
                 Layout.fillWidth: true
                 enabled: !dialog.waiting && dialog.preparationTicket > 0
                 Accessible.name: qsTr("Before text indent")
                 Accessible.description: qsTr("Distance between the left page margin and the paragraph")
-                KeyNavigation.tab: afterText
-                KeyNavigation.backtab: cancelButton
+                tabTarget: afterText
+                backtabTarget: cancelButton
             }
             Text { text: qsTr("After text"); color: LmTheme.text }
-            IndentSpinBox {
+            ParagraphSpinBox {
                 id: afterText
                 objectName: "paragraphIndentAfterText"
                 Layout.fillWidth: true
                 enabled: !dialog.waiting && dialog.preparationTicket > 0
                 Accessible.name: qsTr("After text indent")
                 Accessible.description: qsTr("Distance between the right page margin and the paragraph")
-                KeyNavigation.tab: firstLine
-                KeyNavigation.backtab: beforeText
+                tabTarget: firstLine
+                backtabTarget: beforeText
             }
             Text { text: qsTr("First line"); color: LmTheme.text }
-            IndentSpinBox {
+            ParagraphSpinBox {
                 id: firstLine
                 objectName: "paragraphIndentFirstLine"
                 Layout.fillWidth: true
                 enabled: !dialog.waiting && dialog.preparationTicket > 0
                 Accessible.name: qsTr("First line indent")
                 Accessible.description: qsTr("Additional indent for the first line of the paragraph")
-                KeyNavigation.tab: applyButton
-                KeyNavigation.backtab: afterText
+                tabTarget: aboveParagraph
+                backtabTarget: afterText
+            }
+
+            Label {
+                Layout.columnSpan: 2
+                Layout.topMargin: LmTheme.spacing
+                text: qsTr("Spacing")
+                font.bold: true
+            }
+            Text { text: qsTr("Above paragraph"); color: LmTheme.text }
+            ParagraphSpinBox {
+                id: aboveParagraph
+                objectName: "paragraphSpacingAbove"
+                Layout.fillWidth: true
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                Accessible.name: qsTr("Above paragraph spacing")
+                tabTarget: belowParagraph
+                backtabTarget: firstLine
+            }
+            Text { text: qsTr("Below paragraph"); color: LmTheme.text }
+            ParagraphSpinBox {
+                id: belowParagraph
+                objectName: "paragraphSpacingBelow"
+                Layout.fillWidth: true
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                Accessible.name: qsTr("Below paragraph spacing")
+                tabTarget: lineSpacing
+                backtabTarget: aboveParagraph
+            }
+
+            Label {
+                Layout.columnSpan: 2
+                Layout.topMargin: LmTheme.spacing
+                text: qsTr("Line Spacing")
+                font.bold: true
+            }
+            Text { text: qsTr("Line spacing"); color: LmTheme.text }
+            ComboBox {
+                id: lineSpacing
+                objectName: "paragraphLineSpacing"
+                Layout.fillWidth: true
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.role: Accessible.ComboBox
+                Accessible.name: qsTr("Line spacing")
+                delegate: ItemDelegate {
+                    required property int index
+                    required property string modelData
+                    width: lineSpacing.width
+                    text: modelData
+                    enabled: index <= 3 || index === dialog.data.lineSpacingIndex
+                    highlighted: lineSpacing.highlightedIndex === index
+                }
+                Keys.priority: Keys.BeforeItem
+                Keys.onTabPressed: function(event) {
+                    if (event.modifiers & Qt.ShiftModifier)
+                        belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
+                    else
+                        applyButton.forceActiveFocus(Qt.TabFocusReason)
+                    event.accepted = true
+                }
+                Keys.onBacktabPressed: function(event) {
+                    belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
+                    event.accepted = true
+                }
             }
         }
         Text {
@@ -187,14 +322,15 @@ LmDialog {
                 objectName: "paragraphIndentApply"
                 text: qsTr("OK")
                 enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                         dialog.valuesChanged() &&
                          dialog.requestEpoch === dialog.session.documentEpoch &&
                          dialog.requestContextGeneration ===
                              dialog.session.textContextGeneration &&
                          dialog.session.paragraphIndentsAvailable
                 KeyNavigation.tab: cancelButton
-                KeyNavigation.backtab: firstLine
-                Accessible.name: qsTr("Apply paragraph indents")
-                Accessible.description: qsTr("Apply these direct indents to the current paragraph")
+                KeyNavigation.backtab: lineSpacing
+                Accessible.name: qsTr("Apply paragraph formatting")
+                Accessible.description: qsTr("Apply these paragraph indents and spacing values")
                 onClicked: dialog.submit()
             }
             LmButton {

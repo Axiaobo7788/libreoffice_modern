@@ -772,8 +772,9 @@ private:
   bool m_documentPropertiesDialogClosed = false;
   bool m_documentPropertiesFinishQueued = false;
   QTimer *m_documentPropertiesDeadline = nullptr;
-  void beginParagraphIndentReadback();
+  void beginParagraphIndentDialog();
   void cancelParagraphIndentDialog();
+  void sendNextParagraphIndentAction();
   void finishParagraphIndents(const QString &error = {});
   QString paragraphIndentContextError(const QString &expectedText,
                                       int cursor, int anchor,

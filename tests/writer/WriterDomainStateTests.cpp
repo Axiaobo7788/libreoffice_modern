@@ -675,6 +675,21 @@ private slots:
                          {"enabled", true}, {"value", value},
                          {"min", minimum}, {"max", maximum}};
     };
+    const QJsonArray lineSpacings{"Single", "1.15 Lines", "1.5 Lines",
+                                  "Double", "Proportional", "At least",
+                                  "Leading", "Fixed"};
+    const QStringList tabNames{
+        "labelTP_PARA_STD", "labelTP_PARA_ALIGN", "textflow",
+        "labelTP_PARA_ASIAN", "labelTP_NUMPARA", "labelTP_TABULATOR",
+        "labelTP_DROPCAPS", "labelTP_BORDER", "area", "transparence"};
+    const QStringList tabLabels{
+        "Indents & Spacing", "Alignment", "Text Flow", "Asian Typography",
+        "Outline & List", "Tabs", "Drop Caps", "Borders", "Area",
+        "Transparency"};
+    QJsonArray tabs;
+    for (int index = 0; index < tabNames.size(); ++index)
+      tabs.append(QJsonObject{{"id", index + 1}, {"name", tabNames.at(index)},
+                              {"text", tabLabels.at(index)}});
     const QJsonObject dialog{
         {"dialogid", "ParagraphPropertiesDialog"}, {"jsontype", "dialog"},
         {"type", "dialog"}, {"id", 73},
@@ -684,7 +699,14 @@ private slots:
         {"children", QJsonArray{
              field("spinED_LEFTINDENT", 0.5, -6.94, 22.0),
              field("spinED_RIGHTINDENT", 0.25, -6.94, 22.0),
-             field("spinED_FLINEINDENT", -0.2, -6.94, 22.0)}}};
+             field("spinED_FLINEINDENT", -0.2, -6.94, 22.0),
+             field("spinED_TOPDIST", 0.0, 0.0, 22.0),
+             field("spinED_BOTTOMDIST", 0.0, 0.0, 22.0),
+             QJsonObject{{"id", "comboLB_LINEDIST"}, {"type", "listbox"},
+                         {"enabled", true}, {"entries", lineSpacings},
+                         {"selectedEntries", QJsonArray{"0"}}},
+             QJsonObject{{"id", "tabcontrol"}, {"type", "tabcontrol"},
+                         {"selected", 1}, {"tabs", tabs}}}}};
     QString error;
     const auto values = paragraphIndentDialogData(dialog, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -693,20 +715,31 @@ private slots:
     QCOMPARE(values.value("beforeText").toDouble(), 0.5);
     QCOMPARE(values.value("afterText").toDouble(), 0.25);
     QCOMPARE(values.value("firstLine").toDouble(), -0.2);
+    QCOMPARE(values.value("aboveParagraph").toDouble(), 0.0);
+    QCOMPARE(values.value("belowParagraph").toDouble(), 0.0);
+    QCOMPARE(values.value("lineSpacing").toString(), QString("Single"));
+    QCOMPARE(values.value("lineSpacingIndex").toInt(), 0);
+    QCOMPARE(values.value("tabLabels").toStringList(), tabLabels);
 
     auto target = values;
     target.insert("beforeText", 0.75);
+    target.insert("aboveParagraph", 0.08);
+    target.insert("belowParagraph", 0.12);
+    target.insert("lineSpacing", "Double");
+    target.insert("lineSpacingIndex", 3);
     QVERIFY(!paragraphIndentValuesEqual(values, target));
-    const auto arguments =
-        QJsonDocument::fromJson(paragraphIndentArguments(target)).object();
-    QCOMPARE(arguments.value("LRSpace.TextLeftMargin").toObject()
-                 .value("type"), QJsonValue("long"));
-    QCOMPARE(arguments.value("LRSpace.TextLeftMargin").toObject()
-                 .value("value"), QJsonValue(1905));
-    QCOMPARE(arguments.value("LRSpace.RightMargin").toObject()
-                 .value("value"), QJsonValue(635));
-    QCOMPARE(arguments.value("LRSpace.FirstLineIndent").toObject()
-                 .value("value"), QJsonValue(-508));
+    QVERIFY(paragraphIndentCataloguesEqual(values, target));
+    const auto actions = paragraphIndentDialogActions(values, target);
+    QCOMPARE(actions.size(), 4);
+    const auto beforeAction = QJsonDocument::fromJson(actions.at(0)).object();
+    QCOMPARE(beforeAction.value("id"), QJsonValue("spinED_LEFTINDENT"));
+    QCOMPARE(beforeAction.value("type"), QJsonValue("spinfield"));
+    QCOMPARE(beforeAction.value("cmd"), QJsonValue("change"));
+    QCOMPARE(beforeAction.value("data"), QJsonValue(QString::fromUtf8("0.75″")));
+    const auto lineAction = QJsonDocument::fromJson(actions.at(3)).object();
+    QCOMPARE(lineAction.value("id"), QJsonValue("comboLB_LINEDIST"));
+    QCOMPARE(lineAction.value("type"), QJsonValue("combobox"));
+    QCOMPARE(lineAction.value("data"), QJsonValue("3;Double"));
 
     auto invalidDialog = dialog;
     invalidDialog.insert("dialogid", "ForeignDialog");
@@ -715,7 +748,12 @@ private slots:
     auto outOfRange = target;
     outOfRange.insert("beforeText", 50.0);
     QVERIFY(!paragraphIndentDataValid(outOfRange));
-    QVERIFY(paragraphIndentArguments(outOfRange).isEmpty());
+    QVERIFY(paragraphIndentDialogActions(values, outOfRange).isEmpty());
+    auto unsupportedAdvanced = values;
+    unsupportedAdvanced.insert("lineSpacing", "Fixed");
+    unsupportedAdvanced.insert("lineSpacingIndex", 7);
+    QVERIFY(paragraphIndentDataValid(unsupportedAdvanced));
+    QVERIFY(paragraphIndentDialogActions(values, unsupportedAdvanced).isEmpty());
 
     const QVariantMap preparedPayload{
         {"ticket", QVariant::fromValue(quint64(9))},
@@ -760,11 +798,16 @@ private slots:
     workerState.intent = 12;
     workerState.data = values;
     workerState.target = target;
+    workerState.actions = actions;
+    workerState.actionIndex = 2;
+    workerState.phase = ParagraphIndentWorkerState::Phase::Mutate;
     workerState.mutationStarted = true;
     workerState.deadline->start(10000);
     workerState.reset();
     QVERIFY(!workerState.ticket && !workerState.intent);
     QVERIFY(workerState.data.isEmpty() && workerState.target.isEmpty());
+    QVERIFY(workerState.actions.isEmpty() && !workerState.actionIndex &&
+            workerState.phase == ParagraphIndentWorkerState::Phase::None);
     QVERIFY(!workerState.mutationStarted &&
             !workerState.deadline->isActive());
   }

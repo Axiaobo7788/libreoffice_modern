@@ -9450,6 +9450,18 @@ bool DocumentSession::updateParagraphIndents(
     double beforeText, double afterText, double firstLine,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
     quint64 expectedPreparationTicket) {
+  return updateParagraphIndentsAndSpacing(
+      beforeText, afterText, firstLine,
+      m_paragraphIndentState->preparedData.value("aboveParagraph").toDouble(),
+      m_paragraphIndentState->preparedData.value("belowParagraph").toDouble(),
+      m_paragraphIndentState->preparedData.value("lineSpacingIndex").toInt(),
+      expectedEpoch, expectedContextGeneration, expectedPreparationTicket);
+}
+bool DocumentSession::updateParagraphIndentsAndSpacing(
+    double beforeText, double afterText, double firstLine,
+    double aboveParagraph, double belowParagraph, int lineSpacingIndex,
+    quint64 expectedEpoch, quint64 expectedContextGeneration,
+    quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_paragraphIndentState->error = m_error = reason;
     emit changed();
@@ -9457,7 +9469,9 @@ bool DocumentSession::updateParagraphIndents(
   };
   auto *state = m_paragraphIndentState;
   if (!std::isfinite(beforeText) || !std::isfinite(afterText) ||
-      !std::isfinite(firstLine) || expectedEpoch != m_epoch ||
+      !std::isfinite(firstLine) || !std::isfinite(aboveParagraph) ||
+      !std::isfinite(belowParagraph) || lineSpacingIndex < 0 ||
+      expectedEpoch != m_epoch ||
       !expectedContextGeneration ||
       expectedContextGeneration != m_textContextGeneration ||
       !expectedPreparationTicket ||
@@ -9471,10 +9485,19 @@ bool DocumentSession::updateParagraphIndents(
   target.insert("beforeText", beforeText);
   target.insert("afterText", afterText);
   target.insert("firstLine", firstLine);
+  target.insert("aboveParagraph", aboveParagraph);
+  target.insert("belowParagraph", belowParagraph);
+  const auto lineSpacings = target.value("lineSpacings").toStringList();
+  if (lineSpacingIndex >= lineSpacings.size() ||
+      (lineSpacingIndex > 3 &&
+       lineSpacingIndex != state->preparedData.value("lineSpacingIndex").toInt()))
+    return reject(tr("This advanced line spacing mode is not yet editable"));
+  target.insert("lineSpacingIndex", lineSpacingIndex);
+  target.insert("lineSpacing", lineSpacings.at(lineSpacingIndex));
   if (!paragraphIndentDataValid(target))
-    return reject(tr("Paragraph indent values are outside the supported range"));
+    return reject(tr("Paragraph values are outside the supported range"));
   if (paragraphIndentValuesEqual(state->preparedData, target))
-    return reject(tr("Paragraph indent values are unchanged"));
+    return reject(tr("Paragraph values are unchanged"));
 
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
