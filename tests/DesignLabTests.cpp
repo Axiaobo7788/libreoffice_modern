@@ -685,9 +685,11 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
     window->setProperty("developmentToolsVisible", false);
     auto cleanup = qScopeGuard([&] {
       window->setProperty("inspectorOpen", false);
+      window->setProperty("classicSidebarVisible", true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
       window->resize(1280, 800);
@@ -1214,11 +1216,13 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
     window->setProperty("developmentToolsVisible", false);
     const auto epochBefore = session->documentEpoch();
     const bool dirtyBefore = session->dirty();
     auto cleanup = qScopeGuard([&] {
       window->setProperty("inspectorOpen", false);
+      window->setProperty("classicSidebarVisible", true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
       window->resize(1280, 800);
@@ -1226,8 +1230,9 @@ private slots:
 
     auto *chrome = findItem("classicChrome");
     auto *sidebar = findItem("classicSidebar");
+    auto *rail = findItem("classicSidebarRail");
     auto *canvas = findItem("documentCanvas");
-    QVERIFY(chrome && sidebar && canvas);
+    QVERIFY(chrome && sidebar && rail && canvas);
     sidebar->setProperty("deck", 3);
     QTRY_VERIFY(chrome->isVisible());
     QTRY_VERIFY(!chrome->property("narrow").toBool());
@@ -1294,31 +1299,24 @@ private slots:
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Sidebar"));
-    QVERIFY(accessible->state().checkable && !accessible->state().checked &&
+    QVERIFY(accessible->state().checkable && accessible->state().checked &&
             !accessible->state().disabled);
+    QVERIFY(window->property("classicSidebarVisible").toBool());
+    QVERIFY(rail->isVisible());
+    QVERIFY(!sidebar->isVisible());
+    QTRY_COMPARE(canvas->width(), 1242.);
+    capture(QString("classic-view-sidebar-checked-%1")
+                .arg(keyboard ? "keyboard" : "mouse"));
     activate(entry);
-    QTRY_VERIFY(window->property("inspectorOpen").toBool());
-    QTRY_VERIFY(sidebar->isVisible());
+    QTRY_VERIFY(!window->property("classicSidebarVisible").toBool());
+    QVERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_VERIFY(!rail->isVisible());
+    QVERIFY(!sidebar->isVisible());
     QQuickItem *viewMenu = nullptr;
     QTRY_VERIFY((viewMenu = findItem("classic-menu-2")) &&
                 viewMenu->hasActiveFocus());
     QCOMPARE(sidebar->property("deck").toInt(), 3);
-    QTRY_COMPARE(canvas->width(), 982.);
-    QCOMPARE(session->documentEpoch(), epochBefore);
-    QCOMPARE(session->dirty(), dirtyBefore);
-    capture(QString("classic-view-sidebar-open-%1")
-                .arg(keyboard ? "keyboard" : "mouse"));
-
-    openSidebarEntry(entry, entryIndex);
-    accessible = QAccessible::queryAccessibleInterface(entry);
-    QVERIFY(accessible && accessible->state().checkable &&
-            accessible->state().checked);
-    capture(QString("classic-view-sidebar-checked-%1")
-                .arg(keyboard ? "keyboard" : "mouse"));
-    activate(entry);
-    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QCOMPARE(sidebar->property("deck").toInt(), 3);
-    QTRY_COMPARE(canvas->width(), 1242.);
+    QTRY_COMPARE(canvas->width(), 1280.);
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
 
@@ -1328,7 +1326,45 @@ private slots:
             !accessible->state().checked);
     capture(QString("classic-view-sidebar-closed-%1")
                 .arg(keyboard ? "keyboard" : "mouse"));
+    activate(entry);
+    QTRY_VERIFY(window->property("classicSidebarVisible").toBool());
+    QTRY_VERIFY(!window->property("inspectorOpen").toBool());
+    QTRY_VERIFY(rail->isVisible());
+    QVERIFY(!sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(), 3);
+    QTRY_COMPARE(canvas->width(), 1242.);
+    QCOMPARE(session->documentEpoch(), epochBefore);
+    QCOMPARE(session->dirty(), dirtyBefore);
+
+    openSidebarEntry(entry, entryIndex);
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().checkable &&
+            accessible->state().checked);
+    capture(QString("classic-view-sidebar-open-%1")
+                .arg(keyboard ? "keyboard" : "mouse"));
     QTest::keyClick(window, Qt::Key_Escape);
+
+    // Hiding the complete child window preserves the active deck/expanded
+    // state, matching SfxViewFrame child-window ownership instead of treating
+    // the View command as a deck collapse action.
+    window->setProperty("inspectorOpen", true);
+    QTRY_VERIFY(sidebar->isVisible());
+    QTRY_COMPARE(canvas->width(), 982.);
+    openSidebarEntry(entry, entryIndex);
+    activate(entry);
+    QTRY_VERIFY(!window->property("classicSidebarVisible").toBool());
+    QVERIFY(window->property("inspectorOpen").toBool());
+    QTRY_VERIFY(!sidebar->isVisible());
+    QTRY_COMPARE(canvas->width(), 1280.);
+    openSidebarEntry(entry, entryIndex);
+    activate(entry);
+    QTRY_VERIFY(window->property("classicSidebarVisible").toBool());
+    QVERIFY(window->property("inspectorOpen").toBool());
+    QTRY_VERIFY(sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(), 3);
+    QTRY_COMPARE(canvas->width(), 982.);
+    QCOMPARE(session->documentEpoch(), epochBefore);
+    QCOMPARE(session->dirty(), dirtyBefore);
   }
   void classicNavigatorPageAndBookmarkWorkflow() {
     configure(0, 1, false, false, "en");

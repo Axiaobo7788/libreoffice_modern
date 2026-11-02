@@ -26,6 +26,10 @@ LmApplicationWindow {
     property int visibilityBeforeFullScreen: Window.Windowed
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
+    // Writer's .uno:Sidebar controls the complete Sidebar child window.
+    // Keep that visibility separate from whether its current deck is expanded:
+    // the default Classic surface shows the collapsed rail.
+    property bool classicSidebarVisible: true
     readonly property bool phone: width < 600
     readonly property bool tablet: width >= 600 && width < 1050
     // The 25.8.3.2 Classic reference retains its desktop ruler and collapsed
@@ -1442,7 +1446,7 @@ LmApplicationWindow {
                      && !root.classicFullScreen
             recentDocuments: recentDocumentsModel
             sidebarAvailable: root.desktopSidebarAvailable
-            sidebarVisible: root.inspectorOpen && sidebarAvailable
+            sidebarVisible: root.classicSidebarVisible && sidebarAvailable
             statusBarToggleAvailable: true
             statusBarVisible: root.classicStatusBarVisible
             rulerToggleAvailable: root.classicDesktopSurface
@@ -1459,14 +1463,16 @@ LmApplicationWindow {
             onQuitRequested: root.close()
             onSidebarRequested: {
                 if (root.desktopSidebarAvailable)
-                    root.inspectorOpen = !root.inspectorOpen
+                    root.classicSidebarVisible = !root.classicSidebarVisible
             }
             onStylesRequested: {
                 desktopSidebar.deck = 1
+                root.classicSidebarVisible = true
                 root.inspectorOpen = true
             }
             onNavigatorRequested: {
                 desktopSidebar.deck = 3
+                root.classicSidebarVisible = true
                 root.inspectorOpen = true
             }
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
@@ -1573,23 +1579,25 @@ LmApplicationWindow {
                     }
                 }
             }
-            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
+            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.classicSidebarVisible && root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
             LmClassicSidebarRail {
                 id: sidebarRail
                 Layout.preferredWidth: implicitWidth
                 Layout.fillHeight: true
-                visible: root.classicDesktopSurface && !root.classicFullScreen
+                visible: root.classicSidebarVisible && root.classicDesktopSurface
+                         && !root.classicFullScreen
                 currentDeck: desktopSidebar.deck
                 expanded: root.inspectorOpen
                 onDeckRequested: function(deck) {
                     desktopSidebar.deck = deck
+                    root.classicSidebarVisible = true
                     root.inspectorOpen = true
                 }
                 onCollapseRequested: root.inspectorOpen = false
             }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }
-        DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.inspectorOpen && root.desktopSidebarAvailable; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
+        DesignLab { id: design; Layout.fillWidth: true; Layout.fillHeight: true; classicInspectorOpen: root.classicSidebarVisible && root.inspectorOpen && root.desktopSidebarAvailable; visible: root.designMode && !root.scaleMode; onPaletteRequested: palette.open(); onMenuRequested: commandMenu.popup(); onDialogRequested: specimenDialog.open() }
         LmFindBar {
             id: findBar; Layout.fillWidth: true; visible: false
             onCloseRequested: { visible = false; if (documentSession.ready && !root.designMode && !root.scaleMode) document.forceActiveFocus() }
