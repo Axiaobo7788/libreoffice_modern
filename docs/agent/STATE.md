@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `deb91e1aadbca0e1dd76cddc388936b056d508d0` |
+| origin/main | `1b61521d3b017b944aeb81f289fc51e21ea673ce` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,38 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic status Zoom dialog bounded v1
+## 最新产品 checkpoint — Insert Table Heading / Don't split bounded v1
 
-最新验证应用 source：`35291819eba500b9e73c975bcd09d5c98ade2b7f`；最新精确测试 source 同一提交。最新验证记录：
+最新验证应用 source：`389326c10ef81cd284b1fcccef951155c58fd0df`；测试同步 HEAD：
+`c3cd9391fa5ae30674b1d4aa0b77d5c83edb1fa0`（仅修复 Zoom 菜单虚拟 delegate 的有界等待，
+不改变应用源码）。
+最新验证记录：`.local/table-options-feature-2026-11-03/exact-389326c/verification.json`。固定 Writer 25.8.3.2
+`swriter.sdi` / `itabenum.hxx` / `instable.cxx` 证明 `.uno:InsertTable` 的 `Flags:long` 以
+`DefaultBorder=0x01` / `Headline=0x02` / `SplitLayout=0x08` 表达结构，且 LOK direct handler 只支持
+一行 repeated heading。production Insert Table 对话框现在使 Heading 和 Don't split 成为真实可用
+选项，保留官方初始值（no heading / splitting allowed）；Repeat heading 与 Heading rows 继续可见，
+但以明确 disabled 的 one-row 边界呈现。Name 和 Styles 仍未实现，没有伪造任意重复行或 style
+能力。
+
+typed API 沿用现有 epoch/context/readonly/dirty/history/helper 保护；四种 heading × dont-split 组合都经
+过真实 insert、Undo/Redo、save/reopen 和独立 ODF `table-header-rows` /
+`style:may-break-between-rows` oracle。exact-source `classicTableInsertionWorkflow` **3/3 PASS**，15 张
+production QML PNG，`qmlWarnings=[]`；中英切换、mouse/keyboard/focus/Accessible、390 px 高对比
+Touch、readonly 与既有 quick-grid 相邻路径已验证。完整注册门禁（排除且仅排除 Human-gated
+native Fcitx）为 **35/36 suites PASS**；唯一失败是既有 `PARKED/HUMAN` Save As QtQuick picker。
+Design Lab **207/208**、Foundation **29/29**、Writer Formatting **159/159**，全部注册 Table 套件通过。
+exact 证据位于 `.local/table-options-feature-2026-11-03/exact-389326c/`；完整门禁与首次
+oracle 维度假设失败分别保留在同级 `full-ctest/` 与 `design-failed-oracle-dimensions/`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Insert Table 常用 options bounded v1 已退出；Name、arbitrary repeated heading rows、Styles、完整 VCL parity
+与 Human/Reviewer 验收仍 PARTIAL。Bullets and Numbering 依下述 gallery mutation / semantic control blocker
+保持 PARKED。下一 READY 必须重新从正式可见 Classic 产品面按 GUI-first 排序，不横向扫描
+相邻 UNO/LOK 能力。
+
+## 上一产品 checkpoint — Classic status Zoom dialog bounded v1
+
+上一验证应用 source：`35291819eba500b9e73c975bcd09d5c98ade2b7f`；上一精确测试 source 同一提交。上一验证记录：
 `.local/zoom-dialog-task/exact-3529181/verification.json`。状态栏百分比与原
 `View > Zoom` 的 `.uno:Zoom` 入口现在打开同一个 official-shape Zoom & View Layout 对话框；Page Width、
 100% 与 Custom 25–300% 真实改变 viewport，Automatic、Single Page 与固定两页 Book 复用既有 typed

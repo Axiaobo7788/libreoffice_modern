@@ -328,6 +328,22 @@ Smoke is **11/11 PASS**. The first candidate run found an empty Accessible name 
 the later PASS does not erase that negative evidence. Full Name/options functionality and full VCL
 dialog fidelity remain **PARTIAL / DEFERRED**, not fixtures counted as Writer capability.
 
+Source `389326c10ef81cd284b1fcccef951155c58fd0df` closes the ordinary Heading and Don't split slice.
+Pinned `swriter.sdi` exposes `Flags:long`; `itabenum.hxx` defines DefaultBorder `0x01`, Headline `0x02`
+and SplitLayout `0x08`; `instable.cxx` consumes those flags and fixes the LOK direct path to one repeated
+heading row. The Qt dialog therefore enables Heading and Don't split, preserves the official initial
+no-heading/splitting-allowed state, and keeps Repeat heading / Heading rows visible but disabled at the
+honest one-row boundary. Name, arbitrary repeat counts and Styles remain unavailable.
+
+All four Heading × Don't-split combinations pass typed epoch/readonly/dirty/history/save/reopen coverage
+and an independent ODF oracle for `table:table-header-rows` plus
+`style:may-break-between-rows`. Exact-source production QML is **3/3 PASS**, 15 captures,
+`qmlWarnings=[]`; the original quick grid and default typed insertion remain green. The registered gate
+excluding Human-gated native Fcitx is **35/36**; the only failure is the unchanged PARKED Save As picker.
+Design Lab is **207/208**, Foundation **29/29**, Writer Formatting **159/159**, and every registered Table
+suite passes. The first UI run's hard-coded 4-row oracle assumption is preserved as negative evidence;
+the oracle now binds expected dimensions explicitly instead of weakening the product assertion.
+
 ### Horizontal ruler authoritative tab markers（2026-10-27）
 
 source `54d398aea379c3487db47aecc4fe3fe421469726` closes the observable gap where the

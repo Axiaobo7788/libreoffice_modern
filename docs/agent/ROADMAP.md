@@ -34,7 +34,7 @@ flowchart TD
     SaveCopy["DONE: ODT Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
     Pdf["DONE: 默认 PDF 导出 v1 身份/dirty/真实 UI / 高级未验收"]
     Image["IN PROGRESS: 嵌入 PNG + selected-image 替换 + drag resize bounded v1 DONE / 完整图片管理 PARTIAL"]
-    Table["DONE: basic Table v1 有界机器出口 / 完整Table未验收"]
+    Table["DONE: basic Table + Heading/Don't split bounded v1 有界机器出口 / 完整Table未验收"]
     ImageWrap["DONE: 六种图片环绕v1 / 原入口、native history确认与保存 / 高级PARTIAL"]
     ImageAnchor["IN PROGRESS: 三种anchor action-only v1 DONE / 当前radio状态与To Frame BLOCKED"]
     ManualBreaks["DONE: Page + Line + Column Break ordinary-body bounded v1 / full dialog and complex contexts PARTIAL"]
