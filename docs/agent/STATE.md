@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `2f006aee1af2554069bb2cc6be71b6c9eb0e0db9` |
+| origin/main | `5af8608e361a5384c23b47b5e306b4bb28be65ec` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,35 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic no-document startup copy
+## 最新产品 checkpoint — 启动即可编辑的空白 Writer
 
-最新验证应用 source：`7819e81c9e9c5a90a6f95516a84fd7dc9b05e157`；最新验证记录：
+最新验证应用 source：`c533fbe1f455fe97dfdb49b8b2144fdd28c7e779`；最新验证记录：
+`.local/default-writer-feature/exact-c533fbe/verification.json`。无位置参数的正式启动现在通过
+已有 guarded New Writer workflow 自动建立一个真实 `Untitled 1` 文档；显式文档路径仍只
+打开该文档，Design Lab 仍保持 fixture 启动契约。此路径没有另造 session/UNO 快捷方式，
+复用 document epoch、dirty/history、save/reopen 和 helper lifecycle 保护。
+
+exact-source private-KWin production journey `20261103-064932-4f826c1ac5` 在页状态 ready 后
+观察到 Writer canvas 已获得焦点，无需点击 New 或画布；真实 EIS 输入
+`Startup typing probe` 后，画布和状态栏显示 `3 words, 20 characters`。生产截图
+SHA256 `fbeb65fc…991869d`。完整注册门禁（排除且仅排除 Human-gated native
+Fcitx）为 **36/37 PASS**；唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As
+post-Ready picker。Design Lab **207 PASS / 1 known failure / 1 intended skip**，Foundation
+**29/29**，Writer Formatting **159/159**，Logic Hardening **79/79**，Shared Core Smoke
+**11/11**。早期漏传 runtime/fixture、过早读取 focus 及错误 evidence 路径的失败均保留，
+没有被后续 PASS 覆盖。
+
+所有 GUI 运行由 harness 拥有 private bus/XDG/HOME/profile；黑盒路径额外拥有 private
+KWin/EIS/Spectacle，不启动、观察或修改 Fcitx，不捕获宿主活动窗口。
+`hostZeroInterferenceVerified=false`、native Fcitx **NOT RUN / HUMAN-GATED**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+启动可编辑 workflow bounded v1 已退出；完整 Classic/Writer 与 Human/Reviewer 验收未完成。
+下一 READY 需重新从正式可见 Classic 产品面按 GUI-first 排序，不从隐藏 UNO/LOK 清单生成。
+
+## 上一产品 checkpoint — Classic no-document startup copy
+
+上一验证应用 source：`7819e81c9e9c5a90a6f95516a84fd7dc9b05e157`；上一验证记录：
 `.local/startup-state-task/exact-7819e81/verification.json`。source-blind private-KWin production journey
 `20261103-053613-59ff89d34d` 从可见 GUI 连续完成 New、英文输入、字体/字号、Bold、Undo/Redo、Center、
 Edit/Insert/Table 菜单、2×2 表格编辑、Save 与 Close；未观察到 P0/P1。该 journey 同时发现 no-document

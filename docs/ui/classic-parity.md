@@ -344,6 +344,24 @@ Design Lab is **207/208**, Foundation **29/29**, Writer Formatting **159/159**, 
 suite passes. The first UI run's hard-coded 4-row oracle assumption is preserved as negative evidence;
 the oracle now binds expected dimensions explicitly instead of weakening the product assertion.
 
+### Editable Writer on production startup（2026-11-03）
+
+Source `c533fbe1f455fe97dfdb49b8b2144fdd28c7e779` closes the visible startup discontinuity that remained
+after the no-document copy fix. A normal no-argument production launch now creates one real untitled
+Writer through the existing guarded New workflow. An explicit document launch still opens only the
+requested file, while Design Lab keeps its fixture-only contract. The application does not dispatch a
+raw command or fabricate a canvas state.
+
+The exact-source private-KWin production journey observes `Untitled 1`, a ready page, the current
+style/font/size, an already focused Writer canvas, real text input and `3 words, 20 characters` without
+first clicking New or the page. The inspected production PNG has SHA256
+`fbeb65fc0d09995ee5d299736083c37fd9e117fb157c5461167f30fc9991869d`. The complete registered gate,
+excluding only Human-gated native Fcitx, is **36/37 PASS**. Its sole failure is the unchanged PARKED
+Qt Quick Save As picker; Design Lab is **207 PASS / 1 known failure / 1 intended skip**, Foundation
+**29/29**, Writer Formatting **159/159**, Logic Hardening **79/79**, and Shared Core Smoke **11/11**.
+This bounded workflow does not claim complete Classic parity or a fully green repository gate while
+the known Save As failure remains.
+
 ### No-document startup copy（2026-11-03）
 
 A private-KWin source-blind production journey found a direct P2 Classic shell defect before any document was

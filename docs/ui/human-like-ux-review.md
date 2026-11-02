@@ -172,6 +172,24 @@ Close 后的 Open 步骤因 external KDE dialog 没有暴露预期 AT-SPI button
 保留为负证据，不推翻历史 Open 产品验证，也不能冒充本轮 reopen/PDF PASS。完整八项 journey 与 Human/
 固定 Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
+### Direct editable startup journey（2026-11-03）
+
+exact source `c533fbe1f455fe97dfdb49b8b2144fdd28c7e779` 的 private-KWin run
+`20261103-064932-4f826c1ac5` 从无参数的真实生产入口启动，没有点击 New，也没有调用
+DocumentSession/UNO/LOK 或 Design Lab。Tester 等待真实 `Page 1 of 1` 状态后，观察到
+`Untitled 1 — LibreOffice Modern Writer`、页面、插入光标、Default Paragraph Style、
+Liberation Serif / 12 pt 和已聚焦的 Writer canvas。经 private EIS 直接输入
+`Startup typing probe` 后，截图中正文可见，状态栏显示 `3 words, 20 characters`，
+且 `focusRequiredCanvasClick=false`。
+
+实际 PNG 位于 ignored run-owned evidence，SHA256 为
+`fbeb65fc0d09995ee5d299736083c37fd9e117fb157c5461167f30fc9991869d`。harness 拥有 private
+bus/XDG/HOME/profile/KWin/EIS/Spectacle，没有启动或观察 Fcitx，也没有捕获宿主活动窗口。
+三次早期探针在 native page ready 前读取 focus 而得到 false，作为同步负证据保留；
+加入页状态等待后的 exact run 无需补点画布。本次只证明启动后立即可输入的有界
+workflow，完整八项 journey 和 Human/固定 Reviewer 视觉验收仍为
+**PARTIAL / REVIEW_PENDING**。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |
