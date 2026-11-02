@@ -472,6 +472,30 @@ Entire Page、Optimal View 和官方 Zoom dialog 仍 disabled / not implemented�
 不冒充 dialog parity。该 bounded v1 不扩大为完整 status bar、完整 View 命令、完整
 Classic 或 Writer 完成。
 
+### Classic status Zoom dialog bounded v1（2026-11-03）
+
+source `35291819eba500b9e73c975bcd09d5c98ade2b7f` 依据 Writer 25.8.3.2
+[`zoomdialog.ui`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/uiconfig/ui/zoomdialog.ui)、
+[`zoom.cxx`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/dialogs/zoom.cxx) 与
+[`zoomctrl.cxx`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/stbctrls/zoomctrl.cxx)
+让状态栏百分比和原 `View > Zoom` 的 `.uno:Zoom` 条目打开同一个 Zoom & View Layout 对话框。
+真实可用的 zoom 是 Page Width、100% 和 Custom 25–300%；View Layout 复用既有 typed
+`document.viewLayout` contract，支持 Automatic、Single Page 和固定两页 Book。Optimal、whole-page 与
+任意 Columns 保持可见 disabled，不猜测未实现语义。readonly 可使用；document epoch/session 丢失会关闭，
+布局 mutation 成功后才应用 zoom；所有操作保持 dirty/history 不变。mouse、keyboard、focus、Accessible 和
+`en/zh_CN` runtime translation 均走正式生产组件。
+
+首次 exact registered gate 在 product source `c7b065a` 排除且仅排除 Human-gated native Fcitx 后为
+**35/36 suites PASS**；唯一失败 suite 是 Design Lab，其中包含既有 Save As picker 和两个随后复现并修复的
+共享 menu lifecycle/异步 delegate 问题。该负证据保留，不能把后继专项 PASS 冒充同一次完整 CTest PASS。
+最终 exact source `3529181` 的 qualified Design Lab 排除且仅排除既有 Save As picker 后为
+**207/207 PASS，1 SKIP**，`qmlWarnings=[]`；DPR2 Zoom 专项 **3/3 PASS**、七张实际 PNG 且
+`actualDpr=2`，桌面与 390×760 phone 均无观察到的裁剪或遮挡。证据位于 ignored
+`.local/zoom-dialog-task/exact-3529181-qualified/` 与
+`.local/zoom-dialog-task/exact-3529181-dpr2/`。native Fcitx **NOT RUN / HUMAN-GATED**，host
+zero-interference **NOT VERIFIED**。完整 status bar、完整 Zoom parity 与 Human/固定 Reviewer 视觉验收继续
+**PARTIAL / REVIEW_PENDING**。
+
 ### Production Classic shell structure（2026-10-22）
 
 source `c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2` 将普通 Writer 中三行非官方 prototype chrome

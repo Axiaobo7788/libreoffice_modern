@@ -25,7 +25,31 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Paragraph Text Flow Breaks bounded v1
+## 最新产品 checkpoint — Classic status Zoom dialog bounded v1
+
+最新验证应用 source：`35291819eba500b9e73c975bcd09d5c98ade2b7f`；最新精确测试 source 同一提交。最新验证记录：
+`.local/zoom-dialog-task/exact-3529181/verification.json`。状态栏百分比与原
+`View > Zoom` 的 `.uno:Zoom` 入口现在打开同一个 official-shape Zoom & View Layout 对话框；Page Width、
+100% 与 Custom 25–300% 真实改变 viewport，Automatic、Single Page 与固定两页 Book 复用既有 typed
+ViewLayout API。Optimal、whole-page 与任意 Columns 明确 disabled。readonly、epoch/session loss、dirty/history
+不变量、mouse/keyboard/focus/Accessible 及 `en/zh_CN` runtime translation 已覆盖。
+
+最初 product source `c7b065a` 的 registered gate 排除且仅排除 native Fcitx 后为 **35/36 suites PASS**；
+Design Lab 暴露既有 Save As picker、异步 delegate 同步和共享 reusable menu focus lifecycle 失败。后两项由
+`2ffd567` / `3529181` 修复，负证据继续保留。final exact source 的 qualified Design Lab 排除且仅排除既有
+Save As picker 后为 **207/207 PASS，1 SKIP**，`qmlWarnings=[]`；DPR2 Zoom 专项 **3/3 PASS**、七张实际
+PNG、`actualDpr=2`，桌面与 phone 图片未观察到裁剪/遮挡。证据位于
+`.local/zoom-dialog-task/exact-3529181-qualified/` 与
+`.local/zoom-dialog-task/exact-3529181-dpr2/`。native Fcitx **NOT RUN / HUMAN-GATED**；host
+zero-interference **NOT VERIFIED**。不能把后继 qualified Design Lab 扩大成 final HEAD 完整 CTest PASS。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 完整
+Zoom parity 仍缺 Optimal、whole-page 与 arbitrary Columns，完整 status bar / Classic / Writer 也仍 PARTIAL。
+Paragraph 与 Zoom 已形成一个有意义的 Classic Product Batch；固定 Reviewer 因不能控制 Human 当前浏览器而
+保持 **REVIEW_PENDING**。下一 READY 必须从正式可见 Classic 产品面重新按 GUI-first inventory 选择；不从
+相邻 UNO/LOK 能力生成队列。
+
+## 上一产品 checkpoint — Paragraph Text Flow Breaks bounded v1
 
 最新验证应用 source：`82be6adf141c60ca46ab110da71817e855bcb5ee`；最新精确测试 source 同一提交。最新验证记录：
 `.local/paragraph-breaks-feature/exact-82be6ad/verification.json`。原官方 Format > Paragraph… 入口继续走
