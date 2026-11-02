@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `9de9c5ef6ea2bd3759218509ea890bf02c92dd64` |
+| origin/main | `e88471f3041255c8a25ba1b31efe6778189d28eb` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,42 +25,39 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Character Font + Font Effects dialog bounded v1
+## 最新产品 checkpoint — Character Position dialog bounded v1
 
-最新验证应用 source：`7a75601f63403924f16e265567d0e71b104d31c2`；最新精确测试 source 同一提交。原官方
+最新验证应用 source：`53219da32b0b439c7d8406ce67d94b6e9632a220`；最新精确测试 source 同一提交。原官方
 Format > Character… / text-context Character > Character… 继续连接 `writer.characterDialog`；固定 Writer
 25.8.3.2 `CharacterPropertiesDialog` 的官方六页顺序为 Font、Font Effects、Position、Asian Layout、
-Highlighting、Borders。Qt 对话框现在真实实现前两页，后四页保持可见 disabled，未伪造完整 Writer 对话框。
+Highlighting、Borders。Qt 对话框现在真实实现前三页，后三页保持可见 disabled，未伪造完整 Writer 对话框。
 
-Font 页保留原生 family/style/size catalogue 与 current value；Font Effects 页新增原生 Case、Relief、
-Overline、Strikethrough、Underline catalogue，以及 Outline、Shadow、Hidden、Individual words toggle。
-准备、提交和读回仍属于一个 native dialog transaction；typed API 不猜 generic UNO 参数，也不从 catalogue
-制造当前 selection。exact `characterFormatDialogWorkflow` **3/3 PASS**，覆盖 initial state、stale ticket/context、
-组合 Font + Effects 更改、一次 Undo/Redo、dirty、save/reopen、readonly、save fence、helper SIGKILL、identity
-lock 与 fresh-copy recovery；独立 ODF oracle 同时确认 `Liberation Mono / Bold / 14pt`、text outline 和 single
-line-through。effects 首次未切换原生 tab 的 unchanged 负证据及后续成功 preflight 均保留于
-`.local/character-dialog-effects-preflight-2026-11-02/`。
+Position 页从 native dialog JSON 读取真实 Normal/Superscript/Subscript、0/90/270 degree、Pair kerning、
+Exclude from hyphenation 状态和官方标签，并在同一个 guarded native dialog transaction 内写入和读回。
+Scale width、Fit to line 与 Character spacing 也显示真实 native value/label，但由于当前 action contract 未在
+preflight 中成功验证而保持 disabled。自定义 Raise/lower by 与 Relative font size 同样未实现。typed API 复用
+既有 document epoch、text-context generation、preparation ticket、history/dirty/save/helper lifecycle 保护，
+不猜 generic UNO 参数，也不从 catalogue 制造当前 selection。
 
-当前 exact source 的 Writer domain targeted **3/3 PASS**；Character production UI 在 DPR1 / DPR2 各
-**3/3 PASS**，覆盖 mouse/keyboard/focus/Accessible、readonly、`en/zh_CN` runtime retranslation，共八张
-1440×900 logical-viewport PNG；相邻 Language/official-reference **2/2 PASS**；Shared Core Smoke
-**11/11 PASS**。证据分别位于 `.local/character-effects-exact-7a75601/domain.txt`、`dpr1.txt`、`dpr2.txt`、
-`adjacent-ui.txt` 与 `core-smoke/report.json`。source `6c19bbd` 的完整注册回归（明确排除未授权 native Fcitx）
-为 **35/36 targets PASS**；唯一失败目标 Design Lab 内部为 **205 PASS / 3 FAIL / 1 SKIP**。其中 Character
-tab-focus 与 Language nested-menu 两项已在当前 source 修复并由上述 exact targeted evidence 通过；
-`classicSaveAsPickerWorkflow` 仍是既有无关 Qt Quick post-Ready picker 问题；official-reference 的顺序敏感失败
-也在单独 exact run 通过。故不把该非 exact 完整运行扩大声明为“当前完整 CTest 全绿”。native Fcitx
-**NOT RUN / HUMAN-GATED**，host zero-interference 仍 **NOT VERIFIED**；所有 GUI 运行均使用 test-owned
-bus/XDG/HOME/profile，Smoke 使用 private KWin，均不启动 Fcitx。
+完整 `writer-formatting` **159/159 PASS**，覆盖 initial state、stale/late ticket/context、组合 Font + Effects +
+Position 更改、一次 Undo/Redo、dirty、save/reopen、readonly、save fence、helper SIGKILL、identity lock 与
+fresh-copy recovery；独立 ODF oracle 同时确认 font family/style/size、outline/strikeout、superscript、90° rotation、
+line-height scaling、pair kerning 和 no-hyphenation。Writer domain 完整套件 **15/15 PASS**；production Position UI
+在 DPR1 / DPR2 各 **3/3 PASS**、各五张 PNG、零 QML warning，覆盖 mouse/keyboard/focus/Accessible、readonly
+与 `en/zh_CN` runtime retranslation；Shared Core Smoke **11/11 PASS**。Feature gate 未运行完整注册 CTest，
+不得扩大为 exact-head full CTest PASS。native Fcitx **NOT RUN / HUMAN-GATED**；所有 GUI 运行使用 test-owned
+bus/XDG/HOME/profile，不启动/观察 Fcitx；host zero-interference 仍 **NOT VERIFIED**。
 
-最新验证记录：`.local/character-effects-exact-7a75601/verification.json`。
+首次错误 fixture path、未切 tab 的 unchanged native probe，以及多轮 radio focus/QML warning 失败均作为负证据
+保留；后续 PASS 不覆盖它们。最新验证记录：
+`.local/character-position-exact-53219da/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Quick Find 已精确
 **PARKED**：官方 panel 需要分页、逐命中 snippet 和稳定 hit identity，当前 typed Find 只有 total/union geometry；
-**RESUME WHEN** 固定 public API 或最小版本锁定 LOK patch 提供该可见工作流的精确数据。下一项必须按
-GUI-first 重新核对正式 Classic 可见面：优先官方 Character 对话框的剩余可观察结构/控件视觉差距，但只有在
-同版本 official evidence 可固定行为且收益高于其它 0→70 workflow 时才继续；Position、Asian Layout、
-Highlighting、Borders 不因 tab 已显示而自动成为 READY。固定 Reviewer 保持 **REVIEW_PENDING**，不阻塞独立 READY。
+**RESUME WHEN** 固定 public API 或最小版本锁定 LOK patch 提供该可见工作流的精确数据。Character Highlighting
+也因 pinned LOK mutation 不可靠而 **PARKED**，不能借 Character dialog 猜参数。下一 READY 必须重新按正式
+Classic 可见面与普通工作流排序；Asian Layout、Borders 或相邻 tab 不因容易实现而自动优先。固定 Reviewer
+保持 **REVIEW_PENDING**，不阻塞独立 READY。
 
 ## 上一产品 checkpoint — LibreOfficeKit-compatible Sidebar Settings menu
 

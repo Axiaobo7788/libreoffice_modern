@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font + Font Effects dialog; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font + Font Effects + Position dialog; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
@@ -21,38 +21,41 @@ The first autonomous iteration uses a captured, running same-version official Wr
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
 
-### Character Font + Font Effects dialog bounded v1（2026-11-02）
+### Character Font + Font Effects + Position dialog bounded v1（2026-11-02）
 
-Application and exact test source `7a75601` connects the existing Writer 25.8.3.2 Format >
-Character… and ordinary text-context Character > Character… occurrences to
+Application and exact test source `53219da` extends the existing Writer 25.8.3.2 Format >
+Character… and ordinary text-context Character > Character… occurrences connected by `7a75601` to
 `writer.characterDialog`. The official six-page order is Font, Font Effects, Position, Asian
 Layout, Highlighting and Borders. Font retains exact native family/style/size catalogue and
 current-value handling; Font Effects adds exact native Case, Relief, Overline, Strikethrough and
-Underline catalogues plus Outline, Shadow, Hidden and Individual words toggles. The last four pages
-remain visible disabled. Acceptance sends native control events as one dialog transaction and then
-reopens the native dialog for exact readback; Qt does not invent generic `.uno:FontDialog`
-parameters or catalogue-derived selection state.
+Underline catalogues plus Outline, Shadow, Hidden and Individual words toggles. Source `53219da`
+adds the native Position page: Normal/Superscript/Subscript, 0/90/270 degree rotation, Pair kerning
+and Exclude from hyphenation are real editable controls. Scale width, Fit to line and Character
+spacing expose their native labels/values but remain disabled because their action contract did not
+survive the pinned preflight. Asian Layout, Highlighting and Borders remain visible disabled.
+Acceptance sends native control events as one dialog transaction and then reopens the native dialog
+for exact readback; Qt does not invent generic `.uno:FontDialog` parameters or catalogue-derived
+selection state.
 
-The exact workflow passes **3/3** with initial state, stale ticket/context, combined Font + Effects
-application, one Undo/Redo boundary, dirty, save/reopen, readonly, save fence, helper termination,
-identity lock and fresh-copy recovery. Independent ODF checks confirm `Liberation Mono / Bold /
-14pt`, `style:text-outline=true` and a solid single line-through. The unchanged first native probe
-that omitted the Font Effects tab switch and the successful corrected probe are both preserved under
-`.local/character-dialog-effects-preflight-2026-11-02/`.
+The complete Writer Formatting suite passes **159/159** with initial state, stale ticket/context,
+combined Font + Effects + Position application, one Undo/Redo boundary, dirty, save/reopen,
+readonly, save fence, helper termination, identity lock and fresh-copy recovery. Independent ODF
+checks confirm `Liberation Mono / Bold / 14pt`, outline, solid single line-through, superscript,
+90-degree rotation, line-height scaling, pair kerning and no-hyphenation. Failed fixture/tab/focus
+attempts and the corrected pinned-runtime preflight remain preserved under
+`.local/character-position-preflight-2026-11-02/` and
+`.local/character-position-ui-2026-11-02/`.
 
-At exact source, Writer domain targeted is **3/3**, production Character UI is **3/3** at DPR1 and
-DPR2 with eight inspected 1440×900 logical-viewport PNGs, adjacent Language/reference is **2/2**,
-and Shared Core Smoke is **11/11**. Evidence is indexed by
-`.local/character-effects-exact-7a75601/verification.json`. The application-source complete CTest
-attempt excluding native Fcitx passed **35/36 targets**; its Design Lab target contained three
-failures. Current source fixes and separately passes the Character focus and nested Language path,
-while the longstanding unrelated Save As picker remains. Therefore this checkpoint does not claim
-an exact-head full CTest PASS. Native Fcitx is **NOT RUN / HUMAN-GATED**; all GUI evidence uses
-test-owned bus/XDG/HOME/profile and no run starts Fcitx.
+At exact source, Writer domain is **15/15**, production Character UI is **3/3** at DPR1 and DPR2
+with five captures per scale and zero QML warnings, and Shared Core Smoke is **11/11**. Evidence is
+indexed by `.local/character-position-exact-53219da/verification.json`. This Feature gate does not
+claim an exact-head full registered CTest PASS. Native Fcitx is **NOT RUN / HUMAN-GATED**; all GUI
+evidence uses test-owned bus/XDG/HOME/profile and no run starts or observes Fcitx.
 
-This is not the complete Writer dialog. Position, Asian Layout, Highlighting and Borders remain
-**PARTIAL / NOT IMPLEMENTED** until a visible product need plus native state/history/save/failure
-contract makes each bounded slice READY.
+This is not the complete Writer dialog. Custom raise/lower and relative-size controls, Scale width,
+Fit to line, Character spacing, Asian Layout, Highlighting and Borders remain **PARTIAL / NOT
+IMPLEMENTED** until a visible product need plus native state/history/save/failure contract makes
+each bounded slice READY.
 
 ### Active document identity and Classic Full Screen shell（2026-10-30）
 
